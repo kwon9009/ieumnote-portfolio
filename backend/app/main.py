@@ -1,11 +1,12 @@
 """이음노트 API 진입점.
 
 실행: backend 폴더에서  uvicorn app.main:app --reload
-확인: http://127.0.0.1:8000/health  (서버 생존 확인)
+확인: http://127.0.0.1:8000/api/health  (서버 생존 확인)
       http://127.0.0.1:8000/docs    (FastAPI가 자동으로 만들어주는 API 문서)
 """
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from .routers import health
 
 app = FastAPI(title="이음노트 API", version="0.1.0")
 
@@ -19,8 +20,5 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
-@app.get("/health")
-def health():
-    """서버가 살아 있는지 확인하는 가장 단순한 엔드포인트."""
-    return {"status": "ok", "service": "ieumnote"}
+# 라우터 등록
+app.include_router(health.router, prefix="/api")    # /api/health 로 접근 가능
