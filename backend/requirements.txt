@@ -1,6 +1,8 @@
-fastapi
-uvicorn[standard]
-sqlalchemy
-passlib
-pyjwt
-python-multipart
+fastapi==0.141.1    # Python 기반의 웹 프레임워크, RESTful API 개발에 사용
+uvicorn[standard]==0.52.4   # ASGI 서버, FastAPI 애플리케이션 실행을 위한 라이브러리
+sqlalchemy==2.0.52  # 데이터베이스 ORM(Object Relational Mapping) 라이브러리
+passlib==1.7.4  # 비밀번호 해싱을 위한 라이브러리
+pyjwt==2.13.0   # JWT 토큰 생성을 위한 라이브러리
+python-multipart==0.0.32    # 파일 업로드를 위한 라이브러리
+pydantic==2.13.5    # 데이터 유효성 검사
+starlette==1.6.0    # FastAPI의 뼈대. import는 안하지만 FastAPI가 내부적으로 사용
