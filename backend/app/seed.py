@@ -1,0 +1,111 @@
+"""가상 데이터 시드 — 화면 시안에 나오는 학생·케이스·일지를 그대로 DB에 넣는다.
+
+실행: backend 폴더에서  python -m app.seed
+주의: 실행할 때마다 DB를 지우고 새로 만든다 (개발용 DB니까 괜찮다).
+      실제 학생 데이터는 정식으로 쓰기 전까지 절대 넣지 않는다.
+"""
+from datetime import datetime
+
+from passlib.hash import pbkdf2_sha256
+
+from .database import Base, SessionLocal, engine
+from .models import Case, Counselor, SessionNote, Student
+
+DEMO_PASSWORD = "maum1234!"  # 두 상담사 계정 공통 데모 비밀번호
+
+
+def run() -> None:
+    # 매번 깨끗한 상태에서 시작 — 기존 테이블을 지우고 다시 만든다
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+    db = SessionLocal()
+
+    # ── 상담사 2명 ──────────────────────────────────────────
+    seoyeon = Counselor(
+        email="seoyeon@school.kr", name="김서연",
+        password_hash=pbkdf2_sha256.hash(DEMO_PASSWORD),
+    )
+    jihun = Counselor(
+        email="jihun@school.kr", name="박지훈",
+        password_hash=pbkdf2_sha256.hash(DEMO_PASSWORD),
+    )
+    db.add_all([seoyeon, jihun])
+    db.flush()  # 여기까지를 DB에 반영해서 id를 발급받는다 (아래에서 FK로 써야 하므로)
+
+    # ── 학생 10명 (화면 시안과 동일한 가명 코드) ───────────────
+    def student(code: str, grade: int, counselor: Counselor) -> Student:
+        s = Student(display_code=code, grade=grade, counselor_id=counselor.id)
+        db.add(s)
+        return s
+
+    s_a07 = student("중2-A-07", 2, seoyeon)
+    s_a15 = student("중3-A-15", 3, jihun)
+    s_b12 = student("중3-B-12", 3, seoyeon)
+    s_c04 = student("중1-C-04", 1, seoyeon)
+    s_d19 = student("중2-D-19", 2, seoyeon)
+    s_b09 = student("중1-B-09", 1, jihun)
+    s_b05 = student("중2-B-05", 2, seoyeon)
+    s_c21 = student("중3-C-21", 3, seoyeon)
+    student("중1-A-02", 1, jihun)   # 케이스 없는 학생
+    student("중2-C-11", 2, seoyeon)  # 케이스 없는 학생
+    db.flush()
+
+    # ── 케이스 ─────────────────────────────────────────────
+    def case(s: Student, risk: str, status: str = "open", opened: str = "2026-05-12") -> Case:
+        c = Case(student_id=s.id, risk_level=risk, status=status,
+                 opened_at=datetime.fromisoformat(opened))
+        db.add(c)
+        return c
+
+    c_a07 = case(s_a07, "crisis", opened="2026-05-12")
+    case(s_a15, "crisis", opened="2026-04-02")
+    case(s_b12, "elevated", opened="2026-06-10")
+    case(s_c04, "elevated", opened="2026-06-24")
+    case(s_d19, "watch", opened="2026-07-01")
+    case(s_b09, "watch", status="monitoring", opened="2026-05-20")
+    case(s_b05, "none", opened="2026-07-15")
+    case(s_c21, "none", status="closed", opened="2026-03-05")
+    db.flush()
+
+    # ── 중2-A-07의 상담 일지 5건 (케이스 상세 시안 내용 그대로) ──
+    notes = [
+        ("2026-08-12 14:00",
+         "학업 스트레스와 수면 문제가 이어지고 있다. 2학기 개학을 앞두고 불안감 표현이 늘었다. "
+         "가족 이야기는 아직 조심스러워한다.",
+         "수면 일지 확인, 개학 첫 주 체크인 검사"),
+        ("2026-07-22 15:00",
+         "방학 중 생활 리듬이 많이 무너졌다. 좋아하는 그림 이야기를 할 때는 표정이 밝아진다 — "
+         "강점 자원으로 활용할 수 있겠다.",
+         "생활 리듬 계획표 함께 작성"),
+        ("2026-06-30 14:00",
+         "검사 결과를 함께 살펴봤다. 점수가 오르는 흐름을 본인도 알고 있었다. "
+         "보호자 연계 상담의 필요성을 처음 꺼냈다.",
+         "보호자 동의 절차 안내"),
+        ("2026-05-28 15:00",
+         "라포 형성 단계. 학교생활 전반과 교우 관계 이야기. 아직 표면적인 대화에 머무르지만 "
+         "약속한 시간에 스스로 찾아왔다.",
+         "다음 회기에 수면·식사 등 생활 습관 확인"),
+        ("2026-05-12 14:00",
+         "첫 상담. 담임 의뢰로 시작. 최근 지각이 잦아지고 수업 중 엎드려 있는 일이 늘었다고 한다. "
+         "본인은 '그냥 피곤해서'라고 말한다.",
+         "정기 상담 일정 합의, 기초 선별검사 안내"),
+    ]
+    for held, content, plan in notes:
+        db.add(SessionNote(case_id=c_a07.id, counselor_id=seoyeon.id,
+                           held_at=datetime.fromisoformat(held),
+                           content=content, next_plan=plan))
+
+    db.commit()
+
+    # 확인 출력
+    print(f"상담사 {db.query(Counselor).count()}명, "
+          f"학생 {db.query(Student).count()}명, "
+          f"케이스 {db.query(Case).count()}건, "
+          f"상담일지 {db.query(SessionNote).count()}건 생성 완료")
+    print(f"데모 계정: seoyeon@school.kr / jihun@school.kr (비밀번호: {DEMO_PASSWORD})")
+    db.close()
+
+
+if __name__ == "__main__":
+    run()

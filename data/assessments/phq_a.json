@@ -1,0 +1,47 @@
+{
+  "id": "phq_a",
+  "name": "PHQ-A",
+  "full_name": "Patient Health Questionnaire for Adolescents (청소년 우울 선별검사)",
+  "version": "0.1-draft",
+  "license_note": "PHQ 원판은 Pfizer가 저작권 제한 없이 무료 공개. 한국어 문항은 공개 번안 연구 참고 렌더링 - 정식 배포 전 검증판 대조 필요.",
+  "target": "만 12-18세",
+  "instruction": "지난 2주 동안, 다음과 같은 문제들로 인해 얼마나 자주 방해를 받았나요?",
+  "timeframe_days": 14,
+  "scale": [
+    { "value": 0, "label": "전혀 없음" },
+    { "value": 1, "label": "며칠 동안" },
+    { "value": 2, "label": "1주일 이상" },
+    { "value": 3, "label": "거의 매일" }
+  ],
+  "items": [
+    { "no": 1, "text": "일상적인 일이나 놀이에 흥미나 즐거움을 느끼지 못했다", "crisis_flag": false },
+    { "no": 2, "text": "기분이 가라앉거나, 우울하거나, 짜증이 나거나, 희망이 없다고 느꼈다", "crisis_flag": false },
+    { "no": 3, "text": "잠들기 어렵거나 자주 깼다, 혹은 잠을 너무 많이 잤다", "crisis_flag": false },
+    { "no": 4, "text": "피곤하다고 느끼거나 기운이 거의 없었다", "crisis_flag": false },
+    { "no": 5, "text": "입맛이 없었다, 혹은 너무 많이 먹었다", "crisis_flag": false },
+    { "no": 6, "text": "내가 잘못됐다고, 실패자라고, 혹은 나 자신이나 가족을 실망시켰다고 느꼈다", "crisis_flag": false },
+    { "no": 7, "text": "숙제, 책 읽기, TV 시청 같은 일에 집중하기 어려웠다", "crisis_flag": false },
+    { "no": 8, "text": "다른 사람이 알아챌 정도로 말과 행동이 느려졌다, 혹은 반대로 너무 안절부절못해서 평소보다 많이 돌아다녔다", "crisis_flag": false },
+    { "no": 9, "text": "차라리 죽는 것이 낫겠다고 생각했다, 혹은 어떻게든 나 자신을 해치려는 생각을 했다", "crisis_flag": true }
+  ],
+  "scoring": {
+    "method": "sum",
+    "min_score": 0,
+    "max_score": 27,
+    "bands": [
+      { "min": 0,  "max": 4,  "label": "정상 수준",        "guidance": "특이 소견 없음" },
+      { "min": 5,  "max": 9,  "label": "경미한 수준",      "guidance": "경과 관찰, 2-4주 후 재검사 권장" },
+      { "min": 10, "max": 14, "label": "중간 수준",        "guidance": "상담 개입 검토 (절단점 10 이상)" },
+      { "min": 15, "max": 19, "label": "다소 심한 수준",   "guidance": "상담 개입 및 전문기관 연계 검토" },
+      { "min": 20, "max": 27, "label": "심한 수준",        "guidance": "우선 개입 대상" }
+    ],
+    "cutoff_note": "절단점 10점(중등도)은 PHQ-9 표준 문헌 기준. 청소년 대상 국내 연구에 따라 조정 여지 있음."
+  },
+  "crisis_rule": {
+    "trigger": "item_response",
+    "item_no": 9,
+    "min_response": 1,
+    "action": "immediate_alert",
+    "note": "9번 문항에 1점 이상 응답 시 총점과 무관하게 즉시 상담사 알림. 학생 화면에는 어떤 표시도 하지 않음(2026-09-10 확정) — 상담사가 검사 후 직접 이야기"
+  }
+}
