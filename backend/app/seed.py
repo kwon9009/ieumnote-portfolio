@@ -6,8 +6,7 @@
 """
 from datetime import datetime
 
-from passlib.hash import pbkdf2_sha256
-
+from .core.security import hash_password
 from .database import Base, SessionLocal, engine
 from .models import Case, Counselor, SessionNote, Student
 
@@ -24,11 +23,11 @@ def run() -> None:
     # ── 상담사 2명 ──────────────────────────────────────────
     seoyeon = Counselor(
         email="seoyeon@school.kr", name="김서연",
-        password_hash=pbkdf2_sha256.hash(DEMO_PASSWORD),
+        password_hash=hash_password(DEMO_PASSWORD),
     )
     jihun = Counselor(
         email="jihun@school.kr", name="박지훈",
-        password_hash=pbkdf2_sha256.hash(DEMO_PASSWORD),
+        password_hash=hash_password(DEMO_PASSWORD),
     )
     db.add_all([seoyeon, jihun])
     db.flush()  # 여기까지를 DB에 반영해서 id를 발급받는다 (아래에서 FK로 써야 하므로)

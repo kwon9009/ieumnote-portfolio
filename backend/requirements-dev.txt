@@ -1,3 +1,3 @@
--r requirements.txt # FastAPI, Uvicorn, SQLAlchemy, Passlib, PyJWT, Python-Multipart, Pydantic, Starlette
+-r requirements.txt # FastAPI, Uvicorn, SQLAlchemy, pwdlib, PyJWT, Python-Multipart, Pydantic, Starlette
 pytest==9.1.1   # Python 기반의 테스트 프레임워크, 단위 테스트 및 통합 테스트를 작성하고 실행하는 데 사용
 httpx2==2.13.1   # 비동기 HTTP 클라이언트 라이브러리, FastAPI와 함께 API 테스트에 사용
