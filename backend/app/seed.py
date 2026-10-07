@@ -40,11 +40,11 @@ def run() -> None:
         return s
 
     s_a07 = student("중2-A-07", 2, seoyeon)
-    s_a15 = student("중3-A-15", 3, jihun)
+    s_a15 = student("중3-A-15", 3, seoyeon)
     s_b12 = student("중3-B-12", 3, seoyeon)
     s_c04 = student("중1-C-04", 1, seoyeon)
     s_d19 = student("중2-D-19", 2, seoyeon)
-    s_b09 = student("중1-B-09", 1, jihun)
+    s_b09 = student("중1-B-09", 1, seoyeon)
     s_b05 = student("중2-B-05", 2, seoyeon)
     s_c21 = student("중3-C-21", 3, seoyeon)
     student("중1-A-02", 1, jihun)   # 케이스 없는 학생
@@ -104,6 +104,8 @@ def run() -> None:
           f"케이스 {db.query(Case).count()}건, "
           f"상담일지 {db.query(SessionNote).count()}건 생성 완료")
     print(f"데모 계정: seoyeon@school.kr / jihun@school.kr (비밀번호: {DEMO_PASSWORD})")
+    print(f"{seoyeon.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == seoyeon.id).count()}명")
+    print(f"{jihun.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == jihun.id).count()}명")
     db.close()
 
 
