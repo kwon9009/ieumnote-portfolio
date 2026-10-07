@@ -1,6 +1,7 @@
 // useState : 상태를 관리하는 React 훅 / useEffect : 화면을 그린 뒤에 할 일을 맡기는 React 훅 (끝의 []가 비어 있으면 처음 한 번만 실행)
 import { useState, useEffect } from "react"
 
+// 서버 상태를 나타내는 타입과, 서버 상태 확인 API의 응답 타입
 type ServerStatus = "checking" | "ok" | "down"
 type HealthResponse = { status: string; service: string }
 
@@ -11,9 +12,12 @@ const STATUS_LABEL: Record<ServerStatus, string> = {
   down: "서버가 연결되지 않았습니다.",
 }
 
+// 서버 상태를 확인하고, 화면에 표시하는 컴포넌트
 function App() {
+  // 서버 상태를 나타내는 상태값을 관리
   const [serverStatus, setServerStatus] = useState<ServerStatus>("checking")
 
+  // 화면이 처음 렌더링될 때 서버 상태를 확인
   useEffect(() => {
     async function checkServerHealth() {
       try {
@@ -25,6 +29,7 @@ function App() {
           return
         }
 
+        // 응답이 200번대인 경우, JSON을 파싱하고 상태를 확인
         const data: HealthResponse = await res.json()
         if (data.status === "ok") {
           setServerStatus("ok")
@@ -41,8 +46,11 @@ function App() {
 
   return (
     <main>
-      <h1>이음노트</h1>
-      <p>{STATUS_LABEL[serverStatus]}</p>
+      <h1 className="brand">이음노트</h1>
+      {/* 서버 상태에 따라 다른 문구를 화면에 표시 */}
+      <p className="server-status" data-status={serverStatus}>
+        {STATUS_LABEL[serverStatus]}
+      </p>
     </main>
   )
 }
