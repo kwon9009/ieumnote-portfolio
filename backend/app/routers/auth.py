@@ -9,11 +9,12 @@ from ..core.security import DUMMY_HASH, create_access_token, verify_password
 from ..database import get_db
 from ..deps import get_current_counselor
 from ..models import Counselor
+from ..schemas.auth import CounselorOut, TokenOut
 
 router = APIRouter()
 
 # 로그인 API
-@router.post("/auth/login")
+@router.post("/auth/login", response_model=TokenOut)
 def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()],      # OAuth2PasswordRequestForm : FastAPI에서 제공하는 로그인 폼. username, password 칸이 있음,
     # Depends(get_db) : FastAPI에서 제공하는 의존성 주입. get_db()를 호출해서 DB 세션을 만들어서 db에 넣어줌
@@ -34,12 +35,7 @@ def login(
 
     return {"access_token": create_access_token(counselor.id), "token_type": "bearer"}  # 로그인 토큰을 만들어서 돌려준다
 
-@router.get("/auth/me")
+@router.get("/auth/me", response_model=CounselorOut)
 def read_me(counselor: Annotated[Counselor, Depends(get_current_counselor)]):
     """지금 로그인한 상담사 정보. 비밀번호 해시는 절대 내보내지 않는다."""
-    return {
-        "id": counselor.id,
-        "email": counselor.email,
-        "name": counselor.name,
-        "role": counselor.role,
-    }
+    return counselor

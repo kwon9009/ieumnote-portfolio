@@ -45,7 +45,7 @@ def test_me_with_real_token(client):
     assert response.status_code == 200
     body = response.json()
     assert body["email"] == "test@school.kr"
-    assert "password_hash" not in body  # 비밀번호 해시는 절대 내보내지 않는다
+    assert set(body) == {"id", "email", "name", "role"}  # 스키마에 적은 칸만 나간다 (password_hash는 없음)
 
 def test_me_without_token(client):
     """로그인 토큰 없이 내 정보 조회 시도하면 401"""
