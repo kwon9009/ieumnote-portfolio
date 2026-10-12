@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..core.security import DUMMY_HASH, create_access_token, verify_password
 from ..database import get_db
+from ..deps import get_current_counselor
 from ..models import Counselor
 
 router = APIRouter()
@@ -32,3 +33,13 @@ def login(
         )
 
     return {"access_token": create_access_token(counselor.id), "token_type": "bearer"}  # 로그인 토큰을 만들어서 돌려준다
+
+@router.get("/auth/me")
+def read_me(counselor: Annotated[Counselor, Depends(get_current_counselor)]):
+    """지금 로그인한 상담사 정보. 비밀번호 해시는 절대 내보내지 않는다."""
+    return {
+        "id": counselor.id,
+        "email": counselor.email,
+        "name": counselor.name,
+        "role": counselor.role,
+    }
