@@ -1,46 +1,90 @@
-"""테스트 공용 준비물. pytest가 이 이름(conftest.py)의 파일을 알아서 먼저 읽는다."""
+"""테스트 공용 준비물. pytest가 이 이름(conftest.py)의 파일을 알아서 먼저 읽는다.
 
-# conftest.py : pytest가 테스트를 실행하기 전에 공용으로 준비해야 하는 것들을 모아 둔 곳. 예를 들어, 테스트용 DB를 만들고, FastAPI 앱이 그 DB를 쓰게 바꿔 끼우는 작업 등
+테스트를 실행하기 전에 공용으로 준비해야 하는 것들을 모아 둔 곳.
+예) 테스트용 DB를 만들고 데이터를 넣은 뒤, FastAPI 앱이 그 DB를 쓰게 바꿔 끼우는 작업
+"""
+from datetime import datetime                   # 케이스를 연 날짜(opened_at)를 만들 때 사용
 
 import pytest
-from fastapi.testclient import TestClient       # FastAPI 테스트용 클라이언트. requests와 비슷하게 생겼지만, FastAPI 앱을 직접 호출하므로 서버를 띄우지 않아도 됨
-from sqlalchemy import create_engine            # SQLAlchemy에서 DB 연결을 만들 때 쓰는 객체
-from sqlalchemy.orm import sessionmaker         # SQLAlchemy에서 DB 세션을 만들 때 쓰는 객체
+from fastapi.testclient import TestClient       # FastAPI 테스트용 클라이언트. 앱을 직접 호출하므로 서버를 띄우지 않아도 됨
+from sqlalchemy import create_engine            # DB 연결을 관리하는 engine을 만드는 함수
+from sqlalchemy.orm import sessionmaker         # DB 세션을 찍어 내는 틀을 만드는 도구
 
 from app.core.security import hash_password     # 비밀번호를 해시로 바꾸는 함수
-from app.database import Base, get_db           # SQLAlchemy에서 DB 세션을 만드는 함수
+from app.database import Base, get_db           # Base: 모든 테이블 모델의 뿌리(테이블 목록을 갖고 있음) / get_db: 요청마다 DB 세션을 빌려주는 의존성
 from app.main import app                        # FastAPI 앱 객체
-from app.models import Counselor                # 상담사 모델. SQLAlchemy에서 DB 테이블을 나타내는 클래스
+from app.models import Case, Counselor, Student  # 테이블 모델 (DB의 표 하나 = 클래스 하나)
+
+# 테스트 상담사 공통 비밀번호의 해시.
+# Argon2는 일부러 느려서(1-1 ①), 테스트마다 다시 만들지 않고 이 파일을 읽을 때 한 번만 만든다
+TEST_PASSWORD_HASH = hash_password("test-pass-1234")
+
+
+def add_test_data(db):
+    """테스트 데이터: 상담사 2명, 학생 6명.
+
+    test@school.kr (테스트상담사)
+      중2-A-07  위기 · 진행 중
+      중3-B-12  주의 · 진행 중
+      중1-B-09  관찰 · 모니터링
+      중3-C-21  케이스 2개 — 예전 '위기'(종결), 최근 '정상'(종결) → 목록엔 최근 것
+      중2-C-11  케이스 없음
+    other@school.kr (다른상담사)
+      중1-A-02  위기 · 진행 중
+    """
+    me = Counselor(email="test@school.kr", name="테스트상담사", password_hash=TEST_PASSWORD_HASH)
+    other = Counselor(email="other@school.kr", name="다른상담사", password_hash=TEST_PASSWORD_HASH)  # "남의 학생은 안 보인다"를 확인하려면 2명 필요
+    db.add_all([me, other])
+    db.flush()  # 상담사 id 발급 (학생의 counselor_id로 써야 하므로) — seed.py와 같은 이유
+
+    def student(code, grade, counselor):  # 학생 한 명을 넣고 돌려주는 도우미 (seed.py와 같은 모양)
+        s = Student(display_code=code, grade=grade, counselor_id=counselor.id)
+        db.add(s)
+        db.flush()  # 학생 id 발급 (케이스의 student_id로 써야 하므로)
+        return s
+
+    def case(s, risk, status, opened):  # 케이스 하나를 넣는 도우미
+        db.add(Case(student_id=s.id, risk_level=risk, status=status, opened_at=datetime.fromisoformat(opened)))
+
+    case(student("중2-A-07", 2, me), "crisis", "open", "2026-05-12")
+    case(student("중3-B-12", 3, me), "elevated", "open", "2026-06-10")
+    case(student("중1-B-09", 1, me), "watch", "monitoring", "2026-05-20")
+    c21 = student("중3-C-21", 3, me)
+    case(c21, "crisis", "closed", "2026-01-10")  # 예전 케이스
+    case(c21, "none", "closed", "2026-03-05")    # 최근 케이스 → 목록엔 이것이 나와야 함
+    student("중2-C-11", 2, me)                    # 케이스 없는 학생
+    case(student("중1-A-02", 1, other), "crisis", "open", "2026-04-02")
+    db.commit()
+
 
 @pytest.fixture
-def client(tmp_path):   # tmp_path : pytest가 제공하는 임시 폴더. 테스트가 끝나면 자동으로 지워짐
-    """테스트마다 새 임시 폴더에 빈 DB를 만들고, 앱이 그 DB를 쓰게 바꿔 끼운 TestClient."""
+def client(tmp_path):   # tmp_path : pytest가 테스트마다 새로 만들어 주는 빈 임시 폴더 (오래된 건 pytest가 알아서 정리)
+    """테스트마다 새 임시 폴더에 테스트 DB를 만들고, 앱이 그 DB를 쓰게 바꿔 끼운 TestClient."""
     # 1) 테스트 전용 DB - 개발용 ieumnote.db는 건드리지 않음
-    engine = create_engine(f"sqlite:///{tmp_path / 'test.db'}", connect_args={"check_same_thread": False})  # engine : SQLAlchemy에서 DB 연결을 만들 때 쓰는 객체.
-    # SQLite는 기본적으로 한 스레드만 쓰게 되어 있어서,  FastAPI처럼 여러 스레드가 쓰는 환경에서는 check_same_thread=False를 넣어야 함
+    # SQLite는 기본적으로 연결을 만든 스레드에서만 쓰게 되어 있어서,
+    # FastAPI처럼 여러 스레드가 쓰는 환경에서는 check_same_thread=False를 넣어야 함
+    engine = create_engine(f"sqlite:///{tmp_path / 'test.db'}", connect_args={"check_same_thread": False})
+    TestingSession = sessionmaker(bind=engine)  # 이 engine(테스트 DB)에 연결된 세션을 찍어 내는 틀
+    Base.metadata.create_all(bind=engine)       # 테이블 만들기. ieumnote.db가 아니라 tmp_path/test.db에 새로 만듦
 
-    TestingSession = sessionmaker(bind=engine)  # SQLAlchemy에서 DB 세션을 만들 때 쓰는 객체. engine에 연결된 DB 세션을 만들어 줌 / bind=engine : engine에 연결된 DB 세션을 만들어 줌
-    Base.metadata.create_all(bind=engine)  # DB 테이블을 만든다. ieumnote.db는 건드리지 않고, tmp_path/test.db에 새로 만듦
-
-    # 2) 로그인해 볼 상담사 한 명
+    # 2) 테스트 데이터 넣기 (상담사 2명, 학생 6명 — 위의 add_test_data 참고)
     with TestingSession() as db:
-        db.add(Counselor(email="test@school.kr", name="테스트상담사", password_hash=hash_password("test-pass-1234")))  # 비밀번호를 해시로 바꿔서 DB에 넣어야 함
-        db.commit()
+        add_test_data(db)
 
     # 3) 앱의 get_db를 테스트 DB용으로 바꿔 끼우기
+    # yield db : 요청 하나를 처리하는 동안 세션을 빌려주고, 응답이 끝나면 finally에서 닫는다 (요청마다 한 번씩)
     def get_test_db():
         db = TestingSession()
         try:
             yield db
-        # yield : FastAPI에서 의존성 주입을 할 때, yield를 쓰면 함수가 끝나기 전에 return처럼 값을 돌려주고, 
-        # 함수가 끝나면 finally 블록이 실행됨. 즉, yield db로 DB 세션을 돌려주고, 테스트가 끝나면 finally에서 db.close()로 세션을 닫음
         finally:
             db.close()
 
-    app.dependency_overrides[get_db] = get_test_db  # FastAPI에서 의존성 주입을 할 때, get_db 대신 get_test_db를 쓰게 바꿔 끼움
-    yield TestClient(app)   # TestClient : FastAPI 테스트용 클라이언트. 여기서 테스트가 실행됨
+    app.dependency_overrides[get_db] = get_test_db  # 앱이 get_db를 찾을 때 get_test_db를 대신 쓰게 바꿔 끼움
+
+    # TestClient를 테스트 함수에 넘겨주고, 테스트 함수가 끝날 때까지 여기서 기다린다 → 끝나면 아래 뒷정리 실행
+    yield TestClient(app)
 
     # 4) 뒷정리 - 바꿔 끼운 것을 되돌리고 DB 연결을 닫는다
     app.dependency_overrides.clear()
-    engine.dispose()
-
+    engine.dispose()  # 테스트 DB 파일을 붙잡고 있는 연결을 모두 닫음
