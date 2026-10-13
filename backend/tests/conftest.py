@@ -13,7 +13,7 @@ from sqlalchemy.orm import sessionmaker         # DB 세션을 찍어 내는 틀
 from app.core.security import hash_password     # 비밀번호를 해시로 바꾸는 함수
 from app.database import Base, get_db           # Base: 모든 테이블 모델의 뿌리(테이블 목록을 갖고 있음) / get_db: 요청마다 DB 세션을 빌려주는 의존성
 from app.main import app                        # FastAPI 앱 객체
-from app.models import Case, Counselor, Student  # 테이블 모델 (DB의 표 하나 = 클래스 하나)
+from app.models import Case, Counselor, SessionNote, Student  # 테이블 모델 (DB의 표 하나 = 클래스 하나)
 
 # 테스트 상담사 공통 비밀번호의 해시.
 # Argon2는 일부러 느려서(1-1 ①), 테스트마다 다시 만들지 않고 이 파일을 읽을 때 한 번만 만든다
@@ -21,7 +21,7 @@ TEST_PASSWORD_HASH = hash_password("test-pass-1234")
 
 
 def add_test_data(db):
-    """테스트 데이터: 상담사 2명, 학생 6명.
+    """테스트 데이터: 상담사 2명, 학생 6명, 상담일지 3건.
 
     test@school.kr (테스트상담사)
       중2-A-07  위기 · 진행 중
@@ -43,10 +43,13 @@ def add_test_data(db):
         db.flush()  # 학생 id 발급 (케이스의 student_id로 써야 하므로)
         return s
 
-    def case(s, risk, status, opened):  # 케이스 하나를 넣는 도우미
-        db.add(Case(student_id=s.id, risk_level=risk, status=status, opened_at=datetime.fromisoformat(opened)))
+    def case(s, risk, status, opened):  # 케이스 하나를 넣고 돌려주는 도우미
+        c = Case(student_id=s.id, risk_level=risk, status=status, opened_at=datetime.fromisoformat(opened))
+        db.add(c)
+        db.flush()  # 케이스 id 발급 (상담일지의 case_id로 써야 하므로)
+        return c
 
-    case(student("중2-A-07", 2, me), "crisis", "open", "2026-05-12")
+    a07_case = case(student("중2-A-07", 2, me), "crisis", "open", "2026-05-12")
     case(student("중3-B-12", 3, me), "elevated", "open", "2026-06-10")
     case(student("중1-B-09", 1, me), "watch", "monitoring", "2026-05-20")
     c21 = student("중3-C-21", 3, me)
@@ -54,6 +57,11 @@ def add_test_data(db):
     case(c21, "none", "closed", "2026-03-05")    # 최근 케이스 → 목록엔 이것이 나와야 함
     student("중2-C-11", 2, me)                    # 케이스 없는 학생
     case(student("중1-A-02", 1, other), "crisis", "open", "2026-04-02")
+
+    # 중2-A-07 케이스의 상담일지 3건 — 최신순 정렬을 확인하려고 일부러 날짜를 섞어서 넣는다
+    for held in ("2026-05-12 14:00", "2026-08-12 14:00", "2026-06-30 14:00"):
+        db.add(SessionNote(case_id=a07_case.id, counselor_id=me.id,
+                           held_at=datetime.fromisoformat(held), content=f"{held} 상담 기록"))
     db.commit()
 
 

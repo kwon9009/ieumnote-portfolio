@@ -51,7 +51,9 @@ class Case(Base):
     summary: Mapped[str | None] = mapped_column(Text)
 
     student: Mapped["Student"] = relationship(back_populates="cases")
-    notes: Mapped[list["SessionNote"]] = relationship(back_populates="case")
+    notes: Mapped[list["SessionNote"]] = relationship(
+        back_populates="case", order_by="SessionNote.held_at.desc()"
+    )  # 최근 회기가 맨 위로 오도록 정렬
 
 
 class SessionNote(Base):
