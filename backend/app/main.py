@@ -5,7 +5,7 @@
       http://127.0.0.1:8000/docs    (FastAPI가 자동으로 만들어주는 API 문서)
 """
 from fastapi import FastAPI
-from .routers import auth, cases, health, students
+from .routers import auth, cases, health, notes, students
 
 app = FastAPI(title="이음노트 API", version="0.1.0")
 
@@ -16,3 +16,4 @@ app.include_router(health.router, prefix="/api")    # /api/health 로 접근 가
 app.include_router(auth.router, prefix="/api")      # /api/auth/login 로 접근 가능
 app.include_router(students.router, prefix="/api")   # /api/students 로 접근 가능
 app.include_router(cases.router, prefix="/api")      # /api/cases/{case_id} 로 접근 가능
+app.include_router(notes.router, prefix="/api")      # /api/cases/{case_id}/notes 로 접근 가능
