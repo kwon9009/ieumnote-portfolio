@@ -96,3 +96,12 @@ def client(tmp_path):   # tmp_path : pytest가 테스트마다 새로 만들어 
     # 4) 뒷정리 - 바꿔 끼운 것을 되돌리고 DB 연결을 닫는다
     app.dependency_overrides.clear()
     engine.dispose()  # 테스트 DB 파일을 붙잡고 있는 연결을 모두 닫음
+
+@pytest.fixture
+def login_as(client):
+    """이메일 -> 로그인 후 Authorization 헤더를 만들어 돌려준다. 테스트에서 login_as("test@school.kr")처럼 쓰면 된다."""
+    def _login_as(email):
+        response = client.post("/api/auth/login", data={"username": email, "password": "test-pass-1234"})
+        assert response.status_code == 200, response.text   # 로그인이 실패하면 서버가 보낸 이유를 같이 보여 준다.
+        return {"Authorization": f"Bearer {response.json()['access_token']}"}
+    return _login_as

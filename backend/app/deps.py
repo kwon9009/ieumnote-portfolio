@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from .core.security import decode_access_token
 from .database import get_db
-from .models import Counselor
+from .models import Case, Counselor, Student
 
 # 요청 머리말(Authorization: Bearer <로그인 토큰>)에서 토큰을 꺼내는 도구
 # 토큰이 아예 없으면 401. tokenUrl은 /docs의 Authorize 버튼이 로그인할 주소
@@ -33,3 +33,20 @@ def get_current_counselor(
         raise not_logged_in
 
     return counselor
+
+def get_my_case(
+        case_id: int,
+        counselor: Annotated[Counselor, Depends(get_current_counselor)],
+        db: Annotated[Session, Depends(get_db)],
+) -> Case:
+    """주소의 case_id가 '내 학생의 케이스'면 그 케이스를 돌려준다. 없거나 남의 것이면 똑같이 404."""
+    case = (
+        db.query(Case)
+        .join(Case.student)     # 케이스에 그 학생을 이어 붙여서
+        .filter(Case.id == case_id)
+        .filter(Student.counselor_id == counselor.id)  # 권한 필터는 DB에서 — 내 학생의 케이스일 때만 찾아진다
+        .first()
+    )
+    if case is None:  # 없는 케이스든 남의 케이스든 똑같이 — 존재 여부를 알려 주지 않는다
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="케이스를 찾을 수 없습니다.")
+    return case
