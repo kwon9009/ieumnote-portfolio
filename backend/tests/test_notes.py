@@ -53,3 +53,70 @@ def test_empty_content_is_422(client, login_as):
     response = client.post(f"/api/cases/{case_id}/notes", json={"held_at": "2026-09-01T14:00:00", "content": ""}, headers=me)
 
     assert response.status_code == 422  # 빈 일지는 받지 않는다 (스키마의 min_length=1)
+
+
+
+def test_time_with_timezone_is_422(client, login_as):
+    """시각 끝에 Z(UTC) 같은 시간대 표시가 붙으면 422. 시각은 한국 시간으로, 시간대 표시 없이 받는다."""
+    me = login_as("test@school.kr")
+    case_id = case_id_of(client, me, "중2-A-07")
+
+    response = client.post(f"/api/cases/{case_id}/notes", json={"held_at": "2026-09-01T05:00:00Z", "content": "시간대가 붙은 시각"}, headers=me)
+
+    assert response.status_code == 422
+
+
+# ── 고치기·지우기 (1-4 ③) ─────────────────────────────────
+def notes_of(client, headers, code):
+    """그 학생의 가장 최근 케이스에 달린 일지 목록(최신순)."""
+    case_id = case_id_of(client, headers, code)
+    return client.get(f"/api/cases/{case_id}", headers=headers).json()["notes"]
+
+
+def test_update_only_sent_fields(client, login_as):
+    """보낸 칸(content)만 바뀌고, 안 보낸 칸(held_at)은 그대로다."""
+    me = login_as("test@school.kr")
+    note = notes_of(client, me, "중2-A-07")[0]
+
+    response = client.patch(f"/api/notes/{note['id']}", json={"content": "내용만 고침"}, headers=me)
+
+    assert response.status_code == 200
+    updated = response.json()
+    assert updated["content"] == "내용만 고침"
+    assert updated["held_at"] == note["held_at"]  # 보내지 않은 칸은 그대로
+
+
+def test_delete_note(client, login_as):
+    """일지를 지우면 204, 케이스 상세에서도 사라진다."""
+    me = login_as("test@school.kr")
+    note = notes_of(client, me, "중2-A-07")[0]
+
+    response = client.delete(f"/api/notes/{note['id']}", headers=me)
+
+    assert response.status_code == 204  # 돌려줄 내용이 없다
+    remaining_ids = [n["id"] for n in notes_of(client, me, "중2-A-07")]
+    assert note["id"] not in remaining_ids
+
+
+def test_cannot_edit_others_note(client, login_as):
+    """다른 상담사 학생의 일지를 고치려 하면 404. 그 일지는 그대로다."""
+    other = login_as("other@school.kr")
+    others_case_id = case_id_of(client, other, "중1-A-02")
+    others_note = client.post(f"/api/cases/{others_case_id}/notes", json=NEW_NOTE, headers=other).json()  # 다른 상담사가 쓴 일지
+
+    response = client.patch(f"/api/notes/{others_note['id']}", json={"content": "몰래 고침"}, headers=login_as("test@school.kr"))
+
+    assert response.status_code == 404
+    assert notes_of(client, other, "중1-A-02")[0]["content"] == NEW_NOTE["content"]  # 내용이 그대로다
+
+
+def test_cannot_delete_others_note(client, login_as):
+    """다른 상담사 학생의 일지를 지우려 하면 404. 그 일지는 남아 있다."""
+    other = login_as("other@school.kr")
+    others_case_id = case_id_of(client, other, "중1-A-02")
+    others_note = client.post(f"/api/cases/{others_case_id}/notes", json=NEW_NOTE, headers=other).json()
+
+    response = client.delete(f"/api/notes/{others_note['id']}", headers=login_as("test@school.kr"))
+
+    assert response.status_code == 404
+    assert len(notes_of(client, other, "중1-A-02")) == 1  # 지워지지 않고 남아 있다

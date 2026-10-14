@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from .core.security import decode_access_token
 from .database import get_db
-from .models import Case, Counselor, Student
+from .models import Case, Counselor, SessionNote, Student
 
 # 요청 머리말(Authorization: Bearer <로그인 토큰>)에서 토큰을 꺼내는 도구
 # 토큰이 아예 없으면 401. tokenUrl은 /docs의 Authorize 버튼이 로그인할 주소
@@ -50,3 +50,21 @@ def get_my_case(
     if case is None:  # 없는 케이스든 남의 케이스든 똑같이 — 존재 여부를 알려 주지 않는다
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="케이스를 찾을 수 없습니다.")
     return case
+
+def get_my_note(
+        # 주소의 note_id가 '내 상담일지'면 그 상담일지를 돌려준다. 없거나 남의 것이면 똑같이 404.
+        note_id: int,
+        counselor: Annotated[Counselor, Depends(get_current_counselor)],
+        db: Annotated[Session, Depends(get_db)],
+) -> SessionNote:   # -> : 이 함수가 돌려주는 값의 타입. SessionNote 모델 객체를 돌려준다.
+    note = (
+        db.query(SessionNote)
+        .join(SessionNote.case)  # 상담일지에 그 케이스를 이어 붙이고
+        .join(Case.student)      # 케이스에 그 학생을 이어 붙여서
+        .filter(SessionNote.id == note_id)  # 상담일지 번호가 맞는 것만
+        .filter(Student.counselor_id == counselor.id)   # 권한 필터는 DB에서 - 내 학생의 상담일지일 때만 찾아진다
+        .first()    # 첫 번째 상담일지를 가져온다. 없으면 None
+    )
+    if note is None:    # 없는 일지든 남의 일지든 똑같이 - 존재 여부를 알려 주지 않는다
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="상담일지를 찾을 수 없습니다.")
+    return note
