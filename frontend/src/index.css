@@ -48,3 +48,31 @@ body {
 .server-status[data-status="down"] {
   color: var(--clay);
 }
+
+
+/* 위쪽 머리말: 로고와 서버 상태 (모든 화면에 늘 떠 있음) */
+.app-header {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 14px 24px;
+  background: var(--paper-deep);
+  border-bottom: 1px solid var(--line);
+}
+
+.app-header .brand {
+  font-size: 22px;
+}
+
+.app-header .server-status {
+  font-size: 13px;
+}
+
+/* 아래 내용: 주소에 따라 바뀌는 화면 */
+.app-main {
+  padding: 24px;
+}
+
+a {
+  color: var(--moss);
+}
