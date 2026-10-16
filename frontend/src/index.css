@@ -76,3 +76,54 @@ body {
 a {
   color: var(--moss);
 }
+
+
+/* 로그인 화면 */
+.login {
+  max-width: 320px;
+}
+
+.login form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.login label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.login input {
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
+.login button {
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background: var(--moss);
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+
+.login button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* 실패 이유: 위기·경고 색 */
+.form-error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--clay);
+}
