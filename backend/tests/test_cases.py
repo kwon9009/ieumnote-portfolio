@@ -1,3 +1,5 @@
+from app.models import AuditLog, Counselor
+
 def case_id_of(client, headers, code):
     """그 상담사의 학생 목록에서, 학생 코드로 가장 최근 케이스 번호를 찾는다."""
     rows = client.get("/api/students", headers=headers).json()
@@ -45,3 +47,25 @@ def test_missing_and_others_case_look_the_same(client, login_as):
 
     assert missing.status_code == 404
     assert others.json() == missing.json()  # 남의 케이스와 없는 케이스의 답이 글자까지 같다
+
+def test_opening_my_case_leaves_one_audit_row(client, login_as, db):
+    """내 케이스르를 열면 열람 기록이 한 줄 남는다 - 누가, 무엇을, 어느 케이스에, 언제"""
+    me = login_as("test@school.kr")
+    case_id = case_id_of(client, me, "중2-A-07")
+
+    client.get(f"/api/cases/{case_id}", headers=me)
+    
+    # 감사 로그 확인
+    logs = db.query(AuditLog).all()
+    my_id = db.query(Counselor).filter_by(email="test@school.kr").one().id
+    assert len(logs) == 1
+    assert (logs[0].counselor_id, logs[0].action, logs[0].target_type, logs[0].target_id) == (my_id, "view_case", "case", case_id)
+    assert logs[0].created_at is not None  # 언제 열었는지 기록이 남는다
+
+def test_denied_case_leaves_no_audit_row(client, login_as, db):
+    """남의 케이스는 404로 열리지 않았으니 열람 기록도 남지 않는다."""
+    others_case_id = case_id_of(client, login_as("other@school.kr"), "중1-A-02")
+
+    client.get(f"/api/cases/{others_case_id}", headers=login_as("test@school.kr"))
+
+    assert db.query(AuditLog).count() == 0  # 열람 기록이 남지 않는다

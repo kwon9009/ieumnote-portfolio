@@ -105,3 +105,14 @@ def login_as(client):
         assert response.status_code == 200, response.text   # 로그인이 실패하면 서버가 보낸 이유를 같이 보여 준다.
         return {"Authorization": f"Bearer {response.json()['access_token']}"}
     return _login_as
+
+@pytest.fixture
+def db(client, tmp_path):
+    """테스트 DB를 직접 들여다볼 때 쓰는 세션. client가 만든 바로 그 파일(tmp_path/test.db)에 연결한다.
+    client를 먼저 받는 이유: client가 DB 파일과 테스트 데이터를 만든 다음이어야 하므로."""
+    engine = create_engine(f"sqlite:///{tmp_path / 'test.db'}")     # 테스트 DB 파일에 연결
+    session = sessionmaker(bind=engine)()                           # 세션을 찍어 내고
+    yield session                                                   # 테스트 함수에 넘겨 준 뒤, 테스트가 끝나면 아래 finally에서 닫는다
+    session.close()                                                 # 테스트가 끝나면 세션을 닫는다
+    engine.dispose()                                                # 테스트 DB 파일을 붙잡고 있는 연결을 모두 닫는다
+    

@@ -68,3 +68,19 @@ class SessionNote(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     case: Mapped["Case"] = relationship(back_populates="notes")
+
+class AuditLog(Base):
+    """민감정보 열람 기록 - 누가, 언제, 무엇을 봤는가 (backend/db-schema.sql의 audit_logs 테이블)
+    설계 원칙 "사람의 확인 행위를 데이터로 남긴다"의 첫 구현. 남기기만 하고, 고치거나 지우는 주소는 일부러 만들지 않는다.
+    """
+    __tablename__ = "audit_logs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))  # 누가
+    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case (나주에 view_run, export 등 추가 가능)
+    target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case
+    target_id: Mapped[int] = mapped_column(Integer)  # 어느 것에: 케이스 번호
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())  # 언제 - DB가 채운다 (SQLite는 UTC)s
+
+    
+    
