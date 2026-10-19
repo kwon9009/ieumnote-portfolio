@@ -68,3 +68,11 @@ export type NoteCreate = {
     content: string
     next_plan: string | null
 }
+
+// PATCH /api/notes/{id}로 보내는 모양 (schemas/note.py의 NoteUpdate). 보낸 칸만 바뀐다
+// ?: 는 "안 보내도 됨". next_plan을 ""로 보내면 지워지고, null이면 그대로 둔다
+export type NoteUpdate = {
+    held_at?: string
+    content?: string
+    next_plan?: string | null
+}

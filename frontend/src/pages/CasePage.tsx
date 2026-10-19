@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router"
 
-import { ApiError, getCase } from "../api"
+import { ApiError, deleteNote, getCase } from "../api"
 import NoteForm from "../components/NoteForm"
 import { RISK_LABEL, STATUS_LABEL } from "../labels"
 import type { CaseDetail, NoteOut } from "../types"
@@ -24,6 +24,11 @@ function CasePage() {
     }
     loadCase()
   }, [caseId, reloadCount]) // caseId나 reloadCount가 바뀌면 다시 불러온다
+
+  // 일지를 쓰거나 고치거나 지운 뒤: 케이스를 다시 불러오게 한다
+    function reload() {
+        setReloadCount(reloadCount + 1)
+    }
 
     if (error) {
     return (
@@ -50,14 +55,19 @@ function CasePage() {
         {detail.closed_at && <span> · {detail.closed_at.slice(0, 10)} 종결</span>}
       </p>
       {detail.summary && <p>{detail.summary}</p>}
-        <NoteForm caseId={caseId} onSaved={() => setReloadCount(reloadCount + 1)} />
+        <NoteForm caseId={caseId} onSaved={reload} />
       <h3>상담 일지 · {detail.notes.length}건</h3>
       {detail.notes.length === 0 ? (
         <p className="muted">아직 상담일지가 없습니다.</p>
       ) : (
         <ul className="note-list">
           {detail.notes.map((note, index) => (
-            <NoteItem key={note.id} note={note} session={detail.notes.length - index} />
+            <NoteItem key={note.id}
+            caseId={caseId}
+            note={note} 
+            session={detail.notes.length - index} 
+            onChanged={reload}
+            />
           ))}
         </ul>
       )}
@@ -65,8 +75,45 @@ function CasePage() {
   )
 }
 
-// 상담일지 한 건. 최신순이라 맨 위가 가장 큰 회기 번호
-function NoteItem({ note, session }: { note: NoteOut; session: number }) {
+// 상담일지 한 건. "고치기"를 누르면 그 자리가 고치기 폼으로 바뀐다
+function NoteItem({ caseId, note, session, onChanged }: {
+  caseId: string
+  note: NoteOut
+  session: number
+  onChanged: () => void // 고치거나 지운 뒤 부모에게 "다시 불러와 주세요"
+}) {
+  const [editing, setEditing] = useState(false) // 지금 고치는 중인가
+  const [error, setError] = useState("")
+
+  async function handleDelete() {
+    // 진짜로 지운다(MVP는 진짜 삭제). 되돌릴 수 없으니 한 번 더 묻는다
+    if (!window.confirm("이 상담일지를 지울까요? 지우면 되돌릴 수 없습니다.")) {
+      return
+    }
+    try {
+      await deleteNote(note.id)
+      onChanged()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    }
+}
+
+  if (editing) {
+    return (
+      <li className="note">
+        <NoteForm
+          caseId={caseId}
+          note={note}
+          onSaved={() => {
+            setEditing(false)
+            onChanged()
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      </li>
+    )
+  }
+
   return (
     <li className="note">
       <div className="note-when">
@@ -74,8 +121,14 @@ function NoteItem({ note, session }: { note: NoteOut; session: number }) {
       </div>
       <p className="note-content">{note.content}</p>
       {note.next_plan && <p className="note-plan">다음 계획 — {note.next_plan}</p>}
+      <div className="note-actions">
+        <button type="button" onClick={() => setEditing(true)}>고치기</button>
+        <button type="button" onClick={handleDelete}>지우기</button>
+      </div>
+      {error && <p className="form-error">{error}</p>}
     </li>
   )
 }
+
 
 export default CasePage

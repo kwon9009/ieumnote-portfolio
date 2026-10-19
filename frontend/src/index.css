@@ -325,3 +325,36 @@ a {
   opacity: 0.6;
   cursor: default;
 }
+
+/* 폼 아래 버튼 줄: 저장 · 취소 */
+.note-form-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+/* 취소처럼 덜 중요한 버튼: 바탕색 없이 글자만 */
+.note-form button.secondary {
+  background: none;
+  color: var(--ink-muted);
+}
+
+/* 일지마다 고치기 · 지우기: 작은 글자 버튼 */
+.note-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.note-actions button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.note-actions button:hover {
+  color: var(--ink);
+}

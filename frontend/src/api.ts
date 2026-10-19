@@ -1,6 +1,6 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
-import type { CaseDetail, CounselorOut, NoteCreate, NoteOut, StudentListItem, TokenOut } from "./types"
+import type { CaseDetail, CounselorOut, NoteCreate, NoteOut, NoteUpdate, StudentListItem, TokenOut } from "./types"
 
 const TOKEN_KEY = "ieumnote.token" // 브라우저 저장소(localStorage)에 토큰을 넣어 둘 이름
 
@@ -91,6 +91,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     if (!res.ok) {
         throw new ApiError(res.status, await errorMessage(res)) // 실패하면 화면에 보여 줄 문구를 담아 던진다
     }
+    if (res.status === 204) {
+        return undefined as T // 204 = 성공했지만 돌려줄 본문이 없음(지우기). 읽을 JSON이 없으니 여기서 끝낸다
+    }
     return res.json() // 성공하면 JSON을 파싱해서 돌려준다. <T> 모양으로
 }
 
@@ -116,4 +119,18 @@ export function createNote(caseId: string, note: NoteCreate): Promise<NoteOut> {
         headers: { "Content-Type": "application/json" }, // "본문은 JSON입니다"라는 표시
         body: JSON.stringify(note), // JS 객체를 JSON으로 바꿔서 보낸다
     })
+}
+
+// 상담일지 고치기: 보낸 칸만 바뀐다. 성공하면 고쳐진 일지(200)를 돌려준다
+export function updateNote(noteId: number, changes: NoteUpdate): Promise<NoteOut> {
+    return apiFetch<NoteOut>(`/api/notes/${noteId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes),
+    })
+}
+
+// 상담일지 지우기: 성공하면 204 - 돌려받는 것이 없다
+export function deleteNote(noteId: number): Promise<void> {
+    return apiFetch<void>(`/api/notes/${noteId}`, { method: "DELETE" })
 }
