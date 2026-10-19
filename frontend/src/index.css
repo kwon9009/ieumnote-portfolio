@@ -10,10 +10,17 @@
 
   /* 선 */
   --line: #D5CEB8;        /* 테두리 */
+  --line-soft: #EDEAE1;   /* 옅은 선: 표의 줄 사이 */
 
   /* 강조 */
   --moss: #5E7355;        /* 이끼: 로고·링크·주요 버튼 */
   --clay: #9E6055;        /* 점토: 위기·경고 */
+
+  /* 위험도 글자색 (design/Main.dc.html 학생 목록 시안) */
+  --risk-crisis: var(--clay);   /* 위기 */
+  --risk-elevated: #8A7038;     /* 주의: 황토 */
+  --risk-watch: var(--moss);    /* 관찰 */
+  --risk-none: #948F83;         /* 정상: 흐린 글자 */
 
   /* 글꼴 */
   --font-ui: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;  /* 화면 글자: 메뉴·버튼·설명 */
@@ -68,6 +75,26 @@ body {
   font-size: 13px;
 }
 
+/* 머리말 오른쪽: 내 이름과 로그아웃 */
+.app-header .account {
+  margin-left: auto;  /* 남는 공간을 왼쪽에 몰아 넣어 오른쪽 끝에 붙인다 */
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.app-header .account button {
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
 /* 아래 내용: 주소에 따라 바뀌는 화면 */
 .app-main {
   padding: 24px;
@@ -79,6 +106,23 @@ a {
 
 
 /* 로그인 화면 */
+.login-page {
+  max-width: 320px;
+  margin: 64px auto;
+  padding: 0 24px;
+}
+
+.login-page .brand {
+  margin: 0;
+  font-size: 30px;
+}
+
+.login-page .server-status {
+  display: block;  /* span은 원래 글줄 안에 끼는 상자라, 한 줄을 다 차지하게 바꿔 맨 아래에 둔다 */
+  margin-top: 24px;
+  font-size: 13px;
+}
+
 .login {
   max-width: 320px;
 }
@@ -126,4 +170,58 @@ a {
   margin: 0;
   font-size: 14px;
   color: var(--clay);
+}
+
+/* 흐린 보조 글자: 개수 · 불러오는 중 · 케이스 없음 */
+.muted {
+  color: var(--ink-muted);
+}
+
+/* 학생 목록 표 */
+.student-table {
+  width: 100%;
+  max-width: 640px;
+  border-collapse: collapse;  /* 칸마다 따로 그려지는 테두리를 한 줄로 합친다 */
+  font-size: 14px;
+}
+
+.student-table th {
+  text-align: left;
+  font-weight: normal;
+  font-size: 13px;
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--line);
+}
+
+.student-table th,
+.student-table td {
+  padding: 12px 10px;
+}
+
+.student-table td {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+/* 학생 코드는 기록 글자(바탕체) */
+.student-table .code {
+  font-family: var(--font-note);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+/* 위험도: data-risk 값에 따라 색이 바뀜 (서버 상태 표시와 같은 방식) */
+.risk[data-risk="crisis"] {
+  color: var(--risk-crisis);
+}
+
+.risk[data-risk="elevated"] {
+  color: var(--risk-elevated);
+}
+
+.risk[data-risk="watch"] {
+  color: var(--risk-watch);
+}
+
+.risk[data-risk="none"] {
+  color: var(--risk-none);
 }

@@ -1,6 +1,6 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
-import type { TokenOut } from "./types"
+import type { CounselorOut, StudentListItem, TokenOut } from "./types"
 
 const TOKEN_KEY = "ieumnote.token" // 브라우저 저장소(localStorage)에 토큰을 넣어 둘 이름
 
@@ -54,4 +54,37 @@ export async function login(email: string, password: string): Promise<void> {
     }
     const data: TokenOut = await res.json() // 성공하면 JSON을 파싱하고
     saveToken(data.access_token) // 토큰을 브라우저 저장소(localStorage)에 넣는다
+}
+
+// 모든 API 호출이 지나가는 문: 토큰을 붙여 보내고, 401이면 로그인 화면으로 보낸다 (로그인 요청만 예외 - 위의 login)
+// <T> : 돌려받을 데이터의 모양. 부르는 쪽에서 정한다 (예: apiFetch<CounselorOut>("/apit/auth/me") → CounselorOut 모양으로 돌려받는다)
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const headers = new Headers(init.headers) // 부르는 쪽이 준 헤더를 그대로 옮겨 담고
+    const token = getToken() // 브라우저 저장소(localStorage)에서 토큰을 꺼낸다
+    if (token) {
+        headers.set("Authorization", `Bearer ${token}`) // 토큰이 있으면 헤더에 붙인다. Bearer : "이 토큰을 가진 사람"
+    }
+
+    const res = await fetch(path, { ...init, headers }) // init의 나머지(method, body 등)는 그대로, headers만 새로 만든 걸로 바꿔서 fetch
+
+    if (res.status === 401) {
+        // 토큰이 없거나, 가짜거나, 만료됨 -> 토큰을 버리고 로그인 화면으로 (페이지를 새로 불러온다)
+        clearToken()
+        window.location.replace("/login") // replace : 뒤로 가기로 로그인 화면에 돌아오지 않게
+        throw new ApiError(401, "로그인이 필요합니다.") // 부른 쪽이 이어서 진행하지 않도록 여기서 멈춘다
+    }
+    if (!res.ok) {
+        throw new ApiError(res.status, await errorMessage(res)) // 실패하면 화면에 보여 줄 문구를 담아 던진다
+    }
+    return res.json() // 성공하면 JSON을 파싱해서 돌려준다. <T> 모양으로
+}
+
+// 지금 로그인한 상담사 (머리말의 이름에 쓴다)
+export function getMe(): Promise<CounselorOut> {
+    return apiFetch<CounselorOut>("/api/auth/me")
+}
+
+// 내 담당 학생 목록. 위험도가 높은 순서로 온다 (순서는 서버가 정한다)
+export function getStudents(): Promise<StudentListItem[]> {
+    return apiFetch<StudentListItem[]>("/api/students")
 }

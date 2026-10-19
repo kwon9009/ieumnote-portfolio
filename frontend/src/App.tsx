@@ -1,30 +1,27 @@
 import { Navigate, Route, Routes } from "react-router"
 
-import ServerCheck from "./components/ServerCheck"
+import AppLayout from "./components/AppLayout"
+import RequireLogin from "./components/RequireLogin"
 import CasePage from "./pages/CasePage"
 import LoginPage from "./pages/LoginPage"
 import StudentsPage from "./pages/StudentsPage"
 
-// 화면의 뼈대: 위쪽 머리말은 늘 그대로, 아래 내용은 주소에 따라 바뀐다
+// 주소 ↔ 화면 표. 로그인 화면은 누구나, 나머지는 문지기(RequireLogin)를 지나야 들어간다
 function App() {
   return (
-    <>
-      <header className="app-header">
-        <span className="brand">이음노트</span>
-        <ServerCheck />
-      </header>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
 
-      <main className="app-main">
-        {/* 주소 ↔ 화면 표. 지금 주소와 맞는 줄의 화면을 그린다 */}
-        <Routes>
+      {/* path 없는 Route: 주소를 차지하지 않고, 안쪽 화면들을 바깥에서 감싸기만 한다 */}
+      <Route element={<RequireLogin />}>
+        <Route element={<AppLayout />}>
           <Route path="/" element={<Navigate to="/students" replace />} />
-          <Route path="/login" element={<LoginPage />} />
           <Route path="/students" element={<StudentsPage />} />
           <Route path="/cases/:caseId" element={<CasePage />} />
           <Route path="*" element={<p>없는 주소입니다.</p>} />
-        </Routes>
-      </main>
-    </>
+        </Route>
+      </Route>
+    </Routes>
   )
 }
 

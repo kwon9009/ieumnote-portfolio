@@ -1,0 +1,49 @@
+import { useEffect, useState } from "react"
+import { Outlet, useNavigate } from "react-router"
+
+import { clearToken, getMe } from "../api"
+import type { CounselorOut } from "../types"
+import ServerCheck from "./ServerCheck"
+
+// 로그인한 뒤의 공통 틀: 위쪽 머리말(로고, 서버상태, 이름, 로그아웃) + 아래 내용(Outlet)
+function AppLayout() {
+    const navigate = useNavigate() // 코드에서 다른 주소로 이동할 때 쓰는 함수
+    const [me, setMe] = useState<CounselorOut | null>(null) // 로그인한 사람 정보. 없으면 null
+
+    // 틀이 처음 그려진 뒤 한 번: 내가 누구인지 서버에 묻는다
+    useEffect(() => {
+        async function loadMe() {
+            try {
+                setMe(await getMe()) // 성공하면 로그인한 사람 정보를 상태에 넣는다
+            } catch {
+                // 401이면 apiFetch가 이미 로그인 화면으로 보냈고, 서버가 꺼졌으면 옆의 서버 상태가 알려 준다.
+            }
+        }
+        loadMe()
+    }, [])
+
+    function handleLogout() {
+        clearToken() // 브라우저의 토큰을 지우는 것이 곧 로그아웃
+        navigate("/login", { replace: true}) // 로그인 화면으로 보내고, 뒤로 가기로 돌아오지 않게
+    }
+
+    return (
+        <>
+      <header className="app-header">
+        <span className="brand">이음노트</span>
+        <ServerCheck />
+        <div className="account">
+          {me && <span>{me.name} 선생님</span>}
+          <button type="button" onClick={handleLogout}>로그아웃</button>
+        </div>
+      </header>
+
+      <main className="app-main">
+        {/* 학생 목록 · 케이스 화면 등이 이 자리에 들어간다 */}
+        <Outlet />
+      </main>
+    </>
+    )
+}
+
+export default AppLayout

@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from "react"
 import { useNavigate } from "react-router"
 
 import { ApiError, login } from "../api"
+import ServerCheck from "../components/ServerCheck"
 
 // 로그인 화면: 이메일과 비밀번호를 받아 토큰을 얻고, 학생 목록으로 보낸다
 function LoginPage() {
@@ -26,36 +27,40 @@ function LoginPage() {
     }
   }
 
-  return (
-    <section className="login">
-      <h2>로그인</h2>
-      <form onSubmit={handleSubmit}>
-        <label>
-          이메일
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="username"
-            required
-          />
-        </label>
-        <label>
-          비밀번호
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            required
-          />
-        </label>
-        {error && <p className="form-error">{error}</p>}
-        <button type="submit" disabled={submitting}>
-          {submitting ? "확인 중…" : "로그인"}
-        </button>
-      </form>
-    </section>
+    return (
+    <main className="login-page">
+      <h1 className="brand">이음노트</h1>
+      <section className="login">
+        <h2>로그인</h2>
+        <form onSubmit={handleSubmit}>
+          <label>
+            이메일
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="username"
+              required
+            />
+          </label>
+          <label>
+            비밀번호
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+            />
+          </label>
+          {error && <p className="form-error">{error}</p>}
+          <button type="submit" disabled={submitting}>
+            {submitting ? "확인 중…" : "로그인"}
+          </button>
+        </form>
+      </section>
+      <ServerCheck />
+    </main>
   )
 }
 
