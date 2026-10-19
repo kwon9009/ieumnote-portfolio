@@ -1,6 +1,6 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
-import type { CaseDetail, CounselorOut, StudentListItem, TokenOut } from "./types"
+import type { CaseDetail, CounselorOut, NoteCreate, NoteOut, StudentListItem, TokenOut } from "./types"
 
 const TOKEN_KEY = "ieumnote.token" // 브라우저 저장소(localStorage)에 토큰을 넣어 둘 이름
 
@@ -27,6 +27,15 @@ export class ApiError extends Error {
     }
 }
 
+// 422(보낸 값이 스키마에 안 맞음)일 때: 문제가 된 칸 이름 -> 사람 말
+// 서버는 detail에 [{ loc: ["body", "content"], msg: "String should have ..."}]처럼 칸 위치와 영어 이유를 목록으로 준다
+const FIELD_MESSAGE: Record<string, string> = {
+    held_at: "상담 일시를 확인해 주세요.",
+    content: "회기 내용을 입력해 주세요.",
+    next_plan: "다음 계획을 확인해 주세요.",
+    case_id: "케이스 주소가 올바르지 않습니다.",
+}
+
 // 실패한 응답에서 화면에 보여 줄 문구를 꺼낸다
 async function errorMessage(res: Response): Promise<string> {
     if (res.status === 502) {
@@ -37,11 +46,17 @@ async function errorMessage(res: Response): Promise<string> {
         if (typeof body.detail === "string") {      // detail : 서버가 정한 실패 이유 문구가 있으면 그대로 화면에 표시
             return body.detail // 우리 서버가 정한 한국어 문구 (예: "이메일 또는 비밀번호가 올바르지 않습니다.")
         }
+        if (Array.isArray(body.detail) && body.detail.length > 0) { // 422: 이유가 목록으로 온다
+            const loc = body.detail[0].loc // 예: ["body", "content"]
+            const field = loc[loc.length - 1] // 맨 끝이 칸 이름: "content"
+            return FIELD_MESSAGE[field] || "입력한 값을 확인해 주세요."
+        }
     } catch {
         // 본문이 JSON이 아니면 아래 기본 문구
     }
     return `요청을 처리하지 못했습니다. (${res.status})`
 }
+
 
 // 로그인: 폼 형식으로 보내고(JSON이면 422), 성공하면 토큰을 저장한다.
 export async function login(email: string, password: string): Promise<void> {
@@ -92,4 +107,13 @@ export function getStudents(): Promise<StudentListItem[]> {
 // 케이스 하나와 학생, 상담일지(최신순), 내 학생의 케이스가 아니면 서버가 404
 export function getCase(caseId: string): Promise<CaseDetail> {
     return apiFetch<CaseDetail>(`/api/cases/${caseId}`)
+}
+
+// 상담일지 쓰기: JSON으로 보낸다(로그인만 폼 형식). 성공하면 서버가 만든 일지(201)를 돌려준다
+export function createNote(caseId: string, note: NoteCreate): Promise<NoteOut> {
+    return apiFetch<NoteOut>(`/api/cases/${caseId}/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" }, // "본문은 JSON입니다"라는 표시
+        body: JSON.stringify(note), // JS 객체를 JSON으로 바꿔서 보낸다
+    })
 }

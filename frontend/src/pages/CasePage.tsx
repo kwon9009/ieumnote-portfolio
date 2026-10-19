@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router"
 
 import { ApiError, getCase } from "../api"
+import NoteForm from "../components/NoteForm"
 import { RISK_LABEL, STATUS_LABEL } from "../labels"
 import type { CaseDetail, NoteOut } from "../types"
 
@@ -10,8 +11,9 @@ function CasePage() {
   const { caseId = "" } = useParams() // 주소 /cases/:caseId의 값 (글자). 타입상 없을 수도 있어서 빈 글자로 채워 둔다
   const [detail, setDetail] = useState<CaseDetail | null>(null) // null = 아직 불러오는 중
   const [error, setError] = useState("")
+  const [reloadCount, setReloadCount] = useState(0) // 일지를 저장할 때마다 1씩 늘려서, 아래 효과가 다시 케이스를 불러오게 한다
 
-  // 처음 그려진 뒤, 그리고 caseId가 바뀔 때마다: 그 케이스를 불러온다
+  // 처음 그려진 뒤, 그리고 caseId나 reloadCount가 바뀔 때마다: 그 케이스를 다시 불러온다
   useEffect(() => {
     async function loadCase() {
       try {
@@ -21,7 +23,7 @@ function CasePage() {
       }
     }
     loadCase()
-  }, [caseId])
+  }, [caseId, reloadCount]) // caseId나 reloadCount가 바뀌면 다시 불러온다
 
     if (error) {
     return (
@@ -48,7 +50,7 @@ function CasePage() {
         {detail.closed_at && <span> · {detail.closed_at.slice(0, 10)} 종결</span>}
       </p>
       {detail.summary && <p>{detail.summary}</p>}
-
+        <NoteForm caseId={caseId} onSaved={() => setReloadCount(reloadCount + 1)} />
       <h3>상담 일지 · {detail.notes.length}건</h3>
       {detail.notes.length === 0 ? (
         <p className="muted">아직 상담일지가 없습니다.</p>

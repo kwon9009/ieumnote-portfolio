@@ -61,3 +61,10 @@ export type CaseDetail = {
     student: StudentBrief
     notes: NoteOut[]    // 최신순 (서버가 정렬해서 준다)
 }
+
+// POST /api/cases/{id}/notes로 보내는 모양 (schemas/note.py의 NoteCreate). 작성자는 서버가 토큰에서 정한다
+export type NoteCreate = {
+    held_at: string     // "2026-10-19T14:30" - datetime-local 칸의 값 그대로 (Z 없음 = 한국 시간)
+    content: string
+    next_plan: string | null
+}

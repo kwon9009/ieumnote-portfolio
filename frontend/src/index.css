@@ -271,3 +271,57 @@ a {
   font-size: 14px;
   color: var(--moss);
 }
+
+/* 새 상담 기록 폼 */
+.note-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 24px 0;
+  padding: 16px;
+  background: var(--paper-deep);
+  border-radius: 10px;
+}
+
+.note-form h3 {
+  margin: 0;
+}
+
+.note-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.note-form input,
+.note-form textarea {
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
+.note-form textarea {
+  font-family: var(--font-note);  /* 적는 글도 기록 글자로 */
+  resize: vertical;               /* 세로로만 늘릴 수 있게 */
+}
+
+.note-form button {
+  align-self: flex-start;  /* 버튼이 폭 전체로 늘어나지 않게 */
+  padding: 9px 20px;
+  border: none;
+  border-radius: 8px;
+  background: var(--moss);
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+
+.note-form button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
