@@ -34,3 +34,30 @@ export type StudentListItem = {
     grade: number | null
     latest_case: CaseSummary | null     // 케이스가 한 번도 없던 학생은 null
 }
+
+// 상담일지 한 건 (schemas/note.py의 NoteOut)
+export type NoteOut = {
+    id: number
+    held_at: string     // "2026-07-22T15:00:00" - 한국 시간, 시간대 표시(Z) 없음
+    content: string
+    next_plan: string | null
+}
+
+// 다른 모양 안에 함께 살리는 학생 기본 정보 (schemas/student.py의 StudentBrief)
+export type StudentBrief = {
+    id: number
+    display_code: string
+    grade: number | null
+}
+
+// GET /api/cases/{id}의 응답 (schemas/case.py의 CaseDetail)
+export type CaseDetail = {
+    id: number
+    status: CaseStatus
+    risk_level: RiskLevel
+    opened_at: string
+    closed_at: string | null    // 아직 종결 안 했으면 null
+    summary: string | null
+    student: StudentBrief
+    notes: NoteOut[]    // 최신순 (서버가 정렬해서 준다)
+}

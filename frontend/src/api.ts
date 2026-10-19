@@ -1,6 +1,6 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
-import type { CounselorOut, StudentListItem, TokenOut } from "./types"
+import type { CaseDetail, CounselorOut, StudentListItem, TokenOut } from "./types"
 
 const TOKEN_KEY = "ieumnote.token" // 브라우저 저장소(localStorage)에 토큰을 넣어 둘 이름
 
@@ -87,4 +87,9 @@ export function getMe(): Promise<CounselorOut> {
 // 내 담당 학생 목록. 위험도가 높은 순서로 온다 (순서는 서버가 정한다)
 export function getStudents(): Promise<StudentListItem[]> {
     return apiFetch<StudentListItem[]>("/api/students")
+}
+
+// 케이스 하나와 학생, 상담일지(최신순), 내 학생의 케이스가 아니면 서버가 404
+export function getCase(caseId: string): Promise<CaseDetail> {
+    return apiFetch<CaseDetail>(`/api/cases/${caseId}`)
 }

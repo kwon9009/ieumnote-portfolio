@@ -225,3 +225,49 @@ a {
 .risk[data-risk="none"] {
   color: var(--risk-none);
 }
+
+/* 케이스 상세 */
+.case {
+  max-width: 640px;
+}
+
+.case-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.case-head h2 {
+  margin: 0;
+  font-family: var(--font-note);  /* 학생 코드는 기록 글자 */
+}
+
+/* 상담일지 목록 */
+.note-list {
+  list-style: none;  /* 줄 앞의 점(•)을 없앤다 */
+  margin: 0;
+  padding: 0;
+}
+
+.note {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.note-when {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.note-content {
+  margin: 6px 0;
+  font-family: var(--font-note);  /* 메모는 기록 글자 */
+  white-space: pre-wrap;          /* 적을 때 넣은 줄바꿈을 그대로 보여 준다 */
+}
+
+.note-plan {
+  margin: 0;
+  font-size: 14px;
+  color: var(--moss);
+}
