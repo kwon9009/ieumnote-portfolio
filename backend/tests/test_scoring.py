@@ -1,0 +1,218 @@
+"""채점 엔진 시험 (app/services/scoring.py). 순수 함수라 DB도 서버도 필요 없다."""
+import copy
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from app.services.scoring import DefinitionError, InvalidResponses, check_definition, score
+
+ASSESSMENTS_DIR = Path(__file__).resolve().parents[2] / "data" / "assessments"  # 저장소의 data/assessments
+ALL_IDS = sorted(path.stem for path in ASSESSMENTS_DIR.glob("*.json"))  # 검사 정의 파일이 늘면 아래 시험이 자동으로 늘어난다
+
+
+def load(assessment_id: str) -> dict:
+    return json.loads((ASSESSMENTS_DIR / f"{assessment_id}.json").read_text(encoding="utf-8"))
+
+
+def answers(*values: int) -> list[dict]:
+    """1번 문항부터 차례로 응답 목록을 만든다. answers(0, 1, 2) → [{"no": 1, "value": 0}, {"no": 2, "value": 1}, ...]"""
+    return [{"no": no, "value": value} for no, value in enumerate(values, start=1)]
+
+
+def answers_with_total(definition: dict, total: int) -> list[dict]:
+    """위기 문항은 0으로 두고, 나머지 문항을 앞에서부터 채워 원하는 총점을 만든다 (구간 경계 시험용)."""
+    top = max(option["value"] for option in definition["scale"])
+    left = total
+    responses = []
+    for item in definition["items"]:
+        value = 0 if item.get("crisis_flag") else min(top, left)
+        left -= value
+        responses.append({"no": item["no"], "value": value})
+    assert left == 0, "위기 문항을 빼고는 이 총점을 만들 수 없음"
+    return responses
+
+
+@pytest.fixture
+def phq_a():
+    return load("phq_a")
+
+
+@pytest.fixture
+def gad_7():
+    return load("gad_7")
+
+
+# ── 기본 동작 ──────────────────────────────────────────────
+
+def test_all_zero_is_normal_and_no_crisis(phq_a):
+    """전부 0점 → 정상 수준, 위기 아님."""
+    result = score(phq_a, answers(0, 0, 0, 0, 0, 0, 0, 0, 0))
+
+    assert (result.total, result.band_label, result.crisis, result.crisis_items) == (0, "정상 수준", False, [])
+
+
+def test_item_scores_are_kept(phq_a):
+    """문항별 점수가 남는다 (결과 화면의 문항별 점수)."""
+    result = score(phq_a, answers(0, 1, 2, 3, 0, 1, 2, 3, 0))
+
+    assert result.item_scores == {1: 0, 2: 1, 3: 2, 4: 3, 5: 0, 6: 1, 7: 2, 8: 3, 9: 0}
+    assert result.total == 12
+    assert result.band_guidance == "상담 개입 검토 (절단점 10 이상)"
+
+
+def test_order_and_extra_fields_do_not_matter(phq_a):
+    """응답 순서가 섞여도, 문항별 한 줄 입력(note)이 붙어도 점수는 같다."""
+    responses = list(reversed(answers(0, 1, 2, 3, 0, 1, 2, 3, 0)))
+    responses[0]["note"] = "요즘 잠을 잘 못 자요"
+
+    assert score(phq_a, responses).total == 12
+
+
+def test_inputs_are_not_changed(phq_a):
+    """순수 함수: 받은 정의와 응답을 고치지 않는다."""
+    responses = answers(1, 2, 3, 0, 1, 2, 3, 0, 1)
+    responses_before, definition_before = copy.deepcopy(responses), copy.deepcopy(phq_a)
+
+    score(phq_a, responses)
+
+    assert responses == responses_before
+    assert phq_a == definition_before
+
+
+# ── 구간 경계: 경계에서 틀리는 버그가 가장 흔하다 ──────────────────
+
+@pytest.mark.parametrize(("total", "label"), [
+    (4, "정상 수준"), (5, "경미한 수준"),
+    (9, "경미한 수준"), (10, "중간 수준"),
+    (14, "중간 수준"), (15, "다소 심한 수준"),
+    (19, "다소 심한 수준"), (20, "심한 수준"),
+])
+def test_phq_a_band_boundaries(phq_a, total, label):
+    result = score(phq_a, answers_with_total(phq_a, total))
+
+    assert (result.total, result.band_label) == (total, label)
+
+
+@pytest.mark.parametrize(("total", "label"), [
+    (4, "정상 수준"), (5, "경미한 수준"),
+    (9, "경미한 수준"), (10, "중간 수준"),
+    (14, "중간 수준"), (15, "심한 수준"),
+    (21, "심한 수준"),
+])
+def test_gad_7_band_boundaries(gad_7, total, label):
+    result = score(gad_7, answers_with_total(gad_7, total))
+
+    assert (result.total, result.band_label) == (total, label)
+
+
+# ── 위기 규칙: 총점과 상관없다 ────────────────────────────────
+
+def test_item_9_alone_is_crisis_even_with_total_1(phq_a):
+    """9번만 1점, 나머지 0점 → 총점 1(정상 수준)이어도 위기."""
+    result = score(phq_a, answers(0, 0, 0, 0, 0, 0, 0, 0, 1))
+
+    assert (result.total, result.band_label, result.crisis, result.crisis_items) == (1, "정상 수준", True, [9])
+
+
+def test_high_total_without_item_9_is_not_crisis(phq_a):
+    """총점이 높아도 9번이 0이면 위기 규칙은 걸리지 않는다 (높은 점수는 구간으로 드러난다)."""
+    result = score(phq_a, answers(3, 3, 3, 3, 3, 3, 3, 3, 0))
+
+    assert (result.total, result.band_label, result.crisis) == (24, "심한 수준", False)
+
+
+def test_phq_a_max_score(phq_a):
+    result = score(phq_a, answers(3, 3, 3, 3, 3, 3, 3, 3, 3))
+
+    assert (result.total, result.band_label, result.crisis_items) == (27, "심한 수준", [9])
+
+
+def test_gad_7_is_never_crisis(gad_7):
+    """GAD-7은 위기 규칙이 없다 → 어떤 응답이든 위기 아님."""
+    result = score(gad_7, answers(3, 3, 3, 3, 3, 3, 3))
+
+    assert (result.total, result.crisis, result.crisis_items) == (21, False, [])
+
+
+@pytest.mark.parametrize("assessment_id", ALL_IDS)
+def test_every_crisis_rule_fires_at_its_threshold(assessment_id):
+    """검사마다 위기 시험: 위기 문항에 기준 값을 넣으면 반드시 위기, 기준보다 낮으면 위기가 아니다.
+    위기 규칙이 빠지거나 바뀌면 이 시험이 실패한다 (외부 의견 '위기 감지 누락'에 대한 답의 첫 겹)."""
+    definition = load(assessment_id)
+    options = sorted(option["value"] for option in definition["scale"])
+    rules = definition.get("crisis_rule") or []
+    rules = rules if isinstance(rules, list) else [rules]
+
+    for rule in rules:
+        values = {item["no"]: options[0] for item in definition["items"]}  # 나머지는 모두 가장 낮은 값
+        values[rule["item_no"]] = rule["min_response"]
+        result = score(definition, [{"no": no, "value": value} for no, value in values.items()])
+        assert rule["item_no"] in result.crisis_items
+
+        lower = [v for v in options if v < rule["min_response"]]
+        if lower:
+            values[rule["item_no"]] = lower[-1]
+            result = score(definition, [{"no": no, "value": value} for no, value in values.items()])
+            assert rule["item_no"] not in result.crisis_items
+
+
+# ── 잘못된 응답은 채점을 거부 ────────────────────────────────
+
+ZEROS = answers(0, 0, 0, 0, 0, 0, 0, 0, 0)
+
+
+@pytest.mark.parametrize(("responses", "message"), [
+    (answers(0, 0, 0, 0, 0, 0, 0, 0), "응답이 빠진 문항: 9번"),
+    ([], "응답이 빠진 문항: 1번, 2번"),
+    (answers(0, 0, 0, 0, 0, 0, 0, 0, 4), "9번 문항의 응답이 보기에 없음: 4"),
+    (answers(0, 0, 0, 0, 0, 0, 0, 0, -1), "9번 문항의 응답이 보기에 없음: -1"),
+    (answers(0, 0, 0, 0, 0, 0, 0, 0, "2"), "9번 문항의 응답이 보기에 없음: '2'"),
+    (answers(0, 0, 0, 0, 0, 0, 0, 0, 1.5), "9번 문항의 응답이 보기에 없음: 1.5"),
+    (answers(0, 0, 0, 0, 0, 0, 0, 0, True), "9번 문항의 응답이 보기에 없음: True"),
+    (ZEROS + [{"no": 3, "value": 1}], "같은 문항이 두 번 들어옴: 3번"),
+    (ZEROS + [{"no": 10, "value": 0}], "검사에 없는 문항: 10"),
+    (ZEROS[:8] + [{"no": "9", "value": 0}], "검사에 없는 문항: '9'"),
+    ({"1": 0}, "응답은 문항별 목록이어야 합니다."),
+])
+def test_invalid_responses_are_rejected(phq_a, responses, message):
+    """문항 누락 · 보기 밖 값 · 중복 · 없는 문항 → 채점하지 않고 거부한다. 틀린 점수가 조용히 저장되는 것을 막는다."""
+    with pytest.raises(InvalidResponses, match=re.escape(message)):
+        score(phq_a, responses)
+
+
+def test_all_problems_are_reported_together(phq_a):
+    """문제가 여러 개면 한 번에 다 알려 준다 (하나 고치고 다시 보내기를 반복하지 않게)."""
+    with pytest.raises(InvalidResponses) as error:
+        score(phq_a, answers(5, 0, 0, 0, 0, 0, 0, 0))
+
+    assert "1번 문항의 응답이 보기에 없음: 5" in str(error.value)
+    assert "응답이 빠진 문항: 9번" in str(error.value)
+
+
+# ── 검사 정의 점검: data/assessments의 모든 검사 ────────────────────
+
+@pytest.mark.parametrize("assessment_id", ALL_IDS)
+def test_definition_is_consistent(assessment_id):
+    """문항 번호 · 보기 · 점수 범위 · 구간(빈틈 · 겹침 없음) · 위기 표시가 서로 맞는다."""
+    check_definition(load(assessment_id))
+
+
+def _broken(definition, change):
+    broken = copy.deepcopy(definition)
+    change(broken)
+    return broken
+
+
+@pytest.mark.parametrize(("change", "message"), [
+    (lambda d: d["scoring"]["bands"][1].update(min=6), "구간이 끊기거나 겹침"),  # 5점이 어느 구간에도 없음
+    (lambda d: d["scoring"]["bands"][-1].update(max=26), "최고점 27까지 닿지 않음"),
+    (lambda d: d["items"][8].update(crisis_flag=False), "crisis_flag"),  # 9번 위기 표시가 빠짐
+    (lambda d: d["crisis_rule"].update(item_no=12), "위기 규칙의 문항이 검사에 없음"),
+    (lambda d: d["items"].pop(), "점수 범위가 문항 · 보기와 안 맞음"),
+])
+def test_broken_definitions_are_caught(phq_a, change, message):
+    """정의 파일을 잘못 고치면 check_definition이 잡아낸다."""
+    with pytest.raises(DefinitionError, match=re.escape(message)):
+        check_definition(_broken(phq_a, change))
