@@ -3,11 +3,12 @@
 원칙 두 가지가 코드에 그대로 박혀 있다:
   1) students에는 실명이 없다. display_code(가명)만 있다.
   2) 위험 수준(risk_level)은 케이스에 붙는다 — 학생이라는 사람이 아니라 '지금 이 시기'의 상태.
-검사 관련 테이블(assessments 등)은 P2에서 추가한다.
+검사 관련 표(검사 정의 · 실시 기록 · 위기 알림 · 외부 검사 결과)는 P2 2-1에서 더함.
+
 """
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -32,10 +33,9 @@ class Student(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     display_code: Mapped[str] = mapped_column(String(30), unique=True)  # 예: "중2-A-07"
     grade: Mapped[int | None] = mapped_column(Integer)
-    counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))
+    counselor_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))       # 비어 있으면 "담당 없음"
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
-
-    counselor: Mapped["Counselor"] = relationship(back_populates="students")
+    counselor: Mapped["Counselor | None"] = relationship(back_populates="students")
     cases: Mapped[list["Case"]] = relationship(back_populates="student")
 
 
@@ -83,4 +83,66 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())  # 언제 - DB가 채운다 (SQLite는 UTC)s
 
     
+# ----- P2 검사 모듈 --------------------------
+class Assessment(Base):
+    """검사 정의 - 2계층 구조.
     
+    기본 제공(owner_id 없음): 사용 조건을 확인한 공개 검사. data/assessments/*.json에서 불러온다(2-3).
+    등록 검사(owner_id 있음): 자격, 사용권을 가진 상담사가 직접 등록한다 (나중에)
+    """
+    __tablename__ = "assessments"
+
+    id: Mapped[int] = mapped_column(String(50), primary_key=True)  # 검사 코드 ex) "phq_a", "gad_7" 같은 이름표 (번호가 아니라 글자)
+    name: Mapped[str] = mapped_column(String(100))  # 검사 이름
+    definition: Mapped[dict] = mapped_column(JSON)  # 문항, 보기, 채점 규칙 (2-2 엔진이 읽음)
+    version: Mapped[str] = mapped_column(String(20))  # 정의 버전. 공개 검사라면 data/assessments/*.json의 "version"과 일치해야 한다
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))  # NULL이면 기본 제공 검사, 아니면 등록 검사
+    visibility: Mapped[str] = mapped_column(String(20), default="builtin")  # builtin | private | shared
+    status: Mapped[str] = mapped_column(String(20), default="active")  # draft | active | retired
+    license_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)  # 등록자가 사용권을 확인했는가
+    license_note: Mapped[str | None] = mapped_column(Text)  # 사용권 근거 (출처 표기, 구매, 연구 허가)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())   # 언제 등록했는가
+
+class AssessmentRun(Base):
+    """검사 실시 한 번. 시작할 때 만들어지고, 제출하면 응답, 점수, 위기 여부가 채워진다(2-4)."""
+    __tablename__ = "assessment_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    assessment_id: Mapped[str] = mapped_column(ForeignKey("assessments.id"))
+    mode: Mapped[str] = mapped_column(String(20))   # paper(A 종이 후 입력) | onscreen(B 1:1 화면) | class(C 학급) - 결정 5
+    battery_run_id: Mapped[int | None] = mapped_column(Integer)     # 여러 검사를 묶어 실시할 때의 묶음 번호. 현재는 비워둠 (결정 6)
+    responses: Mapped[list | None] = mapped_column(JSON)    # 제출 전엔 비어 있음. [{"no": 1, "value": 2, "note": "..."}, ...] 같은 구조. 제출하면 2-4 엔진이 채워 넣는다
+    total_score: Mapped[int | None] = mapped_column(Integer)  # 제출 전엔 비어 있음. 제출하면 2-4 엔진이 채워 넣는다
+    band_label: Mapped[str | None] = mapped_column(String(50))  # "중간 수준" 등. 제출 전엔 비어 있음
+    crisis_flag: Mapped[bool] = mapped_column(Boolean, default=False)   # 위기 규칙이 걸렸는가
+    started_at: Mapped[datetime] = mapped_column(DateTime)  # 한국 시간 - 주소(API)에서 채운다
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)  # 비어 있으면 아직 제출 전
+
+class RiskAlert(Base):
+    """위기 알림. "알림이 갔는가"(created_at)와 "사람이 확인했는가(acknowledged_*)를 따로 남긴다 - 확인 처리는 P4 4-2."""
+    __tablename__ = "risk_alerts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    run_id: Mapped[int | None] = mapped_column(ForeignKey("assessment_runs.id"))    # 어느 검사 실시에서 나왔나 (검사 밖의 신호면 비움)
+    source: Mapped[str] = mapped_column(String(30))  # "assessment_Item" | "keyword_gate" | "classifier"
+    detail: Mapped[str] = mapped_column(Text)   # 무엇이 걸렸나 (예: "PHQ-A 9번 문항 2점")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())  # 알림이 생성된 시각
+    acknowledged_by: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))  # 누가 확인했나
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime)  # 비어 있으면 아직 아무도 확인 안 함
+
+class ExternalResult(Base):
+    """밖에서 실시한 검사의 결과만 기록한다 (MMPI처럼 문항 전산 입력이 금지된 검사). 검사지 · 문항은 저장하지 않는다."""
+    __tablename__ = "external_results"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    test_name: Mapped[str] = mapped_column(String(100))  # 'MMPI-A' 등
+    administered_at: Mapped[datetime] = mapped_column(DateTime)  # 실시일
+    administered_by: Mapped[str | None] = mapped_column(String(100))  # 실시 기관 · 플랫폼
+    scores: Mapped[list | None] = mapped_column(JSON)  # [{"scale": "D", "t": 71}, ...]
+    summary: Mapped[str | None] = mapped_column(Text)  # 해석 요약 — 민감정보, 실서비스에선 암호화 대상
+    attachment_path: Mapped[str | None] = mapped_column(String(255))  # 결과지 파일 위치 (나중에, 암호화 저장)
+    recorded_by: Mapped[int] = mapped_column(ForeignKey("counselors.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
