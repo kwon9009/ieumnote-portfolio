@@ -1,4 +1,4 @@
-"""가상 데이터 시드 — 화면 시안에 나오는 학생·케이스·일지를 그대로 DB에 넣는다.
+"""가상 데이터 시드 — 화면 시안에 나오는 학생·케이스·일지를 그대로 DB에 넣고, 기본 제공 검사도 올린다.
 
 실행: backend 폴더에서  python -m app.seed   (표는 먼저 alembic upgrade head로 만들어 둔다)
 주의: 실행할 때마다 표 안의 데이터를 전부 지우고 새로 채운다 (개발용 DB니까 괜찮다).
@@ -9,6 +9,7 @@ from datetime import datetime
 from .core.security import hash_password
 from .database import Base, SessionLocal
 from .models import Case, Counselor, SessionNote, Student
+from .services.builtin_assessments import sync_builtin_assessments
 
 DEMO_PASSWORD = "maum1234!"  # 두 상담사 계정 공통 데모 비밀번호
 
@@ -21,6 +22,9 @@ def run() -> None:
     # 다른 표를 가리키는 표(자식)부터 지워야 해서, 만드는 순서(sorted_tables)를 거꾸로 돈다
     for table in reversed(Base.metadata.sorted_tables):
         db.execute(table.delete())
+
+    # ── 기본 제공 검사 (data/assessments/*.json을 확인한 뒤 올림) ──
+    assessment_ids = sync_builtin_assessments(db)
 
     # ── 상담사 2명 ──────────────────────────────────────────
     seoyeon = Counselor(
@@ -104,6 +108,7 @@ def run() -> None:
           f"학생 {db.query(Student).count()}명, "
           f"케이스 {db.query(Case).count()}건, "
           f"상담일지 {db.query(SessionNote).count()}건 생성 완료")
+    print(f"기본 제공 검사 {len(assessment_ids)}종: {', '.join(assessment_ids)}")
     print(f"데모 계정: seoyeon@school.kr / jihun@school.kr (비밀번호: {DEMO_PASSWORD})")
     print(f"{seoyeon.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == seoyeon.id).count()}명")
     print(f"{jihun.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == jihun.id).count()}명")

@@ -4,6 +4,7 @@
   "full_name": "Patient Health Questionnaire for Adolescents (청소년 우울 선별검사)",
   "version": "0.1-draft",
   "license_note": "PHQ 원판은 Pfizer가 저작권 제한 없이 무료 공개. 한국어 문항은 공개 번안 연구 참고 렌더링 - 정식 배포 전 검증판 대조 필요.",
+  "license_confirmed": false,
   "target": "만 12-18세",
   "instruction": "지난 2주 동안, 다음과 같은 문제들로 인해 얼마나 자주 방해를 받았나요?",
   "timeframe_days": 14,

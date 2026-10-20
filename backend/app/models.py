@@ -92,7 +92,7 @@ class Assessment(Base):
     """
     __tablename__ = "assessments"
 
-    id: Mapped[int] = mapped_column(String(50), primary_key=True)  # 검사 코드 ex) "phq_a", "gad_7" 같은 이름표 (번호가 아니라 글자)
+    id: Mapped[str] = mapped_column(String(50), primary_key=True)  # 검사 코드 ex) "phq_a", "gad_7" 같은 이름표 (번호가 아니라 글자)
     name: Mapped[str] = mapped_column(String(100))  # 검사 이름
     definition: Mapped[dict] = mapped_column(JSON)  # 문항, 보기, 채점 규칙 (2-2 엔진이 읽음)
     version: Mapped[str] = mapped_column(String(20))  # 정의 버전. 공개 검사라면 data/assessments/*.json의 "version"과 일치해야 한다
