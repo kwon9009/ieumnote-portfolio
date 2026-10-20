@@ -6,7 +6,7 @@ __pycache__/
 .pytest_cache/
 
 # 데이터
-# DB -- seed.py로 다시 만듦. 실제 학생 데이터가 실수로 올라가는 것을 방지
+# DB -- alembic upgrade head + python -m app.seed로 다시 만듦. 실제 학생 데이터가 실수로 올라가는 것을 방지
 *.db
 # DB journal -- sqlite3에서 쓰는 임시 파일
 *.db-journal

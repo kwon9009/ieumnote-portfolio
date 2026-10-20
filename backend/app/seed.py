@@ -1,24 +1,26 @@
 """가상 데이터 시드 — 화면 시안에 나오는 학생·케이스·일지를 그대로 DB에 넣는다.
 
-실행: backend 폴더에서  python -m app.seed
-주의: 실행할 때마다 DB를 지우고 새로 만든다 (개발용 DB니까 괜찮다).
-      실제 학생 데이터는 정식으로 쓰기 전까지 절대 넣지 않는다.
+실행: backend 폴더에서  python -m app.seed   (표는 먼저 alembic upgrade head로 만들어 둔다)
+주의: 실행할 때마다 표 안의 데이터를 전부 지우고 새로 채운다 (개발용 DB니까 괜찮다).
+
 """
 from datetime import datetime
 
 from .core.security import hash_password
-from .database import Base, SessionLocal, engine
+from .database import Base, SessionLocal
 from .models import Case, Counselor, SessionNote, Student
 
 DEMO_PASSWORD = "maum1234!"  # 두 상담사 계정 공통 데모 비밀번호
 
 
 def run() -> None:
-    # 매번 깨끗한 상태에서 시작 — 기존 테이블을 지우고 다시 만든다
-    Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
 
     db = SessionLocal()
+
+    # 표는 Alembic이 만든다(alembic upgrade head). seed는 표 안의 데이터만 비우고 다시 채운다
+    # 다른 표를 가리키는 표(자식)부터 지워야 해서, 만드는 순서(sorted_tables)를 거꾸로 돈다
+    for table in reversed(Base.metadata.sorted_tables):
+        db.execute(table.delete())
 
     # ── 상담사 2명 ──────────────────────────────────────────
     seoyeon = Counselor(
