@@ -3,11 +3,12 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.orm import Session
+from sqlalchemy import or_
+from sqlalchemy.orm import Query, Session
 
 from .core.security import decode_access_token
 from .database import get_db
-from .models import AssessmentRun, Case, Counselor, SessionNote, Student
+from .models import Assessment, AssessmentRun, Case, Counselor, SessionNote, Student
 
 # 요청 머리말(Authorization: Bearer <로그인 토큰>)에서 토큰을 꺼내는 도구
 # 토큰이 아예 없으면 401. tokenUrl은 /docs의 Authorize 버튼이 로그인할 주소
@@ -91,3 +92,12 @@ def get_open_run(run: Annotated[AssessmentRun, Depends(get_my_run)]) -> Assessme
     if run.finished_at is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 제출한 검사입니다.")
     return run
+
+def usable_assessments(db: Session, counselor: Counselor) -> Query:
+    """이 상담사가 지금 쓸 수 있는 검사: 사용 중(active)이고, 기본 제공이거나 자기가 등록한 것.
+    검사 목록(2-5 ①)과 검사 시작(2-4 ①)이 이 조건 하나를 같이 쓴다 — 목록엔 보이는데 시작은 안 되는 일이 없게."""
+    return (
+        db.query(Assessment)
+        .filter(Assessment.status == "active")  # 사용 중지(retired) · 작성 중(draft)인 검사는 쓸 수 없다
+        .filter(or_(Assessment.owner_id.is_(None), Assessment.owner_id == counselor.id))  # 남이 등록한 검사는 쓸 수 없다
+    )

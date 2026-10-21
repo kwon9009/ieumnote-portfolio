@@ -1,6 +1,8 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
-import type { CaseDetail, CounselorOut, NoteCreate, NoteOut, NoteUpdate, StudentListItem, TokenOut } from "./types"
+import type {
+    AssessmentListItem, CaseDetail, CounselorOut, NoteCreate, NoteOut, NoteUpdate, RunMode, RunOut, StudentListItem, TokenOut,
+} from "./types"
 
 const TOKEN_KEY = "ieumnote.token" // 브라우저 저장소(localStorage)에 토큰을 넣어 둘 이름
 
@@ -34,6 +36,8 @@ const FIELD_MESSAGE: Record<string, string> = {
     content: "회기 내용을 입력해 주세요.",
     next_plan: "다음 계획을 확인해 주세요.",
     case_id: "케이스 주소가 올바르지 않습니다.",
+    assessment_id: "검사를 골라 주세요.",
+    mode: "실시 방식을 골라 주세요.",
 }
 
 // 실패한 응답에서 화면에 보여 줄 문구를 꺼낸다
@@ -127,6 +131,20 @@ export function updateNote(noteId: number, changes: NoteUpdate): Promise<NoteOut
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(changes),
+    })
+}
+
+// 내가 지금 쓸 수 있는 검사 목록 (검사 시작 화면). 기본 제공이 먼저, 이름순 (순서는 서버가 정한다)
+export function getAssessments(): Promise<AssessmentListItem[]> {
+    return apiFetch<AssessmentListItem[]>("/api/assessments")
+}
+
+// 검사 시작: 학생 · 검사 · 실시 방식만 보낸다(201). 시작 시각과 상담사는 서버가 정한다
+export function startRun(studentId: number, assessmentId: string, mode: RunMode): Promise<RunOut> {
+    return apiFetch<RunOut>("/api/runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ student_id: studentId, assessment_id: assessmentId, mode }),
     })
 }
 

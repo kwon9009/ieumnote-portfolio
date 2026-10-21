@@ -2,12 +2,11 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..core.clock import now_kst
 from ..database import get_db
-from ..deps import get_current_counselor, get_my_run, get_open_run  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
+from ..deps import get_current_counselor, get_my_run, get_open_run, usable_assessments  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
 from ..models import Assessment, AssessmentRun, AuditLog, Counselor, RiskAlert, Student
 from ..schemas.run import AnswerIn, RunCreate, RunDetail, RunForm, RunOut
 from ..services.scoring import (InvalidResponses, check_answer, check_item, is_crisis_answer, is_crisis_item, item_score,
@@ -17,14 +16,8 @@ router = APIRouter()
 
 
 def find_usable_assessment(db: Session, counselor: Counselor, assessment_id: str) -> Assessment | None:
-    """이 상담사가 지금 쓸 수 있는 검사: 사용 중(active)이고, 기본 제공이거나 자기가 등록한 것. 아니면 None."""
-    return (
-        db.query(Assessment)
-        .filter(Assessment.id == assessment_id)
-        .filter(Assessment.status == "active")  # 사용 중지(retired) · 작성 중(draft)인 검사는 시작할 수 없다
-        .filter(or_(Assessment.owner_id.is_(None), Assessment.owner_id == counselor.id))  # 남이 등록한 검사는 쓸 수 없다
-        .first()
-    )
+    """이 상담사가 지금 쓸 수 있는 검사 하나 (조건은 deps.usable_assessments — 검사 목록과 같은 조건). 아니면 None."""
+    return usable_assessments(db, counselor).filter(Assessment.id == assessment_id).first()
 
 
 def _add_alert(db: Session, run: AssessmentRun, no: int, source: str, detail: str) -> None:

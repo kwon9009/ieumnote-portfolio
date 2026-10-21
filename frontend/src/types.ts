@@ -69,6 +69,31 @@ export type NoteCreate = {
     next_plan: string | null
 }
 
+// GET /api/assessments의 한 줄 (schemas/assessment.py의 AssessmentListItem) — 검사 시작 화면에서 고르는 검사
+export type AssessmentListItem = {
+    id: string              // 예: "phq_a" — 검사를 시작할 때 이 값을 보낸다
+    name: string            // 예: "PHQ-A"
+    full_name: string | null
+    topic: string | null    // 예: "우울"
+    item_count: number      // 문항 수
+    minutes: number | null  // 대략 걸리는 시간(분)
+    has_crisis_item: boolean    // 위기 문항이 있는가
+    builtin: boolean        // 기본 제공 검사인가 (아니면 내가 등록한 검사)
+}
+
+// 실시 방식 (schemas/run.py의 RunCreate.mode): A 종이 후 입력 · B 1:1 화면 · C 학급 (DEV_FLOW 결정 5)
+export type RunMode = "paper" | "onscreen" | "class"
+
+// POST /api/runs의 응답 (schemas/run.py의 RunOut). 점수 · 위기 여부는 여기 없다 — 상담사용 결과 주소에서만
+export type RunOut = {
+    id: number
+    student_id: number
+    assessment_id: string
+    mode: RunMode
+    started_at: string      // 한국 시간, 서버가 정한다
+    finished_at: string | null  // 비어 있으면 아직 제출 전
+}
+
 // PATCH /api/notes/{id}로 보내는 모양 (schemas/note.py의 NoteUpdate). 보낸 칸만 바뀐다
 // ?: 는 "안 보내도 됨". next_plan을 ""로 보내면 지워지고, null이면 그대로 둔다
 export type NoteUpdate = {

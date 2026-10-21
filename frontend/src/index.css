@@ -7,14 +7,18 @@
   /* 글자 */
   --ink: #3B372C;         /* 먹: 기본 글자 */
   --ink-muted: #8C8574;   /* 흐린 먹: 날짜·보조 설명 */
+  --ink-soft: #6E6A5C;    /* 설명 글 (design/AssessStart.dc.html) */
+  --ink-faint: #B3AC9A;   /* 아주 흐린 글자: 고를 수 없는 것 · 바닥글 */
 
   /* 선 */
   --line: #D5CEB8;        /* 테두리 */
   --line-soft: #EDEAE1;   /* 옅은 선: 표의 줄 사이 */
+  --line-mid: #E2DCC9;    /* 고르기 목록의 줄 사이 (design/AssessStart.dc.html) */
 
   /* 강조 */
   --moss: #5E7355;        /* 이끼: 로고·링크·주요 버튼 */
   --clay: #9E6055;        /* 점토: 위기·경고 */
+  --clay-soft: #F5E4DA;   /* 옅은 점토: '위기 문항 포함' 표시 바탕 */
 
   /* 위험도 글자색 (design/Main.dc.html 학생 목록 시안) */
   --risk-crisis: var(--clay);   /* 위기 */
@@ -357,4 +361,214 @@ a {
 
 .note-actions button:hover {
   color: var(--ink);
+}
+
+
+/* 케이스 화면의 '검사 시작하기' 버튼 */
+.case-head .start-assessment {
+  margin-left: auto;  /* 오른쪽 끝으로 */
+  padding: 7px 14px;
+  border-radius: 8px;
+  background: var(--moss);
+  color: var(--paper);
+  font-size: 13.5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* 검사 시작 화면 (design/AssessStart.dc.html) */
+.assess-start {
+  max-width: 1040px;
+}
+
+.assess-start-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.assess-start-head a {
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.assess-start-head h2 {
+  margin: 0;
+  font-family: var(--font-note);
+  font-size: 21px;
+}
+
+/* 두 칸: 왼쪽 검사, 오른쪽 실시 방식. 좁은 화면에선 위아래로 */
+.assess-start-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 34px;
+  padding-top: 24px;
+}
+
+.assess-start fieldset {
+  flex: 1 1 360px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.assess-start legend {
+  padding: 0;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--ink-muted);
+  letter-spacing: 0.07em;
+}
+
+/* 고르기 한 줄: 라디오 + 이름 + 설명. 고른 줄은 짙은 종이 바탕 */
+.choice {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 15px 8px;
+  border-top: 1px solid var(--line-mid);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.choice:last-of-type {
+  border-bottom: 1px solid var(--line-mid);
+}
+
+.choice[data-selected="true"] {
+  background: var(--paper-deep);
+}
+
+.choice input {
+  margin: 0;
+  accent-color: var(--moss);  /* 라디오 동그라미를 이끼색으로 */
+}
+
+.choice-name {
+  font-family: var(--font-note);
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.choice-meta {
+  flex-grow: 1;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.badge-crisis {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--clay-soft);
+  color: var(--clay);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* 실시 방식 줄: 제목 아래 설명이 붙는다 */
+.choice-mode {
+  align-items: flex-start;
+}
+
+.choice-mode input {
+  margin-top: 5px;
+}
+
+.choice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.choice-title {
+  font-family: var(--font-note);
+  font-size: 16px;
+}
+
+.choice-letter {
+  margin-right: 8px;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.choice[data-selected="true"] .choice-letter {
+  color: var(--moss);
+}
+
+.choice-description {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+/* 아직 만들지 않은 방식: 흐리게, 누를 수 없게 */
+.choice[data-ready="false"] {
+  cursor: default;
+}
+
+.choice[data-ready="false"] .choice-title,
+.choice[data-ready="false"] .choice-description {
+  color: var(--ink-faint);
+}
+
+.badge-soon {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--paper-deep);
+  color: var(--ink-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
+/* 아래 줄: 안내 · 취소 · 시작 */
+.assess-start-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.assess-start-actions p {
+  margin: 0 auto 0 0;  /* 안내 글은 왼쪽, 버튼들은 오른쪽으로 */
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.assess-start-actions a {
+  font-size: 13.5px;
+  text-decoration: none;
+}
+
+.assess-start-actions button {
+  padding: 12px 22px;
+  border: none;
+  border-radius: 8px;
+  background: var(--moss);
+  color: var(--paper);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.assess-start-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.assess-start .form-error {
+  margin-top: 12px;
+}
+
+.assess-start-foot {
+  margin: 18px 0 0;
+  font-size: 11.5px;
+  color: var(--ink-faint);
 }

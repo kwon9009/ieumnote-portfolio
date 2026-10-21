@@ -2,6 +2,8 @@
   "id": "phq_a",
   "name": "PHQ-A",
   "full_name": "Patient Health Questionnaire for Adolescents (청소년 우울 선별검사)",
+  "topic": "우울",
+  "minutes": 5,
   "version": "0.1-draft",
   "license_note": "PHQ 원판은 Pfizer가 저작권 제한 없이 무료 공개. 한국어 문항은 공개 번안 연구 참고 렌더링 - 정식 배포 전 검증판 대조 필요.",
   "license_confirmed": false,

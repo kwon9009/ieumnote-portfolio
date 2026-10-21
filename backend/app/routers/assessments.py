@@ -1,0 +1,39 @@
+"""검사 목록 주소 — 검사 시작 화면(2-5 ①)이 고를 수 있는 검사들."""
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..deps import get_current_counselor, usable_assessments  # usable_assessments: '지금 쓸 수 있는 검사' 조건 (검사 시작과 같은 조건)
+from ..models import Assessment, Counselor
+from ..schemas.assessment import AssessmentListItem
+from ..services.scoring import is_crisis_item
+
+router = APIRouter()
+
+
+@router.get("/assessments", response_model=list[AssessmentListItem])
+def list_assessments(
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """내가 지금 쓸 수 있는 검사 목록: 사용 중인 기본 제공 검사, 그다음 내가 등록한 검사 — 각각 이름순."""
+    assessments = (
+        usable_assessments(db, counselor)
+        .order_by(Assessment.owner_id.is_not(None), Assessment.name)  # 기본 제공(owner_id 없음)이 먼저
+        .all()
+    )
+    return [
+        {
+            "id": assessment.id,
+            "name": assessment.name,
+            "full_name": assessment.definition.get("full_name"),
+            "topic": assessment.definition.get("topic"),
+            "item_count": len(assessment.definition["items"]),
+            "minutes": assessment.definition.get("minutes"),
+            "has_crisis_item": any(is_crisis_item(assessment.definition, item["no"]) for item in assessment.definition["items"]),
+            "builtin": assessment.owner_id is None,
+        }
+        for assessment in assessments
+    ]

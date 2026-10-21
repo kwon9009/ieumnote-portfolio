@@ -2,6 +2,8 @@
   "id": "gad_7",
   "name": "GAD-7",
   "full_name": "Generalized Anxiety Disorder-7 (불안 선별검사)",
+  "topic": "불안",
+  "minutes": 4,
   "version": "0.1-draft",
   "license_note": "GAD-7 원판은 Pfizer가 저작권 제한 없이 무료 공개. 한국어 문항은 공개 번안 연구 참고 렌더링 - 정식 배포 전 검증판 대조 필요.",
   "license_confirmed": false,

@@ -1,0 +1,14 @@
+"""검사 목록 스키마"""
+from pydantic import BaseModel
+
+
+class AssessmentListItem(BaseModel):
+    """검사 시작 화면의 한 줄 — 무엇을 하는 검사인지와 길이. 문항 · 채점 규칙은 담지 않는다."""
+    id: str  # 예: "phq_a" — 검사를 시작할 때 이 값을 보낸다
+    name: str  # 예: "PHQ-A"
+    full_name: str | None  # 예: "Patient Health Questionnaire for Adolescents (청소년 우울 선별검사)"
+    topic: str | None  # 예: "우울"
+    item_count: int  # 문항 수
+    minutes: int | None  # 대략 걸리는 시간(분)
+    has_crisis_item: bool  # 위기 문항이 있는가 — 상담사가 미리 알고 시작하도록 ('위기 문항 포함')
+    builtin: bool  # 기본 제공 검사인가 (아니면 내가 등록한 검사)
