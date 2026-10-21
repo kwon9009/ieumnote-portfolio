@@ -85,3 +85,9 @@ def get_my_run(
     if run is None:     # 없는 기록이든 남의 기록이든 똑같이 - 존재 여부를 알려 주지 않는다
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="검사 기록을 찾을 수 없습니다.")
     return run
+
+def get_open_run(run: Annotated[AssessmentRun, Depends(get_my_run)]) -> AssessmentRun:
+    """'내 학생의 검사'이고 아직 제출 전이면 돌려준다. 이미 제출했으면 409 — 문항 받기 · 저장 · 제출은 제출 전에만."""
+    if run.finished_at is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 제출한 검사입니다.")
+    return run

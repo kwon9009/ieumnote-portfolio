@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StrictInt
 
 
 class RunCreate(BaseModel):
@@ -40,3 +40,9 @@ class RunForm(BaseModel):
     instruction: str  # 예: "지난 2주 동안, 다음과 같은 문제들로 인해 얼마나 자주 방해를 받았나요?"
     options: list[FormOption]  # 모든 문항이 같은 보기를 쓴다
     items: list[FormItem]
+
+
+class AnswerIn(BaseModel):
+    """문항 하나의 응답. 문항 번호는 주소에서 받는다 (PUT /api/runs/{run_id}/answers/{no})."""
+    value: StrictInt  # 고른 보기 번호. 글자 "1" · true/false · 1.0은 숫자로 치지 않는다 (422)
+    note: str | None = Field(default=None, max_length=200)  # 이 문항에 덧붙인 한 줄 (선택)

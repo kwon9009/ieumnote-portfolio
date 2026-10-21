@@ -129,7 +129,8 @@ class RiskAlert(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
     run_id: Mapped[int | None] = mapped_column(ForeignKey("assessment_runs.id"))    # 어느 검사 실시에서 나왔나 (검사 밖의 신호면 비움)
-    source: Mapped[str] = mapped_column(String(30))  # "assessment_Item" | "keyword_gate" | "classifier"
+    item_no: Mapped[int | None] = mapped_column(Integer)  # 어느 문항에서 나왔나 — 같은 실시의 같은 문항은 알림 한 번 (2-4 ②)
+    source: Mapped[str] = mapped_column(String(30))  # "assessment_item" | "keyword_gate" | "classifier"
     detail: Mapped[str] = mapped_column(Text)   # 무엇이 걸렸나 (예: "PHQ-A 9번 문항 2점")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())  # 알림이 생성된 시각
     acknowledged_by: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))  # 누가 확인했나

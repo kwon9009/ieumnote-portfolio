@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from app.services.scoring import DefinitionError, InvalidResponses, check_definition, score
+from app.services.scoring import (DefinitionError, InvalidResponses, check_answer, check_definition, is_crisis_answer,
+                                  score)
 
 ASSESSMENTS_DIR = Path(__file__).resolve().parents[2] / "data" / "assessments"  # 저장소의 data/assessments
 ALL_IDS = sorted(path.stem for path in ASSESSMENTS_DIR.glob("*.json"))  # 검사 정의 파일이 늘면 아래 시험이 자동으로 늘어난다
@@ -156,6 +157,35 @@ def test_every_crisis_rule_fires_at_its_threshold(assessment_id):
             values[rule["item_no"]] = lower[-1]
             result = score(definition, [{"no": no, "value": value} for no, value in values.items()])
             assert rule["item_no"] not in result.crisis_items
+
+
+# ── 응답 하나씩 (2-4 ②: 문항마다 저장할 때) ─────────────────────
+
+@pytest.mark.parametrize(("assessment_id", "no", "value", "crisis"), [
+    ("phq_a", 9, 1, True), ("phq_a", 9, 3, True), ("phq_a", 9, 0, False),
+    ("phq_a", 8, 3, False),  # 위기 문항이 아니면 최고점이어도 아니다
+    ("gad_7", 7, 3, False),  # 위기 규칙이 없는 검사
+])
+def test_is_crisis_answer(assessment_id, no, value, crisis):
+    """응답 하나의 위기 판단 — score()의 위기 판단과 같은 함수다."""
+    assert is_crisis_answer(load(assessment_id), no, value) is crisis
+
+
+@pytest.mark.parametrize(("no", "value", "message"), [
+    (10, 0, "검사에 없는 문항: 10"),
+    ("9", 0, "검사에 없는 문항: '9'"),
+    (9, 4, "9번 문항의 응답이 보기에 없음: 4"),
+    (9, True, "9번 문항의 응답이 보기에 없음: True"),
+])
+def test_check_answer_rejects_with_the_same_words_as_score(phq_a, no, value, message):
+    """응답 하나 확인 — 거부 문구가 score()와 같다 (화면에 보이는 이유가 한 가지로)."""
+    with pytest.raises(InvalidResponses, match=re.escape(message)):
+        check_answer(phq_a, no, value)
+
+
+def test_check_answer_accepts_every_option(phq_a):
+    for option in phq_a["scale"]:
+        check_answer(phq_a, 9, option["value"])  # 예외가 나지 않으면 통과
 
 
 # ── 잘못된 응답은 채점을 거부 ────────────────────────────────

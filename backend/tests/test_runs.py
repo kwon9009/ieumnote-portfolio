@@ -1,10 +1,11 @@
-"""검사 실시 주소 시험 (2-4 ①: 시작하기 · 학생 화면용 문항)."""
+"""검사 실시 주소 시험 (2-4 ①: 시작하기 · 학생 화면용 문항 / ②: 문항마다 저장 · 위기 알림 · 제출)."""
 import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.models import Assessment, AssessmentRun, Counselor
+from app.models import Assessment, AssessmentRun, Counselor, RiskAlert
+from app.routers import runs
 from app.services.builtin_assessments import ASSESSMENTS_DIR, sync_builtin_assessments
 
 ALL_IDS = sorted(path.stem for path in ASSESSMENTS_DIR.glob("*.json"))
@@ -146,3 +147,258 @@ def test_form_requires_login(client):
     response = client.get("/api/runs/1/form")
 
     assert response.status_code == 401
+
+
+# ── 문항마다 저장 · 위기 알림 (2-4 ②) ───────────────────────
+
+def run_id_of(client, headers, assessment_id="phq_a"):
+    """내 학생 중2-A-07에게 검사를 시작하고 실시 번호를 돌려준다."""
+    return start(client, headers, assessment_id=assessment_id).json()["id"]
+
+
+def answer(client, headers, run_id, no, value, note=None):
+    """문항 하나의 응답을 저장한다 (PUT)."""
+    body = {"value": value} if note is None else {"value": value, "note": note}
+    return client.put(f"/api/runs/{run_id}/answers/{no}", json=body, headers=headers)
+
+
+def answer_all(client, headers, run_id, values):
+    """1번 문항부터 차례로 저장한다. answer_all(..., [0, 1, 2]) → 1번 0, 2번 1, 3번 2."""
+    for no, value in enumerate(values, start=1):
+        assert answer(client, headers, run_id, no, value).status_code == 204
+
+
+def saved_run(db, run_id):
+    """DB에 저장된 그대로의 검사 실시. 이 세션이 들고 있던 옛 값은 버리고 다시 읽는다."""
+    db.expire_all()
+    return db.get(AssessmentRun, run_id)
+
+
+def alerts_of(db, run_id):
+    db.expire_all()
+    return db.query(RiskAlert).filter(RiskAlert.run_id == run_id).all()
+
+
+def korea_now():
+    return datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
+
+
+def fail_to_alert(*args, **kwargs):
+    raise RuntimeError("알림 저장이 실패한 상황을 흉내")
+
+
+def test_answer_is_saved_with_note(client, login_as, db):
+    """응답 하나를 저장 → 204(내용 없음). 덧붙인 한 줄도 앞뒤 공백을 떼고 같이 남는다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+
+    response = answer(client, me, run_id, 3, 2, note="  새벽에 자주 깨요  ")
+
+    assert (response.status_code, response.content) == (204, b"")
+    assert saved_run(db, run_id).responses == [{"no": 3, "value": 2, "note": "새벽에 자주 깨요"}]
+
+
+def test_answering_again_replaces_and_keeps_order(client, login_as, db):
+    """같은 문항을 다시 보내면 바꾼다(문항마다 한 줄). 순서가 섞여 와도 문항 번호순으로 저장."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+
+    answer(client, me, run_id, 2, 3)
+    answer(client, me, run_id, 1, 1)
+    answer(client, me, run_id, 1, 0)  # 1번을 다시 — 정렬하지 않으면 [2번, 1번] 순서로 남는다
+
+    assert saved_run(db, run_id).responses == [{"no": 1, "value": 0}, {"no": 2, "value": 3}]
+
+
+def test_crisis_answer_alerts_the_counselor_at_once(client, login_as, db):
+    """PHQ-A 9번에 '며칠 동안'(1) → 제출 전, 답한 그 순간에 알림 한 건 (시안 CrisisMoment). 아직 아무도 확인 안 함."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+
+    answer(client, me, run_id, 9, 1)
+
+    [alert] = alerts_of(db, run_id)
+    run = saved_run(db, run_id)
+    assert (alert.student_id, alert.item_no, alert.source, alert.detail) == (
+        run.student_id, 9, "assessment_item", "PHQ-A 9번 문항 · 며칠 동안 (1점)")
+    assert abs(alert.created_at - korea_now()) < timedelta(minutes=1)  # 한국 시간 (UTC였다면 9시간 차이)
+    assert (alert.acknowledged_by, alert.acknowledged_at) == (None, None)
+    assert run.finished_at is None  # 아직 제출 전
+
+
+def test_student_screen_gets_the_same_reply_either_way(client, login_as):
+    """위기 응답이든 아니든 학생 화면이 받는 답은 똑같다 — 204, 내용 없음 (학생 화면 무반응 원칙)."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+
+    normal = answer(client, me, run_id, 1, 1)
+    crisis = answer(client, me, run_id, 9, 1)
+
+    assert (normal.status_code, normal.content) == (crisis.status_code, crisis.content) == (204, b"")
+
+
+def test_crisis_alert_is_made_once_and_never_removed(client, login_as, db):
+    """같은 문항에 다시 답해도 알림은 한 건. 0(위기 아님)으로 바꿔도 지우지 않는다 — 위기 응답을 했다는 사실은 남아야 한다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+
+    answer(client, me, run_id, 9, 1)
+    answer(client, me, run_id, 9, 3)
+    answer(client, me, run_id, 9, 0)
+
+    assert len(alerts_of(db, run_id)) == 1
+    assert saved_run(db, run_id).responses == [{"no": 9, "value": 0}]
+
+
+@pytest.mark.parametrize(("assessment_id", "values"), [
+    ("phq_a", [3, 3, 3, 3, 3, 3, 3, 3, 0]),  # 총점이 높아도 9번이 0이면 알림 없음 — 높은 점수는 구간으로 드러난다
+    ("gad_7", [3, 3, 3, 3, 3, 3, 3]),        # GAD-7은 위기 규칙이 없다
+])
+def test_no_alert_without_a_crisis_answer(client, login_as, db, assessment_id, values):
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me, assessment_id)
+
+    answer_all(client, me, run_id, values)
+
+    assert alerts_of(db, run_id) == []
+
+
+@pytest.mark.parametrize(("no", "body", "reason"), [
+    (10, {"value": 0}, "검사에 없는 문항: 10"),
+    (9, {"value": 4}, "9번 문항의 응답이 보기에 없음: 4"),   # 4는 '위기 기준 이상'이기도 하다 — 확인이 먼저라 알림도 없어야
+    (9, {"value": -1}, "9번 문항의 응답이 보기에 없음: -1"),
+    (9, {"value": "1"}, "value"),   # 글자 "1"
+    (9, {"value": True}, "value"),  # true/false는 숫자로 치지 않는다
+    (9, {"value": 1.5}, "value"),
+    (9, {}, "value"),               # 값이 빠짐
+    (9, {"value": 1, "note": "가" * 201}, "note"),  # 한 줄은 200자까지
+])
+def test_invalid_answers_are_422_and_leave_nothing(client, login_as, db, no, body, reason):
+    """잘못된 응답은 422 — 저장도, 알림도 없다. 채점 엔진이 거부한 경우엔 이유 문구, 모양이 틀린 경우엔 틀린 칸이 온다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+
+    response = client.put(f"/api/runs/{run_id}/answers/{no}", json=body, headers=me)
+
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert reason in (detail if isinstance(detail, str) else detail[0]["loc"])
+    assert saved_run(db, run_id).responses is None
+    assert alerts_of(db, run_id) == []
+
+
+def test_others_or_missing_run_cannot_be_answered_or_submitted(client, login_as, db):
+    """남의 학생 검사든 없는 검사든, 저장과 제출 모두 똑같이 404. 남의 검사엔 아무것도 남지 않는다."""
+    others_run = start(client, login_as("other@school.kr"), code="중1-A-02").json()["id"]
+    me = login_as("test@school.kr")
+
+    for run_id in (others_run, 9999):
+        saving = answer(client, me, run_id, 9, 1)
+        submitting = client.post(f"/api/runs/{run_id}/submit", headers=me)
+        assert saving.status_code == submitting.status_code == 404
+        assert saving.json() == submitting.json() == {"detail": "검사 기록을 찾을 수 없습니다."}
+    assert saved_run(db, others_run).responses is None
+    assert alerts_of(db, others_run) == []
+
+
+def test_answer_and_alert_are_saved_together(client, login_as, db, monkeypatch):
+    """알림을 만들다 실패하면 응답도 저장되지 않는다 — 둘 다 되거나 둘 다 안 되거나 (한 번에 커밋)."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    monkeypatch.setattr(runs, "add_crisis_alert", fail_to_alert)
+
+    with pytest.raises(RuntimeError):
+        answer(client, me, run_id, 9, 1)
+
+    assert saved_run(db, run_id).responses is None
+
+
+# ── 제출 (2-4 ②) ─────────────────────────────────────
+
+def test_submit_scores_and_finishes(client, login_as, db):
+    """다 답하고 제출 → 204, 내용 없음. 점수 · 구간 · 위기 여부 · 제출 시각은 서버에만 남는다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    answer_all(client, me, run_id, [0, 1, 2, 3, 0, 1, 2, 3, 0])  # 총점 12, 9번 0
+
+    response = client.post(f"/api/runs/{run_id}/submit", headers=me)
+
+    assert (response.status_code, response.content) == (204, b"")
+    run = saved_run(db, run_id)
+    assert (run.total_score, run.band_label, run.crisis_flag) == (12, "중간 수준", False)
+    assert abs(run.finished_at - korea_now()) < timedelta(minutes=1)
+    assert alerts_of(db, run_id) == []
+
+
+def test_submit_with_crisis_answer_keeps_a_single_alert(client, login_as, db):
+    """9번만 1점 → 총점 1(정상 수준)이어도 결과에 위기 표시. 저장할 때 알림이 이미 갔으니 제출해도 한 건 그대로."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    answer_all(client, me, run_id, [0, 0, 0, 0, 0, 0, 0, 0, 1])
+
+    client.post(f"/api/runs/{run_id}/submit", headers=me)
+
+    run = saved_run(db, run_id)
+    assert (run.total_score, run.band_label, run.crisis_flag) == (1, "정상 수준", True)
+    assert len(alerts_of(db, run_id)) == 1
+
+
+def test_submit_with_missing_answers_is_422(client, login_as, db):
+    """빠진 문항이 있으면 채점하지 않고 422 — 어느 문항인지 알려 준다. 검사는 그대로 진행 중."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    answer_all(client, me, run_id, [0, 0, 0, 0, 0, 0, 0, 0])  # 9번이 빠짐
+
+    response = client.post(f"/api/runs/{run_id}/submit", headers=me)
+
+    assert (response.status_code, response.json()) == (422, {"detail": "응답이 빠진 문항: 9번"})
+    run = saved_run(db, run_id)
+    assert (run.total_score, run.finished_at) == (None, None)
+
+
+def test_after_submit_form_answers_and_submit_are_409(client, login_as):
+    """제출한 검사는 문항을 다시 내주지 않고, 답을 고치거나 다시 제출할 수도 없다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    answer_all(client, me, run_id, [0] * 9)
+    client.post(f"/api/runs/{run_id}/submit", headers=me)
+
+    for response in (
+        client.get(f"/api/runs/{run_id}/form", headers=me),
+        answer(client, me, run_id, 1, 3),
+        client.post(f"/api/runs/{run_id}/submit", headers=me),
+    ):
+        assert (response.status_code, response.json()) == (409, {"detail": "이미 제출한 검사입니다."})
+
+
+def put_answers_directly(db, run_id, values):
+    """문항마다 저장(PUT)을 거치지 않고 응답을 DB에 바로 넣는다 — 안전망 시험용."""
+    run = saved_run(db, run_id)
+    run.responses = [{"no": no, "value": value} for no, value in enumerate(values, start=1)]
+    db.commit()
+
+
+def test_submit_makes_the_alert_if_saving_did_not(client, login_as, db):
+    """안전망: 응답이 문항마다 저장을 거치지 않았더라도(다른 길로 들어온 응답), 제출 때 위기 알림을 만든다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    put_answers_directly(db, run_id, [0, 0, 0, 0, 0, 0, 0, 0, 2])
+
+    client.post(f"/api/runs/{run_id}/submit", headers=me)
+
+    [alert] = alerts_of(db, run_id)
+    assert (alert.item_no, alert.detail) == (9, "PHQ-A 9번 문항 · 1주일 이상 (2점)")
+
+
+def test_submit_result_and_alert_are_saved_together(client, login_as, db, monkeypatch):
+    """제출 때 알림을 만들다 실패하면 결과도 남지 않는다 — 채점은 저장됐는데 알림이 없는 상황이 최악이라서."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    put_answers_directly(db, run_id, [0, 0, 0, 0, 0, 0, 0, 0, 1])
+    monkeypatch.setattr(runs, "add_crisis_alert", fail_to_alert)
+
+    with pytest.raises(RuntimeError):
+        client.post(f"/api/runs/{run_id}/submit", headers=me)
+
+    run = saved_run(db, run_id)
+    assert (run.total_score, run.crisis_flag, run.finished_at) == (None, False, None)

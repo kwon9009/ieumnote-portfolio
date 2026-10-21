@@ -93,6 +93,25 @@ def check_definition(definition: dict[str, Any]) -> None:
         raise DefinitionError(f"{definition.get('id')}: " + " / ".join(problems))
 
 
+def check_answer(definition: dict[str, Any], no: Any, value: Any) -> None:
+    """응답 하나를 확인한다 (문항마다 저장할 때, 2-4 ②). 틀리면 InvalidResponses — score()와 같은 문구."""
+    if not _is_int(no) or no not in [item["no"] for item in definition["items"]]:
+        raise InvalidResponses(f"검사에 없는 문항: {no!r}")
+    if not _is_int(value) or value not in {option["value"] for option in definition["scale"]}:
+        raise InvalidResponses(f"{no}번 문항의 응답이 보기에 없음: {value!r}")
+
+
+def is_crisis_answer(definition: dict[str, Any], no: int, value: int) -> bool:
+    """응답 하나가 위기 규칙에 걸리는가. 총점과 상관없이 그 문항 하나만 본다 (예: PHQ-A 9번이 1 이상이면 위기).
+    채점(score)과 문항마다 저장(2-4 ②)이 이 함수 하나를 같이 쓴다 — 위기 판단이 두 군데로 갈라지지 않게."""
+    for rule in _crisis_rules(definition):
+        if rule.get("trigger") != "item_response":
+            raise DefinitionError(f"모르는 위기 규칙: {rule.get('trigger')}")
+        if rule["item_no"] == no and value >= rule["min_response"]:
+            return True
+    return False
+
+
 def _checked_values(definition: dict[str, Any], responses: Any) -> dict[int, int]:
     """응답을 하나씩 확인해서 {문항 번호: 응답 값}으로 돌려준다. 문제는 전부 모아 한 번에 알린다."""
     if not isinstance(responses, list):
@@ -154,11 +173,5 @@ def _crisis_rules(definition: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _crisis_items(definition: dict[str, Any], values: dict[int, int]) -> list[int]:
-    """위기 규칙에 걸린 문항 번호. 총점과 상관없이 문항 하나만 보고 정한다 (예: PHQ-A 9번이 1 이상이면 위기)."""
-    hits = set()
-    for rule in _crisis_rules(definition):
-        if rule.get("trigger") != "item_response":
-            raise DefinitionError(f"모르는 위기 규칙: {rule.get('trigger')}")
-        if values[rule["item_no"]] >= rule["min_response"]:
-            hits.add(rule["item_no"])
-    return sorted(hits)
+    """위기 규칙에 걸린 문항 번호 — 문항마다 is_crisis_answer로 본다 (문항마다 저장할 때와 같은 판단)."""
+    return [no for no in sorted(values) if is_crisis_answer(definition, no, values[no])]
