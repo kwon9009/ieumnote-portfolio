@@ -20,29 +20,37 @@ class DefinitionError(ValueError):
 
 @dataclass(frozen=True)
 class ScoreResult:
-    total: int  # 총점
-    band_label: str  # 구간 이름 (예: "중간 수준")
-    band_guidance: str  # 구간 안내 (상담사용, 예: "상담 개입 검토")
-    crisis: bool  # 위기 규칙이 하나라도 걸렸는가 — 총점과 상관없다
+    total: int | None  # 총점. 건너뛴 문항이 있으면 None (산출 불가)
+    band_label: str | None  # 구간 이름 (예: "중간 수준"). 총점이 없으면 None
+    band_guidance: str | None  # 구간 안내 (상담사용, 예: "상담 개입 검토"). 총점이 없으면 None
+    crisis: bool  # 위기 규칙이 하나라도 걸렸는가 — 총점과 상관없다 (답한 문항으로 본다)
     crisis_items: list[int]  # 위기 규칙에 걸린 문항 번호 (예: [9])
-    item_scores: dict[int, int]  # 문항 번호 → 점수 (결과 화면의 문항별 점수)
+    item_scores: dict[int, int]  # 문항 번호 → 점수 (답한 문항만, 결과 화면의 문항별 점수)
+    skipped_items: list[int]  # 학생이 건너뛴 문항 번호 — 답하지 않은 것도 정보다 (2-4 ②-b)
 
 
 def score(definition: dict[str, Any], responses: list[dict[str, Any]]) -> ScoreResult:
-    """응답을 채점한다. 응답은 [{"no": 1, "value": 2}, ...] 모양 (다른 칸, 예: "note"는 무시한다)."""
-    values = _checked_values(definition, responses)  # {문항 번호: 응답 값}
+    """응답을 채점한다. 응답은 [{"no": 1, "value": 2}, {"no": 9, "skipped": true}, ...] 모양 (다른 칸, 예: "note"는 무시한다).
+    모든 문항이 '답함' 또는 '건너뜀'이어야 한다 — 아예 빠진 문항(아직 안 본 문항)이 있으면 거부한다."""
+    values, skipped = _checked_values(definition, responses)  # {문항 번호: 응답 값}, [건너뛴 문항]
     # 문항별 점수: 지금 두 검사는 응답 값 그대로. 역채점 · 하위척도가 있는 검사를 받게 되면 여기서 바꾼다
     item_scores = {no: values[no] for no in sorted(values)}
-    total = _total(definition, item_scores)
-    band = _band(definition, total)
-    crisis_items = _crisis_items(definition, values)
+    crisis_items = _crisis_items(definition, values)  # 답한 문항으로 판단 — 건너뛴 위기 문항은 저장 단계에서 따로 알린다
+    if skipped:
+        # 무응답이 있으면 총점 · 구간을 내지 않는다 ('애매하면 계산하지 않는다').
+        # 검사별 무응답 규칙(예: APA판 PHQ-9 — 1~2문항이면 비례 환산)은 지침을 확인한 뒤 정의 파일에 출처와 함께 넣는다
+        total, band = None, None
+    else:
+        total = _total(definition, item_scores)
+        band = _band(definition, total)
     return ScoreResult(
         total=total,
-        band_label=band["label"],
-        band_guidance=band.get("guidance", ""),
+        band_label=band["label"] if band else None,
+        band_guidance=band.get("guidance", "") if band else None,
         crisis=bool(crisis_items),
         crisis_items=crisis_items,
         item_scores=item_scores,
+        skipped_items=skipped,
     )
 
 
@@ -93,12 +101,22 @@ def check_definition(definition: dict[str, Any]) -> None:
         raise DefinitionError(f"{definition.get('id')}: " + " / ".join(problems))
 
 
-def check_answer(definition: dict[str, Any], no: Any, value: Any) -> None:
-    """응답 하나를 확인한다 (문항마다 저장할 때, 2-4 ②). 틀리면 InvalidResponses — score()와 같은 문구."""
+def check_item(definition: dict[str, Any], no: Any) -> None:
+    """검사에 있는 문항 번호인가 (건너뛰기를 저장할 때도). 아니면 InvalidResponses — score()와 같은 문구."""
     if not _is_int(no) or no not in [item["no"] for item in definition["items"]]:
         raise InvalidResponses(f"검사에 없는 문항: {no!r}")
+
+
+def check_answer(definition: dict[str, Any], no: Any, value: Any) -> None:
+    """응답 하나를 확인한다 (문항마다 저장할 때, 2-4 ②). 틀리면 InvalidResponses — score()와 같은 문구."""
+    check_item(definition, no)
     if not _is_int(value) or value not in {option["value"] for option in definition["scale"]}:
         raise InvalidResponses(f"{no}번 문항의 응답이 보기에 없음: {value!r}")
+
+
+def is_crisis_item(definition: dict[str, Any], no: int) -> bool:
+    """위기 규칙이 걸린 문항인가 (예: PHQ-A 9번). 이 문항을 건너뛰면 상담사에게 '확인 권장'을 알린다 (2-4 ②-b)."""
+    return any(rule.get("item_no") == no for rule in _crisis_rules(definition))
 
 
 def is_crisis_answer(definition: dict[str, Any], no: int, value: int) -> bool:
@@ -112,14 +130,15 @@ def is_crisis_answer(definition: dict[str, Any], no: int, value: int) -> bool:
     return False
 
 
-def _checked_values(definition: dict[str, Any], responses: Any) -> dict[int, int]:
-    """응답을 하나씩 확인해서 {문항 번호: 응답 값}으로 돌려준다. 문제는 전부 모아 한 번에 알린다."""
+def _checked_values(definition: dict[str, Any], responses: Any) -> tuple[dict[int, int], list[int]]:
+    """응답을 하나씩 확인해서 ({문항 번호: 응답 값}, [건너뛴 문항])으로 돌려준다. 문제는 전부 모아 한 번에 알린다."""
     if not isinstance(responses, list):
         raise InvalidResponses("응답은 문항별 목록이어야 합니다.")
     numbers = [item["no"] for item in definition["items"]]
     options = {option["value"] for option in definition["scale"]}
 
     values: dict[int, int] = {}
+    skipped: list[int] = []
     seen: set[int] = set()  # 값이 틀렸더라도 '들어오긴 한' 문항 — 빠진 문항과 구분하려고
     problems: list[str] = []
     for response in responses:
@@ -132,6 +151,12 @@ def _checked_values(definition: dict[str, Any], responses: Any) -> dict[int, int
             problems.append(f"같은 문항이 두 번 들어옴: {no}번")
             continue
         seen.add(no)
+        if response.get("skipped") is True:  # 학생이 건너뛴 문항 — 값이 같이 있으면 어느 쪽인지 알 수 없어 거부
+            if "value" in response:
+                problems.append(f"{no}번 문항: 건너뜀과 응답 값이 함께 있음")
+            else:
+                skipped.append(no)
+            continue
         if not _is_int(value) or value not in options:
             problems.append(f"{no}번 문항의 응답이 보기에 없음: {value!r}")
             continue
@@ -142,7 +167,7 @@ def _checked_values(definition: dict[str, Any], responses: Any) -> dict[int, int
         problems.append("응답이 빠진 문항: " + ", ".join(f"{no}번" for no in missing))
     if problems:
         raise InvalidResponses(" / ".join(problems))
-    return values
+    return values, sorted(skipped)
 
 
 def _is_int(value: Any) -> bool:

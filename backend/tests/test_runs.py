@@ -179,6 +179,16 @@ def alerts_of(db, run_id):
     return db.query(RiskAlert).filter(RiskAlert.run_id == run_id).all()
 
 
+def without_times(responses):
+    """비교용: 고른 시각(at)은 매번 달라서 빼고 본다 (바뀌기 전 답의 시각도)."""
+    def strip(entry):
+        entry = {key: value for key, value in entry.items() if key != "at"}
+        if "history" in entry:
+            entry["history"] = [strip(old) for old in entry["history"]]
+        return entry
+    return [strip(entry) for entry in responses]
+
+
 def korea_now():
     return datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
 
@@ -195,11 +205,13 @@ def test_answer_is_saved_with_note(client, login_as, db):
     response = answer(client, me, run_id, 3, 2, note="  새벽에 자주 깨요  ")
 
     assert (response.status_code, response.content) == (204, b"")
-    assert saved_run(db, run_id).responses == [{"no": 3, "value": 2, "note": "새벽에 자주 깨요"}]
+    [saved] = saved_run(db, run_id).responses
+    assert without_times([saved]) == [{"no": 3, "value": 2, "note": "새벽에 자주 깨요"}]
+    assert abs(datetime.fromisoformat(saved["at"]) - korea_now()) < timedelta(minutes=1)  # 고른 시각 — 한국 시간
 
 
 def test_answering_again_replaces_and_keeps_order(client, login_as, db):
-    """같은 문항을 다시 보내면 바꾼다(문항마다 한 줄). 순서가 섞여 와도 문항 번호순으로 저장."""
+    """같은 문항을 다시 보내면 바꾸고(문항마다 한 줄), 바뀌기 전 답은 history에 남긴다. 순서가 섞여 와도 문항 번호순으로 저장."""
     me = login_as("test@school.kr")
     run_id = run_id_of(client, me)
 
@@ -207,7 +219,8 @@ def test_answering_again_replaces_and_keeps_order(client, login_as, db):
     answer(client, me, run_id, 1, 1)
     answer(client, me, run_id, 1, 0)  # 1번을 다시 — 정렬하지 않으면 [2번, 1번] 순서로 남는다
 
-    assert saved_run(db, run_id).responses == [{"no": 1, "value": 0}, {"no": 2, "value": 3}]
+    assert without_times(saved_run(db, run_id).responses) == [
+        {"no": 1, "value": 0, "history": [{"value": 1}]}, {"no": 2, "value": 3}]
 
 
 def test_crisis_answer_alerts_the_counselor_at_once(client, login_as, db):
@@ -247,7 +260,7 @@ def test_crisis_alert_is_made_once_and_never_removed(client, login_as, db):
     answer(client, me, run_id, 9, 0)
 
     assert len(alerts_of(db, run_id)) == 1
-    assert saved_run(db, run_id).responses == [{"no": 9, "value": 0}]
+    assert without_times(saved_run(db, run_id).responses) == [{"no": 9, "value": 0, "history": [{"value": 1}, {"value": 3}]}]
 
 
 @pytest.mark.parametrize(("assessment_id", "values"), [
@@ -270,7 +283,10 @@ def test_no_alert_without_a_crisis_answer(client, login_as, db, assessment_id, v
     (9, {"value": "1"}, "value"),   # 글자 "1"
     (9, {"value": True}, "value"),  # true/false는 숫자로 치지 않는다
     (9, {"value": 1.5}, "value"),
-    (9, {}, "value"),               # 값이 빠짐
+    (9, {}, "body"),                # 고른 보기도 건너뛰기도 없음
+    (9, {"value": 1, "skipped": True}, "body"),  # 둘 다 있음 — 무엇을 저장할지 알 수 없다
+    (9, {"skipped": "true"}, "skipped"),         # 글자 "true"
+    (10, {"skipped": True}, "검사에 없는 문항: 10"),
     (9, {"value": 1, "note": "가" * 201}, "note"),  # 한 줄은 200자까지
 ])
 def test_invalid_answers_are_422_and_leave_nothing(client, login_as, db, no, body, reason):
@@ -301,14 +317,18 @@ def test_others_or_missing_run_cannot_be_answered_or_submitted(client, login_as,
     assert alerts_of(db, others_run) == []
 
 
-def test_answer_and_alert_are_saved_together(client, login_as, db, monkeypatch):
+@pytest.mark.parametrize(("alert_function", "body"), [
+    ("add_crisis_alert", {"value": 1}),    # 위기 응답
+    ("add_skip_alert", {"skipped": True}),  # 위기 문항 건너뜀
+])
+def test_answer_and_alert_are_saved_together(client, login_as, db, monkeypatch, alert_function, body):
     """알림을 만들다 실패하면 응답도 저장되지 않는다 — 둘 다 되거나 둘 다 안 되거나 (한 번에 커밋)."""
     me = login_as("test@school.kr")
     run_id = run_id_of(client, me)
-    monkeypatch.setattr(runs, "add_crisis_alert", fail_to_alert)
+    monkeypatch.setattr(runs, alert_function, fail_to_alert)
 
     with pytest.raises(RuntimeError):
-        answer(client, me, run_id, 9, 1)
+        client.put(f"/api/runs/{run_id}/answers/9", json=body, headers=me)
 
     assert saved_run(db, run_id).responses is None
 
@@ -402,3 +422,138 @@ def test_submit_result_and_alert_are_saved_together(client, login_as, db, monkey
 
     run = saved_run(db, run_id)
     assert (run.total_score, run.crisis_flag, run.finished_at) == (None, False, None)
+
+
+# ── 건너뛰기 · 답 바뀜 기록 (2-4 ②-b) ──────────────────────
+
+def skip(client, headers, run_id, no, note=None):
+    """문항 하나를 건너뛴다 (PUT {"skipped": true})."""
+    body = {"skipped": True} if note is None else {"skipped": True, "note": note}
+    return client.put(f"/api/runs/{run_id}/answers/{no}", json=body, headers=headers)
+
+
+def set_responses(db, run_id, responses):
+    """저장 주소를 거치지 않고 응답을 DB에 바로 넣는다 — 시각이나 상태를 정해 두고 시험하려고."""
+    run = saved_run(db, run_id)
+    run.responses = responses
+    db.commit()
+
+
+def test_skip_is_saved_and_can_carry_a_note(client, login_as, db):
+    """건너뛰기도 저장한다 — '아직 안 본 문항'(목록에 없음)과 구분된다. 건너뛰며 한 줄을 남길 수도 있다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+
+    response = skip(client, me, run_id, 4, note="이 질문은 답하기 어려워요")
+
+    assert (response.status_code, response.content) == (204, b"")
+    assert without_times(saved_run(db, run_id).responses) == [{"no": 4, "skipped": True, "note": "이 질문은 답하기 어려워요"}]
+
+
+def test_skipping_the_crisis_item_asks_for_a_check(client, login_as, db):
+    """9번(위기 문항)을 건너뛰면 '확인 권장' 알림 — 그 질문을 피했다는 것도 신호다. 학생 쪽 답은 여전히 204."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+
+    response = skip(client, me, run_id, 9)
+
+    assert (response.status_code, response.content) == (204, b"")
+    [alert] = alerts_of(db, run_id)
+    assert (alert.item_no, alert.source, alert.detail) == (9, "crisis_item_skipped", "PHQ-A 9번 문항 · 응답하지 않음")
+
+
+def test_skipping_other_items_alerts_nothing(client, login_as, db):
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+
+    for no in range(1, 9):
+        skip(client, me, run_id, no)
+
+    assert alerts_of(db, run_id) == []
+
+
+def test_skip_then_crisis_answer_adds_the_crisis_alert(client, login_as, db):
+    """9번을 건너뛰었다가 돌아와 '며칠 동안'을 고르면 위기 알림이 따로 생긴다 — 두 사건 모두 남는다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+
+    skip(client, me, run_id, 9)
+    answer(client, me, run_id, 9, 1)
+
+    assert [alert.source for alert in alerts_of(db, run_id)] == ["crisis_item_skipped", "assessment_item"]
+
+
+def test_crisis_answer_then_skip_adds_nothing(client, login_as, db):
+    """위기 응답을 했다가 건너뛰기로 바꾸면 알림을 더 쌓지 않는다 — 처음 알림이 남고, 바뀐 것은 기록(history)에 있다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+
+    answer(client, me, run_id, 9, 2)
+    skip(client, me, run_id, 9)
+
+    assert [alert.source for alert in alerts_of(db, run_id)] == ["assessment_item"]
+    assert without_times(saved_run(db, run_id).responses) == [{"no": 9, "skipped": True, "history": [{"value": 2}]}]
+
+
+def test_changed_answer_keeps_the_old_one_with_its_time(client, login_as, db):
+    """답을 바꾸면 새로 고른 시각이 붙고, 바뀌기 전 답은 그때 시각과 함께 history에 남는다 — 종이의 '지운 흔적'."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    set_responses(db, run_id, [{"no": 9, "value": 1, "at": "2026-10-21T09:00:00"}])
+
+    answer(client, me, run_id, 9, 0)
+
+    [saved] = saved_run(db, run_id).responses
+    assert saved["history"] == [{"value": 1, "at": "2026-10-21T09:00:00"}]
+    assert abs(datetime.fromisoformat(saved["at"]) - korea_now()) < timedelta(minutes=1)
+
+
+def test_sending_the_same_answer_again_keeps_when_it_was_chosen(client, login_as, db):
+    """같은 답을 다시 보내면(한 줄만 고친 경우 등) 고른 시각은 처음 그대로, 기록도 늘지 않고 한 줄만 바뀐다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    set_responses(db, run_id, [{"no": 2, "value": 1, "at": "2026-10-21T09:00:00"}])
+
+    answer(client, me, run_id, 2, 1, note="잠이 안 와요")
+
+    assert saved_run(db, run_id).responses == [{"no": 2, "value": 1, "at": "2026-10-21T09:00:00", "note": "잠이 안 와요"}]
+
+
+def test_submit_with_a_skipped_item_finishes_without_a_total(client, login_as, db):
+    """건너뛴 문항이 있으면 제출은 되지만 총점 · 구간은 비워 둔다(산출 불가) — 검사별 무응답 규칙을 확인하기 전까지."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    answer_all(client, me, run_id, [1, 1, 1, 1, 1, 1, 1, 1])
+    skip(client, me, run_id, 9)
+
+    response = client.post(f"/api/runs/{run_id}/submit", headers=me)
+
+    assert (response.status_code, response.content) == (204, b"")
+    run = saved_run(db, run_id)
+    assert (run.total_score, run.band_label, run.crisis_flag) == (None, None, False)
+    assert run.finished_at is not None
+
+
+def test_submit_needs_every_item_answered_or_skipped(client, login_as, db):
+    """건너뛴 것과 아직 안 본 것은 다르다 — 안 본 문항이 있으면 422, 검사는 그대로 진행 중."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    answer_all(client, me, run_id, [0, 0, 0, 0, 0, 0, 0])
+    skip(client, me, run_id, 8)
+
+    response = client.post(f"/api/runs/{run_id}/submit", headers=me)
+
+    assert (response.status_code, response.json()) == (422, {"detail": "응답이 빠진 문항: 9번"})
+    assert saved_run(db, run_id).finished_at is None
+
+
+def test_submit_makes_the_skip_alert_if_saving_did_not(client, login_as, db):
+    """안전망: 건너뛴 위기 문항이 저장 단계를 거치지 않았어도 제출 때 '확인 권장' 알림을 만든다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    set_responses(db, run_id, [{"no": no, "value": 0} for no in range(1, 9)] + [{"no": 9, "skipped": True}])
+
+    client.post(f"/api/runs/{run_id}/submit", headers=me)
+
+    [alert] = alerts_of(db, run_id)
+    assert (alert.item_no, alert.source) == (9, "crisis_item_skipped")

@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, StrictInt
+from pydantic import BaseModel, Field, StrictBool, StrictInt, model_validator
 
 
 class RunCreate(BaseModel):
@@ -43,6 +43,14 @@ class RunForm(BaseModel):
 
 
 class AnswerIn(BaseModel):
-    """문항 하나의 응답. 문항 번호는 주소에서 받는다 (PUT /api/runs/{run_id}/answers/{no})."""
-    value: StrictInt  # 고른 보기 번호. 글자 "1" · true/false · 1.0은 숫자로 치지 않는다 (422)
-    note: str | None = Field(default=None, max_length=200)  # 이 문항에 덧붙인 한 줄 (선택)
+    """문항 하나의 응답 — 고른 보기(value) 또는 건너뛰기(skipped) 중 하나. 문항 번호는 주소에서 받는다 (PUT /api/runs/{run_id}/answers/{no})."""
+    value: StrictInt | None = None  # 고른 보기 번호. 글자 "1" · true/false · 1.0은 숫자로 치지 않는다 (422)
+    skipped: StrictBool = False  # 학생이 이 문항을 건너뜀 — 답하지 않은 것도 기록한다 (2-4 ②-b)
+    note: str | None = Field(default=None, max_length=200)  # 이 문항에 덧붙인 한 줄 (선택, 건너뛸 때도 쓸 수 있다)
+
+    @model_validator(mode="after")
+    def value_or_skipped(self) -> "AnswerIn":
+        """둘 다 있거나 둘 다 없으면 422 — 무엇을 저장할지 알 수 없다."""
+        if self.skipped == (self.value is not None):
+            raise ValueError("고른 보기(value)와 건너뛰기(skipped) 중 하나만 보내야 합니다.")
+        return self

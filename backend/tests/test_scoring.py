@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from app.services.scoring import (DefinitionError, InvalidResponses, check_answer, check_definition, is_crisis_answer,
-                                  score)
+from app.services.scoring import (DefinitionError, InvalidResponses, check_answer, check_definition, check_item,
+                                  is_crisis_answer, is_crisis_item, score)
 
 ASSESSMENTS_DIR = Path(__file__).resolve().parents[2] / "data" / "assessments"  # 저장소의 data/assessments
 ALL_IDS = sorted(path.stem for path in ASSESSMENTS_DIR.glob("*.json"))  # 검사 정의 파일이 늘면 아래 시험이 자동으로 늘어난다
@@ -186,6 +186,62 @@ def test_check_answer_rejects_with_the_same_words_as_score(phq_a, no, value, mes
 def test_check_answer_accepts_every_option(phq_a):
     for option in phq_a["scale"]:
         check_answer(phq_a, 9, option["value"])  # 예외가 나지 않으면 통과
+
+
+@pytest.mark.parametrize(("assessment_id", "no", "expected"), [("phq_a", 9, True), ("phq_a", 1, False), ("gad_7", 7, False)])
+def test_is_crisis_item(assessment_id, no, expected):
+    """위기 규칙이 걸린 문항인가 — 건너뛰면 '확인 권장'을 보낼 문항."""
+    assert is_crisis_item(load(assessment_id), no) is expected
+
+
+def test_check_item(phq_a):
+    check_item(phq_a, 9)  # 있는 문항이면 통과
+    with pytest.raises(InvalidResponses, match=re.escape("검사에 없는 문항: 10")):
+        check_item(phq_a, 10)
+
+
+# ── 건너뛴 문항 (2-4 ②-b) ────────────────────────────────
+
+def skipped(responses, *numbers):
+    """응답 목록에서 그 문항들을 '건너뜀'으로 바꾼다."""
+    return [{"no": response["no"], "skipped": True} if response["no"] in numbers else response for response in responses]
+
+
+def test_a_skipped_item_means_no_total(phq_a):
+    """한 문항이라도 건너뛰면 총점 · 구간을 내지 않는다 — 검사별 무응답 규칙을 확인하기 전까지 ('애매하면 계산하지 않는다')."""
+    result = score(phq_a, skipped(answers(1, 1, 1, 1, 1, 1, 1, 1, 0), 3))
+
+    assert (result.total, result.band_label, result.band_guidance, result.skipped_items) == (None, None, None, [3])
+    assert 3 not in result.item_scores and result.item_scores[1] == 1
+
+
+def test_crisis_is_still_judged_on_answered_items(phq_a):
+    """다른 문항을 건너뛰어도, 답한 위기 문항은 위기로 본다."""
+    result = score(phq_a, skipped(answers(0, 0, 0, 0, 0, 0, 0, 0, 2), 2, 1))
+
+    assert (result.crisis, result.crisis_items, result.skipped_items) == (True, [9], [1, 2])
+
+
+def test_skipping_the_crisis_item_is_not_a_crisis_answer(phq_a):
+    """9번을 건너뛴 것은 위기 '응답'이 아니다 — 대신 저장 단계에서 '확인 권장' 알림을 보낸다 (실시 주소 시험)."""
+    result = score(phq_a, skipped(answers(0, 0, 0, 0, 0, 0, 0, 0, 0), 9))
+
+    assert (result.crisis, result.skipped_items, result.total) == (False, [9], None)
+
+
+def test_complete_answers_have_no_skips(phq_a):
+    result = score(phq_a, answers(0, 0, 0, 0, 0, 0, 0, 0, 0))
+
+    assert (result.total, result.skipped_items) == (0, [])
+
+
+def test_skipped_with_a_value_is_rejected(phq_a):
+    """건너뜀과 값이 함께 있으면 어느 쪽인지 알 수 없어 거부한다."""
+    responses = answers(0, 0, 0, 0, 0, 0, 0, 0, 1)
+    responses[8]["skipped"] = True
+
+    with pytest.raises(InvalidResponses, match=re.escape("9번 문항: 건너뜀과 응답 값이 함께 있음")):
+        score(phq_a, responses)
 
 
 # ── 잘못된 응답은 채점을 거부 ────────────────────────────────

@@ -112,9 +112,9 @@ class AssessmentRun(Base):
     assessment_id: Mapped[str] = mapped_column(ForeignKey("assessments.id"))
     mode: Mapped[str] = mapped_column(String(20))   # paper(A 종이 후 입력) | onscreen(B 1:1 화면) | class(C 학급) - 결정 5
     battery_run_id: Mapped[int | None] = mapped_column(Integer)     # 여러 검사를 묶어 실시할 때의 묶음 번호. 현재는 비워둠 (결정 6)
-    responses: Mapped[list | None] = mapped_column(JSON)    # 제출 전엔 비어 있음. [{"no": 1, "value": 2, "note": "..."}, ...] 같은 구조. 제출하면 2-4 엔진이 채워 넣는다
-    total_score: Mapped[int | None] = mapped_column(Integer)  # 제출 전엔 비어 있음. 제출하면 2-4 엔진이 채워 넣는다
-    band_label: Mapped[str | None] = mapped_column(String(50))  # "중간 수준" 등. 제출 전엔 비어 있음
+    responses: Mapped[list | None] = mapped_column(JSON)    # 문항마다 저장(2-4 ②). [{"no": 1, "value": 2, "at": "2026-10-21T10:27:10", "note": "...", "history": [{"value": 3, "at": "..."}]}, {"no": 9, "skipped": true, "at": "..."}] — history는 바뀌기 전 답
+    total_score: Mapped[int | None] = mapped_column(Integer)  # 제출하면 채점 엔진이 채운다. 건너뛴 문항이 있으면 비어 있음(산출 불가)
+    band_label: Mapped[str | None] = mapped_column(String(50))  # "중간 수준" 등. 총점이 없으면 비어 있음
     crisis_flag: Mapped[bool] = mapped_column(Boolean, default=False)   # 위기 규칙이 걸렸는가
     started_at: Mapped[datetime] = mapped_column(DateTime)  # 한국 시간 - 주소(API)에서 채운다
     finished_at: Mapped[datetime | None] = mapped_column(DateTime)  # 비어 있으면 아직 제출 전
@@ -130,7 +130,7 @@ class RiskAlert(Base):
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
     run_id: Mapped[int | None] = mapped_column(ForeignKey("assessment_runs.id"))    # 어느 검사 실시에서 나왔나 (검사 밖의 신호면 비움)
     item_no: Mapped[int | None] = mapped_column(Integer)  # 어느 문항에서 나왔나 — 같은 실시의 같은 문항은 알림 한 번 (2-4 ②)
-    source: Mapped[str] = mapped_column(String(30))  # "assessment_item" | "keyword_gate" | "classifier"
+    source: Mapped[str] = mapped_column(String(30))  # "assessment_item"(위기 응답) | "crisis_item_skipped"(위기 문항 건너뜀) | "keyword_gate" | "classifier"
     detail: Mapped[str] = mapped_column(Text)   # 무엇이 걸렸나 (예: "PHQ-A 9번 문항 2점")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())  # 알림이 생성된 시각
     acknowledged_by: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))  # 누가 확인했나
