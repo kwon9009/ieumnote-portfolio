@@ -33,7 +33,11 @@
       { "min": 10, "max": 14, "label": "중간 수준",   "guidance": "상담 개입 검토 (절단점 10 이상)" },
       { "min": 15, "max": 21, "label": "심한 수준",   "guidance": "상담 개입 및 전문기관 연계 검토" }
     ],
-    "cutoff_note": "절단점 10점은 GAD-7 표준 문헌 기준."
+    "cutoff_note": "절단점 10점은 GAD-7 표준 문헌 기준.",
+    "missing_rule": {
+      "method": "none",
+      "source": "GAD-7은 원판 지침서 · APA 모두 무응답 규칙이 없음 — 한 문항이라도 건너뛰면 총점 산출 불가 (2026-10-21 결정)"
+    }
   },
   "crisis_rule": null
 }

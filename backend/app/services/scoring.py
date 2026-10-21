@@ -5,7 +5,9 @@
   - 종이 입력(A) · 화면 실시(B) · 문답형(P3)이 모두 이 함수를 쓴다 → 실시 방식에 따라 점수가 달라질 수 없다
   - AI가 끼어들어도 점수와 위기 판단은 이 코드가 정한다 → "AI는 전달자"가 코드로 보장된다 (DEV_FLOW 2-2)
 """
+import math
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Any
 
 
@@ -20,29 +22,24 @@ class DefinitionError(ValueError):
 
 @dataclass(frozen=True)
 class ScoreResult:
-    total: int | None  # 총점. 건너뛴 문항이 있으면 None (산출 불가)
+    total: int | None  # 총점. 건너뛴 문항이 있으면 검사의 무응답 규칙대로 — 환산하거나, 규칙 밖이면 None (산출 불가)
     band_label: str | None  # 구간 이름 (예: "중간 수준"). 총점이 없으면 None
     band_guidance: str | None  # 구간 안내 (상담사용, 예: "상담 개입 검토"). 총점이 없으면 None
     crisis: bool  # 위기 규칙이 하나라도 걸렸는가 — 총점과 상관없다 (답한 문항으로 본다)
     crisis_items: list[int]  # 위기 규칙에 걸린 문항 번호 (예: [9])
     item_scores: dict[int, int]  # 문항 번호 → 점수 (답한 문항만, 결과 화면의 문항별 점수)
     skipped_items: list[int]  # 학생이 건너뛴 문항 번호 — 답하지 않은 것도 정보다 (2-4 ②-b)
+    prorated: bool  # 건너뛴 문항이 있어 총점을 비례 환산했는가 — 결과 화면에 '환산'이라고 꼭 표시한다 (2-4 ②-c)
 
 
 def score(definition: dict[str, Any], responses: list[dict[str, Any]]) -> ScoreResult:
     """응답을 채점한다. 응답은 [{"no": 1, "value": 2}, {"no": 9, "skipped": true}, ...] 모양 (다른 칸, 예: "note"는 무시한다).
     모든 문항이 '답함' 또는 '건너뜀'이어야 한다 — 아예 빠진 문항(아직 안 본 문항)이 있으면 거부한다."""
     values, skipped = _checked_values(definition, responses)  # {문항 번호: 응답 값}, [건너뛴 문항]
-    # 문항별 점수: 지금 두 검사는 응답 값 그대로. 역채점 · 하위척도가 있는 검사를 받게 되면 여기서 바꾼다
-    item_scores = {no: values[no] for no in sorted(values)}
+    item_scores = {no: item_score(definition, no, values[no]) for no in sorted(values)}
     crisis_items = _crisis_items(definition, values)  # 답한 문항으로 판단 — 건너뛴 위기 문항은 저장 단계에서 따로 알린다
-    if skipped:
-        # 무응답이 있으면 총점 · 구간을 내지 않는다 ('애매하면 계산하지 않는다').
-        # 검사별 무응답 규칙(예: APA판 PHQ-9 — 1~2문항이면 비례 환산)은 지침을 확인한 뒤 정의 파일에 출처와 함께 넣는다
-        total, band = None, None
-    else:
-        total = _total(definition, item_scores)
-        band = _band(definition, total)
+    total, prorated = _total_with_missing(definition, item_scores, skipped)
+    band = _band(definition, total) if total is not None else None
     return ScoreResult(
         total=total,
         band_label=band["label"] if band else None,
@@ -51,6 +48,7 @@ def score(definition: dict[str, Any], responses: list[dict[str, Any]]) -> ScoreR
         crisis_items=crisis_items,
         item_scores=item_scores,
         skipped_items=skipped,
+        prorated=prorated,
     )
 
 
@@ -97,6 +95,21 @@ def check_definition(definition: dict[str, Any]) -> None:
     if flagged != ruled:
         problems.append(f"문항의 crisis_flag {sorted(flagged)}와 위기 규칙의 문항 {sorted(ruled)}이 다름")
 
+    # 무응답 규칙(2-4 ②-c): 없으면 '환산 안 함'. 있으면 출처를 반드시 적는다 — 왜 그렇게 계산하는지 남기려고
+    missing_rule = scoring.get("missing_rule")
+    if missing_rule is not None:
+        method = missing_rule.get("method") if isinstance(missing_rule, dict) else None
+        if method not in ("none", "prorate"):
+            problems.append(f"모르는 무응답 규칙: {method!r}")
+        elif method == "prorate":
+            max_missing = missing_rule.get("max_missing")
+            if not _is_int(max_missing) or not 1 <= max_missing < len(numbers):
+                problems.append(f"무응답 규칙의 max_missing은 1 이상, 문항 수보다 작아야 함: {max_missing!r}")
+            if missing_rule.get("rounding") != "half_up":
+                problems.append(f"지원하지 않는 반올림: {missing_rule.get('rounding')!r} (half_up만)")
+        if isinstance(missing_rule, dict) and not missing_rule.get("source"):
+            problems.append("무응답 규칙엔 출처(source)가 있어야 함")
+
     if problems:
         raise DefinitionError(f"{definition.get('id')}: " + " / ".join(problems))
 
@@ -117,6 +130,12 @@ def check_answer(definition: dict[str, Any], no: Any, value: Any) -> None:
 def is_crisis_item(definition: dict[str, Any], no: int) -> bool:
     """위기 규칙이 걸린 문항인가 (예: PHQ-A 9번). 이 문항을 건너뛰면 상담사에게 '확인 권장'을 알린다 (2-4 ②-b)."""
     return any(rule.get("item_no") == no for rule in _crisis_rules(definition))
+
+
+def item_score(definition: dict[str, Any], no: int, value: int) -> int:
+    """문항 하나의 점수. 지금 두 검사는 응답 값 그대로 — 역채점 · 하위척도가 있는 검사를 받게 되면 여기서 바꾼다.
+    채점(score)과 상담사용 결과(2-4 ③)가 이 함수를 같이 쓴다 — 문항 점수 매기는 곳이 한 군데이도록."""
+    return value
 
 
 def is_crisis_answer(definition: dict[str, Any], no: int, value: int) -> bool:
@@ -180,6 +199,25 @@ def _total(definition: dict[str, Any], item_scores: dict[int, int]) -> int:
     if method != "sum":
         raise DefinitionError(f"지원하지 않는 채점 방식: {method}")
     return sum(item_scores.values())
+
+
+def _total_with_missing(definition: dict[str, Any], item_scores: dict[int, int], skipped: list[int]) -> tuple[int | None, bool]:
+    """(총점, 환산했는가). 건너뛴 문항이 없으면 그냥 합. 있으면 검사 정의의 무응답 규칙(scoring.missing_rule)을 따른다:
+    규칙이 없거나 "none"이면 총점을 내지 않고(산출 불가), "prorate"면 max_missing 문항까지 비례 환산한다."""
+    if not skipped:
+        return _total(definition, item_scores), False
+    rule = definition["scoring"].get("missing_rule") or {"method": "none"}
+    if rule["method"] != "prorate" or len(skipped) > rule["max_missing"]:
+        return None, False
+    return _prorated(definition, item_scores), True
+
+
+def _prorated(definition: dict[str, Any], item_scores: dict[int, int]) -> int:
+    """비례 환산: (답한 문항 합 × 전체 문항 수) ÷ 답한 문항 수를 가장 가까운 정수로 — 0.5는 올림.
+    분수(Fraction)로 정확히 계산한다: 소수(float)로는 13.5가 13.4999…가 될 수 있고,
+    파이썬 round()는 0.5를 짝수 쪽으로 보낸다(round(4.5) == 4) — 그러면 4/5 같은 구간 경계에서 결과가 갈린다."""
+    exact = Fraction(_total(definition, item_scores) * len(definition["items"]), len(item_scores))
+    return math.floor(exact + Fraction(1, 2))
 
 
 def _band(definition: dict[str, Any], total: int) -> dict[str, Any]:

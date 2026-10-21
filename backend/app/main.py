@@ -17,4 +17,4 @@ app.include_router(auth.router, prefix="/api")      # /api/auth/login 로 접근
 app.include_router(students.router, prefix="/api")   # /api/students 로 접근 가능
 app.include_router(cases.router, prefix="/api")      # /api/cases/{case_id} 로 접근 가능
 app.include_router(notes.router, prefix="/api")      # /api/cases/{case_id}/notes 로 접근 가능
-app.include_router(runs.router, prefix="/api")       # /api/runs (시작) · /form (문항) · /answers/{no} (저장) · /submit (제출)
+app.include_router(runs.router, prefix="/api")       # /api/runs (시작) · /form (문항) · /answers/{no} (저장) · /submit (제출) · /{run_id} (결과)

@@ -207,11 +207,12 @@ def skipped(responses, *numbers):
     return [{"no": response["no"], "skipped": True} if response["no"] in numbers else response for response in responses]
 
 
-def test_a_skipped_item_means_no_total(phq_a):
-    """한 문항이라도 건너뛰면 총점 · 구간을 내지 않는다 — 검사별 무응답 규칙을 확인하기 전까지 ('애매하면 계산하지 않는다')."""
-    result = score(phq_a, skipped(answers(1, 1, 1, 1, 1, 1, 1, 1, 0), 3))
+def test_a_skipped_item_means_no_total_without_a_rule(gad_7):
+    """무응답 규칙이 '환산 안 함'인 검사(GAD-7)는 한 문항만 건너뛰어도 총점 · 구간을 내지 않는다 (2026-10-21 결정)."""
+    result = score(gad_7, skipped(answers(1, 1, 1, 1, 1, 1, 0), 3))
 
     assert (result.total, result.band_label, result.band_guidance, result.skipped_items) == (None, None, None, [3])
+    assert result.prorated is False
     assert 3 not in result.item_scores and result.item_scores[1] == 1
 
 
@@ -226,13 +227,13 @@ def test_skipping_the_crisis_item_is_not_a_crisis_answer(phq_a):
     """9번을 건너뛴 것은 위기 '응답'이 아니다 — 대신 저장 단계에서 '확인 권장' 알림을 보낸다 (실시 주소 시험)."""
     result = score(phq_a, skipped(answers(0, 0, 0, 0, 0, 0, 0, 0, 0), 9))
 
-    assert (result.crisis, result.skipped_items, result.total) == (False, [9], None)
+    assert (result.crisis, result.skipped_items, result.total, result.prorated) == (False, [9], 0, True)
 
 
 def test_complete_answers_have_no_skips(phq_a):
     result = score(phq_a, answers(0, 0, 0, 0, 0, 0, 0, 0, 0))
 
-    assert (result.total, result.skipped_items) == (0, [])
+    assert (result.total, result.skipped_items, result.prorated) == (0, [], False)
 
 
 def test_skipped_with_a_value_is_rejected(phq_a):
@@ -297,8 +298,55 @@ def _broken(definition, change):
     (lambda d: d["items"][8].update(crisis_flag=False), "crisis_flag"),  # 9번 위기 표시가 빠짐
     (lambda d: d["crisis_rule"].update(item_no=12), "위기 규칙의 문항이 검사에 없음"),
     (lambda d: d["items"].pop(), "점수 범위가 문항 · 보기와 안 맞음"),
+    (lambda d: d["scoring"]["missing_rule"].update(method="zero"), "모르는 무응답 규칙"),  # 0점 채우기 같은 규칙은 없다
+    (lambda d: d["scoring"]["missing_rule"].update(max_missing=9), "max_missing"),  # 다 건너뛰어도 환산하게 됨
+    (lambda d: d["scoring"]["missing_rule"].update(rounding="bankers"), "지원하지 않는 반올림"),
+    (lambda d: d["scoring"]["missing_rule"].pop("source"), "출처(source)"),
 ])
 def test_broken_definitions_are_caught(phq_a, change, message):
     """정의 파일을 잘못 고치면 check_definition이 잡아낸다."""
     with pytest.raises(DefinitionError, match=re.escape(message)):
         check_definition(_broken(phq_a, change))
+
+
+# ── 무응답 환산 (2-4 ②-c) ────────────────────────────────
+
+@pytest.mark.parametrize(("values", "skips", "total", "label"), [
+    ([1, 1, 1, 1, 1, 1, 1, 1, 0], (9,), 9, "경미한 수준"),     # 8문항 합 8 → 8 × 9 ÷ 8 = 9
+    ([1, 1, 1, 1, 1, 1, 1, 0, 0], (8, 9), 9, "경미한 수준"),  # 7문항 합 7 → 9
+    ([1, 1, 1, 1, 0, 0, 0, 0, 0], (9,), 5, "경미한 수준"),     # 합 4 → 4.5 → 0.5는 올림 → 5 (파이썬 round면 4 = 정상 수준)
+    ([3, 3, 3, 3, 0, 0, 0, 0, 0], (9,), 14, "중간 수준"),      # 합 12 → 13.5 → 14
+    ([1, 1, 1, 0, 0, 0, 0, 0, 0], (9,), 3, "정상 수준"),       # 합 3 → 3.375 → 3
+    ([1, 1, 1, 1, 1, 0, 0, 0, 0], (8, 9), 6, "경미한 수준"),   # 7문항 합 5 → 6.43 → 6
+])
+def test_phq_a_prorates_one_or_two_skipped_items(phq_a, values, skips, total, label):
+    """PHQ-A: 1~2문항을 건너뛰면 (답한 합 × 9) ÷ 답한 수를 가장 가까운 정수로 — APA판 규칙. 환산했다는 표시도 남긴다."""
+    result = score(phq_a, skipped(answers(*values), *skips))
+
+    assert (result.total, result.band_label, result.prorated) == (total, label, True)
+
+
+def test_phq_a_three_skipped_items_mean_no_total(phq_a):
+    """3문항 이상 건너뛰면 총점을 쓰지 않는다 — APA판 규칙."""
+    result = score(phq_a, skipped(answers(1, 1, 1, 1, 1, 1, 1, 1, 1), 1, 2, 3))
+
+    assert (result.total, result.band_label, result.prorated, result.skipped_items) == (None, None, False, [1, 2, 3])
+
+
+def test_a_definition_without_a_missing_rule_never_prorates(phq_a):
+    """정의 파일에 무응답 규칙이 없으면 '환산 안 함'으로 본다 — 규칙을 모르는 검사에서 점수를 지어내지 않게."""
+    without_rule = copy.deepcopy(phq_a)
+    del without_rule["scoring"]["missing_rule"]
+
+    result = score(without_rule, skipped(answers(1, 1, 1, 1, 1, 1, 1, 1, 0), 9))
+
+    assert (result.total, result.prorated) == (None, False)
+
+
+def test_proration_does_not_touch_the_crisis_judgment(phq_a):
+    """환산은 총점에만 — 다른 문항을 건너뛰어도 9번 위기 응답은 그대로 위기, 9번을 건너뛰면 위기 '응답'은 아니다."""
+    crisis = score(phq_a, skipped(answers(0, 0, 0, 0, 0, 0, 0, 0, 1), 1))
+    skipped_nine = score(phq_a, skipped(answers(3, 3, 3, 3, 3, 3, 3, 3, 0), 9))
+
+    assert (crisis.crisis, crisis.crisis_items, crisis.prorated) == (True, [9], True)
+    assert (skipped_nine.crisis, skipped_nine.total, skipped_nine.prorated) == (False, 27, True)

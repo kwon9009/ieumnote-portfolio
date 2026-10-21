@@ -36,7 +36,13 @@
       { "min": 15, "max": 19, "label": "다소 심한 수준",   "guidance": "상담 개입 및 전문기관 연계 검토" },
       { "min": 20, "max": 27, "label": "심한 수준",        "guidance": "우선 개입 대상" }
     ],
-    "cutoff_note": "절단점 10점(중등도)은 PHQ-9 표준 문헌 기준. 청소년 대상 국내 연구에 따라 조정 여지 있음."
+    "cutoff_note": "절단점 10점(중등도)은 PHQ-9 표준 문헌 기준. 청소년 대상 국내 연구에 따라 조정 여지 있음.",
+    "missing_rule": {
+      "method": "prorate",
+      "max_missing": 2,
+      "rounding": "half_up",
+      "source": "APA DSM-5-TR Severity Measure for Depression—Child Age 11–17 (PHQ-A를 고친 판): 3문항 이상 무응답이면 총점을 쓰지 않고, 1~2문항이면 (답한 문항 합 × 9) ÷ 답한 문항 수를 가장 가까운 정수로. 원판 PHQ · GAD-7 지침서에는 규칙 없음 (2026-10-21 확인)"
+    }
   },
   "crisis_rule": {
     "trigger": "item_response",

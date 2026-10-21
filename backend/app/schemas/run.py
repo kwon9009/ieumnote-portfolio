@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, StrictBool, StrictInt, model_validator
 
+from .student import StudentBrief
+
 
 class RunCreate(BaseModel):
     """검사를 시작할 때 받는 내용. 상담사는 토큰에서, 시작 시각은 서버가 정한다 (요청에서 받지 않는다)."""
@@ -54,3 +56,67 @@ class AnswerIn(BaseModel):
         if self.skipped == (self.value is not None):
             raise ValueError("고른 보기(value)와 건너뛰기(skipped) 중 하나만 보내야 합니다.")
         return self
+
+
+# ── 상담사용 결과 (2-4 ③) ─────────────────────────────────
+
+class AssessmentBrief(BaseModel):
+    """결과에 함께 싣는 검사 정보."""
+    id: str
+    name: str  # 예: "PHQ-A"
+    full_name: str | None
+    version: str
+
+
+class PastChoiceOut(BaseModel):
+    """바뀌기 전 답 하나 — 고른 보기 또는 건너뜀, 그때 시각 (종이의 '지운 흔적')."""
+    value: int | None
+    label: str | None
+    skipped: bool
+    at: datetime | None
+
+
+class RunItemOut(BaseModel):
+    """결과의 문항 한 줄."""
+    no: int
+    text: str
+    crisis_item: bool  # 위기 문항인가 (예: PHQ-A 9번) — 상담사 화면에서만 보인다
+    status: Literal["answered", "skipped", "unanswered"]  # 답함 · 건너뜀 · 아직 안 봄(제출 전)
+    value: int | None
+    label: str | None  # 예: "며칠 동안"
+    score: int | None
+    note: str | None  # 학생이 덧붙인 한 줄
+    answered_at: datetime | None  # 지금 답을 고른 시각
+    history: list[PastChoiceOut]  # 바뀌기 전 답들 (먼저 고른 것부터)
+
+
+class AlertOut(BaseModel):
+    """이 검사에서 나온 위기 알림과 지금 상태. 알림은 지우지 않고, 답이 바뀌면 상태로 보여 준다."""
+    id: int
+    item_no: int | None
+    source: str  # "assessment_item"(위기 응답) | "crisis_item_skipped"(위기 문항 건너뜀)
+    level: Literal["crisis", "check"]  # crisis: 위기 응답이 그대로 / check: 확인 권장 — 건너뜀이거나 답이 바뀜
+    answer_changed: bool  # 알림을 만든 뒤 그 문항의 답이 바뀌었는가
+    detail: str  # 예: "PHQ-A 9번 문항 · 며칠 동안 (1점)" — 알림을 만든 순간의 답
+    created_at: datetime
+    acknowledged_by: int | None  # 확인 처리는 P4
+    acknowledged_at: datetime | None
+
+
+class RunDetail(BaseModel):
+    """상담사용 결과. 점수 · 구간 · 안내 · 위기 알림이 들어 있다 — 학생 화면용 문항(RunForm)과 달리 상담사에게만 간다."""
+    id: int
+    student: StudentBrief
+    assessment: AssessmentBrief
+    mode: str
+    started_at: datetime
+    finished_at: datetime | None  # 비어 있으면 아직 제출 전 — 지금까지의 응답만
+    total_score: int | None  # 제출 전이거나 산출 불가면 비어 있음
+    max_score: int
+    total_prorated: bool  # 건너뛴 문항이 있어 비례 환산한 총점인가 — 화면에 '환산'이라고 꼭 표시
+    band_label: str | None
+    band_guidance: str | None  # 구간 안내 (상담사용, 예: "상담 개입 검토 (절단점 10 이상)")
+    cutoff_note: str | None
+    crisis_flag: bool  # 최종 답 기준 위기 여부 — 답이 바뀐 알림은 alerts에서 본다
+    items: list[RunItemOut]
+    alerts: list[AlertOut]

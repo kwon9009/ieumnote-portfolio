@@ -1,5 +1,4 @@
-"""검사 실시 주소 — 시작하기, 학생 화면용 문항, 문항마다 저장, 제출. 자기 학생의 검사만 다룬다.
-상담사용 결과(2-4 ③)는 다음 조각에서 더한다."""
+"""검사 실시 주소 — 시작하기, 학생 화면용 문항, 문항마다 저장, 제출, 상담사용 결과. 자기 학생의 검사만 다룬다."""
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -8,10 +7,11 @@ from sqlalchemy.orm import Session
 
 from ..core.clock import now_kst
 from ..database import get_db
-from ..deps import get_current_counselor, get_open_run  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
-from ..models import Assessment, AssessmentRun, Counselor, RiskAlert, Student
-from ..schemas.run import AnswerIn, RunCreate, RunForm, RunOut
-from ..services.scoring import InvalidResponses, check_answer, check_item, is_crisis_answer, is_crisis_item, score
+from ..deps import get_current_counselor, get_my_run, get_open_run  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
+from ..models import Assessment, AssessmentRun, AuditLog, Counselor, RiskAlert, Student
+from ..schemas.run import AnswerIn, RunCreate, RunDetail, RunForm, RunOut
+from ..services.scoring import (InvalidResponses, check_answer, check_item, is_crisis_answer, is_crisis_item, item_score,
+                                score)
 
 router = APIRouter()
 
@@ -191,3 +191,99 @@ def submit_run(
         if is_crisis_item(definition, no):
             add_skip_alert(db, run, no)
     db.commit()
+
+
+def _past_choice_out(labels: dict[int, str], old: dict) -> dict:
+    """바뀌기 전 답 하나를 화면용으로 — 보기 이름을 붙인다."""
+    skipped = old.get("skipped") is True
+    return {
+        "value": None if skipped else old.get("value"),
+        "label": None if skipped else labels.get(old.get("value")),
+        "skipped": skipped,
+        "at": old.get("at"),
+    }
+
+
+def _item_out(definition: dict, labels: dict[int, str], item: dict, saved: dict | None) -> dict:
+    """결과 화면의 문항 한 줄: 답함 · 건너뜀 · 아직 안 봄, 보기 이름 · 점수, 한 줄, 고른 시각, 바뀌기 전 답들."""
+    answered = saved is not None and saved.get("skipped") is not True
+    if saved is None:
+        status_ = "unanswered"
+    else:
+        status_ = "answered" if answered else "skipped"
+    return {
+        "no": item["no"],
+        "text": item["text"],
+        "crisis_item": is_crisis_item(definition, item["no"]),
+        "status": status_,
+        "value": saved["value"] if answered else None,
+        "label": labels.get(saved["value"]) if answered else None,
+        "score": item_score(definition, item["no"], saved["value"]) if answered else None,  # 채점 엔진과 같은 문항 점수
+        "note": saved.get("note") if saved else None,
+        "answered_at": saved.get("at") if saved else None,
+        "history": [_past_choice_out(labels, old) for old in saved.get("history", [])] if saved else [],
+    }
+
+
+def _alert_out(definition: dict, alert: RiskAlert, saved: dict | None) -> dict:
+    """알림 한 줄과 지금 상태. 알림은 지우지 않는 대신, 그 문항의 지금 답을 보고 상태를 정한다 (2-4 ②-b의 history 덕분에 칸이 따로 필요 없다).
+    - 위기 응답 알림: 지금 답도 위기 기준 이상이면 'crisis', 낮췄거나 건너뛰었으면 '답 바뀜 · check'
+    - 위기 문항 건너뜀 알림: 언제나 'check'(확인 권장). 나중에 답했으면 '답 바뀜'
+    """
+    if alert.source == "assessment_item":
+        answer_changed = (saved is None or saved.get("skipped") is True
+                          or not is_crisis_answer(definition, alert.item_no, saved["value"]))
+    elif alert.source == "crisis_item_skipped":
+        answer_changed = saved is not None and saved.get("skipped") is not True
+    else:
+        answer_changed = False
+    return {
+        "id": alert.id,
+        "item_no": alert.item_no,
+        "source": alert.source,
+        "level": "crisis" if alert.source == "assessment_item" and not answer_changed else "check",
+        "answer_changed": answer_changed,
+        "detail": alert.detail,
+        "created_at": alert.created_at,
+        "acknowledged_by": alert.acknowledged_by,
+        "acknowledged_at": alert.acknowledged_at,
+    }
+
+
+@router.get("/runs/{run_id}", response_model=RunDetail)
+def read_run(
+    run: Annotated[AssessmentRun, Depends(get_my_run)],
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],  # 같은 요청 안에서는 한 번만 실행된다 (get_my_run이 이미 부른 것을 다시 씀)
+    db: Annotated[Session, Depends(get_db)],
+):
+    """상담사용 결과 — 문항별 응답 · 점수 · 한 줄 · 바뀐 기록, 총점(환산 여부) · 구간 · 안내, 위기 알림과 지금 상태.
+    제출 전이어도 볼 수 있다(지금까지의 응답 — 진행 중에 온 위기 알림을 확인할 때). 자기 학생의 검사가 아니면 404.
+
+    열면 열람 기록을 한 줄 남긴다(view_run) — 검사 결과도 민감정보라서 (1-6과 같은 원칙). 404면 여기까지 오지 않으니 기록도 없다.
+    """
+    definition = run.assessment.definition
+    labels = {option["value"]: option["label"] for option in definition["scale"]}
+    saved = {entry["no"]: entry for entry in (run.responses or [])}
+    band = next((band for band in definition["scoring"]["bands"] if band["label"] == run.band_label), None)
+    alerts = db.query(RiskAlert).filter(RiskAlert.run_id == run.id).order_by(RiskAlert.created_at, RiskAlert.id).all()
+    result = {
+        "id": run.id,
+        "student": {"id": run.student.id, "display_code": run.student.display_code, "grade": run.student.grade},
+        "assessment": {"id": run.assessment.id, "name": run.assessment.name,
+                       "full_name": definition.get("full_name"), "version": run.assessment.version},
+        "mode": run.mode,
+        "started_at": run.started_at,
+        "finished_at": run.finished_at,
+        "total_score": run.total_score,
+        "max_score": definition["scoring"]["max_score"],
+        "total_prorated": run.total_score is not None and any(entry.get("skipped") is True for entry in saved.values()),
+        "band_label": run.band_label,
+        "band_guidance": band.get("guidance") if band else None,
+        "cutoff_note": definition["scoring"].get("cutoff_note"),
+        "crisis_flag": run.crisis_flag,
+        "items": [_item_out(definition, labels, item, saved.get(item["no"])) for item in definition["items"]],
+        "alerts": [_alert_out(definition, alert, saved.get(alert.item_no)) for alert in alerts],
+    }
+    db.add(AuditLog(counselor_id=counselor.id, action="view_run", target_type="run", target_id=run.id))  # 열람 기록
+    db.commit()
+    return result

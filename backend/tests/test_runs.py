@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.models import Assessment, AssessmentRun, Counselor, RiskAlert
+from app.models import Assessment, AssessmentRun, AuditLog, Counselor, RiskAlert
 from app.routers import runs
 from app.services.builtin_assessments import ASSESSMENTS_DIR, sync_builtin_assessments
 
@@ -519,18 +519,24 @@ def test_sending_the_same_answer_again_keeps_when_it_was_chosen(client, login_as
     assert saved_run(db, run_id).responses == [{"no": 2, "value": 1, "at": "2026-10-21T09:00:00", "note": "잠이 안 와요"}]
 
 
-def test_submit_with_a_skipped_item_finishes_without_a_total(client, login_as, db):
-    """건너뛴 문항이 있으면 제출은 되지만 총점 · 구간은 비워 둔다(산출 불가) — 검사별 무응답 규칙을 확인하기 전까지."""
+@pytest.mark.parametrize(("assessment_id", "values", "skips", "total", "band"), [
+    ("phq_a", [1, 1, 1, 1, 1, 1, 1, 1, 1], (9,), 9, "경미한 수준"),        # PHQ-A 1문항 → 환산 (8 × 9 ÷ 8)
+    ("phq_a", [1, 1, 1, 1, 1, 1, 1, 1, 1], (7, 8, 9), None, None),        # PHQ-A 3문항 → 산출 불가 (APA판 규칙)
+    ("gad_7", [1, 1, 1, 1, 1, 1, 1], (7,), None, None),                   # GAD-7은 규칙이 없어 1문항만 건너뛰어도 산출 불가
+])
+def test_submit_with_skips_follows_each_tests_missing_rule(client, login_as, db, assessment_id, values, skips, total, band):
+    """건너뛴 문항이 있어도 제출은 된다. 총점은 검사마다 정의 파일의 무응답 규칙대로 — 환산하거나 비워 둔다(2-4 ②-c)."""
     me = login_as("test@school.kr")
-    run_id = run_id_of(client, me)
-    answer_all(client, me, run_id, [1, 1, 1, 1, 1, 1, 1, 1])
-    skip(client, me, run_id, 9)
+    run_id = run_id_of(client, me, assessment_id)
+    for no, value in enumerate(values, start=1):
+        response = skip(client, me, run_id, no) if no in skips else answer(client, me, run_id, no, value)
+        assert response.status_code == 204
 
     response = client.post(f"/api/runs/{run_id}/submit", headers=me)
 
     assert (response.status_code, response.content) == (204, b"")
     run = saved_run(db, run_id)
-    assert (run.total_score, run.band_label, run.crisis_flag) == (None, None, False)
+    assert (run.total_score, run.band_label, run.crisis_flag) == (total, band, False)
     assert run.finished_at is not None
 
 
@@ -557,3 +563,109 @@ def test_submit_makes_the_skip_alert_if_saving_did_not(client, login_as, db):
 
     [alert] = alerts_of(db, run_id)
     assert (alert.item_no, alert.source) == (9, "crisis_item_skipped")
+
+
+# ── 상담사용 결과 (2-4 ③) ──────────────────────────────
+
+def result_of(client, headers, run_id):
+    return client.get(f"/api/runs/{run_id}", headers=headers)
+
+
+def view_logs(db):
+    db.expire_all()
+    return db.query(AuditLog).filter(AuditLog.action == "view_run").all()
+
+
+def test_result_requires_login(client):
+    assert client.get("/api/runs/1").status_code == 401
+
+
+def test_result_of_others_or_missing_run_is_404_and_leaves_no_log(client, login_as, db):
+    """남의 학생 검사든 없는 검사든 똑같이 404 — 열람 기록도 남지 않는다."""
+    others_run = start(client, login_as("other@school.kr"), code="중1-A-02").json()["id"]
+    me = login_as("test@school.kr")
+
+    others, missing = result_of(client, me, others_run), result_of(client, me, 9999)
+
+    assert others.status_code == missing.status_code == 404
+    assert others.json() == missing.json() == {"detail": "검사 기록을 찾을 수 없습니다."}
+    assert view_logs(db) == []
+
+
+def test_submitted_result_shows_scores_band_guidance_and_notes(client, login_as):
+    """제출한 검사의 결과: 문항별 보기 이름 · 점수 · 한 줄, 총점 / 최고점, 구간과 상담사용 안내."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    answer_all(client, me, run_id, [0, 1, 2, 3, 0, 1, 2, 3])
+    answer(client, me, run_id, 9, 0, note="그런 생각은 없어요")
+    client.post(f"/api/runs/{run_id}/submit", headers=me)
+
+    body = result_of(client, me, run_id).json()
+
+    assert (body["student"]["display_code"], body["assessment"]["name"], body["mode"]) == ("중2-A-07", "PHQ-A", "onscreen")
+    assert (body["total_score"], body["max_score"], body["total_prorated"], body["band_label"]) == (12, 27, False, "중간 수준")
+    assert body["band_guidance"] == "상담 개입 검토 (절단점 10 이상)"
+    assert (body["crisis_flag"], body["alerts"]) == (False, [])
+    item_4, item_9 = body["items"][3], body["items"][8]
+    assert (item_4["status"], item_4["value"], item_4["label"], item_4["score"]) == ("answered", 3, "거의 매일", 3)
+    assert (item_9["crisis_item"], item_9["note"], body["items"][0]["crisis_item"]) == (True, "그런 생각은 없어요", False)
+    assert body["finished_at"] is not None
+
+
+def test_crisis_alert_reads_as_crisis_until_the_answer_is_lowered(client, login_as):
+    """9번 '며칠 동안' → 알림은 '위기'. 0으로 바꾸면 알림은 그대로 두되 '답 바뀜 · 확인 권장'으로 보이고, 바뀌기 전 답이 기록에 보인다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+
+    answer(client, me, run_id, 9, 1)
+    [alert] = result_of(client, me, run_id).json()["alerts"]
+    assert (alert["item_no"], alert["level"], alert["answer_changed"], alert["detail"]) == (
+        9, "crisis", False, "PHQ-A 9번 문항 · 며칠 동안 (1점)")
+
+    answer(client, me, run_id, 9, 0)
+    body = result_of(client, me, run_id).json()
+    [alert] = body["alerts"]
+    assert (alert["level"], alert["answer_changed"]) == ("check", True)
+    item_9 = body["items"][8]
+    assert (item_9["value"], item_9["label"]) == (0, "전혀 없음")
+    assert [(old["value"], old["label"], old["skipped"]) for old in item_9["history"]] == [(1, "며칠 동안", False)]
+
+
+def test_skipped_crisis_item_reads_as_check_with_a_prorated_total(client, login_as):
+    """9번을 건너뛰고 제출 → 알림은 '확인 권장', 9번은 건너뜀, 총점은 '환산'(8문항 응답)이라고 표시된다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    answer_all(client, me, run_id, [1, 1, 1, 1, 1, 1, 1, 1])
+    skip(client, me, run_id, 9)
+    client.post(f"/api/runs/{run_id}/submit", headers=me)
+
+    body = result_of(client, me, run_id).json()
+
+    [alert] = body["alerts"]
+    assert (alert["source"], alert["level"], alert["answer_changed"]) == ("crisis_item_skipped", "check", False)
+    item_9 = body["items"][8]
+    assert (item_9["status"], item_9["value"], item_9["score"]) == ("skipped", None, None)
+    assert (body["total_score"], body["total_prorated"], body["band_label"]) == (9, True, "경미한 수준")
+
+
+def test_result_before_submit_shows_the_answers_so_far(client, login_as):
+    """제출 전에도 볼 수 있다 — 지금까지의 답과 아직 안 본 문항, 총점은 비어 있음 (진행 중에 온 위기 알림을 확인할 때)."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    answer(client, me, run_id, 1, 2)
+
+    body = result_of(client, me, run_id).json()
+
+    assert (body["finished_at"], body["total_score"], body["band_label"], body["total_prorated"]) == (None, None, None, False)
+    assert [item["status"] for item in body["items"]] == ["answered"] + ["unanswered"] * 8
+
+
+def test_opening_a_result_leaves_an_audit_row(client, login_as, db):
+    """결과를 열면 열람 기록이 한 줄 — 누가 · 어느 검사 실시를 (1-6과 같은 원칙)."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+
+    result_of(client, me, run_id)
+
+    me_id = db.query(Counselor).filter(Counselor.email == "test@school.kr").one().id
+    assert [(log.counselor_id, log.target_type, log.target_id) for log in view_logs(db)] == [(me_id, "run", run_id)]
