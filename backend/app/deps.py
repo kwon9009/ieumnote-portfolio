@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from .core.security import decode_access_token
 from .database import get_db
-from .models import Case, Counselor, SessionNote, Student
+from .models import AssessmentRun, Case, Counselor, SessionNote, Student
 
 # 요청 머리말(Authorization: Bearer <로그인 토큰>)에서 토큰을 꺼내는 도구
 # 토큰이 아예 없으면 401. tokenUrl은 /docs의 Authorize 버튼이 로그인할 주소
@@ -68,3 +68,20 @@ def get_my_note(
     if note is None:    # 없는 일지든 남의 일지든 똑같이 - 존재 여부를 알려 주지 않는다
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="상담일지를 찾을 수 없습니다.")
     return note
+
+def get_my_run(
+        run_id: int,
+        counselor: Annotated[Counselor, Depends(get_current_counselor)],
+        db: Annotated[Session, Depends(get_db)],
+) -> AssessmentRun:
+    """주소의 run_id가 '내 학생의 검사 실시'면 그것을 돌려준다. 없거나 남의 것이면 똑같이 404."""
+    run = (
+        db.query(AssessmentRun)
+        .join(AssessmentRun.student)    # 검사 실시에 그 학생을 이어 붙여서
+        .filter(AssessmentRun.id == run_id)
+        .filter(Student.counselor_id == counselor.id)   # 권한 필터는 DB에서 - 내 학생의 검사일 때만 찾아진다
+        .first()
+    )
+    if run is None:     # 없는 기록이든 남의 기록이든 똑같이 - 존재 여부를 알려 주지 않는다
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="검사 기록을 찾을 수 없습니다.")
+    return run

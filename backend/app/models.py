@@ -119,6 +119,9 @@ class AssessmentRun(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime)  # 한국 시간 - 주소(API)에서 채운다
     finished_at: Mapped[datetime | None] = mapped_column(DateTime)  # 비어 있으면 아직 제출 전
 
+    student: Mapped["Student"] = relationship()  # 누구의 검사인가 — '내 학생의 검사인가' 확인에 쓴다
+    assessment: Mapped["Assessment"] = relationship()  # 무슨 검사인가 — 문항 · 채점 규칙을 여기서 읽는다
+
 class RiskAlert(Base):
     """위기 알림. "알림이 갔는가"(created_at)와 "사람이 확인했는가(acknowledged_*)를 따로 남긴다 - 확인 처리는 P4 4-2."""
     __tablename__ = "risk_alerts"
