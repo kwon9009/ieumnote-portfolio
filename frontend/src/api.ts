@@ -1,7 +1,8 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
 import type {
-    AssessmentListItem, CaseDetail, CounselorOut, NoteCreate, NoteOut, NoteUpdate, RunMode, RunOut, StudentListItem, TokenOut,
+    AnswerIn, AssessmentListItem, CaseDetail, CounselorOut, NoteCreate, NoteOut, NoteUpdate, RunForm, RunMode, RunOut,
+    StudentListItem, TokenOut,
 } from "./types"
 
 const TOKEN_KEY = "ieumnote.token" // 브라우저 저장소(localStorage)에 토큰을 넣어 둘 이름
@@ -146,6 +147,25 @@ export function startRun(studentId: number, assessmentId: string, mode: RunMode)
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ student_id: studentId, assessment_id: assessmentId, mode }),
     })
+}
+
+// 학생 검사 화면용 문항(⑦): 안내문 · 보기 · 문항 글만 온다. 이미 제출한 검사면 서버가 409
+export function getRunForm(runId: string): Promise<RunForm> {
+    return apiFetch<RunForm>(`/api/runs/${runId}/form`)
+}
+
+// 문항 하나 저장(204): 고른 보기 또는 건너뛰기 + 한 줄. 같은 문항을 다시 보내면 서버가 통째로 바꾸므로 한 줄도 늘 같이 보낸다
+export function saveAnswer(runId: string, no: number, answer: AnswerIn): Promise<void> {
+    return apiFetch<void>(`/api/runs/${runId}/answers/${no}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(answer),
+    })
+}
+
+// 제출(204): 채점은 서버가 한다. 점수도 위기 여부도 돌아오지 않는다 (학생 화면 무반응 원칙)
+export function submitRun(runId: string): Promise<void> {
+    return apiFetch<void>(`/api/runs/${runId}/submit`, { method: "POST" })
 }
 
 // 상담일지 지우기: 성공하면 204 - 돌려받는 것이 없다

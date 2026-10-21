@@ -139,10 +139,9 @@ function AssessStartPage() {
                     name="student"
                     value={one.id}
                     checked={one.id === studentId}
-                    onChange={() => {
-                      setStudentId(one.id)
-                      setPicking(false) // 골랐으면 목록을 접는다
-                    }}
+                    onChange={() => setStudentId(one.id)}
+                    // 접기는 onClick에서: 이미 고른 학생을 다시 누르면 값이 그대로라 onChange가 불리지 않는다
+                    onClick={() => setPicking(false)}
                   />
                   <span className="choice-name">{one.display_code}</span>
                   <span className="choice-meta">

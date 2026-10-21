@@ -94,6 +94,21 @@ export type RunOut = {
     finished_at: string | null  // 비어 있으면 아직 제출 전
 }
 
+// GET /api/runs/{id}/form의 응답 (schemas/run.py의 RunForm) — 학생 검사 화면용 문항
+// 검사 이름 · 점수 구간 · 위기 규칙 · 위기 문항 표시는 서버가 일부러 보내지 않는다
+export type RunForm = {
+    run_id: number
+    instruction: string     // 예: "지난 2주 동안, 다음과 같은 문제들로 인해 얼마나 자주 방해를 받았나요?"
+    options: { value: number; label: string }[]  // 모든 문항이 같은 보기 (예: 0 "전혀 없음")
+    items: { no: number; text: string }[]
+}
+
+// PUT /api/runs/{id}/answers/{no}로 보내는 모양 (schemas/run.py의 AnswerIn)
+// | : "이 모양 또는 저 모양" — 고른 보기(value)와 건너뛰기(skipped) 중 하나만 보낸다 (둘 다면 서버가 422)
+export type AnswerIn =
+    | { value: number; note: string }
+    | { skipped: true; note: string }
+
 // PATCH /api/notes/{id}로 보내는 모양 (schemas/note.py의 NoteUpdate). 보낸 칸만 바뀐다
 // ?: 는 "안 보내도 됨". next_plan을 ""로 보내면 지워지고, null이면 그대로 둔다
 export type NoteUpdate = {

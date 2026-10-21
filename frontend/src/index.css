@@ -14,9 +14,11 @@
   --line: #D5CEB8;        /* 테두리 */
   --line-soft: #EDEAE1;   /* 옅은 선: 표의 줄 사이 */
   --line-mid: #E2DCC9;    /* 고르기 목록의 줄 사이 (design/AssessStart.dc.html) */
+  --line-track: #E9E4D3;  /* 진행 막대 바탕 (design/AssessNote.dc.html) */
 
   /* 강조 */
   --moss: #5E7355;        /* 이끼: 로고·링크·주요 버튼 */
+  --moss-light: #7D9271;  /* 연한 이끼: 진행 막대 (design/AssessNote.dc.html) */
   --clay: #9E6055;        /* 점토: 위기·경고 */
   --clay-soft: #F5E4DA;   /* 옅은 점토: '위기 문항 포함' 표시 바탕 */
 
@@ -626,4 +628,282 @@ a {
   margin: 18px 0 0;
   font-size: 11.5px;
   color: var(--ink-faint);
+}
+
+/* 학생 검사 화면 (⑦ '마음 체크인', design/AssessNote.dc.html) — 상담사 머리말 없이 가운데 카드 하나 */
+.take-page {
+  min-height: 100vh;
+  padding: 0 16px 40px;
+  box-sizing: border-box;  /* 안쪽 여백까지 합쳐 화면 높이 — 쓸데없는 세로 스크롤이 생기지 않게 */
+  background: var(--paper-deep);
+}
+
+/* 맨 위 띠: 검사 모드 안내 + 종료 단추 */
+.take-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px 4px 12px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.take-exit {
+  margin-left: auto;  /* 오른쪽 끝으로 */
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.take-exit:hover {
+  color: var(--ink-muted);
+  text-decoration: underline;
+}
+
+.take-card {
+  display: block;
+  max-width: 760px;
+  margin: 0 auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 3px 14px rgba(90, 70, 40, 0.09);
+}
+
+/* 카드 머리: 마음 체크인 · 안내 · 4 / 9, 그 아래 진행 막대 */
+.take-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  padding: 26px 48px 18px;
+  border-bottom: 1px solid var(--line-mid);
+}
+
+.take-title {
+  margin: 0;
+  font-family: var(--font-note);
+  font-size: 21px;
+  color: var(--moss);
+}
+
+.take-hint {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.take-count {
+  margin-left: auto;
+  font-family: var(--font-note);
+  font-size: 14px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;  /* 숫자 폭을 같게 — 문항이 바뀌어도 글자가 흔들리지 않게 */
+}
+
+/* 진행 막대: flex-basis 100%로 줄을 바꿔 머리 아래 한 줄을 다 차지한다 */
+.take-progress {
+  flex-basis: 100%;
+  height: 3px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background: var(--line-track);
+  overflow: hidden;
+}
+
+.take-progress div {
+  height: 100%;
+  background: var(--moss-light);
+}
+
+/* 카드 가운데: 안내 · 문항 · 보기 · 한 줄 입력 · 이전/다음 */
+.take-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 26px 48px;
+}
+
+.take-body fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.take-instruction {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+
+/* 문항 글 · 첫 안내 · 마침 인사: 크게, 기록 글자로 */
+.take-question {
+  max-width: 580px;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-note);
+  font-weight: 700;
+  font-size: 21px;
+  line-height: 1.6;
+}
+
+legend.take-question {
+  margin-bottom: 14px;
+}
+
+.take-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+/* 보기 목록 + '넘어갈게요'를 한 폭(480px)으로 묶는다 */
+.take-options {
+  display: flex;
+  flex-direction: column;
+  max-width: 480px;
+}
+
+/* 보기 한 줄: 줄 전체가 눌린다 (손가락으로 누르기 쉽게) */
+.take-option {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 4px;
+  border-top: 1px solid var(--line-mid);
+  border-radius: 3px;
+  font-size: 15.5px;
+  cursor: pointer;
+}
+
+.take-option:last-of-type {
+  border-bottom: 1px solid var(--line-mid);
+}
+
+.take-option[data-selected="true"] {
+  background: var(--paper-deep);
+}
+
+.take-option input {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--moss);
+}
+
+/* '이 문항은 넘어갈게요': 눈에 덜 띄게 — 흐린 작은 글자, 보기 목록 오른쪽 아래 */
+.take-skip {
+  align-self: flex-end;
+  margin-top: 10px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.take-skip:hover {
+  color: var(--ink-muted);
+}
+
+/* 보내는 동안(fieldset disabled): 눌러도 반응이 없다는 것을 손가락 모양으로도 알린다 */
+.take-body fieldset:disabled .take-option,
+.take-body fieldset:disabled .take-skip {
+  cursor: default;
+}
+
+/* 한 줄 입력 · 비밀번호: 밑줄 한 줄짜리 칸 (시안) */
+.take-note,
+.take-password {
+  padding: 8px 2px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  font-family: var(--font-note);
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.take-note:focus,
+.take-password:focus {
+  outline: none;
+  border-bottom-color: var(--moss);
+  box-shadow: 0 1px 0 var(--moss);  /* 밑줄을 두 겹으로 — 지금 쓰는 칸이 어디인지 보이게 */
+}
+
+.take-password {
+  max-width: 280px;
+}
+
+/* 아래 줄: 왼쪽 '이전 문항' · 오른쪽 '다음' */
+.take-nav {
+  display: flex;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.take-nav .link-button {
+  font-size: 14px;
+}
+
+.take-primary {
+  margin-left: auto;  /* '이전 문항'이 없어도 오른쪽 끝에 */
+  padding: 12px 28px;
+  border: none;
+  border-radius: 8px;
+  background: var(--moss);
+  color: var(--paper);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.take-primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* 맨 아래: 도움 전화(늘 보임) · 마치면 알려 주세요 */
+.take-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 16px 48px 22px;
+  border-top: 1px solid var(--line-mid);
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.take-phone {
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.take-help-right {
+  margin-left: auto;
+  font-family: var(--font-note);
+  color: var(--ink-muted);
+}
+
+/* 좁은 화면(태블릿 세로 · 휴대폰): 양옆 여백과 문항 글자를 줄인다 */
+@media (max-width: 600px) {
+  .take-head,
+  .take-body,
+  .take-help {
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+
+  .take-question {
+    font-size: 19px;
+  }
 }

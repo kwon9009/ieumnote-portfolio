@@ -1,0 +1,280 @@
+import { useEffect, useState, type ReactNode, type SubmitEvent } from "react"
+import { useNavigate, useParams } from "react-router"
+
+import { ApiError, getMe, getRunForm, login, saveAnswer, submitRun } from "../api"
+import type { AnswerIn, RunForm } from "../types"
+
+// 한 문항에서 학생이 지금 고른 것. 서버에는 '다음'을 누를 때 보낸다 — 고르기만 하고 넘기지 않은 답은 가지 않는다
+type Draft = { value: number | null; note: string }
+
+const EMPTY_DRAFT: Draft = { value: null, note: "" }
+
+// 학생 검사 화면(⑦) '마음 체크인' — design/AssessNote.dc.html (시안의 문답형 말투는 P3, 지금은 보기에서 고르기)
+// 상담사 틀(AppLayout) 밖이라 메뉴가 없다. 위기 응답에도 화면은 똑같이 넘어간다 — 서버가 점수 · 위기 여부를 보내지 않으므로
+function AssessTakePage() {
+  const { runId = "" } = useParams() // 주소 /runs/:runId/take의 값 (글자)
+  const [form, setForm] = useState<RunForm | null>(null) // null = 아직 불러오는 중
+  const [loadError, setLoadError] = useState("")
+  const [step, setStep] = useState<"intro" | "items" | "done">("intro") // 첫 안내 → 문항들 → 마침
+  const [index, setIndex] = useState(0) // 지금 문항의 순서 (0부터)
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({}) // 문항 번호 → 고른 것. 이전 문항으로 돌아가도 남아 있게
+  const [saving, setSaving] = useState(false) // 보내는 중이면 버튼을 잠근다 (두 번 보내지 않게)
+  const [error, setError] = useState("")
+  const [exiting, setExiting] = useState(false) // '선생님 확인'(비밀번호) 칸을 열었는가
+
+  // 처음 그려진 뒤 한 번: 문항을 불러온다
+  useEffect(() => {
+    async function load() {
+      try {
+        setForm(await getRunForm(runId))
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409) {
+          setStep("done") // 이미 제출한 검사 (마친 뒤 새로고침 등) — 마친 화면을 그대로 보여 준다
+        } else {
+          setLoadError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+        }
+      }
+    }
+    load()
+  }, [runId])
+
+  const openExit = () => setExiting(true)
+
+  if (exiting) {
+    return (
+      <TakeFrame>
+        <CounselorExit finished={step === "done"} onCancel={() => setExiting(false)} />
+      </TakeFrame>
+    )
+  }
+  if (loadError) {
+    return (
+      <TakeFrame onExit={openExit}>
+        <div className="take-body"><p className="form-error">{loadError}</p></div>
+      </TakeFrame>
+    )
+  }
+  if (step === "done") {
+    // 마침: 점수도 결과도 보여 주지 않는다 — 결과는 상담사가 보고 직접 이야기한다
+    return (
+      <TakeFrame progress={1} onExit={openExit}>
+        <div className="take-body">
+          <p className="take-question">다 마쳤어요. 끝까지 해 줘서 고마워요.</p>
+          <p className="take-text">선생님께 다 했다고 알려 주세요.</p>
+        </div>
+      </TakeFrame>
+    )
+  }
+  if (form === null) {
+    return (
+      <TakeFrame onExit={openExit}>
+        <div className="take-body"><p className="muted">불러오는 중…</p></div>
+      </TakeFrame>
+    )
+  }
+  if (step === "intro") {
+    return (
+      <TakeFrame onExit={openExit}>
+        <div className="take-body">
+          <p className="take-question">천천히 읽고, 지금 내 마음에 가장 가까운 것을 골라 주세요.</p>
+          <p className="take-text">모두 {form.items.length}문항이고, 한 문항씩 나와요.</p>
+          <p className="take-text">문항마다 덧붙이고 싶은 말을 한 줄 적을 수 있어요. 안 써도 괜찮아요.</p>
+          <div className="take-nav">
+            <button type="button" className="take-primary" onClick={() => setStep("items")}>시작할게요</button>
+          </div>
+        </div>
+      </TakeFrame>
+    )
+  }
+
+  // ── 여기부터는 문항을 푸는 중 (위에서 return하지 않았으면 form이 있고 step은 "items") ──
+  const item = form.items[index]
+  const draft = drafts[item.no] ?? EMPTY_DRAFT // 처음 보는 문항이면 빈 것
+  const last = index === form.items.length - 1
+
+  // 이 문항에서 고른 것을 바꿔 넣는다 — 화면에만. 서버에는 '다음'을 누를 때
+  function keep(next: Draft) {
+    setDrafts({ ...drafts, [item.no]: next })
+  }
+
+  // 이 문항을 서버에 저장하고 다음 문항으로. 마지막 문항이면 제출까지 한다
+  async function commit(answer: AnswerIn) {
+    setError("")
+    setSaving(true)
+    try {
+      await saveAnswer(runId, item.no, answer)
+      if (last) {
+        await submitRun(runId) // 돌아오는 것은 '받았음'(204)뿐 — 점수 · 위기 여부는 오지 않는다
+        setStep("done")
+      } else {
+        setIndex(index + 1)
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // '다음': 고른 보기와 한 줄을 같이 보낸다
+  function handleNext(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (draft.value !== null) {
+      commit({ value: draft.value, note: draft.note })
+    }
+  }
+
+  // '이 문항은 넘어갈게요': 건너뜀도 답처럼 저장한다 (2-4 ②-b). 골라 둔 보기가 있었으면 지운다
+  function handleSkip() {
+    keep({ ...draft, value: null })
+    commit({ skipped: true, note: draft.note })
+  }
+
+  // '이전 문항': 돌아가기만 — 지금 문항에서 고른 것은 보내지 않고 화면에 남겨 둔다
+  function goPrevious() {
+    setError("")
+    setIndex(index - 1)
+  }
+
+  return (
+    <TakeFrame count={`${index + 1} / ${form.items.length}`} progress={(index + 1) / form.items.length} onExit={openExit}>
+      <form className="take-body" onSubmit={handleNext}>
+        <p className="take-instruction">{form.instruction}</p>
+        {/* fieldset + legend : 보기 묶음에 문항 글을 이름으로 붙인다 — 화면 낭독기가 문항을 읽은 뒤 보기를 읽는다
+            disabled : 보내는 동안은 안의 보기 · 넘어가기를 모두 잠근다. 다음 문항을 고른다고 누른 것이 아직 화면에 있는 이 문항의 답을 바꾸지 않게 */}
+        <fieldset disabled={saving}>
+          <legend className="take-question">{item.text}</legend>
+          <div className="take-options">
+            {form.options.map((option) => (
+              <label key={option.value} className="take-option" data-selected={option.value === draft.value}>
+                <input
+                  type="radio"
+                  name="answer"
+                  checked={option.value === draft.value}
+                  onChange={() => keep({ ...draft, value: option.value })} // 고르기만 — 저절로 넘어가지 않는다
+                />
+                {option.label}
+              </label>
+            ))}
+            <button type="button" className="take-skip" onClick={handleSkip}>이 문항은 넘어갈게요</button>
+          </div>
+        </fieldset>
+        <input
+          type="text"
+          className="take-note"
+          aria-label="이 질문에 덧붙이고 싶은 말"
+          placeholder="이 질문에 덧붙이고 싶은 말이 있으면 적어도 돼요 (안 써도 괜찮아요)"
+          maxLength={200} // 서버와 같은 한도
+          value={draft.note}
+          onChange={(e) => keep({ ...draft, note: e.target.value })}
+          disabled={saving} // 보기와 같은 이유로 보내는 동안 잠근다
+        />
+        {error && <p className="form-error">{error}</p>}
+        <div className="take-nav">
+          {index > 0 && (
+            <button type="button" className="link-button" onClick={goPrevious} disabled={saving}>← 이전 문항</button>
+          )}
+          <button type="submit" className="take-primary" disabled={draft.value === null || saving}>
+            {last ? "다 마쳤어요" : "다음"}
+          </button>
+        </div>
+      </form>
+    </TakeFrame>
+  )
+}
+
+// 검사 모드의 틀 — 어느 단계에서든 같다: 맨 위 '검사 모드' 띠, 카드 머리(마음 체크인 · 진행 막대), 맨 아래 도움 전화
+function TakeFrame({ count, progress = 0, onExit, children }: {
+  count?: string // 예: "4 / 9" — 문항을 푸는 동안만
+  progress?: number // 진행 막대 0 ~ 1
+  onExit?: () => void // '종료는 선생님만' 단추를 눌렀을 때. 안 주면 단추를 숨긴다 (비밀번호 칸이 열린 동안)
+  children: ReactNode
+}) {
+  return (
+    <div className="take-page">
+      <div className="take-bar">
+        <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"
+          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="4.5" y="9" width="11" height="8" rx="1.5" />
+          <path d="M7 9 V6.5 a3 3 0 0 1 6 0 V9" />
+        </svg>
+        <span>검사 모드 · 이 화면에서는 검사만 보여요</span>
+        {onExit && <button type="button" className="take-exit" onClick={onExit}>종료는 선생님만 할 수 있어요</button>}
+      </div>
+      <main className="take-card">
+        <div className="take-head">
+          <h1 className="take-title">마음 체크인</h1>
+          <span className="take-hint">보기에서 고르면 돼요 · 정답은 없어요</span>
+          {count && <span className="take-count">{count}</span>}
+          {/* 진행 막대: "4 / 9"와 같은 정보라 화면 낭독기에는 숨긴다 */}
+          <div className="take-progress" aria-hidden="true">
+            <div style={{ width: `${progress * 100}%` }} />
+          </div>
+        </div>
+        {children}
+        {/* 도움 전화는 조건 없이 늘 보인다
+            자살예방 상담전화는 2024년 1월부터 109로 통합(옛 1393), 청소년 상담은 1388 — 둘 다 24시간 */}
+        <p className="take-help">
+          <span>
+            이 검사는 진단이 아니에요 · 많이 힘들 땐 <span className="take-phone">109</span> · <span className="take-phone">1388</span>
+          </span>
+          <span className="take-help-right">다 마치면 선생님께 알려 주세요</span>
+        </p>
+      </main>
+    </div>
+  )
+}
+
+// '종료는 선생님만': 지금 로그인한 상담사의 비밀번호를 다시 확인한다 — 확인은 로그인 주소로 (이메일은 서버에 물어서 채운다)
+// 브라우저로는 완벽한 잠금이 안 된다. 상담사가 옆에 있는 1:1 실시를 전제로 한 확인 단계다
+function CounselorExit({ finished, onCancel }: {
+  finished: boolean // 학생이 제출까지 마쳤는가
+  onCancel: () => void
+}) {
+  const navigate = useNavigate()
+  const [password, setPassword] = useState("")
+  const [error, setError] = useState("")
+  const [checking, setChecking] = useState(false) // 확인 중이면 버튼을 잠근다
+
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError("")
+    setChecking(true)
+    try {
+      const me = await getMe() // 이메일은 묻지 않는다 — 지금 로그인한 상담사의 것
+      await login(me.email, password) // 맞으면 새 토큰을 받아 넣고, 틀리면 401
+      navigate("/students", { replace: true }) // replace : 뒤로 가기로 검사 화면에 다시 들어오지 않게
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setError("비밀번호가 맞지 않습니다.")
+      } else {
+        setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      }
+      setChecking(false)
+    }
+  }
+
+  return (
+    <form className="take-body" onSubmit={handleSubmit}>
+      <h2 className="take-question">선생님 확인</h2>
+      <p className="take-text">상담사 비밀번호를 입력하면 검사 화면을 닫고 상담사 화면으로 돌아갑니다.</p>
+      {!finished && <p className="take-text muted">아직 제출 전입니다. '다음'으로 넘긴 문항의 답까지만 남습니다.</p>}
+      <input
+        type="password"
+        className="take-password"
+        aria-label="상담사 비밀번호"
+        autoComplete="new-password" // 브라우저에 저장된 비밀번호를 채워 주지 않게 — 학생이 눌러서 채우면 확인이 의미 없다
+        required
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
+      {error && <p className="form-error">{error}</p>}
+      <div className="take-nav">
+        <button type="button" className="link-button" onClick={onCancel}>← 검사로 돌아가기</button>
+        <button type="submit" className="take-primary" disabled={checking}>{checking ? "확인 중…" : "확인"}</button>
+      </div>
+    </form>
+  )
+}
+
+export default AssessTakePage
