@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Outlet, useNavigate } from "react-router"
+import { NavLink, Outlet, useNavigate } from "react-router"
 
 import { clearToken, getMe } from "../api"
 import type { CounselorOut } from "../types"
@@ -31,6 +31,11 @@ function AppLayout() {
         <>
       <header className="app-header">
         <span className="brand">이음노트</span>
+        {/* NavLink : 지금 주소와 맞으면 class="active"가 붙는 링크 — 어느 메뉴에 있는지 색으로 보인다 */}
+        <nav className="app-nav">
+          <NavLink to="/students">학생 목록</NavLink>
+          <NavLink to="/assess">검사 시작</NavLink>
+        </nav>
         <ServerCheck />
         <div className="account">
           {me && <span>{me.name} 선생님</span>}

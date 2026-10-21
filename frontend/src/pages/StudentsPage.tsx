@@ -56,7 +56,8 @@ function StudentsPage() {
   )
 }
 
-// 표의 한 줄. 케이스가 있으면 학생 코드가 케이스 화면으로 가는 링크가 된다
+// 표의 한 줄. 케이스가 있으면 학생 코드가 케이스 화면으로 가는 링크가 된다.
+// 케이스가 없으면 바로 검사를 시작할 수 있게 한다 — 상담 없이 검사만 하는 학생도 있으므로
 function StudentRow({ student }: { student: StudentListItem }) {
   const latest = student.latest_case
 
@@ -64,7 +65,9 @@ function StudentRow({ student }: { student: StudentListItem }) {
     return (
       <tr>
         <td className="code">{student.display_code}</td>
-        <td colSpan={3} className="muted">케이스 없음</td>
+        <td colSpan={3} className="muted">
+          케이스 없음 · <Link to={`/assess?student=${student.id}`}>검사 시작</Link>
+        </td>
       </tr>
     )
   }

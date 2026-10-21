@@ -1,8 +1,9 @@
 import { useEffect, useState, type SubmitEvent } from "react"
-import { Link, useNavigate, useParams } from "react-router"
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 
-import { ApiError, getAssessments, getCase, startRun } from "../api"
-import type { AssessmentListItem, CaseDetail, RunMode } from "../types"
+import { ApiError, getAssessments, getStudents, startRun } from "../api"
+import { RISK_LABEL } from "../labels"
+import type { AssessmentListItem, RunMode, StudentListItem } from "../types"
 
 // 실시 방식 세 가지 (DEV_FLOW 결정 5). 지금 쓸 수 있는 것은 B뿐 — A(종이 후 입력)는 2-6, C(학급)는 미뤘다
 const MODES: { mode: RunMode; letter: string; title: string; description: string; ready: boolean }[] = [
@@ -21,42 +22,65 @@ const MODES: { mode: RunMode; letter: string; title: string; description: string
   },
 ]
 
-// 검사 시작 화면(⑩): 케이스에서 들어와 검사와 실시 방식을 고르고 시작한다 (design/AssessStart.dc.html)
+// 검사 시작 화면(⑩): 학생 · 검사 · 실시 방식을 고르고 시작한다 (design/AssessStart.dc.html)
+// 두 길로 들어온다 — 케이스 · 학생 목록에서(/assess?student=12: 학생이 정해진 채로) / 위쪽 메뉴의 '검사 시작'(/assess: 학생부터 고른다)
+// 검사는 케이스가 아니라 학생에게 붙는다 — 상담 없이 검사만 하는 학생도 있으므로 (운영 가이드의 '심리검사' 신청)
 function AssessStartPage() {
-  const { caseId = "" } = useParams() // 주소 /cases/:caseId/assess의 값
+  const [searchParams] = useSearchParams() // 주소의 ?student=12 부분
+  const preselected = searchParams.get("student") // "12" 또는 null(메뉴로 들어옴)
   const navigate = useNavigate()
-  const [detail, setDetail] = useState<CaseDetail | null>(null) // 어느 학생의 검사인지 — 케이스에서 꺼낸다
-  const [assessments, setAssessments] = useState<AssessmentListItem[] | null>(null) // null = 아직 불러오는 중
+  const location = useLocation()
+  const [students, setStudents] = useState<StudentListItem[] | null>(null) // 내 담당 학생. null = 아직 불러오는 중
+  const [assessments, setAssessments] = useState<AssessmentListItem[] | null>(null)
+  const [studentId, setStudentId] = useState<number | null>(null) // 고른 학생
+  const [picking, setPicking] = useState(false) // 학생 고르기 목록을 펼쳤는가
+  const [query, setQuery] = useState("") // 학생 코드 찾기 칸
   const [assessmentId, setAssessmentId] = useState("") // 고른 검사. "" = 아직 안 고름
   const [mode, setMode] = useState<RunMode>("onscreen")
   const [loadError, setLoadError] = useState("") // 화면을 못 불러왔을 때
   const [error, setError] = useState("") // 시작을 못 했을 때
   const [starting, setStarting] = useState(false) // 보내는 중이면 버튼을 잠근다 (같은 검사를 두 번 시작하지 않게)
 
-  // 처음 그려진 뒤: 케이스(학생)와 검사 목록을 함께 불러온다
+  // 처음 그려진 뒤(그리고 ?student= 가 바뀌면): 내 학생 목록과 검사 목록을 함께 불러온다
   useEffect(() => {
     async function load() {
       try {
         // Promise.all : 두 요청을 동시에 보내고, 둘 다 끝날 때까지 기다린다
-        const [caseDetail, list] = await Promise.all([getCase(caseId), getAssessments()])
-        setDetail(caseDetail)
+        const [myStudents, list] = await Promise.all([getStudents(), getAssessments()])
+        setStudents(myStudents)
         setAssessments(list)
+        if (preselected === null) {
+          setPicking(true) // 메뉴로 들어왔다 — 학생부터 고른다
+        } else if (myStudents.some((one) => String(one.id) === preselected)) {
+          setStudentId(Number(preselected))
+        } else {
+          setLoadError("학생을 찾을 수 없습니다.") // 없는 학생이든 남의 학생이든 똑같이 (서버의 404와 같은 원칙)
+        }
       } catch (err) {
         setLoadError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
       }
     }
     load()
-  }, [caseId])
+  }, [preselected])
+
+  // 돌아가기: 들어온 곳으로. 주소를 직접 쳐서 들어왔으면(앞 페이지가 없으면) 학생 목록으로
+  function goBack() {
+    if (location.key === "default") { // "default" = 이 앱에서 처음 연 페이지
+      navigate("/students")
+    } else {
+      navigate(-1) // 브라우저의 '뒤로'와 같다
+    }
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (detail === null) {
+    if (studentId === null) {
       return
     }
     setError("")
     setStarting(true)
     try {
-      const run = await startRun(detail.student.id, assessmentId, mode) // 학생 · 검사 · 방식만 보낸다 (시작 시각은 서버가)
+      const run = await startRun(studentId, assessmentId, mode) // 학생 · 검사 · 방식만 보낸다 (시작 시각은 서버가)
       navigate(`/runs/${run.id}/take`) // 학생 검사 화면(⑦)으로 — 2-5 ②에서 만든다
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
@@ -72,21 +96,69 @@ function AssessStartPage() {
       </section>
     )
   }
-  if (detail === null || assessments === null) {
+  if (students === null || assessments === null) {
     return <p className="muted">불러오는 중…</p>
   }
+
+  const student = students.find((one) => one.id === studentId) ?? null // ?? : 왼쪽이 없으면(undefined) 오른쪽
+  const wanted = query.trim().toUpperCase()
+  const matches = students.filter((one) => one.display_code.toUpperCase().includes(wanted)) // 학생 코드에 찾는 글자가 들어 있는 학생
 
   return (
     <form className="assess-start" onSubmit={handleSubmit}>
       <div className="assess-start-head">
-        <Link to={`/cases/${caseId}`}>← {detail.student.display_code} 케이스</Link>
+        <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
         <h2>검사 시작하기</h2>
       </div>
 
+      {/* fieldset + legend : 라디오 묶음에 이름을 붙인다 — 화면 낭독기가 "1 · 학생"이라고 읽는다 */}
+      <fieldset className="assess-start-student">
+        <legend>1 · 학생</legend>
+        {student !== null && !picking ? (
+          <div className="picked-student">
+            <span className="choice-name">{student.display_code}</span>
+            {student.grade !== null && <span className="choice-meta">{student.grade}학년</span>}
+            <button type="button" className="link-button" onClick={() => setPicking(true)}>다른 학생 고르기</button>
+          </div>
+        ) : (
+          <>
+            <input
+              type="search"
+              className="student-search"
+              placeholder="학생 코드로 찾기 (예: 2-A)"
+              aria-label="학생 코드로 찾기"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {matches.length === 0 && <p className="muted">찾는 학생이 없습니다.</p>}
+            <div className="student-pick-list">
+              {matches.map((one) => (
+                <label key={one.id} className="choice" data-selected={one.id === studentId}>
+                  <input
+                    type="radio"
+                    name="student"
+                    value={one.id}
+                    checked={one.id === studentId}
+                    onChange={() => {
+                      setStudentId(one.id)
+                      setPicking(false) // 골랐으면 목록을 접는다
+                    }}
+                  />
+                  <span className="choice-name">{one.display_code}</span>
+                  <span className="choice-meta">
+                    {[one.grade !== null && `${one.grade}학년`,
+                      one.latest_case ? RISK_LABEL[one.latest_case.risk_level] : "케이스 없음"].filter(Boolean).join(" · ")}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </>
+        )}
+      </fieldset>
+
       <div className="assess-start-columns">
-        {/* fieldset + legend : 라디오 묶음에 이름을 붙인다 — 화면 낭독기가 "1 · 검사 선택"이라고 읽는다 */}
         <fieldset>
-          <legend>1 · 검사 선택</legend>
+          <legend>2 · 검사</legend>
           {assessments.length === 0 && <p className="muted">쓸 수 있는 검사가 없습니다.</p>}
           {assessments.map((assessment) => (
             <label key={assessment.id} className="choice" data-selected={assessment.id === assessmentId}>
@@ -109,7 +181,7 @@ function AssessStartPage() {
         </fieldset>
 
         <fieldset>
-          <legend>2 · 실시 방식</legend>
+          <legend>3 · 실시 방식</legend>
           {MODES.map((option) => (
             <label key={option.mode} className="choice choice-mode"
               data-selected={option.mode === mode} data-ready={option.ready}>
@@ -136,8 +208,8 @@ function AssessStartPage() {
 
       <div className="assess-start-actions">
         <p className="muted">시작하면 이 화면이 학생용 검사 모드로 바뀝니다.<br />돌아오려면 상담사 비밀번호가 필요합니다.</p>
-        <Link to={`/cases/${caseId}`}>취소</Link>
-        <button type="submit" disabled={assessmentId === "" || starting}>
+        <button type="button" className="link-button" onClick={goBack}>취소</button>
+        <button type="submit" disabled={student === null || assessmentId === "" || starting}>
           {starting ? "시작하는 중…" : "검사 모드로 시작"}
         </button>
       </div>

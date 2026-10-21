@@ -49,7 +49,7 @@ function CasePage() {
       <div className="case-head">
         <h2>{detail.student.display_code}</h2>
         <span className="risk" data-risk={detail.risk_level}>{RISK_LABEL[detail.risk_level]}</span>
-        <Link className="start-assessment" to={`/cases/${caseId}/assess`}>검사 시작하기</Link>
+        <Link className="start-assessment" to={`/assess?student=${detail.student.id}`}>검사 시작하기</Link>
       </div>
       <p className="muted">
         {STATUS_LABEL[detail.status]} · {detail.opened_at.slice(0, 10)} 시작

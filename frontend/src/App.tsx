@@ -19,7 +19,7 @@ function App() {
           <Route path="/" element={<Navigate to="/students" replace />} />
           <Route path="/students" element={<StudentsPage />} />
           <Route path="/cases/:caseId" element={<CasePage />} />
-          <Route path="/cases/:caseId/assess" element={<AssessStartPage />} />
+          <Route path="/assess" element={<AssessStartPage />} />
           <Route path="*" element={<p>없는 주소입니다.</p>} />
         </Route>
       </Route>

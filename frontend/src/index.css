@@ -79,6 +79,22 @@ body {
   font-size: 13px;
 }
 
+/* 머리말의 메뉴: 학생 목록 · 검사 시작. 지금 있는 메뉴는 이끼색 */
+.app-nav {
+  display: flex;
+  gap: 14px;
+  font-size: 14px;
+}
+
+.app-nav a {
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+
+.app-nav a.active {
+  color: var(--moss);
+}
+
 /* 머리말 오른쪽: 내 이름과 로그아웃 */
 .app-header .account {
   margin-left: auto;  /* 남는 공간을 왼쪽에 몰아 넣어 오른쪽 끝에 붙인다 */
@@ -389,15 +405,54 @@ a {
   border-bottom: 1px solid var(--line);
 }
 
-.assess-start-head a {
+/* 링크처럼 보이는 버튼: 돌아가기 · 다른 학생 고르기 · 취소 */
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
   font-size: 13px;
-  text-decoration: none;
+  color: var(--moss);
+  cursor: pointer;
 }
 
 .assess-start-head h2 {
   margin: 0;
   font-family: var(--font-note);
   font-size: 21px;
+}
+
+/* 1 · 학생: 정해졌으면 한 줄, 고르는 중이면 찾기 칸 + 목록 */
+/* .assess-start fieldset(위)의 margin: 0보다 구체적인 선택자라 이쪽이 이긴다 */
+.assess-start .assess-start-student {
+  margin-top: 24px;
+}
+
+.picked-student {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 8px;
+  border-top: 1px solid var(--line-mid);
+  border-bottom: 1px solid var(--line-mid);
+}
+
+.student-search {
+  width: 100%;
+  max-width: 320px;
+  margin-bottom: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
+/* 학생이 많아도(전교생) 화면이 끝없이 길어지지 않게 */
+.student-pick-list {
+  max-height: 280px;
+  overflow-y: auto;
 }
 
 /* 두 칸: 왼쪽 검사, 오른쪽 실시 방식. 좁은 화면에선 위아래로 */
@@ -542,12 +597,12 @@ a {
   line-height: 1.6;
 }
 
-.assess-start-actions a {
+.assess-start-actions .link-button {
   font-size: 13.5px;
-  text-decoration: none;
 }
 
-.assess-start-actions button {
+/* 시작 버튼만 진하게 — 같은 줄의 '취소'(.link-button)까지 칠하지 않도록 type="submit"으로 좁힌다 */
+.assess-start-actions button[type="submit"] {
   padding: 12px 22px;
   border: none;
   border-radius: 8px;
@@ -558,7 +613,7 @@ a {
   cursor: pointer;
 }
 
-.assess-start-actions button:disabled {
+.assess-start-actions button[type="submit"]:disabled {
   opacity: 0.5;
   cursor: default;
 }
