@@ -22,6 +22,13 @@ export const MODE_LABEL: Record<RunMode, string> = {
     class: "학급 단위",
 }
 
+// 검사 이력 표의 좁은 '방식' 칸에 쓰는 짧은 이름
+export const MODE_SHORT_LABEL: Record<RunMode, string> = {
+    paper: "종이",
+    onscreen: "화면",
+    class: "학급",
+}
+
 // 위기 알림의 지금 상태 (2-4 ③)
 export const ALERT_LEVEL_LABEL: Record<AlertLevel, string> = {
     crisis: "위기",

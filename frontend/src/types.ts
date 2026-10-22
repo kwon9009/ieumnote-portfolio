@@ -166,6 +166,31 @@ export type RunDetail = {
     alerts: AlertOut[]
 }
 
+// ── 학생별 검사 이력: GET /api/students/{id}/runs (schemas/run.py의 StudentRuns) ──
+
+// 검사 이력의 한 줄 (schemas/run.py의 RunSummary) — 결과(RunDetail)의 요약. 문항별 응답은 결과 화면에서
+export type RunSummary = {
+    id: number
+    assessment: { id: string; name: string; full_name: string | null; version: string }
+    mode: RunMode
+    started_at: string
+    finished_at: string | null  // 비어 있으면 제출 전
+    total_score: number | null
+    max_score: number
+    total_prorated: boolean
+    band_label: string | null
+    crisis_flag: boolean
+    alert_level: AlertLevel | null  // 알림들의 지금 상태 중 가장 무거운 것. 알림이 없으면 null
+    alert_items: number[]       // 알림이 있는 문항 번호 (예: [9])
+    seen_count: number          // 답했거나 건너뛴 문항 수 — 제출 전이면 어디까지 했는지
+    item_count: number
+}
+
+export type StudentRuns = {
+    student: StudentBrief
+    runs: RunSummary[]          // 최근에 시작한 것부터
+}
+
 // PUT /api/runs/{id}/answers/{no}로 보내는 모양 (schemas/run.py의 AnswerIn)
 // | : "이 모양 또는 저 모양" — 고른 보기(value)와 건너뛰기(skipped) 중 하나만 보낸다 (둘 다면 서버가 422)
 export type AnswerIn =

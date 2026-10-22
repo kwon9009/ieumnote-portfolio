@@ -2,7 +2,7 @@
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
 import type {
     AnswerIn, AssessmentListItem, CaseDetail, CounselorOut, NoteCreate, NoteOut, NoteUpdate, RunDetail, RunForm, RunMode,
-    RunOut, StudentListItem, TokenOut,
+    RunOut, StudentListItem, StudentRuns, TokenOut,
 } from "./types"
 
 const TOKEN_KEY = "ieumnote.token" // 브라우저 저장소(localStorage)에 토큰을 넣어 둘 이름
@@ -171,6 +171,11 @@ export function submitRun(runId: string): Promise<void> {
 // 상담사용 결과(④): 문항별 응답 · 점수 · 학생의 말 · 총점 · 위기 알림. 열 때마다 서버에 열람 기록이 남는다. 내 학생 것이 아니면 404
 export function getRun(runId: string): Promise<RunDetail> {
     return apiFetch<RunDetail>(`/api/runs/${runId}`)
+}
+
+// 학생별 검사 이력: 학생 기본 정보 + 실시 목록(최근 것부터). 열 때마다 열람 기록이 남는다. 내 학생이 아니면 404
+export function getStudentRuns(studentId: number | string): Promise<StudentRuns> {
+    return apiFetch<StudentRuns>(`/api/students/${studentId}/runs`)
 }
 
 // 상담일지 지우기: 성공하면 204 - 돌려받는 것이 없다

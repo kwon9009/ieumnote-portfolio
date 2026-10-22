@@ -694,3 +694,115 @@ def test_opening_a_result_leaves_an_audit_row(client, login_as, db):
 
     me_id = db.query(Counselor).filter(Counselor.email == "test@school.kr").one().id
     assert [(log.counselor_id, log.target_type, log.target_id) for log in view_logs(db)] == [(me_id, "run", run_id)]
+
+
+# ── 학생별 검사 이력 (2-5 ③-b) ─────────────────────────────
+
+def history_of(client, headers, code="중2-A-07"):
+    """그 학생의 검사 이력 (GET /api/students/{id}/runs)."""
+    return client.get(f"/api/students/{student_id_of(client, headers, code)}/runs", headers=headers)
+
+
+def list_logs(db):
+    db.expire_all()
+    return db.query(AuditLog).filter(AuditLog.action == "list_runs").all()
+
+
+def test_history_requires_login(client):
+    """로그인하지 않고 검사 이력을 요청하면 401."""
+    assert client.get("/api/students/1/runs").status_code == 401
+
+
+def test_history_of_others_or_missing_student_is_404_and_leaves_no_log(client, login_as, db):
+    """남의 학생이든 없는 학생이든 똑같이 404 — 열람 기록도 남지 않는다."""
+    others = student_id_of(client, login_as("other@school.kr"), "중1-A-02")
+    me = login_as("test@school.kr")
+
+    responses = [client.get(f"/api/students/{student_id}/runs", headers=me) for student_id in (others, 9999)]
+
+    assert [response.status_code for response in responses] == [404, 404]
+    assert responses[0].json() == responses[1].json() == {"detail": "학생을 찾을 수 없습니다."}
+    assert list_logs(db) == []
+
+
+def test_history_is_newest_first_with_summaries(client, login_as):
+    """최근에 시작한 것부터. 제출한 검사는 총점 · 구간, 제출 전 검사는 어디까지 했는지. 다른 학생의 검사는 섞이지 않는다."""
+    me = login_as("test@school.kr")
+    done = run_id_of(client, me)  # PHQ-A — 다 답하고 제출
+    answer_all(client, me, done, [1, 2, 0, 0, 0, 0, 0, 0, 0])
+    client.post(f"/api/runs/{done}/submit", headers=me)
+    still_open = run_id_of(client, me, assessment_id="gad_7")  # GAD-7 — 두 문항만 답한 채
+    answer_all(client, me, still_open, [3, 2])
+    start(client, me, code="중3-B-12")  # 다른 학생의 검사
+
+    body = history_of(client, me).json()
+
+    assert body["student"] == {"id": student_id_of(client, me, "중2-A-07"), "display_code": "중2-A-07", "grade": 2}
+    assert [run["id"] for run in body["runs"]] == [still_open, done]
+    latest, earlier = body["runs"]
+    assert (latest["assessment"]["name"], latest["finished_at"], latest["total_score"]) == ("GAD-7", None, None)
+    assert (latest["seen_count"], latest["item_count"]) == (2, 7)
+    assert (earlier["assessment"]["name"], earlier["total_score"], earlier["max_score"], earlier["band_label"]) == ("PHQ-A", 3, 27, "정상 수준")
+    assert (earlier["total_prorated"], earlier["seen_count"], earlier["item_count"], earlier["mode"]) == (False, 9, 9, "onscreen")
+    assert earlier["finished_at"] is not None
+
+
+@pytest.mark.parametrize("steps, level, items", [
+    ([("answer", 9, 2)], "crisis", [9]),  # 위기 응답이 그대로
+    ([("answer", 9, 1), ("answer", 9, 0)], "check", [9]),  # 위기 답을 낮춤 → 확인 권장
+    ([("skip", 9)], "check", [9]),  # 위기 문항을 건너뜀 → 확인 권장
+    ([("skip", 9), ("answer", 9, 2)], "crisis", [9]),  # 확인 권장 + 위기 → 위기가 이긴다
+    ([("answer", 1, 3)], None, []),  # 알림 없음
+])
+def test_history_shows_the_current_alert_state(client, login_as, steps, level, items):
+    """알림은 결과 화면과 같은 기준의 '지금 상태'로: 위기 > 확인 권장 > 없음. 알림이 있는 문항 번호도 함께."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    for step in steps:
+        if step[0] == "answer":
+            answer(client, me, run_id, step[1], step[2])
+        else:
+            skip(client, me, run_id, step[1])
+
+    [summary] = history_of(client, me).json()["runs"]
+
+    assert (summary["alert_level"], summary["alert_items"]) == (level, items)
+
+
+def test_history_marks_a_prorated_total(client, login_as):
+    """건너뛴 문항이 있어 비례 환산한 총점이면 표시한다 — 결과 화면과 같은 계산."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    answer(client, me, run_id, 1, 1)
+    skip(client, me, run_id, 2)
+    for no in range(3, 9):
+        answer(client, me, run_id, no, 1)
+    answer(client, me, run_id, 9, 0)
+    client.post(f"/api/runs/{run_id}/submit", headers=me)
+
+    [summary] = history_of(client, me).json()["runs"]
+
+    assert (summary["total_score"], summary["total_prorated"]) == (8, True)  # 답한 8문항 합 7 × 9 ÷ 8 = 7.875 → 8
+
+
+def test_student_without_a_case_has_a_history_too(client, login_as):
+    """케이스 없는 학생(중2-C-11)도 이력이 있다 — 상담 없이 검사만 하는 학생 (2-5 ①-b)."""
+    me = login_as("test@school.kr")
+    before = history_of(client, me, "중2-C-11").json()
+    run_id = start(client, me, code="중2-C-11").json()["id"]
+
+    after = history_of(client, me, "중2-C-11").json()
+
+    assert (before["student"]["display_code"], before["runs"]) == ("중2-C-11", [])
+    assert [run["id"] for run in after["runs"]] == [run_id]
+
+
+def test_opening_the_history_leaves_an_audit_row(client, login_as, db):
+    """검사 이력을 열면 열람 기록 한 줄(list_runs, 대상은 학생) — 점수 요약도 민감정보."""
+    me = login_as("test@school.kr")
+    student_id = student_id_of(client, me, "중2-A-07")
+
+    client.get(f"/api/students/{student_id}/runs", headers=me)
+
+    [log] = list_logs(db)
+    assert (log.target_type, log.target_id) == ("student", student_id)

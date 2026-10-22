@@ -1,4 +1,4 @@
-"""검사 실시 주소 — 시작하기, 학생 화면용 문항, 문항마다 저장, 제출, 상담사용 결과. 자기 학생의 검사만 다룬다."""
+"""검사 실시 주소 — 시작하기, 학생 화면용 문항, 문항마다 저장, 제출, 상담사용 결과, 학생별 검사 이력. 자기 학생의 검사만 다룬다."""
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -6,9 +6,9 @@ from sqlalchemy.orm import Session
 
 from ..core.clock import now_kst
 from ..database import get_db
-from ..deps import get_current_counselor, get_my_run, get_open_run, usable_assessments  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
+from ..deps import get_current_counselor, get_my_run, get_my_student, get_open_run, usable_assessments  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
 from ..models import Assessment, AssessmentRun, AuditLog, Counselor, RiskAlert, Student
-from ..schemas.run import AnswerIn, RunCreate, RunDetail, RunForm, RunOut
+from ..schemas.run import AnswerIn, RunCreate, RunDetail, RunForm, RunOut, StudentRuns
 from ..services.scoring import (InvalidResponses, check_answer, check_item, is_crisis_answer, is_crisis_item, item_score,
                                 score)
 
@@ -248,6 +248,11 @@ def _alert_out(definition: dict, alert: RiskAlert, saved: dict | None) -> dict:
     }
 
 
+def _total_prorated(run: AssessmentRun) -> bool:
+    """건너뛴 문항이 있는데 총점이 있으면 비례 환산한 총점이다 (채점 엔진의 무응답 규칙, 2-4 ②-c). 결과 · 이력이 같이 쓴다."""
+    return run.total_score is not None and any(entry.get("skipped") is True for entry in (run.responses or []))
+
+
 @router.get("/runs/{run_id}", response_model=RunDetail)
 def read_run(
     run: Annotated[AssessmentRun, Depends(get_my_run)],
@@ -274,7 +279,7 @@ def read_run(
         "finished_at": run.finished_at,
         "total_score": run.total_score,
         "max_score": definition["scoring"]["max_score"],
-        "total_prorated": run.total_score is not None and any(entry.get("skipped") is True for entry in saved.values()),
+        "total_prorated": _total_prorated(run),
         "band_label": run.band_label,
         "band_guidance": band.get("guidance") if band else None,
         "cutoff_note": definition["scoring"].get("cutoff_note"),
@@ -285,3 +290,52 @@ def read_run(
     db.add(AuditLog(counselor_id=counselor.id, action="view_run", target_type="run", target_id=run.id))  # 열람 기록
     db.commit()
     return result
+
+
+@router.get("/students/{student_id}/runs", response_model=StudentRuns)
+def list_student_runs(
+    student: Annotated[Student, Depends(get_my_student)],
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """학생별 검사 이력 — 최근에 시작한 것부터. 줄마다 총점 · 구간 · 환산 여부 · 알림의 지금 상태 · 어디까지 했는지.
+    알림 상태는 결과(read_run)와 같은 함수(_alert_out)로 정한다 — 목록과 결과가 다르게 말하는 일이 없게.
+
+    점수 요약도 민감정보라 열람 기록을 남긴다(list_runs). 남의 학생 · 없는 학생이면 404이고 기록도 없다.
+    """
+    runs = (
+        db.query(AssessmentRun)
+        .filter(AssessmentRun.student_id == student.id)
+        .order_by(AssessmentRun.started_at.desc(), AssessmentRun.id.desc())  # 같은 시각이면 나중에 만든 것이 위로
+        .all()
+    )
+    alerts_by_run: dict[int, list[RiskAlert]] = {run.id: [] for run in runs}
+    for alert in db.query(RiskAlert).filter(RiskAlert.run_id.in_(list(alerts_by_run))).all():  # 알림은 한 번에 불러와 실시별로 나눈다
+        alerts_by_run[alert.run_id].append(alert)
+
+    rows = []
+    for run in runs:
+        definition = run.assessment.definition
+        saved = {entry["no"]: entry for entry in (run.responses or [])}
+        alerts = [_alert_out(definition, alert, saved.get(alert.item_no)) for alert in alerts_by_run[run.id]]
+        levels = {alert["level"] for alert in alerts}
+        rows.append({
+            "id": run.id,
+            "assessment": {"id": run.assessment.id, "name": run.assessment.name,
+                           "full_name": definition.get("full_name"), "version": run.assessment.version},
+            "mode": run.mode,
+            "started_at": run.started_at,
+            "finished_at": run.finished_at,
+            "total_score": run.total_score,
+            "max_score": definition["scoring"]["max_score"],
+            "total_prorated": _total_prorated(run),
+            "band_label": run.band_label,
+            "crisis_flag": run.crisis_flag,
+            "alert_level": "crisis" if "crisis" in levels else ("check" if levels else None),  # 위기 > 확인 권장 > 없음
+            "alert_items": sorted({alert["item_no"] for alert in alerts if alert["item_no"] is not None}),
+            "seen_count": len(saved),
+            "item_count": len(definition["items"]),
+        })
+    db.add(AuditLog(counselor_id=counselor.id, action="list_runs", target_type="student", target_id=student.id))  # 열람 기록
+    db.commit()
+    return {"student": {"id": student.id, "display_code": student.display_code, "grade": student.grade}, "runs": rows}

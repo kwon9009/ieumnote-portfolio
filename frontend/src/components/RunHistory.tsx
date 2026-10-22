@@ -1,0 +1,84 @@
+import { useEffect, useState } from "react"
+import { Link } from "react-router"
+
+import { ApiError, getStudentRuns } from "../api"
+import { dateText } from "../format"
+import { MODE_SHORT_LABEL } from "../labels"
+import type { RunSummary } from "../types"
+
+// 검사 이력 표 (design/CaseDetail.dc.html의 '검사 이력') — 한 줄 전체가 그 검사의 결과 화면(④)으로 가는 링크
+export function RunTable({ runs }: { runs: RunSummary[] }) {
+  return (
+    <section className="history">
+      <h3>검사 이력 · {runs.length}건</h3>
+      {runs.length === 0 ? (
+        <p className="muted">아직 실시한 검사가 없습니다.</p>
+      ) : (
+        <div>
+          <div className="history-row history-head">
+            <span>실시일</span><span>검사</span><span>점수</span><span>분류</span><span>방식</span><span>비고</span>
+          </div>
+          {runs.map((run) => (
+            <Link key={run.id} to={`/runs/${run.id}`} className="history-row">
+              <span>{dateText(run.started_at)}</span>
+              <span>{run.assessment.name}</span>
+              <span className="history-score">{run.total_score ?? "—"}</span>
+              <span>{bandText(run)}</span>
+              <span className="history-mode">{MODE_SHORT_LABEL[run.mode]}</span>
+              <span className="history-note"><RunNote run={run} /></span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+// '분류' 칸: 구간 이름. 없으면 왜 없는지 — 제출 전이거나, 건너뛴 문항이 많아 산출 불가
+function bandText(run: RunSummary): string {
+  if (run.band_label !== null) {
+    return run.band_label
+  }
+  return run.finished_at === null ? "제출 전" : "산출 불가"
+}
+
+// '비고' 칸: 알림의 지금 상태(문항 번호와 함께) · 환산 · 제출 전이면 어디까지 했는지
+function RunNote({ run }: { run: RunSummary }) {
+  const items = run.alert_items.map((no) => `${no}번`).join(" · ") // 예: "9번"
+  return (
+    <>
+      {run.alert_level === "crisis" && <span data-level="crisis">{items} 위기 응답</span>}
+      {run.alert_level === "check" && <span data-level="check">{items} 확인 권장</span>}
+      {run.total_prorated && <span>환산</span>}
+      {run.finished_at === null && <span>{run.seen_count} / {run.item_count}문항</span>}
+    </>
+  )
+}
+
+// 케이스 화면용: 그 학생의 검사 이력을 불러와 표로 그린다 (학생 화면은 같은 주소를 직접 불러 RunTable만 쓴다)
+// 케이스 화면이 일지를 저장해 다시 그려져도, studentId가 그대로면 다시 불러오지 않는다
+function RunHistory({ studentId }: { studentId: number }) {
+  const [runs, setRuns] = useState<RunSummary[] | null>(null) // null = 아직 불러오는 중
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    async function load() {
+      try {
+        setRuns((await getStudentRuns(studentId)).runs)
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      }
+    }
+    load()
+  }, [studentId])
+
+  if (error) {
+    return <p className="form-error">{error}</p>
+  }
+  if (runs === null) {
+    return <p className="muted">검사 이력을 불러오는 중…</p>
+  }
+  return <RunTable runs={runs} />
+}
+
+export default RunHistory

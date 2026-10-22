@@ -3,10 +3,11 @@ import { Link, useParams } from "react-router"
 
 import { ApiError, deleteNote, getCase } from "../api"
 import NoteForm from "../components/NoteForm"
+import RunHistory from "../components/RunHistory"
 import { RISK_LABEL, STATUS_LABEL } from "../labels"
 import type { CaseDetail, NoteOut } from "../types"
 
-// 케이스 상세 화면: 학생 · 위험도 · 상태와 상담일지(최신순)
+// 케이스 상세 화면: 학생 · 위험도 · 상태, 그 학생의 검사 이력, 상담일지(최신순)
 function CasePage() {
   const { caseId = "" } = useParams() // 주소 /cases/:caseId의 값 (글자). 타입상 없을 수도 있어서 빈 글자로 채워 둔다
   const [detail, setDetail] = useState<CaseDetail | null>(null) // null = 아직 불러오는 중
@@ -56,6 +57,8 @@ function CasePage() {
         {detail.closed_at && <span> · {detail.closed_at.slice(0, 10)} 종결</span>}
       </p>
       {detail.summary && <p>{detail.summary}</p>}
+      {/* 검사는 케이스가 아니라 학생에게 붙는다 — 그 학생의 검사 이력 전체 (2-5 ③-b) */}
+      <RunHistory studentId={detail.student.id} />
         <NoteForm caseId={caseId} onSaved={reload} />
       <h3>상담 일지 · {detail.notes.length}건</h3>
       {detail.notes.length === 0 ? (

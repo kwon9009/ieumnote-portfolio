@@ -130,3 +130,29 @@ class RunDetail(BaseModel):
     crisis_flag: bool  # 최종 답 기준 위기 여부 — 답이 바뀐 알림은 alerts에서 본다
     items: list[RunItemOut]
     alerts: list[AlertOut]
+
+
+# ── 학생별 검사 이력 (2-5 ③-b) ──────────────────────────────
+
+class RunSummary(BaseModel):
+    """검사 이력의 한 줄 — 결과(RunDetail)의 요약. 문항별 응답 · 학생의 말은 담지 않는다 (결과 화면에서)."""
+    id: int
+    assessment: AssessmentBrief
+    mode: str
+    started_at: datetime
+    finished_at: datetime | None  # 비어 있으면 아직 제출 전
+    total_score: int | None  # 제출 전이거나 산출 불가면 비어 있음
+    max_score: int
+    total_prorated: bool  # 비례 환산한 총점인가 — 결과 화면과 같은 계산
+    band_label: str | None
+    crisis_flag: bool  # 최종 답 기준 위기 여부
+    alert_level: Literal["crisis", "check"] | None  # 이 실시 알림들의 지금 상태 중 가장 무거운 것. 알림이 없으면 비어 있음
+    alert_items: list[int]  # 알림이 있는 문항 번호 (예: [9])
+    seen_count: int  # 답했거나 건너뛴 문항 수 — 제출 전이면 어디까지 했는지
+    item_count: int
+
+
+class StudentRuns(BaseModel):
+    """학생별 검사 이력: 학생 기본 정보 + 실시 목록(최근에 시작한 것부터). 케이스 없는 학생의 화면도 이것 하나로 그린다."""
+    student: StudentBrief
+    runs: list[RunSummary]

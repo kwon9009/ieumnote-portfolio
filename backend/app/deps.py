@@ -35,6 +35,23 @@ def get_current_counselor(
 
     return counselor
 
+def get_my_student(
+        student_id: int,
+        counselor: Annotated[Counselor, Depends(get_current_counselor)],
+        db: Annotated[Session, Depends(get_db)],
+) -> Student:
+    """주소의 student_id가 '내 학생'이면 그 학생을 돌려준다. 없거나 남의 학생이면 똑같이 404."""
+    student = (
+        db.query(Student)
+        .filter(Student.id == student_id)
+        .filter(Student.counselor_id == counselor.id)  # 권한 필터는 DB에서 — 내 학생일 때만 찾아진다
+        .first()
+    )
+    if student is None:  # 없는 학생이든 남의 학생이든 똑같이 — 존재 여부를 알려 주지 않는다 (검사 시작과 같은 문구)
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="학생을 찾을 수 없습니다.")
+    return student
+
+
 def get_my_case(
         case_id: int,
         counselor: Annotated[Counselor, Depends(get_current_counselor)],
