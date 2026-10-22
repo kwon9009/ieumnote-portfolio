@@ -1,12 +1,46 @@
-// 서버 시각("2026-10-22T09:02:13+09:00" — 한국 시간)을 화면 글자로. 결과 화면 · 검사 이력이 같이 쓴다
+// 서버 시각("2026-10-22T09:02:13", 한국 시간)을 화면 글자로. 결과 화면 · 검사 이력 · 대시보드가 같이 쓴다
 // 글자에서 바로 잘라 쓴다 — Date로 바꾸면 이 PC의 시간대가 끼어들 수 있어서
 
-export function dateText(iso: string): string {
-    return `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일` // "10월 22일"
+// today를 주면 다른 해의 날짜엔 연도를 붙인다 — 작년 12월 상담이 "12월 3일"로만 보이면 앞으로 올 날처럼 읽힌다
+export function dateText(iso: string, today?: string): string {
+    const monthDay = `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일` // "10월 22일"
+    return today !== undefined && iso.slice(0, 4) !== today.slice(0, 4) ? `${Number(iso.slice(0, 4))}년 ${monthDay}` : monthDay
 }
 
 export function timeText(iso: string): string {
     const hour = Number(iso.slice(11, 13))
     const minute = Number(iso.slice(14, 16))
-    return `${hour < 12 ? "오전" : "오후"} ${hour % 12 === 0 ? 12 : hour % 12}시 ${minute}분` // "오전 9시 2분"
+    const clock = `${hour < 12 ? "오전" : "오후"} ${hour % 12 === 0 ? 12 : hour % 12}시`
+    return minute === 0 ? clock : `${clock} ${minute}분` // "오전 9시 2분" · "오후 2시"
+}
+
+export function clockText(iso: string): string {
+    return iso.slice(11, 16) // "09:12"
+}
+
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"]
+
+// 날짜만 있는 글자("2026-10-22")를 이 PC 시간대의 그 날 0시로. new Date("2026-10-22")는 UTC 자정으로 읽혀 날짜가 밀릴 수 있어서 숫자로 만든다
+function localDate(isoDate: string, plusDays = 0): Date {
+    return new Date(Number(isoDate.slice(0, 4)), Number(isoDate.slice(5, 7)) - 1, Number(isoDate.slice(8, 10)) + plusDays)
+}
+
+export function weekdayText(isoDate: string): string {
+    return `${WEEKDAYS[localDate(isoDate).getDay()]}요일` // "수요일"
+}
+
+// "2026-10-22"에서 days일 뒤의 날짜 글자
+export function shiftDate(isoDate: string, days: number): string {
+    const date = localDate(isoDate, days)
+    const two = (n: number) => String(n).padStart(2, "0")
+    return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
+}
+
+// 시각을 오늘 기준으로: "오늘" · "어제" · "내일" · 그 밖엔 "10월 14일"
+export function dayText(iso: string, today: string): string {
+    const day = iso.slice(0, 10)
+    if (day === today) return "오늘"
+    if (day === shiftDate(today, -1)) return "어제"
+    if (day === shiftDate(today, 1)) return "내일"
+    return dateText(iso, today)
 }

@@ -1,8 +1,8 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
 import type {
-    AnswerIn, AssessmentListItem, CaseDetail, CounselorOut, NoteCreate, NoteOut, NoteUpdate, RunDetail, RunForm, RunMode,
-    RunOut, StudentListItem, StudentRuns, TokenOut,
+    AnswerIn, AssessmentListItem, CaseDetail, CounselorOut, DashboardOut, MemoOut, MemoUpdate, NoteCreate, NoteOut, NoteUpdate,
+    RunDetail, RunForm, RunMode, RunOut, StudentListItem, StudentRuns, TokenOut,
 } from "./types"
 
 const TOKEN_KEY = "ieumnote.token" // 브라우저 저장소(localStorage)에 토큰을 넣어 둘 이름
@@ -181,4 +181,30 @@ export function getStudentRuns(studentId: number | string): Promise<StudentRuns>
 // 상담일지 지우기: 성공하면 204 - 돌려받는 것이 없다
 export function deleteNote(noteId: number): Promise<void> {
     return apiFetch<void>(`/api/notes/${noteId}`, { method: "DELETE" })
+}
+
+// 대시보드(①): 띠 · 숫자 · 담당 학생 · 알림 내역 · 오늘 일정 · 메모를 한 번에. 열 때마다 열람 기록이 남는다
+export function getDashboard(): Promise<DashboardOut> {
+    return apiFetch<DashboardOut>("/api/dashboard")
+}
+
+// 메모 쓰기(201) · 고치기 · 지우기(204). 내 메모가 아니면 서버가 404
+export function createMemo(content: string): Promise<MemoOut> {
+    return apiFetch<MemoOut>("/api/memos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+    })
+}
+
+export function updateMemo(memoId: number, changes: MemoUpdate): Promise<MemoOut> {
+    return apiFetch<MemoOut>(`/api/memos/${memoId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes),
+    })
+}
+
+export function deleteMemo(memoId: number): Promise<void> {
+    return apiFetch<void>(`/api/memos/${memoId}`, { method: "DELETE" })
 }

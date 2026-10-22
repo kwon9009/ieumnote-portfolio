@@ -21,6 +21,7 @@
   --moss-light: #7D9271;  /* 연한 이끼: 진행 막대 (design/AssessNote.dc.html) */
   --clay: #9E6055;        /* 점토: 위기·경고 */
   --clay-soft: #F5E4DA;   /* 옅은 점토: '위기 문항 포함' 표시 바탕 */
+  --clay-line: #E0C7BA;   /* 점토 테두리: 위기 띠 (design/CrisisMoment.dc.html) */
 
   /* 위험도 글자색 (design/Main.dc.html 학생 목록 시안) */
   --risk-crisis: var(--clay);   /* 위기 */
@@ -31,6 +32,7 @@
   /* 글꼴 */
   --font-ui: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;  /* 화면 글자: 메뉴·버튼·설명 */
   --font-note: "Gowun Batang", serif;  /* 기록 글자: 로고·학생 코드·점수·메모 */
+  --font-hand: "Nanum Pen Script", cursive;  /* 손글씨: 대시보드 날짜 한 곳만 */
 }
 
 body {
@@ -66,6 +68,7 @@ body {
 /* 위쪽 머리말: 로고와 서버 상태 (모든 화면에 늘 떠 있음) */
 .app-header {
   display: flex;
+  flex-wrap: wrap;  /* 좁은 화면: 항목 단위로 줄바꿈 (낱말 중간에서 꺾이지 않게 아래 nowrap) */
   align-items: baseline;
   gap: 16px;
   padding: 14px 24px;
@@ -79,9 +82,10 @@ body {
 
 .app-header .server-status {
   font-size: 13px;
+  white-space: nowrap;
 }
 
-/* 머리말의 메뉴: 학생 목록 · 검사 시작. 지금 있는 메뉴는 이끼색 */
+/* 머리말의 메뉴: 대시보드 · 학생 목록 · 검사 시작. 지금 있는 메뉴는 이끼색 */
 .app-nav {
   display: flex;
   gap: 14px;
@@ -91,6 +95,7 @@ body {
 .app-nav a {
   color: var(--ink-muted);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .app-nav a.active {
@@ -104,6 +109,7 @@ body {
   align-items: baseline;
   gap: 12px;
   font-size: 14px;
+  white-space: nowrap;
 }
 
 .app-header .account button {
@@ -1379,4 +1385,372 @@ a.history-row:hover {
 
 .paper .form-error {
   margin-top: 10px;
+}
+
+/* ① 대시보드 (design/MainNote.dc.html) — 홈 */
+.dash {
+  max-width: 1120px;
+}
+
+.dash-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* 날짜만 손글씨체 — 화면 표기 규칙(2026-09-10)에서 손글씨를 허락한 유일한 자리 */
+.dash-date {
+  font-family: var(--font-hand);
+  font-size: 30px;
+}
+
+.dash-head h2 {
+  margin: 0;
+  font-family: var(--font-note);
+  font-size: 21px;
+}
+
+.dash-counts {
+  margin: 0 0 0 auto;  /* 넓은 화면: 오른쪽 끝. 좁으면 flex-wrap이 둘째 줄로 내린다 */
+  font-size: 13.5px;
+  color: var(--ink-muted);
+}
+
+.dash-counts b {
+  font-family: var(--font-note);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* 맨 위 붉은 띠: 미확인 위기 알림 */
+.crisis-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 18px;
+  padding: 12px 16px;
+  border: 1px solid var(--clay-line);
+  border-radius: 8px;
+  background: var(--clay-soft);
+  font-size: 13.5px;
+}
+
+.crisis-band-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-note);
+  font-weight: 700;
+  color: var(--clay);
+  white-space: nowrap;
+}
+
+.crisis-band-label::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--clay);
+}
+
+.crisis-band-text b {
+  font-family: var(--font-note);
+}
+
+.crisis-band-more {
+  font-size: 12.5px;
+  color: var(--clay);
+}
+
+.crisis-band-button {
+  margin-left: auto;
+  padding: 7px 14px;
+  border-radius: 6px;
+  background: var(--clay);
+  color: var(--paper);
+  font-size: 12.5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* 두 칸: 왼쪽 학생 · 메모, 오른쪽 알림 · 일정. 좁은 화면에선 위아래로 */
+.dash-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  padding-top: 22px;
+}
+
+.dash-main {
+  flex: 1.45 1 480px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.dash-side {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+@media (min-width: 900px) {
+  .dash-side {
+    border-left: 1px solid var(--line);
+    padding-left: 28px;
+  }
+}
+
+.dash-label {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  letter-spacing: 0.07em;
+  color: var(--ink-muted);
+}
+
+.dash-label h3 {
+  margin: 0;
+  font: inherit;  /* 제목 요소지만 모양은 라벨 그대로 */
+}
+
+.dash-label a {
+  margin-left: auto;
+  font-size: 12.5px;
+  letter-spacing: 0;
+}
+
+/* 빈 상태 문구: 같은 칸의 목록 글자 크기로 */
+.dash-block > .muted {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.dash-label .badge-crisis {
+  letter-spacing: 0;
+}
+
+.dash-table {
+  max-width: none;
+}
+
+.dash-table td b {
+  font-family: var(--font-note);
+  font-size: 15px;
+}
+
+.dash-run,
+.alert-item a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);  /* 옅은 밑줄 — 링크라는 것만 보이게 */
+  text-underline-offset: 3px;
+}
+
+.dash-run:hover,
+.dash-run:focus-visible,
+.alert-item a:hover,
+.alert-item a:focus-visible {
+  color: var(--moss);
+  text-decoration-color: currentColor;
+}
+
+/* 메모 체크 목록 */
+.memo-list {
+  margin: 0;
+  padding: 4px 14px;
+  list-style: none;
+  border-radius: 6px;
+  background: var(--paper-deep);  /* 시안의 짙은 종이 상자 */
+}
+
+.memo-list:empty {
+  display: none;
+}
+
+.memo {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 0;
+  font-size: 14px;
+}
+
+.memo input:disabled,
+.memo-delete:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.memo label {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-grow: 1;
+  cursor: pointer;
+}
+
+.memo input {
+  accent-color: var(--moss);
+}
+
+.memo-text {
+  font-family: var(--font-note);
+}
+
+.memo[data-done="true"] .memo-text {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+}
+
+.memo-delete {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.memo-delete:hover {
+  color: var(--clay);
+}
+
+.memo-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.memo-form input {
+  flex-grow: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-family: var(--font-note);
+  color: var(--ink);
+}
+
+.memo-form button {
+  padding: 8px 14px;
+  border: none;
+  border-radius: 8px;
+  background: var(--moss);
+  color: var(--paper);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.memo-form button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 알림 내역 */
+.alert-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alert-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 13.5px;
+}
+
+.alert-item b {
+  font-family: var(--font-note);
+}
+
+.alert-item[data-level="crisis"] b {
+  color: var(--clay);
+}
+
+.alert-when {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.alert-item[data-level="crisis"][data-acked="false"] .alert-when {
+  color: var(--clay);
+}
+
+.alert-item[data-acked="true"] b {
+  color: var(--ink-soft);
+}
+
+.alert-item[data-acked="true"] .alert-when {
+  color: var(--ink-faint);
+}
+
+/* 오늘 일정 */
+.schedule-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedule-item {
+  display: grid;
+  grid-template-columns: 50px 1fr;
+  gap: 0 12px;
+  align-items: start;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-mid);
+  font-size: 13.5px;
+}
+
+.schedule-item:last-child {
+  border-bottom: 1px solid var(--line-mid);
+}
+
+.schedule-item[data-status="done"] {
+  color: var(--ink-faint);
+}
+
+.schedule-time {
+  font-family: var(--font-note);
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.schedule-who b {
+  font-family: var(--font-note);
+}
+
+.schedule-note {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.schedule-day {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.07em;
+  color: var(--ink-faint);
 }

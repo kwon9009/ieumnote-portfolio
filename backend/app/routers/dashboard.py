@@ -144,6 +144,7 @@ def read_dashboard(
             "open_cases": sum(1 for student in students for case in student.cases if case.status != "closed"),
             "week_sessions": week_sessions,
             "retests_planned": retests_planned,
+            "unacked_alerts": sum(1 for row in alert_rows if row["acknowledged_at"] is None),  # 20건 너머까지 센다
         },
         "banner": banner,
         "students": rows,

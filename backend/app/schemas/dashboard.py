@@ -71,6 +71,7 @@ class DashboardCounts(BaseModel):
     open_cases: int  # 진행 중 케이스 (open · monitoring)
     week_sessions: int  # 이번 주(월~일) 상담 일정 (개인상담 · 보호자 상담, 취소 제외)
     retests_planned: int  # 오늘 이후 예정된 재검사
+    unacked_alerts: int  # 아직 확인하지 않은 알림 전체 수 (내역의 20건 제한과 무관 — '미확인 N' 배지)
 
 
 class DashboardOut(BaseModel):

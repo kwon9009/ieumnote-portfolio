@@ -4,7 +4,7 @@ import { useNavigate } from "react-router"
 import { ApiError, login } from "../api"
 import ServerCheck from "../components/ServerCheck"
 
-// 로그인 화면: 이메일과 비밀번호를 받아 토큰을 얻고, 학생 목록으로 보낸다
+// 로그인 화면: 이메일과 비밀번호를 받아 토큰을 얻고, 홈(대시보드)으로 보낸다
 function LoginPage() {
   const navigate = useNavigate() // 코드에서 다른 주소로 이동할 때 쓰는 함수
   const [email, setEmail] = useState("")
@@ -18,7 +18,7 @@ function LoginPage() {
     setSubmitting(true)
     try {
       await login(email, password)
-      navigate("/students", { replace: true }) // 성공 → 학생 목록으로 (뒤로 가기로 로그인 화면에 돌아오지 않게)
+      navigate("/", { replace: true }) // 성공 → 홈(대시보드)으로 (뒤로 가기로 로그인 화면에 돌아오지 않게)
     } catch (err) {
       // 서버가 답한 실패면 그 문구를, 답 자체가 없으면 연결 문제로
       setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")

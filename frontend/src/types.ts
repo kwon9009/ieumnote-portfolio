@@ -204,3 +204,92 @@ export type NoteUpdate = {
     content?: string
     next_plan?: string | null
 }
+
+// ── 대시보드: GET /api/dashboard (schemas/dashboard.py) — 로그인하면 오늘 먼저 볼 것 한 묶음 ──
+
+// 학생 표의 '최근 검사' — 가장 최근에 시작한 검사. 제출 전이면 점수가 null
+export type LatestRunOut = {
+    id: number
+    assessment_name: string
+    total_score: number | null
+    max_score: number
+    band_label: string | null
+    started_at: string
+    finished_at: string | null
+}
+
+export type DashboardStudentRow = {
+    id: number
+    display_code: string
+    grade: number | null
+    latest_case: CaseSummary | null
+    latest_run: LatestRunOut | null
+    last_note_at: string | null     // 가장 최근 상담일지의 상담 일시
+    next_schedule_at: string | null // 앞으로 가장 가까운 일정
+}
+
+// 알림 내역 한 줄. level은 결과 화면과 같은 계산
+export type DashboardAlertOut = {
+    id: number
+    student_id: number
+    display_code: string
+    run_id: number | null
+    item_no: number | null
+    source: string
+    level: AlertLevel
+    answer_changed: boolean
+    detail: string
+    created_at: string
+    acknowledged_by_name: string | null // 확인한 상담사 이름. 아직이면 null
+    acknowledged_at: string | null
+}
+
+// 맨 위 붉은 띠: 아직 확인하지 않은 위기 알림 중 가장 최근 것 + 외 N건
+export type CrisisBanner = { alert: DashboardAlertOut; more: number }
+
+// 일정 종류 (models.py ScheduleItem.kind)
+export type ScheduleKind = "counseling" | "guardian" | "retest" | "class_test" | "meeting" | "other"
+
+export type ScheduleItemOut = {
+    id: number
+    kind: ScheduleKind
+    title: string | null            // 학생 없는 일정의 이름
+    student: StudentBrief | null
+    assessment_name: string | null
+    starts_at: string
+    ends_at: string | null
+    note: string | null
+    status: string                  // planned | done
+    source: string                  // manual | retest_rule
+}
+
+export type MemoOut = {
+    id: number
+    content: string
+    done_at: string | null          // null = 아직 안 함
+    created_at: string
+}
+
+export type DashboardCounts = {
+    students: number
+    open_cases: number
+    week_sessions: number
+    retests_planned: number
+    unacked_alerts: number         // 아직 확인하지 않은 알림 전체 수 ('미확인 N' 배지)
+}
+
+export type DashboardOut = {
+    today: string                   // "2026-10-22" (한국 날짜)
+    counts: DashboardCounts
+    banner: CrisisBanner | null
+    students: DashboardStudentRow[]
+    alerts: DashboardAlertOut[]     // 최근 것부터, 최대 20건
+    schedule: ScheduleItemOut[]     // 오늘 · 내일, 시각순
+    memos: MemoOut[]                // 아직 안 한 것부터
+}
+
+// PATCH /api/memos/{id}로 보내는 모양 (schemas/memo.py의 MemoUpdate). 보낸 칸만 바뀐다
+export type MemoUpdate = {
+    content?: string
+    done?: boolean
+}

@@ -33,6 +33,7 @@ function AppLayout() {
         <span className="brand">이음노트</span>
         {/* NavLink : 지금 주소와 맞으면 class="active"가 붙는 링크 — 어느 메뉴에 있는지 색으로 보인다 */}
         <nav className="app-nav">
+          <NavLink to="/" end>대시보드</NavLink>  {/* end : 정확히 "/"일 때만 active — 아니면 모든 주소에서 켜진다 */}
           <NavLink to="/students">학생 목록</NavLink>
           <NavLink to="/assess">검사 시작</NavLink>
         </nav>

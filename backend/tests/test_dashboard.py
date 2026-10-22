@@ -147,6 +147,7 @@ def test_banner_shows_the_newest_unacknowledged_crisis_and_counts_the_rest(clien
     body = dashboard(client, me)
     lowered = next(alert for alert in body["alerts"] if alert["display_code"] == "중1-B-09")
     assert (lowered["level"], lowered["answer_changed"], body["banner"]["alert"]["display_code"]) == ("check", True, "중2-A-07")
+    assert body["counts"]["unacked_alerts"] == 2  # 중2-A-07(위기) + 중1-B-09(확인 권장) — 확인한 중3-B-12는 빼고
 
 
 def test_alerts_are_newest_first_capped_and_only_mine(client, login_as, db):
@@ -161,6 +162,7 @@ def test_alerts_are_newest_first_capped_and_only_mine(client, login_as, db):
 
     assert [alert["id"] for alert in body["alerts"]] == ids[::-1][:20]
     assert (body["banner"]["alert"]["id"], body["banner"]["more"]) == (ids[-1], 21)
+    assert body["counts"]["unacked_alerts"] == 22  # 배지는 내역 20건이 아니라 전체를 센다
     assert all(alert["display_code"] == "중2-A-07" for alert in body["alerts"])
 
 
