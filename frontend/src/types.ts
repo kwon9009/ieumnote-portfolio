@@ -105,6 +105,67 @@ export type RunForm = {
     answers: { no: number; value: number | null; skipped: boolean; note: string | null }[]
 }
 
+// ── 상담사용 결과: GET /api/runs/{id} (schemas/run.py의 RunDetail) — 점수 · 위기 알림이 들어 있어 학생 화면에는 쓰지 않는다 ──
+
+// 문항 한 줄의 상태: 답함 · 건너뜀 · 아직 안 봄(제출 전)
+export type RunItemStatus = "answered" | "skipped" | "unanswered"
+
+// 바뀌기 전 답 하나 (schemas/run.py의 PastChoiceOut) — 종이 검사지의 '지운 흔적'
+export type PastChoice = {
+    value: number | null
+    label: string | null    // 예: "며칠 동안". 건너뛰었으면 null
+    skipped: boolean
+    at: string | null       // 그 답을 골랐던 시각
+}
+
+// 결과의 문항 한 줄 (schemas/run.py의 RunItemOut)
+export type RunItemOut = {
+    no: number
+    text: string
+    crisis_item: boolean    // 위기 문항인가 (예: PHQ-A 9번)
+    status: RunItemStatus
+    value: number | null
+    label: string | null    // 고른 보기 이름
+    score: number | null    // 이 문항의 점수 (채점 엔진과 같은 계산)
+    note: string | null     // 학생이 덧붙인 한 줄
+    answered_at: string | null
+    history: PastChoice[]   // 바뀌기 전 답들 (먼저 고른 것부터)
+}
+
+// 위기 알림의 지금 상태: crisis = 위기 응답이 그대로 / check = 확인 권장 (위기 문항을 건너뛰었거나, 위기 답을 낮춤)
+export type AlertLevel = "crisis" | "check"
+
+// 이 검사에서 나온 위기 알림 한 건과 지금 상태 (schemas/run.py의 AlertOut)
+export type AlertOut = {
+    id: number
+    item_no: number | null
+    source: string          // "assessment_item"(위기 응답) | "crisis_item_skipped"(위기 문항 건너뜀)
+    level: AlertLevel
+    answer_changed: boolean
+    detail: string          // 예: "PHQ-A 9번 문항 · 며칠 동안 (1점)" — 알림을 만든 순간의 답
+    created_at: string
+    acknowledged_by: number | null  // 확인 처리는 P4
+    acknowledged_at: string | null
+}
+
+export type RunDetail = {
+    id: number
+    student: StudentBrief
+    assessment: { id: string; name: string; full_name: string | null; version: string }
+    mode: RunMode
+    started_at: string
+    finished_at: string | null  // 비어 있으면 제출 전 — 지금까지의 답만
+    total_score: number | null  // 제출 전이거나 산출 불가면 null
+    max_score: number
+    total_prorated: boolean     // 건너뛴 문항이 있어 비례 환산한 총점인가 — 화면에 '환산'을 꼭 표시
+    band_label: string | null   // 예: "중간 수준"
+    band_guidance: string | null    // 예: "상담 개입 검토 (절단점 10 이상)"
+    cutoff_note: string | null
+    crisis_flag: boolean        // 최종 답 기준 위기 여부
+    items: RunItemOut[]
+    alerts: AlertOut[]
+}
+
 // PUT /api/runs/{id}/answers/{no}로 보내는 모양 (schemas/run.py의 AnswerIn)
 // | : "이 모양 또는 저 모양" — 고른 보기(value)와 건너뛰기(skipped) 중 하나만 보낸다 (둘 다면 서버가 422)
 export type AnswerIn =

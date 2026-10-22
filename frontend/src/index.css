@@ -632,6 +632,7 @@ a {
 
 /* 학생 검사 화면 (⑦ '마음 체크인', design/AssessNote.dc.html) — 상담사 머리말 없이 가운데 카드 하나 */
 .take-page {
+  display: flow-root;  /* 안쪽 첫 칸의 위쪽 여백(margin)이 바깥으로 새어 위에 띠가 생기지 않게 */
   min-height: 100vh;
   padding: 0 16px 40px;
   box-sizing: border-box;  /* 안쪽 여백까지 합쳐 화면 높이 — 쓸데없는 세로 스크롤이 생기지 않게 */
@@ -906,4 +907,293 @@ legend.take-question {
   .take-question {
     font-size: 19px;
   }
+}
+
+/* 검사 모드를 마친 뒤의 멈춤 화면: 결과를 바로 띄우지 않는다 (학생 쪽 화면일 수 있어서) */
+.take-ended {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 64px;
+  padding: 32px 48px;
+}
+
+/* 검사 결과 상세 (④, design/RunDetail.dc.html) */
+.result {
+  max-width: 1120px;
+}
+
+.result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.result-head h2 {
+  margin: 0;
+  font-family: var(--font-note);
+  font-size: 21px;
+}
+
+.result-student {
+  color: var(--moss);
+}
+
+.result-when {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* 머리의 알림 표시: ● 위기 문항 응답(점토) / ● 확인 권장(황토) */
+.result-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+}
+
+.result-flag::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;  /* 동그라미도 글자와 같은 색 */
+}
+
+.result-flag[data-level="crisis"] {
+  color: var(--clay);
+}
+
+.result-flag[data-level="check"] {
+  color: var(--risk-elevated);
+}
+
+/* 제출 전 안내 + 이어서 실시 */
+.result-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--paper-deep);
+  font-size: 14px;
+}
+
+.result-open p {
+  margin: 0;
+}
+
+.result-open button {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--moss);
+  color: var(--paper);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.result-open .result-small {
+  flex-basis: 100%;  /* 버튼 아래 한 줄을 다 차지 */
+}
+
+/* 두 칸: 왼쪽 문항별 응답, 오른쪽 총점 · 알림 · 권고. 좁은 화면에선 위아래로 */
+.result-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 34px;
+  padding-top: 24px;
+}
+
+.result-main {
+  flex: 1.45 1 480px;
+  min-width: 0;
+}
+
+.result-side {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.result-label {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: normal;
+  letter-spacing: 0.07em;
+  color: var(--ink-muted);
+}
+
+/* 문항 한 줄: 문항 · 응답 · 점수 세 칸 */
+.result-row {
+  display: grid;
+  grid-template-columns: 1fr 110px 36px;
+  gap: 0 14px;
+  align-items: baseline;
+  padding: 10px 0;
+  font-size: 13.5px;
+}
+
+.result-row-head {
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.result-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.result-item {
+  border-bottom: 1px solid var(--line-mid);
+}
+
+.result-item .badge-crisis {
+  margin-left: 8px;
+}
+
+/* 위기 응답이 그대로인 문항: 줄 전체를 옅은 점토색으로. 양옆으로 12px 넓혀서(음수 여백) 안쪽 칸은 다른 줄과 줄을 맞춘다 */
+.result-item[data-alert="crisis"] {
+  margin: 8px -12px;
+  padding: 0 12px 4px;
+  border-bottom: none;
+  border-radius: 3px;
+  background: var(--clay-soft);
+}
+
+.result-answer {
+  color: var(--ink-muted);
+}
+
+.result-answer[data-status="skipped"],
+.result-answer[data-status="unanswered"] {
+  color: var(--ink-faint);
+}
+
+.result-score {
+  font-family: var(--font-note);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 학생의 말: 그 문항 줄 안에, 기록 글자로 */
+.result-note {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin: 0 0 10px;
+  padding: 4px 0 2px 12px;
+  border-left: 2px solid var(--line);
+}
+
+.result-note-label {
+  flex-shrink: 0;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+
+.result-note-text {
+  font-family: var(--font-note);
+  font-size: 14px;
+  color: var(--moss);
+}
+
+.result-item[data-alert="crisis"] .result-note-text {
+  color: var(--clay);
+}
+
+.result-history {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+/* 총점: 큰 숫자. 최종 답 기준 위기면 점토색 */
+.result-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.result-total-number {
+  font-family: var(--font-note);
+  font-weight: 700;
+  font-size: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-total-number[data-crisis="true"] {
+  color: var(--clay);
+}
+
+.result-small {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+/* 위기 알림: 시각 · 내용 · 지금 상태 */
+.result-alerts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line-mid);
+  font-size: 12.5px;
+}
+
+.result-alerts li {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-mid);
+}
+
+.result-clock {
+  font-family: var(--font-note);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+
+.result-alert-level {
+  display: block;
+  margin-top: 3px;
+}
+
+.result-alerts li[data-level="crisis"] .result-alert-level {
+  color: var(--clay);
+}
+
+.result-alerts li[data-level="check"] .result-alert-level {
+  color: var(--risk-elevated);
+}
+
+.result-guidance {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+
+.result-foot {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--ink-faint);
 }

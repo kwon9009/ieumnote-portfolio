@@ -24,6 +24,7 @@ function AssessTakePage() {
   const [saving, setSaving] = useState(false) // 보내는 중이면 버튼을 잠근다 (두 번 보내지 않게)
   const [error, setError] = useState("")
   const [exiting, setExiting] = useState(false) // '선생님 확인'(비밀번호) 칸을 열었는가
+  const [ended, setEnded] = useState(false) // 비밀번호가 맞아 검사 모드를 끝냈는가
 
   // 처음 그려진 뒤 한 번: 문항(과 이미 저장한 답)을 불러온다
   useEffect(() => {
@@ -57,7 +58,7 @@ function AssessTakePage() {
 
   // 검사 중에 이 페이지를 떠나려 하면(뒤로 가기로 앱 밖까지 · 창 닫기 · 새로고침) 브라우저가 한 번 묻는다
   // 앱 안의 이동은 문지기가 검사 화면으로 돌려보내지만, 앱 밖으로 나가는 것은 브라우저가 정하는 일이라 '묻기'까지만 할 수 있다
-  const answering = form !== null && step !== "done" // 다 마친 뒤에는 묻지 않는다
+  const answering = form !== null && step !== "done" && !ended // 다 마쳤거나 선생님이 끝낸 뒤에는 묻지 않는다
   useEffect(() => {
     if (!answering) {
       return
@@ -71,10 +72,13 @@ function AssessTakePage() {
 
   const openExit = () => setExiting(true)
 
+  if (ended) {
+    return <TestModeEnded runId={runId} />
+  }
   if (exiting) {
     return (
       <TakeFrame>
-        <CounselorExit finished={step === "done"} onCancel={() => setExiting(false)} />
+        <CounselorExit finished={step === "done"} onCancel={() => setExiting(false)} onUnlocked={() => setEnded(true)} />
       </TakeFrame>
     )
   }
@@ -258,11 +262,11 @@ function TakeFrame({ count, progress = 0, onExit, children }: {
 
 // '종료는 선생님만': 지금 로그인한 상담사의 비밀번호를 다시 확인한다 — 확인은 로그인 주소로 (이메일은 서버에 물어서 채운다)
 // 브라우저로는 완벽한 잠금이 안 된다. 상담사가 옆에 있는 1:1 실시를 전제로 한 확인 단계다
-function CounselorExit({ finished, onCancel }: {
+function CounselorExit({ finished, onCancel, onUnlocked }: {
   finished: boolean // 학생이 제출까지 마쳤는가
   onCancel: () => void
+  onUnlocked: () => void // 비밀번호가 맞았을 때 — 부모가 '검사 모드를 마쳤습니다'로 바꾼다
 }) {
-  const navigate = useNavigate()
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [checking, setChecking] = useState(false) // 확인 중이면 버튼을 잠근다
@@ -274,8 +278,8 @@ function CounselorExit({ finished, onCancel }: {
     try {
       const me = await getMe() // 이메일은 묻지 않는다 — 지금 로그인한 상담사의 것
       await login(me.email, password) // 맞으면 새 토큰을 받아 넣고, 틀리면 401
-      endTestMode() // 검사 모드를 먼저 끈다 — 켜진 채로 가면 문지기가 다시 검사 화면으로 돌려보낸다
-      navigate("/students", { replace: true }) // replace : 뒤로 가기로 검사 화면에 다시 들어오지 않게
+      endTestMode() // 이 탭의 검사 모드 표시를 지운다 — 이제 문지기가 상담사 화면을 막지 않는다
+      onUnlocked()
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setError("비밀번호가 맞지 않습니다.")
@@ -306,6 +310,29 @@ function CounselorExit({ finished, onCancel }: {
         <button type="submit" className="take-primary" disabled={checking}>{checking ? "확인 중…" : "확인"}</button>
       </div>
     </form>
+  )
+}
+
+// 비밀번호가 맞은 뒤: 결과를 바로 띄우지 않고 한 번 멈춘다 — 이 화면이 아직 학생 쪽(보조 모니터 · 태블릿)을 향하고 있을 수 있어서.
+// 결과에는 점수와 위기 알림이 나온다. 학생이 보지 않는 곳에서 상담사가 직접 연다
+function TestModeEnded({ runId }: { runId: string }) {
+  const navigate = useNavigate()
+  return (
+    <div className="take-page">
+      <main className="take-card take-ended">
+        <h1 className="take-question">검사 모드를 마쳤습니다</h1>
+        <p className="take-text">결과에는 점수와 위기 알림이 나옵니다. 학생이 이 화면을 보고 있지 않을 때 여세요.</p>
+        <div className="take-nav">
+          {/* replace : 검사 화면을 방문 기록에서 지운다 — 뒤로 가기로 다시 들어오지 않게 */}
+          <button type="button" className="link-button" onClick={() => navigate("/students", { replace: true })}>
+            학생 목록으로
+          </button>
+          <button type="button" className="take-primary" onClick={() => navigate(`/runs/${runId}`, { replace: true })}>
+            결과 보기
+          </button>
+        </div>
+      </main>
+    </div>
   )
 }
 

@@ -7,6 +7,7 @@ import AssessStartPage from "./pages/AssessStartPage"
 import AssessTakePage from "./pages/AssessTakePage"
 import CasePage from "./pages/CasePage"
 import LoginPage from "./pages/LoginPage"
+import RunResultPage from "./pages/RunResultPage"
 import StudentsPage from "./pages/StudentsPage"
 
 // 주소 ↔ 화면 표. 로그인 화면은 누구나, 나머지는 문지기(RequireLogin)를 지나야 들어간다
@@ -26,6 +27,7 @@ function App() {
             <Route path="/students" element={<StudentsPage />} />
             <Route path="/cases/:caseId" element={<CasePage />} />
             <Route path="/assess" element={<AssessStartPage />} />
+            <Route path="/runs/:runId" element={<RunResultPage />} />
             <Route path="*" element={<p>없는 주소입니다.</p>} />
           </Route>
         </Route>
