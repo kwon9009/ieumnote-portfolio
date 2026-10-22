@@ -12,6 +12,14 @@ window.addEventListener('pageshow', (event) => {  // pageshow: bfcache에서 살
   }
 })
 
+// 얼려 두는 순간(pagehide)에 화면을 가려 둔다 — 되살아난 뒤 위에서 새로 불러오기 전까지, 옛 화면이 잠깐이라도 보이지 않게
+// (예: 검사 중인 탭에서 뒤로 가기로 예전 상담사 화면까지 갔을 때, 로그아웃한 뒤 뒤로 가기를 눌렀을 때)
+window.addEventListener('pagehide', (event) => {  // pagehide: 다른 페이지로 떠날 때 발생. persisted = 얼려 둘 수도 있음
+  if (event.persisted) {
+    document.body.style.visibility = 'hidden'
+  }
+})
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {/* 주소창을 지켜보다가, 주소가 바뀌면 그에 맞는 화면을 다시 그리게 하는 장치 */}

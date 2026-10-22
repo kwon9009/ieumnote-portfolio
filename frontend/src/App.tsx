@@ -17,10 +17,10 @@ function App() {
 
       {/* path 없는 Route: 주소를 차지하지 않고, 안쪽 화면들을 바깥에서 감싸기만 한다 */}
       <Route element={<RequireLogin />}>
-        {/* 학생 검사 화면(⑦): 상담사 틀(AppLayout) 밖에 둔다 — 머리말의 메뉴 · 이름 · 로그아웃이 보이지 않는다 */}
-        <Route path="/runs/:runId/take" element={<AssessTakePage />} />
-        {/* 상담사 화면들: 이 탭이 검사 중이면 문지기(TestModeGuard)가 검사 화면으로 돌려보낸다 */}
+        {/* 이 탭이 검사 중이면 문지기(TestModeGuard)가 그 검사 화면 말고는 열지 않는다 — 상담사 화면도, 다른 실시의 검사 화면도 */}
         <Route element={<TestModeGuard />}>
+          {/* 학생 검사 화면(⑦): 상담사 틀(AppLayout) 밖에 둔다 — 머리말의 메뉴 · 이름 · 로그아웃이 보이지 않는다 */}
+          <Route path="/runs/:runId/take" element={<AssessTakePage />} />
           <Route element={<AppLayout />}>
             <Route path="/" element={<Navigate to="/students" replace />} />
             <Route path="/students" element={<StudentsPage />} />

@@ -13,6 +13,7 @@ const EMPTY_DRAFT: Draft = { value: null, note: "" }
 // 학생 검사 화면(⑦) '마음 체크인' — design/AssessNote.dc.html (시안의 문답형 말투는 P3, 지금은 보기에서 고르기)
 // 상담사 틀(AppLayout) 밖이라 메뉴가 없다. 위기 응답에도 화면은 똑같이 넘어간다 — 서버가 점수 · 위기 여부를 보내지 않으므로
 // 문항을 받으면 이 탭은 검사 모드(testMode.ts) — 뒤로 가기 · 새로고침을 해도 이 화면으로 돌아와 저장된 답부터 이어서 연다
+// 앱 밖으로 나가려 하면 브라우저가 한 번 묻는다(beforeunload)
 function AssessTakePage() {
   const { runId = "" } = useParams() // 주소 /runs/:runId/take의 값 (글자)
   const [form, setForm] = useState<RunForm | null>(null) // null = 아직 불러오는 중
@@ -53,6 +54,20 @@ function AssessTakePage() {
     }
     load()
   }, [runId])
+
+  // 검사 중에 이 페이지를 떠나려 하면(뒤로 가기로 앱 밖까지 · 창 닫기 · 새로고침) 브라우저가 한 번 묻는다
+  // 앱 안의 이동은 문지기가 검사 화면으로 돌려보내지만, 앱 밖으로 나가는 것은 브라우저가 정하는 일이라 '묻기'까지만 할 수 있다
+  const answering = form !== null && step !== "done" // 다 마친 뒤에는 묻지 않는다
+  useEffect(() => {
+    if (!answering) {
+      return
+    }
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault() // "사이트에서 나가시겠습니까?" 창을 띄운다 — 문구는 브라우저가 정한다
+    }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn) // 화면을 떠나거나 다 마치면 떼어 낸다
+  }, [answering])
 
   const openExit = () => setExiting(true)
 
