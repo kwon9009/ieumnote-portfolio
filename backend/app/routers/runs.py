@@ -100,6 +100,7 @@ def read_run_form(run: Annotated[AssessmentRun, Depends(get_open_run)]):
 
     검사 이름 · 점수 구간 · 위기 규칙 · 위기 문항 표시 · 상담사 안내는 학생 화면에 갈 이유가 없다.
     데이터가 가지 않으면 화면 코드가 실수로 반응할 일도 없다 (DEV_FLOW 2-4 '학생 화면 무반응 원칙').
+    이미 저장한 답도 함께 준다 — 새로고침하거나 뒤로 갔다 와도 이어서 열 수 있게 (2-5 ②-b). 학생이 고른 것 그대로만.
     """
     definition = run.assessment.definition
     return {
@@ -107,6 +108,10 @@ def read_run_form(run: Annotated[AssessmentRun, Depends(get_open_run)]):
         "instruction": definition["instruction"],
         "options": [{"value": option["value"], "label": option["label"]} for option in definition["scale"]],
         "items": [{"no": item["no"], "text": item["text"]} for item in definition["items"]],
+        "answers": [
+            {"no": saved["no"], "value": saved.get("value"), "skipped": bool(saved.get("skipped")), "note": saved.get("note")}
+            for saved in run.responses or []
+        ],
     }
 
 

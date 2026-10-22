@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode, type SubmitEvent } from "react"
 import { useNavigate, useParams } from "react-router"
 
 import { ApiError, getMe, getRunForm, login, saveAnswer, submitRun } from "../api"
+import { endTestMode, startTestMode } from "../testMode"
 import type { AnswerIn, RunForm } from "../types"
 
 // 한 문항에서 학생이 지금 고른 것. 서버에는 '다음'을 누를 때 보낸다 — 고르기만 하고 넘기지 않은 답은 가지 않는다
@@ -11,6 +12,7 @@ const EMPTY_DRAFT: Draft = { value: null, note: "" }
 
 // 학생 검사 화면(⑦) '마음 체크인' — design/AssessNote.dc.html (시안의 문답형 말투는 P3, 지금은 보기에서 고르기)
 // 상담사 틀(AppLayout) 밖이라 메뉴가 없다. 위기 응답에도 화면은 똑같이 넘어간다 — 서버가 점수 · 위기 여부를 보내지 않으므로
+// 문항을 받으면 이 탭은 검사 모드(testMode.ts) — 뒤로 가기 · 새로고침을 해도 이 화면으로 돌아와 저장된 답부터 이어서 연다
 function AssessTakePage() {
   const { runId = "" } = useParams() // 주소 /runs/:runId/take의 값 (글자)
   const [form, setForm] = useState<RunForm | null>(null) // null = 아직 불러오는 중
@@ -22,11 +24,25 @@ function AssessTakePage() {
   const [error, setError] = useState("")
   const [exiting, setExiting] = useState(false) // '선생님 확인'(비밀번호) 칸을 열었는가
 
-  // 처음 그려진 뒤 한 번: 문항을 불러온다
+  // 처음 그려진 뒤 한 번: 문항(과 이미 저장한 답)을 불러온다
   useEffect(() => {
     async function load() {
       try {
-        setForm(await getRunForm(runId))
+        const loaded = await getRunForm(runId)
+        startTestMode(runId) // 이제 이 탭은 검사 모드 — 상담사 화면으로 가려면 비밀번호가 필요하다
+        // 이어서 하기: 저장된 답을 화면의 '고른 것'으로 되살리고, 아직 저장하지 않은 첫 문항부터 연다
+        const restored: Record<number, Draft> = {}
+        for (const saved of loaded.answers) {
+          restored[saved.no] = { value: saved.value, note: saved.note ?? "" } // 건너뛴 문항은 value가 null
+        }
+        setDrafts(restored)
+        if (loaded.answers.length > 0) {
+          const savedNos = new Set(loaded.answers.map((saved) => saved.no)) // Set : 같은 값이 없는 묶음 — has()로 들어 있는지 빨리 본다
+          const firstOpen = loaded.items.findIndex((item) => !savedNos.has(item.no)) // 없으면 -1
+          setIndex(firstOpen === -1 ? loaded.items.length - 1 : firstOpen) // 다 저장했는데 제출 전이면 마지막 문항
+          setStep("items") // 이미 시작한 검사 — 첫 안내는 건너뛴다
+        }
+        setForm(loaded)
       } catch (err) {
         if (err instanceof ApiError && err.status === 409) {
           setStep("done") // 이미 제출한 검사 (마친 뒤 새로고침 등) — 마친 화면을 그대로 보여 준다
@@ -243,6 +259,7 @@ function CounselorExit({ finished, onCancel }: {
     try {
       const me = await getMe() // 이메일은 묻지 않는다 — 지금 로그인한 상담사의 것
       await login(me.email, password) // 맞으면 새 토큰을 받아 넣고, 틀리면 401
+      endTestMode() // 검사 모드를 먼저 끈다 — 켜진 채로 가면 문지기가 다시 검사 화면으로 돌려보낸다
       navigate("/students", { replace: true }) // replace : 뒤로 가기로 검사 화면에 다시 들어오지 않게
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {

@@ -101,6 +101,8 @@ export type RunForm = {
     instruction: string     // 예: "지난 2주 동안, 다음과 같은 문제들로 인해 얼마나 자주 방해를 받았나요?"
     options: { value: number; label: string }[]  // 모든 문항이 같은 보기 (예: 0 "전혀 없음")
     items: { no: number; text: string }[]
+    // 이미 저장한 답 (문항 번호순) — 새로고침 · 뒤로 가기 뒤에 이어서 열려고 (2-5 ②-b). 처음 열면 빈 목록
+    answers: { no: number; value: number | null; skipped: boolean; note: string | null }[]
 }
 
 // PUT /api/runs/{id}/answers/{no}로 보내는 모양 (schemas/run.py의 AnswerIn)

@@ -11,7 +11,8 @@ from app.services.builtin_assessments import ASSESSMENTS_DIR, sync_builtin_asses
 ALL_IDS = sorted(path.stem for path in ASSESSMENTS_DIR.glob("*.json"))
 
 # 학생 화면용 문항에 나와도 되는 칸 이름 전부. 칸이 하나라도 늘면 시험이 실패한다 — 늘릴 땐 일부러 여기에 적게
-FORM_KEYS = {"run_id", "instruction", "options", "value", "label", "items", "no", "text"}
+# answers · skipped · note: 이미 저장한 답 (2-5 ②-b 이어서 하기). 고른 시각(at) · 바뀌기 전 답(history) · 점수는 넣지 않는다
+FORM_KEYS = {"run_id", "instruction", "options", "value", "label", "items", "no", "text", "answers", "skipped", "note"}
 
 
 @pytest.fixture(autouse=True)
@@ -124,10 +125,34 @@ def test_form_has_only_instruction_options_and_items(client, login_as, assessmen
 
     assert response.status_code == 200
     form = response.json()
-    assert keys_in(form) == FORM_KEYS  # 정해 둔 칸 말고는 하나도 없다 (crisis_flag · scoring · bands · guidance · name ...)
+    # 정해 둔 칸 말고는 하나도 없다 (crisis_flag · scoring · bands · guidance · name ...). 처음 열면 저장한 답이 없어 답의 칸은 아직 없다
+    assert keys_in(form) == FORM_KEYS - {"skipped", "note"}
     assert (form["run_id"], form["instruction"]) == (run_id, definition["instruction"])
     assert form["options"] == [{"value": option["value"], "label": option["label"]} for option in definition["scale"]]
     assert form["items"] == [{"no": item["no"], "text": item["text"]} for item in definition["items"]]
+    assert form["answers"] == []
+
+
+def test_form_brings_back_saved_answers_without_times_or_history(client, login_as):
+    """이미 저장한 답도 함께 온다 — 새로고침 · 뒤로 가기 뒤에 이어서 열려고 (2-5 ②-b).
+    학생이 고른 것 그대로(보기 번호 · 건너뜀 · 한 줄)만, 문항 번호순. 고른 시각 · 바뀌기 전 답 · 점수는 오지 않는다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    answer(client, me, run_id, 9, 1)  # 위기 보기를 골랐다가
+    answer(client, me, run_id, 9, 0)  # 낮춤 — DB엔 history와 알림이 남는다
+    answer(client, me, run_id, 1, 1, note="요즘 재미가 없어요")
+    skip(client, me, run_id, 2, note="말하기 싫어요")
+    answer(client, me, run_id, 3, 2)
+
+    form = client.get(f"/api/runs/{run_id}/form", headers=me).json()
+
+    assert form["answers"] == [
+        {"no": 1, "value": 1, "skipped": False, "note": "요즘 재미가 없어요"},
+        {"no": 2, "value": None, "skipped": True, "note": "말하기 싫어요"},
+        {"no": 3, "value": 2, "skipped": False, "note": None},
+        {"no": 9, "value": 0, "skipped": False, "note": None},
+    ]
+    assert keys_in(form) == FORM_KEYS  # at · history · score · crisis 같은 칸은 없다
 
 
 def test_form_of_others_or_missing_run_is_404(client, login_as):

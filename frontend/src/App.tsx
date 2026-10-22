@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router"
 
 import AppLayout from "./components/AppLayout"
 import RequireLogin from "./components/RequireLogin"
+import TestModeGuard from "./components/TestModeGuard"
 import AssessStartPage from "./pages/AssessStartPage"
 import AssessTakePage from "./pages/AssessTakePage"
 import CasePage from "./pages/CasePage"
@@ -18,12 +19,15 @@ function App() {
       <Route element={<RequireLogin />}>
         {/* 학생 검사 화면(⑦): 상담사 틀(AppLayout) 밖에 둔다 — 머리말의 메뉴 · 이름 · 로그아웃이 보이지 않는다 */}
         <Route path="/runs/:runId/take" element={<AssessTakePage />} />
-        <Route element={<AppLayout />}>
-          <Route path="/" element={<Navigate to="/students" replace />} />
-          <Route path="/students" element={<StudentsPage />} />
-          <Route path="/cases/:caseId" element={<CasePage />} />
-          <Route path="/assess" element={<AssessStartPage />} />
-          <Route path="*" element={<p>없는 주소입니다.</p>} />
+        {/* 상담사 화면들: 이 탭이 검사 중이면 문지기(TestModeGuard)가 검사 화면으로 돌려보낸다 */}
+        <Route element={<TestModeGuard />}>
+          <Route element={<AppLayout />}>
+            <Route path="/" element={<Navigate to="/students" replace />} />
+            <Route path="/students" element={<StudentsPage />} />
+            <Route path="/cases/:caseId" element={<CasePage />} />
+            <Route path="/assess" element={<AssessStartPage />} />
+            <Route path="*" element={<p>없는 주소입니다.</p>} />
+          </Route>
         </Route>
       </Route>
     </Routes>

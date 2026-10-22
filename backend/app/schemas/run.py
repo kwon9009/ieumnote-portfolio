@@ -36,12 +36,22 @@ class FormItem(BaseModel):
     text: str
 
 
+class FormAnswer(BaseModel):
+    """이 실시에 이미 저장된 학생의 답 하나 — 새로고침 · 뒤로 가기 뒤에 이어서 열려고 (2-5 ②-b).
+    학생이 고른 것 그대로만: 점수 · 고른 시각 · 바뀌기 전 답(history)은 담지 않는다."""
+    no: int
+    value: int | None  # 고른 보기 번호. 건너뛰었으면 비어 있다
+    skipped: bool
+    note: str | None  # 덧붙인 한 줄
+
+
 class RunForm(BaseModel):
     """학생 화면용 문항. 검사 이름 · 점수 구간 · 위기 규칙 · 상담사 안내는 일부러 담지 않는다."""
     run_id: int
     instruction: str  # 예: "지난 2주 동안, 다음과 같은 문제들로 인해 얼마나 자주 방해를 받았나요?"
     options: list[FormOption]  # 모든 문항이 같은 보기를 쓴다
     items: list[FormItem]
+    answers: list[FormAnswer]  # 이미 저장한 답 (문항 번호순). 처음 열면 빈 목록
 
 
 class AnswerIn(BaseModel):
