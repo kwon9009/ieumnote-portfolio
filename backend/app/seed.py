@@ -1,14 +1,15 @@
-"""가상 데이터 시드 — 화면 시안에 나오는 학생·케이스·일지를 그대로 DB에 넣고, 기본 제공 검사도 올린다.
+"""가상 데이터 시드 — 화면 시안에 나오는 학생·케이스·일지·일정·메모를 그대로 DB에 넣고, 기본 제공 검사도 올린다.
 
 실행: backend 폴더에서  python -m app.seed   (표는 먼저 alembic upgrade head로 만들어 둔다)
 주의: 실행할 때마다 표 안의 데이터를 전부 지우고 새로 채운다 (개발용 DB니까 괜찮다).
 
 """
-from datetime import datetime
+from datetime import datetime, time, timedelta
 
+from .core.clock import now_kst
 from .core.security import hash_password
 from .database import Base, SessionLocal
-from .models import Case, Counselor, SessionNote, Student
+from .models import Case, Counselor, Memo, ScheduleItem, SessionNote, Student
 from .services.builtin_assessments import sync_builtin_assessments
 
 DEMO_PASSWORD = "maum1234!"  # 두 상담사 계정 공통 데모 비밀번호
@@ -52,7 +53,7 @@ def run() -> None:
     s_b09 = student("중1-B-09", 1, seoyeon)
     s_b05 = student("중2-B-05", 2, seoyeon)
     s_c21 = student("중3-C-21", 3, seoyeon)
-    student("중1-A-02", 1, jihun)   # 케이스 없는 학생
+    s_a02 = student("중1-A-02", 1, jihun)   # 케이스 없는 학생
     student("중2-C-11", 2, seoyeon)  # 케이스 없는 학생
     db.flush()
 
@@ -101,6 +102,38 @@ def run() -> None:
                            held_at=datetime.fromisoformat(held),
                            content=content, next_plan=plan))
 
+    # ── 일정 (대시보드 '오늘 일정' · ⑪ 주간 일정 시안) — 시연이 언제든 '오늘'에 걸리도록 오늘(한국 시간) 기준으로 잡는다 ──
+    today = now_kst().date()
+
+    def at(days: int, hour: int, minute: int = 0) -> datetime:  # 오늘로부터 days일 뒤 hour:minute
+        return datetime.combine(today + timedelta(days=days), time(hour, minute))
+
+    def schedule(counselor: Counselor, kind: str, days: int, hour: int, minute: int = 0, *, student: Student | None = None,
+                 title: str | None = None, assessment_id: str | None = None, note: str | None = None,
+                 status: str = "planned", source: str = "manual") -> None:
+        db.add(ScheduleItem(counselor_id=counselor.id, student_id=student.id if student else None, kind=kind, title=title,
+                            assessment_id=assessment_id, starts_at=at(days, hour, minute), note=note, status=status, source=source))
+
+    # 시안의 WHO-5는 아직 기본 제공 검사가 아니라 GAD-7로 대신한다
+    schedule(seoyeon, "counseling", -2, 10, 30, student=s_b12, status="done")  # 끝난 상담
+    schedule(seoyeon, "other", -2, 13, title="1학년 정서 예방교육", note="1-4반 · 학급 단위 · 5교시", status="done")
+    schedule(seoyeon, "counseling", -1, 14, student=s_c04, status="done")
+    schedule(seoyeon, "other", -1, 14, 30, title="또래관계 향상 프로그램", note="2 / 6회기 · 8명 · 6교시", status="done")
+    schedule(seoyeon, "counseling", 0, 14, student=s_a07, note="검사 먼저 — PHQ-A 재검사")  # 오늘
+    schedule(seoyeon, "guardian", 0, 16, student=s_a15, note="전화")
+    schedule(seoyeon, "class_test", 1, 11, title="2-3반 학급 검사", assessment_id="gad_7", note="4교시 컴퓨터실 · 세션 코드 발급 예정")  # 내일
+    schedule(seoyeon, "retest", 2, 13, student=s_b09, assessment_id="gad_7", note="검사 결과로 자동 등록됨", source="retest_rule")
+    schedule(seoyeon, "meeting", 2, 15, 30, title="Wee센터 연계 회의", note="중3-A-15 의뢰 건")
+    schedule(seoyeon, "retest", 7, 13, student=s_d19, assessment_id="phq_a", note="경미 → 4주 후", source="retest_rule")
+    schedule(seoyeon, "retest", 9, 13, student=s_b12, assessment_id="phq_a", note="중간 → 2주 후", source="retest_rule")
+    schedule(jihun, "counseling", 0, 15, student=s_a02)  # 박지훈의 일정 — 김서연 대시보드에 보이면 안 된다
+
+    # ── 메모 (대시보드 체크 목록 시안) ──
+    for content in ("중3-A-15 보호자 연락처 바뀜 — 다시 확인하기", "9월 첫 주 전 학년 WHO-5 체크인 일정 잡기", "상담실 검사지 A4 재고 확인"):
+        db.add(Memo(counselor_id=seoyeon.id, content=content))
+    db.add(Memo(counselor_id=seoyeon.id, content="개학 첫 주 체크인 검사 명단 정리", done_at=at(-1, 17)))  # 끝낸 메모 하나
+    db.add(Memo(counselor_id=jihun.id, content="중1-A-02 담임 면담 요청"))  # 박지훈의 메모
+
     db.commit()
 
     # 확인 출력
@@ -109,6 +142,7 @@ def run() -> None:
           f"케이스 {db.query(Case).count()}건, "
           f"상담일지 {db.query(SessionNote).count()}건 생성 완료")
     print(f"기본 제공 검사 {len(assessment_ids)}종: {', '.join(assessment_ids)}")
+    print(f"일정 {db.query(ScheduleItem).count()}건, 메모 {db.query(Memo).count()}건 (오늘 {today} 기준)")
     print(f"데모 계정: seoyeon@school.kr / jihun@school.kr (비밀번호: {DEMO_PASSWORD})")
     print(f"{seoyeon.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == seoyeon.id).count()}명")
     print(f"{jihun.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == jihun.id).count()}명")

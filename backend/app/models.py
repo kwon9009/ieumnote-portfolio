@@ -4,6 +4,7 @@
   1) students에는 실명이 없다. display_code(가명)만 있다.
   2) 위험 수준(risk_level)은 케이스에 붙는다 — 학생이라는 사람이 아니라 '지금 이 시기'의 상태.
 검사 관련 표(검사 정의 · 실시 기록 · 위기 알림 · 외부 검사 결과)는 P2 2-1에서 더함.
+일정 · 메모(대시보드 · ⑪ 상담 일정)는 P4 4-0에서 더함.
 
 """
 from datetime import datetime
@@ -149,4 +150,38 @@ class ExternalResult(Base):
     summary: Mapped[str | None] = mapped_column(Text)  # 해석 요약 — 민감정보, 실서비스에선 암호화 대상
     attachment_path: Mapped[str | None] = mapped_column(String(255))  # 결과지 파일 위치 (나중에, 암호화 저장)
     recorded_by: Mapped[int] = mapped_column(ForeignKey("counselors.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ScheduleItem(Base):
+    """상담 일정 한 건 (P4 4-0). 대시보드의 '오늘 일정' · 학생 표의 '다음 일정' · ⑪ 주간 일정이 같이 쓴다.
+    학생이 있는 일정(개인상담 · 보호자 상담 · 재검사)과 없는 일정(학급 검사 · 연계 회의)을 한 표에 — 하루 일정을 시각순으로 한 번에 읽으려고."""
+    __tablename__ = "schedule_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))  # 누구의 일정인가 — 대시보드는 내 일정만
+    student_id: Mapped[int | None] = mapped_column(ForeignKey("students.id"))  # 비어 있으면 학생 없는 일정 (학급 검사 · 회의)
+    kind: Mapped[str] = mapped_column(String(20))  # counseling(개인상담) | guardian(보호자 상담) | retest(재검사) | class_test(학급 검사) | meeting(연계 회의) | other
+    title: Mapped[str | None] = mapped_column(String(100))  # 학생 없는 일정의 이름 ("Wee센터 연계 회의"). 학생 일정은 비워 두면 화면이 "중2-A-07 · 개인상담"으로 만든다
+    assessment_id: Mapped[str | None] = mapped_column(ForeignKey("assessments.id"))  # 재검사 · 학급 검사의 검사
+    starts_at: Mapped[datetime] = mapped_column(DateTime)  # 한국 시간. '5교시' 같은 교시 표기는 학교마다 달라 나중에 (설정)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime)
+    note: Mapped[str | None] = mapped_column(Text)  # 한 줄 ("검사 먼저 — PHQ-A 재검사", "전화", "컴퓨터실 · 세션 코드 발급 예정")
+    status: Mapped[str] = mapped_column(String(20), default="planned")  # planned | done | cancelled
+    source: Mapped[str] = mapped_column(String(20), default="manual")  # manual(직접 등록) | retest_rule(검사 결과 수준에 따라 자동 등록 — 날짜는 바꿀 수 있다, ⑪)
+    source_run_id: Mapped[int | None] = mapped_column(ForeignKey("assessment_runs.id"))  # 자동 등록이면 어느 검사 결과에서 나왔나
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    student: Mapped["Student | None"] = relationship()  # 화면에 학생 코드를 보여 주려고
+    assessment: Mapped["Assessment | None"] = relationship()  # 검사 이름
+
+
+class Memo(Base):
+    """메모: 대시보드의 체크 목록 (P4 4-0). 상담사 개인용 — 학생 연결은 없고, 필요해지면 student_id를 더한다."""
+    __tablename__ = "memos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))
+    content: Mapped[str] = mapped_column(Text)  # 자유 글 — 보호자 연락처 등이 적힐 수 있어 민감정보, 실서비스에선 암호화 대상
+    done_at: Mapped[datetime | None] = mapped_column(DateTime)  # 비어 있으면 아직 안 함 (체크하면 시각이 들어간다)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
