@@ -1,4 +1,4 @@
-"""가상 데이터 시드 — 화면 시안에 나오는 학생·케이스·일지·일정·메모를 그대로 DB에 넣고, 기본 제공 검사도 올린다.
+"""가상 데이터 시드 — 화면 시안에 나오는 학생·케이스·일지·일정·메모·검사 결과·위기 알림을 DB에 넣고, 기본 제공 검사도 올린다.
 
 실행: backend 폴더에서  python -m app.seed   (표는 먼저 alembic upgrade head로 만들어 둔다)
 주의: 실행할 때마다 표 안의 데이터를 전부 지우고 새로 채운다 (개발용 DB니까 괜찮다).
@@ -9,8 +9,9 @@ from datetime import datetime, time, timedelta
 from .core.clock import now_kst
 from .core.security import hash_password
 from .database import Base, SessionLocal
-from .models import Case, Counselor, Memo, ScheduleItem, SessionNote, Student
+from .models import Assessment, AssessmentRun, Case, Counselor, Memo, RiskAlert, ScheduleItem, SessionNote, Student
 from .services.builtin_assessments import sync_builtin_assessments
+from .services.scoring import score
 
 DEMO_PASSWORD = "maum1234!"  # 두 상담사 계정 공통 데모 비밀번호
 
@@ -134,6 +135,41 @@ def run() -> None:
     db.add(Memo(counselor_id=seoyeon.id, content="개학 첫 주 체크인 검사 명단 정리", done_at=at(-1, 17)))  # 끝낸 메모 하나
     db.add(Memo(counselor_id=jihun.id, content="중1-A-02 담임 면담 요청"))  # 박지훈의 메모
 
+    # ── 검사 결과 · 위기 알림 (대시보드 '최근 검사' · 알림 내역 · 추이 시안) — 오늘 기준 날짜. 점수는 채점 엔진으로 계산해 넣는다
+    #    (손으로 적은 총점이 응답과 어긋나지 않게). 9번에 1점 이상이면 엔진이 위기로 보고, 알림은 응답 시각에 맞춰 넣는다
+    def run(student: Student, assessment_id: str, values: list[int], days_ago: int, hour: int = 10, minute: int = 0,
+            mode: str = "onscreen", acked: bool = False) -> AssessmentRun:
+        definition = db.get(Assessment, assessment_id).definition
+        started = at(-days_ago, hour, minute)
+        responses = [{"no": no, "value": value, "at": (started + timedelta(minutes=no)).isoformat()} for no, value in enumerate(values, start=1)]
+        result = score(definition, responses)
+        r = AssessmentRun(student_id=student.id, assessment_id=assessment_id, mode=mode, responses=responses,
+                          total_score=result.total, band_label=result.band_label, crisis_flag=result.crisis,
+                          started_at=started, finished_at=started + timedelta(minutes=len(values) + 1))
+        db.add(r)
+        db.flush()
+        for no in result.crisis_items:
+            value = responses[no - 1]["value"]
+            label = next(option["label"] for option in definition["scale"] if option["value"] == value)
+            when = started + timedelta(minutes=no + 1)
+            db.add(RiskAlert(student_id=student.id, run_id=r.id, item_no=no, source="assessment_item",
+                             detail=f"{definition['name']} {no}번 문항 · {label} ({value}점)", created_at=when,
+                             acknowledged_by=seoyeon.id if acked else None,
+                             acknowledged_at=when + timedelta(minutes=19) if acked else None))
+        return r
+
+    run(s_a07, "phq_a", [2, 2, 1, 1, 1, 1, 1, 0, 0], 160, 14)   # 9점 경미 (추이의 첫 점)
+    run(s_a07, "phq_a", [2, 2, 2, 1, 1, 1, 1, 2, 0], 101, 14)   # 12점 중간
+    run(s_a07, "phq_a", [2, 2, 2, 2, 2, 1, 1, 2, 0], 52, 14)    # 14점 중간
+    run(s_a07, "phq_a", [2, 3, 3, 2, 1, 2, 1, 2, 1], 0, 9, 2)   # 오늘 09:02 — 17점 다소 심한 · 9번 1점 → 미확인 위기 알림 (09:12)
+    run(s_a15, "phq_a", [3, 3, 3, 2, 2, 2, 2, 2, 2], 8, 11, acked=True)  # 21점 심한 · 9번 2점 → 위기 알림, 김서연 확인
+    run(s_b12, "phq_a", [2, 2, 2, 1, 1, 2, 1, 2, 0], 5, 10)     # 13점 중간
+    run(s_c04, "gad_7", [2, 2, 2, 1, 1, 2, 1], 9, 10)           # 11점 중간
+    run(s_d19, "phq_a", [1, 1, 1, 1, 1, 1, 1, 0, 0], 12, 10)    # 7점 경미
+    run(s_b09, "gad_7", [1, 1, 1, 1, 1, 1, 0], 26, 10)          # 6점 경미 (시안의 WHO-5 '보통' 자리)
+    run(s_b05, "gad_7", [1, 1, 0, 0, 0, 0, 0], 20, 10, mode="paper")  # 2점 정상 — 종이 입력
+    run(s_c21, "phq_a", [1, 1, 1, 0, 0, 0, 0, 0, 0], 29, 10)    # 3점 정상
+
     db.commit()
 
     # 확인 출력
@@ -142,7 +178,7 @@ def run() -> None:
           f"케이스 {db.query(Case).count()}건, "
           f"상담일지 {db.query(SessionNote).count()}건 생성 완료")
     print(f"기본 제공 검사 {len(assessment_ids)}종: {', '.join(assessment_ids)}")
-    print(f"일정 {db.query(ScheduleItem).count()}건, 메모 {db.query(Memo).count()}건 (오늘 {today} 기준)")
+    print(f"일정 {db.query(ScheduleItem).count()}건, 메모 {db.query(Memo).count()}건, 검사 결과 {db.query(AssessmentRun).count()}건, 위기 알림 {db.query(RiskAlert).count()}건 (오늘 {today} 기준)")
     print(f"데모 계정: seoyeon@school.kr / jihun@school.kr (비밀번호: {DEMO_PASSWORD})")
     print(f"{seoyeon.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == seoyeon.id).count()}명")
     print(f"{jihun.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == jihun.id).count()}명")

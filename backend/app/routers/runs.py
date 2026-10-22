@@ -9,6 +9,7 @@ from ..database import get_db
 from ..deps import get_current_counselor, get_my_run, get_my_student, get_open_run, usable_assessments  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
 from ..models import Assessment, AssessmentRun, AuditLog, Counselor, RiskAlert, Student
 from ..schemas.run import AnswerIn, RunCreate, RunDetail, RunForm, RunOut, StudentRuns
+from ..services.run_summary import alert_out, saved_answer, total_prorated  # 결과 · 이력 · 대시보드가 같이 쓰는 요약 계산
 from ..services.scoring import (InvalidResponses, check_answer, check_item, is_crisis_answer, is_crisis_item, item_score,
                                 score)
 
@@ -223,36 +224,6 @@ def _item_out(definition: dict, labels: dict[int, str], item: dict, saved: dict 
     }
 
 
-def _alert_out(definition: dict, alert: RiskAlert, saved: dict | None) -> dict:
-    """알림 한 줄과 지금 상태. 알림은 지우지 않는 대신, 그 문항의 지금 답을 보고 상태를 정한다 (2-4 ②-b의 history 덕분에 칸이 따로 필요 없다).
-    - 위기 응답 알림: 지금 답도 위기 기준 이상이면 'crisis', 낮췄거나 건너뛰었으면 '답 바뀜 · check'
-    - 위기 문항 건너뜀 알림: 언제나 'check'(확인 권장). 나중에 답했으면 '답 바뀜'
-    """
-    if alert.source == "assessment_item":
-        answer_changed = (saved is None or saved.get("skipped") is True
-                          or not is_crisis_answer(definition, alert.item_no, saved["value"]))
-    elif alert.source == "crisis_item_skipped":
-        answer_changed = saved is not None and saved.get("skipped") is not True
-    else:
-        answer_changed = False
-    return {
-        "id": alert.id,
-        "item_no": alert.item_no,
-        "source": alert.source,
-        "level": "crisis" if alert.source == "assessment_item" and not answer_changed else "check",
-        "answer_changed": answer_changed,
-        "detail": alert.detail,
-        "created_at": alert.created_at,
-        "acknowledged_by": alert.acknowledged_by,
-        "acknowledged_at": alert.acknowledged_at,
-    }
-
-
-def _total_prorated(run: AssessmentRun) -> bool:
-    """건너뛴 문항이 있는데 총점이 있으면 비례 환산한 총점이다 (채점 엔진의 무응답 규칙, 2-4 ②-c). 결과 · 이력이 같이 쓴다."""
-    return run.total_score is not None and any(entry.get("skipped") is True for entry in (run.responses or []))
-
-
 @router.get("/runs/{run_id}", response_model=RunDetail)
 def read_run(
     run: Annotated[AssessmentRun, Depends(get_my_run)],
@@ -279,13 +250,13 @@ def read_run(
         "finished_at": run.finished_at,
         "total_score": run.total_score,
         "max_score": definition["scoring"]["max_score"],
-        "total_prorated": _total_prorated(run),
+        "total_prorated": total_prorated(run),
         "band_label": run.band_label,
         "band_guidance": band.get("guidance") if band else None,
         "cutoff_note": definition["scoring"].get("cutoff_note"),
         "crisis_flag": run.crisis_flag,
         "items": [_item_out(definition, labels, item, saved.get(item["no"])) for item in definition["items"]],
-        "alerts": [_alert_out(definition, alert, saved.get(alert.item_no)) for alert in alerts],
+        "alerts": [alert_out(definition, alert, saved.get(alert.item_no)) for alert in alerts],
     }
     db.add(AuditLog(counselor_id=counselor.id, action="view_run", target_type="run", target_id=run.id))  # 열람 기록
     db.commit()
@@ -299,7 +270,7 @@ def list_student_runs(
     db: Annotated[Session, Depends(get_db)],
 ):
     """학생별 검사 이력 — 최근에 시작한 것부터. 줄마다 총점 · 구간 · 환산 여부 · 알림의 지금 상태 · 어디까지 했는지.
-    알림 상태는 결과(read_run)와 같은 함수(_alert_out)로 정한다 — 목록과 결과가 다르게 말하는 일이 없게.
+    알림 상태는 결과(read_run) · 대시보드와 같은 함수(services/run_summary.alert_out)로 정한다 — 목록과 결과가 다르게 말하는 일이 없게.
 
     점수 요약도 민감정보라 열람 기록을 남긴다(list_runs). 남의 학생 · 없는 학생이면 404이고 기록도 없다.
     """
@@ -316,8 +287,7 @@ def list_student_runs(
     rows = []
     for run in runs:
         definition = run.assessment.definition
-        saved = {entry["no"]: entry for entry in (run.responses or [])}
-        alerts = [_alert_out(definition, alert, saved.get(alert.item_no)) for alert in alerts_by_run[run.id]]
+        alerts = [alert_out(definition, alert, saved_answer(run, alert.item_no)) for alert in alerts_by_run[run.id]]
         levels = {alert["level"] for alert in alerts}
         rows.append({
             "id": run.id,
@@ -328,12 +298,12 @@ def list_student_runs(
             "finished_at": run.finished_at,
             "total_score": run.total_score,
             "max_score": definition["scoring"]["max_score"],
-            "total_prorated": _total_prorated(run),
+            "total_prorated": total_prorated(run),
             "band_label": run.band_label,
             "crisis_flag": run.crisis_flag,
             "alert_level": "crisis" if "crisis" in levels else ("check" if levels else None),  # 위기 > 확인 권장 > 없음
             "alert_items": sorted({alert["item_no"] for alert in alerts if alert["item_no"] is not None}),
-            "seen_count": len(saved),
+            "seen_count": len(run.responses or []),
             "item_count": len(definition["items"]),
         })
     db.add(AuditLog(counselor_id=counselor.id, action="list_runs", target_type="student", target_id=student.id))  # 열람 기록

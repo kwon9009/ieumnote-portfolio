@@ -1,0 +1,235 @@
+"""대시보드 주소 시험 (P4 4-1 ①): 내 것만 · 위험도순 · 최근 검사 · 마지막 상담 · 다음 일정 · 위기 띠 · 알림 내역 · 오늘 일정 · 메모 · 열람 기록."""
+from datetime import datetime, time, timedelta
+
+import pytest
+
+from app.core.clock import now_kst
+from app.models import AuditLog, Counselor, Memo, RiskAlert, ScheduleItem
+from app.services.builtin_assessments import sync_builtin_assessments
+
+
+@pytest.fixture(autouse=True)
+def builtin_assessments(db):
+    """테스트 DB에 기본 제공 검사를 올려 둔다 (seed와 같은 함수)."""
+    sync_builtin_assessments(db)
+    db.commit()
+
+
+def student_id_of(client, headers, code):
+    rows = client.get("/api/students", headers=headers).json()
+    return next(row["id"] for row in rows if row["display_code"] == code)
+
+
+def counselor_id_of(db, email):
+    return db.query(Counselor).filter(Counselor.email == email).one().id
+
+
+def start_run(client, headers, code, assessment_id="phq_a"):
+    body = {"student_id": student_id_of(client, headers, code), "assessment_id": assessment_id, "mode": "onscreen"}
+    return client.post("/api/runs", json=body, headers=headers).json()["id"]
+
+
+def answer(client, headers, run_id, no, value):
+    assert client.put(f"/api/runs/{run_id}/answers/{no}", json={"value": value}, headers=headers).status_code == 204
+
+
+def submit_run(client, headers, code, values, assessment_id="phq_a"):
+    """검사를 시작해 값을 차례로 저장하고 제출한다. 실시 번호를 돌려준다."""
+    run_id = start_run(client, headers, code, assessment_id)
+    for no, value in enumerate(values, start=1):
+        answer(client, headers, run_id, no, value)
+    assert client.post(f"/api/runs/{run_id}/submit", headers=headers).status_code == 204
+    return run_id
+
+
+def dashboard(client, headers):
+    response = client.get("/api/dashboard", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def at(days, hour, minute=0):
+    """오늘(한국 시간)로부터 days일 뒤 hour:minute."""
+    return datetime.combine(now_kst().date() + timedelta(days=days), time(hour, minute))
+
+
+def add_schedule(db, counselor_id, kind, starts_at, student_id=None, status="planned", **extra):
+    item = ScheduleItem(counselor_id=counselor_id, kind=kind, starts_at=starts_at, student_id=student_id, status=status, **extra)
+    db.add(item)
+    db.commit()
+    return item.id
+
+
+def add_alert(db, student_id, created_at, acknowledged_by=None):
+    """검사 밖의 알림(실시 없음) — 알림 내역의 개수 · 순서를 시험할 때."""
+    alert = RiskAlert(student_id=student_id, source="assessment_item", detail="시험용 알림", created_at=created_at,
+                      acknowledged_by=acknowledged_by, acknowledged_at=created_at if acknowledged_by else None)
+    db.add(alert)
+    db.commit()
+    return alert.id
+
+
+# ── 담당 학생 ────────────────────────────────────────────
+
+def test_dashboard_requires_login(client):
+    assert client.get("/api/dashboard").status_code == 401
+
+
+def test_students_are_mine_in_risk_order_with_counts(client, login_as):
+    """담당 학생은 학생 목록(1-2)과 같은 순서(위험도 → 코드)이고 내 학생만. 담당 수 · 진행 중 케이스 수도 함께."""
+    me = login_as("test@school.kr")
+    other = login_as("other@school.kr")
+
+    mine = dashboard(client, me)
+    theirs = dashboard(client, other)
+
+    assert [row["display_code"] for row in mine["students"]] == ["중2-A-07", "중3-B-12", "중1-B-09", "중3-C-21", "중2-C-11"]
+    assert mine["counts"]["students"] == 5
+    assert mine["counts"]["open_cases"] == 3  # open · open · monitoring — 중3-C-21의 종결 2건은 빼고
+    assert [row["display_code"] for row in theirs["students"]] == ["중1-A-02"]
+    assert mine["today"] == now_kst().date().isoformat()
+
+
+def test_latest_run_last_note_and_next_schedule(client, login_as, db):
+    """최근 검사는 가장 최근에 시작한 것(제출 전이면 점수 없음), 마지막 상담은 일지 중 가장 늦은 상담 일시, 다음 일정은 앞으로 가장 가까운 것."""
+    me = login_as("test@school.kr")
+    me_id = counselor_id_of(db, "test@school.kr")
+    a07 = student_id_of(client, me, "중2-A-07")
+    submit_run(client, me, "중2-A-07", [1, 1, 1, 0, 0, 0, 0, 0, 0])  # 3점 정상
+    add_schedule(db, me_id, "counseling", at(-1, 10), student_id=a07, status="done")  # 지난 것은 '다음'이 아니다
+    add_schedule(db, me_id, "counseling", at(0, 0, 1), student_id=a07)  # 오늘 00:01 — 지났는데 아직 '예정'인 채로 남은 것도 '다음'이 아니다
+    add_schedule(db, me_id, "counseling", at(3, 14), student_id=a07)
+    add_schedule(db, me_id, "retest", at(1, 13), student_id=a07, assessment_id="phq_a")  # 더 가까운 것
+
+    row = next(row for row in dashboard(client, me)["students"] if row["display_code"] == "중2-A-07")
+    assert (row["latest_run"]["assessment_name"], row["latest_run"]["total_score"], row["latest_run"]["band_label"], row["latest_run"]["max_score"]) == ("PHQ-A", 3, "정상 수준", 27)
+    assert row["latest_run"]["finished_at"] is not None
+    assert row["last_note_at"] == "2026-08-12T14:00:00"
+    assert row["next_schedule_at"] == at(1, 13).isoformat()
+
+    start_run(client, me, "중2-A-07", "gad_7")  # 새로 시작한 검사(제출 전)가 '최근 검사'가 된다
+    row = next(row for row in dashboard(client, me)["students"] if row["display_code"] == "중2-A-07")
+    assert (row["latest_run"]["assessment_name"], row["latest_run"]["total_score"], row["latest_run"]["finished_at"]) == ("GAD-7", None, None)
+
+    no_run = next(row for row in dashboard(client, me)["students"] if row["display_code"] == "중2-C-11")
+    assert (no_run["latest_run"], no_run["last_note_at"], no_run["next_schedule_at"]) == (None, None, None)
+
+
+# ── 위기 띠 · 알림 내역 ─────────────────────────────────────
+
+def test_banner_shows_the_newest_unacknowledged_crisis_and_counts_the_rest(client, login_as, db):
+    """띠는 아직 확인하지 않은 '위기' 상태 알림만: 가장 최근 1건 + 외 N건. 확인한 알림 · 답을 낮춘 알림(확인 권장)은 띠에 오르지 않고 내역에만."""
+    me = login_as("test@school.kr")
+    assert dashboard(client, me)["banner"] is None
+
+    submit_run(client, me, "중2-A-07", [0, 0, 0, 0, 0, 0, 0, 0, 1])  # 9번 1점 → 위기
+    banner = dashboard(client, me)["banner"]
+    assert (banner["alert"]["display_code"], banner["alert"]["level"], banner["alert"]["acknowledged_by_name"], banner["more"]) == ("중2-A-07", "crisis", None, 0)
+
+    submit_run(client, me, "중3-B-12", [0, 0, 0, 0, 0, 0, 0, 0, 2])  # 더 최근의 위기
+    banner = dashboard(client, me)["banner"]
+    assert (banner["alert"]["display_code"], banner["more"]) == ("중3-B-12", 1)
+
+    # 중3-B-12의 알림을 확인 처리하면 (확인 처리 주소는 4-2 — 여기선 DB에서) 띠는 다시 중2-A-07
+    me_id = counselor_id_of(db, "test@school.kr")
+    b12_alert = db.query(RiskAlert).filter(RiskAlert.student_id == student_id_of(client, me, "중3-B-12")).one()
+    b12_alert.acknowledged_by, b12_alert.acknowledged_at = me_id, now_kst()
+    db.commit()
+    body = dashboard(client, me)
+    assert (body["banner"]["alert"]["display_code"], body["banner"]["more"]) == ("중2-A-07", 0)
+    acked = next(alert for alert in body["alerts"] if alert["display_code"] == "중3-B-12")
+    assert (acked["acknowledged_by_name"], acked["level"]) == ("테스트상담사", "crisis")
+
+    # 위기 보기를 골랐다가 낮춘 학생: 알림은 남지만 '확인 권장'이라 띠에는 오르지 않는다
+    run_id = start_run(client, me, "중1-B-09")
+    answer(client, me, run_id, 9, 1)
+    answer(client, me, run_id, 9, 0)
+    body = dashboard(client, me)
+    lowered = next(alert for alert in body["alerts"] if alert["display_code"] == "중1-B-09")
+    assert (lowered["level"], lowered["answer_changed"], body["banner"]["alert"]["display_code"]) == ("check", True, "중2-A-07")
+
+
+def test_alerts_are_newest_first_capped_and_only_mine(client, login_as, db):
+    """알림 내역은 최근 것부터 최대 20건. 띠의 '외 N건'은 20건 너머까지 센다. 남의 학생 알림은 보이지 않는다."""
+    me = login_as("test@school.kr")
+    a07 = student_id_of(client, me, "중2-A-07")
+    others_student = student_id_of(client, login_as("other@school.kr"), "중1-A-02")
+    ids = [add_alert(db, a07, at(0, 9) + timedelta(minutes=i)) for i in range(22)]
+    add_alert(db, others_student, at(0, 12))
+
+    body = dashboard(client, me)
+
+    assert [alert["id"] for alert in body["alerts"]] == ids[::-1][:20]
+    assert (body["banner"]["alert"]["id"], body["banner"]["more"]) == (ids[-1], 21)
+    assert all(alert["display_code"] == "중2-A-07" for alert in body["alerts"])
+
+
+# ── 일정 · 메모 ──────────────────────────────────────────
+
+def test_schedule_is_today_and_tomorrow_only_mine_not_cancelled(client, login_as, db):
+    """오늘 · 내일 일정만 시각순. 어제 · 모레 · 취소한 것 · 남의 일정은 빠진다. 학생 · 검사 이름이 붙는다."""
+    me = login_as("test@school.kr")
+    me_id = counselor_id_of(db, "test@school.kr")
+    other_id = counselor_id_of(db, "other@school.kr")
+    a07 = student_id_of(client, me, "중2-A-07")
+    add_schedule(db, me_id, "counseling", at(-1, 10), student_id=a07, status="done")
+    tomorrow = add_schedule(db, me_id, "class_test", at(1, 11), title="2-3반 학급 검사", assessment_id="gad_7", note="4교시 컴퓨터실")
+    today = add_schedule(db, me_id, "counseling", at(0, 14), student_id=a07, note="검사 먼저")
+    add_schedule(db, me_id, "meeting", at(0, 16), title="취소된 회의", status="cancelled")
+    add_schedule(db, me_id, "retest", at(2, 13), student_id=a07, assessment_id="phq_a")
+    add_schedule(db, other_id, "counseling", at(0, 15))
+
+    schedule = dashboard(client, me)["schedule"]
+
+    assert [item["id"] for item in schedule] == [today, tomorrow]
+    assert (schedule[0]["student"]["display_code"], schedule[0]["kind"], schedule[0]["note"], schedule[0]["assessment_name"]) == ("중2-A-07", "counseling", "검사 먼저", None)
+    assert (schedule[1]["student"], schedule[1]["title"], schedule[1]["assessment_name"]) == (None, "2-3반 학급 검사", "GAD-7")
+
+
+def test_week_sessions_and_planned_retests_are_counted(client, login_as, db):
+    """이번 주(월~일) 상담 = 개인상담 · 보호자 상담(취소 제외). 재검사 예정 = 오늘부터의 planned 재검사."""
+    me = login_as("test@school.kr")
+    me_id = counselor_id_of(db, "test@school.kr")
+    today = now_kst().date()
+    monday = datetime.combine(today - timedelta(days=today.weekday()), time(9))
+    add_schedule(db, me_id, "counseling", monday)                       # 이번 주 월요일 — 지난 것이어도 이번 주
+    add_schedule(db, me_id, "guardian", monday + timedelta(days=6, hours=5))  # 일요일 — 아직 이번 주
+    add_schedule(db, me_id, "counseling", monday + timedelta(days=7))   # 다음 주 월요일 — 아니다
+    add_schedule(db, me_id, "counseling", monday + timedelta(days=2), status="cancelled")  # 취소는 빼고
+    add_schedule(db, me_id, "meeting", monday + timedelta(days=3))      # 회의는 상담이 아니다
+    add_schedule(db, me_id, "retest", at(-1, 13))                       # 지난 재검사
+    add_schedule(db, me_id, "retest", at(0, 13))                        # 오늘
+    add_schedule(db, me_id, "retest", at(9, 13))                        # 다음 주라도 예정이면 센다
+    add_schedule(db, me_id, "retest", at(4, 13), status="done")         # 끝난 것은 예정이 아니다
+
+    counts = dashboard(client, me)["counts"]
+
+    assert (counts["week_sessions"], counts["retests_planned"]) == (2, 2)
+
+
+def test_memos_are_mine_open_first_then_done(client, login_as, db):
+    """메모는 내 것만: 아직 안 한 것(오래된 순) → 끝낸 것(최근에 끝낸 순)."""
+    me = login_as("test@school.kr")
+    me_id = counselor_id_of(db, "test@school.kr")
+    other_id = counselor_id_of(db, "other@school.kr")
+    first = Memo(counselor_id=me_id, content="첫 메모")
+    done_early = Memo(counselor_id=me_id, content="일찍 끝냄", done_at=at(-2, 9))
+    second = Memo(counselor_id=me_id, content="둘째 메모")
+    done_late = Memo(counselor_id=me_id, content="늦게 끝냄", done_at=at(-1, 9))
+    db.add_all([first, done_early, second, done_late, Memo(counselor_id=other_id, content="남의 메모")])
+    db.commit()
+
+    memos = dashboard(client, me)["memos"]
+
+    assert [memo["content"] for memo in memos] == ["첫 메모", "둘째 메모", "늦게 끝냄", "일찍 끝냄"]
+
+
+def test_opening_the_dashboard_leaves_an_audit_row(client, login_as, db):
+    """대시보드를 열면 열람 기록 한 줄(view_dashboard) — 담당 학생 전원의 점수가 한 화면에 나오므로."""
+    me = login_as("test@school.kr")
+
+    dashboard(client, me)
+
+    db.expire_all()
+    [log] = db.query(AuditLog).filter(AuditLog.action == "view_dashboard").all()
+    assert (log.target_type, log.target_id, log.counselor_id) == ("counselor", counselor_id_of(db, "test@school.kr"), counselor_id_of(db, "test@school.kr"))
