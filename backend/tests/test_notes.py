@@ -120,3 +120,27 @@ def test_cannot_delete_others_note(client, login_as):
 
     assert response.status_code == 404
     assert len(notes_of(client, other, "중1-A-02")) == 1  # 지워지지 않고 남아 있다
+
+
+# ── 2026-10-22 재검토: 공백만 있는 글 ──────────────────────────
+def test_whitespace_only_content_is_422(client, login_as):
+    """공백만 친 일지("   ")는 빈 일지와 같이 422 — 앞뒤 공백을 지운 뒤 한 글자 이상이어야 한다. 고칠 때도 같다."""
+    me = login_as("test@school.kr")
+    case_id = case_id_of(client, me, "중2-A-07")
+
+    created = client.post(f"/api/cases/{case_id}/notes", json={"held_at": "2026-09-01T14:00:00", "content": "   \n "}, headers=me)
+    before = notes_of(client, me, "중2-A-07")
+    updated = client.patch(f"/api/notes/{before[0]['id']}", json={"content": " \t "}, headers=me)
+
+    assert (created.status_code, updated.status_code) == (422, 422)
+    assert notes_of(client, me, "중2-A-07") == before  # 아무것도 바뀌지 않았다
+
+
+def test_content_is_stored_without_surrounding_whitespace(client, login_as):
+    """앞뒤 공백 · 줄바꿈은 지우고 저장한다 — 복사해 붙인 글 끝의 빈 줄이 남지 않게."""
+    me = login_as("test@school.kr")
+    case_id = case_id_of(client, me, "중2-A-07")
+
+    response = client.post(f"/api/cases/{case_id}/notes", json={"held_at": "2026-09-01T14:00:00", "content": "  라포 형성  \n"}, headers=me)
+
+    assert (response.status_code, response.json()["content"]) == (201, "라포 형성")

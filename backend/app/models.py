@@ -78,8 +78,8 @@ class AuditLog(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))  # 누가
-    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) — 나중에 export 등
-    target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case | run
+    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) — 나중에 export 등
+    target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case | run | student
     target_id: Mapped[int] = mapped_column(Integer)  # 어느 것에: 케이스 번호 · 검사 실시 번호
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())  # 언제 - DB가 채운다 (SQLite는 UTC)s
 

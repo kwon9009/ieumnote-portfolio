@@ -41,7 +41,10 @@ def decode_access_token(token: str) -> int | None:  # token: str : 로그인 토
         )
     except jwt.InvalidTokenError:  # 위조, 만료, 형식 오류 등 토큰이 유효하지 않으면 여기로 들어옴
         return None
-    return int(payload["sub"])  # 상담사 번호를 꺼내서 반환. str → int로 변환
+    try:
+        return int(payload["sub"])  # 상담사 번호를 꺼내서 반환. str → int로 변환
+    except (TypeError, ValueError):  # 번호가 아닌 sub — 우리 비밀키로 찍혔더라도 이상한 토큰. 500 대신 '로그인 안 됨'으로 (2026-10-22 재검토)
+        return None
 
 # 없는 이메일로 로그인할 때도 같은 시간이 걸리게, 비교용으로 쓰는 가짜 해시 (로그인 API에서 사용)
 DUMMY_HASH = hash_password("dummy-password-for-timing")

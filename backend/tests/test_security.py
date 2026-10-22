@@ -66,3 +66,11 @@ def test_token_without_expiry_is_rejected():
 def test_garbage_is_rejected():
     """토큰 형식이 이상하면 None을 반환하는지 확인"""
     assert decode_access_token("이건-토큰이-아님") is None
+
+
+def test_token_with_non_numeric_subject_is_rejected():
+    """번호가 아닌 sub가 든 토큰은 우리 비밀키로 찍혔더라도 None — 500이 아니라 '로그인 안 됨'(401)으로 (2026-10-22 재검토)"""
+    expire = datetime.now(timezone.utc) + timedelta(minutes=5)
+    odd = jwt.encode({"sub": "abc", "exp": expire}, JWT_SECRET, algorithm="HS256")
+
+    assert decode_access_token(odd) is None
