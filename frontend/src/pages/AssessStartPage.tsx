@@ -5,11 +5,11 @@ import { ApiError, getAssessments, getStudents, startRun } from "../api"
 import { RISK_LABEL } from "../labels"
 import type { AssessmentListItem, RunMode, StudentListItem } from "../types"
 
-// 실시 방식 세 가지 (DEV_FLOW 결정 5). 지금 쓸 수 있는 것은 B뿐 — A(종이 후 입력)는 2-6, C(학급)는 미뤘다
+// 실시 방식 세 가지 (DEV_FLOW 결정 5). A(종이 후 입력, 2-6)와 B(화면)를 쓸 수 있다 — C(학급)는 미뤘다
 const MODES: { mode: RunMode; letter: string; title: string; description: string; ready: boolean }[] = [
   {
-    mode: "paper", letter: "A", title: "종이로 실시하고 응답만 입력", ready: false,
-    description: "검사지를 인쇄해 학생이 작성합니다. 회수한 응답을 문항마다 입력하면 채점은 자동으로 됩니다.",
+    mode: "paper", letter: "A", title: "종이로 실시하고 응답만 입력", ready: true,
+    description: "학생이 종이 검사지에 답합니다. 회수한 응답을 문항마다 숫자 키 하나로 입력하면 채점은 자동으로 됩니다.",
   },
   {
     mode: "onscreen", letter: "B", title: "이 화면에서 직접", ready: true,
@@ -81,7 +81,8 @@ function AssessStartPage() {
     setStarting(true)
     try {
       const run = await startRun(studentId, assessmentId, mode) // 학생 · 검사 · 방식만 보낸다 (시작 시각은 서버가)
-      navigate(`/runs/${run.id}/take`) // 학생 검사 화면(⑦)으로 — 2-5 ②에서 만든다
+      // 종이(A)면 상담사의 응답 입력 화면(2-6)으로, 화면(B)이면 학생 검사 화면(⑦)으로
+      navigate(mode === "paper" ? `/runs/${run.id}/paper` : `/runs/${run.id}/take`)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
       setStarting(false)
@@ -206,10 +207,14 @@ function AssessStartPage() {
       </div>
 
       <div className="assess-start-actions">
-        <p className="muted">시작하면 이 화면이 학생용 검사 모드로 바뀝니다.<br />돌아오려면 상담사 비밀번호가 필요합니다.</p>
+        {mode === "paper" ? (
+          <p className="muted">시작하면 응답 입력 화면이 열립니다.<br />회수한 검사지를 보고 문항마다 입력하세요.</p>
+        ) : (
+          <p className="muted">시작하면 이 화면이 학생용 검사 모드로 바뀝니다.<br />돌아오려면 상담사 비밀번호가 필요합니다.</p>
+        )}
         <button type="button" className="link-button" onClick={goBack}>취소</button>
         <button type="submit" disabled={student === null || assessmentId === "" || starting}>
-          {starting ? "시작하는 중…" : "검사 모드로 시작"}
+          {starting ? "시작하는 중…" : mode === "paper" ? "응답 입력 시작" : "검사 모드로 시작"}
         </button>
       </div>
       {error && <p className="form-error">{error}</p>}

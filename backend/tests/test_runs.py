@@ -806,3 +806,31 @@ def test_opening_the_history_leaves_an_audit_row(client, login_as, db):
 
     [log] = list_logs(db)
     assert (log.target_type, log.target_id) == ("student", student_id)
+
+
+# ── 실시 방식 A — 종이 결과 입력 (2-6) ──────────────────────
+
+@pytest.mark.parametrize("assessment_id, answers", [
+    ("phq_a", [1, 2, 0, 3, 1, 0, 2, 1, 1]),  # 위기 문항(9번) 1점 포함
+    ("phq_a", [1, "skip", 1, 1, 1, 1, 1, 1, 0]),  # 한 문항 빈칸 → 비례 환산
+    ("gad_7", [3, 3, 2, 2, 1, 0, 1]),
+    ("gad_7", [3, "skip", 2, 2, 1, 0, 1]),  # GAD-7은 빈칸이 있으면 총점 없음
+])
+def test_paper_and_onscreen_score_the_same(client, login_as, assessment_id, answers):
+    """같은 응답이면 종이로 옮겨 적든(A) 화면에서 답하든(B) 총점 · 환산 · 구간 · 위기 여부 · 알림이 같다 — 같은 엔진 (P2 완료 기준 3)."""
+    me = login_as("test@school.kr")
+    outcomes = {}
+    for mode in ("onscreen", "paper"):
+        run_id = start(client, me, assessment_id=assessment_id, mode=mode).json()["id"]
+        for no, value in enumerate(answers, start=1):
+            if value == "skip":
+                skip(client, me, run_id, no)
+            else:
+                answer(client, me, run_id, no, value)
+        assert client.post(f"/api/runs/{run_id}/submit", headers=me).status_code == 204
+        body = result_of(client, me, run_id).json()
+        assert body["mode"] == mode
+        outcomes[mode] = (body["total_score"], body["total_prorated"], body["band_label"], body["crisis_flag"],
+                          [(alert["item_no"], alert["source"], alert["level"]) for alert in body["alerts"]])
+
+    assert outcomes["paper"] == outcomes["onscreen"]

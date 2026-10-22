@@ -7,6 +7,7 @@ import AssessStartPage from "./pages/AssessStartPage"
 import AssessTakePage from "./pages/AssessTakePage"
 import CasePage from "./pages/CasePage"
 import LoginPage from "./pages/LoginPage"
+import PaperEntryPage from "./pages/PaperEntryPage"
 import RunResultPage from "./pages/RunResultPage"
 import StudentPage from "./pages/StudentPage"
 import StudentsPage from "./pages/StudentsPage"
@@ -30,6 +31,7 @@ function App() {
             <Route path="/cases/:caseId" element={<CasePage />} />
             <Route path="/assess" element={<AssessStartPage />} />
             <Route path="/runs/:runId" element={<RunResultPage />} />
+            <Route path="/runs/:runId/paper" element={<PaperEntryPage />} />
             <Route path="*" element={<p>없는 주소입니다.</p>} />
           </Route>
         </Route>

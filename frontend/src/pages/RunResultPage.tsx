@@ -77,6 +77,10 @@ function RunResultPage() {
   const headline: AlertLevel | null = detail.alerts.some((alert) => alert.level === "crisis")
     ? "crisis"
     : detail.alerts.length > 0 ? "check" : null
+  // 시각: 화면 실시는 시작–제출. 종이(2-6)는 학생이 언제 답했는지 알 수 없으니, 상담사가 응답을 입력(채점)한 시각
+  const whenText = detail.mode === "paper"
+    ? (finishedAt !== null ? `입력 ${timeText(finishedAt)}` : "입력 전")
+    : `${timeText(detail.started_at)}${finishedAt !== null ? ` – ${timeText(finishedAt)}` : " 시작"}`
 
   return (
     <section className="result">
@@ -86,15 +90,14 @@ function RunResultPage() {
           <span className="result-student">{detail.student.display_code}</span> {detail.assessment.name} 결과
         </h2>
         <span className="result-when">
-          {dateText(detail.started_at)} · {MODE_LABEL[detail.mode]} · {timeText(detail.started_at)}
-          {finishedAt !== null ? ` – ${timeText(finishedAt)}` : " 시작"}
+          {dateText(detail.started_at)} · {MODE_LABEL[detail.mode]} · {whenText}
         </span>
         {headline && (
           <span className="result-flag" data-level={headline}>{headline === "crisis" ? "위기 문항 응답" : "확인 권장"}</span>
         )}
       </div>
 
-      {/* 제출 전: 지금까지의 답. 화면 실시였으면 여기서 이어서 실시할 수 있다 (저장된 답부터, 2-5 ②-b) */}
+      {/* 제출 전: 지금까지의 답. 화면 실시면 이어서 실시(저장된 답부터, 2-5 ②-b), 종이면 이어서 입력(2-6) */}
       {finishedAt === null && (
         <div className="result-open">
           <p>아직 제출 전입니다 — 지금까지 {seenCount} / {detail.items.length}문항의 답입니다.</p>
@@ -103,6 +106,9 @@ function RunResultPage() {
               <button type="button" onClick={() => navigate(`/runs/${detail.id}/take`)}>이어서 실시</button>
               <p className="result-small">누르면 이 화면이 학생용 검사 모드로 바뀌고, 저장된 답 다음 문항부터 이어집니다.</p>
             </>
+          )}
+          {detail.mode === "paper" && (
+            <button type="button" onClick={() => navigate(`/runs/${detail.id}/paper`)}>이어서 입력</button>
           )}
         </div>
       )}

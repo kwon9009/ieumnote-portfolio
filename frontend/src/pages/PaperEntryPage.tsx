@@ -1,0 +1,221 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { Link, useLocation, useNavigate, useParams } from "react-router"
+
+import { ApiError, getRun, getRunForm, saveAnswer, submitRun } from "../api"
+import type { RunDetail, RunForm } from "../types"
+
+// 한 문항의 입력: 고른 보기 번호, 또는 "skip"(빈칸 — 학생이 답하지 않음). 아직 입력하지 않은 문항은 칸 자체가 없다
+type Entry = number | "skip"
+
+// 종이 결과 입력 (실시 방식 A, 2-6) — 학생이 종이 검사지에 답하면, 상담사가 회수한 응답만 옮겨 적는다
+// 채점 · 위기 판단은 화면 실시와 같은 서버의 엔진이 한다 — 같은 답이면 점수도 같다 (P2 완료 기준 3)
+// 숫자 키 한 번에 한 문항('문항당 한 키'). 서버에는 '채점하기'를 누를 때 한꺼번에 보낸다 —
+// 입력하다 고친 오타가 학생의 '바꾼 기록'(2-4 ②-b)처럼 남지 않게
+function PaperEntryPage() {
+  const { runId = "" } = useParams() // 주소 /runs/:runId/paper의 값 (글자)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [run, setRun] = useState<RunDetail | null>(null) // 학생 코드 · 검사 이름 · 실시 방식
+  const [form, setForm] = useState<RunForm | null>(null) // 안내문 · 보기 · 문항 (+ 이미 저장한 답)
+  const [entries, setEntries] = useState<Record<number, Entry>>({}) // 문항 번호 → 입력
+  const [loadError, setLoadError] = useState("")
+  const [error, setError] = useState("")
+  const [saving, setSaving] = useState(false) // 보내는 중이면 버튼을 잠근다
+  const rowRefs = useRef<(HTMLDivElement | null)[]>([]) // 문항 줄들 — 숫자 키를 누르면 다음 줄로 초점을 옮기려고
+  const submitRef = useRef<HTMLButtonElement | null>(null) // 마지막 문항 다음은 '채점하기'
+
+  // 처음 그려진 뒤: 실시 정보(누구의 무슨 검사인가)를 먼저 보고, 종이 실시이고 아직 채점 전이면 문항을 불러온다
+  useEffect(() => {
+    async function load() {
+      try {
+        const detail = await getRun(runId)
+        setRun(detail)
+        if (detail.mode !== "paper") {
+          setLoadError("종이로 실시한 검사가 아닙니다.")
+          return
+        }
+        if (detail.finished_at !== null) {
+          setLoadError("이미 채점한 검사입니다.")
+          return
+        }
+        const loaded = await getRunForm(runId)
+        const restored: Record<number, Entry> = {} // 이미 저장한 답이 있으면(보내다 끊긴 경우 등) 채워 둔다
+        for (const saved of loaded.answers) {
+          if (saved.skipped) {
+            restored[saved.no] = "skip"
+          } else if (saved.value !== null) {
+            restored[saved.no] = saved.value
+          }
+        }
+        setEntries(restored)
+        setForm(loaded)
+      } catch (err) {
+        setLoadError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      }
+    }
+    load()
+  }, [runId])
+
+  // 돌아가기: 들어온 곳으로. 주소를 직접 쳐서 연 첫 페이지면 학생 목록으로
+  function goBack() {
+    if (location.key === "default") {
+      navigate("/students")
+    } else {
+      navigate(-1)
+    }
+  }
+
+  if (loadError) {
+    return (
+      <section>
+        <p className="form-error">{loadError}</p>
+        {run !== null && <Link to={`/runs/${run.id}`}>결과 보기</Link>}
+        {run !== null && " · "}
+        <Link to="/students">학생 목록으로</Link>
+      </section>
+    )
+  }
+  if (run === null || form === null) {
+    return <p className="muted">불러오는 중…</p>
+  }
+
+  // ── 여기부터는 입력하는 중 (위에서 return하지 않았으면 run · form이 있다) ──
+  const missing = form.items.filter((item) => entries[item.no] === undefined) // 아직 입력하지 않은 문항
+  const firstEmpty = form.items.findIndex((item) => entries[item.no] === undefined) // 처음 열 때 초점을 둘 줄
+  const columns = `minmax(0, 1fr) repeat(${form.options.length + 1}, 72px)` // 문항 글 + 보기마다 한 칸 + 빈칸
+
+  // 한 문항의 입력을 바꾼다. setEntries((current) => …) : 바로 앞의 값을 받아 새 값을 만든다 —
+  // 키를 빠르게 연달아 눌러서 앞의 변경이 아직 화면에 반영되기 전이어도 잃어버리지 않게
+  function choose(no: number, entry: Entry) {
+    setEntries((current) => ({ ...current, [no]: entry }))
+  }
+
+  // 그 문항 줄로 초점을 옮긴다 — 고른 칸이 있으면 그 칸, 없으면 첫 칸. 마지막 문항 다음은 '채점하기'
+  function focusRow(index: number) {
+    if (index < 0) {
+      return
+    }
+    if (index >= rowRefs.current.length) {
+      submitRef.current?.focus()
+      return
+    }
+    const row = rowRefs.current[index]
+    const target = row?.querySelector<HTMLInputElement>("input:checked") ?? row?.querySelector<HTMLInputElement>("input")
+    target?.focus()
+  }
+
+  // 숫자 키 = 그 번호의 보기, − = 빈칸 → 고르고 다음 문항으로. ↑ ↓ = 문항 이동 (← → 는 같은 문항 안에서 보기 바꾸기 — 라디오 기본 동작)
+  function handleKey(event: KeyboardEvent<HTMLDivElement>, index: number, no: number) {
+    const option = form?.options.find((one) => String(one.value) === event.key)
+    if (option !== undefined || event.key === "-") {
+      event.preventDefault()
+      choose(no, option !== undefined ? option.value : "skip")
+      focusRow(index + 1)
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault() // 라디오의 기본 동작(같은 문항의 다음 보기 고르기)을 막고 다음 문항으로
+      focusRow(index + 1)
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault()
+      focusRow(index - 1)
+    }
+  }
+
+  // 채점하기: 빠진 문항이 있으면 알려 주고 그 줄로. 다 됐으면 문항마다 저장한 뒤 제출 → 결과 화면
+  async function handleSubmit() {
+    if (form === null) {
+      return
+    }
+    if (missing.length > 0) {
+      setError(`아직 입력하지 않은 문항: ${missing.map((item) => `${item.no}번`).join(", ")}`)
+      focusRow(firstEmpty)
+      return
+    }
+    setError("")
+    setSaving(true)
+    try {
+      for (const item of form.items) { // 한 문항씩 차례로 — 동시에 보내면 서버가 응답 목록을 서로 덮어쓸 수 있다
+        const entry = entries[item.no]
+        await saveAnswer(runId, item.no, entry === "skip" ? { skipped: true, note: "" } : { value: entry, note: "" })
+      }
+      await submitRun(runId) // 채점 · 위기 판단은 서버가 (화면 실시와 같은 엔진)
+      navigate(`/runs/${runId}`, { replace: true }) // 결과 화면으로. replace : 뒤로 가기로 입력 화면에 돌아오지 않게
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="paper">
+      <div className="paper-head">
+        <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
+        <h2>
+          <span className="result-student">{run.student.display_code}</span> {run.assessment.name} · 종이 응답 입력
+        </h2>
+      </div>
+      <p className="paper-instruction">{form.instruction}</p>
+      <p className="paper-hint">
+        숫자 키({form.options.map((option) => option.value).join(" · ")})를 누르면 그 보기를 고르고 다음 문항으로 넘어갑니다 ·
+        빈칸(학생이 답하지 않음)은 − 키 · ↑ ↓ 로 문항 이동
+      </p>
+
+      {/* 머리글: 위 줄은 누를 키(이끼색), 아래 줄은 보기 이름 */}
+      <div className="paper-row paper-row-head" style={{ gridTemplateColumns: columns }}>
+        <span>문항</span>
+        {form.options.map((option) => (
+          <span key={option.value}><b className="paper-key">{option.value}</b>{option.label}</span>
+        ))}
+        <span><b className="paper-key">−</b>빈칸</span>
+      </div>
+      {form.items.map((item, index) => {
+        const entry = entries[item.no]
+        return (
+          // role="radiogroup" + aria-labelledby : 이 줄의 칸들이 '이 문항의 보기 묶음'이라고 화면 낭독기에 알린다
+          <div
+            key={item.no}
+            role="radiogroup"
+            aria-labelledby={`paper-item-${item.no}`}
+            className="paper-row"
+            style={{ gridTemplateColumns: columns }}
+            ref={(element) => { rowRefs.current[index] = element }}
+            onKeyDown={(event) => handleKey(event, index, item.no)}
+          >
+            <span id={`paper-item-${item.no}`} className="paper-text">{item.no}. {item.text}</span>
+            {form.options.map((option, optionIndex) => (
+              <label key={option.value} className="paper-cell" data-selected={entry === option.value}>
+                <input
+                  type="radio"
+                  name={`paper-${item.no}`}
+                  aria-label={option.label}
+                  checked={entry === option.value}
+                  onChange={() => choose(item.no, option.value)}
+                  autoFocus={index === firstEmpty && optionIndex === 0} // 처음 열 때 첫 빈 문항에서 바로 입력하게
+                />
+              </label>
+            ))}
+            <label className="paper-cell" data-selected={entry === "skip"}>
+              <input
+                type="radio"
+                name={`paper-${item.no}`}
+                aria-label="빈칸 (답하지 않음)"
+                checked={entry === "skip"}
+                onChange={() => choose(item.no, "skip")}
+              />
+            </label>
+          </div>
+        )
+      })}
+
+      <div className="paper-actions">
+        <span className="muted">{form.items.length - missing.length} / {form.items.length}문항 입력</span>
+        <button ref={submitRef} type="button" className="paper-submit" onClick={handleSubmit} disabled={saving}>
+          {saving ? "채점하는 중…" : "채점하기"}
+        </button>
+      </div>
+      {error && <p className="form-error">{error}</p>}
+      <p className="assess-start-foot">선별 참고용 검사이며 진단이 아닙니다</p>
+    </section>
+  )
+}
+
+export default PaperEntryPage
