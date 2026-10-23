@@ -302,6 +302,7 @@ def _broken(definition, change):
     (lambda d: d["scoring"]["missing_rule"].update(max_missing=9), "max_missing"),  # 다 건너뛰어도 환산하게 됨
     (lambda d: d["scoring"]["missing_rule"].update(rounding="bankers"), "지원하지 않는 반올림"),
     (lambda d: d["scoring"]["missing_rule"].pop("source"), "출처(source)"),
+    (lambda d: d["scoring"].update(cutoff=99), "절단점이 점수 범위 밖"),  # 추이 그래프 기준선이 축 밖으로 나가게 됨 (4-3)
 ])
 def test_broken_definitions_are_caught(phq_a, change, message):
     """정의 파일을 잘못 고치면 check_definition이 잡아낸다."""

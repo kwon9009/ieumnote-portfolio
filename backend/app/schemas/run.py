@@ -84,6 +84,7 @@ class AssessmentBrief(BaseModel):
     name: str  # 예: "PHQ-A"
     full_name: str | None
     version: str
+    cutoff: int | None  # 절단점(개입 검토 기준) — 추이 그래프의 기준선 (4-3). 정의에 없으면 비어 있음
 
 
 class PastChoiceOut(BaseModel):

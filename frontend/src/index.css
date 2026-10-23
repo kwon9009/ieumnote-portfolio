@@ -1221,12 +1221,12 @@ legend.take-question {
 }
 
 .history h3 {
-  margin: 0 0 10px;
+  margin: 0 0 14px;
 }
 
 .history-row {
   display: grid;
-  grid-template-columns: 76px 64px 40px 1fr 40px 128px;  /* 실시일 · 검사 · 점수 · 분류 · 방식 · 비고 */
+  grid-template-columns: 76px 64px 1fr 150px;  /* 실시일 · 검사 · 점수(수준) · 비고 */
   gap: 0 12px;
   align-items: baseline;
   padding: 12px 6px;
@@ -1254,10 +1254,6 @@ a.history-row:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.history-mode {
-  color: var(--ink-muted);
-}
-
 /* 비고: 알림 · 환산 · 어디까지 — 여럿이면 줄을 바꿔 가며 */
 .history-note {
   display: flex;
@@ -1273,6 +1269,133 @@ a.history-row:hover {
 
 .history-note [data-level="check"] {
   color: var(--risk-elevated);
+}
+
+/* 점수 추이 (4-3) — design/CaseDetail.dc.html: 검사마다 그래프 하나, 이끼색 선, 점토색 절단점 점선. 색은 전부 변수로 */
+.trend {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 0 0 22px;
+}
+
+.trend-chart {
+  margin: 0;
+}
+
+.trend-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.trend-span {
+  letter-spacing: 0;
+  color: var(--ink-faint);
+}
+
+.trend-chart svg {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  font-family: var(--font-ui);
+}
+
+.trend-axis {
+  stroke: var(--line-mid);
+  stroke-width: 1;
+}
+
+.trend-grid {
+  stroke: var(--line-soft);
+  stroke-width: 1;
+}
+
+.trend-tick {
+  font-family: var(--font-note);
+  font-size: 11px;
+  fill: var(--ink-muted);
+}
+
+.trend-cutoff {
+  stroke: var(--clay);
+  stroke-opacity: 0.8;  /* 바탕 대비 3:1 — 점선이 보이게 (검토 워크플로) */
+  stroke-width: 1.2;
+  stroke-dasharray: 4 5;
+}
+
+.trend-cutoff-label {
+  font-size: 11px;
+  fill: var(--clay);
+}
+
+.trend-line {
+  fill: none;
+  stroke: var(--moss-light);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trend-hit {
+  fill: transparent;  /* 점보다 넓은 마우스 · 터치 영역 */
+}
+
+.trend-dot {
+  fill: var(--paper);  /* 종이색 속 — 선과 겹쳐도 점이 보이게 */
+  stroke: var(--moss-light);
+  stroke-width: 1.8;
+}
+
+.trend-point[data-last="true"] .trend-dot {
+  fill: var(--moss-light);
+}
+
+.trend-point[data-crisis="true"] .trend-dot {
+  fill: var(--clay);
+  stroke: var(--clay);
+}
+
+.trend-point[data-prorated="true"] .trend-dot {
+  stroke-dasharray: 2 2;  /* 무응답 보정 총점 — 점선 테두리 (마우스를 올리면 '무응답 보정') */
+}
+
+.trend-point:hover .trend-dot {
+  stroke-width: 3;
+}
+
+/* 키보드 초점: 넓은 hit 원에 이끼색 고리 — 채운 점(마지막 · 위기) 위에서도 보인다 */
+.trend-point:focus {
+  outline: none;
+}
+
+.trend-point:focus-visible .trend-hit {
+  stroke: var(--moss);
+  stroke-width: 2;
+}
+
+.trend-value {
+  font-family: var(--font-note);
+  font-size: 13px;
+  fill: var(--ink);
+  paint-order: stroke;  /* 종이색 테두리 — 절단점 점선 · 선 위에서도 숫자가 뜬다 */
+  stroke: var(--paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.trend-point[data-crisis="true"] .trend-value {
+  font-weight: 700;
+}
+
+.trend-date {
+  font-size: 11.5px;
+  fill: var(--ink-muted);
 }
 
 /* 종이 결과 입력 (2-6) — 문항마다 한 줄, 보기마다 한 칸. 숫자 키 하나로 한 문항씩 */

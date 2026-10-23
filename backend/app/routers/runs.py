@@ -60,7 +60,7 @@ def add_skip_alert(db: Session, run: AssessmentRun, no: int) -> None:
     """위기 문항을 건너뛰면 '확인 권장' 알림(주황) — 그 질문을 피했다는 것도 신호다 (2-4 ②-b).
     그 문항에 이미 알림이 있으면(위기 응답을 했다가 건너뛴 경우) 더하지 않는다 — 한 문항에 알림을 겹쳐 쌓지 않게."""
     if db.query(RiskAlert).filter(RiskAlert.run_id == run.id, RiskAlert.item_no == no).first() is None:
-        _add_alert(db, run, no, "crisis_item_skipped", f"{run.assessment.name} {no}번 문항 · 응답하지 않음{administered_suffix(run)}")
+        _add_alert(db, run, no, "crisis_item_skipped", f"{run.assessment.name} {no}번 문항 · 무응답{administered_suffix(run)}")
 
 
 def _choice_of(saved: dict) -> dict:
@@ -260,7 +260,8 @@ def read_run(
         "id": run.id,
         "student": {"id": run.student.id, "display_code": run.student.display_code, "grade": run.student.grade},
         "assessment": {"id": run.assessment.id, "name": run.assessment.name,
-                       "full_name": definition.get("full_name"), "version": run.assessment.version},
+                       "full_name": definition.get("full_name"), "version": run.assessment.version,
+                           "cutoff": definition["scoring"].get("cutoff")},
         "mode": run.mode,
         "started_at": run.started_at,
         "finished_at": run.finished_at,
@@ -309,7 +310,8 @@ def list_student_runs(
         rows.append({
             "id": run.id,
             "assessment": {"id": run.assessment.id, "name": run.assessment.name,
-                           "full_name": definition.get("full_name"), "version": run.assessment.version},
+                           "full_name": definition.get("full_name"), "version": run.assessment.version,
+                           "cutoff": definition["scoring"].get("cutoff")},
             "mode": run.mode,
             "started_at": run.started_at,
             "finished_at": run.finished_at,

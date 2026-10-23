@@ -35,6 +35,7 @@
       { "min": 10, "max": 14, "label": "중간 수준",   "guidance": "상담 개입 검토 (절단점 10 이상)" },
       { "min": 15, "max": 21, "label": "심한 수준",   "guidance": "상담 개입 및 전문기관 연계 검토" }
     ],
+    "cutoff": 10,
     "cutoff_note": "절단점 10점은 GAD-7 표준 문헌 기준.",
     "missing_rule": {
       "method": "none",

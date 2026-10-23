@@ -152,7 +152,7 @@ export type AlertOut = {
 export type RunDetail = {
     id: number
     student: StudentBrief
-    assessment: { id: string; name: string; full_name: string | null; version: string }
+    assessment: { id: string; name: string; full_name: string | null; version: string; cutoff: number | null }  // cutoff: 절단점 — 추이 그래프의 기준선 (4-3)
     mode: RunMode
     started_at: string
     finished_at: string | null  // 비어 있으면 제출 전 — 지금까지의 답만
@@ -172,7 +172,7 @@ export type RunDetail = {
 // 검사 이력의 한 줄 (schemas/run.py의 RunSummary) — 결과(RunDetail)의 요약. 문항별 응답은 결과 화면에서
 export type RunSummary = {
     id: number
-    assessment: { id: string; name: string; full_name: string | null; version: string }
+    assessment: { id: string; name: string; full_name: string | null; version: string; cutoff: number | null }  // cutoff: 절단점 — 추이 그래프의 기준선 (4-3)
     mode: RunMode
     started_at: string
     finished_at: string | null  // 비어 있으면 제출 전

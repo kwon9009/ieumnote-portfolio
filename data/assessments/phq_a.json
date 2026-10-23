@@ -38,6 +38,7 @@
       { "min": 15, "max": 19, "label": "다소 심한 수준",   "guidance": "상담 개입 및 전문기관 연계 검토" },
       { "min": 20, "max": 27, "label": "심한 수준",        "guidance": "우선 개입 대상" }
     ],
+    "cutoff": 10,
     "cutoff_note": "절단점 10점(중등도)은 PHQ-9 표준 문헌 기준. 청소년 대상 국내 연구에 따라 조정 여지 있음.",
     "missing_rule": {
       "method": "prorate",

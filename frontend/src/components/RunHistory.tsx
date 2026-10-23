@@ -2,29 +2,30 @@ import { useEffect, useState } from "react"
 import { Link } from "react-router"
 
 import { ApiError, getStudentRuns } from "../api"
-import { dateText } from "../format"
+import { dateText, todayISO } from "../format"
 import { MODE_SHORT_LABEL } from "../labels"
 import type { RunSummary } from "../types"
+import TrendChart from "./TrendChart"
 
-// 검사 이력 표 (design/CaseDetail.dc.html의 '검사 이력') — 한 줄 전체가 그 검사의 결과 화면(④)으로 가는 링크
+// 점수 추이(4-3) + 검사 이력 표 (design/CaseDetail.dc.html) — 표의 한 줄 전체가 그 검사의 결과 화면(④)으로 가는 링크
+// 칸은 넷: 실시일 · 검사 · 점수(수준과 한 칸) · 비고. 실시 방식은 결과 화면에서 (4-2-d 검토: 표는 훑어 읽는 것)
 export function RunTable({ runs }: { runs: RunSummary[] }) {
   return (
     <section className="history">
       <h3>검사 이력 · {runs.length}건</h3>
+      <TrendChart runs={runs} />
       {runs.length === 0 ? (
         <p className="muted">아직 실시한 검사가 없습니다.</p>
       ) : (
         <div>
           <div className="history-row history-head">
-            <span>실시일</span><span>검사</span><span>점수</span><span>수준</span><span>방식</span><span>비고</span>
+            <span>실시일</span><span>검사</span><span>점수</span><span>비고</span>
           </div>
           {runs.map((run) => (
             <Link key={run.id} to={`/runs/${run.id}`} className="history-row">
-              <span>{dateText(run.started_at)}</span>
+              <span>{dateText(run.started_at, todayISO())}</span>
               <span>{run.assessment.name}</span>
-              <span className="history-score">{run.total_score ?? "—"}</span>
-              <span>{bandText(run)}</span>
-              <span className="history-mode">{MODE_SHORT_LABEL[run.mode]}</span>
+              <span><b className="history-score">{run.total_score ?? "—"}</b> · {bandText(run)}</span>
               <span className="history-note"><RunNote run={run} /></span>
             </Link>
           ))}
@@ -34,7 +35,7 @@ export function RunTable({ runs }: { runs: RunSummary[] }) {
   )
 }
 
-// '수준' 칸: 구간 이름. 없으면 왜 없는지 — 아직 진행 중이거나, 무응답이 많아 총점 없음
+// 점수 옆의 수준: 구간 이름. 없으면 왜 없는지 — 아직 실시 중이거나, 무응답이 많아 총점 없음
 function bandText(run: RunSummary): string {
   if (run.band_label !== null) {
     return run.band_label
@@ -50,7 +51,7 @@ function RunNote({ run }: { run: RunSummary }) {
       {run.alert_level === "crisis" && <span data-level="crisis">{items} 위기 응답</span>}
       {run.alert_level === "check" && <span data-level="check">{items} 확인 권장</span>}
       {run.total_prorated && <span>무응답 보정</span>}
-      {run.finished_at === null && <span>{run.seen_count} / {run.item_count}문항</span>}
+      {run.finished_at === null && <span>{MODE_SHORT_LABEL[run.mode]} · {run.seen_count} / {run.item_count}문항</span>}
     </>
   )
 }
@@ -76,7 +77,7 @@ function RunHistory({ studentId }: { studentId: number }) {
     return <p className="form-error">{error}</p>
   }
   if (runs === null) {
-    return <p className="muted">검사 이력을 불러오는 중…</p>
+    return <p className="muted">불러오는 중…</p>
   }
   return <RunTable runs={runs} />
 }

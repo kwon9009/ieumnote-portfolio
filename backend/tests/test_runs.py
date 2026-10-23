@@ -486,7 +486,7 @@ def test_skipping_the_crisis_item_asks_for_a_check(client, login_as, db):
 
     assert (response.status_code, response.content) == (204, b"")
     [alert] = alerts_of(db, run_id)
-    assert (alert.item_no, alert.source, alert.detail) == (9, "crisis_item_skipped", "PHQ-A 9번 문항 · 응답하지 않음")
+    assert (alert.item_no, alert.source, alert.detail) == (9, "crisis_item_skipped", "PHQ-A 9번 문항 · 무응답")
 
 
 def test_skipping_other_items_alerts_nothing(client, login_as, db):
@@ -745,6 +745,7 @@ def test_history_is_newest_first_with_summaries(client, login_as):
     assert (latest["assessment"]["name"], latest["finished_at"], latest["total_score"]) == ("GAD-7", None, None)
     assert (latest["seen_count"], latest["item_count"]) == (2, 7)
     assert (earlier["assessment"]["name"], earlier["total_score"], earlier["max_score"], earlier["band_label"]) == ("PHQ-A", 3, 27, "정상 수준")
+    assert (earlier["assessment"]["cutoff"], latest["assessment"]["cutoff"]) == (10, 10)  # 추이 그래프의 절단점 (4-3) — 정의 파일에서
     assert (earlier["total_prorated"], earlier["seen_count"], earlier["item_count"], earlier["mode"]) == (False, 9, 9, "onscreen")
     assert earlier["finished_at"] is not None
 

@@ -69,8 +69,7 @@ function CasePage() {
         {detail.closed_at && <span> · {dateText(detail.closed_at, todayISO())} 종결</span>}
       </p>
       {detail.summary && <p className="muted">{detail.summary}</p>}
-      {/* 검사는 케이스가 아니라 학생에게 붙는다 — 그 학생의 검사 이력 전체 (2-5 ③-b) */}
-      <RunHistory studentId={detail.student.id} />
+      {/* 상담일지가 먼저 — 회기 전엔 지난 일지 · 다음 계획을 읽고 쓴다. 검사는 아래 (4-2-d 검토) */}
         <NoteForm caseId={caseId} onSaved={reload} />
       <h3>상담일지 · {detail.notes.length}건</h3>
       {detail.notes.length === 0 ? (
@@ -87,6 +86,8 @@ function CasePage() {
           ))}
         </ul>
       )}
+      {/* 검사는 케이스가 아니라 학생에게 붙는다 — 그 학생의 점수 추이(4-3) + 검사 이력 전체(2-5 ③-b) */}
+      <RunHistory studentId={detail.student.id} />
     </section>
   )
 }

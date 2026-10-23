@@ -80,6 +80,10 @@ def check_definition(definition: dict[str, Any]) -> None:
         else:
             if expected_min != highest + 1:
                 problems.append(f"구간이 최고점 {highest}까지 닿지 않음")
+        # 절단점(개입 검토 기준): 추이 그래프(4-3)의 기준선. 있으면 점수 범위 안의 정수여야 한다 — 출처는 cutoff_note에
+        cutoff = scoring.get("cutoff")
+        if cutoff is not None and (not _is_int(cutoff) or not lowest <= cutoff <= highest):
+            problems.append(f"절단점이 점수 범위 밖: {cutoff} ({lowest}~{highest})")
 
     flagged = {item.get("no") for item in definition.get("items", []) if item.get("crisis_flag")}
     ruled = set()
