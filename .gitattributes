@@ -1,0 +1,3 @@
+# 서버(리눅스)에서 그대로 실행하는 파일은 줄 끝을 LF로 고정 — 윈도우 PC에서 받아도 CRLF로 바뀌지 않게(바뀌면 bash가 "\r" 오류)
+deploy/** text eol=lf
+*.sh text eol=lf

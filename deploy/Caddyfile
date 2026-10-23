@@ -1,0 +1,29 @@
+# 이음노트 — Caddy 설정. install.sh가 __DOMAIN__ 을 도메인(없으면 :80)으로 바꿔 /etc/caddy/Caddyfile 에 넣는다.
+# 도메인이면 Let's Encrypt 인증서를 자동으로 받고 갱신하며(80 · 443이 열려 있어야), http 는 https 로 보낸다.
+# 바꾼 뒤엔:  runuser -u caddy -- caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile  →  systemctl reload caddy
+{
+	# HTTP/3(UDP 443)는 끈다 — 방화벽은 TCP 80 · 443만 열어서, 광고만 하고 받지 못하는 프로토콜이 없게
+	servers {
+		protocols h1 h2
+	}
+}
+
+__DOMAIN__ {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8000
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/ieumnote.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}
