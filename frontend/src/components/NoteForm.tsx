@@ -54,7 +54,7 @@ function NoteForm({ caseId, note, onSaved, onCancel }: {
 
     return (
     <form className="note-form" onSubmit={handleSubmit}>
-      <h3>{note ? "상담 기록 수정하기" : "새 상담 기록"}</h3>
+      <h3>{note ? "상담일지 고치기" : "새 상담일지"}</h3>
       <label>
         상담 일시
         <input
@@ -65,7 +65,7 @@ function NoteForm({ caseId, note, onSaved, onCancel }: {
         />
       </label>
       <label>
-        회기 내용
+        상담 내용
         <textarea
           value={content}
           onChange={(e) => setContent(e.target.value)}

@@ -113,7 +113,6 @@ function AssessTakePage() {
         <div className="take-body">
           <p className="take-question">천천히 읽고, 지금 내 마음에 가장 가까운 것을 골라 주세요.</p>
           <p className="take-text">모두 {form.items.length}문항이고, 한 문항씩 나와요.</p>
-          <p className="take-text">문항마다 덧붙이고 싶은 말을 한 줄 적을 수 있어요. 안 써도 괜찮아요.</p>
           <div className="take-nav">
             <button type="button" className="take-primary" onClick={() => setStep("items")}>시작할게요</button>
           </div>
@@ -198,7 +197,7 @@ function AssessTakePage() {
           type="text"
           className="take-note"
           aria-label="이 질문에 덧붙이고 싶은 말"
-          placeholder="이 질문에 덧붙이고 싶은 말이 있으면 적어도 돼요 (안 써도 괜찮아요)"
+          placeholder="덧붙이고 싶은 말 (안 써도 괜찮아요)"
           maxLength={200} // 서버와 같은 한도
           value={draft.note}
           onChange={(e) => keep({ ...draft, note: e.target.value })}
@@ -233,13 +232,13 @@ function TakeFrame({ count, progress = 0, onExit, children }: {
           <rect x="4.5" y="9" width="11" height="8" rx="1.5" />
           <path d="M7 9 V6.5 a3 3 0 0 1 6 0 V9" />
         </svg>
-        <span>검사 모드 · 이 화면에서는 검사만 보여요</span>
+        <span>검사 모드</span>
         {onExit && <button type="button" className="take-exit" onClick={onExit}>종료는 선생님만 할 수 있어요</button>}
       </div>
       <main className="take-card">
         <div className="take-head">
           <h1 className="take-title">마음 체크인</h1>
-          <span className="take-hint">보기에서 고르면 돼요 · 정답은 없어요</span>
+          {count && <span className="take-hint">정답은 없어요</span>}
           {count && <span className="take-count">{count}</span>}
           {/* 진행 막대: "4 / 9"와 같은 정보라 화면 낭독기에는 숨긴다 */}
           <div className="take-progress" aria-hidden="true">
@@ -253,7 +252,6 @@ function TakeFrame({ count, progress = 0, onExit, children }: {
           <span>
             이 검사는 진단이 아니에요 · 많이 힘들 땐 <span className="take-phone">109</span> · <span className="take-phone">1388</span>
           </span>
-          <span className="take-help-right">다 마치면 선생님께 알려 주세요</span>
         </p>
       </main>
     </div>
@@ -293,17 +291,18 @@ function CounselorExit({ finished, onCancel, onUnlocked }: {
   return (
     <form className="take-body" onSubmit={handleSubmit}>
       <h2 className="take-question">선생님 확인</h2>
-      <p className="take-text">상담사 비밀번호를 입력하면 검사 화면을 닫고 상담사 화면으로 돌아갑니다.</p>
-      {!finished && <p className="take-text muted">아직 제출 전입니다. '다음'으로 넘긴 문항의 답까지만 남습니다.</p>}
-      <input
-        type="password"
-        className="take-password"
-        aria-label="상담사 비밀번호"
-        autoComplete="new-password" // 브라우저에 저장된 비밀번호를 채워 주지 않게 — 학생이 눌러서 채우면 확인이 의미 없다
-        required
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-      />
+      {!finished && <p className="take-text muted">아직 실시 중입니다 · '다음'으로 넘긴 답까지만 남습니다.</p>}
+      <label className="take-field">
+        상담사 비밀번호
+        <input
+          type="password"
+          className="take-password"
+          autoComplete="new-password" // 브라우저에 저장된 비밀번호를 채워 주지 않게 — 학생이 눌러서 채우면 확인이 의미 없다
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </label>
       {error && <p className="form-error">{error}</p>}
       <div className="take-nav">
         <button type="button" className="link-button" onClick={onCancel}>← 검사로 돌아가기</button>
@@ -317,16 +316,16 @@ function CounselorExit({ finished, onCancel, onUnlocked }: {
 // 결과에는 점수와 위기 알림이 나온다. 학생이 보지 않는 곳에서 상담사가 직접 연다
 function TestModeEnded({ runId }: { runId: string }) {
   const navigate = useNavigate()
+  // 이 화면만은 '뒤로'(navigate(-1))에 기대지 않는다 — 검사 중 학생이 누른 뒤로 가기를 문지기가 검사 주소로 바꿔 놓았을 수 있고,
+  // 앞 항목이 결과 화면(점수 · 위기 알림)일 수도 있다. 학생 목록이라는 고정된 곳으로 (4-2-d 검토)
   return (
     <div className="take-page">
       <main className="take-card take-ended">
         <h1 className="take-question">검사 모드를 마쳤습니다</h1>
-        <p className="take-text">결과에는 점수와 위기 알림이 나옵니다. 학생이 이 화면을 보고 있지 않을 때 여세요.</p>
+        <p className="take-text">학생이 보고 있지 않을 때 결과를 여세요.</p>
         <div className="take-nav">
           {/* replace : 검사 화면을 방문 기록에서 지운다 — 뒤로 가기로 다시 들어오지 않게 */}
-          <button type="button" className="link-button" onClick={() => navigate("/students", { replace: true })}>
-            학생 목록으로
-          </button>
+          <button type="button" className="link-button" onClick={() => navigate("/students", { replace: true })}>학생 목록으로</button>
           <button type="button" className="take-primary" onClick={() => navigate(`/runs/${runId}`, { replace: true })}>
             결과 보기
           </button>

@@ -3,6 +3,8 @@ import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Query, sessionmaker
 
 from app.models import Assessment, AssessmentRun, AuditLog, Counselor, RiskAlert
 from app.routers import runs
@@ -901,3 +903,117 @@ def test_paper_crisis_alert_says_when_the_paper_was_answered(client, login_as):
     assert details == ["PHQ-A 9번 문항 · 며칠 동안 (1점) · 종이(실시 10월 20일)",
                        f"PHQ-A 9번 문항 · 며칠 동안 (1점) · 종이(실시 {last_year}년 12월 28일)",
                        "PHQ-A 9번 문항 · 며칠 동안 (1점)"]
+
+
+# ── 빈 실시 지우기 (4-2-c): 답이 하나도 저장되지 않은 실시만 ───────────
+
+def delete_run(client, headers, run_id):
+    return client.delete(f"/api/runs/{run_id}", headers=headers)
+
+
+def delete_logs(db):
+    """지운 기록(delete_run) — (무엇에, 어느 번호)."""
+    db.expire_all()
+    return [(log.target_type, log.target_id) for log in db.query(AuditLog).filter(AuditLog.action == "delete_run").all()]
+
+
+def test_an_empty_run_can_be_deleted_and_leaves_an_audit_row(client, login_as, db):
+    """답이 하나도 없는 실시는 종이든 화면이든 지울 수 있다 — 이력에서 사라지고(결과도 404), 지운 기록(delete_run)이 남는다."""
+    me = login_as("test@school.kr")
+    paper = start_paper(client, me).json()["id"]
+    screen = run_id_of(client, me)
+    kept = run_id_of(client, me, assessment_id="gad_7")
+
+    statuses = [delete_run(client, me, run_id).status_code for run_id in (paper, screen)]
+
+    assert statuses == [204, 204]
+    assert [run["id"] for run in history_of(client, me).json()["runs"]] == [kept]
+    assert client.get(f"/api/runs/{paper}", headers=me).status_code == 404
+    assert delete_logs(db) == [("run", paper), ("run", screen)]
+
+
+def test_a_run_with_a_saved_answer_or_already_submitted_is_kept(client, login_as, db):
+    """답이 하나라도 저장됐으면 학생의 기록이라 409 — 건너뛴 답도 답이다(알림까지 생긴다). 제출한 검사도 409. 셋 다 그대로 남고 지운 기록도 없다."""
+    me = login_as("test@school.kr")
+    answered = run_id_of(client, me)
+    answer(client, me, answered, 1, 0)
+    skipped = run_id_of(client, me)
+    assert client.put(f"/api/runs/{skipped}/answers/9", json={"skipped": True}, headers=me).status_code == 204  # 위기 문항 건너뜀 → 확인 권장 알림
+    done = run_id_of(client, me)
+    answer_all(client, me, done, [0, 0, 0, 0, 0, 0, 0, 0, 0])
+    assert client.post(f"/api/runs/{done}/submit", headers=me).status_code == 204
+
+    responses = [delete_run(client, me, run_id) for run_id in (answered, skipped, done)]
+
+    assert [(response.status_code, response.json()["detail"]) for response in responses] == [
+        (409, "답이 저장된 검사는 지울 수 없습니다. 이어서 입력하거나 그대로 두세요."),
+        (409, "답이 저장된 검사는 지울 수 없습니다. 이어서 입력하거나 그대로 두세요."),
+        (409, "이미 제출한 검사입니다."),
+    ]
+    assert sorted(run["id"] for run in history_of(client, me).json()["runs"]) == sorted([answered, skipped, done])
+    assert delete_logs(db) == []
+
+
+def test_a_run_with_an_alert_is_kept_even_without_answers(client, login_as, db):
+    """알림이 붙은 실시는 답이 없어도 지우지 않는다 — 알림은 지우지 않는다(2-4 ②). (API로는 답 없이 알림이 생기지 않지만, 규칙은 서버가 지킨다.)"""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    db.add(RiskAlert(student_id=student_id_of(client, me, "중2-A-07"), run_id=run_id, item_no=None, source="keyword", detail="시험용 알림"))
+    db.commit()
+
+    response = delete_run(client, me, run_id)
+
+    assert response.status_code == 409
+    assert saved_run(db, run_id) is not None
+    assert delete_logs(db) == []
+
+
+def test_deleting_someone_elses_or_missing_run_is_404_and_keeps_it(client, login_as, db):
+    """남의 학생의 실시든 없는 번호든 똑같이 404 — 남의 빈 실시는 그대로 남고 지운 기록도 없다."""
+    other = login_as("other@school.kr")
+    theirs = start(client, other, code="중1-A-02").json()["id"]
+    me = login_as("test@school.kr")
+
+    statuses = [delete_run(client, me, run_id).status_code for run_id in (theirs, 9999)]
+
+    assert statuses == [404, 404]
+    assert [run["id"] for run in history_of(client, other, code="중1-A-02").json()["runs"]] == [theirs]
+    assert delete_logs(db) == []
+
+
+def test_a_deleted_run_number_is_not_reused(client, login_as, db):
+    """지운 번호는 다시 쓰지 않는다(sqlite_autoincrement) — 지운 기록(delete_run) · 열람 기록의 번호가 나중에 만든 다른 실시를 가리키지 않게."""
+    me = login_as("test@school.kr")
+    deleted = run_id_of(client, me)
+    assert delete_run(client, me, deleted).status_code == 204
+
+    fresh = run_id_of(client, me)
+
+    assert fresh > deleted
+    assert delete_logs(db) == [("run", deleted)]
+
+
+def test_an_answer_saved_just_before_the_delete_keeps_the_run(client, login_as, db, tmp_path, monkeypatch):
+    """경쟁 상태: 상담사가 지우기를 눌러 서버가 '빈 실시'라고 확인한 직후, DELETE 문이 실행되기 직전에 학생 화면이 답을 저장하면 —
+    지워지지 않고 409. 검사와 삭제가 SQL 한 문장이라 조회 시점의 상태가 그 사이 바뀌어도 안전하다."""
+    me = login_as("test@school.kr")
+    run_id = run_id_of(client, me)
+    student_screen = create_engine(f"sqlite:///{tmp_path / 'test.db'}", connect_args={"check_same_thread": False})  # 학생 화면 역할의 다른 연결
+    answer_from_student = [{"no": 9, "value": 1, "at": "2026-10-23T10:00:00"}]
+    original_delete = Query.delete
+
+    def student_answers_first(query, *args, **kwargs):
+        with sessionmaker(bind=student_screen)() as session:  # DELETE 문 직전에 끼어드는 다른 요청
+            session.get(AssessmentRun, run_id).responses = answer_from_student
+            session.commit()
+        return original_delete(query, *args, **kwargs)
+
+    monkeypatch.setattr(Query, "delete", student_answers_first)
+    try:
+        response = delete_run(client, me, run_id)
+    finally:
+        student_screen.dispose()
+
+    assert (response.status_code, response.json()["detail"]) == (409, "답이 저장된 검사는 지울 수 없습니다. 이어서 입력하거나 그대로 두세요.")
+    assert saved_run(db, run_id).responses == answer_from_student
+    assert delete_logs(db) == []

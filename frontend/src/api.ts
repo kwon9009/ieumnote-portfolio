@@ -34,7 +34,7 @@ export class ApiError extends Error {
 // 서버는 detail에 [{ loc: ["body", "content"], msg: "String should have ..."}]처럼 칸 위치와 영어 이유를 목록으로 준다
 const FIELD_MESSAGE: Record<string, string> = {
     held_at: "상담 일시를 확인해 주세요.",
-    content: "회기 내용을 입력해 주세요.",
+    content: "상담 내용을 입력해 주세요.",
     next_plan: "다음 계획을 확인해 주세요.",
     case_id: "케이스 주소가 올바르지 않습니다.",
     assessment_id: "검사를 골라 주세요.",
@@ -168,6 +168,11 @@ export function saveAnswer(runId: string, no: number, answer: AnswerIn): Promise
 // 제출(204): 채점은 서버가 한다. 점수도 위기 여부도 돌아오지 않는다 (학생 화면 무반응 원칙)
 export function submitRun(runId: string): Promise<void> {
     return apiFetch<void>(`/api/runs/${runId}/submit`, { method: "POST" })
+}
+
+// 잘못 시작한 실시 지우기(4-2-c): 답이 하나도 저장되지 않은 실시만 — 아니면 서버가 409로 막는다. 내 학생 것이 아니면 404
+export function deleteRun(runId: number): Promise<void> {
+    return apiFetch<void>(`/api/runs/${runId}`, { method: "DELETE" })
 }
 
 // 상담사용 결과(④): 문항별 응답 · 점수 · 학생의 말 · 총점 · 위기 알림. 열 때마다 서버에 열람 기록이 남는다. 내 학생 것이 아니면 404

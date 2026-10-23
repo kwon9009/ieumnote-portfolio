@@ -54,7 +54,7 @@ function DashboardPage() {
       } catch {
         pollFailures.current += 1 // 401이면 apiFetch가 로그인 화면으로 보낸다
         if (pollFailures.current >= 3) {
-          setError("새 알림을 확인하지 못하고 있어요. 서버 연결을 확인해 주세요.")
+          setError("연결이 끊겨 새 알림을 받지 못하고 있습니다.")
         }
       }
     }, POLL_MS)
@@ -79,12 +79,14 @@ function DashboardPage() {
   }
 
   if (data === null) {
-    return error ? <p className="form-error">{error}</p> : <p className="muted">오늘의 노트를 펼치는 중…</p>
+    return error ? <p className="form-error">{error}</p> : <p className="muted">불러오는 중…</p>
   }
 
   const { today, counts } = data
   return (
     <section className="dash">
+      {/* 미확인 위기 알림 띠는 화면 맨 위 — 상담사가 이 화면을 연 첫 번째 이유 (4-2-d) */}
+      {data.banner && <CrisisBand banner={data.banner} today={today} busy={acking !== null} onAck={ack} />}
       <div className="dash-head">
         {/* 날짜는 손글씨체 — 화면 표기 규칙(2026-09-10)에서 손글씨를 허락한 유일한 자리 */}
         <span className="dash-date">{dateText(today)} {weekdayText(today)}</span>
@@ -95,8 +97,6 @@ function DashboardPage() {
         </p>
       </div>
       {error && <p className="form-error dash-notice">{error}</p>}
-
-      {data.banner && <CrisisBand banner={data.banner} today={today} busy={acking !== null} onAck={ack} />}
 
       <div className="dash-columns">
         <div className="dash-main">
@@ -145,7 +145,7 @@ function StudentTable({ rows, today }: { rows: DashboardStudentRow[]; today: str
           <thead>
             <tr>
               <th scope="col">학생</th><th scope="col">위험도</th><th scope="col">최근 검사</th>
-              <th scope="col">마지막 상담</th><th scope="col">다음 일정</th>
+              <th scope="col">최근 상담</th><th scope="col">다음 일정</th>
             </tr>
           </thead>
           <tbody>
@@ -176,8 +176,8 @@ function StudentRow({ row, today }: { row: DashboardStudentRow; today: string })
             {run.assessment_name}{" "}
             {run.total_score !== null
               ? <><b>{run.total_score}</b>점 · {run.band_label}</>
-              // 총점이 없는 이유는 둘: 아직 제출 전 / 건너뛴 문항이 많아 산출 불가 (검사 이력 표와 같은 규칙)
-              : <span className="muted">{run.finished_at === null ? "제출 전" : "산출 불가"}</span>}
+              // 총점이 없는 이유는 둘: 아직 실시 중 / 무응답이 많아 총점 없음 (검사 이력 표와 같은 규칙). '진행 중'은 케이스 상태의 말이라 쓰지 않는다
+              : <span className="muted">{run.finished_at === null ? "실시 중" : "총점 없음"}</span>}
           </Link>
         ) : <span className="muted">—</span>}
       </td>
@@ -250,7 +250,7 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
 
   async function remove(memo: MemoOut) {
     // 아직 안 한 메모는 되돌릴 수 없으니 한 번 더 묻는다 (상담일지 지우기와 같은 이유). 끝낸 메모를 치우는 건 일상이라 바로
-    if (memo.done_at === null && !window.confirm("이 메모를 지울까요? 지우면 되돌릴 수 없습니다.")) {
+    if (memo.done_at === null && !window.confirm("이 메모를 지울까요?")) {
       return
     }
     setBusyId(memo.id)
@@ -271,7 +271,6 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
   return (
     <div className="dash-block">
       <div className="dash-label"><h3>메모</h3></div>
-      {items.length === 0 && <p className="muted">메모가 없습니다.</p>}
       <ul className="memo-list">
         {items.map((memo) => (
           <li key={memo.id} className="memo" data-done={memo.done_at !== null}>
@@ -338,7 +337,7 @@ function AlertList({ alerts, unacked, today, busy, onAck }: {
                 : <span><b>{alert.display_code}</b> · {alert.detail}</span>}
               <span className="alert-when">
                 {dayText(alert.created_at, today)} {clockText(alert.created_at)} ·{" "}
-                {alert.acknowledged_at === null ? "아직 확인하지 않았어요" : `${alert.acknowledged_by_name ?? "상담사"} 확인`}
+                {alert.acknowledged_at === null ? "미확인" : `${alert.acknowledged_by_name ?? "상담사"} 확인`}
                 {alert.level === "check" && <> · {ALERT_LEVEL_LABEL.check}{alert.answer_changed && " (답 바뀜)"}</>}
               </span>
               {alert.acknowledged_at === null && (
@@ -360,7 +359,7 @@ function ScheduleList({ items, today }: { items: ScheduleItemOut[]; today: strin
   const tomorrows = items.filter((item) => item.starts_at.slice(0, 10) !== today)
   return (
     <div className="dash-block">
-      <div className="dash-label"><h3>오늘 일정</h3></div>
+      <div className="dash-label"><h3>오늘 · 내일 일정</h3></div>
       {items.length === 0 && <p className="muted">오늘 · 내일 일정이 없습니다.</p>}
       {todays.length > 0 && <ul className="schedule-list">{todays.map((item) => <ScheduleRow key={item.id} item={item} />)}</ul>}
       {tomorrows.length > 0 && (

@@ -56,10 +56,6 @@ body {
   color: var(--ink-muted);
 }
 
-.server-status[data-status="ok"] {
-  color: var(--moss);
-}
-
 .server-status[data-status="down"] {
   color: var(--clay);
 }
@@ -424,6 +420,11 @@ a {
   cursor: pointer;
 }
 
+.link-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .assess-start-head h2 {
   margin: 0;
   font-family: var(--font-note);
@@ -553,30 +554,10 @@ a {
   font-size: 16px;
 }
 
-.choice-letter {
-  margin-right: 8px;
-  font-size: 12px;
-  color: var(--ink-faint);
-}
-
-.choice[data-selected="true"] .choice-letter {
-  color: var(--moss);
-}
-
 .choice-description {
   font-size: 13px;
   line-height: 1.7;
   color: var(--ink-soft);
-}
-
-/* 아직 만들지 않은 방식: 흐리게, 누를 수 없게 */
-.choice[data-ready="false"] {
-  cursor: default;
-}
-
-.choice[data-ready="false"] .choice-title,
-.choice[data-ready="false"] .choice-description {
-  color: var(--ink-faint);
 }
 
 .badge-soon {
@@ -619,17 +600,12 @@ a {
 /* 아래 줄: 안내 · 취소 · 시작 */
 .assess-start-actions {
   display: flex;
+  justify-content: flex-end;  /* 시작 단추 하나만 오른쪽에 (4-2-d: 안내 글 · 취소 없음) */
   align-items: center;
   gap: 16px;
   margin-top: 28px;
   padding-top: 18px;
   border-top: 1px solid var(--line);
-}
-
-.assess-start-actions p {
-  margin: 0 auto 0 0;  /* 안내 글은 왼쪽, 버튼들은 오른쪽으로 */
-  font-size: 12.5px;
-  line-height: 1.6;
 }
 
 .assess-start-actions .link-button {
@@ -655,12 +631,6 @@ a {
 
 .assess-start .form-error {
   margin-top: 12px;
-}
-
-.assess-start-foot {
-  margin: 18px 0 0;
-  font-size: 11.5px;
-  color: var(--ink-faint);
 }
 
 /* 학생 검사 화면 (⑦ '마음 체크인', design/AssessNote.dc.html) — 상담사 머리말 없이 가운데 카드 하나 */
@@ -877,6 +847,15 @@ legend.take-question {
   max-width: 280px;
 }
 
+/* 비밀번호 칸의 보이는 이름 (4-2-d: 문장 대신 칸 이름) */
+.take-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
 /* 아래 줄: 왼쪽 '이전 문항' · 오른쪽 '다음' */
 .take-nav {
   display: flex;
@@ -922,11 +901,6 @@ legend.take-question {
   white-space: nowrap;
 }
 
-.take-help-right {
-  margin-left: auto;
-  font-family: var(--font-note);
-  color: var(--ink-muted);
-}
 
 /* 좁은 화면(태블릿 세로 · 휴대폰): 양옆 여백과 문항 글자를 줄인다 */
 @media (max-width: 600px) {
@@ -1034,6 +1008,16 @@ legend.take-question {
 
 .result-open .result-small {
   flex-basis: 100%;  /* 버튼 아래 한 줄을 다 차지 */
+}
+
+/* '이 실시 지우기'(4-2-c)는 글자 링크 모양 그대로 — 위의 .result-open button(이끼색 채움)보다 구체적이라 이긴다 */
+.result-open .link-button {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--moss);
+  font-size: 13px;
 }
 
 /* 두 칸: 왼쪽 문항별 응답, 오른쪽 총점 · 알림 · 권고. 좁은 화면에선 위아래로 */
@@ -1317,14 +1301,9 @@ a.history-row:hover {
   color: var(--ink);
 }
 
-.paper-instruction {
-  margin: 16px 0 4px;
-  font-size: 13.5px;
-  color: var(--ink-soft);
-}
 
 .paper-hint {
-  margin: 0 0 14px;
+  margin: 14px 0;
   font-size: 12.5px;
   color: var(--ink-muted);
 }
@@ -1400,6 +1379,7 @@ a.history-row:hover {
 }
 
 .paper-submit {
+  order: 1;  /* 화면에선 맨 오른쪽(DOM에선 '이 실시 지우기'보다 앞 — Tab 순서는 채점하기가 먼저) */
   margin-left: auto;  /* 오른쪽 끝으로 */
   padding: 10px 22px;
   border: none;
@@ -1465,7 +1445,7 @@ a.history-row:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
-  margin-top: 18px;
+  margin: 0 0 18px;  /* 띠는 화면 맨 위 — 아래의 머리줄과 띄운다 (4-2-d) */
   padding: 12px 16px;
   border: 1px solid var(--clay-line);
   border-radius: 8px;

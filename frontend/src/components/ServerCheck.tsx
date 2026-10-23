@@ -5,14 +5,7 @@ import { useState, useEffect } from "react"
 type ServerStatus = "checking" | "ok" | "down"
 type HealthResponse = { status: string; service: string }
 
-// 상태별 화면 문구 - 셋 중 하나라도 빠지면 TypeScript가 알려줌
-const STATUS_LABEL: Record<ServerStatus, string> = {
-  checking: "서버 상태 확인 중...",
-  ok: "서버가 연결되었습니다.",
-  down: "서버가 연결되지 않았습니다.",
-}
-
-// 서버 상태를 확인하고, 화면에 표시하는 컴포넌트 (머리말에 늘 떠 있음)
+// 서버 상태를 확인하는 컴포넌트 (머리말 · 로그인 화면). 정상일 땐 아무것도 그리지 않는다 — 상담사가 할 일이 없는 글은 띄우지 않는다 (4-2-d)
 function ServerCheck() {
   // 서버 상태를 나타내는 상태값을 관리
   const [serverStatus, setServerStatus] = useState<ServerStatus>("checking")
@@ -44,12 +37,10 @@ function ServerCheck() {
     checkServerHealth()
   }, [])
 
-  return (
-    // 서버 상태에 따라 다른 문구를 화면에 표시
-    <span className="server-status" data-status={serverStatus}>
-      {STATUS_LABEL[serverStatus]}
-    </span>
-  )
+  if (serverStatus !== "down") {
+    return null // 확인 중 · 정상: 글 없음
+  }
+  return <span className="server-status" data-status="down">서버에 연결되지 않았습니다</span>
 }
 
 export default ServerCheck

@@ -326,3 +326,32 @@ def list_student_runs(
     db.add(AuditLog(counselor_id=counselor.id, action="list_runs", target_type="student", target_id=student.id))  # 열람 기록
     db.commit()
     return {"student": {"id": student.id, "display_code": student.display_code, "grade": student.grade}, "runs": rows}
+
+
+@router.delete("/runs/{run_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_run(
+    run: Annotated[AssessmentRun, Depends(get_open_run)],  # 내 학생의 검사이고 제출 전일 때만 (아니면 404 · 409 "이미 제출한 검사입니다.")
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """잘못 시작한 실시 지우기 (4-2-c, 결정 14) — 학생의 답이 하나도 저장되지 않은 '빈 실시'만. 종이 · 화면 같은 규칙.
+
+    빈 실시는 상담사가 잘못 누른 흔적이지 기록이 아니다. 답이 하나라도 저장됐으면(건너뛴 답도 답) 학생의 기록이라 지우지 않는다(409) —
+    이어서 입력 · 실시하거나 그대로 둔다. 알림이 붙어 있어도 지우지 않는다(알림은 지우지 않는다, 2-4 ②).
+    지운 사실은 열람 기록에 delete_run으로 남긴다 — 실시 번호는 사라져도 '누가 · 언제 · 어느 번호를' 지웠는지는 남는다
+    (지운 번호는 다시 쓰지 않는다 — models.AssessmentRun의 sqlite_autoincrement).
+
+    검사와 삭제를 SQL 한 문장으로 한다: 조회한 뒤 DELETE 전에 다른 요청(학생 화면의 PUT /answers)이 답을 저장하면 조건에 걸려 0행 — 지워지지 않는다.
+    빈 실시의 responses는 NULL(시작할 때 채우지 않는다)이고, 답을 저장하면 늘 비어 있지 않은 목록이 된다.
+    """
+    deleted = (
+        db.query(AssessmentRun)
+        .filter(AssessmentRun.id == run.id, AssessmentRun.finished_at.is_(None), AssessmentRun.responses.is_(None))
+        .filter(~db.query(RiskAlert.id).filter(RiskAlert.run_id == run.id).exists())  # 알림이 붙어 있으면 지우지 않는다
+        .delete(synchronize_session=False)
+    )
+    if deleted == 0:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="답이 저장된 검사는 지울 수 없습니다. 이어서 입력하거나 그대로 두세요.")
+    db.add(AuditLog(counselor_id=counselor.id, action="delete_run", target_type="run", target_id=run.id))
+    db.commit()

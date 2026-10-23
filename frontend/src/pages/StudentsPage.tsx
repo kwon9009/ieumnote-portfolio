@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link } from "react-router"
 
 import { ApiError, getStudents } from "../api"
+import { dateText, todayISO } from "../format"
 import { RISK_LABEL, STATUS_LABEL } from "../labels"
 import type { StudentListItem } from "../types"
 
@@ -27,7 +28,7 @@ function StudentsPage() {
     return <p className="form-error">{error}</p>
   }
   if (students === null) {
-    return <p className="muted">학생 목록을 불러오는 중…</p>
+    return <p className="muted">불러오는 중…</p>
   }
   if (students.length === 0) {
     return <p className="muted">담당 학생이 없습니다.</p>
@@ -43,7 +44,7 @@ function StudentsPage() {
             <th>학생</th>
             <th>위험도</th>
             <th>상태</th>
-            <th>케이스 시작일</th>
+            <th>접수일</th>
           </tr>
         </thead>
         <tbody>
@@ -83,7 +84,7 @@ function StudentRow({ student }: { student: StudentListItem }) {
         <span className="risk" data-risk={latest.risk_level}>{RISK_LABEL[latest.risk_level]}</span>
       </td>
       <td>{STATUS_LABEL[latest.status]}</td>
-      <td>{latest.opened_at.slice(0, 10)}</td>
+      <td>{dateText(latest.opened_at, todayISO())}</td>
     </tr>
   )
 }

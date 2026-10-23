@@ -1,22 +1,25 @@
 import { useEffect, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 
-import { ackAlert, ApiError, getRun } from "../api"
+import { ackAlert, ApiError, deleteRun, getRun } from "../api"
 import { clockText, dateText, timeText } from "../format"
 import { ALERT_LEVEL_LABEL, MODE_LABEL } from "../labels"
-import type { AlertLevel, PastChoice, RunDetail, RunItemOut } from "../types"
+import type { AlertLevel, PastChoice, RunDetail, RunItemOut, RunMode } from "../types"
 
-// 문항 한 줄의 '응답' 칸: 고른 보기 이름, 아니면 건너뜀 · 아직 안 봄(제출 전)
-function answerText(item: RunItemOut): string {
+// 문항 한 줄의 '응답' 칸: 고른 보기 이름, 아니면 무응답 · 아직 안 봄(화면 실시 중) · 미입력(종이 입력 중)
+function answerText(item: RunItemOut, mode: RunMode): string {
   if (item.status === "answered") {
     return item.label ?? ""
   }
-  return item.status === "skipped" ? "건너뜀" : "아직 안 봄"
+  if (item.status === "skipped") {
+    return "무응답"
+  }
+  return mode === "paper" ? "미입력" : "아직 안 봄"
 }
 
 // 바뀌기 전 답 하나: "며칠 동안 09:12"
 function pastText(old: PastChoice): string {
-  const choice = old.skipped ? "건너뜀" : (old.label ?? "")
+  const choice = old.skipped ? "무응답" : (old.label ?? "")
   return old.at ? `${choice} ${old.at.slice(11, 16)}` : choice
 }
 
@@ -30,6 +33,8 @@ function RunResultPage() {
   const [error, setError] = useState("") // 불러오기 실패 — 결과 대신 보여 준다
   const [ackError, setAckError] = useState("") // 확인 처리 실패 — 결과는 그대로 두고 알림 목록 아래에 알려만 준다
   const [acking, setAcking] = useState<number | null>(null) // 확인 처리 중인 알림 — 버튼을 잠근다
+  const [deleteError, setDeleteError] = useState("") // 빈 실시 지우기 실패 — 결과는 그대로 두고 그 자리에 알려 준다
+  const [deleting, setDeleting] = useState(false)
 
   // 처음 그려진 뒤(그리고 주소의 실시 번호가 바뀌면): 결과를 불러온다. 서버는 열 때마다 열람 기록을 남긴다
   useEffect(() => {
@@ -63,6 +68,31 @@ function RunResultPage() {
       setAckError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
     } finally {
       setAcking(null)
+    }
+  }
+
+  // 잘못 시작한 실시 지우기(4-2-c): 답이 하나도 없는 '제출 전' 실시만 보여 주고, 규칙은 서버가 지킨다(아니면 409).
+  // 지우면 들어온 곳으로(케이스 · 대시보드 · 학생 화면 — 다시 그려지며 지운 실시가 빠진다). 주소를 직접 쳐서 연 첫 페이지면 학생 화면으로
+  async function remove() {
+    if (detail === null) {
+      return
+    }
+    const studentScreen = detail.mode === "onscreen" ? " 검사 모드가 아직 열려 있다면 먼저 닫아 주세요." : ""
+    if (!window.confirm(`이 검사를 지울까요?${studentScreen}`)) {
+      return
+    }
+    setDeleting(true)
+    setDeleteError("")
+    try {
+      await deleteRun(detail.id)
+      if (location.key === "default") {
+        navigate(`/students/${detail.student.id}`, { replace: true }) // replace : 뒤로 가기로 지운 실시에 돌아오지 않게
+      } else {
+        navigate(-1)
+      }
+    } catch (err) {
+      setDeleteError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      setDeleting(false)
     }
   }
 
@@ -106,7 +136,7 @@ function RunResultPage() {
   const whenText = detail.mode === "paper"
     ? (finishedAt !== null
       ? `입력 ${finishedAt.slice(0, 10) === detail.started_at.slice(0, 10) ? "" : `${dateText(finishedAt, detail.started_at)} `}${timeText(finishedAt)}`
-      : "입력 전")
+      : "") // 입력 전이면 머리엔 날짜 · 방식만 — 상태는 아래 '실시 중' 한 줄에
     : `${timeText(detail.started_at)}${finishedAt !== null ? ` – ${timeText(finishedAt)}` : " 시작"}`
 
   return (
@@ -117,26 +147,32 @@ function RunResultPage() {
           <span className="result-student">{detail.student.display_code}</span> {detail.assessment.name} 결과
         </h2>
         <span className="result-when">
-          {dateText(detail.started_at)} · {MODE_LABEL[detail.mode]} · {whenText}
+          {dateText(detail.started_at)} · {MODE_LABEL[detail.mode]}{whenText && ` · ${whenText}`}
         </span>
         {headline && (
-          <span className="result-flag" data-level={headline}>{headline === "crisis" ? "위기 문항 응답" : "확인 권장"}</span>
+          <span className="result-flag" data-level={headline}>{headline === "crisis" ? "위기 응답" : "확인 권장"}</span>
         )}
       </div>
 
       {/* 제출 전: 지금까지의 답. 화면 실시면 이어서 실시(저장된 답부터, 2-5 ②-b), 종이면 이어서 입력(2-6) */}
       {finishedAt === null && (
         <div className="result-open">
-          <p>아직 제출 전입니다 — 지금까지 {seenCount} / {detail.items.length}문항의 답입니다.</p>
+          <p>실시 중 · {seenCount} / {detail.items.length}문항</p>
           {detail.mode === "onscreen" && (
-            <>
-              <button type="button" onClick={() => navigate(`/runs/${detail.id}/take`)}>이어서 실시</button>
-              <p className="result-small">누르면 이 화면이 학생용 검사 모드로 바뀌고, 저장된 답 다음 문항부터 이어집니다.</p>
-            </>
+            // replace : 결과 화면이 검사 화면 바로 뒤에 남지 않게 — 검사 모드를 마친 뒤 뒤로 가기 한 번에 점수가 보이면 안 된다 ('이어서 입력'과 같게)
+            <button type="button" onClick={() => navigate(`/runs/${detail.id}/take`, { replace: location.key !== "default" })}>이어서 실시</button>
           )}
           {detail.mode === "paper" && (
-            <button type="button" onClick={() => navigate(`/runs/${detail.id}/paper`)}>이어서 입력</button>
+            // replace : 결과 화면은 거쳐 가는 단계 — 입력 화면의 '← 돌아가기' · 지운 뒤의 이동이 결과 화면이 아니라 그 앞으로 가게 (첫 페이지면 그대로 둔다)
+            <button type="button" onClick={() => navigate(`/runs/${detail.id}/paper`, { replace: location.key !== "default" })}>이어서 입력</button>
           )}
+          {/* 답이 하나도 없으면 잘못 시작한 실시일 수 있다 — 지울 수 있게 (4-2-c) */}
+          {seenCount === 0 && (
+            <button type="button" className="link-button" disabled={deleting} onClick={remove}>
+              {deleting ? "지우는 중…" : "이 검사 지우기"}
+            </button>
+          )}
+          {deleteError && <p className="form-error result-small">{deleteError}</p>}
         </div>
       )}
 
@@ -153,7 +189,7 @@ function RunResultPage() {
                     {item.no}. {item.text}
                     {item.crisis_item && <span className="badge-crisis">위기 문항</span>}
                   </span>
-                  <span className="result-answer" data-status={item.status}>{answerText(item)}</span>
+                  <span className="result-answer" data-status={item.status}>{answerText(item, detail.mode)}</span>
                   <span className="result-score">{item.score ?? "—"}</span>
                 </div>
                 {/* 학생의 말은 그 문항 줄 안에 (화면 표기 규칙 2026-09-10) */}
@@ -180,16 +216,16 @@ function RunResultPage() {
                 <p className="result-total">
                   <span className="result-total-number" data-crisis={detail.crisis_flag}>{detail.total_score}</span>
                   <span>/ {detail.max_score} · {detail.band_label}</span>
-                  {detail.total_prorated && <span className="badge-soon">환산</span>}
+                  {detail.total_prorated && <span className="badge-soon">무응답 보정</span>}
                 </p>
                 {detail.total_prorated && (
-                  <p className="result-small">건너뛴 문항 {skippedCount}개 — 답한 문항으로 비례 환산한 점수입니다.</p>
+                  <p className="result-small">무응답 {skippedCount}개 · 답한 문항으로 비례 계산한 총점</p>
                 )}
               </>
             ) : finishedAt !== null ? (
-              <p className="result-small">총점 없음 — 건너뛴 문항이 {skippedCount}개라 이 검사의 무응답 규칙상 총점을 내지 않습니다.</p>
+              <p className="result-small">총점 없음 · 무응답 {skippedCount}개</p>
             ) : (
-              <p className="result-small">제출하면 채점됩니다.</p>
+              <p className="result-small muted">실시 중</p>
             )}
           </div>
 
@@ -201,7 +237,7 @@ function RunResultPage() {
               <ul className="result-alerts">
                 {detail.alerts.map((alert) => (
                   <li key={alert.id} id={`alert-${alert.id}`} tabIndex={-1} data-level={alert.level}>
-                    <span className="result-clock">{alert.created_at.slice(11, 19)}</span>
+                    <span className="result-clock">{clockText(alert.created_at)}</span>
                     <span>
                       {alert.detail}
                       <span className="result-alert-level">
@@ -229,7 +265,7 @@ function RunResultPage() {
             </div>
           )}
 
-          <p className="result-foot">이 결과는 선별 참고 정보이며 진단이 아닙니다 · 최종 판단과 개입 결정은 상담사가 합니다</p>
+          <p className="result-foot">선별 참고용 검사이며 진단이 아닙니다</p>
         </aside>
       </div>
     </section>

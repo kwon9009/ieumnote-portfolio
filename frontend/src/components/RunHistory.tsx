@@ -16,7 +16,7 @@ export function RunTable({ runs }: { runs: RunSummary[] }) {
       ) : (
         <div>
           <div className="history-row history-head">
-            <span>실시일</span><span>검사</span><span>점수</span><span>분류</span><span>방식</span><span>비고</span>
+            <span>실시일</span><span>검사</span><span>점수</span><span>수준</span><span>방식</span><span>비고</span>
           </div>
           {runs.map((run) => (
             <Link key={run.id} to={`/runs/${run.id}`} className="history-row">
@@ -34,12 +34,12 @@ export function RunTable({ runs }: { runs: RunSummary[] }) {
   )
 }
 
-// '분류' 칸: 구간 이름. 없으면 왜 없는지 — 제출 전이거나, 건너뛴 문항이 많아 산출 불가
+// '수준' 칸: 구간 이름. 없으면 왜 없는지 — 아직 진행 중이거나, 무응답이 많아 총점 없음
 function bandText(run: RunSummary): string {
   if (run.band_label !== null) {
     return run.band_label
   }
-  return run.finished_at === null ? "제출 전" : "산출 불가"
+  return run.finished_at === null ? "실시 중" : "총점 없음"
 }
 
 // '비고' 칸: 알림의 지금 상태(문항 번호와 함께) · 환산 · 제출 전이면 어디까지 했는지
@@ -49,7 +49,7 @@ function RunNote({ run }: { run: RunSummary }) {
     <>
       {run.alert_level === "crisis" && <span data-level="crisis">{items} 위기 응답</span>}
       {run.alert_level === "check" && <span data-level="check">{items} 확인 권장</span>}
-      {run.total_prorated && <span>환산</span>}
+      {run.total_prorated && <span>무응답 보정</span>}
       {run.finished_at === null && <span>{run.seen_count} / {run.item_count}문항</span>}
     </>
   )

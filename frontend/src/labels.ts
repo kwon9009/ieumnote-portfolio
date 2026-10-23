@@ -6,7 +6,7 @@ export const RISK_LABEL: Record<RiskLevel, string> = {
     crisis: "위기",
     elevated: "주의",
     watch: "관찰",
-    none: "정상",
+    none: "일반",
 }
 
 export const STATUS_LABEL: Record<CaseStatus, string> = {
@@ -17,9 +17,9 @@ export const STATUS_LABEL: Record<CaseStatus, string> = {
 
 // 검사 실시 방식 (결정 5) — 결과 화면의 한 줄 설명에 쓴다
 export const MODE_LABEL: Record<RunMode, string> = {
-    paper: "종이로 실시",
-    onscreen: "이 화면에서 직접",
-    class: "학급 단위",
+    paper: "종이 실시",
+    onscreen: "화면 실시",
+    class: "학급 실시",
 }
 
 // 검사 이력 표의 좁은 '방식' 칸에 쓰는 짧은 이름

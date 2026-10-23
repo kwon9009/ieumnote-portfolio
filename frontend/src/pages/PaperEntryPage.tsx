@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 
-import { ApiError, getRun, getRunForm, saveAnswer, submitRun } from "../api"
+import { ApiError, deleteRun, getRun, getRunForm, saveAnswer, submitRun } from "../api"
 import { dateText } from "../format"
 import type { RunDetail, RunForm } from "../types"
 
@@ -22,6 +22,8 @@ function PaperEntryPage() {
   const [loadError, setLoadError] = useState("")
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false) // 보내는 중이면 버튼을 잠근다
+  const [deleting, setDeleting] = useState(false) // 이 실시를 지우는 중
+  const [savedCount, setSavedCount] = useState(0) // 채점하기 도중 서버에 저장된 답 수 — 중간에 실패하면 0이 아니다
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]) // 문항 줄들 — 숫자 키를 누르면 다음 줄로 초점을 옮기려고
   const submitRef = useRef<HTMLButtonElement | null>(null) // 마지막 문항 다음은 '채점하기'
 
@@ -84,6 +86,7 @@ function PaperEntryPage() {
   const missing = form.items.filter((item) => entries[item.no] === undefined) // 아직 입력하지 않은 문항
   const firstEmpty = form.items.findIndex((item) => entries[item.no] === undefined) // 처음 열 때 초점을 둘 줄
   const columns = `minmax(0, 1fr) repeat(${form.options.length + 1}, 72px)` // 문항 글 + 보기마다 한 칸 + 빈칸
+  const stored = Math.max(form.answers.length, savedCount) // 서버에 이미 저장된 답 — 하나라도 있으면 지울 수 없다(서버가 409). 열 때 복원한 답 + 이번에 저장된 답
 
   // 한 문항의 입력을 바꾼다. setEntries((current) => …) : 바로 앞의 값을 받아 새 값을 만든다 —
   // 키를 빠르게 연달아 눌러서 앞의 변경이 아직 화면에 반영되기 전이어도 잃어버리지 않게
@@ -121,6 +124,28 @@ function PaperEntryPage() {
     }
   }
 
+  // 잘못 시작한 실시 지우기(4-2-c): 서버에 저장한 답이 없을 때만 된다 — 채점하기 전엔 서버에 아무것도 보내지 않으니 보통 그렇다.
+  // 지우면 같은 학생의 검사 시작 화면으로 — 실시일 · 검사를 다시 고르게
+  async function handleDelete() {
+    if (run === null || stored > 0) {
+      return
+    }
+    const typed = Object.keys(entries).length
+    const warning = typed > 0 ? ` 입력한 ${typed}문항은 사라집니다.` : ""
+    if (!window.confirm(`이 검사를 지울까요?${warning}`)) {
+      return
+    }
+    setDeleting(true)
+    setError("")
+    try {
+      await deleteRun(run.id)
+      navigate(`/assess?student=${run.student.id}`, { replace: true }) // replace : 뒤로 가기로 지운 실시에 돌아오지 않게
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      setDeleting(false)
+    }
+  }
+
   // 채점하기: 빠진 문항이 있으면 알려 주고 그 줄로. 다 됐으면 문항마다 저장한 뒤 제출 → 결과 화면
   async function handleSubmit() {
     if (form === null) {
@@ -137,6 +162,7 @@ function PaperEntryPage() {
       for (const item of form.items) { // 한 문항씩 차례로 — 동시에 보내면 서버가 응답 목록을 서로 덮어쓸 수 있다
         const entry = entries[item.no]
         await saveAnswer(runId, item.no, entry === "skip" ? { skipped: true, note: "" } : { value: entry, note: "" })
+        setSavedCount((count) => count + 1) // 여기서 실패하면 앞 문항들은 서버에 남아 있다 — 그러면 '이 실시 지우기'는 숨긴다
       }
       await submitRun(runId) // 채점 · 위기 판단은 서버가 (화면 실시와 같은 엔진)
       navigate(`/runs/${runId}`, { replace: true }) // 결과 화면으로. replace : 뒤로 가기로 입력 화면에 돌아오지 않게
@@ -156,12 +182,8 @@ function PaperEntryPage() {
         {/* 실시일(학생이 종이에 답한 날, 4-2-b)은 본문 크기로 — 몰아서 입력할 때 날짜가 잘못 들어간 걸 여기서 알아채게 */}
         <span className="paper-date">실시일 {dateText(run.started_at)}</span>
       </div>
-      <p className="paper-instruction">{form.instruction}</p>
-      <p className="paper-hint">
-        숫자 키({form.options.map((option) => option.value).join(" · ")})를 누르면 그 보기를 고르고 다음 문항으로 넘어갑니다 ·
-        빈칸(학생이 답하지 않음)은 − 키 · ↑ ↓ 로 문항 이동<br />
-        실시일이 다르면 ← 돌아가기로 다시 시작하세요 — 시작한 뒤에는 바꿀 수 없고, 이 실시는 '제출 전'으로 남아요
-      </p>
+      {/* 학생용 안내문 · 긴 설명은 두지 않는다 — 머리글 줄에 키와 보기 이름이 같이 있다 (4-2-d) */}
+      <p className="paper-hint">숫자 키로 입력하면 다음 문항으로 넘어갑니다 · 무응답은 − 키 · ↑ ↓ 문항 이동</p>
 
       {/* 머리글: 위 줄은 누를 키(이끼색), 아래 줄은 보기 이름 */}
       <div className="paper-row paper-row-head" style={{ gridTemplateColumns: columns }}>
@@ -169,7 +191,7 @@ function PaperEntryPage() {
         {form.options.map((option) => (
           <span key={option.value}><b className="paper-key">{option.value}</b>{option.label}</span>
         ))}
-        <span><b className="paper-key">−</b>빈칸</span>
+        <span><b className="paper-key">−</b>무응답</span>
       </div>
       {form.items.map((item, index) => {
         const entry = entries[item.no]
@@ -201,7 +223,7 @@ function PaperEntryPage() {
               <input
                 type="radio"
                 name={`paper-${item.no}`}
-                aria-label="빈칸 (답하지 않음)"
+                aria-label="무응답"
                 checked={entry === "skip"}
                 onChange={() => choose(item.no, "skip")}
               />
@@ -212,12 +234,20 @@ function PaperEntryPage() {
 
       <div className="paper-actions">
         <span className="muted">{form.items.length - missing.length} / {form.items.length}문항 입력</span>
-        <button ref={submitRef} type="button" className="paper-submit" onClick={handleSubmit} disabled={saving}>
+        <button ref={submitRef} type="button" className="paper-submit" onClick={handleSubmit} disabled={saving || deleting}>
           {saving ? "채점하는 중…" : "채점하기"}
         </button>
+        {/* 지우기(4-2-c)는 DOM에서 채점하기 뒤에 — Tab 순서가 마지막 문항 → 채점하기 → 지우기가 되게. 화면에선 CSS order로 채점하기 앞에 놓인다.
+            서버에 저장된 답이 있으면(채점하기 도중 끊긴 경우) 서버가 409로 막으니 버튼 대신 그 이유를 보여 준다 */}
+        {saving ? null : stored === 0 ? (
+          <button type="button" className="link-button" onClick={handleDelete} disabled={saving || deleting}>
+            {deleting ? "지우는 중…" : "이 검사 지우기"}
+          </button>
+        ) : (
+          <span className="muted">채점이 중간에 끊겼습니다 · 채점하기를 다시 누르세요</span>
+        )}
       </div>
       {error && <p className="form-error">{error}</p>}
-      <p className="assess-start-foot">선별 참고용 검사이며 진단이 아닙니다</p>
     </section>
   )
 }
