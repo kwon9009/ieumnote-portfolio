@@ -630,6 +630,8 @@ def test_submitted_result_shows_scores_band_guidance_and_notes(client, login_as)
     body = result_of(client, me, run_id).json()
 
     assert (body["student"]["display_code"], body["assessment"]["name"], body["mode"]) == ("중2-A-07", "PHQ-A", "onscreen")
+    a07 = next(row for row in client.get("/api/students", headers=me).json() if row["display_code"] == "중2-A-07")
+    assert body["student"]["case_id"] == a07["latest_case"]["id"]  # 머리의 학생 코드 → 케이스 링크 (4-4)
     assert (body["total_score"], body["max_score"], body["total_prorated"], body["band_label"]) == (12, 27, False, "중간 수준")
     assert body["band_guidance"] == "상담 개입 검토 (절단점 10 이상)"
     assert (body["crisis_flag"], body["alerts"]) == (False, [])

@@ -8,10 +8,10 @@ from sqlalchemy.orm import Session, selectinload
 from ..core.clock import now_kst
 from ..database import get_db
 from ..deps import get_current_counselor
-from ..models import AssessmentRun, AuditLog, Case, Counselor, Memo, RiskAlert, ScheduleItem, Student
+from ..models import AuditLog, Counselor, Memo, RiskAlert, ScheduleItem
 from ..schemas.dashboard import DashboardOut
-from ..services.run_summary import acknowledger_names, alert_out, newest_first, saved_answer
-from .students import NO_CASE, RISK_ORDER  # 학생 목록(1-2)과 같은 위험도 순서
+from ..services.run_summary import acknowledger_names, alert_out, saved_answer
+from ..services.student_rows import build_student_rows  # 담당 학생 표는 학생 목록과 같은 계산 (4-4)
 
 router = APIRouter()
 
@@ -32,26 +32,10 @@ def read_dashboard(
     day_start = datetime.combine(today, time.min)
     week_start = day_start - timedelta(days=today.weekday())  # 이번 주 월요일 0시
 
-    students = (
-        db.query(Student)
-        .filter(Student.counselor_id == counselor.id)  # 권한 필터는 DB에서 — 처음부터 내 학생만
-        .options(selectinload(Student.cases).selectinload(Case.notes))  # 케이스와 일지를 한꺼번에 (N+1 방지)
-        .all()
-    )
+    table = build_student_rows(db, counselor, now)  # 담당 학생 표 — 학생 목록과 같은 줄 (services/student_rows)
+    students, runs_by_id = table.students, table.runs_by_id
     student_ids = [student.id for student in students]
-
-    # 검사 실시: 실시일이 늦은 것부터(같은 날이면 나중에 만든 것) — 학생마다 처음 만나는 것이 '최근 검사'. 이력과 같은 순서
-    runs = (
-        db.query(AssessmentRun)
-        .filter(AssessmentRun.student_id.in_(student_ids))
-        .options(selectinload(AssessmentRun.assessment))
-        .order_by(*newest_first())
-        .all()
-    )
-    latest_run: dict[int, AssessmentRun] = {}
-    for run in runs:
-        latest_run.setdefault(run.student_id, run)
-    runs_by_id = {run.id: run for run in runs}
+    case_of = {row["id"]: (row["latest_case"].id if row["latest_case"] else None) for row in table.rows}  # 알림 → 케이스 링크
 
     # 알림: 내 학생의 것 전부, 최근 것부터. 상태는 결과 화면과 같은 계산
     alerts = (
@@ -74,6 +58,7 @@ def read_dashboard(
             "id": alert.id,
             "student_id": alert.student_id,
             "display_code": code_of[alert.student_id],
+            "case_id": case_of.get(alert.student_id),
             "run_id": alert.run_id,
             "item_no": alert.item_no,
             "source": alert.source,
@@ -101,35 +86,6 @@ def read_dashboard(
     week_sessions = sum(1 for item in upcoming
                         if item.kind in ("counseling", "guardian") and week_start <= item.starts_at < week_start + timedelta(days=7))
     retests_planned = sum(1 for item in upcoming if item.kind == "retest" and item.status == "planned" and item.starts_at >= day_start)
-    next_schedule: dict[int, datetime] = {}  # 학생마다 앞으로 가장 가까운 일정
-    for item in upcoming:
-        if item.student_id is not None and item.status == "planned" and item.starts_at >= now:
-            next_schedule.setdefault(item.student_id, item.starts_at)
-
-    rows = []
-    for student in students:
-        latest_case = max(student.cases, key=lambda case: case.opened_at, default=None)
-        held = [note.held_at for case in student.cases for note in case.notes]
-        run = latest_run.get(student.id)
-        rows.append({
-            "id": student.id,
-            "display_code": student.display_code,
-            "grade": student.grade,
-            "latest_case": latest_case,
-            "latest_run": {
-                "id": run.id,
-                "assessment_name": run.assessment.name,
-                "total_score": run.total_score,
-                "max_score": run.assessment.definition["scoring"]["max_score"],
-                "band_label": run.band_label,
-                "started_at": run.started_at,
-                "finished_at": run.finished_at,
-            } if run else None,
-            "last_note_at": max(held, default=None),
-            "next_schedule_at": next_schedule.get(student.id),
-        })
-    rows.sort(key=lambda row: (RISK_ORDER[row["latest_case"].risk_level] if row["latest_case"] else NO_CASE, row["display_code"]))
-
     memos = db.query(Memo).filter(Memo.counselor_id == counselor.id).all()
     # 아직 안 한 것부터(오래된 순) — 그다음 끝낸 것(최근에 끝낸 순)
     memos.sort(key=lambda memo: (memo.done_at is not None, memo.created_at if memo.done_at is None else -memo.done_at.timestamp(), memo.id))
@@ -147,7 +103,7 @@ def read_dashboard(
             "newest_unacked_id": next((row["id"] for row in alert_rows if row["acknowledged_at"] is None), None),  # 폴링 비교용
         },
         "banner": banner,
-        "students": rows,
+        "students": table.rows,
         "alerts": alert_rows[:ALERTS_SHOWN],
         "schedule": [
             {

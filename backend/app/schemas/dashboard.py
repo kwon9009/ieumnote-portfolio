@@ -5,29 +5,11 @@ from typing import Literal
 from pydantic import BaseModel
 
 from .memo import MemoOut
-from .student import CaseSummary, StudentBrief
+from .student import StudentBrief, StudentListItem
 
 
-class LatestRunOut(BaseModel):
-    """학생 표의 '최근 검사' 칸 — 가장 최근에 시작한 검사. 제출 전이면 점수가 비어 있다."""
-    id: int
-    assessment_name: str  # 예: "PHQ-A"
-    total_score: int | None
-    max_score: int
-    band_label: str | None
-    started_at: datetime
-    finished_at: datetime | None
-
-
-class DashboardStudentRow(BaseModel):
-    """담당 학생 한 줄 — 위험도순. 학생 목록(1-2)과 같은 순서에 최근 검사 · 마지막 상담 · 다음 일정을 더한 것."""
-    id: int
-    display_code: str
-    grade: int | None
-    latest_case: CaseSummary | None
-    latest_run: LatestRunOut | None
-    last_note_at: datetime | None  # 가장 최근 상담일지의 상담 일시 (케이스 전체에서)
-    next_schedule_at: datetime | None  # 앞으로 잡힌 가장 가까운 일정
+class DashboardStudentRow(StudentListItem):
+    """담당 학생 한 줄 — 학생 목록과 같은 줄(services/student_rows): 최근 케이스 · 최근 검사 · 최근 상담 · 다음 일정, 위험도순 (4-4)."""
 
 
 class DashboardAlertOut(BaseModel):
@@ -35,6 +17,7 @@ class DashboardAlertOut(BaseModel):
     id: int
     student_id: int
     display_code: str
+    case_id: int | None  # 그 학생의 가장 최근 케이스 — 띠의 학생 코드를 누르면 케이스로 (없으면 학생 화면으로) (4-4)
     run_id: int | None
     item_no: int | None
     source: str

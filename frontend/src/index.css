@@ -201,6 +201,24 @@ a {
   color: var(--ink-muted);
 }
 
+/* 학생 목록 머리: 제목 · 수 · 찾기 칸 (4-4) */
+.students-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+
+.students-head h2 {
+  margin: 0;
+}
+
+.students-head .student-search {
+  margin-left: auto;
+  max-width: 260px;
+}
+
 /* 학생 목록 표 */
 .student-table {
   width: 100%;
@@ -949,6 +967,18 @@ legend.take-question {
   color: var(--moss);
 }
 
+/* 결과 머리의 학생 코드 링크: 옅은 밑줄 — 띠 · 홈 표와 같은 '누를 수 있음' 신호 (종이 입력 화면의 코드는 span이라 해당 없음) */
+a.result-student {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+
+a.result-student:hover,
+a.result-student:focus-visible {
+  text-decoration-color: currentColor;
+}
+
 .result-when {
   font-size: 13px;
   color: var(--ink-muted);
@@ -1021,24 +1051,26 @@ legend.take-question {
 }
 
 /* 두 칸: 왼쪽 문항별 응답, 오른쪽 총점 · 알림 · 권고. 좁은 화면에선 위아래로 */
-.result-columns {
+/* 요약 세 장 (4-4): 총점 · 위기 알림 · 권고 — 머리 바로 아래 한 줄, 좁으면 위아래로. 문항별 응답은 그 아래 전체 너비 */
+.result-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 34px;
-  padding-top: 24px;
+  gap: 22px 34px;
+  padding: 22px 0 20px;
+  border-bottom: 1px solid var(--line);
 }
 
-.result-main {
-  flex: 1.45 1 480px;
+.result-card {
+  flex: 1 1 220px;
   min-width: 0;
 }
 
-.result-side {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  flex: 1 1 300px;
-  min-width: 0;
+.result-card-alerts {
+  flex: 1.5 1 320px;
+}
+
+.result-items-block {
+  padding-top: 22px;
 }
 
 .result-label {
@@ -1207,7 +1239,7 @@ legend.take-question {
 }
 
 .result-foot {
-  margin: 0;
+  margin: 24px 0 0;
   padding-top: 10px;
   border-top: 1px solid var(--line);
   font-size: 11.5px;
@@ -1596,6 +1628,18 @@ a.history-row:hover {
 
 .crisis-band-text b {
   font-family: var(--font-note);
+}
+
+.crisis-band-student {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--clay-line);  /* 옅은 밑줄 — 케이스로 가는 링크 */
+  text-underline-offset: 3px;
+}
+
+.crisis-band-student:hover,
+.crisis-band-student:focus-visible {
+  text-decoration-color: currentColor;
 }
 
 .crisis-band-more {

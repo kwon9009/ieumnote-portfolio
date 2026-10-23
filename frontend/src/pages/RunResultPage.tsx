@@ -144,7 +144,11 @@ function RunResultPage() {
       <div className="result-head">
         <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
         <h2>
-          <span className="result-student">{detail.student.display_code}</span> {detail.assessment.name} 결과
+          {/* 학생 코드는 케이스로 (케이스가 없으면 학생 화면으로) — 결과에서 바로 그 학생의 기록으로 (4-4) */}
+          <Link className="result-student" to={detail.student.case_id !== null ? `/cases/${detail.student.case_id}` : `/students/${detail.student.id}`}>
+            {detail.student.display_code}
+          </Link>{" "}
+          {detail.assessment.name} 결과
         </h2>
         <span className="result-when">
           {dateText(detail.started_at)} · {MODE_LABEL[detail.mode]}{whenText && ` · ${whenText}`}
@@ -176,98 +180,100 @@ function RunResultPage() {
         </div>
       )}
 
-      <div className="result-columns">
-        <div className="result-main">
-          <h3 className="result-label">문항별 응답</h3>
-          <div className="result-row result-row-head"><span>문항</span><span>응답</span><span>점수</span></div>
-          <ol className="result-items">
-            {detail.items.map((item) => (
-              // data-alert : 이 문항에 알림이 있으면 그 상태(crisis · check) — 위기면 줄 전체를 점토색으로
-              <li key={item.no} className="result-item" data-alert={alertLevel[item.no]}>
-                <div className="result-row">
+      {/* 요약 세 장(총점 · 위기 알림 · 권고)이 머리 바로 아래 — 상담사가 결과를 연 이유. 문항별 응답은 그 아래 전체 너비로 (4-4)
+          실시 중이면 총점 카드는 없고(위의 '실시 중' 한 줄이 말한다), 알림이 있을 때만 띠를 그린다 */}
+      {(finishedAt !== null || detail.alerts.length > 0) && (
+      <div className="result-summary">
+        {finishedAt !== null && (
+        <div className="result-card">
+          <h3 className="result-label">총점</h3>
+          {detail.total_score !== null ? (
+            <>
+              <p className="result-total">
+                <span className="result-total-number" data-crisis={detail.crisis_flag}>{detail.total_score}</span>
+                <span>/ {detail.max_score} · {detail.band_label}</span>
+                {detail.total_prorated && <span className="badge-soon">무응답 보정</span>}
+              </p>
+              {detail.total_prorated && (
+                <p className="result-small">무응답 {skippedCount}개 · 답한 문항으로 비례 계산한 총점</p>
+              )}
+            </>
+          ) : (
+            <p className="result-small">총점 없음 · 무응답 {skippedCount}개</p>
+          )}
+        </div>
+        )}
+
+        <div className="result-card result-card-alerts">
+          <h3 className="result-label">위기 알림</h3>
+          {detail.alerts.length === 0 ? (
+            <p className="result-small">없음</p>
+          ) : (
+            <ul className="result-alerts">
+              {detail.alerts.map((alert) => (
+                <li key={alert.id} id={`alert-${alert.id}`} tabIndex={-1} data-level={alert.level}>
+                  <span className="result-clock">{clockText(alert.created_at)}</span>
                   <span>
-                    {item.no}. {item.text}
-                    {item.crisis_item && <span className="badge-crisis">위기 문항</span>}
+                    {alert.detail}
+                    <span className="result-alert-level">
+                      {ALERT_LEVEL_LABEL[alert.level]}{alert.answer_changed && " · 답 바뀜"}
+                    </span>
+                    {/* 확인 처리(4-2): 누가 · 언제 확인했는지, 아직이면 확인하기 */}
+                    <span className="result-alert-ack">
+                      {alert.acknowledged_at !== null
+                        ? `${alert.acknowledged_by_name ?? "상담사"} 확인 · ${dateText(alert.acknowledged_at, detail.started_at)} ${clockText(alert.acknowledged_at)}`
+                        : <button type="button" className="ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인하기</button>}
+                    </span>
                   </span>
-                  <span className="result-answer" data-status={item.status}>{answerText(item, detail.mode)}</span>
-                  <span className="result-score">{item.score ?? "—"}</span>
-                </div>
-                {/* 학생의 말은 그 문항 줄 안에 (화면 표기 규칙 2026-09-10) */}
-                {item.note && (
-                  <p className="result-note">
-                    <span className="result-note-label">학생의 말</span>
-                    <span className="result-note-text">"{item.note}"</span>
-                  </p>
-                )}
-                {/* 바뀌기 전 답들 — 종이의 '지운 흔적' (2-4 ②-b) */}
-                {item.history.length > 0 && (
-                  <p className="result-history">바꾼 기록 · {item.history.map(pastText).join(" → ")} → 지금 답</p>
-                )}
-              </li>
-            ))}
-          </ol>
+                </li>
+              ))}
+            </ul>
+          )}
+          {ackError && <p className="form-error result-small">{ackError}</p>}
         </div>
 
-        <aside className="result-side">
-          <div>
-            <h3 className="result-label">총점</h3>
-            {detail.total_score !== null ? (
-              <>
-                <p className="result-total">
-                  <span className="result-total-number" data-crisis={detail.crisis_flag}>{detail.total_score}</span>
-                  <span>/ {detail.max_score} · {detail.band_label}</span>
-                  {detail.total_prorated && <span className="badge-soon">무응답 보정</span>}
-                </p>
-                {detail.total_prorated && (
-                  <p className="result-small">무응답 {skippedCount}개 · 답한 문항으로 비례 계산한 총점</p>
-                )}
-              </>
-            ) : finishedAt !== null ? (
-              <p className="result-small">총점 없음 · 무응답 {skippedCount}개</p>
-            ) : (
-              <p className="result-small muted">실시 중</p>
-            )}
+        {detail.band_guidance && (
+          <div className="result-card">
+            <h3 className="result-label">권고</h3>
+            <p className="result-guidance">{detail.band_guidance}</p>
+            {detail.cutoff_note && <p className="result-small">{detail.cutoff_note}</p>}
           </div>
-
-          <div>
-            <h3 className="result-label">위기 알림</h3>
-            {detail.alerts.length === 0 ? (
-              <p className="result-small">없음</p>
-            ) : (
-              <ul className="result-alerts">
-                {detail.alerts.map((alert) => (
-                  <li key={alert.id} id={`alert-${alert.id}`} tabIndex={-1} data-level={alert.level}>
-                    <span className="result-clock">{clockText(alert.created_at)}</span>
-                    <span>
-                      {alert.detail}
-                      <span className="result-alert-level">
-                        {ALERT_LEVEL_LABEL[alert.level]}{alert.answer_changed && " · 답 바뀜"}
-                      </span>
-                      {/* 확인 처리(4-2): 누가 · 언제 확인했는지, 아직이면 확인하기 */}
-                      <span className="result-alert-ack">
-                        {alert.acknowledged_at !== null
-                          ? `${alert.acknowledged_by_name ?? "상담사"} 확인 · ${dateText(alert.acknowledged_at, detail.started_at)} ${clockText(alert.acknowledged_at)}`
-                          : <button type="button" className="ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인하기</button>}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {ackError && <p className="form-error result-small">{ackError}</p>}
-          </div>
-
-          {detail.band_guidance && (
-            <div>
-              <h3 className="result-label">권고</h3>
-              <p className="result-guidance">{detail.band_guidance}</p>
-              {detail.cutoff_note && <p className="result-small">{detail.cutoff_note}</p>}
-            </div>
-          )}
-
-          <p className="result-foot">선별 참고용 검사이며 진단이 아닙니다</p>
-        </aside>
+        )}
       </div>
+      )}
+
+      <div className="result-items-block">
+        <h3 className="result-label">문항별 응답</h3>
+        <div className="result-row result-row-head"><span>문항</span><span>응답</span><span>점수</span></div>
+        <ol className="result-items">
+          {detail.items.map((item) => (
+            // data-alert : 이 문항에 알림이 있으면 그 상태(crisis · check) — 위기면 줄 전체를 점토색으로
+            <li key={item.no} className="result-item" data-alert={alertLevel[item.no]}>
+              <div className="result-row">
+                <span>
+                  {item.no}. {item.text}
+                  {item.crisis_item && <span className="badge-crisis">위기 문항</span>}
+                </span>
+                <span className="result-answer" data-status={item.status}>{answerText(item, detail.mode)}</span>
+                <span className="result-score">{item.score ?? "—"}</span>
+              </div>
+              {/* 학생의 말은 그 문항 줄 안에 (화면 표기 규칙 2026-09-10) */}
+              {item.note && (
+                <p className="result-note">
+                  <span className="result-note-label">학생의 말</span>
+                  <span className="result-note-text">"{item.note}"</span>
+                </p>
+              )}
+              {/* 바뀌기 전 답들 — 종이의 '지운 흔적' (2-4 ②-b) */}
+              {item.history.length > 0 && (
+                <p className="result-history">바꾼 기록 · {item.history.map(pastText).join(" → ")} → 지금 답</p>
+              )}
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <p className="result-foot">선별 참고용 검사이며 진단이 아닙니다</p>
     </section>
   )
 }

@@ -33,6 +33,9 @@ export type StudentListItem = {
     display_code: string
     grade: number | null
     latest_case: CaseSummary | null     // 케이스가 한 번도 없던 학생은 null
+    latest_run: LatestRunOut | null     // 최근 검사 (4-4: 학생 목록도 홈과 같은 칸)
+    last_note_at: string | null         // 가장 최근 상담일지의 상담 일시
+    next_schedule_at: string | null     // 앞으로 가장 가까운 일정
 }
 
 // 상담일지 한 건 (schemas/note.py의 NoteOut)
@@ -151,7 +154,7 @@ export type AlertOut = {
 
 export type RunDetail = {
     id: number
-    student: StudentBrief
+    student: StudentBrief & { case_id: number | null }  // case_id: 머리의 학생 코드 → 케이스 링크 (4-4)
     assessment: { id: string; name: string; full_name: string | null; version: string; cutoff: number | null }  // cutoff: 절단점 — 추이 그래프의 기준선 (4-3)
     mode: RunMode
     started_at: string
@@ -213,27 +216,20 @@ export type LatestRunOut = {
     id: number
     assessment_name: string
     total_score: number | null
-    max_score: number
+    max_score: number | null      // 정의가 불완전한 검사면 null
     band_label: string | null
     started_at: string
     finished_at: string | null
 }
 
-export type DashboardStudentRow = {
-    id: number
-    display_code: string
-    grade: number | null
-    latest_case: CaseSummary | null
-    latest_run: LatestRunOut | null
-    last_note_at: string | null     // 가장 최근 상담일지의 상담 일시
-    next_schedule_at: string | null // 앞으로 가장 가까운 일정
-}
+export type DashboardStudentRow = StudentListItem  // 홈의 담당 학생 표 = 학생 목록과 같은 줄 (4-4)
 
 // 알림 내역 한 줄. level은 결과 화면과 같은 계산
 export type DashboardAlertOut = {
     id: number
     student_id: number
     display_code: string
+    case_id: number | null          // 그 학생의 가장 최근 케이스 — 띠의 학생 코드 링크 (없으면 학생 화면)
     run_id: number | null
     item_no: number | null
     source: string

@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, StrictBool, StrictInt, model_validator
 
-from .student import StudentBrief
+from .student import StudentBrief, StudentWithCase
 
 
 class RunCreate(BaseModel):
@@ -126,7 +126,7 @@ class AlertOut(BaseModel):
 class RunDetail(BaseModel):
     """상담사용 결과. 점수 · 구간 · 안내 · 위기 알림이 들어 있다 — 학생 화면용 문항(RunForm)과 달리 상담사에게만 간다."""
     id: int
-    student: StudentBrief
+    student: StudentWithCase  # 학생 코드 → 케이스 링크 (4-4)
     assessment: AssessmentBrief
     mode: str
     started_at: datetime

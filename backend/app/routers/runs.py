@@ -12,6 +12,7 @@ from ..models import Assessment, AssessmentRun, AuditLog, Counselor, RiskAlert, 
 from ..schemas.run import AnswerIn, RunCreate, RunDetail, RunForm, RunOut, StudentRuns
 from ..services.run_summary import (acknowledger_names, administered_suffix, alert_out, newest_first, saved_answer,
                                     total_prorated)  # 결과 · 이력 · 대시보드가 같이 쓰는 요약 계산
+from ..services.student_rows import latest_case_of
 from ..services.scoring import (InvalidResponses, check_answer, check_item, is_crisis_answer, is_crisis_item, item_score,
                                 score)
 
@@ -256,9 +257,11 @@ def read_run(
     band = next((band for band in definition["scoring"]["bands"] if band["label"] == run.band_label), None)
     alerts = db.query(RiskAlert).filter(RiskAlert.run_id == run.id).order_by(RiskAlert.created_at, RiskAlert.id).all()
     names = acknowledger_names(db, alerts)  # 확인한 상담사 이름 (4-2)
+    latest_case = latest_case_of(run.student)  # 머리의 학생 코드 → 케이스 링크 (4-4). 케이스가 없으면 학생 화면으로
     result = {
         "id": run.id,
-        "student": {"id": run.student.id, "display_code": run.student.display_code, "grade": run.student.grade},
+        "student": {"id": run.student.id, "display_code": run.student.display_code, "grade": run.student.grade,
+                    "case_id": latest_case.id if latest_case else None},
         "assessment": {"id": run.assessment.id, "name": run.assessment.name,
                        "full_name": definition.get("full_name"), "version": run.assessment.version,
                            "cutoff": definition["scoring"].get("cutoff")},

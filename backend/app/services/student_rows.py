@@ -1,0 +1,86 @@
+"""담당 학생 표의 한 줄 — 학생 목록(1-2 · 4-4)과 홈(4-1)이 같은 줄을 쓴다: 가장 최근 케이스 · 최근 검사 · 최근 상담 · 다음 일정, 위험도순.
+
+한 곳에 두는 이유: 두 화면이 같은 표를 보여 주므로(4-2-d 검토 — 표 모양이 다르면 한눈에 안 읽힌다) 계산도 하나여야 숫자가 어긋나지 않는다.
+"""
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy.orm import Session, selectinload
+
+from ..models import AssessmentRun, Case, Counselor, ScheduleItem, Student
+from .run_summary import newest_first
+
+# 위험도 순서표: 숫자가 작을수록 위로. 케이스가 없는 학생은 맨 아래
+RISK_ORDER = {"crisis": 0, "elevated": 1, "watch": 2, "none": 3}
+NO_CASE = 4
+
+
+def latest_case_of(student: Student) -> Case | None:
+    """가장 최근에 연 케이스 (종결 포함). 케이스가 하나도 없으면 None — 학생 코드 링크가 케이스로 갈지 학생 화면으로 갈지 정한다."""
+    return max(student.cases, key=lambda case: case.opened_at, default=None)
+
+
+@dataclass
+class StudentRows:
+    rows: list[dict]  # 위험도순 — StudentListItem 모양
+    students: list[Student]
+    runs_by_id: dict[int, AssessmentRun]  # 이 학생들의 검사 실시 전부 — 홈이 알림 상태를 계산할 때 다시 쓴다
+
+
+def build_student_rows(db: Session, counselor: Counselor, now: datetime) -> StudentRows:
+    """내 학생 전부의 표 줄. 권한 필터는 DB에서 — 처음부터 내 학생만."""
+    students = (
+        db.query(Student)
+        .filter(Student.counselor_id == counselor.id)
+        .options(selectinload(Student.cases).selectinload(Case.notes))  # 케이스와 일지를 한꺼번에 (N+1 방지)
+        .all()
+    )
+    student_ids = [student.id for student in students]
+
+    # 검사 실시: 실시일이 늦은 것부터(같은 날이면 나중에 만든 것) — 학생마다 처음 만나는 것이 '최근 검사'. 이력과 같은 순서
+    runs = (
+        db.query(AssessmentRun)
+        .filter(AssessmentRun.student_id.in_(student_ids))
+        .options(selectinload(AssessmentRun.assessment))
+        .order_by(*newest_first())
+        .all()
+    )
+    latest_run: dict[int, AssessmentRun] = {}
+    for run in runs:
+        latest_run.setdefault(run.student_id, run)
+
+    # 학생마다 앞으로 가장 가까운 일정 (예정인 것만 — 지났는데 '예정'인 채 남은 것은 '다음'이 아니다)
+    next_schedule: dict[int, datetime] = {}
+    for item in (
+        db.query(ScheduleItem)
+        .filter(ScheduleItem.counselor_id == counselor.id, ScheduleItem.status == "planned", ScheduleItem.starts_at >= now)
+        .filter(ScheduleItem.student_id.in_(student_ids))
+        .order_by(ScheduleItem.starts_at, ScheduleItem.id)
+        .all()
+    ):
+        next_schedule.setdefault(item.student_id, item.starts_at)
+
+    rows = []
+    for student in students:
+        latest_case = latest_case_of(student)
+        held = [note.held_at for case in student.cases for note in case.notes]
+        run = latest_run.get(student.id)
+        rows.append({
+            "id": student.id,
+            "display_code": student.display_code,
+            "grade": student.grade,
+            "latest_case": latest_case,
+            "latest_run": {
+                "id": run.id,
+                "assessment_name": run.assessment.name,
+                "total_score": run.total_score,
+                "max_score": run.assessment.definition.get("scoring", {}).get("max_score"),  # 정의가 불완전한 검사(등록기 초안)면 비어 있다
+                "band_label": run.band_label,
+                "started_at": run.started_at,
+                "finished_at": run.finished_at,
+            } if run else None,
+            "last_note_at": max(held, default=None),
+            "next_schedule_at": next_schedule.get(student.id),
+        })
+    rows.sort(key=lambda row: (RISK_ORDER[row["latest_case"].risk_level] if row["latest_case"] else NO_CASE, row["display_code"]))
+    return StudentRows(rows=rows, students=students, runs_by_id={run.id: run for run in runs})

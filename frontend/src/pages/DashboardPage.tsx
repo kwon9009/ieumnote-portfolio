@@ -3,7 +3,8 @@ import { Link } from "react-router"
 
 import { ackAlert, ApiError, createMemo, deleteMemo, getDashboard, getPendingAlerts, updateMemo } from "../api"
 import { clockText, dateText, dayText, timeText, weekdayText } from "../format"
-import { ALERT_LEVEL_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL } from "../labels"
+import StudentTable from "../components/StudentTable"
+import { ALERT_LEVEL_LABEL, SCHEDULE_KIND_LABEL } from "../labels"
 import type { CrisisBanner, DashboardAlertOut, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut } from "../types"
 
 const POLL_MS = 20_000 // 새 알림을 몇 초마다 묻나 — 설치형 PC 한 대면 폴링으로 충분 (DEV_FLOW 4-2)
@@ -100,12 +101,13 @@ function DashboardPage() {
 
       <div className="dash-columns">
         <div className="dash-main">
-          <StudentTable rows={data.students} today={today} />
+          <StudentBlock rows={data.students} today={today} />
           <MemoList memos={data.memos} />
         </div>
+        {/* 오른쪽은 오늘 · 내일 일정이 먼저 — 긴 알림 내역 아래로 밀리지 않게 (4-2-d 검토) */}
         <aside className="dash-side">
-          <AlertList alerts={data.alerts} unacked={counts.unacked_alerts} today={today} busy={acking !== null} onAck={ack} />
           <ScheduleList items={data.schedule} today={today} />
+          <AlertList alerts={data.alerts} unacked={counts.unacked_alerts} today={today} busy={acking !== null} onAck={ack} />
         </aside>
       </div>
     </section>
@@ -119,7 +121,11 @@ function CrisisBand({ banner, today, busy, onAck }: { banner: CrisisBanner; toda
     <div className="crisis-band" role="alert">
       <span className="crisis-band-label">먼저 확인해 주세요</span>
       <span className="crisis-band-text">
-        <b>{alert.display_code}</b> · {alert.detail} · {dayText(alert.created_at, today)} {timeText(alert.created_at)}
+        {/* 학생 코드는 케이스로 (케이스가 없으면 학생 화면으로) — 알림 → 결과 → 케이스를 돌지 않게 (4-4) */}
+        <Link className="crisis-band-student" to={alert.case_id !== null ? `/cases/${alert.case_id}` : `/students/${alert.student_id}`}>
+          <b>{alert.display_code}</b>
+        </Link>
+        {" · "}{alert.detail} · {dayText(alert.created_at, today)} {timeText(alert.created_at)}
       </span>
       {more > 0 && <span className="crisis-band-more">외 {more}건 미확인</span>}
       <span className="crisis-band-actions">
@@ -130,64 +136,16 @@ function CrisisBand({ banner, today, busy, onAck }: { banner: CrisisBanner; toda
   )
 }
 
-// 담당 학생 · 위험도순 (학생 목록과 같은 순서). 줄의 학생 코드는 케이스로, 케이스가 없으면 학생 화면으로
-function StudentTable({ rows, today }: { rows: DashboardStudentRow[]; today: string }) {
+// 담당 학생 · 위험도순 — 표는 학생 목록과 같은 부품(components/StudentTable) (4-4)
+function StudentBlock({ rows, today }: { rows: DashboardStudentRow[]; today: string }) {
   return (
     <div className="dash-block">
       <div className="dash-label">
         <h3>담당 학생 · 위험도순</h3>
-        <Link to="/students">전체 보기</Link>
+        <Link to="/students">학생 목록</Link>
       </div>
-      {rows.length === 0 ? (
-        <p className="muted">담당 학생이 없습니다.</p>
-      ) : (
-        <table className="student-table dash-table">
-          <thead>
-            <tr>
-              <th scope="col">학생</th><th scope="col">위험도</th><th scope="col">최근 검사</th>
-              <th scope="col">최근 상담</th><th scope="col">다음 일정</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => <StudentRow key={row.id} row={row} today={today} />)}
-          </tbody>
-        </table>
-      )}
+      {rows.length === 0 ? <p className="muted">담당 학생이 없습니다.</p> : <StudentTable rows={rows} today={today} />}
     </div>
-  )
-}
-
-function StudentRow({ row, today }: { row: DashboardStudentRow; today: string }) {
-  const run = row.latest_run
-  const next = row.next_schedule_at
-  return (
-    <tr>
-      <td className="code">
-        <Link to={row.latest_case ? `/cases/${row.latest_case.id}` : `/students/${row.id}`}>{row.display_code}</Link>
-      </td>
-      <td>
-        {row.latest_case
-          ? <span className="risk" data-risk={row.latest_case.risk_level}>{RISK_LABEL[row.latest_case.risk_level]}</span>
-          : <span className="muted">—</span>}
-      </td>
-      <td>
-        {run ? (
-          <Link to={`/runs/${run.id}`} className="dash-run">
-            {run.assessment_name}{" "}
-            {run.total_score !== null
-              ? <><b>{run.total_score}</b>점 · {run.band_label}</>
-              // 총점이 없는 이유는 둘: 아직 실시 중 / 무응답이 많아 총점 없음 (검사 이력 표와 같은 규칙). '진행 중'은 케이스 상태의 말이라 쓰지 않는다
-              : <span className="muted">{run.finished_at === null ? "실시 중" : "총점 없음"}</span>}
-          </Link>
-        ) : <span className="muted">—</span>}
-      </td>
-      <td>{row.last_note_at ? dateText(row.last_note_at, today) : <span className="muted">—</span>}</td>
-      <td>
-        {next
-          ? `${dayText(next, today)}${next.slice(0, 10) === today ? ` ${timeText(next)}` : ""}` // 오늘 오후 2시 · 내일 · 10월 31일
-          : <span className="muted">—</span>}
-      </td>
-    </tr>
   )
 }
 
@@ -312,6 +270,8 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
 }
 
 // 알림 내역: 최근 20건. 줄마다 결과 화면으로. '미확인 N'은 20건 너머까지 센 서버 값. 미확인이면 '확인하기'
+const ALERTS_OPEN = 5 // 확인한 알림은 '최근에 확인한' 5건까지 펼치고 나머지는 '지난 알림 더 보기' 뒤에 — 미확인은 모두 보인다 (4-4)
+
 function AlertList({ alerts, unacked, today, busy, onAck }: {
   alerts: DashboardAlertOut[]
   unacked: number
@@ -319,6 +279,17 @@ function AlertList({ alerts, unacked, today, busy, onAck }: {
   busy: boolean
   onAck: (alertId: number) => void
 }) {
+  const [showAll, setShowAll] = useState(false)
+  const acked = alerts.filter((alert) => alert.acknowledged_at !== null)
+  // 펼칠 5건은 '확인한 시각'이 늦은 순 — 만든 순으로 고르면 오래된 알림을 방금 확인했을 때 그 줄이 '더 보기' 뒤로 숨는다. 표시 순서(만든 순)는 그대로
+  const recent = new Set(
+    [...acked]
+      .sort((a, b) => (a.acknowledged_at === b.acknowledged_at ? b.id - a.id : (a.acknowledged_at ?? "") < (b.acknowledged_at ?? "") ? 1 : -1))
+      .slice(0, ALERTS_OPEN)
+      .map((alert) => alert.id),
+  )
+  const shown = showAll ? alerts : alerts.filter((alert) => alert.acknowledged_at === null || recent.has(alert.id))
+  const hidden = alerts.length - shown.length
   return (
     <div className="dash-block">
       <div className="dash-label">
@@ -329,7 +300,7 @@ function AlertList({ alerts, unacked, today, busy, onAck }: {
         <p className="muted">알림이 없습니다.</p>
       ) : (
         <ul className="alert-list">
-          {alerts.map((alert) => (
+          {shown.map((alert) => (
             // data-acked : 확인한 알림은 흐리게, 미확인 위기 알림의 시각 줄은 점토색 (시안)
             <li key={alert.id} className="alert-item" data-level={alert.level} data-acked={alert.acknowledged_at !== null}>
               {alert.run_id !== null
@@ -348,6 +319,12 @@ function AlertList({ alerts, unacked, today, busy, onAck }: {
             </li>
           ))}
         </ul>
+      )}
+      {hidden > 0 && (
+        <button type="button" className="link-button" onClick={() => setShowAll(true)}>지난 알림 더 보기</button>
+      )}
+      {showAll && acked.length > ALERTS_OPEN && (
+        <button type="button" className="link-button" onClick={() => setShowAll(false)}>접기</button>
       )}
     </div>
   )

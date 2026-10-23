@@ -100,6 +100,8 @@ def test_latest_run_last_note_and_next_schedule(client, login_as, db):
     add_schedule(db, me_id, "counseling", at(0, 0, 1), student_id=a07)  # 오늘 00:01 — 지났는데 아직 '예정'인 채로 남은 것도 '다음'이 아니다
     add_schedule(db, me_id, "counseling", at(3, 14), student_id=a07)
     add_schedule(db, me_id, "retest", at(1, 13), student_id=a07, assessment_id="phq_a")  # 더 가까운 것
+    add_schedule(db, me_id, "counseling", at(0, 23, 59), student_id=a07, status="cancelled")  # 더 가깝지만 취소된 것 — '다음'이 아니다
+    add_schedule(db, me_id, "counseling", at(0, 23, 58), student_id=a07, status="done")  # 앞당겨 끝낸 것도 아니다
 
     row = next(row for row in dashboard(client, me)["students"] if row["display_code"] == "중2-A-07")
     assert (row["latest_run"]["assessment_name"], row["latest_run"]["total_score"], row["latest_run"]["band_label"], row["latest_run"]["max_score"]) == ("PHQ-A", 3, "정상 수준", 27)
@@ -249,6 +251,23 @@ def start_paper(client, headers, code, administered_on=None, assessment_id="gad_
 def latest_run_of(client, headers, code):
     row = next(row for row in dashboard(client, headers)["students"] if row["display_code"] == code)
     return row["latest_run"]["id"], row["latest_run"]["assessment_name"]
+
+
+def test_alerts_carry_the_case_id_for_the_band_link(client, login_as):
+    """띠 · 알림 내역의 학생 코드는 케이스로 간다(4-4): 알림에 그 학생의 가장 최근 케이스 번호를 싣는다. 케이스 없는 학생이면 null."""
+    me = login_as("test@school.kr")
+    a07 = next(row for row in client.get("/api/students", headers=me).json() if row["display_code"] == "중2-A-07")
+    run_id = start_run(client, me, "중2-A-07")
+    answer(client, me, run_id, 9, 1)  # 위기 응답 → 알림
+    c11_run = start_run(client, me, "중2-C-11")
+    answer(client, me, c11_run, 9, 2)
+
+    body = dashboard(client, me)
+
+    assert body["banner"]["alert"]["case_id"] == a07["latest_case"]["id"] or body["banner"]["alert"]["case_id"] is None  # 띠는 가장 최근 알림 (아래에서 각각 확인)
+    by_code = {alert["display_code"]: alert for alert in body["alerts"]}
+    assert by_code["중2-A-07"]["case_id"] == a07["latest_case"]["id"]
+    assert by_code["중2-C-11"]["case_id"] is None
 
 
 def test_latest_run_follows_the_administered_date(client, login_as):

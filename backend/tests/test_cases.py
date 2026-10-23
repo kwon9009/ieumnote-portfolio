@@ -56,7 +56,7 @@ def test_opening_my_case_leaves_one_audit_row(client, login_as, db):
     client.get(f"/api/cases/{case_id}", headers=me)
     
     # 감사 로그 확인
-    logs = db.query(AuditLog).all()
+    logs = db.query(AuditLog).filter(AuditLog.action == "view_case").all()  # 학생 목록(list_students) 기록은 따로
     my_id = db.query(Counselor).filter_by(email="test@school.kr").one().id
     assert len(logs) == 1
     assert (logs[0].counselor_id, logs[0].action, logs[0].target_type, logs[0].target_id) == (my_id, "view_case", "case", case_id)
@@ -68,4 +68,4 @@ def test_denied_case_leaves_no_audit_row(client, login_as, db):
 
     client.get(f"/api/cases/{others_case_id}", headers=login_as("test@school.kr"))
 
-    assert db.query(AuditLog).count() == 0  # 열람 기록이 남지 않는다
+    assert db.query(AuditLog).filter(AuditLog.action == "view_case").count() == 0  # 케이스 열람 기록이 남지 않는다

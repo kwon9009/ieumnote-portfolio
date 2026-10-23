@@ -41,6 +41,9 @@ function AssessStartPage() {
         const [myStudents, list] = await Promise.all([getStudents(), getAssessments()])
         setStudents(myStudents)
         setAssessments(list)
+        if (list.length === 1) {
+          setAssessmentId(list[0].id) // 쓸 수 있는 검사가 하나뿐이면 고를 것이 없다 (4-4)
+        }
         if (preselected === null) {
           setPicking(true) // 메뉴로 들어왔다 — 학생부터 고른다
         } else if (myStudents.some((one) => String(one.id) === preselected)) {

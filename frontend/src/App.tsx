@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router"
+import { Link, Route, Routes } from "react-router"
 
 import AppLayout from "./components/AppLayout"
 import RequireLogin from "./components/RequireLogin"
@@ -33,7 +33,7 @@ function App() {
             <Route path="/assess" element={<AssessStartPage />} />
             <Route path="/runs/:runId" element={<RunResultPage />} />
             <Route path="/runs/:runId/paper" element={<PaperEntryPage />} />
-            <Route path="*" element={<p>없는 주소입니다.</p>} />
+            <Route path="*" element={<p>없는 주소입니다. <Link to="/">← 홈으로</Link></p>} />
           </Route>
         </Route>
       </Route>
