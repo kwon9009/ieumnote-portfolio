@@ -10,7 +10,7 @@ from ..database import get_db
 from ..deps import get_current_counselor
 from ..models import AssessmentRun, AuditLog, Case, Counselor, Memo, RiskAlert, ScheduleItem, Student
 from ..schemas.dashboard import DashboardOut
-from ..services.run_summary import alert_out, saved_answer
+from ..services.run_summary import acknowledger_names, alert_out, saved_answer
 from .students import NO_CASE, RISK_ORDER  # 학생 목록(1-2)과 같은 위험도 순서
 
 router = APIRouter()
@@ -61,8 +61,7 @@ def read_dashboard(
         .all()
     )
     code_of = {student.id: student.display_code for student in students}
-    ack_ids = {alert.acknowledged_by for alert in alerts if alert.acknowledged_by is not None}
-    name_of = {c.id: c.name for c in db.query(Counselor).filter(Counselor.id.in_(list(ack_ids))).all()} if ack_ids else {}
+    name_of = acknowledger_names(db, alerts)  # 확인한 상담사 이름
     alert_rows = []
     for alert in alerts:
         run = runs_by_id.get(alert.run_id)
@@ -145,6 +144,7 @@ def read_dashboard(
             "week_sessions": week_sessions,
             "retests_planned": retests_planned,
             "unacked_alerts": sum(1 for row in alert_rows if row["acknowledged_at"] is None),  # 20건 너머까지 센다
+            "newest_unacked_id": next((row["id"] for row in alert_rows if row["acknowledged_at"] is None), None),  # 폴링 비교용
         },
         "banner": banner,
         "students": rows,

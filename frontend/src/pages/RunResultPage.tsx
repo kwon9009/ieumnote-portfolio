@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 
-import { ApiError, getRun } from "../api"
-import { dateText, timeText } from "../format"
+import { ackAlert, ApiError, getRun } from "../api"
+import { clockText, dateText, timeText } from "../format"
 import { ALERT_LEVEL_LABEL, MODE_LABEL } from "../labels"
 import type { AlertLevel, PastChoice, RunDetail, RunItemOut } from "../types"
 
@@ -21,13 +21,15 @@ function pastText(old: PastChoice): string {
 }
 
 // 검사 결과 상세(④) — design/RunDetail.dc.html. 상담사용: 문항별 응답 · 점수 · 학생의 말, 총점 · 구간, 위기 알림, 권고
-// 지난 회차 비교 · 추이 그래프 · 알림 확인 처리 · 상담사 메모는 P4에서
+// 지난 회차 비교 · 추이 그래프(4-3) · 상담사 메모는 P4에서 (알림 확인 처리는 4-2에서 들어옴)
 function RunResultPage() {
   const { runId = "" } = useParams() // 주소 /runs/:runId의 값 (글자)
   const navigate = useNavigate()
   const location = useLocation()
   const [detail, setDetail] = useState<RunDetail | null>(null) // null = 아직 불러오는 중
-  const [error, setError] = useState("")
+  const [error, setError] = useState("") // 불러오기 실패 — 결과 대신 보여 준다
+  const [ackError, setAckError] = useState("") // 확인 처리 실패 — 결과는 그대로 두고 알림 목록 아래에 알려만 준다
+  const [acking, setAcking] = useState<number | null>(null) // 확인 처리 중인 알림 — 버튼을 잠근다
 
   // 처음 그려진 뒤(그리고 주소의 실시 번호가 바뀌면): 결과를 불러온다. 서버는 열 때마다 열람 기록을 남긴다
   useEffect(() => {
@@ -40,6 +42,29 @@ function RunResultPage() {
     }
     load()
   }, [runId])
+
+  // 알림 확인 처리(4-2): 서버가 누가 · 언제를 남기고, 화면은 그 알림 줄만 응답으로 고친다
+  async function ack(alertId: number) {
+    if (acking !== null) {
+      return
+    }
+    setAcking(alertId)
+    setAckError("")
+    try {
+      const done = await ackAlert(alertId)
+      setDetail((current) => current && {
+        ...current,
+        alerts: current.alerts.map((alert) => (alert.id === alertId
+          ? { ...alert, acknowledged_by: done.acknowledged_by, acknowledged_by_name: done.acknowledged_by_name, acknowledged_at: done.acknowledged_at }
+          : alert)),
+      })
+      document.getElementById(`alert-${alertId}`)?.focus() // 버튼이 글로 바뀌니 초점을 그 알림 줄에 둔다
+    } catch (err) {
+      setAckError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    } finally {
+      setAcking(null)
+    }
+  }
 
   // 돌아가기: 들어온 곳으로. 주소를 직접 쳐서 연 첫 페이지면 학생 목록으로 (검사 시작 화면과 같은 방식)
   function goBack() {
@@ -173,18 +198,25 @@ function RunResultPage() {
             ) : (
               <ul className="result-alerts">
                 {detail.alerts.map((alert) => (
-                  <li key={alert.id} data-level={alert.level}>
+                  <li key={alert.id} id={`alert-${alert.id}`} tabIndex={-1} data-level={alert.level}>
                     <span className="result-clock">{alert.created_at.slice(11, 19)}</span>
                     <span>
                       {alert.detail}
                       <span className="result-alert-level">
                         {ALERT_LEVEL_LABEL[alert.level]}{alert.answer_changed && " · 답 바뀜"}
                       </span>
+                      {/* 확인 처리(4-2): 누가 · 언제 확인했는지, 아직이면 확인하기 */}
+                      <span className="result-alert-ack">
+                        {alert.acknowledged_at !== null
+                          ? `${alert.acknowledged_by_name ?? "상담사"} 확인 · ${dateText(alert.acknowledged_at, detail.started_at)} ${clockText(alert.acknowledged_at)}`
+                          : <button type="button" className="ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인하기</button>}
+                      </span>
                     </span>
                   </li>
                 ))}
               </ul>
             )}
+            {ackError && <p className="form-error result-small">{ackError}</p>}
           </div>
 
           {detail.band_guidance && (

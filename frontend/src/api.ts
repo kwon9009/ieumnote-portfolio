@@ -1,8 +1,8 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
 import type {
-    AnswerIn, AssessmentListItem, CaseDetail, CounselorOut, DashboardOut, MemoOut, MemoUpdate, NoteCreate, NoteOut, NoteUpdate,
-    RunDetail, RunForm, RunMode, RunOut, StudentListItem, StudentRuns, TokenOut,
+    AlertAckOut, AnswerIn, AssessmentListItem, CaseDetail, CounselorOut, DashboardOut, MemoOut, MemoUpdate, NoteCreate, NoteOut,
+    NoteUpdate, PendingAlerts, RunDetail, RunForm, RunMode, RunOut, StudentListItem, StudentRuns, TokenOut,
 } from "./types"
 
 const TOKEN_KEY = "ieumnote.token" // 브라우저 저장소(localStorage)에 토큰을 넣어 둘 이름
@@ -90,6 +90,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     if (res.status === 401) {
         // 토큰이 없거나, 가짜거나, 만료됨 -> 토큰을 버리고 로그인 화면으로 (페이지를 새로 불러온다)
         clearToken()
+        sessionStorage.setItem("ieumnote.expired", "1") // 로그인 화면이 "만료돼서 다시 로그인"이라고 알려 주게 (폴링 중 만료처럼 아무것도 안 눌렀는데 옮겨질 때)
         window.location.replace("/login") // replace : 뒤로 가기로 로그인 화면에 돌아오지 않게
         throw new ApiError(401, "로그인이 필요합니다.") // 부른 쪽이 이어서 진행하지 않도록 여기서 멈춘다
     }
@@ -207,4 +208,14 @@ export function updateMemo(memoId: number, changes: MemoUpdate): Promise<MemoOut
 
 export function deleteMemo(memoId: number): Promise<void> {
     return apiFetch<void>(`/api/memos/${memoId}`, { method: "DELETE" })
+}
+
+// 위기 알림 확인 처리(4-2): 누가 · 언제 확인했는지 서버가 남긴다. 이미 확인된 알림이면 처음 것이 그대로 돌아온다
+export function ackAlert(alertId: number): Promise<AlertAckOut> {
+    return apiFetch<AlertAckOut>(`/api/alerts/${alertId}/ack`, { method: "POST" })
+}
+
+// 새 알림 폴링: 수와 번호만 — 대시보드가 몇 초마다 부른다 (열람 기록이 남지 않는 주소)
+export function getPendingAlerts(): Promise<PendingAlerts> {
+    return apiFetch<PendingAlerts>("/api/alerts/pending")
 }

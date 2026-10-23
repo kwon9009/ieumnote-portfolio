@@ -8,7 +8,7 @@ from sqlalchemy.orm import Query, Session
 
 from .core.security import decode_access_token
 from .database import get_db
-from .models import Assessment, AssessmentRun, Case, Counselor, Memo, SessionNote, Student
+from .models import Assessment, AssessmentRun, Case, Counselor, Memo, RiskAlert, SessionNote, Student
 
 # 요청 머리말(Authorization: Bearer <로그인 토큰>)에서 토큰을 꺼내는 도구
 # 토큰이 아예 없으면 401. tokenUrl은 /docs의 Authorize 버튼이 로그인할 주소
@@ -114,6 +114,23 @@ def get_my_memo(
     if memo is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="메모를 찾을 수 없습니다.")
     return memo
+
+def get_my_alert(
+        alert_id: int,
+        counselor: Annotated[Counselor, Depends(get_current_counselor)],
+        db: Annotated[Session, Depends(get_db)],
+) -> RiskAlert:
+    """주소의 alert_id가 '내 학생의 알림'이면 돌려준다. 없거나 남의 것이면 똑같이 404."""
+    alert = (
+        db.query(RiskAlert)
+        .join(RiskAlert.student)    # 알림에 그 학생을 이어 붙여서
+        .filter(RiskAlert.id == alert_id)
+        .filter(Student.counselor_id == counselor.id)   # 권한 필터는 DB에서 - 내 학생의 알림일 때만 찾아진다
+        .first()
+    )
+    if alert is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="알림을 찾을 수 없습니다.")
+    return alert
 
 def get_open_run(run: Annotated[AssessmentRun, Depends(get_my_run)]) -> AssessmentRun:
     """'내 학생의 검사'이고 아직 제출 전이면 돌려준다. 이미 제출했으면 409 — 문항 받기 · 저장 · 제출은 제출 전에만."""

@@ -109,7 +109,8 @@ class AlertOut(BaseModel):
     answer_changed: bool  # 알림을 만든 뒤 그 문항의 답이 바뀌었는가
     detail: str  # 예: "PHQ-A 9번 문항 · 며칠 동안 (1점)" — 알림을 만든 순간의 답
     created_at: datetime
-    acknowledged_by: int | None  # 확인 처리는 P4
+    acknowledged_by: int | None  # 확인한 상담사 번호 (확인 처리 4-2)
+    acknowledged_by_name: str | None  # 확인한 상담사 이름 — 화면에 '김서연 확인'
     acknowledged_at: datetime | None
 
 

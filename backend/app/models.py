@@ -135,7 +135,10 @@ class RiskAlert(Base):
     detail: Mapped[str] = mapped_column(Text)   # 무엇이 걸렸나 (예: "PHQ-A 9번 문항 2점")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())  # 알림이 생성된 시각
     acknowledged_by: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))  # 누가 확인했나
-    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime)  # 비어 있으면 아직 아무도 확인 안 함
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime)  # 비어 있으면 아직 아무도 확인 안 함 (확인 처리 4-2)
+
+    student: Mapped["Student"] = relationship()  # 누구의 알림인가 — '내 학생의 알림인가' 확인에 쓴다
+    run: Mapped["AssessmentRun | None"] = relationship()  # 어느 검사 실시에서 — 알림의 지금 상태를 계산하려면 그 실시의 정의 · 응답이 필요하다
 
 class ExternalResult(Base):
     """밖에서 실시한 검사의 결과만 기록한다 (MMPI처럼 문항 전산 입력이 금지된 검사). 검사지 · 문항은 저장하지 않는다."""

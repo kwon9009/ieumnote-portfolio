@@ -1,28 +1,82 @@
-import { useEffect, useState, type SubmitEvent } from "react"
+import { useEffect, useRef, useState, type SubmitEvent } from "react"
 import { Link } from "react-router"
 
-import { ApiError, createMemo, deleteMemo, getDashboard, updateMemo } from "../api"
+import { ackAlert, ApiError, createMemo, deleteMemo, getDashboard, getPendingAlerts, updateMemo } from "../api"
 import { clockText, dateText, dayText, timeText, weekdayText } from "../format"
 import { ALERT_LEVEL_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL } from "../labels"
 import type { CrisisBanner, DashboardAlertOut, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut } from "../types"
 
+const POLL_MS = 20_000 // 새 알림을 몇 초마다 묻나 — 설치형 PC 한 대면 폴링으로 충분 (DEV_FLOW 4-2)
+
 // ① 대시보드 = 홈 (P4 4-1, design/MainNote.dc.html): 로그인하면 오늘 먼저 볼 것이 한 화면에
 // 맨 위 띠(미확인 위기 알림) → 담당 학생 위험도순 + 메모 / 알림 내역 + 오늘 일정. 전부 내 것만 (서버가 거른다)
-// 한 번만 불러온다 — 메모를 바꿀 때는 응답으로 메모 목록만 고친다 (대시보드를 다시 받으면 열람 기록이 그때마다 쌓인다)
+// 한 번 불러오고, 그 뒤엔 '새 알림이 있나'만 몇 초마다 묻는다(수와 번호만 — 열람 기록이 안 남는 주소). 바뀌었을 때만 다시 받는다
+// 메모를 바꿀 때는 응답으로 메모 목록만 고친다 (대시보드를 다시 받으면 열람 기록이 그때마다 쌓인다)
 function DashboardPage() {
   const [data, setData] = useState<DashboardOut | null>(null) // null = 아직 불러오는 중
   const [error, setError] = useState("")
+  const latest = useRef<DashboardOut | null>(null) // 폴링이 '지금 화면'과 비교하려고 — setInterval 안에서는 state가 처음 값으로 굳어 있어서 ref로 본다
+  const pollFailures = useRef(0) // 폴링 연속 실패 수 — 한두 번 끊김은 조용히, 1분 넘게 끊기면 알린다
+  const [acking, setAcking] = useState<number | null>(null) // 확인 처리 중인 알림 — 그동안 '확인하기'를 잠근다 (두 번 누르기 방지)
+
+  async function load() {
+    try {
+      const fresh = await getDashboard()
+      latest.current = fresh
+      setData(fresh)
+      setError("")
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    }
+  }
 
   useEffect(() => {
-    async function load() {
-      try {
-        setData(await getDashboard())
-      } catch (err) {
-        setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
-      }
-    }
     load()
+    // 폴링: 미확인 수 · 띠에 오르는 수 · 가장 최근 미확인/위기 알림 번호 중 하나라도 바뀌면 대시보드를 다시 받는다. 탭이 안 보이면 쉰다
+    const timer = setInterval(async () => {
+      const current = latest.current
+      if (document.hidden || current === null) {
+        return
+      }
+      try {
+        const pending = await getPendingAlerts()
+        if (pollFailures.current > 0) {
+          pollFailures.current = 0
+          setError("") // 다시 닿으면 안내를 지운다
+        }
+        const changed = pending.unacked !== current.counts.unacked_alerts
+          || pending.newest_unacked_id !== current.counts.newest_unacked_id
+          || pending.crisis_unacked !== (current.banner ? current.banner.more + 1 : 0)
+          || pending.newest_crisis_id !== (current.banner?.alert.id ?? null)
+        if (changed) {
+          await load()
+        }
+      } catch {
+        pollFailures.current += 1 // 401이면 apiFetch가 로그인 화면으로 보낸다
+        if (pollFailures.current >= 3) {
+          setError("새 알림을 확인하지 못하고 있어요. 서버 연결을 확인해 주세요.")
+        }
+      }
+    }, POLL_MS)
+    return () => clearInterval(timer) // 화면을 떠나면 멈춘다
   }, [])
+
+  // 알림 확인 처리(4-2): 서버가 누가 · 언제를 남긴다. 띠 · 내역 · 숫자가 함께 바뀌니 대시보드를 다시 받는다 (의식적인 행동 한 번 = 열람 기록 한 줄)
+  async function ack(alertId: number) {
+    if (acking !== null) {
+      return
+    }
+    setAcking(alertId)
+    try {
+      await ackAlert(alertId)
+      await load()
+      document.getElementById("alert-list-heading")?.focus() // 버튼(또는 띠)이 사라지니 초점을 알림 내역 제목으로 — 키보드 · 낭독기 사용자가 자리를 잃지 않게
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    } finally {
+      setAcking(null)
+    }
+  }
 
   if (data === null) {
     return error ? <p className="form-error">{error}</p> : <p className="muted">오늘의 노트를 펼치는 중…</p>
@@ -40,8 +94,9 @@ function DashboardPage() {
           이번 주 상담 <b>{counts.week_sessions}</b>건 · 재검사 예정 <b>{counts.retests_planned}</b>건
         </p>
       </div>
+      {error && <p className="form-error dash-notice">{error}</p>}
 
-      {data.banner && <CrisisBand banner={data.banner} today={today} />}
+      {data.banner && <CrisisBand banner={data.banner} today={today} busy={acking !== null} onAck={ack} />}
 
       <div className="dash-columns">
         <div className="dash-main">
@@ -49,7 +104,7 @@ function DashboardPage() {
           <MemoList memos={data.memos} />
         </div>
         <aside className="dash-side">
-          <AlertList alerts={data.alerts} unacked={counts.unacked_alerts} today={today} />
+          <AlertList alerts={data.alerts} unacked={counts.unacked_alerts} today={today} busy={acking !== null} onAck={ack} />
           <ScheduleList items={data.schedule} today={today} />
         </aside>
       </div>
@@ -57,8 +112,8 @@ function DashboardPage() {
   )
 }
 
-// 맨 위 붉은 띠: 아직 확인하지 않은 위기 알림만 — 가장 최근 1건 + 외 N건. 확인 처리(4-2) 전엔 결과로 가는 길만
-function CrisisBand({ banner, today }: { banner: CrisisBanner; today: string }) {
+// 맨 위 붉은 띠: 아직 확인하지 않은 위기 알림만 — 가장 최근 1건 + 외 N건. '확인하기'가 띠에서 할 일, 결과는 링크로
+function CrisisBand({ banner, today, busy, onAck }: { banner: CrisisBanner; today: string; busy: boolean; onAck: (alertId: number) => void }) {
   const { alert, more } = banner
   return (
     <div className="crisis-band" role="alert">
@@ -67,7 +122,10 @@ function CrisisBand({ banner, today }: { banner: CrisisBanner; today: string }) 
         <b>{alert.display_code}</b> · {alert.detail} · {dayText(alert.created_at, today)} {timeText(alert.created_at)}
       </span>
       {more > 0 && <span className="crisis-band-more">외 {more}건 미확인</span>}
-      {alert.run_id !== null && <Link className="crisis-band-button" to={`/runs/${alert.run_id}`}>결과 보기</Link>}
+      <span className="crisis-band-actions">
+        {alert.run_id !== null && <Link className="crisis-band-link" to={`/runs/${alert.run_id}`}>결과 보기</Link>}
+        <button type="button" className="ack-button" disabled={busy} onClick={() => onAck(alert.id)}>확인하기</button>
+      </span>
     </div>
   )
 }
@@ -254,12 +312,18 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
   )
 }
 
-// 알림 내역: 최근 20건. 줄마다 결과 화면으로. '미확인 N'은 20건 너머까지 센 서버 값. 확인 처리는 4-2
-function AlertList({ alerts, unacked, today }: { alerts: DashboardAlertOut[]; unacked: number; today: string }) {
+// 알림 내역: 최근 20건. 줄마다 결과 화면으로. '미확인 N'은 20건 너머까지 센 서버 값. 미확인이면 '확인하기'
+function AlertList({ alerts, unacked, today, busy, onAck }: {
+  alerts: DashboardAlertOut[]
+  unacked: number
+  today: string
+  busy: boolean
+  onAck: (alertId: number) => void
+}) {
   return (
     <div className="dash-block">
       <div className="dash-label">
-        <h3>알림 내역</h3>
+        <h3 id="alert-list-heading" tabIndex={-1}>알림 내역</h3>  {/* tabIndex -1 : 확인 처리 뒤 초점을 받을 수 있게 (Tab 순서엔 안 들어감) */}
         {unacked > 0 && <span className="badge-crisis">미확인 {unacked}</span>}
       </div>
       {alerts.length === 0 ? (
@@ -277,6 +341,11 @@ function AlertList({ alerts, unacked, today }: { alerts: DashboardAlertOut[]; un
                 {alert.acknowledged_at === null ? "아직 확인하지 않았어요" : `${alert.acknowledged_by_name ?? "상담사"} 확인`}
                 {alert.level === "check" && <> · {ALERT_LEVEL_LABEL.check}{alert.answer_changed && " (답 바뀜)"}</>}
               </span>
+              {alert.acknowledged_at === null && (
+                <button type="button" className="ack-button" disabled={busy} onClick={() => onAck(alert.id)} aria-label={`확인하기: ${alert.display_code} ${alert.detail}`}>
+                  확인하기
+                </button>
+              )}
             </li>
           ))}
         </ul>

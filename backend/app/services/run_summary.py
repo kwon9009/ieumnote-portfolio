@@ -4,7 +4,9 @@
 """
 from typing import Any
 
-from ..models import AssessmentRun, RiskAlert
+from sqlalchemy.orm import Session
+
+from ..models import AssessmentRun, Counselor, RiskAlert
 from .scoring import is_crisis_answer
 
 
@@ -41,3 +43,19 @@ def alert_out(definition: dict[str, Any], alert: RiskAlert, saved: dict[str, Any
         "acknowledged_by": alert.acknowledged_by,
         "acknowledged_at": alert.acknowledged_at,
     }
+
+
+def level_of(alert: RiskAlert) -> str:
+    """알림의 지금 상태 하나만 — 실시가 있으면 그 문항의 지금 답으로(alert_out), 검사 밖의 알림(P3 키워드 감지 등)은 '위기'."""
+    run = alert.run
+    if run is None:
+        return "crisis"
+    return alert_out(run.assessment.definition, alert, saved_answer(run, alert.item_no))["level"]
+
+
+def acknowledger_names(db: Session, alerts: list[RiskAlert]) -> dict[int, str]:
+    """확인한 상담사 번호 → 이름. 화면에 '김서연 확인'이라고 쓰려고 (알림 표엔 번호만 있다)."""
+    ids = {alert.acknowledged_by for alert in alerts if alert.acknowledged_by is not None}
+    if not ids:
+        return {}
+    return {counselor.id: counselor.name for counselor in db.query(Counselor).filter(Counselor.id.in_(list(ids))).all()}

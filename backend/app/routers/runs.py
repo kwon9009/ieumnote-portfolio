@@ -9,7 +9,7 @@ from ..database import get_db
 from ..deps import get_current_counselor, get_my_run, get_my_student, get_open_run, usable_assessments  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
 from ..models import Assessment, AssessmentRun, AuditLog, Counselor, RiskAlert, Student
 from ..schemas.run import AnswerIn, RunCreate, RunDetail, RunForm, RunOut, StudentRuns
-from ..services.run_summary import alert_out, saved_answer, total_prorated  # 결과 · 이력 · 대시보드가 같이 쓰는 요약 계산
+from ..services.run_summary import acknowledger_names, alert_out, saved_answer, total_prorated  # 결과 · 이력 · 대시보드가 같이 쓰는 요약 계산
 from ..services.scoring import (InvalidResponses, check_answer, check_item, is_crisis_answer, is_crisis_item, item_score,
                                 score)
 
@@ -240,6 +240,7 @@ def read_run(
     saved = {entry["no"]: entry for entry in (run.responses or [])}
     band = next((band for band in definition["scoring"]["bands"] if band["label"] == run.band_label), None)
     alerts = db.query(RiskAlert).filter(RiskAlert.run_id == run.id).order_by(RiskAlert.created_at, RiskAlert.id).all()
+    names = acknowledger_names(db, alerts)  # 확인한 상담사 이름 (4-2)
     result = {
         "id": run.id,
         "student": {"id": run.student.id, "display_code": run.student.display_code, "grade": run.student.grade},
@@ -256,7 +257,8 @@ def read_run(
         "cutoff_note": definition["scoring"].get("cutoff_note"),
         "crisis_flag": run.crisis_flag,
         "items": [_item_out(definition, labels, item, saved.get(item["no"])) for item in definition["items"]],
-        "alerts": [alert_out(definition, alert, saved.get(alert.item_no)) for alert in alerts],
+        "alerts": [{**alert_out(definition, alert, saved.get(alert.item_no)), "acknowledged_by_name": names.get(alert.acknowledged_by)}
+                   for alert in alerts],
     }
     db.add(AuditLog(counselor_id=counselor.id, action="view_run", target_type="run", target_id=run.id))  # 열람 기록
     db.commit()

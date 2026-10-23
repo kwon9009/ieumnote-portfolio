@@ -10,6 +10,12 @@ function LoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("") // 화면에 보여 줄 실패 이유 (없으면 빈 글자)
+  // 만료돼서 옮겨진 경우: 표시를 한 번 읽고 지운다 (useState의 함수 초기값은 처음 그릴 때 한 번만 실행된다)
+  const [expired] = useState(() => {
+    const flag = sessionStorage.getItem("ieumnote.expired") === "1"
+    sessionStorage.removeItem("ieumnote.expired")
+    return flag
+  })
   const [submitting, setSubmitting] = useState(false) // 보내는 중이면 버튼을 잠근다 (두 번 누르기 방지)
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -32,6 +38,7 @@ function LoginPage() {
       <h1 className="brand">이음노트</h1>
       <section className="login">
         <h2>로그인</h2>
+        {expired && <p className="muted">로그인이 만료되어 다시 로그인해 주세요.</p>}
         <form onSubmit={handleSubmit}>
           <label>
             이메일

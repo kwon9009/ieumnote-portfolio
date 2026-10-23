@@ -144,7 +144,8 @@ export type AlertOut = {
     answer_changed: boolean
     detail: string          // 예: "PHQ-A 9번 문항 · 며칠 동안 (1점)" — 알림을 만든 순간의 답
     created_at: string
-    acknowledged_by: number | null  // 확인 처리는 P4
+    acknowledged_by: number | null  // 확인한 상담사 번호 (확인 처리 4-2)
+    acknowledged_by_name: string | null // 확인한 상담사 이름
     acknowledged_at: string | null
 }
 
@@ -276,6 +277,7 @@ export type DashboardCounts = {
     week_sessions: number
     retests_planned: number
     unacked_alerts: number         // 아직 확인하지 않은 알림 전체 수 ('미확인 N' 배지)
+    newest_unacked_id: number | null // 가장 최근 미확인 알림 번호 (폴링 비교용)
 }
 
 export type DashboardOut = {
@@ -292,4 +294,22 @@ export type DashboardOut = {
 export type MemoUpdate = {
     content?: string
     done?: boolean
+}
+
+// ── 위기 알림: POST /api/alerts/{id}/ack · GET /api/alerts/pending (schemas/alert.py) ──
+
+export type AlertAckOut = {
+    id: number
+    acknowledged_by: number
+    acknowledged_by_name: string
+    acknowledged_at: string
+    already_acknowledged: boolean   // 이미 확인된 알림이었으면 true (사람 · 시각은 처음 것 그대로)
+}
+
+// 새 알림 폴링: 수와 번호만 (내용은 대시보드를 다시 받을 때)
+export type PendingAlerts = {
+    unacked: number
+    crisis_unacked: number
+    newest_crisis_id: number | null
+    newest_unacked_id: number | null
 }
