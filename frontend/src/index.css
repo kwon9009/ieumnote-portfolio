@@ -67,7 +67,8 @@ body {
   flex-wrap: wrap;  /* 좁은 화면: 항목 단위로 줄바꿈 (낱말 중간에서 꺾이지 않게 아래 nowrap) */
   align-items: baseline;
   gap: 16px;
-  padding: 14px 24px;
+  /* 넓은 모니터: 머리말 안의 내용도 본문과 같은 폭(최대 1680px) 안에 — 양옆 여백은 max()로 24px 이상 */
+  padding: 14px max(24px, calc((100% - 1680px) / 2));
   background: var(--paper-deep);
   border-bottom: 1px solid var(--line);
 }
@@ -120,8 +121,9 @@ body {
 }
 
 /* 아래 내용: 주소에 따라 바뀌는 화면 */
+/* 본문: 2560px 모니터에서 왼쪽에 몰려 오른쪽 절반이 비지 않게 — 최대 1680px을 가운데에 두고 양옆은 균등 (좁은 화면은 24px) */
 .app-main {
-  padding: 24px;
+  padding: 24px max(24px, calc((100% - 1680px) / 2)) 40px;
 }
 
 a {
@@ -201,6 +203,12 @@ a {
   color: var(--ink-muted);
 }
 
+/* 학생 목록: 표 하나라 1200px까지만, 가운데 */
+.students {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
 /* 학생 목록 머리: 제목 · 수 · 찾기 칸 (4-4) */
 .students-head {
   display: flex;
@@ -270,7 +278,8 @@ a {
 
 /* 케이스 상세 */
 .case {
-  max-width: 640px;
+  max-width: 760px;
+  margin: 0 auto;  /* 읽는 화면 — 넓은 모니터에선 가운데에 좁게 */
 }
 
 .case-head {
@@ -417,6 +426,7 @@ a {
 /* 검사 시작 화면 (design/AssessStart.dc.html) */
 .assess-start {
   max-width: 1040px;
+  margin: 0 auto;
 }
 
 .assess-start-head {
@@ -945,7 +955,8 @@ legend.take-question {
 
 /* 검사 결과 상세 (④, design/RunDetail.dc.html) */
 .result {
-  max-width: 1120px;
+  max-width: 1200px;  /* 문항 글과 응답 칸이 너무 멀어지지 않게 */
+  margin: 0 auto;
 }
 
 .result-head {
@@ -1433,6 +1444,7 @@ a.history-row:hover {
 /* 종이 결과 입력 (2-6) — 문항마다 한 줄, 보기마다 한 칸. 숫자 키 하나로 한 문항씩 */
 .paper {
   max-width: 1000px;
+  margin: 0 auto;
 }
 
 .paper-head {
@@ -1557,7 +1569,7 @@ a.history-row:hover {
 
 /* ① 대시보드 (design/MainNote.dc.html) — 홈 */
 .dash {
-  max-width: 1120px;
+  max-width: none;  /* 홈은 본문 폭(최대 1680px)을 다 쓴다 — 표 · 일정 · 알림이 나란히 */
 }
 
 .dash-head {
