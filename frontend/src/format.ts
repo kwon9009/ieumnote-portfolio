@@ -44,3 +44,10 @@ export function dayText(iso: string, today: string): string {
     if (day === shiftDate(today, 1)) return "내일"
     return dateText(iso, today)
 }
+
+// 오늘 날짜를 "2026-10-23"로 — 날짜 입력칸의 기본값 · max. 이 PC의 시각 = 한국 시간 (toISOString은 UTC라 쓰지 않는다)
+export function todayISO(): string {
+    const now = new Date()
+    const two = (n: number) => String(n).padStart(2, "0")
+    return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`
+}

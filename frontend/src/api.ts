@@ -141,12 +141,13 @@ export function getAssessments(): Promise<AssessmentListItem[]> {
     return apiFetch<AssessmentListItem[]>("/api/assessments")
 }
 
-// 검사 시작: 학생 · 검사 · 실시 방식만 보낸다(201). 시작 시각과 상담사는 서버가 정한다
-export function startRun(studentId: number, assessmentId: string, mode: RunMode): Promise<RunOut> {
+// 검사 시작: 학생 · 검사 · 실시 방식을 보낸다(201). 시작 시각과 상담사는 서버가 정한다
+// 종이 입력(paper)만 실시일(학생이 답한 날, "2026-10-20")을 같이 보낸다 — 화면 실시에 보내면 서버가 422
+export function startRun(studentId: number, assessmentId: string, mode: RunMode, administeredOn?: string): Promise<RunOut> {
     return apiFetch<RunOut>("/api/runs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ student_id: studentId, assessment_id: assessmentId, mode }),
+        body: JSON.stringify({ student_id: studentId, assessment_id: assessmentId, mode, ...(mode === "paper" && { administered_on: administeredOn }) }),
     })
 }
 

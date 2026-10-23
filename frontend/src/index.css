@@ -589,6 +589,33 @@ a {
   font-size: 11px;
 }
 
+/* 종이 입력의 실시일 칸 (4-2-b) */
+.assess-start-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  margin-top: 14px;
+  padding: 12px 8px;
+  border-top: 1px solid var(--line-mid);
+  font-size: 13.5px;
+}
+
+.assess-start-date input {
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
+.assess-start-date .muted,
+.assess-start-date .form-error {
+  flex-basis: 100%;
+  font-size: 12.5px;
+}
+
 /* 아래 줄: 안내 · 취소 · 시작 */
 .assess-start-actions {
   display: flex;
@@ -1282,6 +1309,12 @@ a.history-row:hover {
   margin: 0;
   font-family: var(--font-note);
   font-size: 21px;
+}
+
+/* 실시일 — 흐린 보조 글이 아니라 본문 색 · 크기 (4-2-b 검토: 잘못 들어간 날짜를 알아채는 자리) */
+.paper-date {
+  font-size: 15px;
+  color: var(--ink);
 }
 
 .paper-instruction {

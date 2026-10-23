@@ -237,3 +237,30 @@ def test_opening_the_dashboard_leaves_an_audit_row(client, login_as, db):
     db.expire_all()
     [log] = db.query(AuditLog).filter(AuditLog.action == "view_dashboard").all()
     assert (log.target_type, log.target_id, log.counselor_id) == ("counselor", counselor_id_of(db, "test@school.kr"), counselor_id_of(db, "test@school.kr"))
+
+
+def start_paper(client, headers, code, administered_on=None, assessment_id="gad_7"):
+    body = {"student_id": student_id_of(client, headers, code), "assessment_id": assessment_id, "mode": "paper"}
+    if administered_on is not None:
+        body["administered_on"] = administered_on
+    return client.post("/api/runs", json=body, headers=headers).json()["id"]
+
+
+def latest_run_of(client, headers, code):
+    row = next(row for row in dashboard(client, headers)["students"] if row["display_code"] == code)
+    return row["latest_run"]["id"], row["latest_run"]["assessment_name"]
+
+
+def test_latest_run_follows_the_administered_date(client, login_as):
+    """'최근 검사'는 실시일(날짜) 기준 — 오늘 화면으로 실시한 검사가 있으면 그 뒤에 입력한 '지난주 종이 검사'는 최근 검사가 아니고,
+    오늘 실시한 종이 검사(시작 시각 00:00)를 그 뒤에 입력하면 그것이 최근 검사다 (4-2-b, 이력과 같은 순서)."""
+    me = login_as("test@school.kr")
+    screen = submit_run(client, me, "중2-A-07", [0, 0, 0, 0, 0, 0, 0, 0, 0])
+    january_paper = start_paper(client, me, "중2-A-07", "2026-01-10")
+
+    assert latest_run_of(client, me, "중2-A-07") == (screen, "PHQ-A")
+    assert january_paper != screen
+
+    today_paper = start_paper(client, me, "중2-A-07")  # 실시일 생략 = 오늘
+
+    assert latest_run_of(client, me, "중2-A-07") == (today_paper, "GAD-7")

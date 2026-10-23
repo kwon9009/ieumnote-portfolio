@@ -10,7 +10,7 @@ from ..database import get_db
 from ..deps import get_current_counselor
 from ..models import AssessmentRun, AuditLog, Case, Counselor, Memo, RiskAlert, ScheduleItem, Student
 from ..schemas.dashboard import DashboardOut
-from ..services.run_summary import acknowledger_names, alert_out, saved_answer
+from ..services.run_summary import acknowledger_names, alert_out, newest_first, saved_answer
 from .students import NO_CASE, RISK_ORDER  # 학생 목록(1-2)과 같은 위험도 순서
 
 router = APIRouter()
@@ -40,12 +40,12 @@ def read_dashboard(
     )
     student_ids = [student.id for student in students]
 
-    # 검사 실시: 최근에 시작한 것부터 — 학생마다 처음 만나는 것이 '최근 검사'
+    # 검사 실시: 실시일이 늦은 것부터(같은 날이면 나중에 만든 것) — 학생마다 처음 만나는 것이 '최근 검사'. 이력과 같은 순서
     runs = (
         db.query(AssessmentRun)
         .filter(AssessmentRun.student_id.in_(student_ids))
         .options(selectinload(AssessmentRun.assessment))
-        .order_by(AssessmentRun.started_at.desc(), AssessmentRun.id.desc())
+        .order_by(*newest_first())
         .all()
     )
     latest_run: dict[int, AssessmentRun] = {}

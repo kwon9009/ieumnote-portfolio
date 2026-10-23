@@ -1,4 +1,5 @@
 """검사 실시 주소 — 시작하기, 학생 화면용 문항, 문항마다 저장, 제출, 상담사용 결과, 학생별 검사 이력. 자기 학생의 검사만 다룬다."""
+from datetime import date, datetime, time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -9,11 +10,14 @@ from ..database import get_db
 from ..deps import get_current_counselor, get_my_run, get_my_student, get_open_run, usable_assessments  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
 from ..models import Assessment, AssessmentRun, AuditLog, Counselor, RiskAlert, Student
 from ..schemas.run import AnswerIn, RunCreate, RunDetail, RunForm, RunOut, StudentRuns
-from ..services.run_summary import acknowledger_names, alert_out, saved_answer, total_prorated  # 결과 · 이력 · 대시보드가 같이 쓰는 요약 계산
+from ..services.run_summary import (acknowledger_names, administered_suffix, alert_out, newest_first, saved_answer,
+                                    total_prorated)  # 결과 · 이력 · 대시보드가 같이 쓰는 요약 계산
 from ..services.scoring import (InvalidResponses, check_answer, check_item, is_crisis_answer, is_crisis_item, item_score,
                                 score)
 
 router = APIRouter()
+
+EARLIEST_ADMINISTERED_ON = date(2000, 1, 1)  # 종이 실시일의 하한 — 연도 오타(2026 → 0226)를 잡는다. 시작 화면 날짜 칸의 min과 같은 값
 
 
 def find_usable_assessment(db: Session, counselor: Counselor, assessment_id: str) -> Assessment | None:
@@ -49,14 +53,14 @@ def add_crisis_alert(db: Session, run: AssessmentRun, no: int, value: int) -> No
     대신 결과 화면이 응답 기록(history)을 보고 '답 바뀜'으로 낮춰 보여 준다 (2-4 ③).
     """
     label = next(option["label"] for option in run.assessment.definition["scale"] if option["value"] == value)
-    _add_alert(db, run, no, "assessment_item", f"{run.assessment.name} {no}번 문항 · {label} ({value}점)")
+    _add_alert(db, run, no, "assessment_item", f"{run.assessment.name} {no}번 문항 · {label} ({value}점){administered_suffix(run)}")
 
 
 def add_skip_alert(db: Session, run: AssessmentRun, no: int) -> None:
     """위기 문항을 건너뛰면 '확인 권장' 알림(주황) — 그 질문을 피했다는 것도 신호다 (2-4 ②-b).
     그 문항에 이미 알림이 있으면(위기 응답을 했다가 건너뛴 경우) 더하지 않는다 — 한 문항에 알림을 겹쳐 쌓지 않게."""
     if db.query(RiskAlert).filter(RiskAlert.run_id == run.id, RiskAlert.item_no == no).first() is None:
-        _add_alert(db, run, no, "crisis_item_skipped", f"{run.assessment.name} {no}번 문항 · 응답하지 않음")
+        _add_alert(db, run, no, "crisis_item_skipped", f"{run.assessment.name} {no}번 문항 · 응답하지 않음{administered_suffix(run)}")
 
 
 def _choice_of(saved: dict) -> dict:
@@ -83,11 +87,22 @@ def start_run(
     if assessment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="사용할 수 있는 검사가 아닙니다.")
 
+    if run_in.mode == "paper":
+        # 종이 입력(4-2-b): 학생이 답한 날을 실시일로 — 시각은 모르니 00:00. 입력(채점)한 시각은 제출 때 finished_at에 남는다
+        today = now_kst().date()
+        administered_on = run_in.administered_on or today
+        if administered_on > today:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시일은 오늘 이후일 수 없습니다.")
+        if administered_on < EARLIEST_ADMINISTERED_ON:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시일의 연도를 확인해 주세요. (2000년 이후)")
+        started_at = datetime.combine(administered_on, time.min)
+    else:
+        started_at = now_kst()  # 화면 실시: 시작 시각은 서버가 정한다 (한국 시간)
     run = AssessmentRun(
         student_id=student.id,
         assessment_id=assessment.id,
         mode=run_in.mode,
-        started_at=now_kst(),  # 시작 시각은 서버가 정한다 (한국 시간)
+        started_at=started_at,
     )
     db.add(run)
     db.commit()
@@ -279,7 +294,7 @@ def list_student_runs(
     runs = (
         db.query(AssessmentRun)
         .filter(AssessmentRun.student_id == student.id)
-        .order_by(AssessmentRun.started_at.desc(), AssessmentRun.id.desc())  # 같은 시각이면 나중에 만든 것이 위로
+        .order_by(*newest_first())  # 실시일 → 같은 날이면 나중에 만든 것 (대시보드 '최근 검사'와 같은 순서)
         .all()
     )
     alerts_by_run: dict[int, list[RiskAlert]] = {run.id: [] for run in runs}

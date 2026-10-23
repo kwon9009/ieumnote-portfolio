@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 
 import { ApiError, getRun, getRunForm, saveAnswer, submitRun } from "../api"
+import { dateText } from "../format"
 import type { RunDetail, RunForm } from "../types"
 
 // 한 문항의 입력: 고른 보기 번호, 또는 "skip"(빈칸 — 학생이 답하지 않음). 아직 입력하지 않은 문항은 칸 자체가 없다
@@ -152,11 +153,14 @@ function PaperEntryPage() {
         <h2>
           <span className="result-student">{run.student.display_code}</span> {run.assessment.name} · 종이 응답 입력
         </h2>
+        {/* 실시일(학생이 종이에 답한 날, 4-2-b)은 본문 크기로 — 몰아서 입력할 때 날짜가 잘못 들어간 걸 여기서 알아채게 */}
+        <span className="paper-date">실시일 {dateText(run.started_at)}</span>
       </div>
       <p className="paper-instruction">{form.instruction}</p>
       <p className="paper-hint">
         숫자 키({form.options.map((option) => option.value).join(" · ")})를 누르면 그 보기를 고르고 다음 문항으로 넘어갑니다 ·
-        빈칸(학생이 답하지 않음)은 − 키 · ↑ ↓ 로 문항 이동
+        빈칸(학생이 답하지 않음)은 − 키 · ↑ ↓ 로 문항 이동<br />
+        실시일이 다르면 ← 돌아가기로 다시 시작하세요 — 시작한 뒤에는 바꿀 수 없고, 이 실시는 '제출 전'으로 남아요
       </p>
 
       {/* 머리글: 위 줄은 누를 키(이끼색), 아래 줄은 보기 이름 */}

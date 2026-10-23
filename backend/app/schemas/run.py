@@ -1,5 +1,5 @@
 """검사 실시 스키마"""
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, StrictBool, StrictInt, model_validator
@@ -12,6 +12,14 @@ class RunCreate(BaseModel):
     student_id: int
     assessment_id: str  # 예: "phq_a"
     mode: Literal["paper", "onscreen", "class"]  # A 종이 후 입력 · B 1:1 화면 · C 학급 (결정 5). 다른 값이면 422
+    administered_on: date | None = None  # 종이 입력(paper)만: 학생이 종이에 답한 날 (4-2-b). 비우면 오늘. 오늘 이후 · 2000년 전이면 422
+
+    @model_validator(mode="after")
+    def date_only_for_paper(self) -> "RunCreate":
+        """화면 실시는 시작 시각이 곧 실시 시각이라 실시일을 따로 받지 않는다 — 보내면 422 (화면 코드의 실수를 바로 드러내려고)."""
+        if self.administered_on is not None and self.mode != "paper":
+            raise ValueError("실시일은 종이 입력(paper)에서만 보냅니다.")
+        return self
 
 
 class RunOut(BaseModel):
@@ -20,8 +28,8 @@ class RunOut(BaseModel):
     student_id: int
     assessment_id: str
     mode: str
-    started_at: datetime  # 한국 시간
-    finished_at: datetime | None  # 비어 있으면 아직 제출 전
+    started_at: datetime  # 한국 시간. 종이 입력은 학생이 답한 날 00:00 (실시일, 4-2-b) — 이력 · 추이 · '최근 검사'의 날짜 기준
+    finished_at: datetime | None  # 비어 있으면 아직 제출 전. 종이 입력은 상담사가 입력(채점)한 시각
 
 
 class FormOption(BaseModel):

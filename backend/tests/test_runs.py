@@ -834,3 +834,70 @@ def test_paper_and_onscreen_score_the_same(client, login_as, assessment_id, answ
                           [(alert["item_no"], alert["source"], alert["level"]) for alert in body["alerts"]])
 
     assert outcomes["paper"] == outcomes["onscreen"]
+
+
+# ── 실시일 (4-2-b): 종이 입력은 학생이 답한 날을 받는다 ───────────
+
+def start_paper(client, headers, administered_on=None, code="중2-A-07"):
+    body = {"student_id": student_id_of(client, headers, code), "assessment_id": "phq_a", "mode": "paper"}
+    if administered_on is not None:
+        body["administered_on"] = administered_on
+    return client.post("/api/runs", json=body, headers=headers)
+
+
+def test_paper_run_starts_on_the_administered_date(client, login_as):
+    """종이 입력: 실시일을 보내면 그 날 00:00이 시작 시각(이력 · 추이의 날짜 기준), 안 보내면 오늘."""
+    me = login_as("test@school.kr")
+
+    given = start_paper(client, me, "2026-10-20")
+    default = start_paper(client, me)
+
+    assert (given.status_code, given.json()["started_at"]) == (201, "2026-10-20T00:00:00")
+    assert default.json()["started_at"] == f"{korea_now().date().isoformat()}T00:00:00"
+    assert given.json()["finished_at"] is None  # 입력(채점)한 시각은 제출 때 들어간다
+
+
+def test_administered_date_is_not_in_the_future_and_only_for_paper(client, login_as):
+    """오늘 이후의 실시일은 422. 2000년 전(연도 오타 0226)도 422 — 2000년 1월 1일은 된다. 화면 실시가 실시일을 보내도 422."""
+    me = login_as("test@school.kr")
+    tomorrow = (korea_now().date() + timedelta(days=1)).isoformat()
+
+    future = start_paper(client, me, tomorrow)
+    typo = start_paper(client, me, "0226-10-20")
+    earliest = start_paper(client, me, "2000-01-01")
+    onscreen = client.post("/api/runs", json={"student_id": student_id_of(client, me, "중2-A-07"), "assessment_id": "phq_a",
+                                              "mode": "onscreen", "administered_on": "2026-10-20"}, headers=me)
+
+    assert (future.status_code, future.json()["detail"]) == (422, "실시일은 오늘 이후일 수 없습니다.")
+    assert (typo.status_code, typo.json()["detail"]) == (422, "실시일의 연도를 확인해 주세요. (2000년 이후)")
+    assert (earliest.status_code, earliest.json()["started_at"]) == (201, "2000-01-01T00:00:00")
+    assert onscreen.status_code == 422
+
+
+def test_history_orders_by_administered_date_then_by_creation(client, login_as):
+    """이력은 실시일(날짜)순 — 같은 날이면 나중에 만든 것이 위. 오늘 종이 검사(00:00)를 오늘 화면 검사 뒤에 입력해도 맨 위에 선다."""
+    me = login_as("test@school.kr")
+    yesterday = (korea_now().date() - timedelta(days=1)).isoformat()
+    yesterday_paper = start_paper(client, me, yesterday).json()["id"]
+    screen = run_id_of(client, me)
+    today_paper = start_paper(client, me).json()["id"]
+
+    assert [run["id"] for run in history_of(client, me).json()["runs"]] == [today_paper, screen, yesterday_paper]
+
+
+def test_paper_crisis_alert_says_when_the_paper_was_answered(client, login_as):
+    """종이 입력의 위기 알림 글엔 실시일이 붙는다 — 알림 시각(입력한 때)과 학생이 답한 날의 시차가 보이게.
+    해를 넘겨 입력하면 연도도 붙는다('12월 28일'만 있으면 앞으로 올 날처럼 읽힌다). 화면 실시엔 안 붙는다."""
+    me = login_as("test@school.kr")
+    last_year = korea_now().year - 1
+    paper = start_paper(client, me, f"{korea_now().year}-10-20").json()["id"]
+    old_paper = start_paper(client, me, f"{last_year}-12-28").json()["id"]
+    screen = run_id_of(client, me)
+    for run_id in (paper, old_paper, screen):
+        answer(client, me, run_id, 9, 1)
+
+    details = [result_of(client, me, run_id).json()["alerts"][0]["detail"] for run_id in (paper, old_paper, screen)]
+
+    assert details == ["PHQ-A 9번 문항 · 며칠 동안 (1점) · 종이(실시 10월 20일)",
+                       f"PHQ-A 9번 문항 · 며칠 동안 (1점) · 종이(실시 {last_year}년 12월 28일)",
+                       "PHQ-A 9번 문항 · 며칠 동안 (1점)"]

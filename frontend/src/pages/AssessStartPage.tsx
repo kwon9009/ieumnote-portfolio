@@ -2,6 +2,7 @@ import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 
 import { ApiError, getAssessments, getStudents, startRun } from "../api"
+import { todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
 import type { AssessmentListItem, RunMode, StudentListItem } from "../types"
 
@@ -37,6 +38,7 @@ function AssessStartPage() {
   const [query, setQuery] = useState("") // 학생 코드 찾기 칸
   const [assessmentId, setAssessmentId] = useState("") // 고른 검사. "" = 아직 안 고름
   const [mode, setMode] = useState<RunMode>("onscreen")
+  const [administeredOn, setAdministeredOn] = useState(todayISO()) // 종이 입력만: 학생이 답한 날 (기본 오늘, 오늘 이후 불가)
   const [loadError, setLoadError] = useState("") // 화면을 못 불러왔을 때
   const [error, setError] = useState("") // 시작을 못 했을 때
   const [starting, setStarting] = useState(false) // 보내는 중이면 버튼을 잠근다 (같은 검사를 두 번 시작하지 않게)
@@ -80,7 +82,7 @@ function AssessStartPage() {
     setError("")
     setStarting(true)
     try {
-      const run = await startRun(studentId, assessmentId, mode) // 학생 · 검사 · 방식만 보낸다 (시작 시각은 서버가)
+      const run = await startRun(studentId, assessmentId, mode, administeredOn) // 학생 · 검사 · 방식 (+ 종이면 실시일). 시작 시각은 서버가
       // 종이(A)면 상담사의 응답 입력 화면(2-6)으로, 화면(B)이면 학생 검사 화면(⑦)으로
       navigate(mode === "paper" ? `/runs/${run.id}/paper` : `/runs/${run.id}/take`)
     } catch (err) {
@@ -203,6 +205,26 @@ function AssessStartPage() {
               </span>
             </label>
           ))}
+          {mode === "paper" && (
+            // 종이 입력만: 학생이 종이에 답한 날. 이 날짜가 검사 이력 · 추이 그래프 · 위기 알림 글의 '실시일'이 된다 (4-2-b)
+            // label은 이름만("실시일"), 안내는 aria-describedby로 — 낭독기가 칸 이름을 안내문까지 길게 읽지 않게
+            // min: 연도 오타(2026 → 0226)를 브라우저가 먼저 막는다 — 서버의 하한(EARLIEST_ADMINISTERED_ON)과 같은 값
+            <div className="assess-start-date">
+              <label htmlFor="administered-on">실시일</label>
+              <input
+                id="administered-on"
+                type="date"
+                value={administeredOn}
+                min="2000-01-01"
+                max={todayISO()}
+                required
+                aria-describedby="administered-on-hint"
+                onChange={(e) => setAdministeredOn(e.target.value)}
+              />
+              <span id="administered-on-hint" className="muted">학생이 종이에 답한 날 — 입력하는 날이 아니라도 괜찮아요. 시작한 뒤에는 바꿀 수 없어요</span>
+              {administeredOn === "" && <span className="form-error">실시일을 입력해 주세요</span>}
+            </div>
+          )}
         </fieldset>
       </div>
 
@@ -213,7 +235,7 @@ function AssessStartPage() {
           <p className="muted">시작하면 이 화면이 학생용 검사 모드로 바뀝니다.<br />돌아오려면 상담사 비밀번호가 필요합니다.</p>
         )}
         <button type="button" className="link-button" onClick={goBack}>취소</button>
-        <button type="submit" disabled={student === null || assessmentId === "" || starting}>
+        <button type="submit" disabled={student === null || assessmentId === "" || starting || (mode === "paper" && administeredOn === "")}>
           {starting ? "시작하는 중…" : mode === "paper" ? "응답 입력 시작" : "검사 모드로 시작"}
         </button>
       </div>

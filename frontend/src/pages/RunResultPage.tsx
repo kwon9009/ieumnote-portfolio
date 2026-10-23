@@ -102,9 +102,11 @@ function RunResultPage() {
   const headline: AlertLevel | null = detail.alerts.some((alert) => alert.level === "crisis")
     ? "crisis"
     : detail.alerts.length > 0 ? "check" : null
-  // 시각: 화면 실시는 시작–제출. 종이(2-6)는 학생이 언제 답했는지 알 수 없으니, 상담사가 응답을 입력(채점)한 시각
+  // 시각: 화면 실시는 시작–제출. 종이(2-6)는 머리의 날짜가 실시일(학생이 답한 날)이고, 여기엔 상담사가 입력(채점)한 때 — 다른 날이면 날짜도
   const whenText = detail.mode === "paper"
-    ? (finishedAt !== null ? `입력 ${timeText(finishedAt)}` : "입력 전")
+    ? (finishedAt !== null
+      ? `입력 ${finishedAt.slice(0, 10) === detail.started_at.slice(0, 10) ? "" : `${dateText(finishedAt, detail.started_at)} `}${timeText(finishedAt)}`
+      : "입력 전")
     : `${timeText(detail.started_at)}${finishedAt !== null ? ` – ${timeText(finishedAt)}` : " 시작"}`
 
   return (

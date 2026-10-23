@@ -11,6 +11,7 @@ from .core.security import hash_password
 from .database import Base, SessionLocal
 from .models import Assessment, AssessmentRun, Case, Counselor, Memo, RiskAlert, ScheduleItem, SessionNote, Student
 from .services.builtin_assessments import sync_builtin_assessments
+from .services.run_summary import administered_suffix
 from .services.scoring import score
 
 DEMO_PASSWORD = "maum1234!"  # 두 상담사 계정 공통 데모 비밀번호
@@ -138,22 +139,25 @@ def run() -> None:
     # ── 검사 결과 · 위기 알림 (대시보드 '최근 검사' · 알림 내역 · 추이 시안) — 오늘 기준 날짜. 점수는 채점 엔진으로 계산해 넣는다
     #    (손으로 적은 총점이 응답과 어긋나지 않게). 9번에 1점 이상이면 엔진이 위기로 보고, 알림은 응답 시각에 맞춰 넣는다
     def run(student: Student, assessment_id: str, values: list[int], days_ago: int, hour: int = 10, minute: int = 0,
-            mode: str = "onscreen", acked: bool = False) -> AssessmentRun:
+            mode: str = "onscreen", acked: bool = False, entered_days_ago: int | None = None) -> AssessmentRun:
         definition = db.get(Assessment, assessment_id).definition
-        started = at(-days_ago, hour, minute)
-        responses = [{"no": no, "value": value, "at": (started + timedelta(minutes=no)).isoformat()} for no, value in enumerate(values, start=1)]
+        # 종이 입력은 실시일(days_ago) 00:00이 시작, 상담사가 입력(채점)한 날(entered_days_ago) hour:minute이 끝 (4-2-b).
+        # 화면 실시는 시작 시각부터 문항마다 1분
+        started = at(-days_ago, 0) if mode == "paper" else at(-days_ago, hour, minute)
+        entered = at(-(days_ago if entered_days_ago is None else entered_days_ago), hour, minute) if mode == "paper" else started
+        responses = [{"no": no, "value": value, "at": (entered + timedelta(minutes=no)).isoformat()} for no, value in enumerate(values, start=1)]
         result = score(definition, responses)
         r = AssessmentRun(student_id=student.id, assessment_id=assessment_id, mode=mode, responses=responses,
                           total_score=result.total, band_label=result.band_label, crisis_flag=result.crisis,
-                          started_at=started, finished_at=started + timedelta(minutes=len(values) + 1))
+                          started_at=started, finished_at=entered + timedelta(minutes=len(values) + 1))
         db.add(r)
         db.flush()
         for no in result.crisis_items:
             value = responses[no - 1]["value"]
             label = next(option["label"] for option in definition["scale"] if option["value"] == value)
-            when = started + timedelta(minutes=no + 1)
+            when = entered + timedelta(minutes=no + 1)
             db.add(RiskAlert(student_id=student.id, run_id=r.id, item_no=no, source="assessment_item",
-                             detail=f"{definition['name']} {no}번 문항 · {label} ({value}점)", created_at=when,
+                             detail=f"{definition['name']} {no}번 문항 · {label} ({value}점){administered_suffix(r)}", created_at=when,
                              acknowledged_by=seoyeon.id if acked else None,
                              acknowledged_at=when + timedelta(minutes=19) if acked else None))
         return r
@@ -167,7 +171,7 @@ def run() -> None:
     run(s_c04, "gad_7", [2, 2, 2, 1, 1, 2, 1], 9, 10)           # 11점 중간
     run(s_d19, "phq_a", [1, 1, 1, 1, 1, 1, 1, 0, 0], 12, 10)    # 7점 경미
     run(s_b09, "gad_7", [1, 1, 1, 1, 1, 1, 0], 26, 10)          # 6점 경미 (시안의 WHO-5 '보통' 자리)
-    run(s_b05, "gad_7", [1, 1, 0, 0, 0, 0, 0], 20, 10, mode="paper")  # 2점 정상 — 종이 입력
+    run(s_b05, "gad_7", [1, 1, 0, 0, 0, 0, 0], 20, 10, mode="paper", entered_days_ago=17)  # 2점 정상 — 종이 입력 (실시 20일 전, 사흘 뒤 입력)
     run(s_c21, "phq_a", [1, 1, 1, 0, 0, 0, 0, 0, 0], 29, 10)    # 3점 정상
 
     db.commit()
