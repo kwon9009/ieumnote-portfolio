@@ -1,3 +1,32 @@
+/* 글꼴은 프로젝트 안에서 (public/fonts — 출처 · 사용권은 그 폴더의 README). 학교 PC는 인터넷이 막혀 있을 수 있고, 밖으로 나가는 요청을 없앤다 (P5) */
+@font-face {
+  font-family: "Gowun Batang";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/GowunBatang-Regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Gowun Batang";
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/GowunBatang-Bold.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Gowun Dodum";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/GowunDodum-Regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Nanum Pen Script";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/NanumPenScript-Regular.woff2") format("woff2");
+}
+
 /* 이음노트 디자인 값: 색과 글꼴은 여기서만 정하고, 다른 곳에서는 var(--이름)으로 가져다 쓴다 */
 :root {
   /* 배경 */
@@ -58,6 +87,16 @@ body {
 
 .server-status[data-status="down"] {
   color: var(--clay);
+}
+
+/* 시연 서버(APP_ENV=demo): 가상 데이터라는 표시 — 머리말 · 로그인 화면에 늘 */
+.server-status[data-status="demo"] {
+  display: inline-block;  /* 로그인 화면에선 블록을 상속해 폼 너비의 막대가 되던 것 */
+  padding: 2px 8px;
+  border: 1px solid var(--risk-elevated);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--risk-elevated);
 }
 
 

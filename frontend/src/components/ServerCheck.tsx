@@ -3,12 +3,13 @@ import { useState, useEffect } from "react"
 
 // 서버 상태를 나타내는 타입과, 서버 상태 확인 API의 응답 타입
 type ServerStatus = "checking" | "ok" | "down"
-type HealthResponse = { status: string; service: string }
+type HealthResponse = { status: string; service: string; env?: string }  // env: dev | demo | prod (서버 설정 APP_ENV)
 
 // 서버 상태를 확인하는 컴포넌트 (머리말 · 로그인 화면). 정상일 땐 아무것도 그리지 않는다 — 상담사가 할 일이 없는 글은 띄우지 않는다 (4-2-d)
 function ServerCheck() {
   // 서버 상태를 나타내는 상태값을 관리
   const [serverStatus, setServerStatus] = useState<ServerStatus>("checking")
+  const [env, setEnv] = useState("") // 시연 서버(demo)면 '시연용' 표시를 띄운다
 
   // 화면이 처음 렌더링될 때 서버 상태를 확인
   useEffect(() => {
@@ -26,6 +27,7 @@ function ServerCheck() {
         const data: HealthResponse = await res.json()
         if (data.status === "ok") {
           setServerStatus("ok")
+          setEnv(data.env ?? "")
         } else {
           setServerStatus("down")
         }
@@ -37,10 +39,13 @@ function ServerCheck() {
     checkServerHealth()
   }, [])
 
-  if (serverStatus !== "down") {
-    return null // 확인 중 · 정상: 글 없음
+  if (serverStatus === "down") {
+    return <span className="server-status" data-status="down">서버에 연결되지 않았습니다</span>
   }
-  return <span className="server-status" data-status="down">서버에 연결되지 않았습니다</span>
+  if (env === "demo") {
+    return <span className="server-status" data-status="demo">시연용 · 가상 데이터</span> // 실제 학생 데이터는 정식으로 쓴 뒤에만
+  }
+  return null // 확인 중 · 정상: 글 없음
 }
 
 export default ServerCheck

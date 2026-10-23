@@ -16,3 +16,21 @@ if len(JWT_SECRET) < 32:
 
 # 로그인 유지 시간(분). 상담실 PC는 여럿이 쓸 수 있어서 하루 근무 시간 정도로 짧게 설정
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', 480))    # os.getenv는 문자열을 반환하므로 int로 변환. 기본값은 480분(8시간)
+
+# ── P5-1: 실행 환경 ──
+# dev(개발 PC) | demo(시연 서버 — 가상 데이터, 화면에 '시연용' 표시) | prod(설치형). API 문서(/docs)는 dev에서만 연다
+# 비어 있으면 prod — 닫힌 쪽이 기본(/docs 닫힘 · seed 거부). 개발 PC의 .env에 APP_ENV=dev 를 적는다
+APP_ENV = os.getenv("APP_ENV", "prod")
+if APP_ENV not in ("dev", "demo", "prod"):
+    raise RuntimeError(f"APP_ENV는 dev · demo · prod 중 하나여야 합니다: {APP_ENV}")
+DOCS_ENABLED = APP_ENV == "dev"
+
+# seed가 만드는 데모 계정의 비밀번호. 기본값(maum1234!)은 개발 PC(dev)에서만 — demo · prod에선 .env에 다른 값이 없으면 seed가 거부한다
+DEMO_PASSWORD = os.getenv("DEMO_PASSWORD") or ("maum1234!" if APP_ENV == "dev" else "")
+
+# 로그인 실패 제한(무차별 대입 방지): 같은 이메일로 LOGIN_MAX_FAILURES번 틀리면 LOGIN_LOCK_MINUTES분 동안 막는다
+LOGIN_MAX_FAILURES = int(os.getenv("LOGIN_MAX_FAILURES", 10))
+LOGIN_LOCK_MINUTES = int(os.getenv("LOGIN_LOCK_MINUTES", 15))
+
+# 빌드한 화면(frontend/dist)을 FastAPI가 같이 내보낼 때의 위치. 비우면 화면은 내보내지 않는다 — 개발 PC에선 Vite가 화면을 맡는다
+FRONTEND_DIST = os.getenv("FRONTEND_DIST", "")

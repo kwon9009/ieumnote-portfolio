@@ -1,0 +1,98 @@
+// 4-2-d: walk every counselor screen + the student test screens, dump the visible text and take screenshots.
+import { spawn } from "node:child_process"
+import { writeFileSync } from "node:fs"
+const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
+const PORT = 9356, BASE = process.env.BASE || "http://localhost:5173", PROFILE = process.env.PROFILE || "e2e/profiles/" + (process.env.PROFILE_NAME || "default"), OUT = process.env.OUT || "e2e/out"
+const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!" // seed 계정 비밀번호 — 시연 서버는 DEMO_PASSWORD=… 로
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdio: "ignore" })
+let ws, id = 0; const pending = new Map()
+const send = (method, params = {}) => new Promise((resolve) => { const n = ++id; pending.set(n, resolve); ws.send(JSON.stringify({ id: n, method, params })) })
+const evaluate = async (expr) => (await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value
+async function fill(selector, value) { await evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); })()`) }
+async function waitFor(expr, ms = 8000) { for (let t = 0; t < ms; t += 50) { if (await evaluate(expr)) return true; await sleep(50) } return false }
+async function go(url) { await send("Page.navigate", { url }); await sleep(250); await waitFor("document.readyState === 'complete'") }
+async function shot(name, width = 1280, height = 900) { await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); await sleep(450); const s = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(`${OUT}/${name}`, Buffer.from(s.result.data, "base64")) }
+const text = () => evaluate("document.querySelector('main')?.innerText.replace(/\\n{2,}/g, '\\n').trim() || document.body.innerText.trim()")
+const authed = (path, init = "{}") => `fetch(${JSON.stringify(path)}, Object.assign(${init}, { headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('ieumnote.token') } }))`
+const api = (path, init = "{}") => `${authed(path, init)}.then((r) => r.json())`
+const dump = (label, t) => { console.log(`\n##### ${label}\n${t}`) }
+try {
+  let targets; for (let i = 0; i < 60; i++) { try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); break } catch { await sleep(250) } }
+  ws = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl)
+  await new Promise((r) => ws.addEventListener("open", r))
+  ws.addEventListener("message", (e) => {
+    const m = JSON.parse(e.data)
+    if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id) }
+    if (m.method === "Page.javascriptDialogOpening") { console.log("  [dialog]", m.params.type, "|", m.params.message); send("Page.handleJavaScriptDialog", { accept: false }) }
+    if (m.method === "Runtime.exceptionThrown") console.log("  [page exception]", JSON.stringify(m.params.exceptionDetails).slice(0, 300))
+    if (m.method === "Runtime.consoleAPICalled" && (m.params.type === "error" || m.params.type === "warning")) console.log("  [console]", JSON.stringify(m.params.args).slice(0, 300))
+  })
+  await send("Page.enable"); await send("Runtime.enable")
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await go(`${BASE}/login`); await waitFor("!!document.querySelector('input[type=email]')"); await sleep(400)
+  dump("login", await evaluate("document.body.innerText.trim()"))
+  await shot("42d-login.png", 1280, 700)
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    await fill("input[type=email]", "seoyeon@school.kr"); await fill("input[type=password]", PASSWORD)
+    await evaluate("document.querySelector('button[type=submit]').click()")
+    if (await waitFor("location.pathname === '/' || location.pathname === '/students'", 6000)) break
+    if (attempt === 2) throw new Error("login failed twice")
+    await go(`${BASE}/login`); await waitFor("!!document.querySelector('input[type=email]')"); await sleep(400)
+  }
+  await waitFor("!!document.querySelector('.dash-columns')")
+  dump("home (header + dashboard)", await evaluate("document.body.innerText.replace(/\\n{2,}/g, '\\n').trim()"))
+  await shot("42d-home.png", 1280, 1000)
+
+  await go(`${BASE}/students`); await waitFor("!!document.querySelector('.student-table')")
+  dump("students", await text()); await shot("42d-students.png", 1280, 600)
+
+  const a07 = await evaluate(`${api("/api/students")}.then((rows) => rows.find((r) => r.display_code === '중2-A-07'))`)
+  const c11 = await evaluate(`${api("/api/students")}.then((rows) => rows.find((r) => r.latest_case === null))`)
+  await evaluate("[...document.querySelectorAll('.student-table a')].find((a) => a.textContent === '중2-A-07').click()")
+  await waitFor("/^\\/cases\\/\\d+$/.test(location.pathname) && !!document.querySelector('.note-list, .note-form')")
+  dump("case", await text()); await shot("42d-case.png", 1280, 1100)
+  if (c11) { await go(`${BASE}/students/${c11.id}`); await waitFor("!!document.querySelector('.history')"); dump("student (no case)", await text()); await shot("42d-student.png", 1280, 500) }
+
+  await go(`${BASE}/assess?student=${a07.id}`); await waitFor("!!document.querySelector('.picked-student')")
+  await evaluate("[...document.querySelectorAll('.assess-start-columns fieldset')[0].querySelectorAll('.choice')].find((row) => row.querySelector('.choice-name').textContent === 'PHQ-A').click()")
+  dump("start (B default)", await text()); await shot("42d-start-b.png", 1280, 760)
+  await evaluate("[...document.querySelectorAll('.choice-mode')].find((row) => row.innerText.includes('종이 실시')).click()")
+  await waitFor("!!document.querySelector('.assess-start-date input')")
+  dump("start (A)", await text()); await shot("42d-start-a.png", 1280, 760)
+  await evaluate("document.querySelector('.assess-start button[type=submit]').click()")
+  await waitFor("/^\\/runs\\/\\d+\\/paper$/.test(location.pathname) && !!document.querySelector('.paper-row[role=radiogroup]')")
+  const paperRun = Number((await evaluate("location.pathname")).split("/")[2])
+  dump("paper entry", await text()); await shot("42d-paper.png", 1280, 800)
+  // delete it (dialog is dismissed by the handler → nothing happens); then really delete via API to keep the demo DB clean
+  await evaluate(`${authed(`/api/runs/${paperRun}`, "{ method: 'DELETE' }")}.then((r) => r.status)`)
+
+  // finished paper run from seed (중2-B-05 GAD-7) and a crisis run (중2-A-07 today's PHQ-A)
+  const runs = await evaluate(`${api(`/api/students/${a07.id}/runs`)}.then((b) => b.runs.map((r) => ({ id: r.id, done: r.finished_at !== null, mode: r.mode, level: r.alert_level })))`)
+  const crisis = runs.find((r) => r.done && r.level === "crisis")
+  await go(`${BASE}/runs/${crisis.id}`); await waitFor("!!document.querySelector('.result-items')")
+  dump("result (crisis, onscreen)", await text()); await shot("42d-result.png", 1280, 900)
+  const b05 = await evaluate(`${api("/api/students")}.then((rows) => rows.find((r) => r.display_code === '중2-B-05'))`)
+  const paperDone = await evaluate(`${api(`/api/students/${b05.id}/runs`)}.then((b) => b.runs.find((r) => r.mode === 'paper' && r.finished_at !== null))`)
+  await go(`${BASE}/runs/${paperDone.id}`); await waitFor("!!document.querySelector('.result-items')")
+  dump("result (paper, head only)", await evaluate("document.querySelector('.result-head').innerText.replace(/\\n+/g, ' | ')"))
+
+  // student test screens: start an onscreen run via API, open the take page (test mode), intro → item → exit → ended
+  const take = await evaluate(`${api("/api/runs", `{ method: 'POST', body: JSON.stringify({ student_id: ${a07.id}, assessment_id: 'gad_7', mode: 'onscreen' }) }`)}.then((b) => b.id)`)
+  await go(`${BASE}/runs/${take}/take`); await waitFor("!!document.querySelector('.take-card')")
+  dump("take: intro", await evaluate("document.body.innerText.replace(/\\n{2,}/g, '\\n').trim()")); await shot("42d-take-intro.png", 1280, 760)
+  await evaluate("[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '시작할게요').click()")
+  await waitFor("!!document.querySelector('.take-options')")
+  dump("take: item", await evaluate("document.body.innerText.replace(/\\n{2,}/g, '\\n').trim()")); await shot("42d-take-item.png", 1280, 760)
+  await evaluate("document.querySelector('.take-exit').click()")
+  await waitFor("!!document.querySelector('.take-password')")
+  dump("take: counselor exit", await evaluate("document.body.innerText.replace(/\\n{2,}/g, '\\n').trim()")); await shot("42d-take-exit.png", 1280, 700)
+  await fill(".take-password", PASSWORD)
+  await evaluate("document.querySelector('.take-password').closest('form').requestSubmit()")
+  await waitFor("!!document.querySelector('.take-ended')")
+  dump("take: ended", await evaluate("document.body.innerText.replace(/\\n{2,}/g, '\\n').trim()")); await shot("42d-take-ended.png", 1280, 500)
+  await evaluate(`${authed(`/api/runs/${take}`, "{ method: 'DELETE' }")}.then((r) => r.status)`)
+} catch (err) {
+  console.error(err)
+  process.exitCode = 1 // 실패하면 종료 코드 1 — CI · 사람이 알아채게
+} finally { await send("Browser.close").catch(() => {}); process.exit(process.exitCode ?? 0) }

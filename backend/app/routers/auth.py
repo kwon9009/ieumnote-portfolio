@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
+from ..core import login_guard
 from ..core.security import DUMMY_HASH, create_access_token, verify_password
 from ..database import get_db
 from ..deps import get_current_counselor
@@ -20,19 +21,26 @@ def login(
     # Depends(get_db) : FastAPI에서 제공하는 의존성 주입. get_db()를 호출해서 DB 세션을 만들어서 db에 넣어줌
     db: Annotated[Session, Depends(get_db)],
 ):
-    """이메일(username 칸)과 비밀번호가 맞으면 로그인 토큰을 돌려준다."""
+    """이메일(username 칸)과 비밀번호가 맞으면 로그인 토큰을 돌려준다. 같은 이메일로 너무 많이 틀리면 잠시 막는다(429, P5 점검 2)."""
+    if login_guard.is_locked(form.username):
+        seconds = login_guard.retry_after(form.username)
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            detail=f"로그인 시도가 너무 많습니다. {max(1, -(-seconds // 60))}분 뒤에 다시 시도하세요.",
+                            headers={"Retry-After": str(seconds)})
     counselor = db.query(Counselor).filter(Counselor.email == form.username).first()  # 이메일로 상담사 찾기
 
     # 없는 이메일이어도 가짜 해시로 한 번 확인한다 -> 응답 시간이 같아져서 가입 여부가 새지 않는다
     password_ok = verify_password(form.password, counselor.password_hash if counselor else DUMMY_HASH)
 
     if counselor is None or not password_ok:  # 이메일이 없거나, 비밀번호가 틀리면
+        login_guard.record_failure(form.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="이메일 또는 비밀번호가 올바르지 않습니다.", # 둘 중 무엇이 틀렸는지 알려주면 가입 여부가 새므로, 그냥 "둘 중 하나가 틀렸다"라고만 알려준다
             headers={"WWW-Authenticate": "Bearer"}, # 
         )
 
+    login_guard.clear(form.username)
     return {"access_token": create_access_token(counselor.id), "token_type": "bearer"}  # 로그인 토큰을 만들어서 돌려준다
 
 @router.get("/auth/me", response_model=CounselorOut)

@@ -4,9 +4,11 @@
 주의: 실행할 때마다 표 안의 데이터를 전부 지우고 새로 채운다 (개발용 DB니까 괜찮다).
 
 """
+import os
 from datetime import datetime, time, timedelta
 
 from .core.clock import now_kst
+from .core.config import APP_ENV, DEMO_PASSWORD  # 데모 계정 비밀번호는 설정에서 (시연 서버는 .env에 다른 값)
 from .core.security import hash_password
 from .database import Base, SessionLocal
 from .models import Assessment, AssessmentRun, Case, Counselor, Memo, RiskAlert, ScheduleItem, SessionNote, Student
@@ -14,10 +16,13 @@ from .services.builtin_assessments import sync_builtin_assessments
 from .services.run_summary import administered_suffix
 from .services.scoring import score
 
-DEMO_PASSWORD = "maum1234!"  # 두 상담사 계정 공통 데모 비밀번호
-
 
 def run() -> None:
+    # 안전장치 둘 — 표를 비우기 전에 (P5-1 검토): 설치형(prod) DB는 seed로 지우지 않는다, demo · prod의 데모 비밀번호는 기본값이면 안 된다
+    if APP_ENV == "prod" and os.getenv("SEED_FORCE") != "1":
+        raise SystemExit("APP_ENV=prod(설치형) DB에는 seed를 돌리지 않습니다 — 표를 전부 비웁니다. 정말 필요하면 SEED_FORCE=1 과 함께.")
+    if APP_ENV != "dev" and DEMO_PASSWORD in ("", "maum1234!"):
+        raise SystemExit("APP_ENV가 dev가 아니면 .env의 DEMO_PASSWORD를 기본값(maum1234!)이 아닌 값으로 두세요.")
 
     db = SessionLocal()
 
@@ -183,7 +188,7 @@ def run() -> None:
           f"상담일지 {db.query(SessionNote).count()}건 생성 완료")
     print(f"기본 제공 검사 {len(assessment_ids)}종: {', '.join(assessment_ids)}")
     print(f"일정 {db.query(ScheduleItem).count()}건, 메모 {db.query(Memo).count()}건, 검사 결과 {db.query(AssessmentRun).count()}건, 위기 알림 {db.query(RiskAlert).count()}건 (오늘 {today} 기준)")
-    print(f"데모 계정: seoyeon@school.kr / jihun@school.kr (비밀번호: {DEMO_PASSWORD})")
+    print(f"데모 계정: seoyeon@school.kr / jihun@school.kr" + (f" (비밀번호: {DEMO_PASSWORD})" if APP_ENV == "dev" else " (비밀번호: .env의 DEMO_PASSWORD 값)"))
     print(f"{seoyeon.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == seoyeon.id).count()}명")
     print(f"{jihun.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == jihun.id).count()}명")
     db.close()

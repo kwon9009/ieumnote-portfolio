@@ -16,3 +16,7 @@ __pycache__/
 # 프론트 (0-6에서 생길 예정)
 node_modules/
 dist/
+
+# 화면 시험 결과물 (frontend/e2e/README.md)
+frontend/e2e/out/
+frontend/e2e/profiles/

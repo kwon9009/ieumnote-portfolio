@@ -7,11 +7,10 @@ from datetime import datetime                   # 케이스를 연 날짜(opened
 
 import pytest
 from fastapi.testclient import TestClient       # FastAPI 테스트용 클라이언트. 앱을 직접 호출하므로 서버를 띄우지 않아도 됨
-from sqlalchemy import create_engine            # DB 연결을 관리하는 engine을 만드는 함수
 from sqlalchemy.orm import sessionmaker         # DB 세션을 찍어 내는 틀을 만드는 도구
 
 from app.core.security import hash_password     # 비밀번호를 해시로 바꾸는 함수
-from app.database import Base, get_db           # Base: 모든 테이블 모델의 뿌리(테이블 목록을 갖고 있음) / get_db: 요청마다 DB 세션을 빌려주는 의존성
+from app.database import Base, get_db, make_engine  # Base: 모든 테이블 모델의 뿌리 / get_db: 요청마다 DB 세션을 빌려주는 의존성 / make_engine: 외래 키 검사가 켜진 엔진
 from app.main import app                        # FastAPI 앱 객체
 from app.models import Case, Counselor, SessionNote, Student  # 테이블 모델 (DB의 표 하나 = 클래스 하나)
 
@@ -71,7 +70,7 @@ def client(tmp_path):   # tmp_path : pytest가 테스트마다 새로 만들어 
     # 1) 테스트 전용 DB - 개발용 ieumnote.db는 건드리지 않음
     # SQLite는 기본적으로 연결을 만든 스레드에서만 쓰게 되어 있어서,
     # FastAPI처럼 여러 스레드가 쓰는 환경에서는 check_same_thread=False를 넣어야 함
-    engine = create_engine(f"sqlite:///{tmp_path / 'test.db'}", connect_args={"check_same_thread": False})
+    engine = make_engine(f"sqlite:///{tmp_path / 'test.db'}")  # 운영과 같은 엔진 설정 (외래 키 검사 켜짐, check_same_thread=False)
     TestingSession = sessionmaker(bind=engine)  # 이 engine(테스트 DB)에 연결된 세션을 찍어 내는 틀
     Base.metadata.create_all(bind=engine)       # 테이블 만들기. ieumnote.db가 아니라 tmp_path/test.db에 새로 만듦
 
@@ -110,7 +109,7 @@ def login_as(client):
 def db(client, tmp_path):
     """테스트 DB를 직접 들여다볼 때 쓰는 세션. client가 만든 바로 그 파일(tmp_path/test.db)에 연결한다.
     client를 먼저 받는 이유: client가 DB 파일과 테스트 데이터를 만든 다음이어야 하므로."""
-    engine = create_engine(f"sqlite:///{tmp_path / 'test.db'}")     # 테스트 DB 파일에 연결
+    engine = make_engine(f"sqlite:///{tmp_path / 'test.db'}")       # 테스트 DB 파일에 연결 (외래 키 검사 켜짐)
     session = sessionmaker(bind=engine)()                           # 세션을 찍어 내고
     yield session                                                   # 테스트 함수에 넘겨 준 뒤, 테스트가 끝나면 아래 finally에서 닫는다
     session.close()                                                 # 테스트가 끝나면 세션을 닫는다
