@@ -65,9 +65,10 @@ def run() -> None:
     db.flush()
 
     # ── 케이스 ─────────────────────────────────────────────
-    def case(s: Student, risk: str, status: str = "open", opened: str = "2026-05-12") -> Case:
+    def case(s: Student, risk: str, status: str = "open", opened: str = "2026-05-12", closed: str | None = None) -> Case:
         c = Case(student_id=s.id, risk_level=risk, status=status,
-                 opened_at=datetime.fromisoformat(opened))
+                 opened_at=datetime.fromisoformat(opened),
+                 closed_at=datetime.fromisoformat(closed) if closed else None)  # 종결한 케이스는 종결 시각도 (4-5: 종결 주소가 찍는 것과 같은 모양)
         db.add(c)
         return c
 
@@ -78,7 +79,7 @@ def run() -> None:
     case(s_d19, "watch", opened="2026-07-01")
     case(s_b09, "watch", status="monitoring", opened="2026-05-20")
     case(s_b05, "none", opened="2026-07-15")
-    case(s_c21, "none", status="closed", opened="2026-03-05")
+    case(s_c21, "none", status="closed", opened="2026-03-05", closed="2026-07-20 15:00")
     db.flush()
 
     # ── 중2-A-07의 상담 일지 5건 (케이스 상세 시안 내용 그대로) ──

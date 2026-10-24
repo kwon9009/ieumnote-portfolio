@@ -377,6 +377,55 @@ a {
   font-family: var(--font-note);  /* 학생 코드는 기록 글자 */
 }
 
+/* 케이스 머리의 위험도 · 상태 고르기 (4-5): 고르면 바로 저장. 위험도는 뱃지와 같은 색(.risk[data-risk]) */
+.risk-select,
+.status-select {
+  padding: 2px 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: var(--paper);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.risk-select:disabled,
+.status-select:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.case-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.case-meta .link-button {
+  font-size: inherit;
+}
+
+/* 종결한 케이스: 일지 대신 '다시 접수' 하나 */
+.case-closed-actions {
+  margin: 16px 0;
+}
+
+.case-closed-actions button {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--moss);
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+
+.case-closed-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 /* 상담일지 목록 */
 .note-list {
   list-style: none;  /* 줄 앞의 점(•)을 없앤다 */

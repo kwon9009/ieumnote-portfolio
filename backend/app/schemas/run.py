@@ -163,6 +163,7 @@ class RunSummary(BaseModel):
 
 
 class StudentRuns(BaseModel):
-    """학생별 검사 이력: 학생 기본 정보 + 실시 목록(최근에 시작한 것부터). 케이스 없는 학생의 화면도 이것 하나로 그린다."""
-    student: StudentBrief
+    """학생별 검사 이력: 학생 기본 정보 + 실시 목록(최근에 시작한 것부터). 케이스 없는 학생의 화면도 이것 하나로 그린다.
+    student.case_id: 가장 최근 케이스(종결 포함) — 있으면 학생 화면이 케이스 화면으로 보낸다 (4-5)."""
+    student: StudentWithCase
     runs: list[RunSummary]

@@ -42,8 +42,9 @@ def add_test_data(db):
         db.flush()  # 학생 id 발급 (케이스의 student_id로 써야 하므로)
         return s
 
-    def case(s, risk, status, opened):  # 케이스 하나를 넣고 돌려주는 도우미
-        c = Case(student_id=s.id, risk_level=risk, status=status, opened_at=datetime.fromisoformat(opened))
+    def case(s, risk, status, opened, closed=None):  # 케이스 하나를 넣고 돌려주는 도우미. 종결한 케이스는 종결 시각도
+        c = Case(student_id=s.id, risk_level=risk, status=status, opened_at=datetime.fromisoformat(opened),
+                 closed_at=datetime.fromisoformat(closed) if closed else None)
         db.add(c)
         db.flush()  # 케이스 id 발급 (상담일지의 case_id로 써야 하므로)
         return c
@@ -52,8 +53,8 @@ def add_test_data(db):
     case(student("중3-B-12", 3, me), "elevated", "open", "2026-06-10")
     case(student("중1-B-09", 1, me), "watch", "monitoring", "2026-05-20")
     c21 = student("중3-C-21", 3, me)
-    case(c21, "crisis", "closed", "2026-01-10")  # 예전 케이스
-    case(c21, "none", "closed", "2026-03-05")    # 최근 케이스 → 목록엔 이것이 나와야 함
+    case(c21, "crisis", "closed", "2026-01-10", "2026-02-20 15:00")  # 예전 케이스
+    case(c21, "none", "closed", "2026-03-05", "2026-07-18 15:00")    # 최근 케이스 → 목록엔 이것이 나와야 함
     student("중2-C-11", 2, me)                    # 케이스 없는 학생
     case(student("중1-A-02", 1, other), "crisis", "open", "2026-04-02")
 

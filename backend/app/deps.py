@@ -132,6 +132,23 @@ def get_my_alert(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="알림을 찾을 수 없습니다.")
     return alert
 
+CASE_CLOSED = "종결한 케이스입니다. 다시 온 학생은 새로 접수하세요."
+
+
+def get_my_open_case(case: Annotated[Case, Depends(get_my_case)]) -> Case:
+    """'내 학생의 케이스'이고 종결 전이면 돌려준다. 종결했으면 409 — 일지는 진행 중 케이스에만 쓴다 (4-5 검토: 화면만이 아니라 서버도 막는다)."""
+    if case.status == "closed":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CASE_CLOSED)
+    return case
+
+
+def get_my_open_note(note: Annotated[SessionNote, Depends(get_my_note)]) -> SessionNote:
+    """'내 학생의 상담일지'이고 그 케이스가 종결 전이면 돌려준다. 종결했으면 409 — 고치기 · 지우기도 막는다."""
+    if note.case.status == "closed":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CASE_CLOSED)
+    return note
+
+
 def get_open_run(run: Annotated[AssessmentRun, Depends(get_my_run)]) -> AssessmentRun:
     """'내 학생의 검사'이고 아직 제출 전이면 돌려준다. 이미 제출했으면 409 — 문항 받기 · 저장 · 제출은 제출 전에만."""
     if run.finished_at is not None:

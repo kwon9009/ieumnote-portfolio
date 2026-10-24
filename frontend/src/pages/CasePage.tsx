@@ -1,23 +1,35 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 
-import { ApiError, deleteNote, getCase } from "../api"
+import { ApiError, deleteNote, getCase, updateCase } from "../api"
+import IntakeForm from "../components/IntakeForm"
 import NoteForm from "../components/NoteForm"
 import { dateText, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
 import { RISK_LABEL, STATUS_LABEL } from "../labels"
-import type { CaseDetail, NoteOut } from "../types"
+import type { CaseDetail, CaseStatus, CaseUpdate, NoteOut, RiskLevel } from "../types"
 
-// 케이스 상세 화면: 학생 · 위험도 · 상태, 그 학생의 검사 이력, 상담일지(최신순)
+// 케이스 상세 화면: 학생 · 위험도 · 상태, 상담일지(최신순), 그 학생의 검사 이력
+// 위험도 · 상태는 머리에서 고르면 바로 저장되고, 종결도 여기서 한다 (4-5). 종결한 케이스는 읽기만 — 다시 온 학생은 새로 접수
+// 케이스마다 새로 그린다(key) — '다시 접수'로 /cases/A → /cases/B로 갈 때 옛 화면의 상태(잠금 · 열어 둔 칸 · 옛 내용)가 남지 않게 (4-5 검토)
 function CasePage() {
   const { caseId = "" } = useParams() // 주소 /cases/:caseId의 값 (글자). 타입상 없을 수도 있어서 빈 글자로 채워 둔다
+  return <CaseView key={caseId} caseId={caseId} />
+}
+
+function CaseView({ caseId }: { caseId: string }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [detail, setDetail] = useState<CaseDetail | null>(null) // null = 아직 불러오는 중
   const [error, setError] = useState("")
   const [reloadCount, setReloadCount] = useState(0) // 일지를 저장할 때마다 1씩 늘려서, 아래 효과가 다시 케이스를 불러오게 한다
+  const [saveError, setSaveError] = useState("") // 위험도 · 상태 · 종결이 실패한 이유
+  const [busy, setBusy] = useState(false) // 저장하는 동안 고르기 · 단추를 잠근다
+  const [closing, setClosing] = useState(false) // 종결 칸을 열었는가
+  const [reopening, setReopening] = useState(false) // 종결한 케이스에서 '다시 접수' 칸을 열었는가
+  const [noteDraft, setNoteDraft] = useState(false) // 새 상담일지 칸에 적던 글이 있는가 — 종결하기 전에 한 번 묻는다
 
-  // 처음 그려진 뒤, 그리고 caseId나 reloadCount가 바뀔 때마다: 그 케이스를 다시 불러온다
+  // 처음 그려진 뒤, 그리고 reloadCount가 바뀔 때마다: 그 케이스를 다시 불러온다 (caseId가 바뀌면 부품 자체가 새로 그려진다)
   useEffect(() => {
     async function loadCase() {
       try {
@@ -27,12 +39,12 @@ function CasePage() {
       }
     }
     loadCase()
-  }, [caseId, reloadCount]) // caseId나 reloadCount가 바뀌면 다시 불러온다
+  }, [caseId, reloadCount])
 
   // 일지를 쓰거나 고치거나 지운 뒤: 케이스를 다시 불러오게 한다
-    function reload() {
-        setReloadCount(reloadCount + 1)
-    }
+  function reload() {
+    setReloadCount(reloadCount + 1)
+  }
 
   // 돌아가기: 들어온 곳으로(홈 · 학생 목록 · 결과 화면). 주소를 직접 쳐서 연 첫 페이지면 학생 목록으로 — 다른 화면의 '← 돌아가기'와 같은 규칙
   function goBack() {
@@ -43,7 +55,22 @@ function CasePage() {
     }
   }
 
-    if (error) {
+  // 위험도 · 상태 · 종결: 서버가 돌려준 케이스로 화면을 바꾼다. 성공했는지 돌려준다 (종결 칸을 닫을지 정하려고)
+  async function change(changes: CaseUpdate): Promise<boolean> {
+    setSaveError("")
+    setBusy(true)
+    try {
+      setDetail(await updateCase(caseId, changes))
+      return true
+    } catch (err) {
+      setSaveError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (error) {
     return (
       <section>
         <p className="form-error">{error}</p>
@@ -55,22 +82,96 @@ function CasePage() {
     return <p className="muted">불러오는 중…</p>
   }
 
-    return (
+  const closed = detail.status === "closed"
+
+  return (
     <section className="case">
       <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
 
       <div className="case-head">
         <h2>{detail.student.display_code}</h2>
-        <span className="risk" data-risk={detail.risk_level}>{RISK_LABEL[detail.risk_level]}</span>
+        {closed ? (
+          <span className="risk" data-risk={detail.risk_level}>{RISK_LABEL[detail.risk_level]}</span>
+        ) : (
+          // 위험도: 고르면 바로 저장 — 고르는 것이 곧 기록. 색은 뱃지와 같다 (.risk[data-risk])
+          <select
+            className="risk risk-select"
+            data-risk={detail.risk_level}
+            value={detail.risk_level}
+            aria-label="위험도"
+            disabled={busy}
+            onChange={(e) => change({ risk_level: e.target.value as RiskLevel })}
+          >
+            {(Object.keys(RISK_LABEL) as RiskLevel[]).map((level) => (
+              <option key={level} value={level}>{RISK_LABEL[level]}</option>
+            ))}
+          </select>
+        )}
         <Link className="start-assessment" to={`/assess?student=${detail.student.id}`}>검사 시작</Link>
       </div>
-      <p className="muted">
-        {STATUS_LABEL[detail.status]} · {dateText(detail.opened_at, todayISO())} 접수
-        {detail.closed_at && <span> · {dateText(detail.closed_at, todayISO())} 종결</span>}
+      <p className="muted case-meta">
+        {closed ? (
+          <>
+            {STATUS_LABEL.closed} · {dateText(detail.opened_at, todayISO())} 접수
+            {detail.closed_at && <> · {dateText(detail.closed_at, todayISO())} 종결</>}
+          </>
+        ) : (
+          <>
+            {/* 상태: 진행 중 ↔ 모니터링. 종결은 따로 — 되돌릴 수 없어서 칸을 열어 한 번 더 묻는다 */}
+            <select
+              className="status-select"
+              value={detail.status}
+              aria-label="상태"
+              disabled={busy}
+              onChange={(e) => change({ status: e.target.value as CaseStatus })}
+            >
+              <option value="open">{STATUS_LABEL.open}</option>
+              <option value="monitoring">{STATUS_LABEL.monitoring}</option>
+            </select>
+            {" · "}{dateText(detail.opened_at, todayISO())} 접수
+            {" · "}
+            <button type="button" className="link-button" onClick={() => setClosing(true)} disabled={busy || closing}>종결하기</button>
+          </>
+        )}
       </p>
-      {detail.summary && <p className="muted">{detail.summary}</p>}
-      {/* 상담일지가 먼저 — 회기 전엔 지난 일지 · 다음 계획을 읽고 쓴다. 검사는 아래 (4-2-d 검토) */}
-        <NoteForm caseId={caseId} onSaved={reload} />
+      {detail.summary && <p className="muted case-summary">{detail.summary}</p>}
+      {saveError && <p className="form-error">{saveError}</p>}
+
+      {closing && (
+        <CloseForm
+          initial={detail.summary ?? ""}
+          busy={busy}
+          onCancel={() => setClosing(false)}
+          onClose={async (summary) => {
+            // 새 상담일지 칸에 적던 글은 종결하면 사라진다(칸이 닫힌다) — 저장하지 않은 글이 있으면 한 번 묻는다
+            if (noteDraft && !window.confirm("적던 상담일지가 있습니다. 저장하지 않고 종결할까요?")) {
+              return
+            }
+            if (await change({ status: "closed", summary })) {
+              setClosing(false)
+            }
+          }}
+        />
+      )}
+
+      {closed ? (
+        // 종결한 케이스엔 일지를 더 쓰지 않는다. 다시 온 학생은 새 케이스로 — 접수 사유를 적을 수 있게 같은 접수 칸을 연다
+        reopening ? (
+          <IntakeForm
+            studentId={detail.student.id}
+            title="다시 접수"
+            onOpened={(newCaseId) => navigate(`/cases/${newCaseId}`, { replace: true })} // replace : 뒤로 가기가 종결 화면으로 돌아오지 않게
+            onCancel={() => setReopening(false)}
+          />
+        ) : (
+          <div className="case-closed-actions">
+            <button type="button" onClick={() => setReopening(true)}>다시 접수</button>
+          </div>
+        )
+      ) : (
+        // 상담일지가 먼저 — 회기 전엔 지난 일지 · 다음 계획을 읽고 쓴다. 검사는 아래 (4-2-d 검토)
+        <NoteForm caseId={caseId} onSaved={reload} onDirtyChange={setNoteDraft} />
+      )}
       <h3>상담일지 · {detail.notes.length}건</h3>
       {detail.notes.length === 0 ? (
         <p className="muted">상담일지가 없습니다.</p>
@@ -79,8 +180,9 @@ function CasePage() {
           {detail.notes.map((note, index) => (
             <NoteItem key={note.id}
             caseId={caseId}
-            note={note} 
-            session={detail.notes.length - index} 
+            note={note}
+            session={detail.notes.length - index}
+            readOnly={closed}
             onChanged={reload}
             />
           ))}
@@ -92,11 +194,42 @@ function CasePage() {
   )
 }
 
-// 상담일지 한 건. "고치기"를 누르면 그 자리가 고치기 폼으로 바뀐다
-function NoteItem({ caseId, note, session, onChanged }: {
+// 종결 칸: 케이스 요약 한 줄(선택 — 접수 때 적은 사유가 미리 들어 있다)을 받고 종결한다. 되돌릴 수 없어서 칸을 열어 한 번 더 묻는 셈
+function CloseForm({ initial, busy, onCancel, onClose }: {
+  initial: string
+  busy: boolean
+  onCancel: () => void
+  onClose: (summary: string) => void
+}) {
+  const [summary, setSummary] = useState(initial)
+
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    onClose(summary)
+  }
+
+  return (
+    <form className="note-form case-close" onSubmit={handleSubmit}>
+      <h3>종결</h3>
+      <label>
+        케이스 요약 (선택)
+        <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={3} maxLength={500} />
+      </label>
+      <p className="muted">종결하면 이 케이스는 읽기만 할 수 있습니다. 다시 온 학생은 새로 접수합니다.</p>
+      <div className="note-form-buttons">
+        <button type="submit" disabled={busy}>{busy ? "저장 중…" : "종결하기"}</button>
+        <button type="button" className="secondary" onClick={onCancel} disabled={busy}>취소</button>
+      </div>
+    </form>
+  )
+}
+
+// 상담일지 한 건. "고치기"를 누르면 그 자리가 고치기 폼으로 바뀐다. 종결한 케이스에선 읽기만(열어 둔 고치기 칸도 닫힌다 — 서버도 409)
+function NoteItem({ caseId, note, session, readOnly, onChanged }: {
   caseId: string
   note: NoteOut
   session: number
+  readOnly: boolean
   onChanged: () => void // 고치거나 지운 뒤 부모에게 "다시 불러와 주세요"
 }) {
   const [editing, setEditing] = useState(false) // 지금 고치는 중인가
@@ -113,9 +246,9 @@ function NoteItem({ caseId, note, session, onChanged }: {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
     }
-}
+  }
 
-  if (editing) {
+  if (editing && !readOnly) {
     return (
       <li className="note">
         <NoteForm
@@ -138,10 +271,12 @@ function NoteItem({ caseId, note, session, onChanged }: {
       </div>
       <p className="note-content">{note.content}</p>
       {note.next_plan && <p className="note-plan">다음 계획 — {note.next_plan}</p>}
-      <div className="note-actions">
-        <button type="button" onClick={() => setEditing(true)}>고치기</button>
-        <button type="button" onClick={handleDelete}>지우기</button>
-      </div>
+      {!readOnly && (
+        <div className="note-actions">
+          <button type="button" onClick={() => setEditing(true)}>고치기</button>
+          <button type="button" onClick={handleDelete}>지우기</button>
+        </div>
+      )}
       {error && <p className="form-error">{error}</p>}
     </li>
   )

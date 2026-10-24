@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react"
-import { Link, useLocation, useNavigate, useParams } from "react-router"
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router"
 
 import { ApiError, getStudentRuns } from "../api"
+import IntakeForm from "../components/IntakeForm"
 import { RunTable } from "../components/RunHistory"
 import type { StudentRuns } from "../types"
 
-// 학생 화면 — 케이스 없는 학생의 검사 이력 (상담 없이 검사만 하는 학생, 2-5 ①-b)
-// 케이스가 있는 학생은 케이스 화면에 같은 표가 있다. 학생 목록에서 케이스 없는 학생의 코드를 누르면 여기로 온다
+// 학생 화면 — 케이스가 한 번도 없던 학생: 검사 이력(상담 없이 검사만 하는 학생, 2-5 ①-b) + 접수 (4-5)
+// 케이스가 있는 학생은 케이스 화면이 같은 표를 보여 주므로 그리로 보낸다 (학생 목록의 코드 링크와 같은 규칙; 종결한 케이스면 그 화면의 '다시 접수'로)
 function StudentPage() {
   const { studentId = "" } = useParams() // 주소 /students/:studentId의 값 (글자)
   const navigate = useNavigate()
@@ -45,6 +46,9 @@ function StudentPage() {
   if (data === null) {
     return <p className="muted">불러오는 중…</p>
   }
+  if (data.student.case_id !== null) {
+    return <Navigate to={`/cases/${data.student.case_id}`} replace /> // replace : 뒤로 가기로 이 화면에 돌아오지 않게
+  }
 
   return (
     <section className="case">
@@ -54,6 +58,14 @@ function StudentPage() {
         {data.student.grade !== null && <span className="muted">{data.student.grade}학년</span>}
         <Link className="start-assessment" to={`/assess?student=${data.student.id}`}>검사 시작</Link>
       </div>
+      {/* 접수: 상담을 시작하는 학생은 케이스를 연다 — 그때부터 상담일지 · 위험도가 케이스에 붙는다.
+          접수한 뒤의 학생 화면은 거쳐 가는 단계라 방문 기록에서 치운다(replace) — 케이스 화면의 '← 돌아가기'가 들어온 곳(학생 목록 · 홈)으로 가게.
+          주소를 직접 쳐서 연 첫 페이지면 그대로 둔다 (검사 시작 화면과 같은 규칙) */}
+      <IntakeForm
+        studentId={studentId}
+        title="접수"
+        onOpened={(caseId) => navigate(`/cases/${caseId}`, { replace: location.key !== "default" })}
+      />
       <RunTable runs={data.runs} />
     </section>
   )

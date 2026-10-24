@@ -741,7 +741,8 @@ def test_history_is_newest_first_with_summaries(client, login_as):
 
     body = history_of(client, me).json()
 
-    assert body["student"] == {"id": student_id_of(client, me, "중2-A-07"), "display_code": "중2-A-07", "grade": 2}
+    assert {key: body["student"][key] for key in ("id", "display_code", "grade")} == {"id": student_id_of(client, me, "중2-A-07"), "display_code": "중2-A-07", "grade": 2}
+    assert body["student"]["case_id"] is not None  # 최근 케이스 번호도 같이 (4-5) — 값은 test_student_runs_carry_latest_case_id에서
     assert [run["id"] for run in body["runs"]] == [still_open, done]
     latest, earlier = body["runs"]
     assert (latest["assessment"]["name"], latest["finished_at"], latest["total_score"]) == ("GAD-7", None, None)
@@ -1020,3 +1021,16 @@ def test_an_answer_saved_just_before_the_delete_keeps_the_run(client, login_as, 
     assert (response.status_code, response.json()["detail"]) == (409, "답이 저장된 검사는 지울 수 없습니다. 이어서 입력하거나 그대로 두세요.")
     assert saved_run(db, run_id).responses == answer_from_student
     assert delete_logs(db) == []
+
+
+# ── 학생 화면용 case_id (4-5) ───────────────────────────────
+def test_student_runs_carry_latest_case_id(client, login_as):
+    """학생별 검사 이력의 학생 정보에 가장 최근 케이스 번호가 실린다 — 케이스 없는 학생은 null (학생 화면이 어디로 갈지 정한다)."""
+    me = login_as("test@school.kr")
+    rows = {row["display_code"]: row for row in client.get("/api/students", headers=me).json()}
+
+    with_case = client.get(f"/api/students/{rows['중2-A-07']['id']}/runs", headers=me).json()
+    without = client.get(f"/api/students/{rows['중2-C-11']['id']}/runs", headers=me).json()
+
+    assert with_case["student"]["case_id"] == rows["중2-A-07"]["latest_case"]["id"]
+    assert without["student"]["case_id"] is None

@@ -144,3 +144,19 @@ def test_content_is_stored_without_surrounding_whitespace(client, login_as):
     response = client.post(f"/api/cases/{case_id}/notes", json={"held_at": "2026-09-01T14:00:00", "content": "  라포 형성  \n"}, headers=me)
 
     assert (response.status_code, response.json()["content"]) == (201, "라포 형성")
+
+
+# ── 종결한 케이스 (4-5) ─────────────────────────────────────
+def test_notes_are_blocked_on_closed_case(client, login_as):
+    """종결한 케이스에는 일지를 쓸 수도, 있던 일지를 고치거나 지울 수도 없다(409) — 화면만이 아니라 서버가 막는다."""
+    me = login_as("test@school.kr")
+    closed_case_id = case_id_of(client, me, "중3-C-21")  # 종결한 케이스
+    refused = client.post(f"/api/cases/{closed_case_id}/notes", json=NEW_NOTE, headers=me)
+    assert (refused.status_code, refused.json()["detail"]) == (409, "종결한 케이스입니다. 다시 온 학생은 새로 접수하세요.")
+
+    open_case_id = case_id_of(client, me, "중2-A-07")  # 일지 3건이 있는 진행 중 케이스를 종결한 뒤
+    note_id = client.get(f"/api/cases/{open_case_id}", headers=me).json()["notes"][0]["id"]
+    assert client.patch(f"/api/cases/{open_case_id}", json={"status": "closed"}, headers=me).status_code == 200
+    assert client.patch(f"/api/notes/{note_id}", json={"content": "고침"}, headers=me).status_code == 409
+    assert client.delete(f"/api/notes/{note_id}", headers=me).status_code == 409
+    assert len(client.get(f"/api/cases/{open_case_id}", headers=me).json()["notes"]) == 3  # 그대로

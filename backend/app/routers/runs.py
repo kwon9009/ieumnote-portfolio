@@ -330,7 +330,8 @@ def list_student_runs(
         })
     db.add(AuditLog(counselor_id=counselor.id, action="list_runs", target_type="student", target_id=student.id))  # 열람 기록
     db.commit()
-    return {"student": {"id": student.id, "display_code": student.display_code, "grade": student.grade}, "runs": rows}
+    latest = latest_case_of(student)  # 있으면 학생 화면이 케이스 화면으로 보낸다 (4-5)
+    return {"student": {"id": student.id, "display_code": student.display_code, "grade": student.grade, "case_id": latest.id if latest else None}, "runs": rows}
 
 
 @router.delete("/runs/{run_id}", status_code=status.HTTP_204_NO_CONTENT)

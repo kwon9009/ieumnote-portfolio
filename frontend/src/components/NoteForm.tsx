@@ -1,6 +1,6 @@
 // NoteForm.tsx: 상담 기록 폼 — 새로 쓰기와 고치기를 같이 맡는다
 
-import { useState, type SubmitEvent } from "react"
+import { useEffect, useState, type SubmitEvent } from "react"
 
 import { ApiError, createNote, updateNote } from "../api"
 import type { NoteOut } from "../types"
@@ -15,11 +15,13 @@ function nowForInput(): string {
 
 // 상담 기록 폼. note가 있으면 그 일지를 고치는 폼, 없으면 새 일지를 쓰는 폼
 // 저장에 성공하면 onSaved()로 부모에게 알린다. onCancel을 주면 "취소" 버튼이 생긴다
-function NoteForm({ caseId, note, onSaved, onCancel }: {
+// onDirtyChange를 주면 '저장하지 않은 글이 있는가'를 알린다 — 케이스를 종결하기 전에 부모가 한 번 묻는 데 쓴다 (4-5)
+function NoteForm({ caseId, note, onSaved, onCancel, onDirtyChange }: {
   caseId: string
   note?: NoteOut // ?: 는 "안 줘도 됨" — 새로 쓸 때는 주지 않는다
   onSaved: () => void
   onCancel?: () => void
+  onDirtyChange?: (dirty: boolean) => void
 }) {
   // 처음 칸에 넣을 값: 고치기면 그 일지의 값, 새로 쓰기면 지금 시각과 빈칸
   const initial = note
@@ -30,6 +32,15 @@ function NoteForm({ caseId, note, onSaved, onCancel }: {
   const [nextPlan, setNextPlan] = useState(initial.nextPlan)
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false) // 보내는 중이면 버튼을 잠근다 (두 번 저장 방지)
+
+  // 저장하지 않은 글이 있는가: 새로 쓰기면 뭔가 적었는지, 고치기면 원래 값과 달라졌는지
+  const dirty = note
+    ? content !== note.content || nextPlan !== (note.next_plan || "") || heldAt !== note.held_at.slice(0, 16)
+    : content.trim() !== "" || nextPlan.trim() !== ""
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]) // 폼이 사라지면(저장 뒤 · 종결 뒤) '없음'으로 되돌린다
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()

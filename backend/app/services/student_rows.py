@@ -10,14 +10,23 @@ from sqlalchemy.orm import Session, selectinload
 from ..models import AssessmentRun, Case, Counselor, ScheduleItem, Student
 from .run_summary import newest_first
 
-# 위험도 순서표: 숫자가 작을수록 위로. 케이스가 없는 학생은 맨 아래
+# 위험도 순서표: 숫자가 작을수록 위로. 표의 순서는 진행 중(위험도순) → 종결(위험도순) → 케이스 없음 — 종결한 위기 케이스가 맨 위에 '위기'로 남지 않게 (4-5 검토)
 RISK_ORDER = {"crisis": 0, "elevated": 1, "watch": 2, "none": 3}
-NO_CASE = 4
+NO_CASE = 4  # 예전 표기 — 지금은 아래 row_order가 정한다
 
 
 def latest_case_of(student: Student) -> Case | None:
-    """가장 최근에 연 케이스 (종결 포함). 케이스가 하나도 없으면 None — 학생 코드 링크가 케이스로 갈지 학생 화면으로 갈지 정한다."""
-    return max(student.cases, key=lambda case: case.opened_at, default=None)
+    """가장 최근에 연 케이스 (종결 포함). 케이스가 하나도 없으면 None — 학생 코드 링크가 케이스로 갈지 학생 화면으로 갈지 정한다.
+    접수 시각이 같으면(같은 초에 접수 → 종결 → 다시 접수) 나중에 만든 것(번호 큰 것) — 케이스는 지우지 않으니 번호가 곧 만든 순서."""
+    return max(student.cases, key=lambda case: (case.opened_at, case.id), default=None)
+
+
+def row_order(row: dict) -> tuple:
+    """표의 줄 순서: 진행 중 케이스(위험도순) → 종결한 케이스(위험도순) → 케이스 없음, 같으면 학생 코드순."""
+    case = row["latest_case"]
+    if case is None:
+        return (2, 0, row["display_code"])
+    return (1 if case.status == "closed" else 0, RISK_ORDER[case.risk_level], row["display_code"])
 
 
 @dataclass
@@ -82,5 +91,5 @@ def build_student_rows(db: Session, counselor: Counselor, now: datetime) -> Stud
             "last_note_at": max(held, default=None),
             "next_schedule_at": next_schedule.get(student.id),
         })
-    rows.sort(key=lambda row: (RISK_ORDER[row["latest_case"].risk_level] if row["latest_case"] else NO_CASE, row["display_code"]))
+    rows.sort(key=row_order)
     return StudentRows(rows=rows, students=students, runs_by_id={run.id: run for run in runs})

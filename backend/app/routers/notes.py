@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..deps import get_current_counselor, get_my_case, get_my_note  # '내 학생의 케이스·상담일지'를 찾아 준다 (아니면 404)
+from ..deps import get_current_counselor, get_my_open_case, get_my_open_note  # '내 학생의 케이스·상담일지'를 찾아 준다 (아니면 404) — 종결한 케이스면 409 (4-5)
 from ..models import Case, Counselor, SessionNote
 from ..schemas.note import NoteCreate, NoteOut, NoteUpdate  # 상담일지 스키마
 
@@ -18,7 +18,7 @@ router = APIRouter()
 # post : 새 상담일지를 만든다
 def create_note(
     note_in: NoteCreate,  # 새 상담일지를 만들 때 받는 스키마
-    case: Annotated[Case, Depends(get_my_case)],  # 주소의 case_id로 '내 학생의 케이스'를 찾아 준다 (아니면 404)
+    case: Annotated[Case, Depends(get_my_open_case)],  # 주소의 case_id로 '내 학생의 케이스'를 찾아 준다 (아니면 404). 종결했으면 409
     counselor: Annotated[Counselor, Depends(get_current_counselor)],  # 현재 로그인한 상담사
     db: Annotated[Session, Depends(get_db)],  # DB 세션
 ):
@@ -38,7 +38,7 @@ def create_note(
 @router.patch("/notes/{note_id}", response_model=NoteOut)  # patch : 상담일지를 고친다)
 def update_note(
     note_in: NoteUpdate,  # 고칠 칸만 담긴 스키마
-    note: Annotated[SessionNote, Depends(get_my_note)],  # 주소의 note_id로 '내 학생의 상담일지'를 찾아 준다 (아니면 404)
+    note: Annotated[SessionNote, Depends(get_my_open_note)],  # 주소의 note_id로 '내 학생의 상담일지'를 찾아 준다 (아니면 404). 케이스를 종결했으면 409
     db: Annotated[Session, Depends(get_db)],  # DB 세션
 ):      # : -> 이 함수가 돌려주는 값의 타입. NoteOut 스키마를 돌려준다.
     """자기 학생의 상담일지를 고친다. 보낸 칸만 바뀌고, 안 보낸 칸은 그대로."""
@@ -51,7 +51,7 @@ def update_note(
 
 @router.delete("/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)  # http_204_no_content: 성공했지만 돌려줄 내용이 없음을 나타내는 상태코드
 def delete_note(
-    note: Annotated[SessionNote, Depends(get_my_note)],  # 주소의 note_id로 '내 학생의 상담일지'를 찾아 준다 (아니면 404)
+    note: Annotated[SessionNote, Depends(get_my_open_note)],  # 주소의 note_id로 '내 학생의 상담일지'를 찾아 준다 (아니면 404). 케이스를 종결했으면 409
     db: Annotated[Session, Depends(get_db)],  # DB 세션
 ):
     """자기 학생의 상담일지를 지운다. 지운 뒤에는 돌려줄 내용이 없으니 204 (MVP 때 진짜 삭제 - DEV_FLOW 결정 4단계)"""

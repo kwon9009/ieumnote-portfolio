@@ -54,6 +54,13 @@ export type StudentBrief = {
 }
 
 // GET /api/cases/{id}의 응답 (schemas/case.py의 CaseDetail)
+// PATCH /api/cases/{id}로 보내는 모양 (schemas/case.py의 CaseUpdate, 4-5). 보낸 칸만 바뀐다. summary ""는 비우기
+export type CaseUpdate = {
+    risk_level?: RiskLevel
+    status?: CaseStatus
+    summary?: string
+}
+
 export type CaseDetail = {
     id: number
     status: CaseStatus
@@ -191,7 +198,7 @@ export type RunSummary = {
 }
 
 export type StudentRuns = {
-    student: StudentBrief
+    student: StudentBrief & { case_id: number | null }  // 가장 최근 케이스(종결 포함) — 있으면 학생 화면이 케이스 화면으로 보낸다 (4-5)
     runs: RunSummary[]          // 최근에 시작한 것부터
 }
 

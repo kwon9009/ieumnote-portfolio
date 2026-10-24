@@ -9,7 +9,7 @@
 """
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -42,6 +42,10 @@ class Student(Base):
 
 class Case(Base):
     __tablename__ = "cases"
+    # 학생당 진행 중(종결 아님) 케이스는 하나 — 접수 요청 둘이 같은 순간에 와도 DB가 둘째를 막는다 (4-5 검토). 종결한 케이스는 여럿 둘 수 있다
+    __table_args__ = (
+        Index("uq_cases_one_active_per_student", "student_id", unique=True, sqlite_where=text("status != 'closed'")),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
@@ -78,7 +82,7 @@ class AuditLog(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))  # 누가
-    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | delete_run(빈 실시 지우기, 4-2-c) — 나중에 export 등
+    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) — 나중에 export 등
     target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case | run | student | counselor(대시보드)
     target_id: Mapped[int] = mapped_column(Integer)  # 어느 것에: 케이스 번호 · 검사 실시 번호
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())  # 언제 - DB가 채운다 (SQLite는 UTC)s

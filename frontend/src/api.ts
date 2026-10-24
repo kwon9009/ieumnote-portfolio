@@ -1,7 +1,7 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
 import type {
-    AlertAckOut, AnswerIn, AssessmentListItem, CaseDetail, CounselorOut, DashboardOut, MemoOut, MemoUpdate, NoteCreate, NoteOut,
+    AlertAckOut, AnswerIn, AssessmentListItem, CaseDetail, CaseUpdate, CounselorOut, DashboardOut, MemoOut, MemoUpdate, NoteCreate, NoteOut,
     NoteUpdate, PendingAlerts, RunDetail, RunForm, RunMode, RunOut, StudentListItem, StudentRuns, TokenOut,
 } from "./types"
 import { getTestRun } from "./testMode"
@@ -62,6 +62,7 @@ const FIELD_MESSAGE: Record<string, string> = {
     case_id: "케이스 주소가 올바르지 않습니다.",
     assessment_id: "검사를 골라 주세요.",
     mode: "실시 방식을 골라 주세요.",
+    summary: "요약은 500자까지 쓸 수 있습니다.",
 }
 
 // 실패한 응답에서 화면에 보여 줄 문구를 꺼낸다
@@ -196,6 +197,24 @@ export function getStudents(): Promise<StudentListItem[]> {
 // 케이스 하나와 학생, 상담일지(최신순), 내 학생의 케이스가 아니면 서버가 404
 export function getCase(caseId: string): Promise<CaseDetail> {
     return apiFetch<CaseDetail>(`/api/cases/${caseId}`)
+}
+
+// 접수(4-5): 이 학생의 새 케이스를 연다(201). 진행 중인 케이스가 있으면 서버가 409, 내 학생이 아니면 404
+export function openCase(studentId: number | string, summary: string | null): Promise<CaseDetail> {
+    return apiFetch<CaseDetail>(`/api/students/${studentId}/cases`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ summary }),
+    })
+}
+
+// 케이스 고치기(4-5): 위험도 · 상태 · 요약 — 보낸 칸만 바뀐다. status: "closed"면 종결(종결 시각은 서버가). 종결한 케이스는 서버가 409
+export function updateCase(caseId: number | string, changes: CaseUpdate): Promise<CaseDetail> {
+    return apiFetch<CaseDetail>(`/api/cases/${caseId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes),
+    })
 }
 
 // 상담일지 쓰기: JSON으로 보낸다(로그인만 폼 형식). 성공하면 서버가 만든 일지(201)를 돌려준다
