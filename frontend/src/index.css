@@ -215,7 +215,7 @@ a {
   color: var(--ink);
 }
 
-.login button {
+.login form button {  /* form 안의 제출 단추만 — 만료 창의 '다른 계정으로 로그인'(form 밖, .link-button)은 글자 링크로 둔다 */
   padding: 10px;
   border: none;
   border-radius: 8px;
@@ -225,9 +225,53 @@ a {
   cursor: pointer;
 }
 
-.login button:disabled {
+.login form button:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+/* 만료 창(components/SessionExpired.tsx, P5-3): 화면 위에 덮는다 — 아래 화면(초안 · 입력 중인 답)은 DOM에 그대로 있지만
+   불투명하게 가린다: 만료된 화면(학생 코드 · 위험도 · 알림 글)이 자리를 비운 PC에서 읽히지 않게 */
+.relogin-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 96px 24px 24px;
+  background: var(--paper-deep);
+}
+
+.relogin {
+  width: 100%;
+  max-width: 360px;
+  padding: 22px 24px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 12px 32px rgba(59, 55, 44, 0.18);
+}
+
+.relogin h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+.relogin > p {
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+
+.relogin-email {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.relogin .link-button {
+  margin-top: 14px;
+  font-size: 13px;
 }
 
 /* 실패 이유: 위기·경고 색 */

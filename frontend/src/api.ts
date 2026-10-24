@@ -4,8 +4,26 @@ import type {
     AlertAckOut, AnswerIn, AssessmentListItem, CaseDetail, CounselorOut, DashboardOut, MemoOut, MemoUpdate, NoteCreate, NoteOut,
     NoteUpdate, PendingAlerts, RunDetail, RunForm, RunMode, RunOut, StudentListItem, StudentRuns, TokenOut,
 } from "./types"
+import { getTestRun } from "./testMode"
 
 const TOKEN_KEY = "ieumnote.token" // 브라우저 저장소(localStorage)에 토큰을 넣어 둘 이름
+const EMAIL_KEY = "ieumnote.email" // 마지막으로 로그인한 이메일 — 만료 뒤 다시 로그인할 때 비밀번호만 묻는다 (P5-3)
+
+export function getSavedEmail(): string | null {
+    return localStorage.getItem(EMAIL_KEY)
+}
+
+// 로그인 만료 알림 (P5-3): apiFetch가 401을 받으면 이 이름으로 알리고, components/SessionExpired.tsx가 듣고 그 자리에서 비밀번호를 다시 받는다
+export const SESSION_EXPIRED_EVENT = "ieumnote:session-expired"
+let expiredWhileLoading = false // 만료가 '불러오기'(GET)에서 났는가 — 그 화면은 빈 채로 멈춰 있으니 다시 로그인한 뒤 새로 불러와야 한다
+
+export function expiredDuringLoad(): boolean {
+    return expiredWhileLoading
+}
+
+export function resetExpired() {
+    expiredWhileLoading = false
+}
 
 export function getToken(): string | null {        // export : 외부에서 이 함수를 쓸 수 있게 내보낸다
     // 브라우저 저장소(localStorage)에서 토큰을 꺼낸다. 없으면 null을 반환
@@ -18,6 +36,11 @@ export function saveToken(token: string) {
 
 export function clearToken() {
     localStorage.removeItem(TOKEN_KEY) // 브라우저 저장소(localStorage)에서 토큰을 지운다
+    expiredWhileLoading = false // 로그아웃하면 '불러오다 만료된 화면'도 없다 — 다음 로그인에 묵은 표시가 남지 않게
+}
+
+export function clearSavedEmail() {
+    localStorage.removeItem(EMAIL_KEY) // '다른 계정으로 로그인'할 때 — 로그인 화면에 떠난 사람의 이메일을 채우지 않게
 }
 
 // 서버가 실패로 답했을 때 던지는 오류. 상태 번호(401, 404, 422 ...)를 같이 들고 다닌다
@@ -74,11 +97,59 @@ export async function login(email: string, password: string): Promise<void> {
     }
     const data: TokenOut = await res.json() // 성공하면 JSON을 파싱하고
     saveToken(data.access_token) // 토큰을 브라우저 저장소(localStorage)에 넣는다
+    localStorage.setItem(EMAIL_KEY, email) // 만료 뒤 다시 로그인할 때 쓴다
+    expiredWhileLoading = false // 새로 로그인했으면 묵은 표시를 지운다 — 만료 창은 부르기 전에 값을 읽어 둔다(SessionExpired)
 }
 
-// 모든 API 호출이 지나가는 문: 토큰을 붙여 보내고, 401이면 로그인 화면으로 보낸다 (로그인 요청만 예외 - 위의 login)
-// <T> : 돌려받을 데이터의 모양. 부르는 쪽에서 정한다 (예: apiFetch<CounselorOut>("/apit/auth/me") → CounselorOut 모양으로 돌려받는다)
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+// 토큰 안의 시각(찍은 때 iat · 만료 exp, 초 → 밀리초). 서명은 확인하지 않는다 — 확인은 서버가, 여기선 '절반이 지났나'만 본다
+function tokenTimes(token: string): { iat: number; exp: number } | null {
+    try {
+        const part = token.split(".")[1] // JWT = 머리.내용.서명 — 내용은 base64url
+        const json = atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "="))
+        const payload = JSON.parse(json)
+        if (typeof payload.iat !== "number" || typeof payload.exp !== "number") {
+            return null
+        }
+        return { iat: payload.iat * 1000, exp: payload.exp * 1000 }
+    } catch {
+        return null
+    }
+}
+
+// 일하는 동안은 로그인이 끊기지 않게 (P5-3): 직접 조작으로 난 요청이 성공할 때마다 보고, 토큰 수명의 절반이 지났으면 새 토큰을 받아 둔다.
+// 조작 없이 4~8시간이 지나면 만료된다(절반이 지난 뒤 조작이 있어야 새로 받으므로) — 그때는 SessionExpired가 비밀번호를 다시 받는다.
+// 알림 폴링(background)은 세션을 늘리지 않는다 — 대시보드를 띄워 둔 채 자리를 비운 PC가 영원히 로그인 상태가 되지 않게.
+// 서버는 비밀번호로 로그인한 지 SESSION_MAX_MINUTES(기본 24시간)가 지나면 갱신해 주지 않는다 — 그 뒤 첫 401에서 창이 뜬다
+const REFRESH_RETRY_GAP_MS = 60_000 // 갱신이 실패해도(연결 끊김 등) 1분에 한 번만 다시 시도
+let lastRefreshTry = 0
+let refreshing = false
+
+function maybeRefresh(token: string) {
+    const times = tokenTimes(token)
+    const now = Date.now()
+    if (times === null || now - times.iat < (times.exp - times.iat) / 2 || refreshing || now - lastRefreshTry < REFRESH_RETRY_GAP_MS) {
+        return
+    }
+    lastRefreshTry = now
+    refreshing = true
+    // apiFetch를 거치지 않는다 — 갱신이 401이면(그사이 만료) 조용히 두고, 다음 요청이 401을 받아 만료 창을 띄운다
+    fetch("/api/auth/refresh", { method: "POST", headers: { Authorization: `Bearer ${token}` } })
+        .then(async (res) => {
+            if (res.ok) {
+                const data: TokenOut = await res.json()
+                if (getToken() === token) { // 그사이 로그아웃했거나 다른 사람이 로그인했으면 덮어쓰지 않는다
+                    saveToken(data.access_token)
+                }
+            }
+        })
+        .catch(() => { /* 연결 문제 — 다음 요청 때 다시 */ })
+        .finally(() => { refreshing = false })
+}
+
+// 모든 API 호출이 지나가는 문: 토큰을 붙여 보내고, 401이면 만료 창을 띄우라고 알린다 (로그인 요청만 예외 - 위의 login)
+// <T> : 돌려받을 데이터의 모양. 부르는 쪽에서 정한다 (예: apiFetch<CounselorOut>("/api/auth/me") → CounselorOut 모양으로 돌려받는다)
+// background : 화면이 뒤에서 혼자 부르는 요청(알림 폴링) — 이것이 401이어도 '불러오다 만료'로 치지 않는다 (다시 로그인한 뒤 화면을 새로 불러올 필요가 없다)
+export async function apiFetch<T>(path: string, init: RequestInit = {}, options: { background?: boolean } = {}): Promise<T> {
     const headers = new Headers(init.headers) // 부르는 쪽이 준 헤더를 그대로 옮겨 담고
     const token = getToken() // 브라우저 저장소(localStorage)에서 토큰을 꺼낸다
     if (token) {
@@ -88,14 +159,23 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     const res = await fetch(path, { ...init, headers }) // init의 나머지(method, body 등)는 그대로, headers만 새로 만든 걸로 바꿔서 fetch
 
     if (res.status === 401) {
-        // 토큰이 없거나, 가짜거나, 만료됨 -> 토큰을 버리고 로그인 화면으로 (페이지를 새로 불러온다)
-        clearToken()
-        sessionStorage.setItem("ieumnote.expired", "1") // 로그인 화면이 "만료돼서 다시 로그인"이라고 알려 주게 (폴링 중 만료처럼 아무것도 안 눌렀는데 옮겨질 때)
-        window.location.replace("/login") // replace : 뒤로 가기로 로그인 화면에 돌아오지 않게
-        throw new ApiError(401, "로그인이 필요합니다.") // 부른 쪽이 이어서 진행하지 않도록 여기서 멈춘다
+        // 토큰이 가짜거나 만료됨(8시간) → 로그인 화면으로 보내지 않는다 — 보내면 페이지를 새로 불러와 쓰던 글이 사라진다 (P5-3).
+        // 토큰도 지우지 않는다: 문지기(RequireLogin · TestModeGuard)가 지금 화면을 그대로 두고, SessionExpired가 그 위에서 비밀번호를 다시 받는다
+        // 이 요청에 붙인 토큰이 아직 저장된 그 토큰일 때만 창을 띄운다 — 먼저 난 401로 이미 다시 로그인했으면(토큰이 바뀜) 늦게 온 401이 창을 또 띄우지 않게
+        if (getToken() === token) {
+            if ((init.method ?? "GET").toUpperCase() === "GET" && !options.background) {
+                expiredWhileLoading = true // 화면을 불러오다 만료 — 다시 로그인한 뒤 새로 불러와야 한다
+            }
+            window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+        }
+        // 부른 쪽이 이어서 진행하지 않도록 여기서 멈춘다. 문구는 단추 아래에 보인다 — 학생 화면은 학생 말투로
+        throw new ApiError(401, getTestRun() !== null ? "선생님 확인이 끝나면 한 번 더 눌러 주세요." : "로그인이 만료되었습니다. 로그인한 뒤 한 번 더 눌러 주세요.")
     }
     if (!res.ok) {
         throw new ApiError(res.status, await errorMessage(res)) // 실패하면 화면에 보여 줄 문구를 담아 던진다
+    }
+    if (token && !options.background) {
+        maybeRefresh(token) // 성공한 김에: 토큰 수명의 절반이 지났으면 새 토큰을 받아 둔다 (기다리지 않는다). 폴링은 세션을 늘리지 않는다
     }
     if (res.status === 204) {
         return undefined as T // 204 = 성공했지만 돌려줄 본문이 없음(지우기). 읽을 JSON이 없으니 여기서 끝낸다
@@ -223,5 +303,5 @@ export function ackAlert(alertId: number): Promise<AlertAckOut> {
 
 // 새 알림 폴링: 수와 번호만 — 대시보드가 몇 초마다 부른다 (열람 기록이 남지 않는 주소)
 export function getPendingAlerts(): Promise<PendingAlerts> {
-    return apiFetch<PendingAlerts>("/api/alerts/pending")
+    return apiFetch<PendingAlerts>("/api/alerts/pending", {}, { background: true }) // 뒤에서 혼자 부르는 요청 — 401이어도 화면을 새로 불러오지 않는다
 }

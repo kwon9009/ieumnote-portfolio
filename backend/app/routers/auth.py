@@ -1,4 +1,5 @@
 """로그인 주소. 이메일과 비밀번호를 확인하고 로그인 토큰을 내어준다"""
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -6,9 +7,10 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from ..core import login_guard
-from ..core.security import DUMMY_HASH, create_access_token, verify_password
+from ..core.config import SESSION_MAX_MINUTES
+from ..core.security import DUMMY_HASH, create_access_token, decode_access_token_payload, session_started_at, verify_password
 from ..database import get_db
-from ..deps import get_current_counselor
+from ..deps import get_current_counselor, oauth2_scheme
 from ..models import Counselor
 from ..schemas.auth import CounselorOut, TokenOut
 
@@ -42,6 +44,19 @@ def login(
 
     login_guard.clear(form.username)
     return {"access_token": create_access_token(counselor.id), "token_type": "bearer"}  # 로그인 토큰을 만들어서 돌려준다
+
+@router.post("/auth/refresh", response_model=TokenOut)
+def refresh(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+):
+    """아직 유효한 토큰을 새 토큰으로 바꿔 준다 (P5-3) — 일하는 동안은 로그인이 끊기지 않게, 화면이 수명의 절반이 지난 뒤 직접 조작이 있으면 부른다.
+    만료되거나 가짜인 토큰은 401(위의 의존성). 비밀번호로 로그인한 지 SESSION_MAX_MINUTES가 지났으면 갱신해 주지 않는다(401) — 새어 나간 토큰을 영원히 살릴 수 없게."""
+    started = session_started_at(decode_access_token_payload(token) or {})
+    if datetime.now(timezone.utc) >= started + timedelta(minutes=SESSION_MAX_MINUTES):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="로그인이 필요합니다.", headers={"WWW-Authenticate": "Bearer"})
+    return {"access_token": create_access_token(counselor.id, auth_time=started), "token_type": "bearer"}  # 처음 로그인한 시각은 그대로 이어받는다
+
 
 @router.get("/auth/me", response_model=CounselorOut)
 def read_me(counselor: Annotated[Counselor, Depends(get_current_counselor)]):

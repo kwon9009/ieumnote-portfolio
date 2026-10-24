@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react"
 import { useNavigate, useParams } from "react-router"
 
-import { ApiError, getMe, getRunForm, login, saveAnswer, submitRun } from "../api"
+import { ApiError, getMe, getRunForm, getSavedEmail, login, saveAnswer, submitRun } from "../api"
 import { endTestMode, startTestMode } from "../testMode"
 import type { AnswerIn, RunForm } from "../types"
 
@@ -258,7 +258,7 @@ function TakeFrame({ count, progress = 0, onExit, children }: {
   )
 }
 
-// '종료는 선생님만': 지금 로그인한 상담사의 비밀번호를 다시 확인한다 — 확인은 로그인 주소로 (이메일은 서버에 물어서 채운다)
+// '종료는 선생님만': 지금 로그인한 상담사의 비밀번호를 다시 확인한다 — 확인은 로그인 주소로 (이메일은 저장해 둔 것, 없으면 서버에 묻는다)
 // 브라우저로는 완벽한 잠금이 안 된다. 상담사가 옆에 있는 1:1 실시를 전제로 한 확인 단계다
 function CounselorExit({ finished, onCancel, onUnlocked }: {
   finished: boolean // 학생이 제출까지 마쳤는가
@@ -274,8 +274,9 @@ function CounselorExit({ finished, onCancel, onUnlocked }: {
     setError("")
     setChecking(true)
     try {
-      const me = await getMe() // 이메일은 묻지 않는다 — 지금 로그인한 상담사의 것
-      await login(me.email, password) // 맞으면 새 토큰을 받아 넣고, 틀리면 401
+      // 이메일은 묻지 않는다 — 지금 로그인한 상담사의 것. 저장된 것을 쓰면 로그인이 만료된 뒤에도 확인이 된다 (getMe는 401이 나므로)
+      const email = getSavedEmail() ?? (await getMe()).email
+      await login(email, password) // 맞으면 새 토큰을 받아 넣고, 틀리면 401
       endTestMode() // 이 탭의 검사 모드 표시를 지운다 — 이제 문지기가 상담사 화면을 막지 않는다
       onUnlocked()
     } catch (err) {

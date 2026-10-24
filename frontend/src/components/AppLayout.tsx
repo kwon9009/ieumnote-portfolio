@@ -16,7 +16,7 @@ function AppLayout() {
             try {
                 setMe(await getMe()) // 성공하면 로그인한 사람 정보를 상태에 넣는다
             } catch {
-                // 401이면 apiFetch가 이미 로그인 화면으로 보냈고, 서버가 꺼졌으면 옆의 서버 상태가 알려 준다.
+                // 401이면 apiFetch가 만료 창(SessionExpired)을 띄웠고, 서버가 꺼졌으면 옆의 서버 상태가 알려 준다.
             }
         }
         loadMe()

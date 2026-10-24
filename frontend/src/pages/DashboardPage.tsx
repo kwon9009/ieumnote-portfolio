@@ -52,8 +52,11 @@ function DashboardPage() {
         if (changed) {
           await load()
         }
-      } catch {
-        pollFailures.current += 1 // 401이면 apiFetch가 로그인 화면으로 보낸다
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          return // 로그인 만료 — 이유는 만료 창이 알려 준다. 연결 실패로 세지 않는다 (다시 로그인하면 다음 폴링부터 그대로 이어진다)
+        }
+        pollFailures.current += 1
         if (pollFailures.current >= 3) {
           setError("연결이 끊겨 새 알림을 받지 못하고 있습니다.")
         }

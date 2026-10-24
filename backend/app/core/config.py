@@ -16,6 +16,8 @@ if len(JWT_SECRET) < 32:
 
 # 로그인 유지 시간(분). 상담실 PC는 여럿이 쓸 수 있어서 하루 근무 시간 정도로 짧게 설정
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', 480))    # os.getenv는 문자열을 반환하므로 int로 변환. 기본값은 480분(8시간)
+# 갱신 상한(분): 비밀번호로 로그인한 지 이 시간이 지나면 일하는 중이어도 갱신하지 않고 비밀번호를 다시 받는다 — 새어 나간 토큰을 영원히 살릴 수 없게 (P5-3 검토)
+SESSION_MAX_MINUTES = int(os.getenv('SESSION_MAX_MINUTES', 1440))
 
 # ── P5-1: 실행 환경 ──
 # dev(개발 PC) | demo(시연 서버 — 가상 데이터, 화면에 '시연용' 표시) | prod(설치형). API 문서(/docs)는 dev에서만 연다

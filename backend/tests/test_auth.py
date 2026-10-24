@@ -1,12 +1,14 @@
 # test_auth.py : 로그인 관련 테스트. 로그인 성공, 실패, 토큰 검증 등 
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
+import jwt
 import pytest
 
 from app.core import login_guard
-from app.core.config import LOGIN_LOCK_MINUTES, LOGIN_MAX_FAILURES
+from app.core.config import LOGIN_LOCK_MINUTES, LOGIN_MAX_FAILURES, SESSION_MAX_MINUTES
 from app.core.security import create_access_token ,decode_access_token
+from app.routers import auth as auth_router
 
 
 @pytest.fixture(autouse=True)
@@ -131,3 +133,53 @@ def test_me_for_missing_counselor(client):
     response = client.get("/api/auth/me", headers=auth_header(token))
 
     assert response.status_code == 401
+
+
+# ── 토큰 갱신 (P5-3) ───────────────────────────────────────
+def test_refresh_gives_a_new_token_for_the_same_counselor(client):
+    """유효한 토큰으로 /auth/refresh를 부르면 같은 상담사의 새 토큰이 온다 — 그 토큰으로 /auth/me가 된다."""
+    token = login(client, "test@school.kr", "test-pass-1234").json()["access_token"]
+
+    response = client.post("/api/auth/refresh", headers=auth_header(token))
+
+    assert response.status_code == 200
+    new_token = response.json()["access_token"]
+    assert decode_access_token(new_token) == decode_access_token(token)
+    assert client.get("/api/auth/me", headers=auth_header(new_token)).status_code == 200
+
+
+def test_refresh_rejects_expired_or_missing_token(client):
+    """만료된 토큰이나 토큰 없이 부르면 401 — 만료 뒤에는 비밀번호를 다시 받아야 한다."""
+    expired = create_access_token(1, expires_delta=timedelta(minutes=-1))
+
+    assert client.post("/api/auth/refresh", headers=auth_header(expired)).status_code == 401
+    assert client.post("/api/auth/refresh").status_code == 401
+
+
+def test_token_carries_issued_at():
+    """토큰에 찍은 시각(iat)이 들어 있다 — 화면이 절반이 지났는지 판단하는 기준."""
+    token = create_access_token(1)
+    payload = jwt.decode(token, options={"verify_signature": False})
+    assert "iat" in payload and payload["exp"] > payload["iat"]
+
+
+def test_refresh_keeps_session_start_and_never_passes_the_cap(client):
+    """갱신한 토큰은 처음 로그인한 시각(auth_time)을 그대로 이어받고, 만료가 '처음 로그인 + 상한'을 넘지 않는다."""
+    token = login(client, "test@school.kr", "test-pass-1234").json()["access_token"]
+    old = jwt.decode(token, options={"verify_signature": False})
+
+    new_token = client.post("/api/auth/refresh", headers=auth_header(token)).json()["access_token"]
+    new = jwt.decode(new_token, options={"verify_signature": False})
+
+    assert new["auth_time"] == old["auth_time"]
+    assert new["exp"] <= old["auth_time"] + SESSION_MAX_MINUTES * 60
+
+
+def test_refresh_refused_after_session_cap_even_if_token_still_valid(client, monkeypatch):
+    """비밀번호로 로그인한 지 상한이 지난 토큰은 아직 유효해도 갱신하지 않는다(401) — 그 토큰으로 /auth/me는 그대로 된다."""
+    counselor_id = decode_access_token(login(client, "test@school.kr", "test-pass-1234").json()["access_token"])
+    monkeypatch.setattr(auth_router, "SESSION_MAX_MINUTES", 1)  # 갱신 상한만 1분으로 — 토큰 자체(수명 10분)는 유효한 채로
+    token = create_access_token(counselor_id, timedelta(minutes=10), auth_time=datetime.now(timezone.utc) - timedelta(minutes=2))
+
+    assert client.get("/api/auth/me", headers=auth_header(token)).status_code == 200
+    assert client.post("/api/auth/refresh", headers=auth_header(token)).status_code == 401

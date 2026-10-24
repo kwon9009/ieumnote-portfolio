@@ -36,12 +36,25 @@ def test_token_roundtrip():
 
     assert decode_access_token(token) == 7
 
-def test_token_holds_only_number_and_expiry():
-    """토큰에 상담사 번호와 만료 시각만 들어 있는지 확인"""
+def test_token_holds_only_number_issued_and_expiry():
+    """토큰에 상담사 번호 · 찍은 시각 · 만료 시각만 들어 있는지 확인 (iat는 P5-3 — 화면이 절반이 지났는지 보는 기준)"""
     token = create_access_token(7)
     payload = jwt.decode(token, options={"verify_signature": False})  # 토큰의 도장은 확인하지 않고, 내용만 확인
 
-    assert set(payload) == {"sub", "exp"}  # 토큰에 담긴 정보가 상담사 번호와 만료 시각뿐인지 확인
+    assert set(payload) == {"sub", "iat", "auth_time", "exp"}  # 이름 · 이메일 같은 것은 넣지 않는다 — 토큰은 누구나 열어 볼 수 있다
+
+
+def test_expiry_is_capped_by_session_start():
+    """처음 로그인한 시각 + 상한을 넘기는 만료는 그 상한으로 잘린다 — 갱신을 거듭해도 그 너머로 못 간다."""
+    from datetime import datetime, timezone
+
+    from app.core.config import SESSION_MAX_MINUTES
+
+    started = datetime.now(timezone.utc) - timedelta(minutes=SESSION_MAX_MINUTES - 5)
+    token = create_access_token(7, timedelta(minutes=600), auth_time=started)
+    payload = jwt.decode(token, options={"verify_signature": False})
+
+    assert payload["exp"] == int((started + timedelta(minutes=SESSION_MAX_MINUTES)).timestamp())
 
 
 def test_expired_token_is_rejected():
