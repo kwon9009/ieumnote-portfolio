@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
 from .core.config import DOCS_ENABLED, FRONTEND_DIST
-from .routers import alerts, assessments, auth, cases, dashboard, health, memos, notes, runs, students
+from .routers import alerts, assessments, auth, cases, dashboard, health, memos, notes, runs, schedule, students
 
 # API 문서(/docs · /openapi.json)는 개발 PC(APP_ENV=dev)에서만 — 시연 · 설치형에선 주소 구조를 내보내지 않는다 (P5 점검 2)
 app = FastAPI(title="이음노트 API", version="0.1.0",
@@ -30,6 +30,7 @@ app.include_router(runs.router, prefix="/api")       # /api/runs (시작) · /fo
 app.include_router(dashboard.router, prefix="/api")  # /api/dashboard (오늘 먼저 볼 것, P4 4-1)
 app.include_router(memos.router, prefix="/api")      # /api/memos (대시보드 체크 목록)
 app.include_router(alerts.router, prefix="/api")     # /api/alerts/{id}/ack (확인 처리) · /api/alerts/pending (새 알림 폴링, P4 4-2)
+app.include_router(schedule.router, prefix="/api")   # /api/schedule (잡기 · 완료 · 취소) · /api/students/{id}/schedule (다음 일정, 4-6)
 
 
 mimetypes.add_type("font/woff2", ".woff2")  # 윈도우의 mimetypes 표엔 woff2가 없어 글꼴이 octet-stream으로 나간다 — 브라우저는 받지만 바로잡아 둔다

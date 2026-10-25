@@ -1,13 +1,14 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 
-import { ApiError, deleteNote, getCase, updateCase } from "../api"
+import { ApiError, deleteNote, getCase, getStudentSchedule, updateCase, updateSchedule } from "../api"
 import IntakeForm from "../components/IntakeForm"
 import NoteForm from "../components/NoteForm"
-import { dateText, timeText, todayISO } from "../format"
+import ScheduleForm from "../components/ScheduleForm"
+import { clockText, dateText, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
-import { RISK_LABEL, STATUS_LABEL } from "../labels"
-import type { CaseDetail, CaseStatus, CaseUpdate, NoteOut, RiskLevel } from "../types"
+import { RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL } from "../labels"
+import type { CaseDetail, CaseStatus, CaseUpdate, NoteOut, RiskLevel, ScheduleItemOut } from "../types"
 
 // 케이스 상세 화면: 학생 · 위험도 · 상태, 상담일지(최신순), 그 학생의 검사 이력
 // 위험도 · 상태는 머리에서 고르면 바로 저장되고, 종결도 여기서 한다 (4-5). 종결한 케이스는 읽기만 — 다시 온 학생은 새로 접수
@@ -28,6 +29,10 @@ function CaseView({ caseId }: { caseId: string }) {
   const [closing, setClosing] = useState(false) // 종결 칸을 열었는가
   const [reopening, setReopening] = useState(false) // 종결한 케이스에서 '다시 접수' 칸을 열었는가
   const [noteDraft, setNoteDraft] = useState(false) // 새 상담일지 칸에 적던 글이 있는가 — 종결하기 전에 한 번 묻는다
+  const [upcoming, setUpcoming] = useState<ScheduleItemOut[] | null>(null) // 이 학생의 앞으로 잡힌 일정 (가까운 순). null = 아직
+  const [scheduling, setScheduling] = useState(false) // '일정 추가' 칸을 열었는가
+  const [scheduleCount, setScheduleCount] = useState(0) // 일정을 잡거나 취소할 때마다 1씩 — 다음 일정을 다시 받는다
+  const [upcomingError, setUpcomingError] = useState("") // 다음 일정을 못 받아 왔거나 취소가 실패한 이유 — '없음'으로 보이면 겹쳐 잡을 수 있어 따로 보인다
 
   // 처음 그려진 뒤, 그리고 reloadCount가 바뀔 때마다: 그 케이스를 다시 불러온다 (caseId가 바뀌면 부품 자체가 새로 그려진다)
   useEffect(() => {
@@ -40,6 +45,31 @@ function CaseView({ caseId }: { caseId: string }) {
     }
     loadCase()
   }, [caseId, reloadCount])
+
+  // 케이스를 받은 뒤(그리고 일정을 잡거나 취소한 뒤): 이 학생의 다음 일정 (4-6)
+  const studentId = detail?.student.id
+  useEffect(() => {
+    if (studentId === undefined) {
+      return
+    }
+    getStudentSchedule(studentId)
+      .then((items) => { setUpcoming(items); setUpcomingError("") })
+      .catch((err) => setUpcomingError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."))
+  }, [studentId, scheduleCount])
+
+  // 다음 일정 취소: 모레 이후 일정은 홈의 오늘 · 내일에 안 보이니 여기서 바로 되돌릴 수 있어야 한다. 완료는 그날 홈에서
+  async function cancelSchedule(item: ScheduleItemOut) {
+    if (!window.confirm("이 일정을 취소할까요?")) {
+      return
+    }
+    setUpcomingError("") // 다시 누르면 지난 실패 문구는 지운다 (홈과 같은 규칙)
+    try {
+      await updateSchedule(item.id, { status: "cancelled" })
+      setScheduleCount((count) => count + 1)
+    } catch (err) {
+      setUpcomingError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    }
+  }
 
   // 일지를 쓰거나 고치거나 지운 뒤: 케이스를 다시 불러오게 한다
   function reload() {
@@ -135,6 +165,42 @@ function CaseView({ caseId }: { caseId: string }) {
         )}
       </p>
       {detail.summary && <p className="muted case-summary">{detail.summary}</p>}
+      {!closed && (upcoming !== null || upcomingError !== "") && (
+        // 다음 일정(앞으로 잡힌 것 전부, 가까운 순) + 줄마다 취소 + '일정 추가' (4-6)
+        // 못 받아 왔으면 '없음' 대신 이유를 보이고, 취소가 실패하면 목록은 그대로 두고 이유를 옆에 보인다 — 한 번 더 누를 수 있게 (홈과 같은 규칙)
+        <div className="case-next">
+          <span>다음 일정</span>
+          {upcoming !== null && upcoming.length > 0 ? (
+            <ul className="case-next-list">
+              {upcoming.map((item) => (
+                <li key={item.id}>
+                  <span>
+                    {dateText(item.starts_at, todayISO())} {clockText(item.starts_at)} · {SCHEDULE_KIND_LABEL[item.kind] ?? item.kind}
+                    {item.assessment_name && ` · ${item.assessment_name}`}
+                    {item.note && ` · ${item.note}`}
+                  </span>
+                  <button type="button" className="link-button" onClick={() => cancelSchedule(item)}>취소</button>
+                </li>
+              ))}
+            </ul>
+          ) : upcomingError === "" ? (
+            <span className="muted">없음</span>
+          ) : null}
+          {upcomingError && <span className="form-error">{upcomingError}</span>}
+          {!scheduling && (
+            <div className="case-next-add">
+              <button type="button" className="link-button" onClick={() => setScheduling(true)}>일정 추가</button>
+            </div>
+          )}
+        </div>
+      )}
+      {!closed && scheduling && (
+        <ScheduleForm
+          fixedStudent={detail.student}
+          onSaved={() => { setScheduling(false); setScheduleCount((count) => count + 1) }}
+          onCancel={() => setScheduling(false)}
+        />
+      )}
       {saveError && <p className="form-error">{saveError}</p>}
 
       {closing && (

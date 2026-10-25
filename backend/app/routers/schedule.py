@@ -1,0 +1,105 @@
+"""일정 주소 (4-6): 잡기 · 고치기(완료 · 취소 · 시각 · 메모) · 학생의 다음 일정. 내 일정만 — 남의 것은 없는 것처럼 404."""
+from datetime import datetime, time, timedelta
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session, selectinload
+
+from ..core.clock import now_kst
+from ..database import get_db
+from ..deps import get_current_counselor, get_my_student, usable_assessments
+from ..models import Assessment, Counselor, ScheduleItem, Student
+from ..schemas.schedule import ScheduleCreate, ScheduleItemOut, ScheduleUpdate
+from ..services.schedules import schedule_out
+
+router = APIRouter()
+
+SCHEDULE_HORIZON_DAYS = 365  # 이보다 먼 날짜는 연도 오타로 본다
+
+
+def check_starts_at(starts_at: datetime) -> None:
+    """일시의 범위: 오늘 0시부터 1년 안. 지난 날짜 일정은 홈(오늘 · 내일 · 이후 일정)에 안 보여 고칠 길이 없고, 먼 미래는 거의 연도 오타다.
+    오늘의 지난 시각은 된다 — 아침에 한 상담을 뒤늦게 적고 완료 처리할 수 있게."""
+    today = now_kst().date()
+    if starts_at < datetime.combine(today, time.min):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="지난 날짜에는 일정을 잡을 수 없습니다.")
+    if starts_at.date() > today + timedelta(days=SCHEDULE_HORIZON_DAYS):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="일정은 1년 안에서만 잡을 수 있습니다.")
+
+
+def get_my_schedule_item(
+    item_id: int,
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+) -> ScheduleItem:
+    """주소의 item_id가 '내 일정'이면 돌려준다. 없거나 남의 것이면 똑같이 404."""
+    item = db.query(ScheduleItem).filter(ScheduleItem.id == item_id, ScheduleItem.counselor_id == counselor.id).first()
+    if item is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="일정을 찾을 수 없습니다.")
+    return item
+
+
+@router.post("/schedule", status_code=status.HTTP_201_CREATED, response_model=ScheduleItemOut)
+def create_schedule(
+    body: ScheduleCreate,
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """일정 잡기. 학생 일정이면 내 학생이어야 한다(아니면 404 — 있다는 것도 알려 주지 않는다). 검사는 내가 쓸 수 있는 것만.
+    상태는 '예정', 출처는 '직접 등록' — 검사 결과로 자동 잡히는 재검사(retest_rule)는 나중(⑪)."""
+    check_starts_at(body.starts_at)
+    if body.student_id is not None:
+        mine = db.query(Student).filter(Student.id == body.student_id, Student.counselor_id == counselor.id).first()
+        if mine is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="학생을 찾을 수 없습니다.")
+    if body.assessment_id is not None:
+        if usable_assessments(db, counselor).filter(Assessment.id == body.assessment_id).first() is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="검사를 찾을 수 없습니다.")
+    item = ScheduleItem(
+        counselor_id=counselor.id, student_id=body.student_id, kind=body.kind, title=body.title,
+        assessment_id=body.assessment_id, starts_at=body.starts_at, note=body.note or None, status="planned", source="manual",
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return schedule_out(item)
+
+
+@router.patch("/schedule/{item_id}", response_model=ScheduleItemOut)
+def update_schedule(
+    body: ScheduleUpdate,
+    item: Annotated[ScheduleItem, Depends(get_my_schedule_item)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """완료 · 취소 · 다시 예정, 시각 · 메모 고치기. 보낸 칸만 바뀐다.
+    지우는 주소는 없다 — 잘못 잡은 일정은 취소하면 화면에서 사라진다(기록은 남는다)."""
+    changes = body.model_dump(exclude_unset=True)
+    if changes.get("status") is not None:
+        item.status = changes["status"]
+    if changes.get("starts_at") is not None:
+        check_starts_at(changes["starts_at"])  # 시각을 옮길 때만 범위를 본다 — 지난 일정을 완료 · 취소하는 것은 그대로
+        item.starts_at = changes["starts_at"]
+    if changes.get("note") is not None:
+        item.note = changes["note"] or None  # ""는 비우기
+    db.commit()
+    db.refresh(item)
+    return schedule_out(item)
+
+
+@router.get("/students/{student_id}/schedule", response_model=list[ScheduleItemOut])
+def list_student_schedule(
+    student: Annotated[Student, Depends(get_my_student)],
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """이 학생의 예정 일정 — 오늘 0시부터, 가까운 순 (케이스 화면의 '다음 일정'). 홈(오늘 · 내일 · 이후 일정)에 예정으로 보이는 것과 같은 집합이라
+    오늘 지난 시각으로 뒤늦게 적은 일정도 바로 보인다. 어제 이전의 '예정'은 빼고. 학생 표의 next_schedule_at(지금 이후 가장 가까운 한 건)은 그대로."""
+    items = (
+        db.query(ScheduleItem)
+        .filter(ScheduleItem.counselor_id == counselor.id, ScheduleItem.student_id == student.id,
+                ScheduleItem.status == "planned", ScheduleItem.starts_at >= datetime.combine(now_kst().date(), time.min))
+        .options(selectinload(ScheduleItem.assessment))
+        .order_by(ScheduleItem.starts_at, ScheduleItem.id)
+        .all()
+    )
+    return [schedule_out(item) for item in items]

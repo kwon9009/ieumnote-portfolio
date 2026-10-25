@@ -253,6 +253,24 @@ export type CrisisBanner = { alert: DashboardAlertOut; more: number }
 
 // 일정 종류 (models.py ScheduleItem.kind)
 export type ScheduleKind = "counseling" | "guardian" | "retest" | "class_test" | "meeting" | "other"
+export type ScheduleStatus = "planned" | "done" | "cancelled"
+
+// POST /api/schedule로 보내는 모양 (schemas/schedule.py의 ScheduleCreate, 4-6). 학생이나 제목 중 하나는 있어야 한다
+export type ScheduleCreate = {
+    kind: ScheduleKind
+    starts_at: string               // "2026-10-25T14:00" — 한국 시간, 시간대 표시 없이
+    student_id: number | null
+    title: string | null
+    assessment_id: string | null
+    note: string | null
+}
+
+// PATCH /api/schedule/{id}로 보내는 모양 (ScheduleUpdate). 보낸 칸만 바뀐다. note ""는 비우기
+export type ScheduleUpdate = {
+    status?: ScheduleStatus
+    starts_at?: string
+    note?: string
+}
 
 export type ScheduleItemOut = {
     id: number
@@ -263,7 +281,7 @@ export type ScheduleItemOut = {
     starts_at: string
     ends_at: string | null
     note: string | null
-    status: string                  // planned | done
+    status: string                  // planned | done (취소한 것은 보내지 않는다)
     source: string                  // manual | retest_rule
 }
 
@@ -290,6 +308,7 @@ export type DashboardOut = {
     students: DashboardStudentRow[]
     alerts: DashboardAlertOut[]     // 최근 것부터, 최대 20건
     schedule: ScheduleItemOut[]     // 오늘 · 내일, 시각순
+    later: ScheduleItemOut[]        // 모레부터 앞으로 잡힌 것 전부(취소 빼고), 시각순 — 접힌 '이후 일정'
     memos: MemoOut[]                // 아직 안 한 것부터
 }
 

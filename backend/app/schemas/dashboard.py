@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from .memo import MemoOut
+from .schedule import ScheduleItemOut  # 일정 한 건 — 일정 주소와 같은 모양 (4-6)
 from .student import StudentBrief, StudentListItem
 
 
@@ -35,20 +36,6 @@ class CrisisBanner(BaseModel):
     more: int
 
 
-class ScheduleItemOut(BaseModel):
-    """일정 한 건 (오늘 · 내일)."""
-    id: int
-    kind: str  # counseling | guardian | retest | class_test | meeting | other
-    title: str | None
-    student: StudentBrief | None
-    assessment_name: str | None
-    starts_at: datetime
-    ends_at: datetime | None
-    note: str | None
-    status: str  # planned | done (cancelled는 보내지 않는다)
-    source: str  # manual | retest_rule
-
-
 class DashboardCounts(BaseModel):
     students: int  # 담당 학생
     open_cases: int  # 진행 중 케이스 (open · monitoring)
@@ -65,4 +52,5 @@ class DashboardOut(BaseModel):
     students: list[DashboardStudentRow]
     alerts: list[DashboardAlertOut]  # 최근 것부터, 최대 20건
     schedule: list[ScheduleItemOut]  # 오늘 · 내일, 시각순
+    later: list[ScheduleItemOut]  # 모레부터 앞으로 잡힌 것 전부(취소 빼고), 시각순 — 접힌 '이후 일정' (4-6 검토)
     memos: list[MemoOut]  # 아직 안 한 것부터(오래된 순), 그다음 끝낸 것(최근 순)

@@ -2,7 +2,8 @@
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
 import type {
     AlertAckOut, AnswerIn, AssessmentListItem, CaseDetail, CaseUpdate, CounselorOut, DashboardOut, MemoOut, MemoUpdate, NoteCreate, NoteOut,
-    NoteUpdate, PendingAlerts, RunDetail, RunForm, RunMode, RunOut, StudentListItem, StudentRuns, TokenOut,
+    NoteUpdate, PendingAlerts, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate, StudentListItem, StudentRuns,
+    TokenOut,
 } from "./types"
 import { getTestRun } from "./testMode"
 
@@ -63,6 +64,11 @@ const FIELD_MESSAGE: Record<string, string> = {
     assessment_id: "검사를 골라 주세요.",
     mode: "실시 방식을 골라 주세요.",
     summary: "요약은 500자까지 쓸 수 있습니다.",
+    starts_at: "일시를 확인해 주세요.",
+    kind: "일정 종류를 골라 주세요.",
+    student_id: "학생을 골라 주세요.",
+    title: "제목을 입력해 주세요.",
+    note: "메모는 200자까지 쓸 수 있습니다.",
 }
 
 // 실패한 응답에서 화면에 보여 줄 문구를 꺼낸다
@@ -76,6 +82,10 @@ async function errorMessage(res: Response): Promise<string> {
             return body.detail // 우리 서버가 정한 한국어 문구 (예: "이메일 또는 비밀번호가 올바르지 않습니다.")
         }
         if (Array.isArray(body.detail) && body.detail.length > 0) { // 422: 이유가 목록으로 온다
+            const msg = body.detail[0].msg
+            if (typeof msg === "string" && msg.startsWith("Value error, ")) {
+                return msg.slice("Value error, ".length) // 서버의 규칙 검사가 한국어로 적어 준 이유 (예: 일정의 '학생이나 제목 중 하나')
+            }
             const loc = body.detail[0].loc // 예: ["body", "content"]
             const field = loc[loc.length - 1] // 맨 끝이 칸 이름: "content"
             return FIELD_MESSAGE[field] || "입력한 값을 확인해 주세요."
@@ -313,6 +323,28 @@ export function updateMemo(memoId: number, changes: MemoUpdate): Promise<MemoOut
 
 export function deleteMemo(memoId: number): Promise<void> {
     return apiFetch<void>(`/api/memos/${memoId}`, { method: "DELETE" })
+}
+
+// 일정 (4-6): 잡기(201) · 고치기(완료 · 취소 · 시각 · 메모) · 학생의 다음 일정(예정인 것만, 가까운 순). 내 것이 아니면 서버가 404
+export function createSchedule(item: ScheduleCreate): Promise<ScheduleItemOut> {
+    return apiFetch<ScheduleItemOut>("/api/schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(item),
+    })
+}
+
+export function updateSchedule(itemId: number, changes: ScheduleUpdate): Promise<ScheduleItemOut> {
+    return apiFetch<ScheduleItemOut>(`/api/schedule/${itemId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes),
+    })
+}
+
+// 이 학생의 예정 일정 — 오늘 0시부터, 가까운 순 (케이스 화면의 '다음 일정')
+export function getStudentSchedule(studentId: number | string): Promise<ScheduleItemOut[]> {
+    return apiFetch<ScheduleItemOut[]>(`/api/students/${studentId}/schedule`)
 }
 
 // 위기 알림 확인 처리(4-2): 누가 · 언제 확인했는지 서버가 남긴다. 이미 확인된 알림이면 처음 것이 그대로 돌아온다

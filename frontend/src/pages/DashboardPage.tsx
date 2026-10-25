@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type SubmitEvent } from "react"
+import { Fragment, useEffect, useRef, useState, type SubmitEvent } from "react"
 import { Link } from "react-router"
 
-import { ackAlert, ApiError, createMemo, deleteMemo, getDashboard, getPendingAlerts, updateMemo } from "../api"
-import { clockText, dateText, dayText, timeText, weekdayText } from "../format"
+import { ackAlert, ApiError, createMemo, deleteMemo, getDashboard, getPendingAlerts, updateMemo, updateSchedule } from "../api"
+import ScheduleForm from "../components/ScheduleForm"
+import { clockText, dateText, dayText, shiftDate, timeText, weekdayText } from "../format"
 import StudentTable from "../components/StudentTable"
 import { ALERT_LEVEL_LABEL, SCHEDULE_KIND_LABEL } from "../labels"
-import type { CrisisBanner, DashboardAlertOut, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut } from "../types"
+import type { CrisisBanner, DashboardAlertOut, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut, ScheduleStatus, StudentBrief } from "../types"
 
 const POLL_MS = 20_000 // 새 알림을 몇 초마다 묻나 — 설치형 PC 한 대면 폴링으로 충분 (DEV_FLOW 4-2)
 
@@ -109,7 +110,7 @@ function DashboardPage() {
         </div>
         {/* 오른쪽은 오늘 · 내일 일정이 먼저 — 긴 알림 내역 아래로 밀리지 않게 (4-2-d 검토) */}
         <aside className="dash-side">
-          <ScheduleList items={data.schedule} today={today} />
+          <ScheduleList items={data.schedule} later={data.later} today={today} students={data.students} onChanged={load} />
           <AlertList alerts={data.alerts} unacked={counts.unacked_alerts} today={today} busy={acking !== null} onAck={ack} />
         </aside>
       </div>
@@ -333,26 +334,95 @@ function AlertList({ alerts, unacked, today, busy, onAck }: {
   )
 }
 
-// 오늘 일정 (+ 내일). 학생 일정은 "중2-A-07 · 개인상담", 학생 없는 일정은 제목으로
-function ScheduleList({ items, today }: { items: ScheduleItemOut[]; today: string }) {
+// 오늘 일정 (+ 내일, 그리고 접힌 '이후 일정'). 학생 일정은 "중2-A-07 · 개인상담", 학생 없는 일정은 제목으로. '일정 추가'로 잡고, 예정인 일정은 완료 · 취소할 수 있다 (4-6)
+function ScheduleList({ items, later, today, students, onChanged }: {
+  items: ScheduleItemOut[] // 오늘 · 내일
+  later: ScheduleItemOut[] // 모레부터 전부 — 잡은 것을 찾아 취소 · 완료할 자리 (주간 일정 화면 ⑪ 전까지)
+  today: string
+  students: StudentBrief[] // 일정 추가 칸의 학생 고르기 (홈의 담당 학생 표와 같은 목록)
+  onChanged: () => void // 잡거나 바꾼 뒤 — 대시보드를 다시 받는다 (학생 표의 '다음 일정'도 같이 바뀌므로)
+}) {
+  const [adding, setAdding] = useState(false)
+  const [showLater, setShowLater] = useState(false) // '이후 일정'을 펼쳤는가 — 평소엔 접어 둔다 (알림 내역이 아래로 밀리지 않게)
+  const [error, setError] = useState("")
   const todays = items.filter((item) => item.starts_at.slice(0, 10) === today)
   const tomorrows = items.filter((item) => item.starts_at.slice(0, 10) !== today)
+
+  // 완료 · 취소 · 되돌리기: 취소는 화면에서 사라지므로 한 번 묻는다. 완료는 흐리게 남고 '되돌리기'로 되살릴 수 있어 묻지 않는다
+  async function setStatus(item: ScheduleItemOut, status: ScheduleStatus) {
+    if (status === "cancelled" && !window.confirm("이 일정을 취소할까요?")) {
+      return
+    }
+    setError("")
+    try {
+      await updateSchedule(item.id, { status })
+      onChanged()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    }
+  }
+
   return (
     <div className="dash-block">
-      <div className="dash-label"><h3>오늘 · 내일 일정</h3></div>
+      <div className="dash-label">
+        <h3>오늘 · 내일 일정</h3>
+        {!adding && <button type="button" className="link-button" onClick={() => setAdding(true)}>일정 추가</button>}
+      </div>
+      {adding && (
+        <ScheduleForm
+          students={students}
+          onSaved={(item) => {
+            setAdding(false)
+            if (item.starts_at.slice(0, 10) > shiftDate(today, 1)) {
+              setShowLater(true) // 모레 이후 일정은 오늘 · 내일에 안 보인다 — 저장된 것을 '이후 일정'에서 바로 보여 준다
+            }
+            onChanged()
+          }}
+          onCancel={() => setAdding(false)}
+        />
+      )}
+      {error && <p className="form-error">{error}</p>}
       {items.length === 0 && <p className="muted">오늘 · 내일 일정이 없습니다.</p>}
-      {todays.length > 0 && <ul className="schedule-list">{todays.map((item) => <ScheduleRow key={item.id} item={item} />)}</ul>}
+      {todays.length > 0 && <ul className="schedule-list">{todays.map((item) => <ScheduleRow key={item.id} item={item} onStatus={setStatus} />)}</ul>}
       {tomorrows.length > 0 && (
         <>
           <p className="schedule-day">내일</p>
-          <ul className="schedule-list">{tomorrows.map((item) => <ScheduleRow key={item.id} item={item} />)}</ul>
+          <ul className="schedule-list">{tomorrows.map((item) => <ScheduleRow key={item.id} item={item} onStatus={setStatus} />)}</ul>
         </>
+      )}
+      {later.length > 0 && (
+        <div className="schedule-later">
+          <button type="button" className="link-button" onClick={() => setShowLater(!showLater)}>
+            {showLater ? "이후 일정 접기" : `이후 일정 ${later.length}건 더 보기`}
+          </button>
+          {showLater && byDay(later).map(([day, dayItems]) => (
+            <Fragment key={day}>
+              <p className="schedule-day">{dateText(day, today)} {weekdayText(day)}</p>
+              <ul className="schedule-list">{dayItems.map((item) => <ScheduleRow key={item.id} item={item} onStatus={setStatus} />)}</ul>
+            </Fragment>
+          ))}
+        </div>
       )}
     </div>
   )
 }
 
-function ScheduleRow({ item }: { item: ScheduleItemOut }) {
+// 시각순 목록을 날짜별로 묶는다 — [["2026-10-27", [그날 일정…]], …]
+function byDay(items: ScheduleItemOut[]): [string, ScheduleItemOut[]][] {
+  const groups: [string, ScheduleItemOut[]][] = []
+  for (const item of items) {
+    const day = item.starts_at.slice(0, 10)
+    const last = groups[groups.length - 1]
+    if (last && last[0] === day) {
+      last[1].push(item)
+    } else {
+      groups.push([day, [item]])
+    }
+  }
+  return groups
+}
+
+function ScheduleRow({ item, onStatus }: { item: ScheduleItemOut; onStatus: (item: ScheduleItemOut, status: ScheduleStatus) => void }) {
   const kind = SCHEDULE_KIND_LABEL[item.kind] ?? item.kind
   const head = item.student ? item.student.display_code : (item.title ?? kind) // 굵은 앞부분: 학생 코드 또는 제목
   // 뒤에 붙는 설명: 종류(앞부분에 이미 들어 있으면 생략) · 검사 이름
@@ -363,6 +433,17 @@ function ScheduleRow({ item }: { item: ScheduleItemOut }) {
       <span className="schedule-body">
         <span className="schedule-who"><b>{head}</b>{what && ` · ${what}`}</span>
         {item.note && <span className="schedule-note">{item.note}</span>}
+        {item.status === "planned" && (
+          <span className="schedule-actions">
+            <button type="button" className="link-button" onClick={() => onStatus(item, "done")}>완료</button>
+            <button type="button" className="link-button" onClick={() => onStatus(item, "cancelled")}>취소</button>
+          </span>
+        )}
+        {item.status === "done" && (
+          <span className="schedule-actions">
+            <button type="button" className="link-button" onClick={() => onStatus(item, "planned")}>되돌리기</button>
+          </span>
+        )}
       </span>
     </li>
   )

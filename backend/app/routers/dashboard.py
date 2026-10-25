@@ -11,6 +11,7 @@ from ..deps import get_current_counselor
 from ..models import AuditLog, Counselor, Memo, RiskAlert, ScheduleItem
 from ..schemas.dashboard import DashboardOut
 from ..services.run_summary import acknowledger_names, alert_out, saved_answer
+from ..services.schedules import schedule_out
 from ..services.student_rows import build_student_rows  # 담당 학생 표는 학생 목록과 같은 계산 (4-4)
 
 router = APIRouter()
@@ -73,7 +74,7 @@ def read_dashboard(
     unacked_crisis = [row for row in alert_rows if row["acknowledged_at"] is None and row["level"] == "crisis"]
     banner = {"alert": unacked_crisis[0], "more": len(unacked_crisis) - 1} if unacked_crisis else None
 
-    # 일정: 내 것, 취소 빼고. 오늘 · 내일은 그대로 보내고, 센 것(이번 주 상담 · 재검사 예정)은 숫자만
+    # 일정: 내 것, 취소 빼고. 오늘 · 내일은 그대로, 모레부터는 접힌 '이후 일정'으로 보내고, 센 것(이번 주 상담 · 재검사 예정)은 숫자만
     upcoming = (
         db.query(ScheduleItem)
         .filter(ScheduleItem.counselor_id == counselor.id, ScheduleItem.status != "cancelled")
@@ -83,6 +84,7 @@ def read_dashboard(
         .all()
     )
     two_days = [item for item in upcoming if day_start <= item.starts_at < day_start + timedelta(days=2)]
+    later = [item for item in upcoming if item.starts_at >= day_start + timedelta(days=2)]  # 모레부터 전부 — 잡은 것을 찾아 취소 · 완료할 자리 (4-6 검토)
     week_sessions = sum(1 for item in upcoming
                         if item.kind in ("counseling", "guardian") and week_start <= item.starts_at < week_start + timedelta(days=7))
     retests_planned = sum(1 for item in upcoming if item.kind == "retest" and item.status == "planned" and item.starts_at >= day_start)
@@ -105,20 +107,7 @@ def read_dashboard(
         "banner": banner,
         "students": table.rows,
         "alerts": alert_rows[:ALERTS_SHOWN],
-        "schedule": [
-            {
-                "id": item.id,
-                "kind": item.kind,
-                "title": item.title,
-                "student": item.student,
-                "assessment_name": item.assessment.name if item.assessment else None,
-                "starts_at": item.starts_at,
-                "ends_at": item.ends_at,
-                "note": item.note,
-                "status": item.status,
-                "source": item.source,
-            }
-            for item in two_days
-        ],
+        "schedule": [schedule_out(item) for item in two_days],  # 일정 주소와 같은 모양 (services/schedules)
+        "later": [schedule_out(item) for item in later],
         "memos": memos,
     }

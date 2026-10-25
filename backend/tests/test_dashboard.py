@@ -173,7 +173,7 @@ def test_alerts_are_newest_first_capped_and_only_mine(client, login_as, db):
 # ── 일정 · 메모 ──────────────────────────────────────────
 
 def test_schedule_is_today_and_tomorrow_only_mine_not_cancelled(client, login_as, db):
-    """오늘 · 내일 일정만 시각순. 어제 · 모레 · 취소한 것 · 남의 일정은 빠진다. 학생 · 검사 이름이 붙는다."""
+    """오늘 · 내일 일정만 시각순. 어제 · 취소한 것 · 남의 일정은 빠진다. 모레부터는 '이후 일정'(later)으로 따로. 학생 · 검사 이름이 붙는다."""
     me = login_as("test@school.kr")
     me_id = counselor_id_of(db, "test@school.kr")
     other_id = counselor_id_of(db, "other@school.kr")
@@ -182,12 +182,17 @@ def test_schedule_is_today_and_tomorrow_only_mine_not_cancelled(client, login_as
     tomorrow = add_schedule(db, me_id, "class_test", at(1, 11), title="2-3반 학급 검사", assessment_id="gad_7", note="4교시 컴퓨터실")
     today = add_schedule(db, me_id, "counseling", at(0, 14), student_id=a07, note="검사 먼저")
     add_schedule(db, me_id, "meeting", at(0, 16), title="취소된 회의", status="cancelled")
-    add_schedule(db, me_id, "retest", at(2, 13), student_id=a07, assessment_id="phq_a")
+    later_retest = add_schedule(db, me_id, "retest", at(2, 13), student_id=a07, assessment_id="phq_a")  # 모레 → '이후 일정'
+    far_done = add_schedule(db, me_id, "counseling", at(30, 10), student_id=a07, status="done")  # 한 달 뒤인데 완료 — 이후 일정에 흐리게(되돌리기)
+    add_schedule(db, me_id, "meeting", at(5, 10), title="취소된 회의", status="cancelled")
     add_schedule(db, other_id, "counseling", at(0, 15))
+    add_schedule(db, other_id, "counseling", at(3, 15))
 
-    schedule = dashboard(client, me)["schedule"]
+    body = dashboard(client, me)
+    schedule = body["schedule"]
 
     assert [item["id"] for item in schedule] == [today, tomorrow]
+    assert [item["id"] for item in body["later"]] == [later_retest, far_done]  # 모레부터 시각순 — 취소 · 남의 것은 빠진다
     assert (schedule[0]["student"]["display_code"], schedule[0]["kind"], schedule[0]["note"], schedule[0]["assessment_name"]) == ("중2-A-07", "counseling", "검사 먼저", None)
     assert (schedule[1]["student"], schedule[1]["title"], schedule[1]["assessment_name"]) == (None, "2-3반 학급 검사", "GAD-7")
 
