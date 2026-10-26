@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..core.clock import now_kst
 from ..database import get_db
-from ..deps import get_current_counselor, get_my_case, get_my_student  # get_my_case: 주소의 case_id로 '내 학생의 케이스'를 찾아 준다 (아니면 404)
+from ..deps import claim_student, get_current_counselor, get_my_case, get_my_student  # get_my_case: 주소의 case_id로 '내 학생의 케이스'를 찾아 준다 (아니면 404)
 from ..models import AuditLog, Case, Counselor, Student
 from ..schemas.case import CaseCreate, CaseDetail, CaseUpdate
 
@@ -25,6 +25,7 @@ def open_case(
     종결한 케이스만 있는 학생(다시 온 학생)은 새 케이스로 — 옛 일지는 옛 케이스에 그대로 남는다. 접수 시각 · 위험도(일반) · 상태(진행 중)는 서버가 정한다."""
     if any(case.status != "closed" for case in student.cases):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="진행 중인 케이스가 있습니다.")
+    claim_student(db, student, counselor)  # 담당 없는 학생이면 접수하는 내가 담당이 된다 (결정 17)
     case = Case(student_id=student.id, opened_at=now_kst(), status="open", risk_level="none", summary=body.summary or None)
     db.add(case)
     try:

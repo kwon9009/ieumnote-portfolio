@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient       # FastAPI 테스트용 클라이언트. 앱을 직접 호출하므로 서버를 띄우지 않아도 됨
 from sqlalchemy.orm import sessionmaker         # DB 세션을 찍어 내는 틀을 만드는 도구
 
+from app.core.clock import current_school_year  # 학생의 학년도 — 올해 학년도로 넣어야 전교생 찾기(올해만) 시험이 해를 넘겨도 산다
 from app.core.security import hash_password     # 비밀번호를 해시로 바꾸는 함수
 from app.database import Base, get_db, make_engine  # Base: 모든 테이블 모델의 뿌리 / get_db: 요청마다 DB 세션을 빌려주는 의존성 / make_engine: 외래 키 검사가 켜진 엔진
 from app.main import app                        # FastAPI 앱 객체
@@ -36,9 +37,9 @@ def add_test_data(db):
     db.add_all([me, other])
     db.flush()  # 상담사 id 발급 (학생의 counselor_id로 써야 하므로) — seed.py와 같은 이유
 
-    def student(seat, name, counselor):  # 학생 한 명을 넣고 돌려주는 도우미 (seed.py와 같은 모양). seat = '2-1-07' (학년-반-번호), 학년도는 2026 고정
+    def student(seat, name, counselor):  # 학생 한 명을 넣고 돌려주는 도우미 (seed.py와 같은 모양). seat = '2-1-07' (학년-반-번호), 학년도는 올해
         grade, class_no, number = (int(part) for part in seat.split("-"))
-        s = Student(name=name, school_year=2026, grade=grade, class_no=class_no, number=number, counselor_id=counselor.id)
+        s = Student(name=name, school_year=current_school_year(), grade=grade, class_no=class_no, number=number, counselor_id=counselor.id)
         db.add(s)
         db.flush()  # 학생 id 발급 (케이스의 student_id로 써야 하므로)
         return s
@@ -73,7 +74,7 @@ def client(tmp_path):   # tmp_path : pytest가 테스트마다 새로 만들어 
     # SQLite는 기본적으로 연결을 만든 스레드에서만 쓰게 되어 있어서,
     # FastAPI처럼 여러 스레드가 쓰는 환경에서는 check_same_thread=False를 넣어야 함
     engine = make_engine(f"sqlite:///{tmp_path / 'test.db'}")  # 운영과 같은 엔진 설정 (외래 키 검사 켜짐, check_same_thread=False)
-    TestingSession = sessionmaker(bind=engine)  # 이 engine(테스트 DB)에 연결된 세션을 찍어 내는 틀
+    TestingSession = sessionmaker(bind=engine, autoflush=False)  # 이 engine(테스트 DB)에 연결된 세션을 찍어 내는 틀 — 운영(database.SessionLocal)과 같은 설정
     Base.metadata.create_all(bind=engine)       # 테이블 만들기. ieumnote.db가 아니라 tmp_path/test.db에 새로 만듦
 
     # 2) 테스트 데이터 넣기 (상담사 2명, 학생 6명 — 위의 add_test_data 참고)

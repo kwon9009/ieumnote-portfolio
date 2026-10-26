@@ -8,7 +8,7 @@ from sqlalchemy.orm import Query, Session
 
 from .core.security import decode_access_token
 from .database import get_db
-from .models import Assessment, AssessmentRun, Case, Counselor, Memo, RiskAlert, SessionNote, Student
+from .models import Assessment, AssessmentRun, AuditLog, Case, Counselor, Memo, RiskAlert, SessionNote, Student
 
 # 요청 머리말(Authorization: Bearer <로그인 토큰>)에서 토큰을 꺼내는 도구
 # 토큰이 아예 없으면 401. tokenUrl은 /docs의 Authorize 버튼이 로그인할 주소
@@ -35,16 +35,40 @@ def get_current_counselor(
 
     return counselor
 
+def mine_or_unassigned(counselor: Counselor):
+    """학생 권한 필터 (결정 17): 내 학생이거나 아직 담당이 없는 학생. 남의 담당 학생은 걸러진다 — 있다는 것도 알려 주지 않는다."""
+    return or_(Student.counselor_id == counselor.id, Student.counselor_id.is_(None))
+
+
+def claim_student(db: Session, student: Student, counselor: Counselor) -> None:
+    """담당 없는 학생에게 첫 행동(접수 · 검사 시작 · 일정 추가)을 하면 그 상담사가 담당이 된다 (결정 17). 이미 내 학생이면 그대로.
+    단추도 설명도 없다 — 일을 시작한 사람이 담당이라는 것이 학교의 실제 규칙.
+    '비어 있을 때만'을 DB가 보게 UPDATE 한 문장으로 — 두 상담사가 같은 순간 주장하면 하나만 성공하고, 진 쪽은 남의 학생처럼 404.
+    누가 언제 담당이 됐는지 기록(claim_student)을 남긴다. commit은 부른 쪽이 그 행동과 함께."""
+    if student.counselor_id == counselor.id:
+        return
+    claimed = (
+        db.query(Student)
+        .filter(Student.id == student.id, Student.counselor_id.is_(None))
+        .update({"counselor_id": counselor.id}, synchronize_session=False)
+    )
+    db.expire(student, ["counselor_id"])  # 메모리의 학생은 옛 값을 들고 있다 — 다음에 읽을 때 DB에서 다시
+    if not claimed:  # 그사이 다른 상담사가 담당이 됐다
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="학생을 찾을 수 없습니다.")
+    db.add(AuditLog(counselor_id=counselor.id, action="claim_student", target_type="student", target_id=student.id))
+
+
 def get_my_student(
         student_id: int,
         counselor: Annotated[Counselor, Depends(get_current_counselor)],
         db: Annotated[Session, Depends(get_db)],
 ) -> Student:
-    """주소의 student_id가 '내 학생'이면 그 학생을 돌려준다. 없거나 남의 학생이면 똑같이 404."""
+    """주소의 student_id가 '내 학생'이거나 '아직 담당이 없는 학생'이면 돌려준다. 없거나 남의 학생이면 똑같이 404.
+    담당 없는 학생(CSV로 올린 전교생 명단)은 누구나 열 수 있고, 접수 · 검사 시작 · 일정 추가를 하는 순간 그 상담사의 학생이 된다 (결정 17, claim_student)."""
     student = (
         db.query(Student)
         .filter(Student.id == student_id)
-        .filter(Student.counselor_id == counselor.id)  # 권한 필터는 DB에서 — 내 학생일 때만 찾아진다
+        .filter(mine_or_unassigned(counselor))  # 권한 필터는 DB에서 — 내 학생 또는 담당 없는 학생일 때만 찾아진다
         .first()
     )
     if student is None:  # 없는 학생이든 남의 학생이든 똑같이 — 존재 여부를 알려 주지 않는다 (검사 시작과 같은 문구)

@@ -27,10 +27,11 @@ def test_sorted_by_risk_not_by_insertion_order(client, login_as, db):
     """위험도순은 저장된 순서와 무관하다 — 나중에 등록된 '위기' 학생이 맨 앞으로 (같은 위험도면 자리순)."""
     from datetime import datetime
 
+    from app.core.clock import current_school_year
     from app.models import Case, Counselor, Student
 
     me_id = db.query(Counselor).filter(Counselor.email == "test@school.kr").one().id
-    late = Student(name="늦은이", school_year=2026, grade=1, class_no=26, number=99, counselor_id=me_id)
+    late = Student(name="늦은이", school_year=current_school_year(), grade=1, class_no=26, number=99, counselor_id=me_id)
     db.add(late)
     db.flush()
     db.add(Case(student_id=late.id, risk_level="crisis", status="open", opened_at=datetime(2026, 10, 1)))
@@ -83,25 +84,27 @@ def test_same_seat_in_the_same_school_year_is_rejected_by_the_db(db):
     import pytest
     from sqlalchemy.exc import IntegrityError
 
+    from app.core.clock import current_school_year
     from app.models import Student
 
-    db.add(Student(name="강하루", school_year=2026, grade=1, class_no=1, number=3))  # 동명이인 — 자리가 다르니 들어간다
+    db.add(Student(name="강하루", school_year=current_school_year(), grade=1, class_no=1, number=3))  # 동명이인 — 자리가 다르니 들어간다
     db.commit()
-    db.add(Student(name="다른이", school_year=2026, grade=2, class_no=1, number=7))  # 2-1-07 은 이미 있다
+    db.add(Student(name="다른이", school_year=current_school_year(), grade=2, class_no=1, number=7))  # 2-1-07 은 이미 있다
     with pytest.raises(IntegrityError):
         db.commit()
     db.rollback()
-    db.add(Student(name="다른이", school_year=2027, grade=2, class_no=1, number=7))  # 다음 학년도의 같은 자리는 다른 학생
+    db.add(Student(name="다른이", school_year=current_school_year() + 1, grade=2, class_no=1, number=7))  # 다음 학년도의 같은 자리는 다른 학생
     db.commit()
 
 
 def test_ties_are_in_seat_order_not_code_string_order(client, login_as, db):
     """같은 자리의 순서는 숫자순 — 9반이 10반보다 앞. 코드 글자순이었다면 '1-10-05'가 '1-9-01' 앞에 온다 (4-9 검토)."""
+    from app.core.clock import current_school_year
     from app.models import Counselor, Student
 
     me_id = db.query(Counselor).filter(Counselor.email == "test@school.kr").one().id
-    db.add_all([Student(name="열반", school_year=2026, grade=1, class_no=10, number=5, counselor_id=me_id),
-                Student(name="구반", school_year=2026, grade=1, class_no=9, number=1, counselor_id=me_id)])
+    db.add_all([Student(name="열반", school_year=current_school_year(), grade=1, class_no=10, number=5, counselor_id=me_id),
+                Student(name="구반", school_year=current_school_year(), grade=1, class_no=9, number=1, counselor_id=me_id)])
     db.commit()
 
     codes = codes_of(client.get("/api/students", headers=login_as("test@school.kr")))

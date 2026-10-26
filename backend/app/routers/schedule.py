@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..core.clock import now_kst
 from ..database import get_db
-from ..deps import get_current_counselor, get_my_student, usable_assessments
+from ..deps import claim_student, get_current_counselor, get_my_student, mine_or_unassigned, usable_assessments
 from ..models import Assessment, Counselor, ScheduleItem, Student
 from ..schemas.schedule import ScheduleCreate, ScheduleItemOut, ScheduleUpdate
 from ..services.schedules import schedule_out
@@ -49,9 +49,10 @@ def create_schedule(
     상태는 '예정', 출처는 '직접 등록' — 검사 결과로 자동 잡히는 재검사(retest_rule)는 나중(⑪)."""
     check_starts_at(body.starts_at)
     if body.student_id is not None:
-        mine = db.query(Student).filter(Student.id == body.student_id, Student.counselor_id == counselor.id).first()
+        mine = db.query(Student).filter(Student.id == body.student_id, mine_or_unassigned(counselor)).first()
         if mine is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="학생을 찾을 수 없습니다.")
+        claim_student(db, mine, counselor)  # 담당 없는 학생이면 일정을 잡는 내가 담당이 된다 (결정 17)
     if body.assessment_id is not None:
         if usable_assessments(db, counselor).filter(Assessment.id == body.assessment_id).first() is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="검사를 찾을 수 없습니다.")

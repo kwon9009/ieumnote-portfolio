@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..core.clock import now_kst
 from ..database import get_db
-from ..deps import get_current_counselor, get_my_run, get_my_student, get_open_run, usable_assessments  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
+from ..deps import claim_student, get_current_counselor, get_my_run, get_my_student, get_open_run, mine_or_unassigned, usable_assessments  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
 from ..models import Assessment, AssessmentRun, AuditLog, Counselor, RiskAlert, Student
 from ..schemas.run import AnswerIn, RunCreate, RunDetail, RunForm, RunOut, StudentRuns
 from ..services.run_summary import (acknowledger_names, administered_suffix, alert_out, newest_first, saved_answer,
@@ -79,11 +79,12 @@ def start_run(
     student = (
         db.query(Student)
         .filter(Student.id == run_in.student_id)
-        .filter(Student.counselor_id == counselor.id)  # 권한 필터는 DB에서 - 내 학생일 때만 찾아진다
+        .filter(mine_or_unassigned(counselor))  # 권한 필터는 DB에서 - 내 학생 또는 담당 없는 학생일 때만 찾아진다 (결정 17)
         .first()
     )
     if student is None:  # 없는 학생이든 남의 학생이든 똑같이 404
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="학생을 찾을 수 없습니다.")
+    claim_student(db, student, counselor)  # 담당 없는 학생이면 검사를 시작하는 내가 담당이 된다 — 아래 commit에 같이 실린다
     assessment = find_usable_assessment(db, counselor, run_in.assessment_id)
     if assessment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="사용할 수 있는 검사가 아닙니다.")

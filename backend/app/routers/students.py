@@ -1,14 +1,20 @@
-"""학생 목록 주소. 로그인한 상담사의 학생만, 위험도가 높은 순서로 — 홈의 담당 학생 표와 같은 줄(최근 케이스 · 최근 검사 · 최근 상담 · 다음 일정)."""
+"""학생 주소: 내 담당 목록(위험도순) · 전교생 찾기 · 등록(한 명 · CSV) · 고치기 (4-9-b).
+
+담당 규칙(결정 17, 하나뿐): 등록(한 명이든 CSV든)은 담당 없음 — 접수 · 검사 시작 · 일정 추가를 하는 순간 그 상담사의 학생이 된다(deps.claim_student).
+홈 표와 학생 목록은 '내가 일을 시작한 학생'만. 등록만 하고 둔 학생은 전교생 찾기에서 찾는다.
+"""
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, selectinload
 
-from ..core.clock import now_kst
+from ..core.clock import current_school_year, now_kst
 from ..database import get_db
-from ..deps import get_current_counselor
-from ..models import AuditLog, Counselor
-from ..schemas.student import StudentListItem
+from ..deps import get_current_counselor, get_my_student
+from ..models import AuditLog, Counselor, Student
+from ..schemas.student import CsvResult, RosterItem, StudentCreate, StudentDetail, StudentListItem, StudentUpdate
+from ..services.roster import MAX_BYTES, CsvError, find_seat, import_students, parse_students_csv, roster_item, roster_matches, student_detail
 from ..services.student_rows import NO_CASE, RISK_ORDER, build_student_rows  # noqa: F401 — RISK_ORDER · NO_CASE는 예전부터 여기서 가져다 쓴다
 
 router = APIRouter()
@@ -29,3 +35,106 @@ def list_students(
     db.add(AuditLog(counselor_id=counselor.id, action="list_students", target_type="counselor", target_id=counselor.id))
     db.commit()
     return rows
+
+
+@router.get("/students/roster", response_model=list[RosterItem])
+def roster(
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+    q: str = "",
+    year: int | None = None,
+):
+    """전교생 찾기 (4-9-b): 한 학년도(비우면 올해)의 학생 전부, 담당과 무관 — 접수 · 검사 · 일정을 잡으려고 학생을 찾는 자리.
+    q는 이름의 일부('강') 또는 자리('2' = 2학년 전체, '2-1' = 2학년 1반, '2-1-7'). 점수가 없으니 열람 기록은 남기지 않는다(명단은 교내에서 비밀이 아니다)."""
+    wanted = q.strip()
+    students = (
+        db.query(Student)
+        .filter(Student.school_year == (year or current_school_year()))
+        .options(selectinload(Student.counselor))
+        .order_by(Student.grade, Student.class_no, Student.number)
+        .all()
+    )
+    return [roster_item(student, counselor.id) for student in students if not wanted or roster_matches(student, wanted)]
+
+
+@router.post("/students", status_code=status.HTTP_201_CREATED, response_model=StudentDetail)
+def create_student(
+    body: StudentCreate,
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """학생 한 명 등록 — 담당은 아직 없다(CSV와 같은 규칙 하나: 접수 · 검사 · 일정을 시작하는 사람이 담당). 화면은 등록 뒤 바로 그 학생 화면으로 이어 준다.
+    같은 학년도의 같은 자리가 있으면 409(누구인지 알려 준다)."""
+    school_year = body.school_year or current_school_year()
+    taken = find_seat(db, school_year, body.grade, body.class_no, body.number)
+    if taken is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 있는 자리입니다 — {taken.display_code} {taken.name}")
+    student = Student(name=body.name, school_year=school_year, grade=body.grade, class_no=body.class_no, number=body.number,
+                      birth_date=body.birth_date, counselor_id=None)
+    db.add(student)
+    try:
+        db.flush()
+    except IntegrityError:  # 같은 순간 둘이 같은 자리를 넣었다 — DB 유니크가 둘째를 막는다
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 있는 자리입니다.")
+    db.add(AuditLog(counselor_id=counselor.id, action="create_student", target_type="student", target_id=student.id))
+    db.commit()
+    db.refresh(student)
+    return student_detail(student, counselor.id)
+
+
+@router.patch("/students/{student_id}", response_model=StudentDetail)
+def update_student(
+    body: StudentUpdate,
+    student: Annotated[Student, Depends(get_my_student)],  # 내 학생 또는 담당 없는 학생 — 남의 학생은 404
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """이름 · 자리 · 생년월일 고치기 — 보낸 칸만. 자리를 옮길 때 그 자리에 다른 학생이 있으면 409. 고치는 것만으로 담당이 되지는 않는다."""
+    changes = body.model_dump(exclude_unset=True)
+    # 자리 검사를 먼저 — 학생 행을 고친 뒤 조회하면 세션 설정에 따라 그 변경이 먼저 flush돼 DB 유니크 오류가 날 수 있다
+    seat = {key: changes[key] if changes.get(key) is not None else getattr(student, key) for key in ("school_year", "grade", "class_no", "number")}
+    taken = find_seat(db, seat["school_year"], seat["grade"], seat["class_no"], seat["number"], exclude_id=student.id)
+    if taken is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 있는 자리입니다 — {taken.display_code} {taken.name}")
+    for key in ("name", "school_year", "grade", "class_no", "number"):
+        if changes.get(key) is not None:
+            setattr(student, key, changes[key])
+    if "birth_date" in changes:
+        student.birth_date = changes["birth_date"]  # null이면 비우기
+    db.add(AuditLog(counselor_id=counselor.id, action="update_student", target_type="student", target_id=student.id))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 있는 자리입니다.")
+    db.refresh(student)
+    return student_detail(student, counselor.id)
+
+
+@router.post("/students/csv", response_model=CsvResult)
+def import_students_csv(
+    file: UploadFile,
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+    dry_run: bool = False,
+):
+    """CSV 일괄 등록 (4-9-b): 머리글 '학년 · 반 · 번호 · 이름(또는 성명)' 필수, '학년도 · 생년월일' 선택, 다른 칸은 무시. UTF-8 · CP949 둘 다.
+    틀린 줄이 하나라도 있으면 아무것도 넣지 않고 줄 번호와 이유를 돌려준다(422). 올린 학생은 담당 없음 — 첫 행동 때 담당이 된다 (결정 17).
+    같은 자리 + 같은 이름은 건너뛰고(명단을 다시 올려도 안전), 같은 자리 + 다른 이름은 쓰지 않고 겹침 목록으로 돌려준다.
+    dry_run=1이면 세어 보기만 하고 아무것도 넣지 않는다 — 올리기 전에 "N명 추가 · M명 건너뜀 · K건 겹침"을 보여 주려고(되돌리기가 없으니 미리 본다)."""
+    school_year = current_school_year()
+    try:
+        rows = parse_students_csv(file.file.read(MAX_BYTES + 1), school_year, file.filename or "")
+    except CsvError as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error))
+    result = import_students(db, rows, school_year, dry_run=dry_run)
+    if dry_run:
+        return result
+    db.add(AuditLog(counselor_id=counselor.id, action="import_students", target_type="counselor", target_id=counselor.id))
+    try:
+        db.commit()
+    except IntegrityError:  # 같은 순간 다른 상담사가 같은 자리를 올렸다 — DB 유니크가 막았고 아무것도 들어가지 않았다
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="같은 순간에 다른 상담사가 같은 자리를 등록했습니다. 명단을 다시 올려 주세요.")
+    return result
