@@ -1,7 +1,7 @@
 import { Link } from "react-router"
 
 import { dateText, dayText, studentLabel, timeText } from "../format"
-import { RISK_LABEL, STATUS_LABEL } from "../labels"
+import { CONCERN_BADGE, RISK_LABEL, STATUS_LABEL, concernChoice } from "../labels"
 import type { StudentListItem } from "../types"
 
 // 담당 학생 표 — 홈(4-1)과 학생 목록(4-4)이 같은 표를 쓴다: 학생 · 위험도 · 최근 검사 · 최근 상담 · 다음 일정 (위험도순은 서버가 정한다)
@@ -29,6 +29,8 @@ function StudentRow({ row, today }: { row: StudentListItem; today: string }) {
     <tr>
       <td className="code">
         <Link to={row.latest_case ? `/cases/${row.latest_case.id}` : `/students/${row.id}`}>{studentLabel(row)}</Link>
+        {/* 정서행동특성검사 관심군 뱃지 (4-9-d) — 열을 늘리지 않고 학생 칸 안에 */}
+        {CONCERN_BADGE[concernChoice(row)] && <span className="badge-concern" data-concern={concernChoice(row)}>{CONCERN_BADGE[concernChoice(row)]}</span>}
       </td>
       <td>
         {row.latest_case

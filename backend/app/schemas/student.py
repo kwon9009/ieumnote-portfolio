@@ -1,5 +1,6 @@
 """학생 관련 주소가 밖으로 내보내는 데이터 스키마 정의"""
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -29,6 +30,8 @@ class StudentListItem(BaseModel):
     display_code: str  # '2-1-07' 학년-반-번호 — 저장하지 않고 자리에서 계산 (4-9)
     name: str
     grade: int
+    concern_group: Literal["general", "priority"] | None  # 정서행동특성검사 관심군 (4-9-d) — 표의 작은 뱃지
+    suicide_risk: bool
     latest_case: CaseSummary | None  # 케이스가 한 번도 없던 학생은 null
     latest_run: LatestRunOut | None  # 최근 검사 (4-4: 학생 목록도 홈과 같은 칸)
     last_note_at: datetime | None  # 가장 최근 상담일지의 상담 일시 (케이스 전체에서)
@@ -40,6 +43,8 @@ class StudentBrief(BaseModel):
     display_code: str
     name: str
     grade: int
+    concern_group: Literal["general", "priority"] | None  # 학생정서·행동특성검사 관심군 (4-9-d) — 케이스 위험도와 출처가 다른 별도 칸
+    suicide_risk: bool
 
 
 class StudentWithCase(StudentBrief):
@@ -87,13 +92,15 @@ class StudentCreate(BaseModel):
 
 
 class StudentUpdate(BaseModel):
-    """학생 고치기 (4-9-b): 보낸 칸만 바뀐다 — 이름 오타 · 반 이동 · 생년월일. birth_date에 null을 보내면 비운다."""
+    """학생 고치기 (4-9-b · d): 보낸 칸만 바뀐다 — 이름 오타 · 반 이동 · 생년월일 · 관심군. birth_date · concern_group에 null을 보내면 비운다."""
     name: str | None = Field(default=None, min_length=1, max_length=30)
     school_year: int | None = Field(default=None, ge=2000, le=2100)
     grade: int | None = Field(default=None, ge=1, le=6)
     class_no: int | None = Field(default=None, ge=1, le=50)
     number: int | None = Field(default=None, ge=1, le=99)
     birth_date: date | None = None
+    concern_group: Literal["general", "priority"] | None = None  # 정서행동특성검사 관심군 — null = 해당 없음 (4-9-d)
+    suicide_risk: bool | None = None
 
     @field_validator("name")
     @classmethod

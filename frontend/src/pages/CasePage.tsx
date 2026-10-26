@@ -2,9 +2,11 @@ import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 
 import { ApiError, deleteNote, getCase, getStudentSchedule, updateCase, updateSchedule } from "../api"
+import ConcernTag from "../components/ConcernTag"
 import IntakeForm from "../components/IntakeForm"
 import NoteForm from "../components/NoteForm"
 import ScheduleForm from "../components/ScheduleForm"
+import StudentInfo from "../components/StudentInfo"
 import { clockText, dateText, nowISO, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
 import { RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL } from "../labels"
@@ -25,6 +27,7 @@ function CaseView({ caseId }: { caseId: string }) {
   const scheduleId = searchParams.get("schedule") // 홈의 일정에서 '일지 쓰기'로 왔으면 그 일정 번호 — 일지를 저장하면 완료로 바꾼다 (4-7)
   const scheduleAt = searchParams.get("at") // 그 일정의 시각 — 새 일지의 상담 일시로
   const [detail, setDetail] = useState<CaseDetail | null>(null) // null = 아직 불러오는 중
+  const [editingStudent, setEditingStudent] = useState(false) // '학생 정보' 칸이 열려 있는가 (4-9-d)
   const [error, setError] = useState("")
   const [reloadCount, setReloadCount] = useState(0) // 일지를 저장할 때마다 1씩 늘려서, 아래 효과가 다시 케이스를 불러오게 한다
   const [saveError, setSaveError] = useState("") // 위험도 · 상태 · 종결이 실패한 이유
@@ -139,6 +142,8 @@ function CaseView({ caseId }: { caseId: string }) {
       <div className="case-head">
         <h2>{detail.student.name}</h2>
         <span className="muted student-seat">{detail.student.display_code}</span>
+        <ConcernTag student={detail.student} />
+        <button type="button" className="student-info-button" aria-expanded={editingStudent} onClick={() => setEditingStudent((open) => !open)}>학생 정보</button>
         {closed ? (
           <span className="risk" data-risk={detail.risk_level}>{RISK_LABEL[detail.risk_level]}</span>
         ) : (
@@ -158,6 +163,14 @@ function CaseView({ caseId }: { caseId: string }) {
         )}
         <Link className="start-assessment" to={`/assess?student=${detail.student.id}`}>검사 시작</Link>
       </div>
+      {editingStudent && (
+        // 학생 정보 (4-9-d): 이름 · 자리 · 생년월일 · 관심군 — 학생의 것이라 종결한 케이스에서도 고칠 수 있다
+        <StudentInfo
+          studentId={detail.student.id}
+          onSaved={(saved) => { setDetail((current) => (current === null ? current : { ...current, student: { ...current.student, ...saved } })); setEditingStudent(false) }}
+          onClose={() => setEditingStudent(false)}
+        />
+      )}
       <p className="muted case-meta">
         {closed ? (
           <>

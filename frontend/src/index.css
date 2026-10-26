@@ -2320,3 +2320,65 @@ a.history-row:hover {
   font-size: 13px;
   color: var(--ink-muted);
 }
+
+/* 정서행동특성검사 관심군 (4-9-d): 케이스 위험도와 출처가 다른 별도 칸 — 머리엔 결과가 있을 때만 작은 글자 태그, 표엔 작은 뱃지.
+   고치는 자리는 '학생 정보' 칸. 색은 위험도 변수를 빌려 쓰되 태그는 흐리게(위험도 고르기와 겨루지 않게) */
+.concern-tag {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.concern-tag[data-concern="suicide"] {
+  color: var(--clay);
+}
+
+/* '학생 정보' 단추: 머리말의 로그아웃과 같은 테두리 있는 작은 단추 — 옆의 정서행동검사 태그(글자)와 구분되게 (사용자 피드백 2026-10-26) */
+.student-info-button {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.student-info-button:hover,
+.student-info-button[aria-expanded="true"] {
+  border-color: var(--moss);
+  color: var(--moss);
+}
+
+.student-info .note-form-buttons {
+  margin-top: 2px;
+}
+
+.student-info select {
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
+.badge-concern {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--paper-deep);
+  color: var(--ink-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.badge-concern[data-concern="priority"] {
+  color: var(--risk-elevated);
+}
+
+.badge-concern[data-concern="suicide"] {
+  background: var(--clay-soft);
+  color: var(--clay);
+}

@@ -66,6 +66,10 @@ def run() -> None:
     s_c21 = student("3-3-21", "류한결", seoyeon)
     s_a02 = student("1-1-02", "문소율", jihun)   # 케이스 없는 학생
     student("2-3-11", "정우주", seoyeon)  # 케이스 없는 학생
+    # 정서행동특성검사 관심군 (4-9-d) — 시연 화면에 뱃지 세 가지가 보이게
+    s_a07.concern_group, s_a07.suicide_risk = "priority", True
+    s_a15.concern_group = "priority"
+    s_c04.concern_group = "general"
     db.flush()
 
     # ── 케이스 ─────────────────────────────────────────────

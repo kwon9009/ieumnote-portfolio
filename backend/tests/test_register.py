@@ -398,3 +398,38 @@ def test_xlsx_file_name_is_refused_with_the_excel_hint(client, login_as):
     response = client.post("/api/students/csv", files={"file": ("명단.xlsx", "학년,반,번호,이름\n1,1,1,홍길동\n".encode("utf-8-sig"), "text/csv")}, headers=login_as(ME))
 
     assert response.status_code == 422 and "엑셀 파일" in response.json()["detail"]
+
+
+def test_concern_group_is_saved_and_carried_on_every_student_shape(client, login_as, db):
+    """정서행동특성검사 관심군(일반 · 우선 · 자살위험)은 학생에 붙는 별도 칸(4-9-d) — 고치면 학생 줄 · 케이스 상세 · 등록 응답에 같이 실린다."""
+    me = login_as(ME)
+    haru = student_named(db, "강하루")
+
+    saved = client.patch(f"/api/students/{haru.id}", json={"concern_group": "priority", "suicide_risk": True}, headers=me)
+
+    assert (saved.status_code, saved.json()["concern_group"], saved.json()["suicide_risk"]) == (200, "priority", True)
+    row = next(r for r in client.get("/api/students", headers=me).json() if r["display_code"] == "2-1-07")
+    assert (row["concern_group"], row["suicide_risk"]) == ("priority", True)
+    case = client.get(f"/api/cases/{row['latest_case']['id']}", headers=me).json()
+    assert (case["student"]["concern_group"], case["student"]["suicide_risk"]) == ("priority", True)
+    untouched = client.patch(f"/api/students/{haru.id}", json={"name": "강하루"}, headers=me).json()  # 다른 칸만 보내면 그대로
+    assert (untouched["concern_group"], untouched["suicide_risk"]) == ("priority", True)
+    cleared = client.patch(f"/api/students/{haru.id}", json={"concern_group": None, "suicide_risk": False}, headers=me).json()
+    assert (cleared["concern_group"], cleared["suicide_risk"]) == (None, False)
+    assert client.patch(f"/api/students/{haru.id}", json={"concern_group": "high"}, headers=me).status_code == 422
+
+
+def test_read_one_student_is_for_mine_or_unassigned_only(client, login_as, db):
+    """학생 한 명 읽기(학생 정보 칸): 내 학생과 담당 없는 학생은 자리 · 생년월일 · 관심군까지, 남의 학생은 404. 'roster'는 학생 번호가 아니다."""
+    me = login_as(ME)
+    haru = student_named(db, "강하루")
+    free_id = add_unassigned(db, "홍길동", "1-1-09")
+    others = student_named(db, "문소율")
+
+    mine = client.get(f"/api/students/{haru.id}", headers=me)
+
+    assert mine.status_code == 200
+    assert (mine.json()["display_code"], mine.json()["class_no"], mine.json()["number"], mine.json()["concern_group"], mine.json()["is_mine"]) == ("2-1-07", 1, 7, None, True)
+    assert client.get(f"/api/students/{free_id}", headers=me).json()["counselor_name"] is None
+    assert client.get(f"/api/students/{others.id}", headers=me).status_code == 404
+    assert client.get("/api/students/roster", headers=me).status_code == 200  # 학생 번호 주소에 가려지지 않는다

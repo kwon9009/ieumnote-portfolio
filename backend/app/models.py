@@ -45,6 +45,10 @@ class Student(Base):
     class_no: Mapped[int] = mapped_column(Integer)                                      # 반 (숫자)
     number: Mapped[int] = mapped_column(Integer)                                        # 번호
     birth_date: Mapped[date | None] = mapped_column(Date)                               # 선택
+    # 학생정서·행동특성검사 결과 (4-9-d): 케이스 위험도(우리 판단)와 출처가 다른 공식 검사라 학생에 붙는 별도 칸.
+    # concern_group = general(일반관리군) · priority(우선관리군) · 비면 해당 없음. suicide_risk = 같은 검사의 자살위험군 표시
+    concern_group: Mapped[str | None] = mapped_column(String(10))
+    suicide_risk: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     counselor_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))       # 비어 있으면 "담당 없음"
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     counselor: Mapped["Counselor | None"] = relationship(back_populates="students")

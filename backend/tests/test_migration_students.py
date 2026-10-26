@@ -11,8 +11,9 @@ from pathlib import Path
 import pytest
 
 BACKEND = Path(__file__).resolve().parents[1]
-BEFORE = "c1f3a2d4e5b6"  # 이 이행 바로 앞
-THIS = "d4e5f6a7b8c9"
+BEFORE = "c1f3a2d4e5b6"  # 실명 · 자리 이행 바로 앞
+THIS = "d4e5f6a7b8c9"  # 실명 · 자리 이행 (4-9-a)
+HEAD = "e5f6a7b8c9d0"  # 그 위의 관심군 이행 (4-9-d)
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
@@ -50,17 +51,18 @@ def test_upgrade_moves_legacy_codes_into_seats_and_downgrade_puts_them_back(tmp_
         (4, "임시-학생", 0, 0, 4, None), (5, "중2-Z-99", 2, 26, 99, None)]
     assert len(set(year for (year,) in rows(db, "SELECT school_year FROM students"))) == 1  # 전부 올해 학년도
     assert "display_code" not in [col[1] for col in rows(db, "PRAGMA table_info(students)")]
+    assert rows(db, "SELECT concern_group, suicide_risk FROM students WHERE id = 1") == [(None, 0)]  # 관심군 이행(4-9-d): 기존 행은 해당 없음
     assert rows(db, "SELECT student_id FROM cases") == [(1,)] and rows(db, "PRAGMA foreign_key_check") == []
     with pytest.raises(sqlite3.IntegrityError):  # 같은 학년도의 같은 자리는 DB가 막는다
         with sqlite3.connect(db) as con:
             con.execute("INSERT INTO students (name, school_year, grade, class_no, number) "
                         "VALUES ('겹침', (SELECT school_year FROM students WHERE id = 1), 2, 1, 7)")
 
-    assert alembic(db, "downgrade", "-1").returncode == 0
+    assert alembic(db, "downgrade", BEFORE).returncode == 0  # 관심군 이행과 자리 이행을 차례로 되돌린다
     assert rows(db, "SELECT id, display_code FROM students ORDER BY id") == [
         (1, "중2-A-07"), (2, "중3-B-12"), (3, "중2-C-03"), (4, "중0-Z-04"), (5, "중2-Z-99")]
     assert alembic(db, "upgrade", "head").returncode == 0
-    assert rows(db, "SELECT version_num FROM alembic_version") == [(THIS,)]
+    assert rows(db, "SELECT version_num FROM alembic_version") == [(HEAD,)]
 
 
 def test_upgrade_refuses_legacy_codes_that_land_on_the_same_seat(tmp_path):
@@ -85,8 +87,8 @@ def test_downgrade_refuses_when_two_school_years_share_a_seat(tmp_path):
     with sqlite3.connect(db) as con:
         con.executemany("INSERT INTO students (name, school_year, grade, class_no, number) VALUES (?, ?, 2, 1, 7)", [("올해", 2026), ("내년", 2027)])
 
-    result = alembic(db, "downgrade", "-1")
+    result = alembic(db, "downgrade", BEFORE)
 
     assert result.returncode != 0 and "중2-A-07" in result.stdout + result.stderr
-    assert rows(db, "SELECT version_num FROM alembic_version") == [(THIS,)]
+    assert rows(db, "SELECT version_num FROM alembic_version") == [(THIS,)]  # 관심군 이행은 되돌아갔고, 자리 이행에서 멈췄다
     assert rows(db, "SELECT name FROM sqlite_master WHERE name LIKE '%alembic_tmp%'") == []

@@ -90,7 +90,7 @@ def update_student(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """이름 · 자리 · 생년월일 고치기 — 보낸 칸만. 자리를 옮길 때 그 자리에 다른 학생이 있으면 409. 고치는 것만으로 담당이 되지는 않는다."""
+    """이름 · 자리 · 생년월일 · 관심군 고치기 — 보낸 칸만. 자리를 옮길 때 그 자리에 다른 학생이 있으면 409. 고치는 것만으로 담당이 되지는 않는다."""
     changes = body.model_dump(exclude_unset=True)
     # 자리 검사를 먼저 — 학생 행을 고친 뒤 조회하면 세션 설정에 따라 그 변경이 먼저 flush돼 DB 유니크 오류가 날 수 있다
     seat = {key: changes[key] if changes.get(key) is not None else getattr(student, key) for key in ("school_year", "grade", "class_no", "number")}
@@ -102,6 +102,10 @@ def update_student(
             setattr(student, key, changes[key])
     if "birth_date" in changes:
         student.birth_date = changes["birth_date"]  # null이면 비우기
+    if "concern_group" in changes:
+        student.concern_group = changes["concern_group"]  # null이면 해당 없음 (4-9-d)
+    if changes.get("suicide_risk") is not None:
+        student.suicide_risk = changes["suicide_risk"]
     db.add(AuditLog(counselor_id=counselor.id, action="update_student", target_type="student", target_id=student.id))
     try:
         db.commit()
@@ -138,3 +142,13 @@ def import_students_csv(
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="같은 순간에 다른 상담사가 같은 자리를 등록했습니다. 명단을 다시 올려 주세요.")
     return result
+
+
+@router.get("/students/{student_id}", response_model=StudentDetail)
+def read_student(
+    student: Annotated[Student, Depends(get_my_student)],  # 내 학생 또는 담당 없는 학생 — 남의 학생은 404
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+):
+    """학생 한 명의 기본 정보 (4-9-d) — '학생 정보' 칸이 이름 · 자리 · 생년월일 · 관심군을 채우려고. 점수가 없으니 열람 기록은 남기지 않는다.
+    주소 순서: /students/roster 가 먼저 등록돼 있어 'roster'가 학생 번호로 읽히지 않는다."""
+    return student_detail(student, counselor.id)

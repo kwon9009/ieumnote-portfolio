@@ -32,7 +32,8 @@ def row_order(row: dict) -> tuple:
 
 def student_brief(student: Student) -> dict:
     """다른 응답 안에 싣는 학생 기본 정보 (schemas/student.StudentBrief) — 손으로 조립하던 곳이 셋이라 한 곳에 (4-9)."""
-    return {"id": student.id, "display_code": student.display_code, "name": student.name, "grade": student.grade}
+    return {"id": student.id, "display_code": student.display_code, "name": student.name, "grade": student.grade,
+            "concern_group": student.concern_group, "suicide_risk": student.suicide_risk}
 
 
 @dataclass
@@ -86,6 +87,8 @@ def build_student_rows(db: Session, counselor: Counselor, now: datetime) -> Stud
             "display_code": student.display_code,
             "name": student.name,
             "grade": student.grade,
+            "concern_group": student.concern_group,
+            "suicide_risk": student.suicide_risk,
             "latest_case": latest_case,
             "latest_run": {
                 "id": run.id,

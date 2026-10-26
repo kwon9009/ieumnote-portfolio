@@ -28,11 +28,16 @@ export type CaseSummary = {
 }
 
 // GET /api/students의 한 줄 (schemas/student.py의 StudentListItem)
+// 학생정서·행동특성검사 관심군 (4-9-d): general = 일반관리군, priority = 우선관리군. 자살위험은 따로(suicide_risk)
+export type ConcernGroup = "general" | "priority"
+
 export type StudentListItem = {
     id: number
     display_code: string                // '2-1-07' 학년-반-번호 — 서버가 자리에서 계산 (4-9)
     name: string
     grade: number
+    concern_group: ConcernGroup | null
+    suicide_risk: boolean
     latest_case: CaseSummary | null     // 케이스가 한 번도 없던 학생은 null
     latest_run: LatestRunOut | null     // 최근 검사 (4-4: 학생 목록도 홈과 같은 칸)
     last_note_at: string | null         // 가장 최근 상담일지의 상담 일시
@@ -53,6 +58,20 @@ export type StudentBrief = {
     display_code: string                // '2-1-07'
     name: string                        // 화면은 늘 '2-1-07 강하루' 한 묶음 (format.studentLabel)
     grade: number
+    concern_group: ConcernGroup | null  // 정서행동특성검사 관심군 — 케이스 위험도와 출처가 다른 별도 칸 (4-9-d)
+    suicide_risk: boolean
+}
+
+// 학생 고치기 (schemas/student.py의 StudentUpdate, 4-9-b · d): 보낸 칸만 바뀐다. birth_date · concern_group의 null = 비우기
+export type StudentUpdate = {
+    name?: string
+    grade?: number
+    class_no?: number
+    number?: number
+    school_year?: number
+    birth_date?: string | null
+    concern_group?: ConcernGroup | null
+    suicide_risk?: boolean
 }
 
 // GET /api/cases/{id}의 응답 (schemas/case.py의 CaseDetail)

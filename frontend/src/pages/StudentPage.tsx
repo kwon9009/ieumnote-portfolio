@@ -2,8 +2,10 @@ import { useEffect, useState } from "react"
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router"
 
 import { ApiError, getStudentRuns } from "../api"
+import ConcernTag from "../components/ConcernTag"
 import IntakeForm from "../components/IntakeForm"
 import { RunTable } from "../components/RunHistory"
+import StudentInfo from "../components/StudentInfo"
 import type { StudentRuns } from "../types"
 
 // 학생 화면 — 케이스가 한 번도 없던 학생: 검사 이력(상담 없이 검사만 하는 학생, 2-5 ①-b) + 접수 (4-5)
@@ -13,6 +15,7 @@ function StudentPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [data, setData] = useState<StudentRuns | null>(null) // null = 아직 불러오는 중
+  const [editingStudent, setEditingStudent] = useState(false) // '학생 정보' 칸이 열려 있는가 (4-9-d)
   const [error, setError] = useState("")
 
   useEffect(() => {
@@ -56,8 +59,17 @@ function StudentPage() {
       <div className="case-head">
         <h2>{data.student.name}</h2>
         <span className="muted student-seat">{data.student.display_code}</span>
+        <ConcernTag student={data.student} />
+        <button type="button" className="student-info-button" aria-expanded={editingStudent} onClick={() => setEditingStudent((open) => !open)}>학생 정보</button>
         <Link className="start-assessment" to={`/assess?student=${data.student.id}`}>검사 시작</Link>
       </div>
+      {editingStudent && (
+        <StudentInfo
+          studentId={data.student.id}
+          onSaved={(saved) => { setData((current) => (current === null ? current : { ...current, student: { ...current.student, ...saved } })); setEditingStudent(false) }}
+          onClose={() => setEditingStudent(false)}
+        />
+      )}
       {/* 접수: 상담을 시작하는 학생은 케이스를 연다 — 그때부터 상담일지 · 위험도가 케이스에 붙는다.
           접수한 뒤의 학생 화면은 거쳐 가는 단계라 방문 기록에서 치운다(replace) — 케이스 화면의 '← 돌아가기'가 들어온 곳(학생 목록 · 홈)으로 가게.
           주소를 직접 쳐서 연 첫 페이지면 그대로 둔다 (검사 시작 화면과 같은 규칙) */}
