@@ -340,3 +340,38 @@ export type PendingAlerts = {
     newest_crisis_id: number | null
     newest_unacked_id: number | null
 }
+
+// 전교생 찾기의 한 줄 (schemas/student.py의 RosterItem, 4-9-b) — 점수 없이 누구인지와 담당만
+export type RosterItem = StudentBrief & {
+    counselor_name: string | null   // 담당 상담사 이름. null = 담당 없음 — 접수 · 검사 · 일정을 시작하면 내 학생 (결정 17)
+    is_mine: boolean
+}
+
+// 학생 한 명 등록 (schemas/student.py의 StudentCreate). 학년도를 비우면 올해, 생년월일은 선택
+export type StudentCreate = {
+    name: string
+    grade: number
+    class_no: number
+    number: number
+    school_year?: number
+    birth_date?: string | null       // "2013-04-02"
+}
+
+// 등록 · 고치기 응답 (schemas/student.py의 StudentDetail)
+export type StudentDetail = StudentBrief & {
+    school_year: number
+    class_no: number
+    number: number
+    birth_date: string | null
+    counselor_name: string | null
+    is_mine: boolean
+}
+
+// CSV 일괄 등록 결과 (schemas/student.py의 CsvResult). conflicts = 같은 자리에 다른 이름이 있어 넣지 않은 줄
+export type CsvConflict = { line: number; display_code: string; name: string; existing_name: string }
+export type CsvResult = {
+    school_year: number             // 학년도 칸을 비운 줄에 적용된 학년도
+    added: number
+    skipped: number                 // 같은 자리 · 같은 이름 — 이미 있는 학생
+    conflicts: CsvConflict[]
+}

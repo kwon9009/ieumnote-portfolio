@@ -12,6 +12,7 @@ import PaperEntryPage from "./pages/PaperEntryPage"
 import RunResultPage from "./pages/RunResultPage"
 import StudentPage from "./pages/StudentPage"
 import StudentsPage from "./pages/StudentsPage"
+import StudentRegisterPage from "./pages/StudentRegisterPage"
 
 // 주소 ↔ 화면 표. 로그인 화면은 누구나, 나머지는 문지기(RequireLogin)를 지나야 들어간다
 function App() {
@@ -28,6 +29,7 @@ function App() {
           <Route element={<AppLayout />}>
             <Route path="/" element={<DashboardPage />} />  {/* 홈 = 대시보드 (P4 4-1): 로그인하면 오늘 먼저 볼 것 */}
             <Route path="/students" element={<StudentsPage />} />
+            <Route path="/students/new" element={<StudentRegisterPage />} />  {/* 학생 등록 (4-9-c) — :studentId 보다 먼저 */}
             <Route path="/students/:studentId" element={<StudentPage />} />
             <Route path="/cases/:caseId" element={<CasePage />} />
             <Route path="/assess" element={<AssessStartPage />} />

@@ -47,6 +47,9 @@ try {
   await go(`${BASE}/students`); await waitFor("!!document.querySelector('.student-table')")
   dump("students", await text()); await shot("42d-students.png", 1280, 600)
 
+  await go(`${BASE}/students/new`); await waitFor("!!document.querySelector('form.register-one')")
+  dump("student register (4-9-c)", await text()); await shot("49c-register.png", 1280, 760)
+
   const a07 = await evaluate(`${api("/api/students")}.then((rows) => rows.find((r) => r.display_code === '2-1-07'))`)
   const c11 = await evaluate(`${api("/api/students")}.then((rows) => rows.find((r) => r.latest_case === null))`)
   await evaluate("[...document.querySelectorAll('.student-table a')].find((a) => a.textContent === '2-1-07 강하루').click()")

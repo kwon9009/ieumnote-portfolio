@@ -2248,3 +2248,75 @@ a.history-row:hover {
   outline: 2px solid var(--moss);
   outline-offset: 3px;
 }
+
+/* 학생 목록: '학생 등록' 단추, 찾을 때만 보이는 담당 아닌 학생 (4-9-c) */
+.students-head .students-register {   /* 케이스 머리의 '검사 시작'(.start-assessment)과 같은 크기 */
+  padding: 7px 14px;
+  border-radius: 8px;
+  background: var(--moss);
+  color: var(--paper);
+  font-size: 13.5px;
+  text-decoration: none;
+}
+
+.roster {
+  max-width: 640px;
+  margin-top: 18px;
+}
+
+.roster-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roster-list li {
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.roster-list a,
+.roster-list .roster-other {
+  font-family: var(--font-note);
+}
+
+.roster-list .roster-other {
+  color: var(--ink-muted);
+}
+
+/* 학생 등록 화면 (4-9-c) */
+.register {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.register h2 {
+  margin: 12px 0 0;
+}
+
+.register .note-form input[type="number"] {
+  width: 90px;
+}
+
+.register .schedule-form-row label {
+  flex: 0 1 auto;
+}
+
+.register input[type="file"] {
+  font: inherit;
+  font-size: 14px;
+}
+
+.csv-preview p,
+.csv-done p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.csv-conflicts {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}

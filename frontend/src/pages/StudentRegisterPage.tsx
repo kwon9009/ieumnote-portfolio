@@ -1,0 +1,177 @@
+import { useState, type SubmitEvent } from "react"
+import { Link, useLocation, useNavigate } from "react-router"
+
+import { ApiError, createStudent, importStudentsCsv } from "../api"
+import { todayISO } from "../format"
+import type { CsvResult } from "../types"
+
+// 학생 등록 화면 (4-9-c): 개별 등록(한 명씩), 또는 일괄 등록(명단 CSV). 등록한 학생은 아직 담당이 없다 — 접수 · 검사 · 일정을 시작하는 사람이 담당(결정 17).
+// 개별 등록은 끝나면 바로 그 학생 화면으로(거기서 접수 · 검사 시작). CSV는 되돌리기가 없으니 '미리 보기'로 세어 본 뒤 올린다.
+function StudentRegisterPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  // 한 명 등록
+  const [name, setName] = useState("")
+  const [grade, setGrade] = useState("")
+  const [classNo, setClassNo] = useState("")
+  const [number, setNumber] = useState("")
+  const [birthDate, setBirthDate] = useState("")
+  const [oneError, setOneError] = useState("")
+  const [saving, setSaving] = useState(false)
+  // 명단 올리기
+  const [file, setFile] = useState<File | null>(null)
+  const [preview, setPreview] = useState<CsvResult | null>(null) // 미리 보기(dry_run) 결과
+  const [done, setDone] = useState<CsvResult | null>(null) // 올린 결과
+  const [csvError, setCsvError] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  function goBack() {
+    if (location.key === "default") {
+      navigate("/students")
+    } else {
+      navigate(-1)
+    }
+  }
+
+  async function registerOne(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setOneError("")
+    setSaving(true)
+    try {
+      const created = await createStudent({ name: name.trim(), grade: Number(grade), class_no: Number(classNo), number: Number(number), birth_date: birthDate || null })
+      navigate(`/students/${created.id}`) // 바로 그 학생 화면 — 접수 · 검사 시작이 거기 있다
+    } catch (err) {
+      setOneError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") // 같은 자리면 서버의 409 문구("이미 있는 자리입니다 — 2-1-07 강하루")가 그대로
+      setSaving(false)
+    }
+  }
+
+  function pickFile(picked: File | null) {
+    setFile(picked)
+    setPreview(null)
+    setDone(null)
+    setCsvError("")
+  }
+
+  async function previewCsv() {
+    if (file === null) {
+      return
+    }
+    setCsvError("")
+    setBusy(true)
+    try {
+      setPreview(await importStudentsCsv(file, true))
+    } catch (err) {
+      setCsvError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") // 틀린 줄이 있으면 서버가 줄 번호와 이유를 준다
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function uploadCsv(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (file === null) {
+      return
+    }
+    setCsvError("")
+    setBusy(true)
+    try {
+      setDone(await importStudentsCsv(file, false))
+      setPreview(null)
+    } catch (err) {
+      setCsvError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function summary(result: CsvResult) {
+    return (
+      <>
+        {result.conflicts.length > 0 && (
+          <ul className="csv-conflicts">
+            {result.conflicts.map((one) => (
+              <li key={one.line}>{one.line}줄 {one.display_code} {one.name} — 그 자리에 이미 있는 학생: {one.existing_name} (넣지 않습니다)</li>
+            ))}
+          </ul>
+        )}
+      </>
+    )
+  }
+
+  return (
+    <section className="register">
+      <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
+      <h2>학생 등록</h2>
+
+      <form className="note-form register-one" onSubmit={registerOne}>
+        <h3>개별 등록</h3>
+        <div className="schedule-form-row">
+          <label>
+            이름
+            <input name="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} required />
+          </label>
+          <label>
+            학년
+            <input name="grade" type="number" min={1} max={6} value={grade} onChange={(e) => setGrade(e.target.value)} required />
+          </label>
+          <label>
+            반
+            <input name="class_no" type="number" min={1} max={50} value={classNo} onChange={(e) => setClassNo(e.target.value)} required />
+          </label>
+          <label>
+            번호
+            <input name="number" type="number" min={1} max={99} value={number} onChange={(e) => setNumber(e.target.value)} required />
+          </label>
+          <label>
+            생년월일 (선택)
+            <input name="birth_date" type="date" min="1990-01-01" max={todayISO()} value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
+          </label>
+        </div>
+        {oneError && <p className="form-error">{oneError} <Link to="/students">학생 목록에서 찾기</Link></p>}
+        <button type="submit" disabled={saving}>{saving ? "등록 중…" : "등록"}</button>
+      </form>
+
+      <form className="note-form register-csv" onSubmit={uploadCsv}>
+        <h3>일괄 등록 (CSV)</h3>
+        {/* 상담사가 미리 알아야 할 한 줄만: 칸 이름과 저장 방법. 나머지 규칙(순서 무관 · 모르는 칸 무시 · 틀린 줄이 있으면 안 넣음)은 서버 문구가 그때그때 말한다 */}
+        <p id="csv-hint" className="muted">첫 줄이 학년 · 반 · 번호 · 이름(학년도 · 생년월일은 선택)인 파일 — 엑셀에서 'CSV UTF-8'로 저장합니다.</p>
+        <label>
+          명단 파일 (CSV)
+          {/* 고를 때마다 입력과 상태를 비운다 — Chromium은 같은 이름의 파일을 다시 고르면 change를 내지 않아, 고친 파일을 다시 올릴 길이 없어진다 */}
+          <input
+            name="file"
+            type="file"
+            accept=".csv,text/csv"
+            aria-describedby="csv-hint"
+            disabled={busy}
+            onClick={(e) => { e.currentTarget.value = ""; pickFile(null) }}
+            onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+          />
+        </label>
+        {csvError && <p className="form-error">{csvError}</p>}
+        <div role="status">
+          {preview && (
+            <div className="csv-preview">
+              <p><b>{preview.added}</b>명 추가 · <b>{preview.skipped}</b>명 이미 있음 · <b>{preview.conflicts.length}</b>건 겹침 — {preview.school_year}학년도</p>
+              {summary(preview)}
+            </div>
+          )}
+          {done && (
+            <div className="csv-done">
+              <p><b>{done.added}</b>명 추가했습니다 · {done.skipped}명 이미 있음 · {done.conflicts.length}건 겹침 — <Link to="/students">학생 목록</Link></p>
+              {summary(done)}
+            </div>
+          )}
+        </div>
+        <div className="note-form-buttons">
+          {preview === null
+            ? <button type="button" onClick={previewCsv} disabled={file === null || busy}>{busy ? "세어 보는 중…" : "미리 보기"}</button>
+            : <button type="submit" disabled={busy || preview.added === 0}>{busy ? "올리는 중…" : `${preview.added}명 올리기`}</button>}
+        </div>
+      </form>
+    </section>
+  )
+}
+
+export default StudentRegisterPage

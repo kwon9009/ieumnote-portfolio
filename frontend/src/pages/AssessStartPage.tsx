@@ -1,10 +1,10 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 
-import { ApiError, getAssessments, getStudents, startRun } from "../api"
-import { studentLabel, todayISO } from "../format"
+import { ApiError, getAssessments, getRoster, getStudents, startRun } from "../api"
+import { studentLabel, studentMatches, todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
-import type { AssessmentListItem, RunMode, StudentListItem } from "../types"
+import type { AssessmentListItem, RunMode } from "../types"
 
 // 실시 방식 (DEV_FLOW 결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C)은 쓸 수 있게 될 때 넣는다 — 준비 중인 것은 화면에 그리지 않는다 (4-2-d)
 // 설명 글은 두지 않는다 — 제목이 할 일을 말하고, 상담사가 미리 알아야 할 한 가지(비밀번호)만 note로
@@ -12,6 +12,9 @@ const MODES: { mode: RunMode; title: string; note?: string }[] = [
   { mode: "paper", title: "종이 실시 · 회수한 응답만 입력" },
   { mode: "onscreen", title: "화면 실시 · 학생이 이 화면에서 직접", note: "끝낼 때 상담사 비밀번호가 필요합니다" },
 ]
+
+// 고르기 목록의 한 줄: 내 담당 학생(위험도)과 담당 없는 학생('담당 없음' — 검사를 시작하면 내 학생이 된다, 결정 17). 다른 선생님의 학생은 목록에 없다(서버가 404)
+type Candidate = { id: number; display_code: string; name: string; meta: string }
 
 // 검사 시작 화면(⑩): 학생 · 검사 · 실시 방식을 고르고 시작한다 (design/AssessStart.dc.html)
 // 두 길로 들어온다 — 케이스 · 학생 목록에서(/assess?student=12: 학생이 정해진 채로) / 위쪽 메뉴의 '검사 시작'(/assess: 학생부터 고른다)
@@ -23,7 +26,7 @@ function AssessStartPage() {
   const preAssessment = searchParams.get("assessment") // 재검사 일정에서 왔으면 그 검사 (4-7)
   const navigate = useNavigate()
   const location = useLocation()
-  const [students, setStudents] = useState<StudentListItem[] | null>(null) // 내 담당 학생. null = 아직 불러오는 중
+  const [students, setStudents] = useState<Candidate[] | null>(null) // 고를 수 있는 학생: 내 담당 + 담당 없는 학생. null = 아직 불러오는 중
   const [assessments, setAssessments] = useState<AssessmentListItem[] | null>(null)
   const [studentId, setStudentId] = useState<number | null>(null) // 고른 학생
   const [picking, setPicking] = useState(false) // 학생 고르기 목록을 펼쳤는가
@@ -39,9 +42,15 @@ function AssessStartPage() {
   useEffect(() => {
     async function load() {
       try {
-        // Promise.all : 두 요청을 동시에 보내고, 둘 다 끝날 때까지 기다린다
-        const [myStudents, list] = await Promise.all([getStudents(), getAssessments()])
-        setStudents(myStudents)
+        // Promise.all : 세 요청을 동시에 보내고, 모두 끝날 때까지 기다린다. 전교생은 못 받아도 내 담당으로는 시작할 수 있어야 한다
+        const [myStudents, roster, list] = await Promise.all([getStudents(), getRoster().catch(() => []), getAssessments()])
+        const mineIds = new Set(myStudents.map((one) => one.id))
+        const candidates: Candidate[] = [
+          ...myStudents.map((one) => ({ id: one.id, display_code: one.display_code, name: one.name, meta: one.latest_case ? RISK_LABEL[one.latest_case.risk_level] : "케이스 없음" })),
+          ...roster.filter((one) => one.counselor_name === null && !mineIds.has(one.id))
+            .map((one) => ({ id: one.id, display_code: one.display_code, name: one.name, meta: "담당 없음" })),
+        ]
+        setStudents(candidates)
         setAssessments(list)
         if (list.length === 1) {
           setAssessmentId(list[0].id) // 쓸 수 있는 검사가 하나뿐이면 고를 것이 없다 (4-4)
@@ -51,7 +60,7 @@ function AssessStartPage() {
         }
         if (preselected === null) {
           setPicking(true) // 메뉴로 들어왔다 — 학생부터 고른다
-        } else if (myStudents.some((one) => String(one.id) === preselected)) {
+        } else if (candidates.some((one) => String(one.id) === preselected)) {
           setStudentId(Number(preselected))
         } else {
           setLoadError("학생을 찾을 수 없습니다.") // 없는 학생이든 남의 학생이든 똑같이 (서버의 404와 같은 원칙)
@@ -104,8 +113,7 @@ function AssessStartPage() {
   }
 
   const student = students.find((one) => one.id === studentId) ?? null // ?? : 왼쪽이 없으면(undefined) 오른쪽
-  const wanted = query.trim().toUpperCase()
-  const matches = students.filter((one) => studentLabel(one).toUpperCase().includes(wanted)) // 이름 또는 학년-반-번호에 찾는 글자가 들어 있는 학생
+  const matches = students.filter((one) => studentMatches(one, query)) // 이름 또는 자리('2-1' = 2학년 1반)
 
   return (
     <form className="assess-start" onSubmit={handleSubmit}>
@@ -146,7 +154,7 @@ function AssessStartPage() {
                     onClick={() => setPicking(false)}
                   />
                   <span className="choice-name">{studentLabel(one)}</span>
-                  <span className="choice-meta">{one.latest_case ? RISK_LABEL[one.latest_case.risk_level] : "케이스 없음"}</span>
+                  <span className="choice-meta">{one.meta}</span>
                 </label>
               ))}
             </div>

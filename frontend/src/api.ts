@@ -1,9 +1,9 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
 import type {
-    AlertAckOut, AnswerIn, AssessmentListItem, CaseDetail, CaseUpdate, CounselorOut, DashboardOut, MemoOut, MemoUpdate, NoteCreate, NoteOut,
-    NoteUpdate, PendingAlerts, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate, StudentListItem, StudentRuns,
-    TokenOut,
+    AlertAckOut, AnswerIn, AssessmentListItem, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NoteCreate,
+    NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
+    StudentCreate, StudentDetail, StudentListItem, StudentRuns, TokenOut,
 } from "./types"
 import { getTestRun } from "./testMode"
 
@@ -69,6 +69,14 @@ const FIELD_MESSAGE: Record<string, string> = {
     student_id: "학생을 골라 주세요.",
     title: "제목을 입력해 주세요.",
     note: "메모는 200자까지 쓸 수 있습니다.",
+    // 학생 등록 (4-9-b · c)
+    name: "이름은 1~30자로 적어 주세요.",
+    grade: "학년은 1~6 사이여야 합니다.",
+    class_no: "반은 1~50 사이여야 합니다.",
+    number: "번호는 1~99 사이여야 합니다.",
+    school_year: "학년도는 네 자리 연도로 적어 주세요. (예: 2026)",
+    birth_date: "생년월일은 2013-04-02 처럼 적어 주세요.",
+    file: "CSV 파일을 골라 주세요.",
 }
 
 // 실패한 응답에서 화면에 보여 줄 문구를 꺼낸다
@@ -202,6 +210,28 @@ export function getMe(): Promise<CounselorOut> {
 // 내 담당 학생 목록. 위험도가 높은 순서로 온다 (순서는 서버가 정한다)
 export function getStudents(): Promise<StudentListItem[]> {
     return apiFetch<StudentListItem[]>("/api/students")
+}
+
+// 전교생 찾기 (4-9-b): 올해 학년도 전원, 담당과 무관 — 점수가 없어 열람 기록도 없다
+export function getRoster(): Promise<RosterItem[]> {
+    return apiFetch<RosterItem[]>("/api/students/roster")
+}
+
+// 학생 한 명 등록 (4-9-b): 201. 담당은 아직 없다 — 접수 · 검사 · 일정을 시작하면 내 학생. 같은 자리면 서버가 409(누구인지 알려 준다)
+export function createStudent(body: StudentCreate): Promise<StudentDetail> {
+    return apiFetch<StudentDetail>("/api/students", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    })
+}
+
+// 명단(CSV) 일괄 등록 (4-9-b): dryRun이면 세어 보기만(아무것도 넣지 않는다). 틀린 줄이 있으면 서버가 422로 줄 번호와 이유를 준다.
+// 파일은 FormData로 — Content-Type은 브라우저가 경계 문자열과 함께 정하므로 직접 적지 않는다
+export function importStudentsCsv(file: File, dryRun: boolean): Promise<CsvResult> {
+    const form = new FormData()
+    form.append("file", file)
+    return apiFetch<CsvResult>(`/api/students/csv${dryRun ? "?dry_run=1" : ""}`, { method: "POST", body: form })
 }
 
 // 케이스 하나와 학생, 상담일지(최신순), 내 학생의 케이스가 아니면 서버가 404
