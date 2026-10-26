@@ -15,10 +15,12 @@ const MODES: { mode: RunMode; title: string; note?: string }[] = [
 
 // 검사 시작 화면(⑩): 학생 · 검사 · 실시 방식을 고르고 시작한다 (design/AssessStart.dc.html)
 // 두 길로 들어온다 — 케이스 · 학생 목록에서(/assess?student=12: 학생이 정해진 채로) / 위쪽 메뉴의 '검사 시작'(/assess: 학생부터 고른다)
+// 홈의 재검사 일정에서 '검사 시작'으로 오면 ?assessment=phq_a 까지 — 검사도 고른 채로 (4-7)
 // 검사는 케이스가 아니라 학생에게 붙는다 — 상담 없이 검사만 하는 학생도 있으므로 (운영 가이드의 '심리검사' 신청)
 function AssessStartPage() {
   const [searchParams] = useSearchParams() // 주소의 ?student=12 부분
   const preselected = searchParams.get("student") // "12" 또는 null(메뉴로 들어옴)
+  const preAssessment = searchParams.get("assessment") // 재검사 일정에서 왔으면 그 검사 (4-7)
   const navigate = useNavigate()
   const location = useLocation()
   const [students, setStudents] = useState<StudentListItem[] | null>(null) // 내 담당 학생. null = 아직 불러오는 중
@@ -44,6 +46,9 @@ function AssessStartPage() {
         if (list.length === 1) {
           setAssessmentId(list[0].id) // 쓸 수 있는 검사가 하나뿐이면 고를 것이 없다 (4-4)
         }
+        if (preAssessment !== null && list.some((one) => one.id === preAssessment)) {
+          setAssessmentId(preAssessment) // 재검사 일정의 검사 — 쓸 수 있는 검사일 때만 (아니면 그냥 고르게 둔다)
+        }
         if (preselected === null) {
           setPicking(true) // 메뉴로 들어왔다 — 학생부터 고른다
         } else if (myStudents.some((one) => String(one.id) === preselected)) {
@@ -56,7 +61,7 @@ function AssessStartPage() {
       }
     }
     load()
-  }, [preselected])
+  }, [preselected, preAssessment])
 
   // 돌아가기: 들어온 곳으로. 주소를 직접 쳐서 들어왔으면(앞 페이지가 없으면) 학생 목록으로
   function goBack() {

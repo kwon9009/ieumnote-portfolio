@@ -1,32 +1,33 @@
 // NoteForm.tsx: 상담 기록 폼 — 새로 쓰기와 고치기를 같이 맡는다
 
-import { useEffect, useState, type SubmitEvent } from "react"
+import { useEffect, useRef, useState, type SubmitEvent } from "react"
 
 import { ApiError, createNote, updateNote } from "../api"
+import { nowISO } from "../format"
 import type { NoteOut } from "../types"
-
-// 지금 시각을 datetime-local 칸이 쓰는 모양("2026-10-19T14:30")으로. 이 PC의 시각 = 한국 시간
-// toISOString()은 UTC(영국 시간)로 바꿔 버려서 쓰지 않는다
-function nowForInput(): string {
-    const now = new Date()
-    const two = (n: number) => String(n).padStart(2, "0") // 7 → "07"
-    return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}T${two(now.getHours())}:${two(now.getMinutes())}`
-}
 
 // 상담 기록 폼. note가 있으면 그 일지를 고치는 폼, 없으면 새 일지를 쓰는 폼
 // 저장에 성공하면 onSaved()로 부모에게 알린다. onCancel을 주면 "취소" 버튼이 생긴다
 // onDirtyChange를 주면 '저장하지 않은 글이 있는가'를 알린다 — 케이스를 종결하기 전에 부모가 한 번 묻는 데 쓴다 (4-5)
-function NoteForm({ caseId, note, onSaved, onCancel, onDirtyChange }: {
+// initialHeldAt을 주면(홈의 일정에서 '일지 쓰기'로 왔을 때 그 일정의 시각) 상담 일시를 그 값으로 채우고 내용 칸에 바로 커서를 둔다 (4-7)
+function NoteForm({ caseId, note, initialHeldAt, onSaved, onCancel, onDirtyChange }: {
   caseId: string
   note?: NoteOut // ?: 는 "안 줘도 됨" — 새로 쓸 때는 주지 않는다
+  initialHeldAt?: string // "2026-10-24T14:00" — 새로 쓸 때만
   onSaved: () => void
   onCancel?: () => void
   onDirtyChange?: (dirty: boolean) => void
 }) {
-  // 처음 칸에 넣을 값: 고치기면 그 일지의 값, 새로 쓰기면 지금 시각과 빈칸
+  // 처음 칸에 넣을 값: 고치기면 그 일지의 값, 새로 쓰기면 (일정의 시각 또는) 지금 시각과 빈칸
   const initial = note
     ? { heldAt: note.held_at.slice(0, 16), content: note.content, nextPlan: note.next_plan || "" }
-    : { heldAt: nowForInput(), content: "", nextPlan: "" }
+    : { heldAt: initialHeldAt ? initialHeldAt.slice(0, 16) : nowISO(), content: "", nextPlan: "" }
+  const contentRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (initialHeldAt) {
+      contentRef.current?.focus() // 일정에서 왔으면 일시는 채워져 있으니 바로 내용부터
+    }
+  }, [initialHeldAt])
   const [heldAt, setHeldAt] = useState(initial.heldAt)
   const [content, setContent] = useState(initial.content)
   const [nextPlan, setNextPlan] = useState(initial.nextPlan)
@@ -78,6 +79,7 @@ function NoteForm({ caseId, note, onSaved, onCancel, onDirtyChange }: {
       <label>
         상담 내용
         <textarea
+          ref={contentRef}
           value={content}
           onChange={(e) => setContent(e.target.value)}
           rows={5}

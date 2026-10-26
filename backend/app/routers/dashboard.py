@@ -10,6 +10,7 @@ from ..database import get_db
 from ..deps import get_current_counselor
 from ..models import AuditLog, Counselor, Memo, RiskAlert, ScheduleItem
 from ..schemas.dashboard import DashboardOut
+from ..schemas.schedule import STUDENT_KINDS
 from ..services.run_summary import acknowledger_names, alert_out, saved_answer
 from ..services.schedules import schedule_out
 from ..services.student_rows import build_student_rows  # 담당 학생 표는 학생 목록과 같은 계산 (4-4)
@@ -17,6 +18,7 @@ from ..services.student_rows import build_student_rows  # 담당 학생 표는 �
 router = APIRouter()
 
 ALERTS_SHOWN = 20  # 알림 내역은 최근 20건까지 — 전체 보기는 나중에 알림 화면에서
+OVERDUE_DAYS = 14  # 지난 예정 일정은 2주까지만 보인다 — 그보다 오래된 것은 조용히 빠진다 (4-7)
 
 
 @router.get("/dashboard", response_model=DashboardOut)
@@ -74,17 +76,20 @@ def read_dashboard(
     unacked_crisis = [row for row in alert_rows if row["acknowledged_at"] is None and row["level"] == "crisis"]
     banner = {"alert": unacked_crisis[0], "more": len(unacked_crisis) - 1} if unacked_crisis else None
 
-    # 일정: 내 것, 취소 빼고. 오늘 · 내일은 그대로, 모레부터는 접힌 '이후 일정'으로 보내고, 센 것(이번 주 상담 · 재검사 예정)은 숫자만
+    # 일정: 내 것, 취소 빼고. 지났는데 아직 '예정'인 것(2주 안)은 '지난 일정'으로, 오늘 · 내일은 그대로, 모레부터는 접힌 '이후 일정'으로 보내고,
+    # 센 것(이번 주 상담 · 재검사 예정)은 숫자만
+    since = min(week_start, day_start - timedelta(days=OVERDUE_DAYS))
     upcoming = (
         db.query(ScheduleItem)
         .filter(ScheduleItem.counselor_id == counselor.id, ScheduleItem.status != "cancelled")
-        .filter(ScheduleItem.starts_at >= week_start)  # 이번 주 월요일부터 — 그 전 것은 어디에도 안 쓴다
+        .filter(ScheduleItem.starts_at >= since)  # 이번 주 월요일 또는 2주 전부터 — 그 전 것은 어디에도 안 쓴다
         .options(selectinload(ScheduleItem.student), selectinload(ScheduleItem.assessment))
         .order_by(ScheduleItem.starts_at, ScheduleItem.id)
         .all()
     )
     two_days = [item for item in upcoming if day_start <= item.starts_at < day_start + timedelta(days=2)]
     later = [item for item in upcoming if item.starts_at >= day_start + timedelta(days=2)]  # 모레부터 전부 — 잡은 것을 찾아 취소 · 완료할 자리 (4-6 검토)
+    overdue = [item for item in upcoming if item.kind in STUDENT_KINDS and item.status == "planned" and item.starts_at < day_start]  # 지났는데 아직 '예정'인 학생 일정 — 일지 · 검사 · 완료 · 취소할 것. 회의 · 학급 검사 · 기타는 지나면 전처럼 안 보인다 (4-7)
     week_sessions = sum(1 for item in upcoming
                         if item.kind in ("counseling", "guardian") and week_start <= item.starts_at < week_start + timedelta(days=7))
     retests_planned = sum(1 for item in upcoming if item.kind == "retest" and item.status == "planned" and item.starts_at >= day_start)
@@ -107,6 +112,7 @@ def read_dashboard(
         "banner": banner,
         "students": table.rows,
         "alerts": alert_rows[:ALERTS_SHOWN],
+        "overdue": [schedule_out(item) for item in overdue],
         "schedule": [schedule_out(item) for item in two_days],  # 일정 주소와 같은 모양 (services/schedules)
         "later": [schedule_out(item) for item in later],
         "memos": memos,

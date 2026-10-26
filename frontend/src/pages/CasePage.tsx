@@ -1,14 +1,14 @@
 import { useEffect, useState, type SubmitEvent } from "react"
-import { Link, useLocation, useNavigate, useParams } from "react-router"
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 
 import { ApiError, deleteNote, getCase, getStudentSchedule, updateCase, updateSchedule } from "../api"
 import IntakeForm from "../components/IntakeForm"
 import NoteForm from "../components/NoteForm"
 import ScheduleForm from "../components/ScheduleForm"
-import { clockText, dateText, timeText, todayISO } from "../format"
+import { clockText, dateText, nowISO, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
 import { RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL } from "../labels"
-import type { CaseDetail, CaseStatus, CaseUpdate, NoteOut, RiskLevel, ScheduleItemOut } from "../types"
+import type { CaseDetail, CaseStatus, CaseUpdate, NoteOut, RiskLevel, ScheduleItemOut, ScheduleStatus } from "../types"
 
 // 케이스 상세 화면: 학생 · 위험도 · 상태, 상담일지(최신순), 그 학생의 검사 이력
 // 위험도 · 상태는 머리에서 고르면 바로 저장되고, 종결도 여기서 한다 (4-5). 종결한 케이스는 읽기만 — 다시 온 학생은 새로 접수
@@ -21,6 +21,9 @@ function CasePage() {
 function CaseView({ caseId }: { caseId: string }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const scheduleId = searchParams.get("schedule") // 홈의 일정에서 '일지 쓰기'로 왔으면 그 일정 번호 — 일지를 저장하면 완료로 바꾼다 (4-7)
+  const scheduleAt = searchParams.get("at") // 그 일정의 시각 — 새 일지의 상담 일시로
   const [detail, setDetail] = useState<CaseDetail | null>(null) // null = 아직 불러오는 중
   const [error, setError] = useState("")
   const [reloadCount, setReloadCount] = useState(0) // 일지를 저장할 때마다 1씩 늘려서, 아래 효과가 다시 케이스를 불러오게 한다
@@ -57,14 +60,14 @@ function CaseView({ caseId }: { caseId: string }) {
       .catch((err) => setUpcomingError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."))
   }, [studentId, scheduleCount])
 
-  // 다음 일정 취소: 모레 이후 일정은 홈의 오늘 · 내일에 안 보이니 여기서 바로 되돌릴 수 있어야 한다. 완료는 그날 홈에서
-  async function cancelSchedule(item: ScheduleItemOut) {
-    if (!window.confirm("이 일정을 취소할까요?")) {
+  // 다음 일정의 취소 · 완료: 모레 이후 일정은 홈의 오늘 · 내일에 안 보이니 여기서 바로 되돌릴 수 있어야 한다. 완료는 시각이 지난 것에만 (4-6 · 4-7)
+  async function changeSchedule(item: ScheduleItemOut, status: ScheduleStatus) {
+    if (status === "cancelled" && !window.confirm("이 일정을 취소할까요?")) {
       return
     }
     setUpcomingError("") // 다시 누르면 지난 실패 문구는 지운다 (홈과 같은 규칙)
     try {
-      await updateSchedule(item.id, { status: "cancelled" })
+      await updateSchedule(item.id, { status })
       setScheduleCount((count) => count + 1)
     } catch (err) {
       setUpcomingError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
@@ -74,6 +77,21 @@ function CaseView({ caseId }: { caseId: string }) {
   // 일지를 쓰거나 고치거나 지운 뒤: 케이스를 다시 불러오게 한다
   function reload() {
     setReloadCount(reloadCount + 1)
+  }
+
+  // 새 일지를 저장한 뒤: 홈의 일정에서 '일지 쓰기'로 왔으면 그 일정을 완료로 — 홈 '지난 일정'에서 빠진다. 주소의 ?schedule= 은 한 번만 쓴다 (4-7)
+  async function noteSaved() {
+    reload()
+    if (scheduleId === null) {
+      return
+    }
+    setSearchParams({}, { replace: true })
+    try {
+      await updateSchedule(Number(scheduleId), { status: "done" })
+      setScheduleCount((count) => count + 1)
+    } catch (err) {
+      setSaveError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    }
   }
 
   // 돌아가기: 들어온 곳으로(홈 · 학생 목록 · 결과 화면). 주소를 직접 쳐서 연 첫 페이지면 학생 목록으로 — 다른 화면의 '← 돌아가기'와 같은 규칙
@@ -179,7 +197,10 @@ function CaseView({ caseId }: { caseId: string }) {
                     {item.assessment_name && ` · ${item.assessment_name}`}
                     {item.note && ` · ${item.note}`}
                   </span>
-                  <button type="button" className="link-button" onClick={() => cancelSchedule(item)}>취소</button>
+                  {item.starts_at.slice(0, 16) <= nowISO() && (
+                    <button type="button" className="link-button" onClick={() => changeSchedule(item, "done")}>완료</button>
+                  )}
+                  <button type="button" className="link-button" onClick={() => changeSchedule(item, "cancelled")}>취소</button>
                 </li>
               ))}
             </ul>
@@ -226,7 +247,7 @@ function CaseView({ caseId }: { caseId: string }) {
           <IntakeForm
             studentId={detail.student.id}
             title="다시 접수"
-            onOpened={(newCaseId) => navigate(`/cases/${newCaseId}`, { replace: true })} // replace : 뒤로 가기가 종결 화면으로 돌아오지 않게
+            onOpened={(newCaseId) => navigate(`/cases/${newCaseId}${location.search}`, { replace: true })} // replace : 뒤로 가기가 종결 화면으로 돌아오지 않게. ?schedule=&at= 는 새 케이스로 (4-7)
             onCancel={() => setReopening(false)}
           />
         ) : (
@@ -236,7 +257,7 @@ function CaseView({ caseId }: { caseId: string }) {
         )
       ) : (
         // 상담일지가 먼저 — 회기 전엔 지난 일지 · 다음 계획을 읽고 쓴다. 검사는 아래 (4-2-d 검토)
-        <NoteForm caseId={caseId} onSaved={reload} onDirtyChange={setNoteDraft} />
+        <NoteForm key={scheduleAt ?? "new"} caseId={caseId} initialHeldAt={scheduleAt ?? undefined} onSaved={noteSaved} onDirtyChange={setNoteDraft} />
       )}
       <h3>상담일지 · {detail.notes.length}건</h3>
       {detail.notes.length === 0 ? (

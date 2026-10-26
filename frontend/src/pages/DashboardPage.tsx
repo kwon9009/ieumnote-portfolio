@@ -3,10 +3,10 @@ import { Link } from "react-router"
 
 import { ackAlert, ApiError, createMemo, deleteMemo, getDashboard, getPendingAlerts, updateMemo, updateSchedule } from "../api"
 import ScheduleForm from "../components/ScheduleForm"
-import { clockText, dateText, dayText, shiftDate, timeText, weekdayText } from "../format"
+import { clockText, dateText, dayText, nowISO, shiftDate, timeText, weekdayText } from "../format"
 import StudentTable from "../components/StudentTable"
 import { ALERT_LEVEL_LABEL, SCHEDULE_KIND_LABEL } from "../labels"
-import type { CrisisBanner, DashboardAlertOut, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut, ScheduleStatus, StudentBrief } from "../types"
+import type { CrisisBanner, DashboardAlertOut, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut, ScheduleStatus } from "../types"
 
 const POLL_MS = 20_000 // 새 알림을 몇 초마다 묻나 — 설치형 PC 한 대면 폴링으로 충분 (DEV_FLOW 4-2)
 
@@ -110,7 +110,7 @@ function DashboardPage() {
         </div>
         {/* 오른쪽은 오늘 · 내일 일정이 먼저 — 긴 알림 내역 아래로 밀리지 않게 (4-2-d 검토) */}
         <aside className="dash-side">
-          <ScheduleList items={data.schedule} later={data.later} today={today} students={data.students} onChanged={load} />
+          <ScheduleList items={data.schedule} later={data.later} overdue={data.overdue} today={today} students={data.students} onChanged={load} />
           <AlertList alerts={data.alerts} unacked={counts.unacked_alerts} today={today} busy={acking !== null} onAck={ack} />
         </aside>
       </div>
@@ -334,12 +334,14 @@ function AlertList({ alerts, unacked, today, busy, onAck }: {
   )
 }
 
-// 오늘 일정 (+ 내일, 그리고 접힌 '이후 일정'). 학생 일정은 "중2-A-07 · 개인상담", 학생 없는 일정은 제목으로. '일정 추가'로 잡고, 예정인 일정은 완료 · 취소할 수 있다 (4-6)
-function ScheduleList({ items, later, today, students, onChanged }: {
+// 오늘 일정 (+ 내일, 지난 일정, 그리고 접힌 '이후 일정'). 학생 일정은 "중2-A-07 · 개인상담", 학생 없는 일정은 제목으로.
+// '일정 추가'로 잡고, 예정인 일정은 완료 · 취소할 수 있다 (4-6). 지났는데 아직 '예정'인 상담은 '일지 쓰기'로 케이스의 일지 칸을 열고, 저장하면 완료가 된다 (4-7)
+function ScheduleList({ items, later, overdue, today, students, onChanged }: {
   items: ScheduleItemOut[] // 오늘 · 내일
   later: ScheduleItemOut[] // 모레부터 전부 — 잡은 것을 찾아 취소 · 완료할 자리 (주간 일정 화면 ⑪ 전까지)
+  overdue: ScheduleItemOut[] // 지났는데 아직 '예정'인 것(2주 안) — 일지를 쓰거나 완료 · 취소할 것
   today: string
-  students: StudentBrief[] // 일정 추가 칸의 학생 고르기 (홈의 담당 학생 표와 같은 목록)
+  students: DashboardStudentRow[] // 일정 추가 칸의 학생 고르기, 그리고 줄의 학생 코드 · '일지 쓰기'가 갈 케이스 (홈의 담당 학생 표와 같은 목록)
   onChanged: () => void // 잡거나 바꾼 뒤 — 대시보드를 다시 받는다 (학생 표의 '다음 일정'도 같이 바뀌므로)
 }) {
   const [adding, setAdding] = useState(false)
@@ -347,10 +349,37 @@ function ScheduleList({ items, later, today, students, onChanged }: {
   const [error, setError] = useState("")
   const todays = items.filter((item) => item.starts_at.slice(0, 10) === today)
   const tomorrows = items.filter((item) => item.starts_at.slice(0, 10) !== today)
+  const [now, setNow] = useState(nowISO) // 분마다 다시 잰다 — 홈을 열어 둔 채 시각이 지나면 그 줄에 '일지 쓰기' · '검사 시작'이 나타나게 (4-7 검토)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(nowISO()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+  const rowOf = new Map(students.map((row) => [row.id, row]))
 
-  // 완료 · 취소 · 되돌리기: 취소는 화면에서 사라지므로 한 번 묻는다. 완료는 흐리게 남고 '되돌리기'로 되살릴 수 있어 묻지 않는다
+  // 줄에 붙는 링크 (4-7). 학생 코드 → 케이스(없으면 학생 화면) — 띠 · 표와 같은 규칙 (4-4).
+  // '일지 쓰기' → 시각이 지난 개인상담 일정에만: 진행 중 케이스의 일지 칸을 그 일정의 시각으로 연다(케이스가 없거나 종결이면 학생 화면 = 접수 — ?schedule=&at=는 접수를 거쳐도 따라간다).
+  //   보호자 상담엔 붙이지 않는다 — 일지에 구분이 없어 통화가 회기로 세어진다(결정 18 뒤에).
+  // '검사 시작' → 시각이 된 재검사 일정에만: 학생 · 검사를 고른 채로 검사 시작 화면
+  function linksFor(item: ScheduleItemOut): RowLinks {
+    const row = item.student ? rowOf.get(item.student.id) : undefined
+    if (!row) {
+      return {}
+    }
+    const started = item.status === "planned" && item.starts_at.slice(0, 16) <= now
+    const openCase = row.latest_case && row.latest_case.status !== "closed" ? row.latest_case : null
+    const query = `?schedule=${item.id}&at=${item.starts_at.slice(0, 16)}`
+    return {
+      code: row.latest_case ? `/cases/${row.latest_case.id}` : `/students/${row.id}`,
+      log: started && item.kind === "counseling" ? `${openCase ? `/cases/${openCase.id}` : `/students/${row.id}`}${query}` : undefined,
+      assess: started && item.kind === "retest" && item.assessment_id ? `/assess?student=${row.id}&assessment=${item.assessment_id}` : undefined,
+    }
+  }
+
+  // 완료 · 취소 · 되돌리기: 화면에서 사라져 되돌릴 수 없는 것만 한 번 묻는다 — 취소, 그리고 오늘 전 일정의 완료(지난 일정 묶음은 '예정'만 보여서 완료하면 어디에도 안 남는다).
+  // 오늘 이후의 완료는 흐리게 남고 '되돌리기'로 되살릴 수 있어 묻지 않는다 (4-6 · 4-7 검토)
   async function setStatus(item: ScheduleItemOut, status: ScheduleStatus) {
-    if (status === "cancelled" && !window.confirm("이 일정을 취소할까요?")) {
+    const vanishes = status === "cancelled" || (status === "done" && item.starts_at.slice(0, 10) < today)
+    if (vanishes && !window.confirm(status === "cancelled" ? "이 일정을 취소할까요?" : "이 일정을 완료할까요?")) {
       return
     }
     setError("")
@@ -362,10 +391,12 @@ function ScheduleList({ items, later, today, students, onChanged }: {
     }
   }
 
+  const rows = (list: ScheduleItemOut[]) => list.map((item) => <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} />)
+
   return (
     <div className="dash-block">
       <div className="dash-label">
-        <h3>오늘 · 내일 일정</h3>
+        <h3>일정</h3>
         {!adding && <button type="button" className="link-button" onClick={() => setAdding(true)}>일정 추가</button>}
       </div>
       {adding && (
@@ -382,12 +413,29 @@ function ScheduleList({ items, later, today, students, onChanged }: {
         />
       )}
       {error && <p className="form-error">{error}</p>}
+      {overdue.length > 0 && (
+        // 지났는데 아직 '예정'인 일정 — 상담이면 '일지 쓰기', 아니면 완료 · 취소. 없으면 묶음 자체가 안 보인다
+        <div className="schedule-overdue">
+          <p className="schedule-day schedule-day-overdue">지난 일정 {overdue.length}건</p>
+          {byDay(overdue).map(([day, dayItems]) => (
+            <Fragment key={day}>
+              <p className="schedule-day">{dayText(day, today)}{day !== shiftDate(today, -1) && ` ${weekdayText(day)}`}</p>
+              <ul className="schedule-list">{rows(dayItems)}</ul>
+            </Fragment>
+          ))}
+        </div>
+      )}
       {items.length === 0 && <p className="muted">오늘 · 내일 일정이 없습니다.</p>}
-      {todays.length > 0 && <ul className="schedule-list">{todays.map((item) => <ScheduleRow key={item.id} item={item} onStatus={setStatus} />)}</ul>}
+      {todays.length > 0 && (
+        <>
+          <p className="schedule-day">오늘</p>
+          <ul className="schedule-list">{rows(todays)}</ul>
+        </>
+      )}
       {tomorrows.length > 0 && (
         <>
           <p className="schedule-day">내일</p>
-          <ul className="schedule-list">{tomorrows.map((item) => <ScheduleRow key={item.id} item={item} onStatus={setStatus} />)}</ul>
+          <ul className="schedule-list">{rows(tomorrows)}</ul>
         </>
       )}
       {later.length > 0 && (
@@ -398,7 +446,7 @@ function ScheduleList({ items, later, today, students, onChanged }: {
           {showLater && byDay(later).map(([day, dayItems]) => (
             <Fragment key={day}>
               <p className="schedule-day">{dateText(day, today)} {weekdayText(day)}</p>
-              <ul className="schedule-list">{dayItems.map((item) => <ScheduleRow key={item.id} item={item} onStatus={setStatus} />)}</ul>
+              <ul className="schedule-list">{rows(dayItems)}</ul>
             </Fragment>
           ))}
         </div>
@@ -422,7 +470,9 @@ function byDay(items: ScheduleItemOut[]): [string, ScheduleItemOut[]][] {
   return groups
 }
 
-function ScheduleRow({ item, onStatus }: { item: ScheduleItemOut; onStatus: (item: ScheduleItemOut, status: ScheduleStatus) => void }) {
+type RowLinks = { code?: string; log?: string; assess?: string } // 학생 코드 · '일지 쓰기' · '검사 시작'이 갈 곳 (없으면 안 그린다)
+
+function ScheduleRow({ item, links, onStatus }: { item: ScheduleItemOut; links: RowLinks; onStatus: (item: ScheduleItemOut, status: ScheduleStatus) => void }) {
   const kind = SCHEDULE_KIND_LABEL[item.kind] ?? item.kind
   const head = item.student ? item.student.display_code : (item.title ?? kind) // 굵은 앞부분: 학생 코드 또는 제목
   // 뒤에 붙는 설명: 종류(앞부분에 이미 들어 있으면 생략) · 검사 이름
@@ -431,10 +481,12 @@ function ScheduleRow({ item, onStatus }: { item: ScheduleItemOut; onStatus: (ite
     <li className="schedule-item" data-status={item.status}>
       <span className="schedule-time">{clockText(item.starts_at)}</span>
       <span className="schedule-body">
-        <span className="schedule-who"><b>{head}</b>{what && ` · ${what}`}</span>
+        <span className="schedule-who">{links.code ? <Link to={links.code}><b>{head}</b></Link> : <b>{head}</b>}{what && ` · ${what}`}</span>
         {item.note && <span className="schedule-note">{item.note}</span>}
         {item.status === "planned" && (
           <span className="schedule-actions">
+            {links.log && <Link to={links.log}>일지 쓰기</Link>}
+            {links.assess && <Link to={links.assess}>검사 시작</Link>}
             <button type="button" className="link-button" onClick={() => onStatus(item, "done")}>완료</button>
             <button type="button" className="link-button" onClick={() => onStatus(item, "cancelled")}>취소</button>
           </span>

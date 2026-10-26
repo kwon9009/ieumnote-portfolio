@@ -51,3 +51,10 @@ export function todayISO(): string {
     const two = (n: number) => String(n).padStart(2, "0")
     return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`
 }
+
+// 지금 시각을 "2026-10-23T14:30"로 — 일시 입력칸의 기본값, '시각이 지났는가' 비교 (문자열 비교로 충분하다). 이 PC의 시각 = 한국 시간
+export function nowISO(): string {
+    const now = new Date()
+    const two = (n: number) => String(n).padStart(2, "0")
+    return `${todayISO()}T${two(now.getHours())}:${two(now.getMinutes())}`
+}

@@ -47,7 +47,7 @@ function StudentPage() {
     return <p className="muted">불러오는 중…</p>
   }
   if (data.student.case_id !== null) {
-    return <Navigate to={`/cases/${data.student.case_id}`} replace /> // replace : 뒤로 가기로 이 화면에 돌아오지 않게
+    return <Navigate to={`/cases/${data.student.case_id}${location.search}`} replace /> // replace : 뒤로 가기로 이 화면에 돌아오지 않게. 홈 일정의 ?schedule=&at= 는 그대로 넘긴다 (4-7)
   }
 
   return (
@@ -64,7 +64,7 @@ function StudentPage() {
       <IntakeForm
         studentId={studentId}
         title="접수"
-        onOpened={(caseId) => navigate(`/cases/${caseId}`, { replace: location.key !== "default" })}
+        onOpened={(caseId) => navigate(`/cases/${caseId}${location.search}`, { replace: location.key !== "default" })} // 홈 일정의 ?schedule=&at= 는 새 케이스로 따라간다 (4-7)
       />
       <RunTable runs={data.runs} />
     </section>

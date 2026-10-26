@@ -12,6 +12,7 @@ def schedule_out(item: ScheduleItem) -> dict:
         "title": item.title,
         "student": item.student,
         "assessment_name": item.assessment.name if item.assessment else None,
+        "assessment_id": item.assessment_id,
         "starts_at": item.starts_at,
         "ends_at": item.ends_at,
         "note": item.note,

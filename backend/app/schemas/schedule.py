@@ -19,6 +19,7 @@ class ScheduleItemOut(BaseModel):
     title: str | None
     student: StudentBrief | None
     assessment_name: str | None
+    assessment_id: str | None  # 재검사 줄의 '검사 시작' 링크가 검사를 고른 채로 열려고 (4-7)
     starts_at: datetime
     ends_at: datetime | None
     note: str | None

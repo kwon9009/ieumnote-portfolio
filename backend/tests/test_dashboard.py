@@ -194,7 +194,28 @@ def test_schedule_is_today_and_tomorrow_only_mine_not_cancelled(client, login_as
     assert [item["id"] for item in schedule] == [today, tomorrow]
     assert [item["id"] for item in body["later"]] == [later_retest, far_done]  # 모레부터 시각순 — 취소 · 남의 것은 빠진다
     assert (schedule[0]["student"]["display_code"], schedule[0]["kind"], schedule[0]["note"], schedule[0]["assessment_name"]) == ("중2-A-07", "counseling", "검사 먼저", None)
-    assert (schedule[1]["student"], schedule[1]["title"], schedule[1]["assessment_name"]) == (None, "2-3반 학급 검사", "GAD-7")
+    assert (schedule[1]["student"], schedule[1]["title"], schedule[1]["assessment_name"], schedule[1]["assessment_id"]) == (None, "2-3반 학급 검사", "GAD-7", "gad_7")
+
+
+def test_overdue_is_past_planned_within_two_weeks(client, login_as, db):
+    """지난 일정 = 오늘 0시 전 · 2주 안 · 아직 '예정'인 내 학생 일정(개인상담 · 보호자 상담 · 재검사, 시각순). 완료 · 취소 · 2주 넘은 것 · 오늘 것 · 남의 것 · 회의는 빠진다 (4-7)."""
+    me = login_as("test@school.kr")
+    me_id = counselor_id_of(db, "test@school.kr")
+    other_id = counselor_id_of(db, "other@school.kr")
+    a07 = student_id_of(client, me, "중2-A-07")
+    old = add_schedule(db, me_id, "counseling", at(-14, 0), student_id=a07)  # 2주 전 0시 — 경계, 보인다
+    yesterday = add_schedule(db, me_id, "guardian", at(-1, 14), student_id=a07)
+    add_schedule(db, me_id, "counseling", at(-15, 23, 59), student_id=a07)  # 그 1분 전 — 2주 넘음, 조용히 빠진다
+    add_schedule(db, me_id, "meeting", at(-2, 11), title="지난 회의")  # 학생 일정이 아니다 — 지나도 안 보인다
+    add_schedule(db, me_id, "counseling", at(-1, 9), student_id=a07, status="done")  # 끝낸 것
+    add_schedule(db, me_id, "meeting", at(-1, 11), title="취소된 회의", status="cancelled")
+    today_early = add_schedule(db, me_id, "counseling", at(0, 0, 1), student_id=a07)  # 오늘 — 지난 일정이 아니라 오늘 일정
+    add_schedule(db, other_id, "counseling", at(-1, 10))
+
+    body = dashboard(client, me)
+
+    assert [item["id"] for item in body["overdue"]] == [old, yesterday]
+    assert [item["id"] for item in body["schedule"]] == [today_early]
 
 
 def test_week_sessions_and_planned_retests_are_counted(client, login_as, db):

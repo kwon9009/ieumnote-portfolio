@@ -76,7 +76,7 @@ def test_bad_kind_timezone_or_assessment(client, login_as):
     assert create(client, me, kind="counseling", starts_at="2026-11-01T14:00:00Z", student_id=a07).status_code == 422
     assert create(client, me, kind="retest", starts_at=at(1, 14).isoformat(), student_id=a07, assessment_id="nope").status_code == 404
     ok = create(client, me, kind="retest", starts_at=at(1, 14).isoformat(), student_id=a07, assessment_id="phq_a")
-    assert (ok.status_code, ok.json()["assessment_name"]) == (201, "PHQ-A")
+    assert (ok.status_code, ok.json()["assessment_name"], ok.json()["assessment_id"]) == (201, "PHQ-A", "phq_a")
 
 
 def test_done_and_cancelled_change_next_schedule_and_dashboard(client, login_as):

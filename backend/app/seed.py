@@ -123,9 +123,9 @@ def run() -> None:
                             assessment_id=assessment_id, starts_at=at(days, hour, minute), note=note, status=status, source=source))
 
     # 시안의 WHO-5는 아직 기본 제공 검사가 아니라 GAD-7로 대신한다
-    schedule(seoyeon, "counseling", -2, 10, 30, student=s_b12, status="done")  # 끝난 상담
+    schedule(seoyeon, "counseling", -2, 10, 30, student=s_b12)  # 지났는데 아직 '예정' — 일지를 안 쓴 상담. 홈 '지난 일정'에 보인다 (4-7)
     schedule(seoyeon, "other", -2, 13, title="1학년 정서 예방교육", note="1-4반 · 학급 단위 · 5교시", status="done")
-    schedule(seoyeon, "counseling", -1, 14, student=s_c04, status="done")
+    schedule(seoyeon, "counseling", -1, 14, student=s_c04)  # 지난 일정 둘째 (어제)
     schedule(seoyeon, "other", -1, 14, 30, title="또래관계 향상 프로그램", note="2 / 6회기 · 8명 · 6교시", status="done")
     schedule(seoyeon, "counseling", 0, 14, student=s_a07, note="검사 먼저 — PHQ-A 재검사")  # 오늘
     schedule(seoyeon, "guardian", 0, 16, student=s_a15, note="전화")

@@ -278,6 +278,7 @@ export type ScheduleItemOut = {
     title: string | null            // 학생 없는 일정의 이름
     student: StudentBrief | null
     assessment_name: string | null
+    assessment_id: string | null     // 재검사 줄의 '검사 시작' 링크 (4-7)
     starts_at: string
     ends_at: string | null
     note: string | null
@@ -307,6 +308,7 @@ export type DashboardOut = {
     banner: CrisisBanner | null
     students: DashboardStudentRow[]
     alerts: DashboardAlertOut[]     // 최근 것부터, 최대 20건
+    overdue: ScheduleItemOut[]      // 지난 예정 일정 — 학생 일정만, 오늘 0시 전 · 2주 안 · 아직 예정 (4-7)
     schedule: ScheduleItemOut[]     // 오늘 · 내일, 시각순
     later: ScheduleItemOut[]        // 모레부터 앞으로 잡힌 것 전부(취소 빼고), 시각순 — 접힌 '이후 일정'
     memos: MemoOut[]                // 아직 안 한 것부터
