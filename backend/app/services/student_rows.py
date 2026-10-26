@@ -80,7 +80,7 @@ def build_student_rows(db: Session, counselor: Counselor, now: datetime) -> Stud
     rows = []
     for student in students:
         latest_case = latest_case_of(student)
-        held = [note.held_at for case in student.cases for note in case.notes]
+        held = [note.held_at for case in student.cases for note in case.notes if note.kind == "student"]  # 최근 상담 = 학생 회기만 (보호자 통화는 세지 않는다, 4-10)
         run = latest_run.get(student.id)
         rows.append({
             "id": student.id,

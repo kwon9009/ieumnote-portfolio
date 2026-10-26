@@ -13,7 +13,7 @@ import pytest
 BACKEND = Path(__file__).resolve().parents[1]
 BEFORE = "c1f3a2d4e5b6"  # 실명 · 자리 이행 바로 앞
 THIS = "d4e5f6a7b8c9"  # 실명 · 자리 이행 (4-9-a)
-HEAD = "e5f6a7b8c9d0"  # 그 위의 관심군 이행 (4-9-d)
+HEAD = "f6a7b8c9d0e1"  # 맨 위: 관심군 이행(e5f6a7b8c9d0, 4-9-d) 다음의 일지 구분 이행 (4-10)
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
@@ -42,6 +42,7 @@ def test_upgrade_moves_legacy_codes_into_seats_and_downgrade_puts_them_back(tmp_
             (5, "중2-Z-99", 2),      # Z반 → 26반
         ])
         con.execute("INSERT INTO cases (id, student_id, status, risk_level, opened_at) VALUES (1, 1, 'open', 'crisis', '2026-05-12 00:00:00')")
+        con.execute("INSERT INTO session_notes (id, case_id, counselor_id, held_at, content) VALUES (1, 1, 1, '2026-05-12 14:00:00', '첫 회기')")
 
     done = alembic(db, "upgrade", "head")
 
@@ -52,6 +53,7 @@ def test_upgrade_moves_legacy_codes_into_seats_and_downgrade_puts_them_back(tmp_
     assert len(set(year for (year,) in rows(db, "SELECT school_year FROM students"))) == 1  # 전부 올해 학년도
     assert "display_code" not in [col[1] for col in rows(db, "PRAGMA table_info(students)")]
     assert rows(db, "SELECT concern_group, suicide_risk FROM students WHERE id = 1") == [(None, 0)]  # 관심군 이행(4-9-d): 기존 행은 해당 없음
+    assert rows(db, "SELECT kind FROM session_notes WHERE id = 1") == [("student",)]  # 일지 구분 이행(4-10): 기존 일지는 학생 회기
     assert rows(db, "SELECT student_id FROM cases") == [(1,)] and rows(db, "PRAGMA foreign_key_check") == []
     with pytest.raises(sqlite3.IntegrityError):  # 같은 학년도의 같은 자리는 DB가 막는다
         with sqlite3.connect(db) as con:

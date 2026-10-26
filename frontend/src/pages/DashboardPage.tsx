@@ -357,8 +357,8 @@ function ScheduleList({ items, later, overdue, today, students, onChanged }: {
   const rowOf = new Map(students.map((row) => [row.id, row]))
 
   // 줄에 붙는 링크 (4-7). 학생 코드 → 케이스(없으면 학생 화면) — 띠 · 표와 같은 규칙 (4-4).
-  // '일지 쓰기' → 시각이 지난 개인상담 일정에만: 진행 중 케이스의 일지 칸을 그 일정의 시각으로 연다(케이스가 없거나 종결이면 학생 화면 = 접수 — ?schedule=&at=는 접수를 거쳐도 따라간다).
-  //   보호자 상담엔 붙이지 않는다 — 일지에 구분이 없어 통화가 회기로 세어진다(결정 18 뒤에).
+  // '일지 쓰기' → 시각이 지난 개인상담 · 보호자 상담 일정에만: 진행 중 케이스의 일지 칸을 그 일정의 시각으로 연다(케이스가 없거나 종결이면 학생 화면 = 접수 — ?schedule=&at=는 접수를 거쳐도 따라간다).
+  //   보호자 상담은 ?kind=guardian — 일지 구분이 '보호자 상담'으로 열려 회기로 세어지지 않는다 (4-10, 결정 18).
   // '검사 시작' → 시각이 된 재검사 일정에만: 학생 · 검사를 고른 채로 검사 시작 화면
   function linksFor(item: ScheduleItemOut): RowLinks {
     const row = item.student ? rowOf.get(item.student.id) : undefined
@@ -367,10 +367,10 @@ function ScheduleList({ items, later, overdue, today, students, onChanged }: {
     }
     const started = item.status === "planned" && item.starts_at.slice(0, 16) <= now
     const openCase = row.latest_case && row.latest_case.status !== "closed" ? row.latest_case : null
-    const query = `?schedule=${item.id}&at=${item.starts_at.slice(0, 16)}`
+    const query = `?schedule=${item.id}&at=${item.starts_at.slice(0, 16)}${item.kind === "guardian" ? "&kind=guardian" : ""}`
     return {
       code: row.latest_case ? `/cases/${row.latest_case.id}` : `/students/${row.id}`,
-      log: started && item.kind === "counseling" ? `${openCase ? `/cases/${openCase.id}` : `/students/${row.id}`}${query}` : undefined,
+      log: started && (item.kind === "counseling" || item.kind === "guardian") ? `${openCase ? `/cases/${openCase.id}` : `/students/${row.id}`}${query}` : undefined,
       assess: started && item.kind === "retest" && item.assessment_id ? `/assess?student=${row.id}&assessment=${item.assessment_id}` : undefined,
     }
   }

@@ -2382,3 +2382,32 @@ a.history-row:hover {
   background: var(--clay-soft);
   color: var(--clay);
 }
+
+/* 일지 구분 (4-10): 학생 회기 · 보호자 상담 — 일지 칸의 라디오 한 줄, 목록에선 머리줄의 글자만 다르다 */
+.note-kind {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.note-kind legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+
+.note-kind label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.note[data-kind="guardian"] .note-when {
+  color: var(--risk-elevated);
+}

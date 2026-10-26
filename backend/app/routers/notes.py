@@ -27,6 +27,7 @@ def create_note(
         case_id=case.id,            # 어느 케이스인지: 주소에서 (get_my_case가 '내 것'임을 이미 확인함)
         counselor_id=counselor.id,      # 누가 썼는지: 토큰에서 받음 <-> 요청 내용에서 받으면 작성자를 꾸밀 수 있다
         held_at=note_in.held_at,
+        kind=note_in.kind,
         content=note_in.content,
         next_plan=note_in.next_plan,
     )

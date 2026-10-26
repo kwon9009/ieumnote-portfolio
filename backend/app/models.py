@@ -88,6 +88,7 @@ class SessionNote(Base):
     case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"))
     counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))
     held_at: Mapped[datetime] = mapped_column(DateTime)  # 상담한 날짜·시각
+    kind: Mapped[str] = mapped_column(String(10), default="student", server_default=text("'student'"))  # student(학생 회기) · guardian(보호자 상담 — 회기로 세지 않는다, 4-10)
     content: Mapped[str] = mapped_column(Text)  # 회기 내용 — 민감정보, 실서비스에선 암호화 대상
     next_plan: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

@@ -160,3 +160,31 @@ def test_notes_are_blocked_on_closed_case(client, login_as):
     assert client.patch(f"/api/notes/{note_id}", json={"content": "고침"}, headers=me).status_code == 409
     assert client.delete(f"/api/notes/{note_id}", headers=me).status_code == 409
     assert len(client.get(f"/api/cases/{open_case_id}", headers=me).json()["notes"]) == 3  # 그대로
+
+
+# ── 구분: 학생 회기 · 보호자 상담 (4-10, 결정 18) ─────────────
+def test_guardian_note_is_saved_with_its_kind_and_not_counted_as_a_session(client, login_as):
+    """보호자 상담 일지는 kind=guardian — 같은 케이스의 일지 목록에 들어가지만 '최근 상담'(학생 회기)에는 세지 않는다. 비우면 학생 회기."""
+    me = login_as("test@school.kr")
+    case_id = case_id_of(client, me, "2-1-07")
+
+    guardian = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "kind": "guardian", "content": "어머니와 통화 — 수면 패턴 공유"}, headers=me)
+    plain = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "held_at": "2026-08-20T10:00:00"}, headers=me)
+
+    assert (guardian.status_code, guardian.json()["kind"]) == (201, "guardian")
+    assert (plain.status_code, plain.json()["kind"]) == (201, "student")
+    notes = client.get(f"/api/cases/{case_id}", headers=me).json()["notes"]
+    assert [(note["kind"], note["held_at"][:10]) for note in notes[:2]] == [("guardian", "2026-09-01"), ("student", "2026-08-20")]
+    row = next(r for r in client.get("/api/students", headers=me).json() if r["display_code"] == "2-1-07")
+    assert row["last_note_at"] == "2026-08-20T10:00:00"  # 9월 1일 보호자 통화는 최근 상담이 아니다
+
+
+def test_note_kind_can_be_changed_and_bad_values_are_rejected(client, login_as):
+    me = login_as("test@school.kr")
+    case_id = case_id_of(client, me, "2-1-07")
+    note_id = client.post(f"/api/cases/{case_id}/notes", json=NEW_NOTE, headers=me).json()["id"]
+
+    changed = client.patch(f"/api/notes/{note_id}", json={"kind": "guardian"}, headers=me)
+
+    assert (changed.status_code, changed.json()["kind"], changed.json()["content"]) == (200, "guardian", NEW_NOTE["content"])  # 다른 칸은 그대로
+    assert client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "kind": "teacher"}, headers=me).status_code == 422

@@ -45,9 +45,13 @@ export type StudentListItem = {
 }
 
 // 상담일지 한 건 (schemas/note.py의 NoteOut)
+// 일지 구분 (4-10, 결정 18): 학생 회기 · 보호자 상담 — 보호자 통화도 일지로 남기되 회기로 세지 않는다
+export type NoteKind = "student" | "guardian"
+
 export type NoteOut = {
     id: number
     held_at: string     // "2026-07-22T15:00:00" - 한국 시간, 시간대 표시(Z) 없음
+    kind: NoteKind
     content: string
     next_plan: string | null
 }
@@ -96,6 +100,7 @@ export type CaseDetail = {
 // POST /api/cases/{id}/notes로 보내는 모양 (schemas/note.py의 NoteCreate). 작성자는 서버가 토큰에서 정한다
 export type NoteCreate = {
     held_at: string     // "2026-10-19T14:30" - datetime-local 칸의 값 그대로 (Z 없음 = 한국 시간)
+    kind: NoteKind
     content: string
     next_plan: string | null
 }
@@ -233,6 +238,7 @@ export type AnswerIn =
 // ?: 는 "안 보내도 됨". next_plan을 ""로 보내면 지워지고, null이면 그대로 둔다
 export type NoteUpdate = {
     held_at?: string
+    kind?: NoteKind
     content?: string
     next_plan?: string | null
 }

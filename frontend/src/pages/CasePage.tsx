@@ -9,7 +9,7 @@ import ScheduleForm from "../components/ScheduleForm"
 import StudentInfo from "../components/StudentInfo"
 import { clockText, dateText, nowISO, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
-import { RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL } from "../labels"
+import { NOTE_KIND_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL } from "../labels"
 import type { CaseDetail, CaseStatus, CaseUpdate, NoteOut, RiskLevel, ScheduleItemOut, ScheduleStatus } from "../types"
 
 // 케이스 상세 화면: 학생 · 위험도 · 상태, 상담일지(최신순), 그 학생의 검사 이력
@@ -26,6 +26,7 @@ function CaseView({ caseId }: { caseId: string }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const scheduleId = searchParams.get("schedule") // 홈의 일정에서 '일지 쓰기'로 왔으면 그 일정 번호 — 일지를 저장하면 완료로 바꾼다 (4-7)
   const scheduleAt = searchParams.get("at") // 그 일정의 시각 — 새 일지의 상담 일시로
+  const noteKind = searchParams.get("kind") === "guardian" ? ("guardian" as const) : undefined // 보호자 상담 일정에서 왔으면 일지 구분도 보호자 상담 (4-10)
   const [detail, setDetail] = useState<CaseDetail | null>(null) // null = 아직 불러오는 중
   const [editingStudent, setEditingStudent] = useState(false) // '학생 정보' 칸이 열려 있는가 (4-9-d)
   const [error, setError] = useState("")
@@ -134,6 +135,7 @@ function CaseView({ caseId }: { caseId: string }) {
   }
 
   const closed = detail.status === "closed"
+  const sessions = detail.notes.filter((note) => note.kind === "student") // 회기 번호는 학생 회기만 센다 (4-10) — 목록은 최신순
 
   return (
     <section className="case">
@@ -271,18 +273,18 @@ function CaseView({ caseId }: { caseId: string }) {
         )
       ) : (
         // 상담일지가 먼저 — 회기 전엔 지난 일지 · 다음 계획을 읽고 쓴다. 검사는 아래 (4-2-d 검토)
-        <NoteForm key={scheduleAt ?? "new"} caseId={caseId} initialHeldAt={scheduleAt ?? undefined} onSaved={noteSaved} onDirtyChange={setNoteDraft} />
+        <NoteForm key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`} caseId={caseId} initialHeldAt={scheduleAt ?? undefined} initialKind={noteKind} onSaved={noteSaved} onDirtyChange={setNoteDraft} />
       )}
       <h3>상담일지 · {detail.notes.length}건</h3>
       {detail.notes.length === 0 ? (
         <p className="muted">상담일지가 없습니다.</p>
       ) : (
         <ul className="note-list">
-          {detail.notes.map((note, index) => (
+          {detail.notes.map((note) => (
             <NoteItem key={note.id}
             caseId={caseId}
             note={note}
-            session={detail.notes.length - index}
+            session={note.kind === "student" ? sessions.length - sessions.indexOf(note) : null}
             readOnly={closed}
             onChanged={reload}
             />
@@ -329,7 +331,7 @@ function CloseForm({ initial, busy, onCancel, onClose }: {
 function NoteItem({ caseId, note, session, readOnly, onChanged }: {
   caseId: string
   note: NoteOut
-  session: number
+  session: number | null // 학생 회기면 번호, 보호자 상담이면 null
   readOnly: boolean
   onChanged: () => void // 고치거나 지운 뒤 부모에게 "다시 불러와 주세요"
 }) {
@@ -366,9 +368,9 @@ function NoteItem({ caseId, note, session, readOnly, onChanged }: {
   }
 
   return (
-    <li className="note">
+    <li className="note" data-kind={note.kind}>
       <div className="note-when">
-        {dateText(note.held_at, todayISO())} {timeText(note.held_at)} · {session}회기
+        {dateText(note.held_at, todayISO())} {timeText(note.held_at)} · {session !== null ? `${session}회기` : NOTE_KIND_LABEL.guardian}
       </div>
       <p className="note-content">{note.content}</p>
       {note.next_plan && <p className="note-plan">다음 계획 — {note.next_plan}</p>}

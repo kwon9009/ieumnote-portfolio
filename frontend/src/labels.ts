@@ -1,6 +1,6 @@
 // 서버가 보내는 값(영어) -> 화면에 보일 문구(한국어). 학생 목록 · 케이스 · 검사 결과 화면이 같이 쓴다
 // Record<A, B> : A의 모든 값마다 B가 하나씩 - 하나라도 빠지면 TypeScript가 빨간 줄로 알려 준다
-import type { AlertLevel, CaseStatus, ConcernGroup, RiskLevel, RunMode, ScheduleKind } from "./types"
+import type { AlertLevel, CaseStatus, ConcernGroup, NoteKind, RiskLevel, RunMode, ScheduleKind } from "./types"
 
 export const RISK_LABEL: Record<RiskLevel, string> = {
     crisis: "위기",
@@ -33,6 +33,12 @@ export const MODE_SHORT_LABEL: Record<RunMode, string> = {
 export const ALERT_LEVEL_LABEL: Record<AlertLevel, string> = {
     crisis: "위기",
     check: "확인 권장",
+}
+
+// 일지 구분 (models.py SessionNote.kind, 4-10) — 일지 칸의 고르기와 목록의 머리줄
+export const NOTE_KIND_LABEL: Record<NoteKind, string> = {
+    student: "학생 회기",
+    guardian: "보호자 상담",
 }
 
 // 일정 종류 (models.py ScheduleItem.kind) — 대시보드 '오늘 일정'

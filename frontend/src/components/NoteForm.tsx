@@ -4,24 +4,27 @@ import { useEffect, useRef, useState, type SubmitEvent } from "react"
 
 import { ApiError, createNote, updateNote } from "../api"
 import { nowISO } from "../format"
-import type { NoteOut } from "../types"
+import { NOTE_KIND_LABEL } from "../labels"
+import type { NoteKind, NoteOut } from "../types"
 
 // 상담 기록 폼. note가 있으면 그 일지를 고치는 폼, 없으면 새 일지를 쓰는 폼
 // 저장에 성공하면 onSaved()로 부모에게 알린다. onCancel을 주면 "취소" 버튼이 생긴다
 // onDirtyChange를 주면 '저장하지 않은 글이 있는가'를 알린다 — 케이스를 종결하기 전에 부모가 한 번 묻는 데 쓴다 (4-5)
 // initialHeldAt을 주면(홈의 일정에서 '일지 쓰기'로 왔을 때 그 일정의 시각) 상담 일시를 그 값으로 채우고 내용 칸에 바로 커서를 둔다 (4-7)
-function NoteForm({ caseId, note, initialHeldAt, onSaved, onCancel, onDirtyChange }: {
+// initialKind를 주면(보호자 상담 일정에서 왔을 때) 구분을 그 값으로 — 구분은 학생 회기 · 보호자 상담 둘뿐이고 회기는 학생 회기만 센다 (4-10, 결정 18)
+function NoteForm({ caseId, note, initialHeldAt, initialKind, onSaved, onCancel, onDirtyChange }: {
   caseId: string
   note?: NoteOut // ?: 는 "안 줘도 됨" — 새로 쓸 때는 주지 않는다
   initialHeldAt?: string // "2026-10-24T14:00" — 새로 쓸 때만
+  initialKind?: NoteKind // 새로 쓸 때만 — 비우면 학생 회기
   onSaved: () => void
   onCancel?: () => void
   onDirtyChange?: (dirty: boolean) => void
 }) {
   // 처음 칸에 넣을 값: 고치기면 그 일지의 값, 새로 쓰기면 (일정의 시각 또는) 지금 시각과 빈칸
   const initial = note
-    ? { heldAt: note.held_at.slice(0, 16), content: note.content, nextPlan: note.next_plan || "" }
-    : { heldAt: initialHeldAt ? initialHeldAt.slice(0, 16) : nowISO(), content: "", nextPlan: "" }
+    ? { heldAt: note.held_at.slice(0, 16), kind: note.kind, content: note.content, nextPlan: note.next_plan || "" }
+    : { heldAt: initialHeldAt ? initialHeldAt.slice(0, 16) : nowISO(), kind: initialKind ?? "student", content: "", nextPlan: "" }
   const contentRef = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (initialHeldAt) {
@@ -29,6 +32,7 @@ function NoteForm({ caseId, note, initialHeldAt, onSaved, onCancel, onDirtyChang
     }
   }, [initialHeldAt])
   const [heldAt, setHeldAt] = useState(initial.heldAt)
+  const [kind, setKind] = useState<NoteKind>(initial.kind)
   const [content, setContent] = useState(initial.content)
   const [nextPlan, setNextPlan] = useState(initial.nextPlan)
   const [error, setError] = useState("")
@@ -36,7 +40,7 @@ function NoteForm({ caseId, note, initialHeldAt, onSaved, onCancel, onDirtyChang
 
   // 저장하지 않은 글이 있는가: 새로 쓰기면 뭔가 적었는지, 고치기면 원래 값과 달라졌는지
   const dirty = note
-    ? content !== note.content || nextPlan !== (note.next_plan || "") || heldAt !== note.held_at.slice(0, 16)
+    ? content !== note.content || nextPlan !== (note.next_plan || "") || heldAt !== note.held_at.slice(0, 16) || kind !== note.kind
     : content.trim() !== "" || nextPlan.trim() !== ""
   useEffect(() => {
     onDirtyChange?.(dirty)
@@ -50,11 +54,12 @@ function NoteForm({ caseId, note, initialHeldAt, onSaved, onCancel, onDirtyChang
     try {
       if (note) {
         // 고치기: 다음 계획을 지웠으면 ""를 보내야 지워진다 (null은 '안 바꿈' — 1-4 ③)
-        await updateNote(note.id, { held_at: heldAt, content, next_plan: nextPlan })
+        await updateNote(note.id, { held_at: heldAt, kind, content, next_plan: nextPlan })
       } else {
-        await createNote(caseId, { held_at: heldAt, content, next_plan: nextPlan || null })
+        await createNote(caseId, { held_at: heldAt, kind, content, next_plan: nextPlan || null })
         setContent("") // 새로 쓰기만: 저장했으니 칸을 비운다 (일시는 그대로 둔다)
         setNextPlan("")
+        setKind("student") // 다음 일지는 학생 회기부터 — 보호자 상담이 이어서 잘못 찍히지 않게
       }
       onSaved()
     } catch (err) {
@@ -76,6 +81,16 @@ function NoteForm({ caseId, note, initialHeldAt, onSaved, onCancel, onDirtyChang
           required
         />
       </label>
+      {/* 구분 (4-10): 학생 회기 · 보호자 상담 — 보호자 통화는 같은 케이스에 남기되 회기 번호를 받지 않는다 */}
+      <fieldset className="note-kind">
+        <legend>구분</legend>
+        {(Object.keys(NOTE_KIND_LABEL) as NoteKind[]).map((value) => (
+          <label key={value}>
+            <input type="radio" name="kind" value={value} checked={kind === value} onChange={() => setKind(value)} />
+            {NOTE_KIND_LABEL[value]}
+          </label>
+        ))}
+      </fieldset>
       <label>
         상담 내용
         <textarea
