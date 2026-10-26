@@ -374,7 +374,11 @@ a {
 
 .case-head h2 {
   margin: 0;
-  font-family: var(--font-note);  /* 학생 코드는 기록 글자 */
+  font-family: var(--font-note);  /* 학생 이름 — 사람 글은 기록 글자 */
+}
+
+.student-seat {
+  font-family: var(--font-note);  /* 머리 옆의 자리 '2-1-07' — 표 · 고르기의 코드와 같은 글자 (4-9) */
 }
 
 /* 케이스 머리의 위험도 · 상태 고르기 (4-5): 고르면 바로 저장. 위험도는 뱃지와 같은 색(.risk[data-risk]) */

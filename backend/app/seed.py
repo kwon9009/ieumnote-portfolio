@@ -7,7 +7,7 @@
 import os
 from datetime import datetime, time, timedelta
 
-from .core.clock import now_kst
+from .core.clock import current_school_year, now_kst
 from .core.config import APP_ENV, DEMO_PASSWORD  # 데모 계정 비밀번호는 설정에서 (시연 서버는 .env에 다른 값)
 from .core.security import hash_password
 from .database import Base, SessionLocal
@@ -46,22 +46,26 @@ def run() -> None:
     db.add_all([seoyeon, jihun])
     db.flush()  # 여기까지를 DB에 반영해서 id를 발급받는다 (아래에서 FK로 써야 하므로)
 
-    # ── 학생 10명 (화면 시안과 동일한 가명 코드) ───────────────
-    def student(code: str, grade: int, counselor: Counselor) -> Student:
-        s = Student(display_code=code, grade=grade, counselor_id=counselor.id)
+    # ── 학생 10명 — 자리(학년-반-번호)와 가상 이름. 코드 '2-1-07'은 저장하지 않고 자리에서 계산된다 (4-9) ──
+    #    이름은 전부 지어낸 것(시연 뱃지 '가상 데이터'). 실제 학생 명단은 정식으로 쓰기 전까지 어디에도 넣지 않는다
+    school_year = current_school_year()
+
+    def student(seat: str, name: str, counselor: Counselor) -> Student:
+        grade, class_no, number = (int(part) for part in seat.split("-"))
+        s = Student(name=name, school_year=school_year, grade=grade, class_no=class_no, number=number, counselor_id=counselor.id)
         db.add(s)
         return s
 
-    s_a07 = student("중2-A-07", 2, seoyeon)
-    s_a15 = student("중3-A-15", 3, seoyeon)
-    s_b12 = student("중3-B-12", 3, seoyeon)
-    s_c04 = student("중1-C-04", 1, seoyeon)
-    s_d19 = student("중2-D-19", 2, seoyeon)
-    s_b09 = student("중1-B-09", 1, seoyeon)
-    s_b05 = student("중2-B-05", 2, seoyeon)
-    s_c21 = student("중3-C-21", 3, seoyeon)
-    s_a02 = student("중1-A-02", 1, jihun)   # 케이스 없는 학생
-    student("중2-C-11", 2, seoyeon)  # 케이스 없는 학생
+    s_a07 = student("2-1-07", "강하루", seoyeon)
+    s_a15 = student("3-1-15", "윤새봄", seoyeon)
+    s_b12 = student("3-2-12", "서도담", seoyeon)
+    s_c04 = student("1-3-04", "한이든", seoyeon)
+    s_d19 = student("2-4-19", "오라온", seoyeon)
+    s_b09 = student("1-2-09", "임시우", seoyeon)
+    s_b05 = student("2-2-05", "백다온", seoyeon)
+    s_c21 = student("3-3-21", "류한결", seoyeon)
+    s_a02 = student("1-1-02", "문소율", jihun)   # 케이스 없는 학생
+    student("2-3-11", "정우주", seoyeon)  # 케이스 없는 학생
     db.flush()
 
     # ── 케이스 ─────────────────────────────────────────────
@@ -82,7 +86,7 @@ def run() -> None:
     case(s_c21, "none", status="closed", opened="2026-03-05", closed="2026-07-20 15:00")
     db.flush()
 
-    # ── 중2-A-07의 상담 일지 5건 (케이스 상세 시안 내용 그대로) ──
+    # ── 2-1-07 강하루의 상담 일지 5건 (케이스 상세 시안 내용 그대로) ──
     notes = [
         ("2026-08-12 14:00",
          "학업 스트레스와 수면 문제가 이어지고 있다. 2학기 개학을 앞두고 불안감 표현이 늘었다. "
@@ -131,16 +135,16 @@ def run() -> None:
     schedule(seoyeon, "guardian", 0, 16, student=s_a15, note="전화")
     schedule(seoyeon, "class_test", 1, 11, title="2-3반 학급 검사", assessment_id="gad_7", note="4교시 컴퓨터실 · 세션 코드 발급 예정")  # 내일
     schedule(seoyeon, "retest", 2, 13, student=s_b09, assessment_id="gad_7", note="검사 결과로 자동 등록됨", source="retest_rule")
-    schedule(seoyeon, "meeting", 2, 15, 30, title="Wee센터 연계 회의", note="중3-A-15 의뢰 건")
+    schedule(seoyeon, "meeting", 2, 15, 30, title="Wee센터 연계 회의", note="3-1-15 윤새봄 의뢰 건")
     schedule(seoyeon, "retest", 7, 13, student=s_d19, assessment_id="phq_a", note="경미 → 4주 후", source="retest_rule")
     schedule(seoyeon, "retest", 9, 13, student=s_b12, assessment_id="phq_a", note="중간 → 2주 후", source="retest_rule")
     schedule(jihun, "counseling", 0, 15, student=s_a02)  # 박지훈의 일정 — 김서연 대시보드에 보이면 안 된다
 
     # ── 메모 (대시보드 체크 목록 시안) ──
-    for content in ("중3-A-15 보호자 연락처 바뀜 — 다시 확인하기", "9월 첫 주 전 학년 WHO-5 체크인 일정 잡기", "상담실 검사지 A4 재고 확인"):
+    for content in ("3-1-15 윤새봄 보호자 연락처 바뀜 — 다시 확인하기", "9월 첫 주 전 학년 WHO-5 체크인 일정 잡기", "상담실 검사지 A4 재고 확인"):
         db.add(Memo(counselor_id=seoyeon.id, content=content))
     db.add(Memo(counselor_id=seoyeon.id, content="개학 첫 주 체크인 검사 명단 정리", done_at=at(-1, 17)))  # 끝낸 메모 하나
-    db.add(Memo(counselor_id=jihun.id, content="중1-A-02 담임 면담 요청"))  # 박지훈의 메모
+    db.add(Memo(counselor_id=jihun.id, content="1-1-02 문소율 담임 면담 요청"))  # 박지훈의 메모
 
     # ── 검사 결과 · 위기 알림 (대시보드 '최근 검사' · 알림 내역 · 추이 시안) — 오늘 기준 날짜. 점수는 채점 엔진으로 계산해 넣는다
     #    (손으로 적은 총점이 응답과 어긋나지 않게). 9번에 1점 이상이면 엔진이 위기로 보고, 알림은 응답 시각에 맞춰 넣는다

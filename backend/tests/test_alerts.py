@@ -51,7 +51,7 @@ def test_alert_endpoints_require_login(client):
 def test_acknowledging_records_who_and_when_and_clears_the_banner(client, login_as, db):
     """확인하면 누가 · 언제가 남고, 대시보드 띠에서 빠지며 내역 · 결과 화면에 '확인한 사람'으로 보인다."""
     me = login_as("test@school.kr")
-    alert_id, run_id = crisis_alert_for(client, me, "중2-A-07")
+    alert_id, run_id = crisis_alert_for(client, me, "2-1-07")
     assert client.get("/api/dashboard", headers=me).json()["banner"]["alert"]["id"] == alert_id
 
     response = client.post(f"/api/alerts/{alert_id}/ack", headers=me)
@@ -73,7 +73,7 @@ def test_acknowledging_records_who_and_when_and_clears_the_banner(client, login_
 def test_second_acknowledgement_keeps_the_first(client, login_as, db):
     """이미 확인된 알림을 다시 확인해도 처음 사람 · 시각이 그대로 — 처음 본 기록이 중요하다."""
     me = login_as("test@school.kr")
-    alert_id, _ = crisis_alert_for(client, me, "중2-A-07")
+    alert_id, _ = crisis_alert_for(client, me, "2-1-07")
     first = client.post(f"/api/alerts/{alert_id}/ack", headers=me).json()
     db.expire_all()
     db.get(RiskAlert, alert_id).acknowledged_at = datetime.fromisoformat("2026-10-01T09:00:00")  # 시각을 바꿔 두고 다시 눌러 본다
@@ -87,7 +87,7 @@ def test_second_acknowledgement_keeps_the_first(client, login_as, db):
 def test_others_or_missing_alert_is_404_and_untouched(client, login_as, db):
     """남의 학생의 알림이든 없는 번호든 똑같이 404이고, 알림은 그대로 미확인."""
     other = login_as("other@school.kr")
-    theirs, _ = crisis_alert_for(client, other, "중1-A-02")
+    theirs, _ = crisis_alert_for(client, other, "1-1-02")
     me = login_as("test@school.kr")
 
     responses = [client.post(f"/api/alerts/{alert_id}/ack", headers=me) for alert_id in (theirs, 9999)]
@@ -102,11 +102,11 @@ def test_pending_counts_only_my_unacknowledged_alerts_without_an_audit_row(clien
     """폴링 주소: 미확인 수와 띠에 오를 가장 최근 위기 알림 번호만. 남의 것은 빼고, 답을 낮춘 알림은 '위기'에서 빠지고, 확인하면 0. 열람 기록은 남지 않는다."""
     me = login_as("test@school.kr")
     other = login_as("other@school.kr")
-    crisis_alert_for(client, other, "중1-A-02")  # 남의 학생 — 내 수에 들어가면 안 된다
+    crisis_alert_for(client, other, "1-1-02")  # 남의 학생 — 내 수에 들어가면 안 된다
     assert pending(client, me) == {"unacked": 0, "crisis_unacked": 0, "newest_crisis_id": None, "newest_unacked_id": None}
 
-    first, _ = crisis_alert_for(client, me, "중2-A-07")
-    second, second_run = crisis_alert_for(client, me, "중3-B-12")
+    first, _ = crisis_alert_for(client, me, "2-1-07")
+    second, second_run = crisis_alert_for(client, me, "3-2-12")
     assert pending(client, me) == {"unacked": 2, "crisis_unacked": 2, "newest_crisis_id": second, "newest_unacked_id": second}
 
     answer(client, me, second_run, 9, 0)  # 답을 낮춤 → 확인 권장: 미확인이지만 띠엔 오르지 않는다
@@ -116,7 +116,7 @@ def test_pending_counts_only_my_unacknowledged_alerts_without_an_audit_row(clien
     assert pending(client, me) == {"unacked": 1, "crisis_unacked": 0, "newest_crisis_id": None, "newest_unacked_id": second}
 
     # 검사 밖의 알림(실시 없음 — P3 키워드 감지 등)은 답으로 상태를 정할 수 없으니 '위기'로 센다
-    outside = RiskAlert(student_id=student_id_of(client, me, "중2-A-07"), source="keyword_gate", detail="검사 밖의 신호", created_at=now_kst())
+    outside = RiskAlert(student_id=student_id_of(client, me, "2-1-07"), source="keyword_gate", detail="검사 밖의 신호", created_at=now_kst())
     db.add(outside)
     db.commit()
     assert pending(client, me) == {"unacked": 2, "crisis_unacked": 1, "newest_crisis_id": outside.id, "newest_unacked_id": outside.id}

@@ -31,17 +31,17 @@ def create(client, headers, **body):
 def test_student_schedule_shows_on_dashboard_student_row_and_case(client, login_as):
     """학생 일정을 잡으면 응답은 화면 모양이고, 홈의 오늘 · 내일 일정 · 학생 표의 '다음 일정' · 학생의 다음 일정 목록에 바로 나온다."""
     me = login_as("test@school.kr")
-    a07 = rows_by_code(client, me)["중2-A-07"]["id"]
+    a07 = rows_by_code(client, me)["2-1-07"]["id"]
     when = at(1, 14)
 
     response = create(client, me, kind="counseling", starts_at=when.isoformat(), student_id=a07, note=" 검사 먼저 ")
 
     assert response.status_code == 201
     body = response.json()
-    assert (body["kind"], body["student"]["display_code"], body["status"], body["source"], body["note"], body["assessment_name"], body["title"]) \
-        == ("counseling", "중2-A-07", "planned", "manual", "검사 먼저", None, None)
+    assert (body["kind"], body["student"]["display_code"], body["student"]["name"], body["status"], body["source"], body["note"], body["assessment_name"], body["title"]) \
+        == ("counseling", "2-1-07", "강하루", "planned", "manual", "검사 먼저", None, None)
     assert [item["id"] for item in client.get("/api/dashboard", headers=me).json()["schedule"]] == [body["id"]]  # 내일 → 오늘 · 내일 일정
-    assert rows_by_code(client, me)["중2-A-07"]["next_schedule_at"] == when.isoformat()
+    assert rows_by_code(client, me)["2-1-07"]["next_schedule_at"] == when.isoformat()
     assert [item["id"] for item in client.get(f"/api/students/{a07}/schedule", headers=me).json()] == [body["id"]]
 
 
@@ -60,7 +60,7 @@ def test_schedule_without_student_needs_a_title(client, login_as):
 
 def test_schedule_for_others_student_is_404(client, login_as):
     """남의 학생으로는 일정을 잡을 수 없다 — 없는 학생과 똑같이 404."""
-    others = rows_by_code(client, login_as("other@school.kr"))["중1-A-02"]["id"]
+    others = rows_by_code(client, login_as("other@school.kr"))["1-1-02"]["id"]
 
     response = create(client, login_as("test@school.kr"), kind="counseling", starts_at=at(1, 14).isoformat(), student_id=others)
 
@@ -70,7 +70,7 @@ def test_schedule_for_others_student_is_404(client, login_as):
 def test_bad_kind_timezone_or_assessment(client, login_as):
     """모르는 종류 · 시간대가 붙은 시각은 422, 쓸 수 없는 검사는 404."""
     me = login_as("test@school.kr")
-    a07 = rows_by_code(client, me)["중2-A-07"]["id"]
+    a07 = rows_by_code(client, me)["2-1-07"]["id"]
 
     assert create(client, me, kind="party", starts_at=at(1, 14).isoformat(), student_id=a07).status_code == 422
     assert create(client, me, kind="counseling", starts_at="2026-11-01T14:00:00Z", student_id=a07).status_code == 422
@@ -82,32 +82,32 @@ def test_bad_kind_timezone_or_assessment(client, login_as):
 def test_done_and_cancelled_change_next_schedule_and_dashboard(client, login_as):
     """완료한 일정은 홈에 흐리게 남지만 '다음'은 아니고, 취소한 일정은 어디에도 안 나온다. 다시 '예정'으로 되돌릴 수 있다."""
     me = login_as("test@school.kr")
-    a07 = rows_by_code(client, me)["중2-A-07"]["id"]
+    a07 = rows_by_code(client, me)["2-1-07"]["id"]
     first = create(client, me, kind="counseling", starts_at=at(1, 14).isoformat(), student_id=a07).json()["id"]
     second = create(client, me, kind="retest", starts_at=at(2, 13).isoformat(), student_id=a07, assessment_id="gad_7").json()["id"]
-    assert rows_by_code(client, me)["중2-A-07"]["next_schedule_at"] == at(1, 14).isoformat()
+    assert rows_by_code(client, me)["2-1-07"]["next_schedule_at"] == at(1, 14).isoformat()
     assert [item["id"] for item in client.get("/api/dashboard", headers=me).json()["later"]] == [second]  # 모레 → 접힌 '이후 일정'
 
     done = client.patch(f"/api/schedule/{first}", json={"status": "done"}, headers=me)
     assert (done.status_code, done.json()["status"]) == (200, "done")
-    assert rows_by_code(client, me)["중2-A-07"]["next_schedule_at"] == at(2, 13).isoformat()  # 완료한 것은 '다음'이 아니다
+    assert rows_by_code(client, me)["2-1-07"]["next_schedule_at"] == at(2, 13).isoformat()  # 완료한 것은 '다음'이 아니다
     assert [(item["id"], item["status"]) for item in client.get("/api/dashboard", headers=me).json()["schedule"]] == [(first, "done")]  # 내일 것만(둘째는 모레)
 
     cancelled = client.patch(f"/api/schedule/{second}", json={"status": "cancelled"}, headers=me)
     assert cancelled.status_code == 200
-    assert rows_by_code(client, me)["중2-A-07"]["next_schedule_at"] is None
+    assert rows_by_code(client, me)["2-1-07"]["next_schedule_at"] is None
     assert client.get(f"/api/students/{a07}/schedule", headers=me).json() == []
     assert client.get("/api/dashboard", headers=me).json()["later"] == []  # 취소한 것은 이후 일정에서도 빠진다
 
     assert client.patch(f"/api/schedule/{second}", json={"status": "planned"}, headers=me).json()["status"] == "planned"
-    assert rows_by_code(client, me)["중2-A-07"]["next_schedule_at"] == at(2, 13).isoformat()
+    assert rows_by_code(client, me)["2-1-07"]["next_schedule_at"] == at(2, 13).isoformat()
 
 
 def test_patch_time_and_note_only_mine(client, login_as):
     """시각 · 메모를 고칠 수 있고(메모 ""는 비우기), 남의 일정 · 없는 일정은 404."""
     me = login_as("test@school.kr")
     other = login_as("other@school.kr")
-    a07 = rows_by_code(client, me)["중2-A-07"]["id"]
+    a07 = rows_by_code(client, me)["2-1-07"]["id"]
     mine = create(client, me, kind="guardian", starts_at=at(1, 16).isoformat(), student_id=a07, note="전화").json()["id"]
     theirs = create(client, other, kind="meeting", starts_at=at(1, 16).isoformat(), title="남의 회의").json()["id"]
 
@@ -123,7 +123,7 @@ def test_student_kinds_need_a_student(client, login_as):
     me = login_as("test@school.kr")
 
     for kind in ("counseling", "guardian", "retest"):
-        response = create(client, me, kind=kind, starts_at=at(1, 14).isoformat(), title="중2-A-07 상담")
+        response = create(client, me, kind=kind, starts_at=at(1, 14).isoformat(), title="2-1-07 상담")
         assert response.status_code == 422, kind
         assert "학생을 골라 주세요." in response.json()["detail"][0]["msg"]
     assert create(client, me, kind="other", starts_at=at(1, 14).isoformat(), title="미등록 학생 상담").status_code == 201
@@ -132,7 +132,7 @@ def test_student_kinds_need_a_student(client, login_as):
 def test_starts_at_from_today_to_a_year_ahead(client, login_as, db):
     """지난 날짜는 못 잡고(422) 오늘의 지난 시각은 된다. 1년 너머는 연도 오타로 본다. 시각을 옮길 때도 같다 — 지난 일정을 완료하는 것은 그대로."""
     me = login_as("test@school.kr")
-    a07 = rows_by_code(client, me)["중2-A-07"]["id"]
+    a07 = rows_by_code(client, me)["2-1-07"]["id"]
 
     past = create(client, me, kind="counseling", starts_at=at(-1, 23, 59).isoformat(), student_id=a07)
     assert (past.status_code, past.json()["detail"]) == (422, "지난 날짜에는 일정을 잡을 수 없습니다.")

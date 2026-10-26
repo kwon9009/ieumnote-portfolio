@@ -47,9 +47,9 @@ try {
   await go(`${BASE}/students`); await waitFor("!!document.querySelector('.student-table')")
   dump("students", await text()); await shot("42d-students.png", 1280, 600)
 
-  const a07 = await evaluate(`${api("/api/students")}.then((rows) => rows.find((r) => r.display_code === '중2-A-07'))`)
+  const a07 = await evaluate(`${api("/api/students")}.then((rows) => rows.find((r) => r.display_code === '2-1-07'))`)
   const c11 = await evaluate(`${api("/api/students")}.then((rows) => rows.find((r) => r.latest_case === null))`)
-  await evaluate("[...document.querySelectorAll('.student-table a')].find((a) => a.textContent === '중2-A-07').click()")
+  await evaluate("[...document.querySelectorAll('.student-table a')].find((a) => a.textContent === '2-1-07 강하루').click()")
   await waitFor("/^\\/cases\\/\\d+$/.test(location.pathname) && !!document.querySelector('.note-list, .note-form')")
   dump("case", await text()); await shot("42d-case.png", 1280, 1100)
   if (c11) { await go(`${BASE}/students/${c11.id}`); await waitFor("!!document.querySelector('.history')"); dump("student (no case)", await text()); await shot("42d-student.png", 1280, 500) }
@@ -67,12 +67,12 @@ try {
   // delete it (dialog is dismissed by the handler → nothing happens); then really delete via API to keep the demo DB clean
   await evaluate(`${authed(`/api/runs/${paperRun}`, "{ method: 'DELETE' }")}.then((r) => r.status)`)
 
-  // finished paper run from seed (중2-B-05 GAD-7) and a crisis run (중2-A-07 today's PHQ-A)
+  // finished paper run from seed (2-2-05 GAD-7) and a crisis run (2-1-07 today's PHQ-A)
   const runs = await evaluate(`${api(`/api/students/${a07.id}/runs`)}.then((b) => b.runs.map((r) => ({ id: r.id, done: r.finished_at !== null, mode: r.mode, level: r.alert_level })))`)
   const crisis = runs.find((r) => r.done && r.level === "crisis")
   await go(`${BASE}/runs/${crisis.id}`); await waitFor("!!document.querySelector('.result-items')")
   dump("result (crisis, onscreen)", await text()); await shot("42d-result.png", 1280, 900)
-  const b05 = await evaluate(`${api("/api/students")}.then((rows) => rows.find((r) => r.display_code === '중2-B-05'))`)
+  const b05 = await evaluate(`${api("/api/students")}.then((rows) => rows.find((r) => r.display_code === '2-2-05'))`)
   const paperDone = await evaluate(`${api(`/api/students/${b05.id}/runs`)}.then((b) => b.runs.find((r) => r.mode === 'paper' && r.finished_at !== null))`)
   await go(`${BASE}/runs/${paperDone.id}`); await waitFor("!!document.querySelector('.result-items')")
   dump("result (paper, head only)", await evaluate("document.querySelector('.result-head').innerText.replace(/\\n+/g, ' | ')"))

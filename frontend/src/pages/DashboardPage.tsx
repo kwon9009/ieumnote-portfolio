@@ -3,7 +3,7 @@ import { Link } from "react-router"
 
 import { ackAlert, ApiError, createMemo, deleteMemo, getDashboard, getPendingAlerts, updateMemo, updateSchedule } from "../api"
 import ScheduleForm from "../components/ScheduleForm"
-import { clockText, dateText, dayText, nowISO, shiftDate, timeText, weekdayText } from "../format"
+import { clockText, dateText, dayText, nowISO, shiftDate, studentLabel, timeText, weekdayText } from "../format"
 import StudentTable from "../components/StudentTable"
 import { ALERT_LEVEL_LABEL, SCHEDULE_KIND_LABEL } from "../labels"
 import type { CrisisBanner, DashboardAlertOut, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut, ScheduleStatus } from "../types"
@@ -127,7 +127,7 @@ function CrisisBand({ banner, today, busy, onAck }: { banner: CrisisBanner; toda
       <span className="crisis-band-text">
         {/* 학생 코드는 케이스로 (케이스가 없으면 학생 화면으로) — 알림 → 결과 → 케이스를 돌지 않게 (4-4) */}
         <Link className="crisis-band-student" to={alert.case_id !== null ? `/cases/${alert.case_id}` : `/students/${alert.student_id}`}>
-          <b>{alert.display_code}</b>
+          <b>{studentLabel(alert)}</b>
         </Link>
         {" · "}{alert.detail} · {dayText(alert.created_at, today)} {timeText(alert.created_at)}
       </span>
@@ -308,15 +308,15 @@ function AlertList({ alerts, unacked, today, busy, onAck }: {
             // data-acked : 확인한 알림은 흐리게, 미확인 위기 알림의 시각 줄은 점토색 (시안)
             <li key={alert.id} className="alert-item" data-level={alert.level} data-acked={alert.acknowledged_at !== null}>
               {alert.run_id !== null
-                ? <Link to={`/runs/${alert.run_id}`}><b>{alert.display_code}</b> · {alert.detail}</Link>
-                : <span><b>{alert.display_code}</b> · {alert.detail}</span>}
+                ? <Link to={`/runs/${alert.run_id}`}><b>{studentLabel(alert)}</b> · {alert.detail}</Link>
+                : <span><b>{studentLabel(alert)}</b> · {alert.detail}</span>}
               <span className="alert-when">
                 {dayText(alert.created_at, today)} {clockText(alert.created_at)} ·{" "}
                 {alert.acknowledged_at === null ? "미확인" : `${alert.acknowledged_by_name ?? "상담사"} 확인`}
                 {alert.level === "check" && <> · {ALERT_LEVEL_LABEL.check}{alert.answer_changed && " (답 바뀜)"}</>}
               </span>
               {alert.acknowledged_at === null && (
-                <button type="button" className="ack-button" disabled={busy} onClick={() => onAck(alert.id)} aria-label={`확인하기: ${alert.display_code} ${alert.detail}`}>
+                <button type="button" className="ack-button" disabled={busy} onClick={() => onAck(alert.id)} aria-label={`확인하기: ${studentLabel(alert)} ${alert.detail}`}>
                   확인하기
                 </button>
               )}
@@ -334,7 +334,7 @@ function AlertList({ alerts, unacked, today, busy, onAck }: {
   )
 }
 
-// 오늘 일정 (+ 내일, 지난 일정, 그리고 접힌 '이후 일정'). 학생 일정은 "중2-A-07 · 개인상담", 학생 없는 일정은 제목으로.
+// 오늘 일정 (+ 내일, 지난 일정, 그리고 접힌 '이후 일정'). 학생 일정은 "2-1-07 강하루 · 개인상담", 학생 없는 일정은 제목으로.
 // '일정 추가'로 잡고, 예정인 일정은 완료 · 취소할 수 있다 (4-6). 지났는데 아직 '예정'인 상담은 '일지 쓰기'로 케이스의 일지 칸을 열고, 저장하면 완료가 된다 (4-7)
 function ScheduleList({ items, later, overdue, today, students, onChanged }: {
   items: ScheduleItemOut[] // 오늘 · 내일
@@ -474,7 +474,7 @@ type RowLinks = { code?: string; log?: string; assess?: string } // 학생 코�
 
 function ScheduleRow({ item, links, onStatus }: { item: ScheduleItemOut; links: RowLinks; onStatus: (item: ScheduleItemOut, status: ScheduleStatus) => void }) {
   const kind = SCHEDULE_KIND_LABEL[item.kind] ?? item.kind
-  const head = item.student ? item.student.display_code : (item.title ?? kind) // 굵은 앞부분: 학생 코드 또는 제목
+  const head = item.student ? studentLabel(item.student) : (item.title ?? kind) // 굵은 앞부분: '2-1-07 강하루' 또는 제목
   // 뒤에 붙는 설명: 종류(앞부분에 이미 들어 있으면 생략) · 검사 이름
   const what = [head === kind || item.title?.includes(kind) ? null : kind, item.assessment_name].filter(Boolean).join(" · ")
   return (

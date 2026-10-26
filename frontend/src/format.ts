@@ -58,3 +58,8 @@ export function nowISO(): string {
     const two = (n: number) => String(n).padStart(2, "0")
     return `${todayISO()}T${two(now.getHours())}:${two(now.getMinutes())}`
 }
+
+// 학생을 부르는 한 줄: '2-1-07 강하루' — 자리(학년-반-번호)가 앞, 이름이 뒤. 이름만 따로 쓰지 않는다(동명이인) (4-9)
+export function studentLabel(student: { display_code: string; name: string }): string {
+    return `${student.display_code} ${student.name}`
+}

@@ -2,7 +2,7 @@ import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 
 import { ApiError, getAssessments, getStudents, startRun } from "../api"
-import { todayISO } from "../format"
+import { studentLabel, todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
 import type { AssessmentListItem, RunMode, StudentListItem } from "../types"
 
@@ -27,7 +27,7 @@ function AssessStartPage() {
   const [assessments, setAssessments] = useState<AssessmentListItem[] | null>(null)
   const [studentId, setStudentId] = useState<number | null>(null) // 고른 학생
   const [picking, setPicking] = useState(false) // 학생 고르기 목록을 펼쳤는가
-  const [query, setQuery] = useState("") // 학생 코드 찾기 칸
+  const [query, setQuery] = useState("") // 이름 · 학년-반 찾기 칸
   const [assessmentId, setAssessmentId] = useState("") // 고른 검사. "" = 아직 안 고름
   const [mode, setMode] = useState<RunMode>("onscreen")
   const [administeredOn, setAdministeredOn] = useState(todayISO()) // 종이 입력만: 학생이 답한 날 (기본 오늘, 오늘 이후 불가)
@@ -105,7 +105,7 @@ function AssessStartPage() {
 
   const student = students.find((one) => one.id === studentId) ?? null // ?? : 왼쪽이 없으면(undefined) 오른쪽
   const wanted = query.trim().toUpperCase()
-  const matches = students.filter((one) => one.display_code.toUpperCase().includes(wanted)) // 학생 코드에 찾는 글자가 들어 있는 학생
+  const matches = students.filter((one) => studentLabel(one).toUpperCase().includes(wanted)) // 이름 또는 학년-반-번호에 찾는 글자가 들어 있는 학생
 
   return (
     <form className="assess-start" onSubmit={handleSubmit}>
@@ -119,8 +119,7 @@ function AssessStartPage() {
         <legend>1 · 학생</legend>
         {student !== null && !picking ? (
           <div className="picked-student">
-            <span className="choice-name">{student.display_code}</span>
-            {student.grade !== null && <span className="choice-meta">{student.grade}학년</span>}
+            <span className="choice-name">{studentLabel(student)}</span>
             <button type="button" className="link-button" onClick={() => setPicking(true)}>다른 학생 고르기</button>
           </div>
         ) : (
@@ -128,8 +127,8 @@ function AssessStartPage() {
             <input
               type="search"
               className="student-search"
-              placeholder="학생 코드로 찾기 (예: 2-A)"
-              aria-label="학생 코드로 찾기"
+              placeholder="이름 · 학년-반으로 찾기"
+              aria-label="이름 · 학년-반으로 찾기"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -146,11 +145,8 @@ function AssessStartPage() {
                     // 접기는 onClick에서: 이미 고른 학생을 다시 누르면 값이 그대로라 onChange가 불리지 않는다
                     onClick={() => setPicking(false)}
                   />
-                  <span className="choice-name">{one.display_code}</span>
-                  <span className="choice-meta">
-                    {[one.grade !== null && `${one.grade}학년`,
-                      one.latest_case ? RISK_LABEL[one.latest_case.risk_level] : "케이스 없음"].filter(Boolean).join(" · ")}
-                  </span>
+                  <span className="choice-name">{studentLabel(one)}</span>
+                  <span className="choice-meta">{one.latest_case ? RISK_LABEL[one.latest_case.risk_level] : "케이스 없음"}</span>
                 </label>
               ))}
             </div>

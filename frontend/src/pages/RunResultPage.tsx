@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 
 import { ackAlert, ApiError, deleteRun, getRun } from "../api"
-import { clockText, dateText, timeText } from "../format"
+import { clockText, dateText, studentLabel, timeText } from "../format"
 import { ALERT_LEVEL_LABEL, MODE_LABEL } from "../labels"
 import type { AlertLevel, PastChoice, RunDetail, RunItemOut, RunMode } from "../types"
 
@@ -146,7 +146,7 @@ function RunResultPage() {
         <h2>
           {/* 학생 코드는 케이스로 (케이스가 없으면 학생 화면으로) — 결과에서 바로 그 학생의 기록으로 (4-4) */}
           <Link className="result-student" to={detail.student.case_id !== null ? `/cases/${detail.student.case_id}` : `/students/${detail.student.id}`}>
-            {detail.student.display_code}
+            {studentLabel(detail.student)}
           </Link>{" "}
           {detail.assessment.name} 결과
         </h2>

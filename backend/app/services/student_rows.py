@@ -22,11 +22,17 @@ def latest_case_of(student: Student) -> Case | None:
 
 
 def row_order(row: dict) -> tuple:
-    """표의 줄 순서: 진행 중 케이스(위험도순) → 종결한 케이스(위험도순) → 케이스 없음, 같으면 학생 코드순."""
+    """표의 줄 순서: 진행 중 케이스(위험도순) → 종결한 케이스(위험도순) → 케이스 없음. 같으면 자리순(학년 · 반 · 번호) —
+    학생을 자리순으로 받아 두고 안정 정렬(sort는 같은 키의 순서를 지킨다)에 맡긴다."""
     case = row["latest_case"]
     if case is None:
-        return (2, 0, row["display_code"])
-    return (1 if case.status == "closed" else 0, RISK_ORDER[case.risk_level], row["display_code"])
+        return (2, 0)
+    return (1 if case.status == "closed" else 0, RISK_ORDER[case.risk_level])
+
+
+def student_brief(student: Student) -> dict:
+    """다른 응답 안에 싣는 학생 기본 정보 (schemas/student.StudentBrief) — 손으로 조립하던 곳이 셋이라 한 곳에 (4-9)."""
+    return {"id": student.id, "display_code": student.display_code, "name": student.name, "grade": student.grade}
 
 
 @dataclass
@@ -42,6 +48,7 @@ def build_student_rows(db: Session, counselor: Counselor, now: datetime) -> Stud
         db.query(Student)
         .filter(Student.counselor_id == counselor.id)
         .options(selectinload(Student.cases).selectinload(Case.notes))  # 케이스와 일지를 한꺼번에 (N+1 방지)
+        .order_by(Student.grade, Student.class_no, Student.number, Student.school_year.desc(), Student.id)  # 자리순 — row_order의 동점 순서 (옛 학년도의 같은 자리는 뒤로)
         .all()
     )
     student_ids = [student.id for student in students]
@@ -77,6 +84,7 @@ def build_student_rows(db: Session, counselor: Counselor, now: datetime) -> Stud
         rows.append({
             "id": student.id,
             "display_code": student.display_code,
+            "name": student.name,
             "grade": student.grade,
             "latest_case": latest_case,
             "latest_run": {

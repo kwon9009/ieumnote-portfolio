@@ -54,8 +54,8 @@ function StudentPage() {
     <section className="case">
       <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
       <div className="case-head">
-        <h2>{data.student.display_code}</h2>
-        {data.student.grade !== null && <span className="muted">{data.student.grade}학년</span>}
+        <h2>{data.student.name}</h2>
+        <span className="muted student-seat">{data.student.display_code}</span>
         <Link className="start-assessment" to={`/assess?student=${data.student.id}`}>검사 시작</Link>
       </div>
       {/* 접수: 상담을 시작하는 학생은 케이스를 연다 — 그때부터 상담일지 · 위험도가 케이스에 붙는다.

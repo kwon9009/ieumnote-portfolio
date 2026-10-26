@@ -12,7 +12,7 @@ from ..models import Assessment, AssessmentRun, AuditLog, Counselor, RiskAlert, 
 from ..schemas.run import AnswerIn, RunCreate, RunDetail, RunForm, RunOut, StudentRuns
 from ..services.run_summary import (acknowledger_names, administered_suffix, alert_out, newest_first, saved_answer,
                                     total_prorated)  # 결과 · 이력 · 대시보드가 같이 쓰는 요약 계산
-from ..services.student_rows import latest_case_of
+from ..services.student_rows import latest_case_of, student_brief
 from ..services.scoring import (InvalidResponses, check_answer, check_item, is_crisis_answer, is_crisis_item, item_score,
                                 score)
 
@@ -260,8 +260,7 @@ def read_run(
     latest_case = latest_case_of(run.student)  # 머리의 학생 코드 → 케이스 링크 (4-4). 케이스가 없으면 학생 화면으로
     result = {
         "id": run.id,
-        "student": {"id": run.student.id, "display_code": run.student.display_code, "grade": run.student.grade,
-                    "case_id": latest_case.id if latest_case else None},
+        "student": {**student_brief(run.student), "case_id": latest_case.id if latest_case else None},
         "assessment": {"id": run.assessment.id, "name": run.assessment.name,
                        "full_name": definition.get("full_name"), "version": run.assessment.version,
                            "cutoff": definition["scoring"].get("cutoff")},
@@ -331,7 +330,7 @@ def list_student_runs(
     db.add(AuditLog(counselor_id=counselor.id, action="list_runs", target_type="student", target_id=student.id))  # 열람 기록
     db.commit()
     latest = latest_case_of(student)  # 있으면 학생 화면이 케이스 화면으로 보낸다 (4-5)
-    return {"student": {"id": student.id, "display_code": student.display_code, "grade": student.grade, "case_id": latest.id if latest else None}, "runs": rows}
+    return {"student": {**student_brief(student), "case_id": latest.id if latest else None}, "runs": rows}
 
 
 @router.delete("/runs/{run_id}", status_code=status.HTTP_204_NO_CONTENT)

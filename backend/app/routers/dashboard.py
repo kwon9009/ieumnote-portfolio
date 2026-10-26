@@ -47,7 +47,7 @@ def read_dashboard(
         .order_by(RiskAlert.created_at.desc(), RiskAlert.id.desc())
         .all()
     )
-    code_of = {student.id: student.display_code for student in students}
+    student_of = {student.id: student for student in students}  # 알림 줄의 학생 코드 · 이름
     name_of = acknowledger_names(db, alerts)  # 확인한 상담사 이름
     alert_rows = []
     for alert in alerts:
@@ -60,7 +60,8 @@ def read_dashboard(
         alert_rows.append({
             "id": alert.id,
             "student_id": alert.student_id,
-            "display_code": code_of[alert.student_id],
+            "display_code": student_of[alert.student_id].display_code,
+            "name": student_of[alert.student_id].name,
             "case_id": case_of.get(alert.student_id),
             "run_id": alert.run_id,
             "item_no": alert.item_no,

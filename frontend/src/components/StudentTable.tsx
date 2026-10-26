@@ -1,6 +1,6 @@
 import { Link } from "react-router"
 
-import { dateText, dayText, timeText } from "../format"
+import { dateText, dayText, studentLabel, timeText } from "../format"
 import { RISK_LABEL, STATUS_LABEL } from "../labels"
 import type { StudentListItem } from "../types"
 
@@ -28,7 +28,7 @@ function StudentRow({ row, today }: { row: StudentListItem; today: string }) {
   return (
     <tr>
       <td className="code">
-        <Link to={row.latest_case ? `/cases/${row.latest_case.id}` : `/students/${row.id}`}>{row.display_code}</Link>
+        <Link to={row.latest_case ? `/cases/${row.latest_case.id}` : `/students/${row.id}`}>{studentLabel(row)}</Link>
       </td>
       <td>
         {row.latest_case

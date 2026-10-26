@@ -34,7 +34,7 @@ def student_id_of(client, headers, code):
     return next(row["id"] for row in rows if row["display_code"] == code)
 
 
-def start(client, headers, code="중2-A-07", assessment_id="phq_a", mode="onscreen"):
+def start(client, headers, code="2-1-07", assessment_id="phq_a", mode="onscreen"):
     """검사 시작 요청을 보내고 응답을 돌려준다."""
     body = {"student_id": student_id_of(client, headers, code), "assessment_id": assessment_id, "mode": mode}
     return client.post("/api/runs", json=body, headers=headers)
@@ -59,7 +59,7 @@ def test_start_requires_login(client):
 
 
 def test_start_run_for_my_student(client, login_as, db):
-    """내 학생(중2-A-07)에게 PHQ-A를 시작 → 201. 시작 시각은 서버가 정한 한국 시간이고, 응답 · 점수는 아직 비어 있다."""
+    """내 학생(2-1-07)에게 PHQ-A를 시작 → 201. 시작 시각은 서버가 정한 한국 시간이고, 응답 · 점수는 아직 비어 있다."""
     me = login_as("test@school.kr")
 
     response = start(client, me)
@@ -67,7 +67,7 @@ def test_start_run_for_my_student(client, login_as, db):
     assert response.status_code == 201
     body = response.json()
     assert (body["student_id"], body["assessment_id"], body["mode"], body["finished_at"]) == (
-        student_id_of(client, me, "중2-A-07"), "phq_a", "onscreen", None)
+        student_id_of(client, me, "2-1-07"), "phq_a", "onscreen", None)
     korea_now = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
     assert abs(datetime.fromisoformat(body["started_at"]) - korea_now) < timedelta(minutes=1)  # UTC로 넣었다면 9시간 차이
     run = db.get(AssessmentRun, body["id"])
@@ -76,7 +76,7 @@ def test_start_run_for_my_student(client, login_as, db):
 
 def test_start_for_others_or_missing_student_is_404(client, login_as):
     """남의 학생이든 없는 학생이든 똑같이 404 — 그런 학생이 있는지조차 알려 주지 않는다."""
-    others_student = student_id_of(client, login_as("other@school.kr"), "중1-A-02")
+    others_student = student_id_of(client, login_as("other@school.kr"), "1-1-02")
     me = login_as("test@school.kr")
 
     others = client.post("/api/runs", json={"student_id": others_student, "assessment_id": "phq_a", "mode": "onscreen"}, headers=me)
@@ -159,7 +159,7 @@ def test_form_brings_back_saved_answers_without_times_or_history(client, login_a
 
 def test_form_of_others_or_missing_run_is_404(client, login_as):
     """남의 학생 검사든 없는 검사든 똑같이 404."""
-    others_run = start(client, login_as("other@school.kr"), code="중1-A-02").json()["id"]
+    others_run = start(client, login_as("other@school.kr"), code="1-1-02").json()["id"]
     me = login_as("test@school.kr")
 
     others = client.get(f"/api/runs/{others_run}/form", headers=me)
@@ -179,7 +179,7 @@ def test_form_requires_login(client):
 # ── 문항마다 저장 · 위기 알림 (2-4 ②) ───────────────────────
 
 def run_id_of(client, headers, assessment_id="phq_a"):
-    """내 학생 중2-A-07에게 검사를 시작하고 실시 번호를 돌려준다."""
+    """내 학생 2-1-07에게 검사를 시작하고 실시 번호를 돌려준다."""
     return start(client, headers, assessment_id=assessment_id).json()["id"]
 
 
@@ -332,7 +332,7 @@ def test_invalid_answers_are_422_and_leave_nothing(client, login_as, db, no, bod
 
 def test_others_or_missing_run_cannot_be_answered_or_submitted(client, login_as, db):
     """남의 학생 검사든 없는 검사든, 저장과 제출 모두 똑같이 404. 남의 검사엔 아무것도 남지 않는다."""
-    others_run = start(client, login_as("other@school.kr"), code="중1-A-02").json()["id"]
+    others_run = start(client, login_as("other@school.kr"), code="1-1-02").json()["id"]
     me = login_as("test@school.kr")
 
     for run_id in (others_run, 9999):
@@ -609,7 +609,7 @@ def test_result_requires_login(client):
 
 def test_result_of_others_or_missing_run_is_404_and_leaves_no_log(client, login_as, db):
     """남의 학생 검사든 없는 검사든 똑같이 404 — 열람 기록도 남지 않는다."""
-    others_run = start(client, login_as("other@school.kr"), code="중1-A-02").json()["id"]
+    others_run = start(client, login_as("other@school.kr"), code="1-1-02").json()["id"]
     me = login_as("test@school.kr")
 
     others, missing = result_of(client, me, others_run), result_of(client, me, 9999)
@@ -629,8 +629,8 @@ def test_submitted_result_shows_scores_band_guidance_and_notes(client, login_as)
 
     body = result_of(client, me, run_id).json()
 
-    assert (body["student"]["display_code"], body["assessment"]["name"], body["mode"]) == ("중2-A-07", "PHQ-A", "onscreen")
-    a07 = next(row for row in client.get("/api/students", headers=me).json() if row["display_code"] == "중2-A-07")
+    assert (body["student"]["display_code"], body["assessment"]["name"], body["mode"]) == ("2-1-07", "PHQ-A", "onscreen")
+    a07 = next(row for row in client.get("/api/students", headers=me).json() if row["display_code"] == "2-1-07")
     assert body["student"]["case_id"] == a07["latest_case"]["id"]  # 머리의 학생 코드 → 케이스 링크 (4-4)
     assert (body["total_score"], body["max_score"], body["total_prorated"], body["band_label"]) == (12, 27, False, "중간 수준")
     assert body["band_guidance"] == "상담 개입 검토 (절단점 10 이상)"
@@ -702,7 +702,7 @@ def test_opening_a_result_leaves_an_audit_row(client, login_as, db):
 
 # ── 학생별 검사 이력 (2-5 ③-b) ─────────────────────────────
 
-def history_of(client, headers, code="중2-A-07"):
+def history_of(client, headers, code="2-1-07"):
     """그 학생의 검사 이력 (GET /api/students/{id}/runs)."""
     return client.get(f"/api/students/{student_id_of(client, headers, code)}/runs", headers=headers)
 
@@ -719,7 +719,7 @@ def test_history_requires_login(client):
 
 def test_history_of_others_or_missing_student_is_404_and_leaves_no_log(client, login_as, db):
     """남의 학생이든 없는 학생이든 똑같이 404 — 열람 기록도 남지 않는다."""
-    others = student_id_of(client, login_as("other@school.kr"), "중1-A-02")
+    others = student_id_of(client, login_as("other@school.kr"), "1-1-02")
     me = login_as("test@school.kr")
 
     responses = [client.get(f"/api/students/{student_id}/runs", headers=me) for student_id in (others, 9999)]
@@ -737,11 +737,11 @@ def test_history_is_newest_first_with_summaries(client, login_as):
     client.post(f"/api/runs/{done}/submit", headers=me)
     still_open = run_id_of(client, me, assessment_id="gad_7")  # GAD-7 — 두 문항만 답한 채
     answer_all(client, me, still_open, [3, 2])
-    start(client, me, code="중3-B-12")  # 다른 학생의 검사
+    start(client, me, code="3-2-12")  # 다른 학생의 검사
 
     body = history_of(client, me).json()
 
-    assert {key: body["student"][key] for key in ("id", "display_code", "grade")} == {"id": student_id_of(client, me, "중2-A-07"), "display_code": "중2-A-07", "grade": 2}
+    assert {key: body["student"][key] for key in ("id", "display_code", "name", "grade")} == {"id": student_id_of(client, me, "2-1-07"), "display_code": "2-1-07", "name": "강하루", "grade": 2}
     assert body["student"]["case_id"] is not None  # 최근 케이스 번호도 같이 (4-5) — 값은 test_student_runs_carry_latest_case_id에서
     assert [run["id"] for run in body["runs"]] == [still_open, done]
     latest, earlier = body["runs"]
@@ -792,21 +792,21 @@ def test_history_marks_a_prorated_total(client, login_as):
 
 
 def test_student_without_a_case_has_a_history_too(client, login_as):
-    """케이스 없는 학생(중2-C-11)도 이력이 있다 — 상담 없이 검사만 하는 학생 (2-5 ①-b)."""
+    """케이스 없는 학생(2-3-11)도 이력이 있다 — 상담 없이 검사만 하는 학생 (2-5 ①-b)."""
     me = login_as("test@school.kr")
-    before = history_of(client, me, "중2-C-11").json()
-    run_id = start(client, me, code="중2-C-11").json()["id"]
+    before = history_of(client, me, "2-3-11").json()
+    run_id = start(client, me, code="2-3-11").json()["id"]
 
-    after = history_of(client, me, "중2-C-11").json()
+    after = history_of(client, me, "2-3-11").json()
 
-    assert (before["student"]["display_code"], before["runs"]) == ("중2-C-11", [])
+    assert (before["student"]["display_code"], before["runs"]) == ("2-3-11", [])
     assert [run["id"] for run in after["runs"]] == [run_id]
 
 
 def test_opening_the_history_leaves_an_audit_row(client, login_as, db):
     """검사 이력을 열면 열람 기록 한 줄(list_runs, 대상은 학생) — 점수 요약도 민감정보."""
     me = login_as("test@school.kr")
-    student_id = student_id_of(client, me, "중2-A-07")
+    student_id = student_id_of(client, me, "2-1-07")
 
     client.get(f"/api/students/{student_id}/runs", headers=me)
 
@@ -844,7 +844,7 @@ def test_paper_and_onscreen_score_the_same(client, login_as, assessment_id, answ
 
 # ── 실시일 (4-2-b): 종이 입력은 학생이 답한 날을 받는다 ───────────
 
-def start_paper(client, headers, administered_on=None, code="중2-A-07"):
+def start_paper(client, headers, administered_on=None, code="2-1-07"):
     body = {"student_id": student_id_of(client, headers, code), "assessment_id": "phq_a", "mode": "paper"}
     if administered_on is not None:
         body["administered_on"] = administered_on
@@ -871,7 +871,7 @@ def test_administered_date_is_not_in_the_future_and_only_for_paper(client, login
     future = start_paper(client, me, tomorrow)
     typo = start_paper(client, me, "0226-10-20")
     earliest = start_paper(client, me, "2000-01-01")
-    onscreen = client.post("/api/runs", json={"student_id": student_id_of(client, me, "중2-A-07"), "assessment_id": "phq_a",
+    onscreen = client.post("/api/runs", json={"student_id": student_id_of(client, me, "2-1-07"), "assessment_id": "phq_a",
                                               "mode": "onscreen", "administered_on": "2026-10-20"}, headers=me)
 
     assert (future.status_code, future.json()["detail"]) == (422, "실시일은 오늘 이후일 수 없습니다.")
@@ -962,7 +962,7 @@ def test_a_run_with_an_alert_is_kept_even_without_answers(client, login_as, db):
     """알림이 붙은 실시는 답이 없어도 지우지 않는다 — 알림은 지우지 않는다(2-4 ②). (API로는 답 없이 알림이 생기지 않지만, 규칙은 서버가 지킨다.)"""
     me = login_as("test@school.kr")
     run_id = run_id_of(client, me)
-    db.add(RiskAlert(student_id=student_id_of(client, me, "중2-A-07"), run_id=run_id, item_no=None, source="keyword", detail="시험용 알림"))
+    db.add(RiskAlert(student_id=student_id_of(client, me, "2-1-07"), run_id=run_id, item_no=None, source="keyword", detail="시험용 알림"))
     db.commit()
 
     response = delete_run(client, me, run_id)
@@ -975,13 +975,13 @@ def test_a_run_with_an_alert_is_kept_even_without_answers(client, login_as, db):
 def test_deleting_someone_elses_or_missing_run_is_404_and_keeps_it(client, login_as, db):
     """남의 학생의 실시든 없는 번호든 똑같이 404 — 남의 빈 실시는 그대로 남고 지운 기록도 없다."""
     other = login_as("other@school.kr")
-    theirs = start(client, other, code="중1-A-02").json()["id"]
+    theirs = start(client, other, code="1-1-02").json()["id"]
     me = login_as("test@school.kr")
 
     statuses = [delete_run(client, me, run_id).status_code for run_id in (theirs, 9999)]
 
     assert statuses == [404, 404]
-    assert [run["id"] for run in history_of(client, other, code="중1-A-02").json()["runs"]] == [theirs]
+    assert [run["id"] for run in history_of(client, other, code="1-1-02").json()["runs"]] == [theirs]
     assert delete_logs(db) == []
 
 
@@ -1029,8 +1029,8 @@ def test_student_runs_carry_latest_case_id(client, login_as):
     me = login_as("test@school.kr")
     rows = {row["display_code"]: row for row in client.get("/api/students", headers=me).json()}
 
-    with_case = client.get(f"/api/students/{rows['중2-A-07']['id']}/runs", headers=me).json()
-    without = client.get(f"/api/students/{rows['중2-C-11']['id']}/runs", headers=me).json()
+    with_case = client.get(f"/api/students/{rows['2-1-07']['id']}/runs", headers=me).json()
+    without = client.get(f"/api/students/{rows['2-3-11']['id']}/runs", headers=me).json()
 
-    assert with_case["student"]["case_id"] == rows["중2-A-07"]["latest_case"]["id"]
+    assert with_case["student"]["case_id"] == rows["2-1-07"]["latest_case"]["id"]
     assert without["student"]["case_id"] is None

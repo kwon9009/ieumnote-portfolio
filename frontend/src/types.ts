@@ -30,8 +30,9 @@ export type CaseSummary = {
 // GET /api/students의 한 줄 (schemas/student.py의 StudentListItem)
 export type StudentListItem = {
     id: number
-    display_code: string
-    grade: number | null
+    display_code: string                // '2-1-07' 학년-반-번호 — 서버가 자리에서 계산 (4-9)
+    name: string
+    grade: number
     latest_case: CaseSummary | null     // 케이스가 한 번도 없던 학생은 null
     latest_run: LatestRunOut | null     // 최근 검사 (4-4: 학생 목록도 홈과 같은 칸)
     last_note_at: string | null         // 가장 최근 상담일지의 상담 일시
@@ -49,8 +50,9 @@ export type NoteOut = {
 // 다른 모양 안에 함께 살리는 학생 기본 정보 (schemas/student.py의 StudentBrief)
 export type StudentBrief = {
     id: number
-    display_code: string
-    grade: number | null
+    display_code: string                // '2-1-07'
+    name: string                        // 화면은 늘 '2-1-07 강하루' 한 묶음 (format.studentLabel)
+    grade: number
 }
 
 // GET /api/cases/{id}의 응답 (schemas/case.py의 CaseDetail)
@@ -236,6 +238,7 @@ export type DashboardAlertOut = {
     id: number
     student_id: number
     display_code: string
+    name: string
     case_id: number | null          // 그 학생의 가장 최근 케이스 — 띠의 학생 코드 링크 (없으면 학생 화면)
     run_id: number | null
     item_no: number | null

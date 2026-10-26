@@ -18,6 +18,7 @@ class DashboardAlertOut(BaseModel):
     id: int
     student_id: int
     display_code: str
+    name: str  # 학생 이름 — 줄엔 '2-1-07 강하루'로 (4-9)
     case_id: int | None  # 그 학생의 가장 최근 케이스 — 띠의 학생 코드를 누르면 케이스로 (없으면 학생 화면으로) (4-4)
     run_id: int | None
     item_no: int | None

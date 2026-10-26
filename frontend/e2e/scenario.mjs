@@ -53,7 +53,7 @@ try {
   step("띠에서 위기 알림 확인", { was: bandText, bandGone: await evaluate("!document.querySelector('.crisis-band')"), ackedLine: await evaluate("[...document.querySelectorAll('.alert-item')].find((li) => li.dataset.acked === 'true')?.querySelector('.alert-when')?.textContent") })
 
   // 3. 그 학생 케이스 열기 — 알림 내역의 줄은 결과로, 표의 학생 코드는 케이스로
-  await click(byText(".dash-main td.code a", "중2-A-07"), "표의 학생 코드")
+  await click(byText(".dash-main td.code a", "2-1-07 강하루"), "표의 학생 코드")
   await waitFor("/^\\/cases\\/\\d+$/.test(location.pathname) && !!document.querySelector('.note-form')")
   step("케이스 열기", { path: await evaluate("location.pathname"), head: await evaluate("document.querySelector('.case-head h2')?.textContent") })
 
@@ -66,7 +66,7 @@ try {
   // 5. 다른 학생에게 PHQ-A (종이) — 케이스 화면의 '검사 시작'은 이 학생용이라, 메뉴 '검사 시작'에서 다른 학생을 고른다
   await click(byText(".app-nav a", "검사 시작"), "메뉴 검사 시작")
   await waitFor("location.pathname === '/assess' && !!document.querySelector('.student-pick-list')")
-  await click(byText(".student-pick-list .choice-name", "중3-B-12"), "학생 고르기")
+  await click(byText(".student-pick-list .choice-name", "3-2-12 서도담"), "학생 고르기")
   await waitFor("!!document.querySelector('.picked-student')")
   await click("[...document.querySelectorAll('.assess-start-columns fieldset')[0].querySelectorAll('.choice')].find((row) => row.querySelector('.choice-name').textContent === 'PHQ-A')", "PHQ-A")
   await click("[...document.querySelectorAll('.choice-mode')].find((row) => row.innerText.includes('종이 실시'))", "종이 실시")

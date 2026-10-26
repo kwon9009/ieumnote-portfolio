@@ -23,21 +23,22 @@ def add_test_data(db):
     """테스트 데이터: 상담사 2명, 학생 6명, 상담일지 3건.
 
     test@school.kr (테스트상담사)
-      중2-A-07  위기 · 진행 중
-      중3-B-12  주의 · 진행 중
-      중1-B-09  관찰 · 모니터링
-      중3-C-21  케이스 2개 — 예전 '위기'(종결), 최근 '정상'(종결) → 목록엔 최근 것
-      중2-C-11  케이스 없음
+      2-1-07 강하루  위기 · 진행 중
+      3-2-12 서도담  주의 · 진행 중
+      1-2-09 임시우  관찰 · 모니터링
+      3-3-21 류한결  케이스 2개 — 예전 '위기'(종결), 최근 '정상'(종결) → 목록엔 최근 것
+      2-3-11 정우주  케이스 없음
     other@school.kr (다른상담사)
-      중1-A-02  위기 · 진행 중
+      1-1-02 문소율  위기 · 진행 중
     """
     me = Counselor(email="test@school.kr", name="테스트상담사", password_hash=TEST_PASSWORD_HASH)
     other = Counselor(email="other@school.kr", name="다른상담사", password_hash=TEST_PASSWORD_HASH)  # "남의 학생은 안 보인다"를 확인하려면 2명 필요
     db.add_all([me, other])
     db.flush()  # 상담사 id 발급 (학생의 counselor_id로 써야 하므로) — seed.py와 같은 이유
 
-    def student(code, grade, counselor):  # 학생 한 명을 넣고 돌려주는 도우미 (seed.py와 같은 모양)
-        s = Student(display_code=code, grade=grade, counselor_id=counselor.id)
+    def student(seat, name, counselor):  # 학생 한 명을 넣고 돌려주는 도우미 (seed.py와 같은 모양). seat = '2-1-07' (학년-반-번호), 학년도는 2026 고정
+        grade, class_no, number = (int(part) for part in seat.split("-"))
+        s = Student(name=name, school_year=2026, grade=grade, class_no=class_no, number=number, counselor_id=counselor.id)
         db.add(s)
         db.flush()  # 학생 id 발급 (케이스의 student_id로 써야 하므로)
         return s
@@ -49,16 +50,16 @@ def add_test_data(db):
         db.flush()  # 케이스 id 발급 (상담일지의 case_id로 써야 하므로)
         return c
 
-    a07_case = case(student("중2-A-07", 2, me), "crisis", "open", "2026-05-12")
-    case(student("중3-B-12", 3, me), "elevated", "open", "2026-06-10")
-    case(student("중1-B-09", 1, me), "watch", "monitoring", "2026-05-20")
-    c21 = student("중3-C-21", 3, me)
+    a07_case = case(student("2-1-07", "강하루", me), "crisis", "open", "2026-05-12")
+    case(student("3-2-12", "서도담", me), "elevated", "open", "2026-06-10")
+    case(student("1-2-09", "임시우", me), "watch", "monitoring", "2026-05-20")
+    c21 = student("3-3-21", "류한결", me)
     case(c21, "crisis", "closed", "2026-01-10", "2026-02-20 15:00")  # 예전 케이스
     case(c21, "none", "closed", "2026-03-05", "2026-07-18 15:00")    # 최근 케이스 → 목록엔 이것이 나와야 함
-    student("중2-C-11", 2, me)                    # 케이스 없는 학생
-    case(student("중1-A-02", 1, other), "crisis", "open", "2026-04-02")
+    student("2-3-11", "정우주", me)                    # 케이스 없는 학생
+    case(student("1-1-02", "문소율", other), "crisis", "open", "2026-04-02")
 
-    # 중2-A-07 케이스의 상담일지 3건 — 최신순 정렬을 확인하려고 일부러 날짜를 섞어서 넣는다
+    # 2-1-07 케이스의 상담일지 3건 — 최신순 정렬을 확인하려고 일부러 날짜를 섞어서 넣는다
     for held in ("2026-05-12 14:00", "2026-08-12 14:00", "2026-06-30 14:00"):
         db.add(SessionNote(case_id=a07_case.id, counselor_id=me.id,
                            held_at=datetime.fromisoformat(held), content=f"{held} 상담 기록"))

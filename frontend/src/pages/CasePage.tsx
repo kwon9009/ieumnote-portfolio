@@ -137,7 +137,8 @@ function CaseView({ caseId }: { caseId: string }) {
       <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
 
       <div className="case-head">
-        <h2>{detail.student.display_code}</h2>
+        <h2>{detail.student.name}</h2>
+        <span className="muted student-seat">{detail.student.display_code}</span>
         {closed ? (
           <span className="risk" data-risk={detail.risk_level}>{RISK_LABEL[detail.risk_level]}</span>
         ) : (

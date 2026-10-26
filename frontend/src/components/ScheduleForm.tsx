@@ -3,6 +3,7 @@ import { useEffect, useState, type SubmitEvent } from "react"
 import { ApiError, createSchedule, getAssessments } from "../api"
 import { SCHEDULE_KIND_LABEL } from "../labels"
 import type { AssessmentListItem, ScheduleItemOut, ScheduleKind, StudentBrief } from "../types"
+import { studentLabel } from "../format"
 
 const KINDS: ScheduleKind[] = ["counseling", "guardian", "retest", "class_test", "meeting", "other"]
 const TEST_KINDS: ScheduleKind[] = ["retest", "class_test"] // 검사를 고를 수 있는 종류
@@ -80,13 +81,13 @@ function ScheduleForm({ students = [], fixedStudent, onSaved, onCancel }: {
         </label>
       </div>
       {fixedStudent ? (
-        <p className="schedule-form-student">학생 · <b>{fixedStudent.display_code}</b></p>
+        <p className="schedule-form-student">학생 · <b>{studentLabel(fixedStudent)}</b></p>
       ) : (
         <label>
           학생
           <select className="schedule-student" value={studentId} required={needsStudent} onChange={(e) => setStudentId(e.target.value)}>
             <option value="">— 없음 —</option>
-            {options.map((s) => <option key={s.id} value={s.id}>{s.display_code}</option>)}
+            {options.map((s) => <option key={s.id} value={s.id}>{studentLabel(s)}</option>)}
           </select>
         </label>
       )}

@@ -14,9 +14,9 @@ NEW_NOTE = {
 
 # ── 쓰기 (1-4 ②) ──────────────────────────────────────────
 def test_create_note(client, login_as):     # login_as: 테스트용 로그인 토큰을 만들어 주는 fixture
-    """내 상담사 학생(중2-A-07)의 케이스에 새 상담일지를 쓴다. 작성자는 토큰에서 정해진다."""
+    """내 상담사 학생(2-1-07)의 케이스에 새 상담일지를 쓴다. 작성자는 토큰에서 정해진다."""
     me = login_as("test@school.kr")
-    case_id = case_id_of(client, me, "중2-A-07")
+    case_id = case_id_of(client, me, "2-1-07")
 
     response = client.post(f"/api/cases/{case_id}/notes", json=NEW_NOTE, headers=me)
 
@@ -36,7 +36,7 @@ def test_create_note_requires_login(client):
 
 def test_cannot_write_in_others_case(client, login_as):
     """다른 상담사 학생의 케이스에 새 상담일지를 쓰면 404 Not Found. 남의 케이스엔 아무것도 생기지 않는다."""
-    others_case_id = case_id_of(client, login_as("other@school.kr"), "중1-A-02")
+    others_case_id = case_id_of(client, login_as("other@school.kr"), "1-1-02")
 
     response = client.post(f"/api/cases/{others_case_id}/notes", json=NEW_NOTE, headers=login_as("test@school.kr"))
 
@@ -48,7 +48,7 @@ def test_cannot_write_in_others_case(client, login_as):
 def test_empty_content_is_422(client, login_as):
     """빈 상담일지를 쓰면 422 Unprocessable Entity. 빈 일지는 받지 않는다 (스키마의 min_length=1)."""
     me = login_as("test@school.kr")
-    case_id = case_id_of(client, me, "중2-A-07")
+    case_id = case_id_of(client, me, "2-1-07")
 
     response = client.post(f"/api/cases/{case_id}/notes", json={"held_at": "2026-09-01T14:00:00", "content": ""}, headers=me)
 
@@ -59,7 +59,7 @@ def test_empty_content_is_422(client, login_as):
 def test_time_with_timezone_is_422(client, login_as):
     """시각 끝에 Z(UTC) 같은 시간대 표시가 붙으면 422. 시각은 한국 시간으로, 시간대 표시 없이 받는다."""
     me = login_as("test@school.kr")
-    case_id = case_id_of(client, me, "중2-A-07")
+    case_id = case_id_of(client, me, "2-1-07")
 
     response = client.post(f"/api/cases/{case_id}/notes", json={"held_at": "2026-09-01T05:00:00Z", "content": "시간대가 붙은 시각"}, headers=me)
 
@@ -76,7 +76,7 @@ def notes_of(client, headers, code):
 def test_update_only_sent_fields(client, login_as):
     """보낸 칸(content)만 바뀌고, 안 보낸 칸(held_at)은 그대로다."""
     me = login_as("test@school.kr")
-    note = notes_of(client, me, "중2-A-07")[0]
+    note = notes_of(client, me, "2-1-07")[0]
 
     response = client.patch(f"/api/notes/{note['id']}", json={"content": "내용만 고침"}, headers=me)
 
@@ -89,57 +89,57 @@ def test_update_only_sent_fields(client, login_as):
 def test_delete_note(client, login_as):
     """일지를 지우면 204, 케이스 상세에서도 사라진다."""
     me = login_as("test@school.kr")
-    note = notes_of(client, me, "중2-A-07")[0]
+    note = notes_of(client, me, "2-1-07")[0]
 
     response = client.delete(f"/api/notes/{note['id']}", headers=me)
 
     assert response.status_code == 204  # 돌려줄 내용이 없다
-    remaining_ids = [n["id"] for n in notes_of(client, me, "중2-A-07")]
+    remaining_ids = [n["id"] for n in notes_of(client, me, "2-1-07")]
     assert note["id"] not in remaining_ids
 
 
 def test_cannot_edit_others_note(client, login_as):
     """다른 상담사 학생의 일지를 고치려 하면 404. 그 일지는 그대로다."""
     other = login_as("other@school.kr")
-    others_case_id = case_id_of(client, other, "중1-A-02")
+    others_case_id = case_id_of(client, other, "1-1-02")
     others_note = client.post(f"/api/cases/{others_case_id}/notes", json=NEW_NOTE, headers=other).json()  # 다른 상담사가 쓴 일지
 
     response = client.patch(f"/api/notes/{others_note['id']}", json={"content": "몰래 고침"}, headers=login_as("test@school.kr"))
 
     assert response.status_code == 404
-    assert notes_of(client, other, "중1-A-02")[0]["content"] == NEW_NOTE["content"]  # 내용이 그대로다
+    assert notes_of(client, other, "1-1-02")[0]["content"] == NEW_NOTE["content"]  # 내용이 그대로다
 
 
 def test_cannot_delete_others_note(client, login_as):
     """다른 상담사 학생의 일지를 지우려 하면 404. 그 일지는 남아 있다."""
     other = login_as("other@school.kr")
-    others_case_id = case_id_of(client, other, "중1-A-02")
+    others_case_id = case_id_of(client, other, "1-1-02")
     others_note = client.post(f"/api/cases/{others_case_id}/notes", json=NEW_NOTE, headers=other).json()
 
     response = client.delete(f"/api/notes/{others_note['id']}", headers=login_as("test@school.kr"))
 
     assert response.status_code == 404
-    assert len(notes_of(client, other, "중1-A-02")) == 1  # 지워지지 않고 남아 있다
+    assert len(notes_of(client, other, "1-1-02")) == 1  # 지워지지 않고 남아 있다
 
 
 # ── 2026-10-22 재검토: 공백만 있는 글 ──────────────────────────
 def test_whitespace_only_content_is_422(client, login_as):
     """공백만 친 일지("   ")는 빈 일지와 같이 422 — 앞뒤 공백을 지운 뒤 한 글자 이상이어야 한다. 고칠 때도 같다."""
     me = login_as("test@school.kr")
-    case_id = case_id_of(client, me, "중2-A-07")
+    case_id = case_id_of(client, me, "2-1-07")
 
     created = client.post(f"/api/cases/{case_id}/notes", json={"held_at": "2026-09-01T14:00:00", "content": "   \n "}, headers=me)
-    before = notes_of(client, me, "중2-A-07")
+    before = notes_of(client, me, "2-1-07")
     updated = client.patch(f"/api/notes/{before[0]['id']}", json={"content": " \t "}, headers=me)
 
     assert (created.status_code, updated.status_code) == (422, 422)
-    assert notes_of(client, me, "중2-A-07") == before  # 아무것도 바뀌지 않았다
+    assert notes_of(client, me, "2-1-07") == before  # 아무것도 바뀌지 않았다
 
 
 def test_content_is_stored_without_surrounding_whitespace(client, login_as):
     """앞뒤 공백 · 줄바꿈은 지우고 저장한다 — 복사해 붙인 글 끝의 빈 줄이 남지 않게."""
     me = login_as("test@school.kr")
-    case_id = case_id_of(client, me, "중2-A-07")
+    case_id = case_id_of(client, me, "2-1-07")
 
     response = client.post(f"/api/cases/{case_id}/notes", json={"held_at": "2026-09-01T14:00:00", "content": "  라포 형성  \n"}, headers=me)
 
@@ -150,11 +150,11 @@ def test_content_is_stored_without_surrounding_whitespace(client, login_as):
 def test_notes_are_blocked_on_closed_case(client, login_as):
     """종결한 케이스에는 일지를 쓸 수도, 있던 일지를 고치거나 지울 수도 없다(409) — 화면만이 아니라 서버가 막는다."""
     me = login_as("test@school.kr")
-    closed_case_id = case_id_of(client, me, "중3-C-21")  # 종결한 케이스
+    closed_case_id = case_id_of(client, me, "3-3-21")  # 종결한 케이스
     refused = client.post(f"/api/cases/{closed_case_id}/notes", json=NEW_NOTE, headers=me)
     assert (refused.status_code, refused.json()["detail"]) == (409, "종결한 케이스입니다. 다시 온 학생은 새로 접수하세요.")
 
-    open_case_id = case_id_of(client, me, "중2-A-07")  # 일지 3건이 있는 진행 중 케이스를 종결한 뒤
+    open_case_id = case_id_of(client, me, "2-1-07")  # 일지 3건이 있는 진행 중 케이스를 종결한 뒤
     note_id = client.get(f"/api/cases/{open_case_id}", headers=me).json()["notes"][0]["id"]
     assert client.patch(f"/api/cases/{open_case_id}", json={"status": "closed"}, headers=me).status_code == 200
     assert client.patch(f"/api/notes/{note_id}", json={"content": "고침"}, headers=me).status_code == 409

@@ -1,15 +1,15 @@
 """테이블 모델 — backend/db-schema.sql의 P1 범위(상담사·학생·케이스·상담일지)를 코드로 옮긴 것.
 
 원칙 두 가지가 코드에 그대로 박혀 있다:
-  1) students에는 실명이 없다. display_code(가명)만 있다.
+  1) students에는 실명 · 학년도 · 학년 · 반 · 번호까지만 있다 — 연락처 · 주민번호 칸은 없다 (4-9, 결정 10). 학생 코드 '2-1-07'은 저장하지 않고 자리에서 계산한다.
   2) 위험 수준(risk_level)은 케이스에 붙는다 — 학생이라는 사람이 아니라 '지금 이 시기'의 상태.
 검사 관련 표(검사 정의 · 실시 기록 · 위기 알림 · 외부 검사 결과)는 P2 2-1에서 더함.
 일정 · 메모(대시보드 · ⑪ 상담 일정)는 P4 4-0에서 더함.
 
 """
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, func, text
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -29,15 +29,31 @@ class Counselor(Base):
 
 
 class Student(Base):
+    """학생 한 명 = 한 행 = 한 타임라인. 해가 바뀌어도 행을 새로 만들지 않고 자리(학년도 · 학년 · 반 · 번호)만 갱신한다 (4-9, 결정 10).
+
+    실명 · 학년도 · 학년 · 반 · 번호까지만 둔다 — 연락처 · 주민번호 칸은 없다(최소 수집). 생년월일은 선택(만 14세 판정 · 진급 때 같은 학생 잇기).
+    보호는 이름 유무가 아니라 접근 제한(담당만) · 열람 기록 · 자리 비움 잠금 · AI에 이름 안 보내기(결정 21)에서 나온다.
+    """
     __tablename__ = "students"
+    # 같은 학년도의 같은 자리는 한 명. 이름은 유니크가 아니다(동명이인은 흔하다) — 그래서 화면도 이름만 따로 쓰지 않고 늘 '2-1-07 강하루' 한 묶음으로
+    __table_args__ = (UniqueConstraint("school_year", "grade", "class_no", "number", name="uq_students_seat"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    display_code: Mapped[str] = mapped_column(String(30), unique=True)  # 예: "중2-A-07"
-    grade: Mapped[int | None] = mapped_column(Integer)
+    name: Mapped[str] = mapped_column(String(30))                                       # 실명
+    school_year: Mapped[int] = mapped_column(Integer)                                   # 학년도 (3월 1일 시작 — core/clock.school_year_of)
+    grade: Mapped[int] = mapped_column(Integer)                                         # 학년
+    class_no: Mapped[int] = mapped_column(Integer)                                      # 반 (숫자)
+    number: Mapped[int] = mapped_column(Integer)                                        # 번호
+    birth_date: Mapped[date | None] = mapped_column(Date)                               # 선택
     counselor_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))       # 비어 있으면 "담당 없음"
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     counselor: Mapped["Counselor | None"] = relationship(back_populates="students")
     cases: Mapped[list["Case"]] = relationship(back_populates="student")
+
+    @property
+    def display_code(self) -> str:
+        """자리를 한 글자로: '2-1-07' (학년-반-번호). 저장하지 않고 늘 자리에서 계산한다 — 해가 바뀌면 같은 코드가 다른 학생에게 간다."""
+        return f"{self.grade}-{self.class_no}-{self.number:02d}"
 
 
 class Case(Base):
@@ -172,7 +188,7 @@ class ScheduleItem(Base):
     counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))  # 누구의 일정인가 — 대시보드는 내 일정만
     student_id: Mapped[int | None] = mapped_column(ForeignKey("students.id"))  # 비어 있으면 학생 없는 일정 (학급 검사 · 회의)
     kind: Mapped[str] = mapped_column(String(20))  # counseling(개인상담) | guardian(보호자 상담) | retest(재검사) | class_test(학급 검사) | meeting(연계 회의) | other
-    title: Mapped[str | None] = mapped_column(String(100))  # 학생 없는 일정의 이름 ("Wee센터 연계 회의"). 학생 일정은 비워 두면 화면이 "중2-A-07 · 개인상담"으로 만든다
+    title: Mapped[str | None] = mapped_column(String(100))  # 학생 없는 일정의 이름 ("Wee센터 연계 회의"). 학생 일정은 비워 두면 화면이 "2-1-07 · 개인상담"으로 만든다
     assessment_id: Mapped[str | None] = mapped_column(ForeignKey("assessments.id"))  # 재검사 · 학급 검사의 검사
     starts_at: Mapped[datetime] = mapped_column(DateTime)  # 한국 시간. '5교시' 같은 교시 표기는 학교마다 달라 나중에 (설정)
     ends_at: Mapped[datetime | None] = mapped_column(DateTime)
