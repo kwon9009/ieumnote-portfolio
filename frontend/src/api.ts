@@ -7,8 +7,8 @@ import type {
 } from "./types"
 import { getTestRun } from "./testMode"
 
-const TOKEN_KEY = "ieumnote.token" // 브라우저 저장소(localStorage)에 토큰을 넣어 둘 이름
-const EMAIL_KEY = "ieumnote.email" // 마지막으로 로그인한 이메일 — 만료 뒤 다시 로그인할 때 비밀번호만 묻는다 (P5-3)
+export const TOKEN_KEY = "ieumnote.token" // 브라우저 저장소(localStorage)에 토큰을 넣어 둘 이름 (자리 비움 잠금이 다른 창의 변화를 들을 때도 쓴다)
+export const EMAIL_KEY = "ieumnote.email" // 마지막으로 로그인한 이메일 — 만료 뒤 다시 로그인할 때 비밀번호만 묻는다 (P5-3). 잠긴 창이 다른 창의 로그인을 따라갈 때도 쓴다 (4-8)
 
 export function getSavedEmail(): string | null {
     return localStorage.getItem(EMAIL_KEY)
