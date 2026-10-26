@@ -450,6 +450,11 @@ a {
   flex: 1 1 160px;
 }
 
+/* 일시 + 교시 칩을 한 칸으로 (4-11) — 칩은 label 밖에 둔다(입력칸 이름에 칩 글자가 섞이지 않게) */
+.schedule-form-row .schedule-when-block {
+  flex: 1 1 160px;
+}
+
 .schedule-form-student {
   margin: 0;
   font-size: 14px;
@@ -2410,4 +2415,160 @@ a.history-row:hover {
 
 .note[data-kind="guardian"] .note-when {
   color: var(--risk-elevated);
+}
+
+/* 월간 일정 (4-11): 월요일 시작 7칸 격자 + 아래 날짜 패널(홈과 같은 줄). 오늘 칸은 시안(⑪)대로 옅은 바탕 + 이끼색 숫자 */
+.calendar {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.calendar-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 8px 0 14px;
+}
+
+.calendar-head h2 {
+  margin: 0;
+  font-family: var(--font-note);
+  font-size: 22px;
+}
+
+.calendar-head .calendar-arrow {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.calendar-scroll {
+  overflow-x: auto;  /* 좁은 창이면 가로로 민다 — 상담실 PC 전제라 모바일 전용 모양은 두지 않는다 */
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(120px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+
+.calendar-weekday {
+  padding: 6px 8px;
+  background: var(--paper-deep);
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.calendar-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-height: 96px;
+  padding: 6px 8px;
+  border: none;
+  background: var(--paper);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.calendar-cell[data-today="true"] {
+  background: var(--paper-deep);
+}
+
+.calendar-cell[data-selected="true"] {
+  outline: 2px solid var(--moss);
+  outline-offset: -2px;
+}
+
+.calendar-date {
+  font-family: var(--font-note);
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.calendar-cell[data-today="true"] .calendar-date {
+  color: var(--moss);
+  font-weight: 600;
+}
+
+.calendar-cell[data-other="true"] .calendar-date,
+.calendar-cell[data-weekend="true"] .calendar-date {
+  color: var(--ink-faint);
+}
+
+.calendar-item {
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+
+.calendar-item[data-status="done"] {
+  color: var(--ink-faint);
+}
+
+.calendar-item[data-late="true"] {
+  color: var(--clay);
+}
+
+.calendar-more {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.calendar-day {
+  max-width: 760px;
+  margin-top: 18px;
+}
+
+/* 줄의 '시각 옮기기' 칸 */
+.schedule-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.schedule-move input {
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.schedule-move .link-button {
+  font-size: 12.5px;  /* 줄의 완료 · 취소와 같은 크기 */
+}
+
+/* 교시 칩 (4-11): 일시 칸 아래 한 줄 — 누르면 시각만 바뀐다 */
+.period-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;  /* 7개가 일시 칸 폭(약 360px)에 한 줄로 들어가게 */
+  margin-top: 6px;
+}
+
+/* .note-form button(이끼색 채움)보다 구체적이어야 칩 모양이 된다 — .result-open .link-button 과 같은 사정 */
+.note-form .period-chip {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.note-form .period-chip:hover,
+.note-form .period-chip[aria-pressed="true"] {
+  border-color: var(--moss);
+  background: transparent;
+  color: var(--moss);
 }

@@ -45,6 +45,12 @@ export function dayText(iso: string, today: string): string {
     return dateText(iso, today)
 }
 
+// 묶음 · 패널 머리글: '오늘' · '어제' · '내일', 그 밖엔 "10월 14일 수요일" — 홈 일정 블록과 월간 화면이 같이 쓴다
+export function dayHeading(iso: string, today: string): string {
+    const label = dayText(iso, today)
+    return label === dateText(iso, today) ? `${label} ${weekdayText(iso)}` : label
+}
+
 // 오늘 날짜를 "2026-10-23"로 — 날짜 입력칸의 기본값 · max. 이 PC의 시각 = 한국 시간 (toISOString은 UTC라 쓰지 않는다)
 export function todayISO(): string {
     const now = new Date()
@@ -78,4 +84,27 @@ export function studentMatches(student: { display_code: string; name: string }, 
         return parts.every((part, index) => Number(part) === seat[index])
     }
     return student.name.includes(query)
+}
+
+// 월간 격자 (4-11): 'YYYY-MM'의 1일이 든 월요일부터 말일이 든 일요일까지 — 35일 또는 42일(월요일로 시작하는 2월은 28일). 앞뒤 다른 달 날짜도 칸은 있다
+export function monthCells(month: string): string[] {
+    const first = `${month}-01`
+    const lead = (localDate(first).getDay() + 6) % 7 // 월요일 = 0
+    const lastDay = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate() // 다음 달 0일 = 이 달 말일
+    const trail = 6 - (localDate(`${month}-${String(lastDay).padStart(2, "0")}`).getDay() + 6) % 7
+    const cells: string[] = []
+    for (let offset = -lead; offset < lastDay + trail; offset++) {
+        cells.push(shiftDate(first, offset))
+    }
+    return cells
+}
+
+export function monthText(month: string): string {
+    return `${Number(month.slice(0, 4))}년 ${Number(month.slice(5, 7))}월` // "2026년 11월"
+}
+
+// 'YYYY-MM'에서 months달 뒤
+export function shiftMonth(month: string, months: number): string {
+    const date = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + months, 1)
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
 }

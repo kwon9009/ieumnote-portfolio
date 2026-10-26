@@ -34,6 +34,7 @@ function AppLayout() {
         {/* NavLink : 지금 주소와 맞으면 class="active"가 붙는 링크 — 어느 메뉴에 있는지 색으로 보인다 */}
         <nav className="app-nav">
           <NavLink to="/" end>홈</NavLink>  {/* end : 정확히 "/"일 때만 active — 아니면 모든 주소에서 켜진다 */}
+          <NavLink to="/schedule">일정</NavLink>  {/* 월간 일정 (4-11) — 홈 다음이 시간 축. 메뉴는 4개 상한 */}
           <NavLink to="/students">학생 목록</NavLink>
           <NavLink to="/assess">검사 시작</NavLink>
         </nav>

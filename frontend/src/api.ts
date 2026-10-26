@@ -386,6 +386,11 @@ export function updateSchedule(itemId: number, changes: ScheduleUpdate): Promise
     })
 }
 
+// 기간 조회 (4-11): from 0시부터 to 23:59까지 내 일정, 취소 빼고, 시각순 — 월간 화면이 격자 첫 칸~마지막 칸으로 부른다 (두 달 상한, 서버 422)
+export function getSchedule(from: string, to: string): Promise<ScheduleItemOut[]> {
+    return apiFetch<ScheduleItemOut[]>(`/api/schedule?from=${from}&to=${to}`)
+}
+
 // 이 학생의 예정 일정 — 오늘 0시부터, 가까운 순 (케이스 화면의 '다음 일정')
 export function getStudentSchedule(studentId: number | string): Promise<ScheduleItemOut[]> {
     return apiFetch<ScheduleItemOut[]>(`/api/students/${studentId}/schedule`)

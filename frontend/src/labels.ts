@@ -72,3 +72,6 @@ export const CONCERN_BADGE: Record<ConcernChoice, string | null> = {
     priority: "우선관리군",
     suicide: "자살위험",
 }
+
+// 학생이 꼭 있어야 하는 일정 종류 — 서버도 같은 규칙 (schemas/schedule.py). 일정 추가 칸(학생 필수)과 월간 화면(날짜가 지났는데 '예정'이면 점토색)이 쓴다
+export const STUDENT_KINDS: ScheduleKind[] = ["counseling", "guardian", "retest"]

@@ -1,8 +1,8 @@
-"""일정 주소 (4-6): 잡기 · 고치기(완료 · 취소 · 시각 · 메모) · 학생의 다음 일정. 내 일정만 — 남의 것은 없는 것처럼 404."""
-from datetime import datetime, time, timedelta
+"""일정 주소 (4-6): 잡기 · 고치기(완료 · 취소 · 시각 · 메모) · 학생의 다음 일정 · 기간 조회(4-11). 내 일정만 — 남의 것은 없는 것처럼 404."""
+from datetime import date, datetime, time, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, selectinload
 
 from ..core.clock import now_kst
@@ -15,6 +15,7 @@ from ..services.schedules import schedule_out
 router = APIRouter()
 
 SCHEDULE_HORIZON_DAYS = 365  # 이보다 먼 날짜는 연도 오타로 본다
+RANGE_MAX_DAYS = 62  # 기간 조회 상한 — 월간 격자(최대 42칸) + 여유. 1년 치를 한 번에 당기지 않게 (4-11)
 
 
 def check_starts_at(starts_at: datetime) -> None:
@@ -37,6 +38,27 @@ def get_my_schedule_item(
     if item is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="일정을 찾을 수 없습니다.")
     return item
+
+
+@router.get("/schedule", response_model=list[ScheduleItemOut])
+def list_schedule(
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+    start: Annotated[date, Query(alias="from")],  # from 은 파이썬 예약어라 이름만 바꿔 받는다
+    end: Annotated[date, Query(alias="to")],
+):
+    """기간 조회 (4-11): from 0시 ≤ 시각 < to 다음 날 0시의 내 일정, 취소 빼고(홈과 같은 규칙), 시각순 — 두 달 넘으면 422, 열람 기록 없음(일정은 메모 급)."""
+    if end < start or (end - start).days > RANGE_MAX_DAYS:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="기간은 두 달 안에서만 조회할 수 있습니다.")
+    items = (
+        db.query(ScheduleItem)
+        .filter(ScheduleItem.counselor_id == counselor.id, ScheduleItem.status != "cancelled")
+        .filter(ScheduleItem.starts_at >= datetime.combine(start, time.min), ScheduleItem.starts_at < datetime.combine(end + timedelta(days=1), time.min))
+        .options(selectinload(ScheduleItem.student), selectinload(ScheduleItem.assessment))
+        .order_by(ScheduleItem.starts_at, ScheduleItem.id)
+        .all()
+    )
+    return [schedule_out(item) for item in items]
 
 
 @router.post("/schedule", status_code=status.HTTP_201_CREATED, response_model=ScheduleItemOut)

@@ -1,13 +1,12 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 
 import { ApiError, createSchedule, getAssessments } from "../api"
-import { SCHEDULE_KIND_LABEL } from "../labels"
+import { SCHEDULE_KIND_LABEL, STUDENT_KINDS } from "../labels"
 import type { AssessmentListItem, ScheduleItemOut, ScheduleKind, StudentBrief } from "../types"
 import { studentLabel } from "../format"
 
 const KINDS: ScheduleKind[] = ["counseling", "guardian", "retest", "class_test", "meeting", "other"]
 const TEST_KINDS: ScheduleKind[] = ["retest", "class_test"] // 검사를 고를 수 있는 종류
-const STUDENT_KINDS: ScheduleKind[] = ["counseling", "guardian", "retest"] // 학생이 꼭 있어야 하는 종류 — 서버도 같은 규칙 (schemas/schedule.py)
 
 // 기본 일시: 내일 14:00 — 일정은 보통 다음 날 이후에 잡는다 (이 PC의 시각 = 한국 시간, datetime-local 칸 모양 "2026-10-25T14:00")
 function defaultStartsAt(): string {
@@ -17,15 +16,20 @@ function defaultStartsAt(): string {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T14:00`
 }
 
-// 일정 추가 칸 (4-6): 홈(학생을 고른다)과 케이스 화면(그 학생으로 고정)이 같이 쓴다
-function ScheduleForm({ students = [], fixedStudent, onSaved, onCancel }: {
+// 교시 칩 (4-11, 다른 상담 도구 벤치마크 ④): 학교는 시각보다 교시로 말한다. 누르면 일시의 시각 부분만 바뀌고 저장은 시각뿐 — 기본 중등 시간표(45분 수업 · 10분 쉬는 시간 · 4교시 뒤 점심).
+// 학교마다 달라 나중에 설정으로 — 지금은 상수 하나
+const PERIODS: [string, string][] = [["1교시", "09:00"], ["2교시", "09:55"], ["3교시", "10:50"], ["4교시", "11:45"], ["5교시", "13:30"], ["6교시", "14:25"], ["7교시", "15:20"]]
+
+// 일정 추가 칸 (4-6): 홈(학생을 고른다) · 케이스 화면(그 학생으로 고정) · 월간 화면(그 날짜로, 4-11)이 같이 쓴다
+function ScheduleForm({ students = [], fixedStudent, initialStartsAt, onSaved, onCancel }: {
   students?: StudentBrief[] // 고를 수 있는 내 학생 (홈)
   fixedStudent?: StudentBrief // 케이스 화면: 이 학생의 일정
+  initialStartsAt?: string // 월간 화면: 누른 날짜의 14:00 — 비우면 내일 14:00
   onSaved: (item: ScheduleItemOut) => void
   onCancel: () => void
 }) {
   const [kind, setKind] = useState<ScheduleKind>("counseling")
-  const [startsAt, setStartsAt] = useState(defaultStartsAt())
+  const [startsAt, setStartsAt] = useState(initialStartsAt ?? defaultStartsAt())
   const [studentId, setStudentId] = useState(fixedStudent ? String(fixedStudent.id) : "") // "" = 학생 없는 일정
   const [title, setTitle] = useState("")
   const [assessmentId, setAssessmentId] = useState("")
@@ -69,10 +73,25 @@ function ScheduleForm({ students = [], fixedStudent, onSaved, onCancel }: {
     <form className="note-form schedule-form" onSubmit={handleSubmit}>
       <h3>일정 추가</h3>
       <div className="schedule-form-row">
-        <label>
-          일시
-          <input className="schedule-when" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} required />
-        </label>
+        <div className="schedule-when-block">
+          <label>
+            일시
+            <input className="schedule-when" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} required />
+          </label>
+          <div className="period-chips" role="group" aria-label="교시">  {/* label 밖 — 입력칸 이름에 칩 글자가 섞이지 않게 */}
+            {PERIODS.map(([label, clock]) => (
+              <button
+                type="button"
+                key={label}
+                className="period-chip"
+                aria-pressed={startsAt.slice(11, 16) === clock}
+                onClick={() => setStartsAt((current) => `${(current.length >= 10 ? current : defaultStartsAt()).slice(0, 10)}T${clock}`)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
         <label>
           종류
           <select className="schedule-kind" value={kind} onChange={(e) => setKind(e.target.value as ScheduleKind)}>

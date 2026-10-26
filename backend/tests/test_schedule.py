@@ -157,3 +157,66 @@ def test_starts_at_from_today_to_a_year_ahead(client, login_as, db):
 def test_schedule_requires_login(client):
     assert client.post("/api/schedule", json={"kind": "meeting", "starts_at": at(1, 10).isoformat(), "title": "회의"}).status_code == 401
     assert client.patch("/api/schedule/1", json={"status": "done"}).status_code == 401
+
+
+# ── 기간 조회 (4-11) ─────────────────────────────────────────
+def add_item(db, counselor_id, kind, starts_at, **extra):
+    item = ScheduleItem(counselor_id=counselor_id, kind=kind, starts_at=starts_at, status=extra.pop("status", "planned"), source="manual", **extra)
+    db.add(item)
+    db.commit()
+    return item.id
+
+
+def test_range_query_is_inclusive_by_day_and_skips_cancelled_and_others(client, login_as, db):
+    """from 0시부터 to 23:59까지 — 그 전날 23:59와 다음 날 0시는 빠진다. 취소는 빼고 완료는 넣고, 남의 일정은 없다. 시각순."""
+    me = login_as("test@school.kr")
+    me_id = db.query(Counselor).filter_by(email="test@school.kr").one().id
+    other_id = db.query(Counselor).filter_by(email="other@school.kr").one().id
+    first = add_item(db, me_id, "meeting", at(3, 0, 0), title="첫 0시")
+    last = add_item(db, me_id, "meeting", at(10, 23, 59), title="끝 23:59")
+    done = add_item(db, me_id, "meeting", at(5, 9), title="끝난 회의", status="done")
+    add_item(db, me_id, "meeting", at(2, 23, 59), title="전날 23:59")
+    add_item(db, me_id, "meeting", at(11, 0, 0), title="다음 날 0시")
+    add_item(db, me_id, "meeting", at(6, 9), title="취소된 회의", status="cancelled")
+    add_item(db, other_id, "meeting", at(6, 10), title="남의 회의")
+    start, end = at(3, 0).date().isoformat(), at(10, 0).date().isoformat()
+
+    body = client.get("/api/schedule", params={"from": start, "to": end}, headers=me).json()
+
+    assert [item["id"] for item in body] == [first, done, last]
+    assert [item["status"] for item in body] == ["planned", "done", "planned"]
+
+
+@pytest.mark.parametrize("days, status_code", [(62, 200), (63, 422), (-1, 422)])
+def test_range_query_is_limited_to_two_months(client, login_as, days, status_code):
+    me = login_as("test@school.kr")
+    start = at(0, 0).date()
+
+    response = client.get("/api/schedule", params={"from": start.isoformat(), "to": (start + timedelta(days=days)).isoformat()}, headers=me)
+
+    assert response.status_code == status_code
+    if status_code == 422:
+        assert response.json()["detail"] == "기간은 두 달 안에서만 조회할 수 있습니다."
+
+
+def test_range_query_requires_login_and_dates(client, login_as):
+    assert client.get("/api/schedule", params={"from": "2026-11-01", "to": "2026-11-30"}).status_code == 401
+    assert client.get("/api/schedule", params={"from": "2026-11-01"}, headers=login_as("test@school.kr")).status_code == 422
+
+
+def test_range_query_single_day_fills_student_and_assessment(client, login_as, db):
+    """from = to 는 그 하루. 같은 분이면 id 순. 학생 · 검사 이름이 채워져 온다(화면 줄 모양) — 제목뿐인 일정은 student 없음."""
+    me = login_as("test@school.kr")
+    me_id = db.query(Counselor).filter_by(email="test@school.kr").one().id
+    a07 = rows_by_code(client, me)["2-1-07"]["id"]
+    retest = add_item(db, me_id, "retest", at(4, 13), student_id=a07, assessment_id="gad_7")
+    meeting = add_item(db, me_id, "meeting", at(4, 13), title="같은 분 회의")  # 같은 시각, 나중 id
+    add_item(db, me_id, "meeting", at(3, 23, 59), title="전날")
+    add_item(db, me_id, "meeting", at(5, 0, 0), title="다음 날")
+    day = at(4, 0).date().isoformat()
+
+    body = client.get("/api/schedule", params={"from": day, "to": day}, headers=me).json()
+
+    assert [item["id"] for item in body] == [retest, meeting]
+    assert (body[0]["student"]["display_code"], body[0]["student"]["name"], body[0]["assessment_id"], body[0]["assessment_name"]) == ("2-1-07", "강하루", "gad_7", "GAD-7")
+    assert (body[1]["student"], body[1]["title"]) == (None, "같은 분 회의")
