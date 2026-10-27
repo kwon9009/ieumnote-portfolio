@@ -5,7 +5,7 @@
 
 """
 import os
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 from .core.clock import current_school_year, now_kst
 from .core.config import APP_ENV, DEMO_PASSWORD  # 데모 계정 비밀번호는 설정에서 (시연 서버는 .env에 다른 값)
@@ -50,21 +50,25 @@ def run() -> None:
     #    이름은 전부 지어낸 것(시연 뱃지 '가상 데이터'). 실제 학생 명단은 정식으로 쓰기 전까지 어디에도 넣지 않는다
     school_year = current_school_year()
 
-    def student(seat: str, name: str, counselor: Counselor) -> Student:
+    def student(seat: str, name: str, counselor: Counselor, *, birth: str | None = None, consent: tuple[str, str] | None = None) -> Student:
+        """seat = '2-1-07'. birth = 생년월일, consent = (동의일, 'student' | 'guardian') — 상담 동의 (P5-6); 없으면 '확인 전'"""
         grade, class_no, number = (int(part) for part in seat.split("-"))
-        s = Student(name=name, school_year=school_year, grade=grade, class_no=class_no, number=number, counselor_id=counselor.id)
+        s = Student(name=name, school_year=school_year, grade=grade, class_no=class_no, number=number, counselor_id=counselor.id,
+                    birth_date=date.fromisoformat(birth) if birth else None,
+                    consent_at=date.fromisoformat(consent[0]) if consent else None, consent_by=consent[1] if consent else None)
         db.add(s)
         return s
 
-    s_a07 = student("2-1-07", "강하루", seoyeon)
-    s_a15 = student("3-1-15", "윤새봄", seoyeon)
-    s_b12 = student("3-2-12", "서도담", seoyeon)
-    s_c04 = student("1-3-04", "한이든", seoyeon)
-    s_d19 = student("2-4-19", "오라온", seoyeon)
-    s_b09 = student("1-2-09", "임시우", seoyeon)
-    s_b05 = student("2-2-05", "백다온", seoyeon)
-    s_c21 = student("3-3-21", "류한결", seoyeon)
-    s_a02 = student("1-1-02", "문소율", jihun)   # 케이스 없는 학생
+    # 상담 동의 (P5-6): 3월 초 동의서 — 2012 · 2013년생은 동의일에 만 12 · 13세(14세 미만)라 보호자(법정대리인). 백다온 · 정우주는 '확인 전'(머리에 태그)
+    s_a07 = student("2-1-07", "강하루", seoyeon, birth="2012-03-14", consent=("2026-03-04", "guardian"))
+    s_a15 = student("3-1-15", "윤새봄", seoyeon, consent=("2026-03-05", "student"))
+    s_b12 = student("3-2-12", "서도담", seoyeon, consent=("2026-04-20", "student"))
+    s_c04 = student("1-3-04", "한이든", seoyeon, birth="2013-05-20", consent=("2026-03-06", "guardian"))
+    s_d19 = student("2-4-19", "오라온", seoyeon, consent=("2026-05-11", "guardian"))
+    s_b09 = student("1-2-09", "임시우", seoyeon, consent=("2026-03-06", "guardian"))
+    s_b05 = student("2-2-05", "백다온", seoyeon)   # 상담 동의 확인 전
+    s_c21 = student("3-3-21", "류한결", seoyeon, consent=("2026-03-05", "student"))
+    s_a02 = student("1-1-02", "문소율", jihun, consent=("2026-03-04", "guardian"))   # 케이스 없는 학생
     student("2-3-11", "정우주", seoyeon)  # 케이스 없는 학생
     # 정서행동특성검사 관심군 (4-9-d) — 시연 화면에 뱃지 세 가지가 보이게
     s_a07.concern_group, s_a07.suicide_risk = "priority", True

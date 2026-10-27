@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ..services.roster import check_birth_date
+from ..services.roster import check_birth_date, check_consent_date
 
 class CaseSummary(BaseModel):
     """학생 목록에 함께 싣는 '가장 최근 케이스' 요약"""
@@ -32,6 +32,8 @@ class StudentListItem(BaseModel):
     grade: int
     concern_group: Literal["general", "priority"] | None  # 정서행동특성검사 관심군 (4-9-d) — 표의 작은 뱃지
     suicide_risk: bool
+    consent_at: date | None  # 상담 동의일 (P5-6) — null = 확인 전
+    under_14: bool  # 생년월일 기준 오늘 만 14세 미만 — 보호자 동의만 (모르면 false)
     latest_case: CaseSummary | None  # 케이스가 한 번도 없던 학생은 null
     latest_run: LatestRunOut | None  # 최근 검사 (4-4: 학생 목록도 홈과 같은 칸)
     last_note_at: datetime | None  # 가장 최근 상담일지의 상담 일시 (케이스 전체에서)
@@ -45,6 +47,8 @@ class StudentBrief(BaseModel):
     grade: int
     concern_group: Literal["general", "priority"] | None  # 학생정서·행동특성검사 관심군 (4-9-d) — 케이스 위험도와 출처가 다른 별도 칸
     suicide_risk: bool
+    consent_at: date | None  # 상담 동의일 (P5-6, 결정 22) — null = 확인 전, 머리의 '상담 동의 확인 전' 태그
+    under_14: bool  # 생년월일 기준 오늘 만 14세 미만 — 보호자(법정대리인) 동의만 받을 수 있다(법 제22조의2); 생년월일을 모르면 false. 태그가 '보호자 동의 확인 전'이 된다
 
 
 class StudentWithCase(StudentBrief):
@@ -58,6 +62,7 @@ class StudentDetail(StudentBrief):
     class_no: int
     number: int
     birth_date: date | None
+    consent_by: Literal["student", "guardian"] | None  # 동의자 (P5-6) — 학생 본인 · 보호자(법정대리인). 동의일(consent_at)과 함께 있거나 함께 비어 있다
     counselor_name: str | None  # 담당 상담사 이름. null = 담당 없음 — 첫 행동(접수 · 검사 · 일정) 때 담당이 된다 (결정 17)
     is_mine: bool  # 내 학생인가 — 화면은 이름이 아니라 이것으로 판단한다(동명이인 상담사)
 
@@ -92,7 +97,7 @@ class StudentCreate(BaseModel):
 
 
 class StudentUpdate(BaseModel):
-    """학생 고치기 (4-9-b · d): 보낸 칸만 바뀐다 — 이름 오타 · 반 이동 · 생년월일 · 관심군. birth_date · concern_group에 null을 보내면 비운다."""
+    """학생 고치기 (4-9-b · d · P5-6): 보낸 칸만 바뀐다 — 이름 오타 · 반 이동 · 생년월일 · 관심군 · 상담 동의. birth_date · concern_group에 null을 보내면 비운다. consent_at · consent_by는 둘 다 null일 때만 비운다 — 하나만 null이면 422(둘은 함께 움직인다)."""
     name: str | None = Field(default=None, min_length=1, max_length=30)
     school_year: int | None = Field(default=None, ge=2000, le=2100)
     grade: int | None = Field(default=None, ge=1, le=6)
@@ -101,6 +106,8 @@ class StudentUpdate(BaseModel):
     birth_date: date | None = None
     concern_group: Literal["general", "priority"] | None = None  # 정서행동특성검사 관심군 — null = 해당 없음 (4-9-d)
     suicide_risk: bool | None = None
+    consent_at: date | None = None  # 상담 동의일 (P5-6) — 동의자와 함께 보낸다, 둘 다 null이면 '확인 전'으로
+    consent_by: Literal["student", "guardian"] | None = None  # 동의자 — 만 14세 미만은 guardian 만 (고치기 주소가 생년월일로 본다)
 
     @field_validator("name")
     @classmethod
@@ -116,6 +123,11 @@ class StudentUpdate(BaseModel):
     @classmethod
     def birth_date_in_range(cls, value: date | None) -> date | None:
         return check_birth_date(value)
+
+    @field_validator("consent_at")
+    @classmethod
+    def consent_date_in_range(cls, value: date | None) -> date | None:
+        return check_consent_date(value)
 
 
 class CsvConflict(BaseModel):

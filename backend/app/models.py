@@ -13,6 +13,7 @@ from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
+from .core.clock import age_on, now_kst  # 만 14세 판정 — Student.under_14 (P5-6)
 from .core.request_context import current_client_ip  # 접속기록의 접속지 기본값 (P5-4)
 
 
@@ -46,6 +47,10 @@ class Student(Base):
     class_no: Mapped[int] = mapped_column(Integer)                                      # 반 (숫자)
     number: Mapped[int] = mapped_column(Integer)                                        # 번호
     birth_date: Mapped[date | None] = mapped_column(Date)                               # 선택
+    # 상담 동의 (P5-6, 결정 22): 민감정보(상담 내용 · 검사 결과) 별도 동의 — 법 제23조. 동의일 · 동의자(student 본인 | guardian 법정대리인), 둘은 함께 있거나 함께 비어 있다.
+    # 비어 있으면 '확인 전' — 저장을 막지 않고 머리에 태그만. 만 14세 미만(생년월일 · 동의일 기준)은 guardian 만 (법 제22조의2, services/roster.check_consent)
+    consent_at: Mapped[date | None] = mapped_column(Date)
+    consent_by: Mapped[str | None] = mapped_column(String(10))
     # 학생정서·행동특성검사 결과 (4-9-d): 케이스 위험도(우리 판단)와 출처가 다른 공식 검사라 학생에 붙는 별도 칸.
     # concern_group = general(일반관리군) · priority(우선관리군) · 비면 해당 없음. suicide_risk = 같은 검사의 자살위험군 표시
     concern_group: Mapped[str | None] = mapped_column(String(10))
@@ -59,6 +64,11 @@ class Student(Base):
     def display_code(self) -> str:
         """자리를 한 글자로: '2-1-07' (학년-반-번호). 저장하지 않고 늘 자리에서 계산한다 — 해가 바뀌면 같은 코드가 다른 학생에게 간다."""
         return f"{self.grade}-{self.class_no}-{self.number:02d}"
+
+    @property
+    def under_14(self) -> bool:
+        """오늘 만 14세 미만인가 (P5-6) — 보호자(법정대리인) 동의만 받을 수 있다(법 제22조의2). 생년월일을 모르면 False. 학생 모양(StudentBrief)을 ORM 그대로 내보내는 주소도 있어 속성으로 둔다"""
+        return self.birth_date is not None and age_on(self.birth_date, now_kst().date()) < 14
 
 
 class Case(Base):

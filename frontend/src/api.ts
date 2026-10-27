@@ -247,7 +247,7 @@ export function getStudent(studentId: number | string): Promise<StudentDetail> {
     return apiFetch<StudentDetail>(`/api/students/${studentId}`)
 }
 
-// 학생 고치기 (4-9-b · d): 보낸 칸만 — 이름 · 자리 · 생년월일 · 관심군. 내 학생 또는 담당 없는 학생만(남의 학생은 404)
+// 학생 고치기 (4-9-b · d · P5-6): 보낸 칸만 — 이름 · 자리 · 생년월일 · 관심군 · 상담 동의(동의일 · 동의자는 함께). 내 학생 또는 담당 없는 학생만(남의 학생은 404)
 export function updateStudent(studentId: number | string, body: StudentUpdate): Promise<StudentDetail> {
     return apiFetch<StudentDetail>(`/api/students/${studentId}`, {
         method: "PATCH",

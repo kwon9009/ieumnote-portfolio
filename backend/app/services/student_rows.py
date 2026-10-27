@@ -33,7 +33,8 @@ def row_order(row: dict) -> tuple:
 def student_brief(student: Student) -> dict:
     """다른 응답 안에 싣는 학생 기본 정보 (schemas/student.StudentBrief) — 손으로 조립하던 곳이 셋이라 한 곳에 (4-9)."""
     return {"id": student.id, "display_code": student.display_code, "name": student.name, "grade": student.grade,
-            "concern_group": student.concern_group, "suicide_risk": student.suicide_risk}
+            "concern_group": student.concern_group, "suicide_risk": student.suicide_risk, "consent_at": student.consent_at,
+            "under_14": student.under_14}  # 보호자 동의만 받을 수 있는 학생(모델 속성) — 머리 태그 · 학생 정보 칸 (P5-6)
 
 
 @dataclass
@@ -83,12 +84,7 @@ def build_student_rows(db: Session, counselor: Counselor, now: datetime) -> Stud
         held = [note.held_at for case in student.cases for note in case.notes if note.kind == "student"]  # 최근 상담 = 학생 회기만 (보호자 통화는 세지 않는다, 4-10)
         run = latest_run.get(student.id)
         rows.append({
-            "id": student.id,
-            "display_code": student.display_code,
-            "name": student.name,
-            "grade": student.grade,
-            "concern_group": student.concern_group,
-            "suicide_risk": student.suicide_risk,
+            **student_brief(student),  # 번호 · 코드 · 이름 · 학년 · 관심군 · 동의 — 케이스 상세의 학생 모양과 한 곳에서(칸이 늘 때 빠뜨리지 않게, P5-6 검토)
             "latest_case": latest_case,
             "latest_run": {
                 "id": run.id,

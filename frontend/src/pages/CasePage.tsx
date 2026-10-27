@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 
 import { ApiError, discardNote, getCase, getStudentSchedule, restoreNote, updateCase, updateSchedule } from "../api"
 import ConcernTag from "../components/ConcernTag"
+import ConsentTag from "../components/ConsentTag"
 import IntakeForm from "../components/IntakeForm"
 import NoteForm from "../components/NoteForm"
 import ScheduleForm from "../components/ScheduleForm"
@@ -145,6 +146,7 @@ function CaseView({ caseId }: { caseId: string }) {
         <h2>{detail.student.name}</h2>
         <span className="muted student-seat">{detail.student.display_code}</span>
         <ConcernTag student={detail.student} />
+        <ConsentTag student={detail.student} />
         <button type="button" className="student-info-button" aria-expanded={editingStudent} onClick={() => setEditingStudent((open) => !open)}>학생 정보</button>
         {closed ? (
           <span className="risk" data-risk={detail.risk_level}>{RISK_LABEL[detail.risk_level]}</span>

@@ -1,6 +1,6 @@
 // 서버가 보내는 값(영어) -> 화면에 보일 문구(한국어). 학생 목록 · 케이스 · 검사 결과 화면이 같이 쓴다
 // Record<A, B> : A의 모든 값마다 B가 하나씩 - 하나라도 빠지면 TypeScript가 빨간 줄로 알려 준다
-import type { AlertLevel, CaseStatus, ConcernGroup, NoteKind, RiskLevel, RunMode, ScheduleKind } from "./types"
+import type { AlertLevel, CaseStatus, ConcernGroup, ConsentBy, NoteKind, RiskLevel, RunMode, ScheduleKind } from "./types"
 
 export const RISK_LABEL: Record<RiskLevel, string> = {
     crisis: "위기",
@@ -75,3 +75,12 @@ export const CONCERN_BADGE: Record<ConcernChoice, string | null> = {
 
 // 학생이 꼭 있어야 하는 일정 종류 — 서버도 같은 규칙 (schemas/schedule.py). 일정 추가 칸(학생 필수)과 월간 화면(날짜가 지났는데 '예정'이면 점토색)이 쓴다
 export const STUDENT_KINDS: ScheduleKind[] = ["counseling", "guardian", "retest"]
+
+// 상담 동의 (P5-6, 결정 22): '학생 정보' 칸의 고르기 — 확인 전 · 학생 본인 · 보호자(법정대리인)
+export type ConsentChoice = "none" | ConsentBy
+
+export const CONSENT_CHOICE_LABEL: Record<ConsentChoice, string> = {
+    none: "확인 전",
+    student: "학생 본인",
+    guardian: "보호자(법정대리인)",
+}

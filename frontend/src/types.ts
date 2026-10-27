@@ -30,6 +30,7 @@ export type CaseSummary = {
 // GET /api/students의 한 줄 (schemas/student.py의 StudentListItem)
 // 학생정서·행동특성검사 관심군 (4-9-d): general = 일반관리군, priority = 우선관리군. 자살위험은 따로(suicide_risk)
 export type ConcernGroup = "general" | "priority"
+export type ConsentBy = "student" | "guardian"  // 상담 동의자 — 학생 본인 · 보호자(법정대리인) (P5-6)
 
 export type StudentListItem = {
     id: number
@@ -38,6 +39,8 @@ export type StudentListItem = {
     grade: number
     concern_group: ConcernGroup | null
     suicide_risk: boolean
+    consent_at: string | null  // 상담 동의일 — null = 확인 전 (P5-6)
+    under_14: boolean
     latest_case: CaseSummary | null     // 케이스가 한 번도 없던 학생은 null
     latest_run: LatestRunOut | null     // 최근 검사 (4-4: 학생 목록도 홈과 같은 칸)
     last_note_at: string | null         // 가장 최근 상담일지의 상담 일시
@@ -65,9 +68,11 @@ export type StudentBrief = {
     grade: number
     concern_group: ConcernGroup | null  // 정서행동특성검사 관심군 — 케이스 위험도와 출처가 다른 별도 칸 (4-9-d)
     suicide_risk: boolean
+    consent_at: string | null           // 상담 동의일 — null = 확인 전, 머리의 '상담 동의 확인 전' 태그 (P5-6)
+    under_14: boolean                   // 생년월일 기준 오늘 만 14세 미만 — 보호자 동의만, 태그는 '보호자 동의 확인 전'
 }
 
-// 학생 고치기 (schemas/student.py의 StudentUpdate, 4-9-b · d): 보낸 칸만 바뀐다. birth_date · concern_group의 null = 비우기
+// 학생 고치기 (schemas/student.py의 StudentUpdate, 4-9-b · d · P5-6): 보낸 칸만 바뀐다. birth_date · concern_group의 null = 비우기, consent_at · consent_by는 둘 다 null일 때만 '확인 전'(하나만 null이면 422)
 export type StudentUpdate = {
     name?: string
     grade?: number
@@ -77,6 +82,8 @@ export type StudentUpdate = {
     birth_date?: string | null
     concern_group?: ConcernGroup | null
     suicide_risk?: boolean
+    consent_at?: string | null   // 동의일 · 동의자는 함께 — 둘 다 null이면 '확인 전' (P5-6)
+    consent_by?: ConsentBy | null
 }
 
 // GET /api/cases/{id}의 응답 (schemas/case.py의 CaseDetail)
@@ -390,6 +397,7 @@ export type StudentDetail = StudentBrief & {
     class_no: number
     number: number
     birth_date: string | null
+    consent_by: ConsentBy | null        // 동의자 (P5-6) — 동의일은 StudentBrief.consent_at
     counselor_name: string | null
     is_mine: boolean
 }

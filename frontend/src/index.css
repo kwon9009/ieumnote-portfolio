@@ -2328,7 +2328,8 @@ a.history-row:hover {
 
 /* 정서행동특성검사 관심군 (4-9-d): 케이스 위험도와 출처가 다른 별도 칸 — 머리엔 결과가 있을 때만 작은 글자 태그, 표엔 작은 뱃지.
    고치는 자리는 '학생 정보' 칸. 색은 위험도 변수를 빌려 쓰되 태그는 흐리게(위험도 고르기와 겨루지 않게) */
-.concern-tag {
+.concern-tag,
+.consent-tag {  /* '상담 동의 확인 전'(P5-6)도 같은 작은 글자 */
   font-size: 12.5px;
   color: var(--ink-muted);
   white-space: nowrap;
@@ -2579,5 +2580,11 @@ a.history-row:hover {
 }
 
 .note-discarded .note-content {
+  color: var(--ink-muted);
+}
+
+/* 학생 정보 칸의 한 줄 안내 (P5-6): 생년월일로 만 14세 미만이면 상담 동의 고르기 아래에 — 저장해 보기 전에 보인다 */
+.student-info .field-hint {
+  font-size: 12.5px;
   color: var(--ink-muted);
 }

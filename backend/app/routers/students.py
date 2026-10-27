@@ -14,7 +14,7 @@ from ..database import get_db
 from ..deps import get_current_counselor, get_my_student
 from ..models import AuditLog, Counselor, Student
 from ..schemas.student import CsvResult, RosterItem, StudentCreate, StudentDetail, StudentListItem, StudentUpdate
-from ..services.roster import MAX_BYTES, CsvError, find_seat, import_students, parse_students_csv, roster_item, roster_matches, student_detail
+from ..services.roster import CsvError, MAX_BYTES, check_consent, find_seat, import_students, parse_students_csv, roster_item, roster_matches, student_detail
 from ..services.student_rows import NO_CASE, RISK_ORDER, build_student_rows  # noqa: F401 — RISK_ORDER · NO_CASE는 예전부터 여기서 가져다 쓴다
 
 router = APIRouter()
@@ -90,7 +90,7 @@ def update_student(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """이름 · 자리 · 생년월일 · 관심군 고치기 — 보낸 칸만. 자리를 옮길 때 그 자리에 다른 학생이 있으면 409. 고치는 것만으로 담당이 되지는 않는다."""
+    """이름 · 자리 · 생년월일 · 관심군 · 상담 동의 고치기 — 보낸 칸만. 자리를 옮길 때 그 자리에 다른 학생이 있으면 409. 고치는 것만으로 담당이 되지는 않는다."""
     changes = body.model_dump(exclude_unset=True)
     # 자리 검사를 먼저 — 학생 행을 고친 뒤 조회하면 세션 설정에 따라 그 변경이 먼저 flush돼 DB 유니크 오류가 날 수 있다
     seat = {key: changes[key] if changes.get(key) is not None else getattr(student, key) for key in ("school_year", "grade", "class_no", "number")}
@@ -106,6 +106,14 @@ def update_student(
         student.concern_group = changes["concern_group"]  # null이면 해당 없음 (4-9-d)
     if changes.get("suicide_risk") is not None:
         student.suicide_risk = changes["suicide_risk"]
+    if {"birth_date", "consent_at", "consent_by"} & changes.keys():  # 상담 동의 (P5-6) — 안 보낸 쪽은 지금 값으로 채워 둘을 함께 본다. 생년월일만 고쳐도 적힌 동의를 바뀐 생년월일로 다시 본다(검토)
+        consent_at = changes.get("consent_at", student.consent_at)
+        consent_by = changes.get("consent_by", student.consent_by)
+        try:
+            check_consent(consent_at, consent_by, student.birth_date)
+        except ValueError as err:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(err))
+        student.consent_at, student.consent_by = consent_at, consent_by
     db.add(AuditLog(counselor_id=counselor.id, action="update_student", target_type="student", target_id=student.id))
     try:
         db.commit()

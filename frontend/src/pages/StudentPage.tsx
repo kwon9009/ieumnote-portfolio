@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from "react-route
 
 import { ApiError, getStudentRuns } from "../api"
 import ConcernTag from "../components/ConcernTag"
+import ConsentTag from "../components/ConsentTag"
 import IntakeForm from "../components/IntakeForm"
 import { RunTable } from "../components/RunHistory"
 import StudentInfo from "../components/StudentInfo"
@@ -60,6 +61,7 @@ function StudentPage() {
         <h2>{data.student.name}</h2>
         <span className="muted student-seat">{data.student.display_code}</span>
         <ConcernTag student={data.student} />
+        <ConsentTag student={data.student} />
         <button type="button" className="student-info-button" aria-expanded={editingStudent} onClick={() => setEditingStudent((open) => !open)}>학생 정보</button>
         <Link className="start-assessment" to={`/assess?student=${data.student.id}`}>검사 시작</Link>
       </div>

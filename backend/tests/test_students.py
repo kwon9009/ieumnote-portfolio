@@ -59,7 +59,7 @@ def test_rows_carry_latest_run_note_and_schedule_like_the_dashboard(client, logi
 
     assert rows["2-1-07"]["last_note_at"] == "2026-08-12T14:00:00"  # conftest의 일지 셋 중 가장 늦은 상담 일시
     assert (rows["2-1-07"]["latest_run"], rows["2-1-07"]["next_schedule_at"]) == (None, None)
-    assert set(rows["2-3-11"]) == {"id", "display_code", "name", "grade", "concern_group", "suicide_risk", "latest_case", "latest_run", "last_note_at", "next_schedule_at"}
+    assert set(rows["2-3-11"]) == {"id", "display_code", "name", "grade", "concern_group", "suicide_risk", "consent_at", "under_14", "latest_case", "latest_run", "last_note_at", "next_schedule_at"}
     db.expire_all()
     assert [(log.action, log.target_type) for log in db.query(AuditLog).filter(AuditLog.action == "list_students").all()] == [("list_students", "counselor")]
 

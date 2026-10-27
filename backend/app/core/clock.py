@@ -24,3 +24,8 @@ def school_year_of(day: date) -> int:
 
 def current_school_year() -> int:
     return school_year_of(now_kst().date())
+
+
+def age_on(birth: date, on: date) -> int:
+    """on 날짜의 만 나이 — 생일 당일부터 한 살 더 (화면의 format.ageOn 과 같은 셈, P5-6)."""
+    return on.year - birth.year - ((on.month, on.day) < (birth.month, birth.day))

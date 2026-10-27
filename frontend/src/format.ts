@@ -108,3 +108,9 @@ export function shiftMonth(month: string, months: number): string {
     const date = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + months, 1)
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
 }
+
+// 만 나이 — 생일 당일부터 한 살 더 (서버 core/clock.age_on 과 같은 셈, P5-6). "YYYY-MM-DD" 둘
+export function ageOn(birth: string, on: string): number {
+    const years = Number(on.slice(0, 4)) - Number(birth.slice(0, 4))
+    return on.slice(5) < birth.slice(5) ? years - 1 : years
+}

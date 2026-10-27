@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 from sqlalchemy.orm import Session
 
-from ..core.clock import now_kst
+from ..core.clock import age_on, now_kst
 from ..models import Student
 from .student_rows import student_brief
 
@@ -67,6 +67,28 @@ def check_birth_date(value: date | None) -> date | None:
     return value
 
 
+EARLIEST_CONSENT = date(2000, 1, 1)
+
+
+def check_consent_date(value: date | None) -> date | None:
+    """동의일은 2000년부터 오늘까지 — 연도 오타를 잡는다 (P5-6)."""
+    if value is not None and not (EARLIEST_CONSENT <= value <= now_kst().date()):
+        raise ValueError("동의일을 확인해 주세요.")
+    return value
+
+
+def check_consent(consent_at: date | None, consent_by: str | None, birth_date: date | None) -> None:
+    """상담 동의 규칙 (P5-6, 결정 22): 동의일 · 동의자는 함께, 동의일은 생년월일 뒤, 만 14세 미만은 보호자(법정대리인)만(법 제22조의2) — 생년월일을 모르면 나이는 보지 않는다."""
+    if (consent_at is None) != (consent_by is None):
+        raise ValueError("동의일과 동의자를 함께 적어 주세요.")
+    if consent_at is None or birth_date is None:
+        return
+    if consent_at < birth_date:
+        raise ValueError("동의일이 생년월일보다 앞입니다.")
+    if consent_by == "student" and age_on(birth_date, consent_at) < 14:
+        raise ValueError("만 14세 미만은 보호자(법정대리인) 동의가 필요합니다.")
+
+
 def find_seat(db: Session, school_year: int, grade: int, class_no: int, number: int, exclude_id: int | None = None) -> Student | None:
     """같은 학년도의 같은 자리에 있는 학생 — 등록 · 고치기 전에 409로 알려 주려고. DB 유니크(uq_students_seat)가 최종 안전장치."""
     query = db.query(Student).filter(Student.school_year == school_year, Student.grade == grade,
@@ -79,7 +101,7 @@ def find_seat(db: Session, school_year: int, grade: int, class_no: int, number: 
 def student_detail(student: Student, counselor_id: int) -> dict:
     """등록 · 고치기 응답 (schemas/student.StudentDetail) — 기본 정보 + 자리 칸 + 담당."""
     return {**student_brief(student), "school_year": student.school_year, "class_no": student.class_no, "number": student.number,
-            "birth_date": student.birth_date, "counselor_name": student.counselor.name if student.counselor else None,
+            "birth_date": student.birth_date, "consent_by": student.consent_by, "counselor_name": student.counselor.name if student.counselor else None,
             "is_mine": student.counselor_id == counselor_id}
 
 
