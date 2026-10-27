@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router"
 import { ApiError, deleteRun, getRun, getRunForm, saveAnswer, submitRun } from "../api"
 import { dateText, studentLabel } from "../format"
 import type { RunDetail, RunForm } from "../types"
+import SoonTag from "../components/SoonTag"
 
 // 한 문항의 입력: 고른 보기 번호, 또는 "skip"(빈칸 — 학생이 답하지 않음). 아직 입력하지 않은 문항은 칸 자체가 없다
 type Entry = number | "skip"
@@ -181,6 +182,7 @@ function PaperEntryPage() {
         </h2>
         {/* 실시일(학생이 종이에 답한 날, 4-2-b)은 본문 크기로 — 몰아서 입력할 때 날짜가 잘못 들어간 걸 여기서 알아채게 */}
         <span className="paper-date">실시일 {dateText(run.started_at)}</span>
+        <SoonTag name="sheet_scan" />  {/* 답안지 사진 인식 — 이 화면에 미리 채워 대조 (F1, 결정 27 · 피드백 ⑤) */}
       </div>
       {/* 학생용 안내문 · 긴 설명은 두지 않는다 — 머리글 줄에 키와 보기 이름이 같이 있다 (4-2-d) */}
       <p className="paper-hint">숫자 키로 입력하면 다음 문항으로 넘어갑니다 · 무응답은 − 키 · ↑ ↓ 문항 이동</p>

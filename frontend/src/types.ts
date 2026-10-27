@@ -345,9 +345,9 @@ export type DashboardOut = {
     banner: CrisisBanner | null
     students: DashboardStudentRow[]
     alerts: DashboardAlertOut[]     // 최근 것부터, 최대 20건
-    overdue: ScheduleItemOut[]      // 지난 예정 일정 — 학생 일정만, 오늘 0시 전 · 2주 안 · 아직 예정 (4-7)
-    schedule: ScheduleItemOut[]     // 오늘 · 내일, 시각순
-    later: ScheduleItemOut[]        // 모레부터 앞으로 잡힌 것 전부(취소 빼고), 시각순 — 접힌 '이후 일정'
+    overdue: ScheduleItemOut[]      // 지난 일정 — 학생 일정만, 오늘 0시 전 · 2주 안 · 아직 예정(4-7) + 오늘 완료한 것(status done, 흐리게 — F1)
+    schedule: ScheduleItemOut[]     // 오늘 · 내일, 시각순 — 홈은 오늘만 줄로, 내일은 수만 센다 (F1)
+    later: ScheduleItemOut[]        // 모레부터 앞으로 잡힌 것 전부(취소 빼고), 시각순 — 홈은 '이번 주 남은 일정' 수만 센다 (F1)
     memos: MemoOut[]                // 아직 안 한 것부터
 }
 

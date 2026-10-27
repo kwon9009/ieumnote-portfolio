@@ -13,7 +13,7 @@ import pytest
 BACKEND = Path(__file__).resolve().parents[1]
 BEFORE = "c1f3a2d4e5b6"  # 실명 · 자리 이행 바로 앞
 THIS = "d4e5f6a7b8c9"  # 실명 · 자리 이행 (4-9-a)
-HEAD = "c9d0e1f2a3b4"  # 맨 위: 상담 동의 이행 (P5-6) — 그 아래 일지 폐기 대기(b8c9d0e1f2a3, P5-5) · 접속기록(a7b8c9d0e1f2, P5-4)
+HEAD = "d0e1f2a3b4c5"  # 맨 위: 일정 완료 시각 이행 (F1) — 그 아래 상담 동의(c9d0e1f2a3b4, P5-6) · 일지 폐기 대기(b8c9d0e1f2a3, P5-5)
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:

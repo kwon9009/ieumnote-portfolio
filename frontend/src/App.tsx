@@ -9,6 +9,7 @@ import CasePage from "./pages/CasePage"
 import DashboardPage from "./pages/DashboardPage"
 import LoginPage from "./pages/LoginPage"
 import PaperEntryPage from "./pages/PaperEntryPage"
+import PlannedPage from "./pages/PlannedPage"
 import RunResultPage from "./pages/RunResultPage"
 import StudentPage from "./pages/StudentPage"
 import StudentsPage from "./pages/StudentsPage"
@@ -37,6 +38,7 @@ function App() {
             <Route path="/assess" element={<AssessStartPage />} />
             <Route path="/runs/:runId" element={<RunResultPage />} />
             <Route path="/runs/:runId/paper" element={<PaperEntryPage />} />
+            <Route path="/planned" element={<PlannedPage />} />  {/* 준비 중인 기능 (F1, 결정 27) — 메뉴가 아니라 머리말 이름 옆 링크 */}
             <Route path="*" element={<p>없는 주소입니다. <Link to="/">← 홈으로</Link></p>} />
           </Route>
         </Route>

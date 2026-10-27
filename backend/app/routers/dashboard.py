@@ -77,7 +77,7 @@ def read_dashboard(
     unacked_crisis = [row for row in alert_rows if row["acknowledged_at"] is None and row["level"] == "crisis"]
     banner = {"alert": unacked_crisis[0], "more": len(unacked_crisis) - 1} if unacked_crisis else None
 
-    # 일정: 내 것, 취소 빼고. 지났는데 아직 '예정'인 것(2주 안)은 '지난 일정'으로, 오늘 · 내일은 그대로, 모레부터는 접힌 '이후 일정'으로 보내고,
+    # 일정: 내 것, 취소 빼고. 지난 일정(아래), 오늘 · 내일(홈은 오늘만 줄로 · 내일은 수만), 모레부터(홈은 이번 주 남은 수만) — F1.
     # 센 것(이번 주 상담 · 재검사 예정)은 숫자만
     since = min(week_start, day_start - timedelta(days=OVERDUE_DAYS))
     upcoming = (
@@ -89,8 +89,11 @@ def read_dashboard(
         .all()
     )
     two_days = [item for item in upcoming if day_start <= item.starts_at < day_start + timedelta(days=2)]
-    later = [item for item in upcoming if item.starts_at >= day_start + timedelta(days=2)]  # 모레부터 전부 — 잡은 것을 찾아 취소 · 완료할 자리 (4-6 검토)
-    overdue = [item for item in upcoming if item.kind in STUDENT_KINDS and item.status == "planned" and item.starts_at < day_start]  # 지났는데 아직 '예정'인 학생 일정 — 일지 · 검사 · 완료 · 취소할 것. 회의 · 학급 검사 · 기타는 지나면 전처럼 안 보인다 (4-7)
+    later = [item for item in upcoming if item.starts_at >= day_start + timedelta(days=2)]  # 모레부터 전부 — 홈은 '이번 주 남은 일정' 수만 센다 (F1)
+    # 지난 일정: 지났는데 아직 '예정'인 학생 일정 — 일지 · 검사 · 완료 · 취소할 것. 오늘 완료한 것도 흐리게 남긴다(되돌리기, F1 — 피드백 ⑪): 사라지지 않게
+    overdue = [item for item in upcoming
+               if item.kind in STUDENT_KINDS and item.starts_at < day_start
+               and (item.status == "planned" or (item.status == "done" and item.done_at is not None and item.done_at >= day_start))]
     week_sessions = sum(1 for item in upcoming
                         if item.kind in ("counseling", "guardian") and week_start <= item.starts_at < week_start + timedelta(days=7))
     retests_planned = sum(1 for item in upcoming if item.kind == "retest" and item.status == "planned" and item.starts_at >= day_start)

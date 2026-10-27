@@ -88,15 +88,16 @@ def test_failure_records_are_capped_per_ip(ipclient, db, monkeypatch):
 
 
 def test_logout_is_recorded_with_reason(ipclient, db):
-    """로그아웃 단추는 까닭 없이, 자리 비움 잠금은 idle. 토큰은 그대로 유효하다(JWT — 지우는 것은 브라우저 몫)."""
+    """로그아웃 단추는 까닭 없이, 자리 비움 잠금은 idle, 머리말 '잠금' 단추는 lock. 토큰은 그대로 유효하다(JWT — 지우는 것은 브라우저 몫)."""
     me = login(ipclient)
 
     assert ipclient.post("/api/auth/logout", headers=me).status_code == 204
     assert ipclient.post("/api/auth/logout", json={"reason": "idle"}, headers=me).status_code == 204
+    assert ipclient.post("/api/auth/logout", json={"reason": "lock"}, headers=me).status_code == 204  # 머리말 '잠금' 단추 (F1)
     assert ipclient.post("/api/auth/logout", json={"reason": "other"}, headers=me).status_code == 422
     assert ipclient.post("/api/auth/logout").status_code == 401
 
-    assert [(row.detail, row.ip, row.target_type) for row in logs(db, "logout")] == [(None, "10.0.0.7", "counselor"), ("idle", "10.0.0.7", "counselor")]
+    assert [(row.detail, row.ip, row.target_type) for row in logs(db, "logout")] == [(None, "10.0.0.7", "counselor"), ("idle", "10.0.0.7", "counselor"), ("lock", "10.0.0.7", "counselor")]
     assert ipclient.get("/api/auth/me", headers=me).status_code == 200
 
 

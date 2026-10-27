@@ -36,6 +36,14 @@ export function shiftDate(isoDate: string, days: number): string {
     return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
 }
 
+// 일정 일시의 범위 (결정 30): 오늘에서 앞뒤 1년 — 서버(routers/schedule.py check_starts_at)와 같은 규칙. 지난 날짜도 된다(뒤늦게 적기 · 지난 일정 옮기기).
+// 일시 칸의 min · max로 써서 범위 밖 날짜는 달력에서 고를 수 없게 한다('규칙은 칸에서 미리'). 칸 모양 "2026-10-27T14:00"
+const SCHEDULE_RANGE_DAYS = 365
+
+export function scheduleRange(today: string): { min: string; max: string } {
+    return { min: `${shiftDate(today, -SCHEDULE_RANGE_DAYS)}T00:00`, max: `${shiftDate(today, SCHEDULE_RANGE_DAYS)}T23:59` }
+}
+
 // 시각을 오늘 기준으로: "오늘" · "어제" · "내일" · 그 밖엔 "10월 14일"
 export function dayText(iso: string, today: string): string {
     const day = iso.slice(0, 10)
@@ -113,4 +121,9 @@ export function shiftMonth(month: string, months: number): string {
 export function ageOn(birth: string, on: string): number {
     const years = Number(on.slice(0, 4)) - Number(birth.slice(0, 4))
     return on.slice(5) < birth.slice(5) ? years - 1 : years
+}
+
+// 그 주의 일요일 — 주는 월요일에 시작한다(월간 격자와 같은 규칙). 홈의 '이번 주 남은 일정' (F1)
+export function weekEndOf(isoDate: string): string {
+    return shiftDate(isoDate, 6 - (localDate(isoDate).getDay() + 6) % 7)
 }

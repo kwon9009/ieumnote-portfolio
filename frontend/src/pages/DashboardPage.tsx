@@ -4,7 +4,7 @@ import { Link } from "react-router"
 import { ackAlert, ApiError, createMemo, deleteMemo, getDashboard, getPendingAlerts, updateMemo, updateSchedule } from "../api"
 import ScheduleForm from "../components/ScheduleForm"
 import ScheduleRow, { byDay, scheduleLinks } from "../components/ScheduleRow"
-import { clockText, dateText, dayHeading, dayText, nowISO, shiftDate, studentLabel, timeText, weekdayText } from "../format"
+import { clockText, dateText, dayHeading, dayText, nowISO, shiftDate, studentLabel, timeText, weekdayText, weekEndOf } from "../format"
 import StudentTable from "../components/StudentTable"
 import { ALERT_LEVEL_LABEL } from "../labels"
 import type { CrisisBanner, DashboardAlertOut, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut, ScheduleStatus } from "../types"
@@ -109,7 +109,7 @@ function DashboardPage() {
           <StudentBlock rows={data.students} today={today} />
           <MemoList memos={data.memos} />
         </div>
-        {/* 오른쪽은 오늘 · 내일 일정이 먼저 — 긴 알림 내역 아래로 밀리지 않게 (4-2-d 검토) */}
+        {/* 오른쪽은 일정(지난 일정 · 오늘)이 먼저 — 긴 알림 내역 아래로 밀리지 않게 (4-2-d 검토, F1) */}
         <aside className="dash-side">
           <ScheduleList items={data.schedule} later={data.later} overdue={data.overdue} today={today} students={data.students} onChanged={load} />
           <AlertList alerts={data.alerts} unacked={counts.unacked_alerts} today={today} busy={acking !== null} onAck={ack} />
@@ -335,21 +335,26 @@ function AlertList({ alerts, unacked, today, busy, onAck }: {
   )
 }
 
-// 오늘 일정 (+ 내일, 지난 일정, 그리고 접힌 '이후 일정'). 학생 일정은 "2-1-07 강하루 · 개인상담", 학생 없는 일정은 제목으로.
-// '일정 추가'로 잡고, 예정인 일정은 완료 · 취소할 수 있다 (4-6). 지났는데 아직 '예정'인 상담은 '일지 쓰기'로 케이스의 일지 칸을 열고, 저장하면 완료가 된다 (4-7)
+// 일정 (홈, F1 — 피드백 ③ · ⑪): 지난 일정(일지 안 쓴 상담, 4-7) + 오늘만. 내일부터는 수만 한 줄 — 앞뒤를 훑어보고 잡는 곳은 월간 일정(4-11).
+// 학생 일정은 "2-1-07 강하루 · 개인상담", 학생 없는 일정은 제목으로. 줄은 월간 화면과 같은 부품(ScheduleRow). 지난 일정을 완료하면 그 날엔 흐리게 남는다(되돌리기)
 function ScheduleList({ items, later, overdue, today, students, onChanged }: {
-  items: ScheduleItemOut[] // 오늘 · 내일
-  later: ScheduleItemOut[] // 모레부터 전부 — 잡은 것을 찾아 취소 · 완료할 자리 (월간 일정 화면 4-11이 자리 잡으면 '이번 주'로 좁힐 것)
-  overdue: ScheduleItemOut[] // 지났는데 아직 '예정'인 것(2주 안) — 일지를 쓰거나 완료 · 취소할 것
+  items: ScheduleItemOut[] // 오늘 · 내일 (서버가 보내는 그대로 — 내일은 수만 센다)
+  later: ScheduleItemOut[] // 모레부터 — '이번 주 남은 일정' 수만 센다
+  overdue: ScheduleItemOut[] // 지났는데 아직 '예정'인 학생 일정(2주 안) + 오늘 완료한 것(흐리게)
   today: string
   students: DashboardStudentRow[] // 일정 추가 칸의 학생 고르기, 그리고 줄의 학생 코드 · '일지 쓰기'가 갈 케이스 (홈의 담당 학생 표와 같은 목록)
   onChanged: () => void // 잡거나 바꾼 뒤 — 대시보드를 다시 받는다 (학생 표의 '다음 일정'도 같이 바뀌므로)
 }) {
   const [adding, setAdding] = useState(false)
-  const [showLater, setShowLater] = useState(false) // '이후 일정'을 펼쳤는가 — 평소엔 접어 둔다 (알림 내역이 아래로 밀리지 않게)
+  const [saved, setSaved] = useState<ScheduleItemOut | null>(null) // 방금 잡은 '오늘 밖' 일정 — 홈엔 줄이 생기지 않으니 한 줄로 알린다
   const [error, setError] = useState("")
   const todays = items.filter((item) => item.starts_at.slice(0, 10) === today)
-  const tomorrows = items.filter((item) => item.starts_at.slice(0, 10) !== today)
+  const tomorrow = shiftDate(today, 1)
+  const weekEnd = weekEndOf(today) // 이번 주 일요일
+  const ahead = [...items, ...later].filter((item) => item.status === "planned" && item.starts_at.slice(0, 10) > today)
+  const tomorrowCount = ahead.filter((item) => item.starts_at.slice(0, 10) === tomorrow).length
+  const weekCount = ahead.filter((item) => item.starts_at.slice(0, 10) <= weekEnd).length
+  const overdueLeft = overdue.filter((item) => item.status === "planned").length // 아직 남은 지난 일정 — 오늘 완료한 것은 흐리게 보이되 세지 않는다
   const [now, setNow] = useState(nowISO) // 분마다 다시 잰다 — 홈을 열어 둔 채 시각이 지나면 그 줄에 '일지 쓰기' · '검사 시작'이 나타나게 (4-7 검토)
   useEffect(() => {
     const timer = setInterval(() => setNow(nowISO()), 60_000)
@@ -360,14 +365,13 @@ function ScheduleList({ items, later, overdue, today, students, onChanged }: {
   // 줄에 붙는 링크(학생 코드 · 일지 쓰기 · 검사 시작)는 월간 화면과 같은 규칙 — components/ScheduleRow.scheduleLinks (4-7 · 4-11)
   const linksFor = (item: ScheduleItemOut) => scheduleLinks(item, item.student ? rowOf.get(item.student.id) : undefined, now)
 
-  // 완료 · 취소 · 되돌리기: 화면에서 사라져 되돌릴 수 없는 것만 한 번 묻는다 — 취소, 그리고 오늘 전 일정의 완료(지난 일정 묶음은 '예정'만 보여서 완료하면 어디에도 안 남는다).
-  // 오늘 이후의 완료는 흐리게 남고 '되돌리기'로 되살릴 수 있어 묻지 않는다 (4-6 · 4-7 검토)
+  // 완료 · 취소 · 되돌리기: 취소만 묻는다 — 완료한 일정은 홈에서도 흐리게 남아 '되돌리기'로 되살릴 수 있다(지난 일정은 완료한 그 날 동안, F1). 취소한 것은 어디에도 안 보인다
   async function setStatus(item: ScheduleItemOut, status: ScheduleStatus) {
-    const vanishes = status === "cancelled" || (status === "done" && item.starts_at.slice(0, 10) < today)
-    if (vanishes && !window.confirm(status === "cancelled" ? "이 일정을 취소할까요?" : "이 일정을 완료할까요?")) {
+    if (status === "cancelled" && !window.confirm("이 일정을 취소할까요?")) {
       return
     }
     setError("")
+    setSaved(null)
     try {
       await updateSchedule(item.id, { status })
       onChanged()
@@ -382,7 +386,7 @@ function ScheduleList({ items, later, overdue, today, students, onChanged }: {
     <div className="dash-block">
       <div className="dash-label">
         <h3>일정</h3>
-        {!adding && <button type="button" className="link-button" onClick={() => setAdding(true)}>일정 추가</button>}
+        {!adding && <button type="button" className="link-button" onClick={() => { setAdding(true); setSaved(null) }}>일정 추가</button>}
         <Link to="/schedule">이번 달</Link>  {/* 월간 일정 화면 (4-11) — 맨 뒤라야 오른쪽 끝, 담당 학생 블록의 '학생 목록'과 같은 자리 */}
       </div>
       {adding && (
@@ -390,19 +394,20 @@ function ScheduleList({ items, later, overdue, today, students, onChanged }: {
           students={students}
           onSaved={(item) => {
             setAdding(false)
-            if (item.starts_at.slice(0, 10) > shiftDate(today, 1)) {
-              setShowLater(true) // 모레 이후 일정은 오늘 · 내일에 안 보인다 — 저장된 것을 '이후 일정'에서 바로 보여 준다
-            }
+            setSaved(item.starts_at.slice(0, 10) === today ? null : item) // 오늘 것은 줄이 바로 생긴다
             onChanged()
           }}
           onCancel={() => setAdding(false)}
         />
       )}
+      <div role="status">  {/* 늘 있는 알림 자리 — 글이 생기면 낭독기가 읽는다 (줄이 생기지 않는 저장이라 이것이 유일한 확인) */}
+        {saved && <p className="schedule-saved">{dayHeading(saved.starts_at.slice(0, 10), today)} {clockText(saved.starts_at)} 일정을 잡았습니다.</p>}
+      </div>
       {error && <p className="form-error">{error}</p>}
       {overdue.length > 0 && (
-        // 지났는데 아직 '예정'인 일정 — 상담이면 '일지 쓰기', 아니면 완료 · 취소. 없으면 묶음 자체가 안 보인다
+        // 지났는데 아직 '예정'인 일정 — 상담이면 '일지 쓰기', 아니면 완료 · 취소. 오늘 완료한 것은 흐리게 남는다. 없으면 묶음 자체가 안 보인다
         <div className="schedule-overdue">
-          <p className="schedule-day schedule-day-overdue">지난 일정 {overdue.length}건</p>
+          <p className={overdueLeft > 0 ? "schedule-day schedule-day-overdue" : "schedule-day"}>{overdueLeft > 0 ? `지난 일정 ${overdueLeft}건` : "지난 일정"}</p>  {/* 점토색은 남은 것이 있을 때만 */}
           {byDay(overdue).map(([day, dayItems]) => (
             <Fragment key={day}>
               <p className="schedule-day">{dayHeading(day, today)}</p>
@@ -411,32 +416,9 @@ function ScheduleList({ items, later, overdue, today, students, onChanged }: {
           ))}
         </div>
       )}
-      {items.length === 0 && <p className="muted">오늘 · 내일 일정이 없습니다.</p>}
-      {todays.length > 0 && (
-        <>
-          <p className="schedule-day">오늘</p>
-          <ul className="schedule-list">{rows(todays)}</ul>
-        </>
-      )}
-      {tomorrows.length > 0 && (
-        <>
-          <p className="schedule-day">내일</p>
-          <ul className="schedule-list">{rows(tomorrows)}</ul>
-        </>
-      )}
-      {later.length > 0 && (
-        <div className="schedule-later">
-          <button type="button" className="link-button" onClick={() => setShowLater(!showLater)}>
-            {showLater ? "이후 일정 접기" : `이후 일정 ${later.length}건 더 보기`}
-          </button>
-          {showLater && byDay(later).map(([day, dayItems]) => (
-            <Fragment key={day}>
-              <p className="schedule-day">{dayHeading(day, today)}</p>
-              <ul className="schedule-list">{rows(dayItems)}</ul>
-            </Fragment>
-          ))}
-        </div>
-      )}
+      <p className="schedule-day">오늘</p>
+      {todays.length === 0 ? <p className="muted">오늘 일정이 없습니다.</p> : <ul className="schedule-list">{rows(todays)}</ul>}
+      <p className="schedule-ahead">내일 {tomorrowCount}건 · 이번 주 남은 일정 {weekCount}건</p>
     </div>
   )
 }

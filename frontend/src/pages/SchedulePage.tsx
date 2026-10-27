@@ -2,17 +2,18 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { ApiError, getSchedule, getStudents, updateSchedule } from "../api"
+import Modal from "../components/Modal"
 import ScheduleForm from "../components/ScheduleForm"
 import ScheduleRow, { byDay, scheduleHead, scheduleLinks } from "../components/ScheduleRow"
-import { clockText, dayHeading, monthCells, monthText, nowISO, shiftMonth, todayISO, weekdayText } from "../format"
+import { clockText, dayHeading, monthCells, monthText, nowISO, scheduleRange, shiftMonth, todayISO, weekdayText } from "../format"
 import { STUDENT_KINDS } from "../labels"
 import type { ScheduleItemOut, ScheduleStatus, StudentListItem } from "../types"
 
-const CELL_LINES = 3 // 날짜 칸에 보이는 줄 수 — 넘치면 '+n', 전체는 아래 날짜 패널에서
+const CELL_LINES = 3 // 날짜 칸에 보이는 줄 수 — 넘치면 '+n', 전체는 날짜 창에서
 
-// 월간 일정 화면 (4-11, 결정 20): 한 달을 한눈에 — 월요일 시작 7칸. 날짜를 누르면 아래에 그 날의 일정이 홈과 같은 줄로 나오고,
-// 거기서 완료 · 취소 · 일지 쓰기 · 검사 시작 · 시각 옮기기, 그리고 그 날짜로 채워진 일정 추가. 홈은 '지금 처리할 것'(지난 · 오늘 · 내일), 여기는 앞뒤를 훑어보고 잡는 곳.
-// 주소에 ?month=2026-11 — 케이스에서 돌아오거나 새로 고쳐도 그 달. 시안 ⑪은 주간이었으나 사용자 요청으로 월간 하나로
+// 월간 일정 화면 (4-11, 결정 20): 한 달을 한눈에 — 월요일 시작 7칸. 날짜를 누르면 그 날의 일정이 창으로 뜬다(F1, 피드백 ④ — 구글 캘린더처럼; 전엔 격자 아래 패널).
+// 창 안에서 완료 · 취소 · 일지 쓰기 · 검사 시작 · 시각 옮기기, 그리고 그 날짜로 채워진 일정 추가(지난 날짜도 — 결정 30). 홈은 '지금 처리할 것'(지난 · 오늘), 여기는 앞뒤를 훑어보고 잡는 곳.
+// 주소에 ?month=2026-11 — 케이스에서 돌아오거나 새로 고쳐도 그 달
 function SchedulePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const today = todayISO()
@@ -22,8 +23,9 @@ function SchedulePage() {
   const cells = monthCells(month)
   const [loaded, setLoaded] = useState<{ month: string; items: ScheduleItemOut[] } | null>(null) // 받아 둔 달의 일정 (취소 빼고). 달을 넘기는 동안엔 전 달 것이 남는다 — 날짜로 찾으니 섞이지 않는다
   const [students, setStudents] = useState<StudentListItem[]>([]) // 줄의 학생 코드 · 일지 쓰기가 갈 케이스, 일정 추가의 학생 고르기 — 들어올 때 한 번만(부를 때마다 열람 기록이 남으므로)
-  const [selected, setSelected] = useState<string | null>(null) // 누른 날짜 — 이번 달에서 없으면 오늘
-  const [addingDay, setAddingDay] = useState<string | null>(null) // 일정 추가 칸을 연 날짜 — 다른 날을 고르거나 옮기면 저절로 닫힌다
+  const [openDay, setOpenDay] = useState<string | null>(null) // 창을 연 날짜 — 칸을 누를 때만 열린다
+  const [addingDay, setAddingDay] = useState<string | null>(null) // 일정 추가 칸을 연 날짜 — 창을 닫으면 저절로 닫힌다
+  const [moved, setMoved] = useState<string | null>(null) // 방금 옮긴 시각 — 창은 그 날에 머물고 '…으로 옮겼습니다.' 한 줄 (F1 검토: 한 날의 일정을 여러 개 옮길 때 창이 따라가 버리지 않게)
   const [loadError, setLoadError] = useState("")
   const [error, setError] = useState("")
   const [version, setVersion] = useState(0) // 쓰기 뒤 1 올리면 그 달을 다시 받는다
@@ -64,15 +66,30 @@ function SchedulePage() {
 
   function goMonth(next: string) {
     setMonthParam(next)
-    setSelected(null) // 이번 달이면 오늘, 아니면 고른 날 없음
+    closeDay()
   }
 
-  // 완료 · 취소 · 되돌리기: 취소만 묻는다 — 완료한 일정은 달력에서 사라지지 않고 흐리게 남아 되돌릴 수 있다 (홈은 지난 일정의 완료도 묻는다 — 거기선 사라지므로)
+  function openDayWindow(day: string) {
+    setOpenDay(day)
+    setAddingDay(null)
+    setMoved(null)
+    setError("")
+  }
+
+  function closeDay() {
+    setOpenDay(null)
+    setAddingDay(null)
+    setMoved(null)
+    setError("")
+  }
+
+  // 완료 · 취소 · 되돌리기: 취소만 묻는다 — 완료한 일정은 달력에서 사라지지 않고 흐리게 남아 되돌릴 수 있다 (홈도 같은 규칙, F1)
   async function setStatus(item: ScheduleItemOut, status: ScheduleStatus) {
     if (status === "cancelled" && !window.confirm("이 일정을 취소할까요?")) {
       return
     }
     setError("")
+    setMoved(null)
     try {
       await updateSchedule(item.id, { status })
       setVersion((count) => count + 1)
@@ -81,23 +98,21 @@ function SchedulePage() {
     }
   }
 
-  // 시각 옮기기: 서버가 범위를 본다(오늘 0시부터 1년 — 지난 날짜면 422 문구가 줄 아래에). 옮긴 날짜로 패널이 따라가고, 격자에 없는 날이면 그 달로
+  // 시각 옮기기: 서버가 범위를 본다(오늘 0시부터 1년 — 지난 날짜면 422 문구가 줄 아래에). 창은 이 날에 머물고(옮긴 줄은 빠진다) 옮긴 곳을 한 줄로 알린다
   async function move(item: ScheduleItemOut, startsAt: string) {
     await updateSchedule(item.id, { starts_at: startsAt })
-    const day = startsAt.slice(0, 10)
-    setSelected(day)
-    if (!cells.includes(day)) {
-      setMonthParam(day.slice(0, 7))
-    }
+    setMoved(startsAt)
     setVersion((count) => count + 1)
   }
 
   const rowOf = new Map(students.map((row) => [row.id, row]))
-  const ready = loaded !== null && loaded.month === month // 이 달을 받았는가 — 날짜 패널은 그때부터 (아니면 '일정이 없습니다'가 먼저 보인다)
+  const ready = loaded !== null && loaded.month === month // 이 달을 받았는가 — 창은 그때부터 (아니면 '일정이 없습니다'가 먼저 보인다)
   const byDate = new Map(byDay(loaded?.items ?? []))
-  const activeDay = selected !== null && cells.includes(selected) ? selected : (month === thisMonth ? today : null) // 달을 바꾸면 전 달의 선택은 버린다. 이번 달은 늘 오늘부터
+  const activeDay = openDay !== null && cells.includes(openDay) ? openDay : null // 주소로 달이 바뀌면 전 달의 창은 닫힌다
   const dayItems = activeDay ? (byDate.get(activeDay) ?? []) : []
   const adding = addingDay !== null && addingDay === activeDay
+  const range = scheduleRange(today)
+  const canAdd = activeDay !== null && activeDay >= range.min.slice(0, 10) && activeDay <= range.max.slice(0, 10) // 지난 날짜에도 일정 추가 (결정 30 — 깜빡 못 적은 상담을 그 날에)
   const isLate = (item: ScheduleItemOut) => item.status === "planned" && item.starts_at.slice(0, 10) < today && STUDENT_KINDS.includes(item.kind) // 날짜가 지났는데 아직 '예정' — 홈 '지난 일정'과 같은 기준 · 같은 신호(점토색)
   const weekdays = cells.slice(0, 7).map((day) => weekdayText(day).charAt(0)) // 월 … 일
 
@@ -126,8 +141,9 @@ function SchedulePage() {
                 data-selected={day === activeDay}
                 data-weekend={index % 7 >= 5}
                 aria-current={day === today ? "date" : undefined}
+                aria-haspopup="dialog"
                 aria-label={`${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일 ${weekdayText(day)}${list.length > 0 ? ` · 일정 ${list.length}건` : ""}`}
-                onClick={() => setSelected(day)}
+                onClick={() => openDayWindow(day)}
               >
                 <span className="calendar-date">{Number(day.slice(8, 10))}</span>
                 {list.slice(0, CELL_LINES).map((item) => (
@@ -143,10 +159,11 @@ function SchedulePage() {
       </div>
       {!ready && !loadError && <p className="muted">불러오는 중…</p>}
       {ready && activeDay && (
-        <div className="calendar-day">
-          <div className="dash-label">
-            <h3>{dayHeading(activeDay, today)}</h3>
-            {activeDay >= today && !adding && <button type="button" className="link-button" onClick={() => setAddingDay(activeDay)}>일정 추가</button>}
+        <Modal labelledBy="calendar-day-title" onClose={closeDay} onEscape={adding ? () => setAddingDay(null) : closeDay} className="calendar-day">
+          <div className="dash-label modal-head">
+            <h3 id="calendar-day-title">{dayHeading(activeDay, today)}</h3>
+            {canAdd && !adding && <button type="button" className="link-button" onClick={() => { setAddingDay(activeDay); setMoved(null) }}>일정 추가</button>}
+            <button type="button" className="modal-close" onClick={closeDay}>닫기</button>
           </div>
           {adding && (
             <ScheduleForm
@@ -156,6 +173,9 @@ function SchedulePage() {
               onCancel={() => setAddingDay(null)}
             />
           )}
+          <div role="status">
+            {moved && <p className="schedule-saved">{dayHeading(moved.slice(0, 10), today)} {moved.slice(11, 16)}으로 옮겼습니다.</p>}
+          </div>
           {error && <p className="form-error">{error}</p>}
           {dayItems.length === 0 ? (
             <p className="muted">일정이 없습니다.</p>
@@ -166,7 +186,7 @@ function SchedulePage() {
               ))}
             </ul>
           )}
-        </div>
+        </Modal>
       )}
     </section>
   )

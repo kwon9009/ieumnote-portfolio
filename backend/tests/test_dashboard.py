@@ -309,3 +309,20 @@ def test_latest_run_follows_the_administered_date(client, login_as):
     today_paper = start_paper(client, me, "2-1-07")  # 실시일 생략 = 오늘
 
     assert latest_run_of(client, me, "2-1-07") == (today_paper, "GAD-7")
+
+
+def test_overdue_keeps_items_done_today_greyed(client, login_as, db):
+    """지난 일정을 오늘 완료하면 홈에서 사라지지 않고 흐리게 남는다(status done, 되돌리기) — 어제 완료한 것 · 완료 시각이 없는 옛 완료는 빠진다 (F1, 피드백 ⑪)."""
+    me = login_as("test@school.kr")
+    me_id = counselor_id_of(db, "test@school.kr")
+    a07 = student_id_of(client, me, "2-1-07")
+    planned = add_schedule(db, me_id, "counseling", at(-2, 10), student_id=a07)
+    done_now = add_schedule(db, me_id, "counseling", at(-1, 14), student_id=a07)
+    add_schedule(db, me_id, "guardian", at(-3, 9), student_id=a07, status="done", done_at=at(-1, 18))  # 어제 완료
+    add_schedule(db, me_id, "retest", at(-4, 9), student_id=a07, status="done")  # 완료 시각 없음(이행 전)
+
+    assert client.patch(f"/api/schedule/{done_now}", json={"status": "done"}, headers=me).status_code == 200
+    assert [(item["id"], item["status"]) for item in dashboard(client, me)["overdue"]] == [(planned, "planned"), (done_now, "done")]
+
+    assert client.patch(f"/api/schedule/{done_now}", json={"status": "planned"}, headers=me).status_code == 200
+    assert [(item["id"], item["status"]) for item in dashboard(client, me)["overdue"]] == [(planned, "planned"), (done_now, "planned")]

@@ -14,18 +14,20 @@ from ..services.schedules import schedule_out
 
 router = APIRouter()
 
-SCHEDULE_HORIZON_DAYS = 365  # 이보다 먼 날짜는 연도 오타로 본다
+SCHEDULE_HORIZON_DAYS = 365  # 오늘에서 앞뒤로 이보다 먼 날짜는 연도 오타로 본다 (결정 30 — 지난 날짜도 이 안이면 된다)
 RANGE_MAX_DAYS = 62  # 기간 조회 상한 — 월간 격자(최대 42칸) + 여유. 1년 치를 한 번에 당기지 않게 (4-11)
 
 
 def check_starts_at(starts_at: datetime) -> None:
-    """일시의 범위: 오늘 0시부터 1년 안. 지난 날짜 일정은 홈(오늘 · 내일 · 이후 일정)에 안 보여 고칠 길이 없고, 먼 미래는 거의 연도 오타다.
-    오늘의 지난 시각은 된다 — 아침에 한 상담을 뒤늦게 적고 완료 처리할 수 있게."""
+    """일시의 범위: 오늘에서 앞뒤 1년 안. 지난 날짜도 된다(결정 30, 2026-10-27 결정 — 4-6의 '오늘 0시부터'를 풀었다):
+    상담은 미뤄지거나 당겨져 지난 일정도 옮기게 되고, 깜빡하거나 실수로 못 적은 지난 상담 · 회의는 뒤늦게라도 적을 길이 있어야 한다.
+    지난 날짜의 학생 일정은 홈 '지난 일정'(2주 안)과 월간 화면에 보여 '일지 쓰기' · 완료 · 취소로 이어진다. 1년 넘게 떨어진 날짜는 거의 연도 오타다.
+    화면의 일시 칸도 같은 범위를 min · max로 미리 보인다(format.scheduleRange)."""
     today = now_kst().date()
-    if starts_at < datetime.combine(today, time.min):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="지난 날짜에는 일정을 잡을 수 없습니다.")
-    if starts_at.date() > today + timedelta(days=SCHEDULE_HORIZON_DAYS):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="일정은 1년 안에서만 잡을 수 있습니다.")
+    earliest = today - timedelta(days=SCHEDULE_HORIZON_DAYS)
+    latest = today + timedelta(days=SCHEDULE_HORIZON_DAYS)
+    if not earliest <= starts_at.date() <= latest:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="일정은 앞뒤 1년 안에서만 잡을 수 있습니다.")
 
 
 def get_my_schedule_item(
@@ -98,6 +100,8 @@ def update_schedule(
     지우는 주소는 없다 — 잘못 잡은 일정은 취소하면 화면에서 사라진다(기록은 남는다)."""
     changes = body.model_dump(exclude_unset=True)
     if changes.get("status") is not None:
+        if changes["status"] != item.status:  # 완료한 시각 — 홈 '지난 일정'이 오늘 완료한 것을 흐리게 남긴다 (F1). 다시 예정 · 취소면 비운다
+            item.done_at = now_kst() if changes["status"] == "done" else None
         item.status = changes["status"]
     if changes.get("starts_at") is not None:
         check_starts_at(changes["starts_at"])  # 시각을 옮길 때만 범위를 본다 — 지난 일정을 완료 · 취소하는 것은 그대로
@@ -115,8 +119,8 @@ def list_student_schedule(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """이 학생의 예정 일정 — 오늘 0시부터, 가까운 순 (케이스 화면의 '다음 일정'). 홈(오늘 · 내일 · 이후 일정)에 예정으로 보이는 것과 같은 집합이라
-    오늘 지난 시각으로 뒤늦게 적은 일정도 바로 보인다. 어제 이전의 '예정'은 빼고. 학생 표의 next_schedule_at(지금 이후 가장 가까운 한 건)은 그대로."""
+    """이 학생의 예정 일정 — 오늘 0시부터, 가까운 순 (케이스 화면의 '다음 일정'). 오늘 0시부터라
+    오늘 지난 시각으로 뒤늦게 적은 일정도 바로 보인다. 어제 이전의 '예정'은 빼고(2주 안의 것은 홈 '지난 일정'에 보인다). 학생 표의 next_schedule_at(지금 이후 가장 가까운 한 건)은 그대로."""
     items = (
         db.query(ScheduleItem)
         .filter(ScheduleItem.counselor_id == counselor.id, ScheduleItem.student_id == student.id,

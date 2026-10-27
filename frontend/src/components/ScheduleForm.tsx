@@ -3,7 +3,7 @@ import { useEffect, useState, type SubmitEvent } from "react"
 import { ApiError, createSchedule, getAssessments } from "../api"
 import { SCHEDULE_KIND_LABEL, STUDENT_KINDS } from "../labels"
 import type { AssessmentListItem, ScheduleItemOut, ScheduleKind, StudentBrief } from "../types"
-import { studentLabel } from "../format"
+import { scheduleRange, studentLabel, todayISO } from "../format"
 
 const KINDS: ScheduleKind[] = ["counseling", "guardian", "retest", "class_test", "meeting", "other"]
 const TEST_KINDS: ScheduleKind[] = ["retest", "class_test"] // 검사를 고를 수 있는 종류
@@ -37,6 +37,7 @@ function ScheduleForm({ students = [], fixedStudent, initialStartsAt, onSaved, o
   const [assessments, setAssessments] = useState<AssessmentListItem[] | null>(null) // 재검사 · 학급 검사를 골랐을 때만 불러온다
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false)
+  const range = scheduleRange(todayISO()) // 앞뒤 1년 (결정 30) — 지난 날짜도 고를 수 있다
   const withTest = TEST_KINDS.includes(kind)
   const needsStudent = STUDENT_KINDS.includes(kind)
   const needsTitle = !needsStudent && studentId === "" // 학생 없는 일정(학급 검사 · 회의 · 기타)은 제목으로 부른다
@@ -76,7 +77,7 @@ function ScheduleForm({ students = [], fixedStudent, initialStartsAt, onSaved, o
         <div className="schedule-when-block">
           <label>
             일시
-            <input className="schedule-when" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} required />
+            <input className="schedule-when" type="datetime-local" value={startsAt} min={range.min} max={range.max} onChange={(e) => setStartsAt(e.target.value)} required />
           </label>
           <div className="period-chips" role="group" aria-label="교시">  {/* label 밖 — 입력칸 이름에 칩 글자가 섞이지 않게 */}
             {PERIODS.map(([label, clock]) => (

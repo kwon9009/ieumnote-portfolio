@@ -129,22 +129,29 @@ def test_student_kinds_need_a_student(client, login_as):
     assert create(client, me, kind="other", starts_at=at(1, 14).isoformat(), title="미등록 학생 상담").status_code == 201
 
 
-def test_starts_at_from_today_to_a_year_ahead(client, login_as, db):
-    """지난 날짜는 못 잡고(422) 오늘의 지난 시각은 된다. 1년 너머는 연도 오타로 본다. 시각을 옮길 때도 같다 — 지난 일정을 완료하는 것은 그대로."""
+def test_starts_at_within_a_year_either_way(client, login_as, db):
+    """일시는 오늘에서 앞뒤 1년 안 (결정 30 — 지난 날짜도 된다: 깜빡 못 적은 상담을 뒤늦게 적고, 미뤄진 일정을 실제 한 날로 옮긴다).
+    1년 넘게 떨어지면 연도 오타로 본다. 시각을 옮길 때도 같다. 지난 일정을 완료 · 취소하는 것은 원래대로."""
     me = login_as("test@school.kr")
     a07 = rows_by_code(client, me)["2-1-07"]["id"]
 
-    past = create(client, me, kind="counseling", starts_at=at(-1, 23, 59).isoformat(), student_id=a07)
-    assert (past.status_code, past.json()["detail"]) == (422, "지난 날짜에는 일정을 잡을 수 없습니다.")
+    forgot = create(client, me, kind="counseling", starts_at=at(-1, 23, 59).isoformat(), student_id=a07)
+    assert forgot.status_code == 201  # 어제 깜빡 못 적은 상담
+    assert forgot.json()["id"] in [item["id"] for item in client.get("/api/dashboard", headers=me).json()["overdue"]]  # 홈 '지난 일정'에 바로 — 일지 쓰기로 이어진다
+    assert create(client, me, kind="meeting", starts_at=at(-365, 0).isoformat(), title="1년 전").status_code == 201  # 경계
+    too_old = create(client, me, kind="meeting", starts_at=at(-366, 23, 59).isoformat(), title="연도 오타")
+    assert (too_old.status_code, too_old.json()["detail"]) == (422, "일정은 앞뒤 1년 안에서만 잡을 수 있습니다.")
     today_early = create(client, me, kind="counseling", starts_at=at(0, 0).isoformat(), student_id=a07)
-    assert today_early.status_code == 201  # 오늘 0시 — 경계
+    assert today_early.status_code == 201
     assert today_early.json()["id"] in [item["id"] for item in client.get(f"/api/students/{a07}/schedule", headers=me).json()]  # 오늘 지난 시각도 케이스 화면 '다음 일정'에 바로 보인다
     assert create(client, me, kind="meeting", starts_at=at(365, 23, 59).isoformat(), title="1년 뒤").status_code == 201
     far = create(client, me, kind="meeting", starts_at=at(366, 0).isoformat(), title="연도 오타")
-    assert (far.status_code, far.json()["detail"]) == (422, "일정은 1년 안에서만 잡을 수 있습니다.")
+    assert (far.status_code, far.json()["detail"]) == (422, "일정은 앞뒤 1년 안에서만 잡을 수 있습니다.")
 
     mine = create(client, me, kind="guardian", starts_at=at(1, 16).isoformat(), student_id=a07).json()["id"]
-    assert client.patch(f"/api/schedule/{mine}", json={"starts_at": at(-1, 16).isoformat()}, headers=me).status_code == 422
+    moved = client.patch(f"/api/schedule/{mine}", json={"starts_at": at(-2, 16).isoformat()}, headers=me)
+    assert (moved.status_code, moved.json()["starts_at"][:10]) == (200, at(-2, 16).date().isoformat())  # 지난 날짜로 옮기기 — 실제로 상담한 날로
+    assert client.patch(f"/api/schedule/{mine}", json={"starts_at": at(-366, 16).isoformat()}, headers=me).status_code == 422
     assert client.patch(f"/api/schedule/{mine}", json={"starts_at": at(2, 16).isoformat()}, headers=me).status_code == 200
 
     me_id = db.query(Counselor).filter(Counselor.email == "test@school.kr").one().id
@@ -152,6 +159,8 @@ def test_starts_at_from_today_to_a_year_ahead(client, login_as, db):
     db.add(old)
     db.commit()
     assert client.patch(f"/api/schedule/{old.id}", json={"status": "done"}, headers=me).status_code == 200  # 지난 일정 완료는 그대로
+    assert client.patch(f"/api/schedule/{forgot.json()['id']}", json={"status": "cancelled"}, headers=me).status_code == 200  # 잘못 적은 지난 일정은 취소로 지운다
+    assert forgot.json()["id"] not in [item["id"] for item in client.get("/api/dashboard", headers=me).json()["overdue"]]  # 취소하면 홈에서 사라진다
 
 
 def test_schedule_requires_login(client):
@@ -220,3 +229,25 @@ def test_range_query_single_day_fills_student_and_assessment(client, login_as, d
     assert [item["id"] for item in body] == [retest, meeting]
     assert (body[0]["student"]["display_code"], body[0]["student"]["name"], body[0]["assessment_id"], body[0]["assessment_name"]) == ("2-1-07", "강하루", "gad_7", "GAD-7")
     assert (body[1]["student"], body[1]["title"]) == (None, "같은 분 회의")
+
+
+def test_done_at_is_stamped_on_done_and_cleared_on_undo_or_cancel(client, login_as, db):
+    """완료하면 완료한 시각(오늘)이 찍히고, 다시 완료해도 처음 시각 그대로. 되돌리기 · 취소면 비운다 (F1 — 홈 '지난 일정'의 오늘 완료)."""
+    me = login_as("test@school.kr")
+    a07 = rows_by_code(client, me)["2-1-07"]["id"]
+    item_id = create(client, me, kind="counseling", starts_at=at(1, 14).isoformat(), student_id=a07).json()["id"]
+
+    def done_at():
+        db.expire_all()
+        return db.get(ScheduleItem, item_id).done_at
+
+    assert client.patch(f"/api/schedule/{item_id}", json={"status": "done"}, headers=me).status_code == 200
+    first = done_at()
+    assert first is not None and first.date() == now_kst().date()
+    client.patch(f"/api/schedule/{item_id}", json={"status": "done", "note": "다시 완료"}, headers=me)
+    assert done_at() == first
+    client.patch(f"/api/schedule/{item_id}", json={"status": "planned"}, headers=me)
+    assert done_at() is None
+    client.patch(f"/api/schedule/{item_id}", json={"status": "done"}, headers=me)
+    client.patch(f"/api/schedule/{item_id}", json={"status": "cancelled"}, headers=me)
+    assert done_at() is None

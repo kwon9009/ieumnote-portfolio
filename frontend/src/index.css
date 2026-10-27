@@ -2522,9 +2522,8 @@ a.history-row:hover {
   color: var(--ink-muted);
 }
 
-.calendar-day {
-  max-width: 760px;
-  margin-top: 18px;
+.modal.calendar-day {
+  max-width: 760px;  /* 날짜 창 (F1) — 전엔 격자 아래 패널 */
 }
 
 /* 줄의 '시각 옮기기' 칸 */
@@ -2587,4 +2586,176 @@ a.history-row:hover {
 .student-info .field-hint {
   font-size: 12.5px;
   color: var(--ink-muted);
+}
+
+/* 화면 위에 뜨는 창 (F1 — 월간 일정의 날짜 창). 잠금 · 만료 창(.relogin-backdrop, 50)보다 아래 */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 72px 24px 24px;
+  background: rgb(43 40 33 / 0.28);
+}
+
+.modal {
+  width: 100%;
+  max-height: calc(100vh - 120px);
+  overflow: auto;
+  padding: 18px 22px 20px;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 0.18);
+}
+
+.modal:focus {
+  outline: none;
+}
+
+.modal-head h3 {
+  font-size: 15px;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+
+.modal-close {
+  margin-left: auto;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.modal-close:hover,
+.modal-close:focus-visible {
+  border-color: var(--moss);
+  color: var(--moss);
+}
+
+/* 홈 일정 (F1): 방금 잡은 '오늘 밖' 일정 한 줄 · 내일 · 이번 주 남은 수 · 완료 글자 */
+.schedule-saved {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--moss);
+}
+
+.schedule-ahead {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.schedule-state {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+/* 머리말의 '준비 중인 기능' 링크 (F1, 결정 27) — 메뉴가 아니라 이름 옆 작은 글자 */
+.app-header .account-link {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* 준비 중 표시 (F1, 결정 27): 그 기능이 들어갈 자리에 이름 + '준비 중' — 누를 수 없다 */
+.soon-item {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: 13px;
+  font-weight: normal;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.soon-item .badge-soon {
+  margin-left: 6px;
+}
+
+.note-form-head,
+.history-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+}
+
+.note-form-head h3,
+.history-title h3 {
+  margin-right: auto;
+}
+
+.history-title {
+  margin: 0 0 14px;
+}
+
+.history-title h3 {
+  margin-bottom: 0;
+}
+
+/* 검사 시작의 '학급 실시 · 준비 중' 한 줄 (결정 27) — 고르는 줄과 섞이지 않게 줄 모양 없이 */
+.mode-soon {
+  margin: 12px 0 0;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* 준비 중인 기능 화면 (F1) */
+.planned {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.planned-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.planned-list li {
+  display: grid;
+  grid-template-columns: 160px 1fr auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.planned-name {
+  font-weight: 600;
+}
+
+.planned-line {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.badge-soon[data-stage="next"] {
+  background: transparent;
+  border: 1px solid var(--line);
+}
+
+/* 일지 칸(바탕이 paper-deep) 안의 준비 중 뱃지는 테두리로 — 바탕과 같은 색이라 글자처럼 보이지 않게 */
+.note-form .badge-soon {
+  border: 1px solid var(--line);
+  background: transparent;
+}
+
+/* 잠금 · 만료 창이 떠 있는 동안 뒤 화면을 숨긴다 (F1 검토): 덮기만 하면 Ctrl+A · Ctrl+C · Ctrl+F · Tab · 낭독기로 학생 이름 · 위험도가 새어 나간다.
+   visibility는 자리를 그대로 두므로 쓰던 글 · 화면 상태는 남는다. 잠금 창이 사라지면 저절로 풀린다 */
+body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
+  visibility: hidden;
+  user-select: none;
+}
+
+/* 날짜 창(z 40)이 열려 있어도 머리말의 이름 · 잠금 · 로그아웃은 한 번에 눌린다 (F1 검토) — 잠금 창(50)보다는 아래 */
+.app-header .account {
+  position: relative;
+  z-index: 45;
 }

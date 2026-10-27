@@ -10,6 +10,7 @@ import ScheduleForm from "../components/ScheduleForm"
 import StudentInfo from "../components/StudentInfo"
 import { clockText, dateText, nowISO, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
+import SoonTag from "../components/SoonTag"
 import { NOTE_KIND_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL } from "../labels"
 import type { CaseDetail, CaseStatus, CaseUpdate, NoteOut, RiskLevel, ScheduleItemOut, ScheduleStatus } from "../types"
 
@@ -275,7 +276,7 @@ function CaseView({ caseId }: { caseId: string }) {
         )
       ) : (
         // 상담일지가 먼저 — 회기 전엔 지난 일지 · 다음 계획을 읽고 쓴다. 검사는 아래 (4-2-d 검토)
-        <NoteForm key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`} caseId={caseId} initialHeldAt={scheduleAt ?? undefined} initialKind={noteKind} onSaved={noteSaved} onDirtyChange={setNoteDraft} />
+        <NoteForm key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`} caseId={caseId} initialHeldAt={scheduleAt ?? undefined} initialKind={noteKind} onSaved={noteSaved} onDirtyChange={setNoteDraft} aside={<><SoonTag name="ai_draft" /><SoonTag name="transcript" /></>} />
       )}
       <h3>상담일지 · {detail.notes.length}건</h3>
       {detail.notes.length === 0 ? (

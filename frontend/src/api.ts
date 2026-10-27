@@ -16,6 +16,13 @@ export function getSavedEmail(): string | null {
 
 // 로그인 만료 알림 (P5-3): apiFetch가 401을 받으면 이 이름으로 알리고, components/SessionExpired.tsx가 듣고 그 자리에서 비밀번호를 다시 받는다
 export const SESSION_EXPIRED_EVENT = "ieumnote:session-expired"
+
+// 즉시 잠금 (F1, 피드백 ⑦): 머리말 '잠금' 단추가 이 이름으로 알리고, components/SessionExpired.tsx가 듣고 자리 비움 잠금과 같은 창을 바로 덮는다
+export const LOCK_EVENT = "ieumnote:lock"
+
+export function lockScreen(): void {
+    window.dispatchEvent(new Event(LOCK_EVENT))
+}
 let expiredWhileLoading = false // 만료가 '불러오기'(GET)에서 났는가 — 그 화면은 빈 채로 멈춰 있으니 다시 로그인한 뒤 새로 불러와야 한다
 
 export function expiredDuringLoad(): boolean {
@@ -120,10 +127,10 @@ export async function login(email: string, password: string): Promise<void> {
     expiredWhileLoading = false // 새로 로그인했으면 묵은 표시를 지운다 — 만료 창은 부르기 전에 값을 읽어 둔다(SessionExpired)
 }
 
-// 로그아웃 (P5-4): 서버 접속기록에 남기고 브라우저의 토큰을 지운다 — 로그아웃 단추 · 자리 비움 잠금(idle) · '다른 계정으로 로그인'이 다 이걸 부른다.
+// 로그아웃 (P5-4): 서버 접속기록에 남기고 브라우저의 토큰을 지운다 — 로그아웃 단추 · 자리 비움 잠금(idle) · 즉시 잠금(lock) · '다른 계정으로 로그인'이 다 이걸 부른다.
 // 기록 요청은 응답을 기다리지 않는 한 발(keepalive — 화면이 바로 로그인 화면으로 가도 요청은 간다). apiFetch를 거치지 않는다: 만료된 토큰이면 401이 만료 창을 띄울 텐데,
 // 나가는 사람에게 띄울 까닭이 없다. 토큰이 없으면(이미 잠긴 뒤) 기록 없이 지우기만
-export function logout(reason?: "idle"): void {
+export function logout(reason?: "idle" | "lock"): void {
     const token = getToken()
     if (token) {
         fetch("/api/auth/logout", {
@@ -137,18 +144,27 @@ export function logout(reason?: "idle"): void {
 }
 
 // 토큰 안의 시각(찍은 때 iat · 만료 exp, 초 → 밀리초). 서명은 확인하지 않는다 — 확인은 서버가, 여기선 '절반이 지났나'만 본다
-function tokenTimes(token: string): { iat: number; exp: number } | null {
+function tokenPayload(token: string): Record<string, unknown> | null {
     try {
         const part = token.split(".")[1] // JWT = 머리.내용.서명 — 내용은 base64url
-        const json = atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "="))
-        const payload = JSON.parse(json)
-        if (typeof payload.iat !== "number" || typeof payload.exp !== "number") {
-            return null
-        }
-        return { iat: payload.iat * 1000, exp: payload.exp * 1000 }
+        return JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")))
     } catch {
         return null
     }
+}
+
+function tokenTimes(token: string): { iat: number; exp: number } | null {
+    const payload = tokenPayload(token)
+    if (!payload || typeof payload.iat !== "number" || typeof payload.exp !== "number") {
+        return null
+    }
+    return { iat: payload.iat * 1000, exp: payload.exp * 1000 }
+}
+
+// 토큰의 주인(상담사 번호) — 검사 모드 창이 '같은 상담사가 다시 들어왔나'를 볼 때 (F1 검토). 서명은 보지 않는다 — 판단은 서버가
+export function tokenSubject(token: string | null): string | null {
+    const sub = token ? tokenPayload(token)?.sub : null
+    return typeof sub === "string" || typeof sub === "number" ? String(sub) : null
 }
 
 // 일하는 동안은 로그인이 끊기지 않게 (P5-3): 직접 조작으로 난 요청이 성공할 때마다 보고, 토큰 수명의 절반이 지났으면 새 토큰을 받아 둔다.

@@ -125,7 +125,7 @@ class AuditLog(Base):
     target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case | run | student | note(일지 지우기 · 되살리기) | counselor(대시보드 · 로그인)
     target_id: Mapped[int | None] = mapped_column(Integer)  # 어느 것에: 케이스 번호 · 검사 실시 번호 — 없는 이메일의 로그인 실패는 비어 있다
     ip: Mapped[str | None] = mapped_column(String(45), default=current_client_ip)  # 어디서 — 요청의 접속지(core/request_context, IPv6까지 45자). 요청 밖(seed · 명령)은 비어 있다
-    detail: Mapped[str | None] = mapped_column(String(200))  # 덧붙임: 로그인 실패 때 시도한 이메일 · 로그아웃 까닭(idle = 자리 비움 잠금)
+    detail: Mapped[str | None] = mapped_column(String(200))  # 덧붙임: 로그인 실패 때 시도한 이메일 · 로그아웃 까닭(idle = 자리 비움 잠금 · lock = 머리말 '잠금' 단추)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())  # 언제 - DB가 채운다 (SQLite는 UTC)
 
     
@@ -219,6 +219,7 @@ class ScheduleItem(Base):
     ends_at: Mapped[datetime | None] = mapped_column(DateTime)
     note: Mapped[str | None] = mapped_column(Text)  # 한 줄 ("검사 먼저 — PHQ-A 재검사", "전화", "컴퓨터실 · 세션 코드 발급 예정")
     status: Mapped[str] = mapped_column(String(20), default="planned")  # planned | done | cancelled
+    done_at: Mapped[datetime | None] = mapped_column(DateTime)  # 완료한 시각 (F1) — 홈 '지난 일정'에 오늘 완료한 것을 흐리게 남기려고. 다시 예정 · 취소면 비운다
     source: Mapped[str] = mapped_column(String(20), default="manual")  # manual(직접 등록) | retest_rule(검사 결과 수준에 따라 자동 등록 — 날짜는 바꿀 수 있다, ⑪)
     source_run_id: Mapped[int | None] = mapped_column(ForeignKey("assessment_runs.id"))  # 자동 등록이면 어느 검사 결과에서 나왔나
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

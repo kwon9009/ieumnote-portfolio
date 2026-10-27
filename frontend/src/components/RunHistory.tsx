@@ -6,13 +6,17 @@ import { dateText, todayISO } from "../format"
 import { MODE_SHORT_LABEL } from "../labels"
 import type { RunSummary } from "../types"
 import TrendChart from "./TrendChart"
+import SoonTag from "./SoonTag"
 
 // 점수 추이(4-3) + 검사 이력 표 (design/CaseDetail.dc.html) — 표의 한 줄 전체가 그 검사의 결과 화면(④)으로 가는 링크
 // 칸은 넷: 실시일 · 검사 · 점수(수준과 한 칸) · 비고. 실시 방식은 결과 화면에서 (4-2-d 검토: 표는 훑어 읽는 것)
-export function RunTable({ runs }: { runs: RunSummary[] }) {
+export function RunTable({ runs, soon = false }: { runs: RunSummary[]; soon?: boolean }) {  // soon: '외부 검사 결과 · 준비 중'을 그린다 — 케이스 화면에서만(제자리 표시 5개, 결정 27)
   return (
     <section className="history">
-      <h3>검사 이력 · {runs.length}건</h3>
+      <div className="history-title">
+        <h3>검사 이력 · {runs.length}건</h3>
+        {soon && <SoonTag name="external_results" />}  {/* 외부 검사 결과(⑨) — 이 목록 옆에 붙을 자리 (F1, 결정 27) */}
+      </div>
       <TrendChart runs={runs} />
       {runs.length === 0 ? (
         <p className="muted">아직 실시한 검사가 없습니다.</p>
@@ -79,7 +83,7 @@ function RunHistory({ studentId }: { studentId: number }) {
   if (runs === null) {
     return <p className="muted">불러오는 중…</p>
   }
-  return <RunTable runs={runs} />
+  return <RunTable runs={runs} soon />
 }
 
 export default RunHistory

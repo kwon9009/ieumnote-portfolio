@@ -52,7 +52,7 @@ class DashboardOut(BaseModel):
     banner: CrisisBanner | None
     students: list[DashboardStudentRow]
     alerts: list[DashboardAlertOut]  # 최근 것부터, 최대 20건
-    overdue: list[ScheduleItemOut]  # 지난 예정 일정 — 학생 일정(개인상담 · 보호자 상담 · 재검사)만, 오늘 0시 전 · 2주 안 · 아직 '예정', 시각순 (4-7)
-    schedule: list[ScheduleItemOut]  # 오늘 · 내일, 시각순
-    later: list[ScheduleItemOut]  # 모레부터 앞으로 잡힌 것 전부(취소 빼고), 시각순 — 접힌 '이후 일정' (4-6 검토)
+    overdue: list[ScheduleItemOut]  # 지난 일정 — 학생 일정, 오늘 0시 전 · 2주 안, 아직 예정(4-7) + 오늘 완료한 것(status done — 홈에서 흐리게 남는다, F1)
+    schedule: list[ScheduleItemOut]  # 오늘 · 내일, 시각순 — 홈은 오늘만 줄로, 내일은 수만 센다 (F1)
+    later: list[ScheduleItemOut]  # 모레부터 앞으로 잡힌 것 전부(취소 빼고), 시각순 — 홈은 '이번 주 남은 일정' 수만 센다 (F1)
     memos: list[MemoOut]  # 아직 안 한 것부터(오래된 순), 그다음 끝낸 것(최근 순)

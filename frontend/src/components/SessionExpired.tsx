@@ -1,7 +1,7 @@
-import { useEffect, useState, type SubmitEvent } from "react"
+import { useEffect, useRef, useState, type SubmitEvent } from "react"
 import { useNavigate } from "react-router"
 
-import { ApiError, EMAIL_KEY, SESSION_EXPIRED_EVENT, TOKEN_KEY, clearSavedEmail, expiredDuringLoad, getSavedEmail, getToken, login, logout, resetExpired } from "../api"
+import { ApiError, EMAIL_KEY, LOCK_EVENT, SESSION_EXPIRED_EVENT, TOKEN_KEY, clearSavedEmail, expiredDuringLoad, getSavedEmail, getToken, login, logout, resetExpired, tokenSubject } from "../api"
 import { getTestRun } from "../testMode"
 
 const IDLE_LOCK_MINUTES = 15 // 자리 비움 잠금 (4-8): 이만큼 조작이 없으면 잠근다. 설정 화면 없이 값은 여기 하나 — 학운위가 '자동 차단 시간'을 물으면 이 값
@@ -17,6 +17,9 @@ function SessionExpired() {
   const navigate = useNavigate()
   const [reason, setReason] = useState<"expired" | "locked" | null>(null) // null = 창 없음. expired = 서버가 401, locked = 자리 비움 잠금
   const [sessionEmail] = useState(getSavedEmail) // 이 창을 연 사람 — 처음 한 번만 읽는다. 다른 사람의 비밀번호로 창을 열면 새로 불러오는 기준
+  const [sessionSub] = useState(() => tokenSubject(getToken())) // 이 창을 연 상담사 번호 — 검사 모드 창이 같은 상담사의 새 토큰이면 저절로 이어진다 (F1 검토)
+  const returnFocus = useRef<HTMLElement | null>(null) // 덮기 전에 초점이 있던 자리 — 풀면 그리로 (키보드로 쓰던 사람이 자리를 잃지 않게)
+  const restorePending = useRef(false) // 덮개를 걷었고 초점을 돌려줄 차례
   const savedEmail = getSavedEmail() // 마지막으로 로그인한 이메일 — 있으면 비밀번호만 묻는다
   const [email, setEmail] = useState(savedEmail ?? "")
   const [password, setPassword] = useState("")
@@ -24,27 +27,86 @@ function SessionExpired() {
   const [submitting, setSubmitting] = useState(false)
   const testMode = getTestRun() !== null
 
+  // 덮기 직전의 초점 자리를 기억한다 — 잠금 창 안의 칸이면 기억하지 않는다.
+  // 화면 위에 창(Modal — 월간 일정의 날짜 창)이 떠 있으면 그 창을 기억한다: 창이 열린 채 머리말 '잠금'을 마우스로 누르면 초점이 창 밖 단추에 있는데,
+  // 풀고 나서 그 단추로 돌아가면 Esc · Tab이 창에 닿지 않는다 — 쓰던 창 안으로 돌아가게 (F1)
+  function rememberFocus() {
+    const active = document.activeElement
+    if (active instanceof HTMLElement && active.closest(".relogin-backdrop")) {
+      return
+    }
+    const modal = document.querySelector<HTMLElement>(".modal")
+    if (modal && !(active instanceof HTMLElement && modal.contains(active))) {
+      returnFocus.current = modal
+    } else if (active instanceof HTMLElement && active !== document.body) {
+      returnFocus.current = active
+    }
+  }
+
+  // 덮개를 걷을 때 부른다 — 초점은 걷힌 그림이 들어간 뒤에 아래 효과가 돌려준다
+  function restoreFocus() {
+    restorePending.current = true
+  }
+
+  // 덮개가 걷힌 다음(reason이 null로 그려진 뒤) 초점을 돌려준다. 숨겨 둔 화면이 다시 보여야 초점이 들어간다 —
+  // 걷기 전에(setTimeout 0은 그림보다 먼저 돌 수 있다) 넣으면 숨은 단추라 들어가지 않고 body로 떨어진다 (F1 검토)
+  useEffect(() => {
+    if (reason !== null || !restorePending.current) {
+      return
+    }
+    restorePending.current = false
+    const target = returnFocus.current
+    returnFocus.current = null
+    if (target?.isConnected) {
+      target.focus()
+    }
+  }, [reason])
+
   useEffect(() => {
     const show = () => {
+      rememberFocus()
       setEmail(getSavedEmail() ?? "") // 창을 열 때 다시 읽는다 — 이 부품은 로그인한 내내 살아 있어서, 그사이 저장된 이메일이 생기거나 바뀌었을 수 있다
       setReason((current) => current ?? "expired") // 잠긴 채로 폴링이 401을 받아도 '잠겼습니다'가 '만료'로 바뀌지 않는다
     }
     // 다른 창이 잠그거나(토큰을 지움) 로그아웃하면 이 창도 바로 같은 창으로 가린다 — 뒤늦은 '만료' 창이나 로그인 화면으로 튕기는 일이 없게
     const onStorage = (event: StorageEvent) => {
       if (event.key === TOKEN_KEY && event.newValue === null) {
+        rememberFocus()
         setEmail(getSavedEmail() ?? "")
         setReason((current) => current ?? "locked")
+      } else if (event.key === TOKEN_KEY && getTestRun() !== null && sessionSub !== null && tokenSubject(event.newValue) === sessionSub) {
+        // 검사 모드 창(보조 모니터의 학생 화면): 같은 상담사가 자기 창에서 잠금을 풀면(새 토큰) 이 창도 이어진다 — 학생 쪽 화면에서 상담사 비밀번호를 치지 않게 (F1 검토)
+        if (expiredDuringLoad()) {
+          window.location.reload()
+          return
+        }
+        resetExpired()
+        setPassword("")
+        setError("")
+        setReason(null)
+        restoreFocus()
       } else if (event.key === EMAIL_KEY) {
         setEmail(event.newValue ?? "") // 다른 창에서 다른 사람이 로그인했으면 잠긴 창의 이메일도 그 사람으로 — 보이는 이메일과 비밀번호를 맞춰 볼 계정이 어긋나지 않게
       }
     }
+    // 머리말 '잠금' 단추 (F1, 피드백 ⑦): 자리 비움을 기다리지 않고 바로 — 토큰을 지우고(접속기록엔 lock) 같은 '잠겼습니다' 창. 다른 창은 토큰이 지워져 storage로 같이 잠긴다
+    const onLock = () => {
+      rememberFocus()
+      if (getToken() !== null) {
+        logout("lock")
+      }
+      setEmail(getSavedEmail() ?? "")
+      setReason((current) => current ?? "locked")
+    }
     window.addEventListener(SESSION_EXPIRED_EVENT, show)
     window.addEventListener("storage", onStorage)
+    window.addEventListener(LOCK_EVENT, onLock)
     return () => {
       window.removeEventListener(SESSION_EXPIRED_EVENT, show)
       window.removeEventListener("storage", onStorage)
+      window.removeEventListener(LOCK_EVENT, onLock)
     }
-  }, [])
+  }, [sessionSub])
 
   // 자리 비움 잠금 (4-8): 마우스 움직임 · 누르기 · 키 · 스크롤이 15분 없으면 토큰을 지우고 창을 덮는다 — 쓰던 글은 그대로, 비밀번호를 넣으면 이어서.
   // 조작 시각은 같은 브라우저의 모든 창이 나눠 보므로(localStorage) 다른 창 — 보조 모니터에서 답하는 학생 · 일지를 쓰는 다른 탭 — 이 쓰고 있으면 잠그지 않는다.
@@ -62,6 +124,7 @@ function SessionExpired() {
         arm(IDLE_MS - idle) // 다른 창에서 조작이 있었다 — 남은 만큼만 다시 잰다
         return
       }
+      rememberFocus()
       if (getToken() !== null) {
         logout("idle") // 접속기록엔 로그아웃(idle)으로 남기고 토큰을 지운다 (P5-4) — 창을 닫는 길은 비밀번호뿐
       }
@@ -112,6 +175,8 @@ function SessionExpired() {
       setReason(null)
       if (reload) {
         window.location.reload()
+      } else {
+        restoreFocus()
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {

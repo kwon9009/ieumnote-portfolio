@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react"
-import { NavLink, Outlet, useNavigate } from "react-router"
+import { Link, NavLink, Outlet, useNavigate } from "react-router"
 
-import { getMe, logout } from "../api"
+import { getMe, lockScreen, logout } from "../api"
 import type { CounselorOut } from "../types"
 import ServerCheck from "./ServerCheck"
 
-// 로그인한 뒤의 공통 틀: 위쪽 머리말(로고, 메뉴, 서버 끊김 알림, 이름, 로그아웃) + 아래 내용(Outlet)
+// 로그인한 뒤의 공통 틀: 위쪽 머리말(로고, 메뉴, 서버 끊김 알림, 준비 중인 기능, 이름, 잠금, 로그아웃) + 아래 내용(Outlet)
 function AppLayout() {
     const navigate = useNavigate() // 코드에서 다른 주소로 이동할 때 쓰는 함수
     const [me, setMe] = useState<CounselorOut | null>(null) // 로그인한 사람 정보. 없으면 null
@@ -40,7 +40,9 @@ function AppLayout() {
         </nav>
         <ServerCheck />
         <div className="account">
+          <Link to="/planned" className="account-link">준비 중인 기능</Link>  {/* 메뉴가 아니라 이름 옆 링크 — 메뉴는 4개 상한 (F1, 결정 27) */}
           {me && <span>{me.name} 선생님</span>}
+          <button type="button" onClick={lockScreen}>잠금</button>  {/* 즉시 잠금 (F1, 피드백 ⑦) — 15분 자리 비움 잠금과 같은 창, 비밀번호로 풀린다 */}
           <button type="button" onClick={handleLogout}>로그아웃</button>
         </div>
       </header>

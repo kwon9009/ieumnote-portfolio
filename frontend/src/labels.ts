@@ -84,3 +84,28 @@ export const CONSENT_CHOICE_LABEL: Record<ConsentChoice, string> = {
     student: "학생 본인",
     guardian: "보호자(법정대리인)",
 }
+
+// 준비 중인 기능 (F1, 결정 27 — 피드백 ⑧): 아직 없는 기능도 '있다'고 보이게. 화면 제자리의 '준비 중' 뱃지(SoonTag)와 '준비 중인 기능' 화면이 같은 이름을 쓴다.
+// soon = 준비 중(11월 계획, 결정 28), next = 다음 단계(모델 학습이 필요한 것). 기능이 생기면 여기서 빼고 그 자리의 뱃지도 지운다
+export type PlannedKey = "class_mode" | "other_device" | "sheet_scan" | "registry" | "external_results" | "export" | "transcript" | "ai_draft" | "profiles" | "encryption" | "guided_test" | "crisis_text"
+export type PlannedStage = "soon" | "next"
+
+export const PLANNED: { key: PlannedKey; name: string; line: string; stage: PlannedStage }[] = [
+    { key: "class_mode", name: "학급 실시", line: "세션 코드로 컴퓨터실 PC 여러 대에서 동시에 검사", stage: "soon" },
+    { key: "other_device", name: "다른 기기에서 실시", line: "태블릿 · 휴대폰에서 검사 화면만 — 1회용 코드로 열기", stage: "soon" },
+    { key: "sheet_scan", name: "검사지 인쇄 · 스캔", line: "이음노트가 인쇄한 검사지를 스캔 · 촬영하면 응답을 미리 채움 — 학교 검사지는 지금처럼 키 입력", stage: "soon" },
+    { key: "registry", name: "검사 등록 · 가져오기", line: "자격 · 사용권이 있는 검사를 직접 등록, 엑셀로 문항 가져오기", stage: "soon" },
+    { key: "external_results", name: "외부 검사 결과", line: "MMPI 등 전산 등록이 안 되는 검사의 점수 · 해석 요약 기록", stage: "soon" },
+    { key: "export", name: "실적 내보내기", line: "상담일지 목록 · 나이스 입력용 엑셀, 검사 결과 내보내기", stage: "soon" },
+    { key: "transcript", name: "축어록", line: "상담 녹음 파일을 이 PC 안에서 글로 옮기고 검수", stage: "soon" },
+    { key: "ai_draft", name: "AI 초안 · 요약", line: "이 PC 안의 AI가 일지 초안 · 축어록 요약 — 학생 이름은 보내지 않음", stage: "soon" },
+    { key: "profiles", name: "학교별 프로필", line: "순회 상담교사: 학교마다 따로 저장하고 골라서 열기", stage: "soon" },
+    { key: "encryption", name: "암호화 · 자동 백업", line: "상담 내용을 암호화해 저장, 매일 자동 백업", stage: "soon" },
+    { key: "guided_test", name: "문답형 진행", line: "AI가 문항을 읽어 주고 학생의 답을 받아 적음 (채점은 AI가 하지 않음)", stage: "next" },
+    { key: "crisis_text", name: "위기 문장 감지", line: "학생이 덧붙인 말에서 위기 신호를 찾아 알림", stage: "next" },
+]
+
+export const PLANNED_STAGE_LABEL: Record<PlannedStage, string> = {
+    soon: "준비 중",
+    next: "다음 단계",
+}

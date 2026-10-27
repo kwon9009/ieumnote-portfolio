@@ -5,8 +5,8 @@ from pydantic import BaseModel
 
 
 class LogoutIn(BaseModel):
-    """로그아웃 까닭 (P5-4) — idle: 자리 비움 잠금(4-8)이 토큰을 지우며 남긴다. 직접 누른 로그아웃은 비어 있다."""
-    reason: Literal["idle"] | None = None
+    """로그아웃 까닭 (P5-4) — idle: 자리 비움 잠금(4-8), lock: 머리말 '잠금' 단추(F1). 직접 누른 로그아웃은 비어 있다."""
+    reason: Literal["idle", "lock"] | None = None
 
 
 class TokenOut(BaseModel):

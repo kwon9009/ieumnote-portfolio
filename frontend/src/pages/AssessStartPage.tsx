@@ -5,8 +5,9 @@ import { ApiError, getAssessments, getRoster, getStudents, startRun } from "../a
 import { studentLabel, studentMatches, todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
 import type { AssessmentListItem, RunMode } from "../types"
+import SoonTag from "../components/SoonTag"
 
-// 실시 방식 (DEV_FLOW 결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C)은 쓸 수 있게 될 때 넣는다 — 준비 중인 것은 화면에 그리지 않는다 (4-2-d)
+// 실시 방식 (DEV_FLOW 결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C)은 고르는 줄이 아니라 '준비 중' 글 한 줄 (F1, 결정 27 — 4-2-d를 뒤집음)
 // 설명 글은 두지 않는다 — 제목이 할 일을 말하고, 상담사가 미리 알아야 할 한 가지(비밀번호)만 note로
 const MODES: { mode: RunMode; title: string; note?: string }[] = [
   { mode: "paper", title: "종이 실시 · 회수한 응답만 입력" },
@@ -223,6 +224,8 @@ function AssessStartPage() {
               {administeredOn === "" && <span className="form-error">실시일을 입력해 주세요</span>}
             </div>
           )}
+          {/* 학급 실시(방식 C): 고르는 줄이 아니라 글 한 줄 — 비활성 단추 · 막다른 클릭 없이 (결정 27) */}
+          <p className="mode-soon"><SoonTag name="class_mode" /> · 세션 코드로 여러 PC에서</p>
         </fieldset>
       </div>
 
