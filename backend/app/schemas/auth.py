@@ -1,5 +1,13 @@
 """로그인 관련 주소가 밖으로 내보내는 모양. DB 모양(models.py)과 따로 정한다."""
+from typing import Literal
+
 from pydantic import BaseModel
+
+
+class LogoutIn(BaseModel):
+    """로그아웃 까닭 (P5-4) — idle: 자리 비움 잠금(4-8)이 토큰을 지우며 남긴다. 직접 누른 로그아웃은 비어 있다."""
+    reason: Literal["idle"] | None = None
+
 
 class TokenOut(BaseModel):
     """로그인 성공하면 돌려주는 모양 (OAuth2 표준)."""

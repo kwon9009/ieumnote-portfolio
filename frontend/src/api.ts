@@ -120,6 +120,22 @@ export async function login(email: string, password: string): Promise<void> {
     expiredWhileLoading = false // 새로 로그인했으면 묵은 표시를 지운다 — 만료 창은 부르기 전에 값을 읽어 둔다(SessionExpired)
 }
 
+// 로그아웃 (P5-4): 서버 접속기록에 남기고 브라우저의 토큰을 지운다 — 로그아웃 단추 · 자리 비움 잠금(idle) · '다른 계정으로 로그인'이 다 이걸 부른다.
+// 기록 요청은 응답을 기다리지 않는 한 발(keepalive — 화면이 바로 로그인 화면으로 가도 요청은 간다). apiFetch를 거치지 않는다: 만료된 토큰이면 401이 만료 창을 띄울 텐데,
+// 나가는 사람에게 띄울 까닭이 없다. 토큰이 없으면(이미 잠긴 뒤) 기록 없이 지우기만
+export function logout(reason?: "idle"): void {
+    const token = getToken()
+    if (token) {
+        fetch("/api/auth/logout", {
+            method: "POST",
+            keepalive: true,
+            headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ reason: reason ?? null }),
+        }).catch(() => undefined)
+    }
+    clearToken()
+}
+
 // 토큰 안의 시각(찍은 때 iat · 만료 exp, 초 → 밀리초). 서명은 확인하지 않는다 — 확인은 서버가, 여기선 '절반이 지났나'만 본다
 function tokenTimes(token: string): { iat: number; exp: number } | null {
     try {

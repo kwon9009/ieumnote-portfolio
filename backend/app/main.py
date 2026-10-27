@@ -12,10 +12,13 @@ from fastapi.responses import FileResponse
 
 from .core.config import DOCS_ENABLED, FRONTEND_DIST
 from .routers import alerts, assessments, auth, cases, dashboard, health, memos, notes, runs, schedule, students
+from .core.request_context import ClientIPMiddleware
 
 # API 문서(/docs · /openapi.json)는 개발 PC(APP_ENV=dev)에서만 — 시연 · 설치형에선 주소 구조를 내보내지 않는다 (P5 점검 2)
 app = FastAPI(title="이음노트 API", version="0.1.0",
               docs_url="/docs" if DOCS_ENABLED else None, redoc_url=None, openapi_url="/openapi.json" if DOCS_ENABLED else None)
+
+app.add_middleware(ClientIPMiddleware)  # 요청마다 접속지(IP)를 기억 — 모든 접속기록(AuditLog)에 붙는다 (P5-4)
 
 # CORS 설정 없음 : 화면은 Vite 프록시(/api)를 거쳐 같은 출처로 요청하므로 필요 없음.
 

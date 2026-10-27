@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient       # FastAPI 테스트용 클라이언트. 앱을 직접 호출하므로 서버를 띄우지 않아도 됨
 from sqlalchemy.orm import sessionmaker         # DB 세션을 찍어 내는 틀을 만드는 도구
 
+from app.core import login_guard                # 로그인 실패 · 접속기록 상한(메모리) — 시험마다 비운다
 from app.core.clock import current_school_year  # 학생의 학년도 — 올해 학년도로 넣어야 전교생 찾기(올해만) 시험이 해를 넘겨도 산다
 from app.core.security import hash_password     # 비밀번호를 해시로 바꾸는 함수
 from app.database import Base, get_db, make_engine  # Base: 모든 테이블 모델의 뿌리 / get_db: 요청마다 DB 세션을 빌려주는 의존성 / make_engine: 외래 키 검사가 켜진 엔진
@@ -18,6 +19,16 @@ from app.models import Case, Counselor, SessionNote, Student  # 테이블 모델
 # 테스트 상담사 공통 비밀번호의 해시.
 # Argon2는 일부러 느려서(1-1 ①), 테스트마다 다시 만들지 않고 이 파일을 읽을 때 한 번만 만든다
 TEST_PASSWORD_HASH = hash_password("test-pass-1234")
+
+
+@pytest.fixture(autouse=True)
+def fresh_login_guard():
+    """로그인 실패 기록 · 접속지별 실패 기록 상한은 프로세스 메모리에 남으므로 시험마다 비운다 (test_auth · test_audit_access)."""
+    login_guard._failures.clear()
+    login_guard._records.clear()
+    yield
+    login_guard._failures.clear()
+    login_guard._records.clear()
 
 
 def add_test_data(db):

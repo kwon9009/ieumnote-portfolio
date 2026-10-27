@@ -148,7 +148,10 @@ def import_students_csv(
 def read_student(
     student: Annotated[Student, Depends(get_my_student)],  # 내 학생 또는 담당 없는 학생 — 남의 학생은 404
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
 ):
-    """학생 한 명의 기본 정보 (4-9-d) — '학생 정보' 칸이 이름 · 자리 · 생년월일 · 관심군을 채우려고. 점수가 없으니 열람 기록은 남기지 않는다.
+    """학생 한 명의 기본 정보 (4-9-d) — '학생 정보' 칸이 이름 · 자리 · 생년월일 · 관심군을 채우려고. 생년월일 · 관심군이 있으니 접속기록을 남긴다(view_student, P5-4).
     주소 순서: /students/roster 가 먼저 등록돼 있어 'roster'가 학생 번호로 읽히지 않는다."""
+    db.add(AuditLog(counselor_id=counselor.id, action="view_student", target_type="student", target_id=student.id))
+    db.commit()
     return student_detail(student, counselor.id)

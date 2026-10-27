@@ -1,20 +1,39 @@
-"""로그인 주소. 이메일과 비밀번호를 확인하고 로그인 토큰을 내어준다"""
+"""로그인 주소. 이메일과 비밀번호를 확인하고 로그인 토큰을 내어준다. 로그인 · 실패 · 로그아웃은 접속기록에 남는다 (P5-4)"""
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from ..core import login_guard
 from ..core.config import SESSION_MAX_MINUTES
+from ..core.request_context import current_client_ip
 from ..core.security import DUMMY_HASH, create_access_token, decode_access_token_payload, session_started_at, verify_password
 from ..database import get_db
 from ..deps import get_current_counselor, oauth2_scheme
-from ..models import Counselor
-from ..schemas.auth import CounselorOut, TokenOut
+from ..models import AuditLog, Counselor
+from ..schemas.auth import CounselorOut, LogoutIn, TokenOut
 
 router = APIRouter()
+
+
+def record(db: Session, action: str, counselor: Counselor | None, detail: str | None = None) -> None:
+    """접속기록 한 줄 (P5-4): login · login_failed · logout. 접속지(IP)는 AuditLog 기본값이 요청에서 채운다."""
+    db.add(AuditLog(counselor_id=counselor.id if counselor else None, action=action, target_type="counselor",
+                    target_id=counselor.id if counselor else None, detail=detail))
+    db.commit()
+
+
+EMAIL_SHAPE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def tried_email(username: str) -> str:
+    """없는 이메일로 실패했을 때 남길 값 — 이메일 꼴일 때만 그대로(200자까지), 아니면 표시만. 이메일 칸에 잘못 친 비밀번호가 2년 보관되는 접속기록에 남지 않게 (P5-4 검토)."""
+    value = username.strip()
+    return value[:200] if EMAIL_SHAPE.match(value) else "(이메일 꼴 아님)"
+
 
 # 로그인 API
 @router.post("/auth/login", response_model=TokenOut)
@@ -36,6 +55,8 @@ def login(
 
     if counselor is None or not password_ok:  # 이메일이 없거나, 비밀번호가 틀리면
         login_guard.record_failure(form.username)
+        if login_guard.may_record_failure(current_client_ip()):  # 접속지마다 잠금 시간 안에 50줄까지 — 잠긴 뒤(429)와 함께, 홍수가 표를 키우지 못하게
+            record(db, "login_failed", counselor, detail=None if counselor else tried_email(form.username))  # 상담사가 있으면 번호로 충분
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="이메일 또는 비밀번호가 올바르지 않습니다.", # 둘 중 무엇이 틀렸는지 알려주면 가입 여부가 새므로, 그냥 "둘 중 하나가 틀렸다"라고만 알려준다
@@ -43,7 +64,20 @@ def login(
         )
 
     login_guard.clear(form.username)
-    return {"access_token": create_access_token(counselor.id), "token_type": "bearer"}  # 로그인 토큰을 만들어서 돌려준다
+    token = create_access_token(counselor.id)  # record()의 commit 뒤에 읽으면 상담사를 다시 조회하므로 먼저 만든다
+    record(db, "login", counselor)
+    return {"access_token": token, "token_type": "bearer"}  # 로그인 토큰을 만들어서 돌려준다
+
+
+@router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+    body: LogoutIn | None = None,
+):
+    """로그아웃을 접속기록에 남긴다 (P5-4). 토큰은 서버가 기억하지 않으므로(JWT) 지우는 것은 브라우저 몫 — 만료 전까지 유효한 것은 그대로(P5 메모)."""
+    record(db, "logout", counselor, detail=body.reason if body else None)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 @router.post("/auth/refresh", response_model=TokenOut)
 def refresh(

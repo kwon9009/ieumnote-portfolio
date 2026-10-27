@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { NavLink, Outlet, useNavigate } from "react-router"
 
-import { clearToken, getMe } from "../api"
+import { getMe, logout } from "../api"
 import type { CounselorOut } from "../types"
 import ServerCheck from "./ServerCheck"
 
@@ -23,7 +23,7 @@ function AppLayout() {
     }, [])
 
     function handleLogout() {
-        clearToken() // 브라우저의 토큰을 지우는 것이 곧 로그아웃
+        logout() // 접속기록에 남기고 브라우저의 토큰을 지운다 (P5-4)
         navigate("/login", { replace: true}) // 로그인 화면으로 보내고, 뒤로 가기로 돌아오지 않게
     }
 

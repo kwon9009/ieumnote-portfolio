@@ -1,7 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 import { useNavigate } from "react-router"
 
-import { ApiError, EMAIL_KEY, SESSION_EXPIRED_EVENT, TOKEN_KEY, clearSavedEmail, clearToken, expiredDuringLoad, getSavedEmail, getToken, login, resetExpired } from "../api"
+import { ApiError, EMAIL_KEY, SESSION_EXPIRED_EVENT, TOKEN_KEY, clearSavedEmail, expiredDuringLoad, getSavedEmail, getToken, login, logout, resetExpired } from "../api"
 import { getTestRun } from "../testMode"
 
 const IDLE_LOCK_MINUTES = 15 // 자리 비움 잠금 (4-8): 이만큼 조작이 없으면 잠근다. 설정 화면 없이 값은 여기 하나 — 학운위가 '자동 차단 시간'을 물으면 이 값
@@ -63,7 +63,7 @@ function SessionExpired() {
         return
       }
       if (getToken() !== null) {
-        clearToken() // 브라우저의 토큰을 지운다 — 창을 닫는 길은 비밀번호뿐
+        logout("idle") // 접속기록엔 로그아웃(idle)으로 남기고 토큰을 지운다 (P5-4) — 창을 닫는 길은 비밀번호뿐
       }
       setEmail(getSavedEmail() ?? "")
       setReason((current) => current ?? "locked")
@@ -129,7 +129,7 @@ function SessionExpired() {
     if (!window.confirm("저장하지 않은 내용은 사라집니다. 다른 계정으로 로그인할까요?")) {
       return
     }
-    clearToken()
+    logout() // 토큰이 남아 있으면(만료만 됐을 때) 기록도 남긴다 — 잠긴 뒤라면 지우기만 (P5-4)
     clearSavedEmail()
     navigate("/login", { replace: true })
   }

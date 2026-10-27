@@ -11,14 +11,6 @@ from app.core.security import create_access_token ,decode_access_token
 from app.routers import auth as auth_router
 
 
-@pytest.fixture(autouse=True)
-def fresh_login_guard():
-    """로그인 실패 기록은 프로세스 메모리에 남으므로 시험마다 비운다."""
-    login_guard._failures.clear()
-    yield
-    login_guard._failures.clear()
-
-
 def login(client, email, password):
     """로그인 폼(username, password)을 보낸다. 이메일은 username 칸에 넣는다"""
     return client.post("/api/auth/login", data={"username": email, "password": password})
