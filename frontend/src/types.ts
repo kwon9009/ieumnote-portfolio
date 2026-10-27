@@ -267,8 +267,8 @@ export type LatestRunOut = {
 
 export type DashboardStudentRow = StudentListItem  // 홈의 담당 학생 표 = 학생 목록과 같은 줄 (4-4)
 
-// 알림 내역 한 줄. level은 결과 화면과 같은 계산
-export type DashboardAlertOut = {
+// 알림 한 줄 — 홈 알림 내역과 머리말 알림 창(F2)이 같은 줄 (schemas/alert.py AlertRowOut). level은 결과 화면과 같은 계산
+export type AlertRowOut = {
     id: number
     student_id: number
     display_code: string
@@ -286,7 +286,7 @@ export type DashboardAlertOut = {
 }
 
 // 맨 위 붉은 띠: 아직 확인하지 않은 위기 알림 중 가장 최근 것 + 외 N건
-export type CrisisBanner = { alert: DashboardAlertOut; more: number }
+export type CrisisBanner = { alert: AlertRowOut; more: number }
 
 // 일정 종류 (models.py ScheduleItem.kind)
 export type ScheduleKind = "counseling" | "guardian" | "retest" | "class_test" | "meeting" | "other"
@@ -344,7 +344,7 @@ export type DashboardOut = {
     counts: DashboardCounts
     banner: CrisisBanner | null
     students: DashboardStudentRow[]
-    alerts: DashboardAlertOut[]     // 최근 것부터, 최대 20건
+    alerts: AlertRowOut[]     // 최근 것부터, 최대 20건 — 전체는 머리말 알림 창(F2)
     overdue: ScheduleItemOut[]      // 지난 일정 — 학생 일정만, 오늘 0시 전 · 2주 안 · 아직 예정(4-7) + 오늘 완료한 것(status done, 흐리게 — F1)
     schedule: ScheduleItemOut[]     // 오늘 · 내일, 시각순 — 홈은 오늘만 줄로, 내일은 수만 센다 (F1)
     later: ScheduleItemOut[]        // 모레부터 앞으로 잡힌 것 전부(취소 빼고), 시각순 — 홈은 '이번 주 남은 일정' 수만 센다 (F1)
@@ -357,7 +357,7 @@ export type MemoUpdate = {
     done?: boolean
 }
 
-// ── 위기 알림: POST /api/alerts/{id}/ack · GET /api/alerts/pending (schemas/alert.py) ──
+// ── 위기 알림: POST /api/alerts/{id}/ack · GET /api/alerts/pending · GET /api/alerts (schemas/alert.py) ──
 
 export type AlertAckOut = {
     id: number
@@ -365,6 +365,13 @@ export type AlertAckOut = {
     acknowledged_by_name: string
     acknowledged_at: string
     already_acknowledged: boolean   // 이미 확인된 알림이었으면 true (사람 · 시각은 처음 것 그대로)
+}
+
+// 머리말 알림 창 (F2): 미확인 전부(처음 열 때만) + 확인한 알림 한 장(20건), '더 보기'는 before로 이어서
+export type AlertListOut = {
+    unacked: AlertRowOut[]
+    acked: AlertRowOut[]
+    more: boolean                   // 더 오래된 확인한 알림이 있나 — '더 보기'
 }
 
 // 새 알림 폴링: 수와 번호만 (내용은 대시보드를 다시 받을 때)

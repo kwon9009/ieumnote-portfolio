@@ -32,7 +32,7 @@ app.include_router(assessments.router, prefix="/api")  # /api/assessments (쓸 �
 app.include_router(runs.router, prefix="/api")       # /api/runs (시작) · /form (문항) · /answers/{no} (저장) · /submit (제출) · /{run_id} (결과) · /students/{id}/runs (이력)
 app.include_router(dashboard.router, prefix="/api")  # /api/dashboard (오늘 먼저 볼 것, P4 4-1)
 app.include_router(memos.router, prefix="/api")      # /api/memos (대시보드 체크 목록)
-app.include_router(alerts.router, prefix="/api")     # /api/alerts/{id}/ack (확인 처리) · /api/alerts/pending (새 알림 폴링, P4 4-2)
+app.include_router(alerts.router, prefix="/api")     # /api/alerts/{id}/ack (확인 처리) · /api/alerts/pending (새 알림 폴링, P4 4-2) · /api/alerts (머리말 알림 창, F2)
 app.include_router(schedule.router, prefix="/api")   # /api/schedule (잡기 · 완료 · 취소) · /api/students/{id}/schedule (다음 일정, 4-6)
 
 

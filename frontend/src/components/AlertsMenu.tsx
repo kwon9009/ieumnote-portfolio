@@ -1,0 +1,197 @@
+import { useEffect, useRef, useState, type RefObject } from "react"
+import { useLocation } from "react-router"
+
+import { ackAlert, ApiError, getAlerts } from "../api"
+import { todayISO } from "../format"
+import type { AlertRowOut, PendingAlerts } from "../types"
+import AlertRow from "./AlertRow"
+
+// 머리말 '알림' 단추 + 알림 창 (F2, 피드백 ① — 머리말에서, 많아도 전부 확인). 수는 머리말의 폴링(AppLayout)이 준다 — 어느 화면에서든 보인다.
+// 창은 단추 아래로 펼쳐지는 목록이다(모달이 아님 — 뒤 화면을 어둡게 가리지 않고, 날짜 창 위에서도 열린다). 미확인은 전부, 확인한 알림은 20건씩 '더 보기'.
+// 열 때마다 서버에 열람 기록 한 줄(학생 이름 · 위기 내용이 나오므로). Esc · 바깥 누르기 · '닫기' · 다른 화면으로 가면 닫힌다(Esc는 초점을 단추로 — 날짜 창이 떠 있으면 그 창으로 — 돌려준다)
+function AlertsMenu({ pending, onChanged }: {
+  pending: PendingAlerts | null // 머리말 폴링의 마지막 값 — 아직 모르면 null
+  onChanged: () => void // 창에서 확인 처리를 했을 때 — 머리말 수와 홈 화면을 바로 다시 맞춘다
+}) {
+  const location = useLocation()
+  const [openOn, setOpenOn] = useState<string | null>(null) // 창을 연 화면의 주소 — 다른 화면으로 가면(줄의 결과 링크 포함) 저절로 닫힌다
+  const open = openOn === location.pathname
+  const button = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    function onPointerDown(event: MouseEvent) {
+      const target = event.target as Node
+      if (!panel.current?.contains(target) && !button.current?.contains(target)) {
+        setOpenOn(null) // 바깥을 누르면 닫는다 (단추는 제 onClick이 여닫는다)
+      }
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.isComposing || document.querySelector(".relogin-backdrop")) {
+        return // 잠금 · 만료 창이 떠 있으면 가로채지 않는다
+      }
+      const active = document.activeElement
+      if (panel.current?.contains(active) || active === button.current || active === document.body) {
+        event.preventDefault()
+        setOpenOn(null)
+        const modal = document.querySelector<HTMLElement>(".modal")
+        ;(modal ?? button.current)?.focus() // 연 자리로 — 날짜 창이 떠 있으면 그 창으로(창 밖 단추에 남으면 Esc · Tab이 창에 닿지 않는다), 아니면 단추로
+      }
+    }
+    document.addEventListener("mousedown", onPointerDown)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [open])
+
+  const unacked = pending?.unacked ?? 0
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="alerts-button"
+        aria-expanded={open}
+        aria-controls="alerts-panel"
+        aria-label={unacked > 0 ? `알림, 미확인 ${unacked}건` : "알림"}
+        data-crisis={(pending?.crisis_unacked ?? 0) > 0}
+        onClick={() => setOpenOn(open ? null : location.pathname)}
+      >
+        알림{unacked > 0 && <span className="alerts-count">{unacked}</span>}
+      </button>
+      {open && <AlertsPanel panelRef={panel} onClose={() => setOpenOn(null)} onChanged={onChanged} />}
+    </>
+  )
+}
+
+// 창의 내용: 열 때 한 번 받는다(미확인 전부 + 확인한 알림 20건). 확인 처리는 그 줄만 고친다 — 줄이 사라지지 않고 '○○ 확인'으로 남아 무엇을 했는지 보인다
+function AlertsPanel({ panelRef, onClose, onChanged }: {
+  panelRef: RefObject<HTMLDivElement | null>
+  onClose: () => void
+  onChanged: () => void
+}) {
+  const [unacked, setUnacked] = useState<AlertRowOut[] | null>(null) // null = 불러오는 중
+  const [acked, setAcked] = useState<AlertRowOut[]>([])
+  const [more, setMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [acking, setAcking] = useState<number | null>(null)
+  const [error, setError] = useState("")
+  const today = todayISO()
+
+  useEffect(() => {
+    let stale = false // 받는 사이에 창을 닫으면 늦게 온 응답을 버린다
+    getAlerts()
+      .then((page) => {
+        if (!stale) {
+          setUnacked(page.unacked)
+          setAcked(page.acked)
+          setMore(page.more)
+        }
+      })
+      .catch((err) => {
+        if (!stale) {
+          setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+        }
+      })
+    return () => { stale = true }
+  }, [])
+
+  // '더 보기': 받은 확인한 알림의 마지막 번호로 이어 받는다. 창에서 방금 확인한 오래된 알림이 다음 장에 다시 오면 겹치지 않게 뺀다
+  async function loadMore() {
+    const last = acked[acked.length - 1]
+    if (!last || loadingMore) {
+      return
+    }
+    setLoadingMore(true)
+    setError("")
+    try {
+      const page = await getAlerts(last.id)
+      setAcked((rows) => {
+        const seen = new Set([...(unacked ?? []), ...rows].map((row) => row.id))
+        return [...rows, ...page.acked.filter((row) => !seen.has(row.id))]
+      })
+      setMore(page.more)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    } finally {
+      setLoadingMore(false)
+    }
+  }
+
+  // 확인 처리(4-2와 같은 주소): 그 줄을 '○○ 확인'으로 바꾸고, 머리말 수 · 홈을 다시 맞춘다. 단추가 사라지니 초점은 창 제목으로
+  async function ack(alertId: number) {
+    if (acking !== null) {
+      return
+    }
+    setAcking(alertId)
+    setError("")
+    try {
+      const done = await ackAlert(alertId)
+      setUnacked((rows) => rows && rows.map((row) => (
+        row.id === alertId ? { ...row, acknowledged_at: done.acknowledged_at, acknowledged_by_name: done.acknowledged_by_name } : row
+      )))
+      onChanged()
+      document.getElementById("alerts-panel-title")?.focus()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    } finally {
+      setAcking(null)
+    }
+  }
+
+  const left = unacked?.filter((row) => row.acknowledged_at === null).length ?? 0
+  return (
+    // 줄의 결과 링크를 누르면 닫는다 — 같은 주소로 가는 링크여도
+    <div
+      ref={panelRef}
+      id="alerts-panel"
+      className="alerts-panel"
+      role="dialog"
+      aria-labelledby="alerts-panel-title"
+      onClick={(event) => { if ((event.target as HTMLElement).closest("a")) onClose() }}
+    >
+      <div className="alerts-panel-head">
+        <h3 id="alerts-panel-title" tabIndex={-1}>알림</h3>  {/* tabIndex -1 : 확인 처리 뒤 초점을 받을 수 있게 (Tab 순서엔 안 들어감) */}
+        {left > 0 && <span className="badge-crisis">미확인 {left}</span>}
+        <button type="button" className="modal-close" onClick={onClose}>닫기</button>
+      </div>
+      {error && <p className="form-error">{error}</p>}
+      {unacked === null ? (
+        !error && <p className="muted">불러오는 중…</p>
+      ) : unacked.length === 0 && acked.length === 0 ? (
+        <p className="muted">알림이 없습니다.</p>
+      ) : (
+        <>
+          {unacked.length > 0 && (
+            <>
+              <p className="alerts-section">미확인</p>  {/* 오래된 미확인도 맨 위 — 확인한 알림 뒤로 묻히지 않게 */}
+              <ul className="alert-list">
+                {unacked.map((alert) => <AlertRow key={alert.id} alert={alert} today={today} busy={acking !== null} onAck={ack} />)}
+              </ul>
+            </>
+          )}
+          {acked.length > 0 && (
+            <>
+              <p className="alerts-section">확인한 알림</p>
+              <ul className="alert-list">
+                {acked.map((alert) => <AlertRow key={alert.id} alert={alert} today={today} busy={acking !== null} onAck={ack} />)}
+              </ul>
+            </>
+          )}
+          {more && (
+            <button type="button" className="link-button alerts-more" disabled={loadingMore} onClick={loadMore}>
+              {loadingMore ? "불러오는 중…" : "더 보기"}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+export default AlertsMenu

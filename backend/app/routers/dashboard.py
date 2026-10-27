@@ -11,13 +11,13 @@ from ..deps import get_current_counselor
 from ..models import AuditLog, Counselor, Memo, RiskAlert, ScheduleItem
 from ..schemas.dashboard import DashboardOut
 from ..schemas.schedule import STUDENT_KINDS
-from ..services.run_summary import acknowledger_names, alert_out, saved_answer
+from ..services.run_summary import acknowledger_names, alert_row
 from ..services.schedules import schedule_out
 from ..services.student_rows import build_student_rows  # 담당 학생 표는 학생 목록과 같은 계산 (4-4)
 
 router = APIRouter()
 
-ALERTS_SHOWN = 20  # 알림 내역은 최근 20건까지 — 전체 보기는 나중에 알림 화면에서
+ALERTS_SHOWN = 20  # 알림 내역은 최근 20건까지 — 전체는 머리말 알림 창(F2, routers/alerts.list_alerts)
 OVERDUE_DAYS = 14  # 지난 예정 일정은 2주까지만 보인다 — 그보다 오래된 것은 조용히 빠진다 (4-7)
 
 
@@ -49,30 +49,8 @@ def read_dashboard(
     )
     student_of = {student.id: student for student in students}  # 알림 줄의 학생 코드 · 이름
     name_of = acknowledger_names(db, alerts)  # 확인한 상담사 이름
-    alert_rows = []
-    for alert in alerts:
-        run = runs_by_id.get(alert.run_id)
-        if run is not None:
-            state = alert_out(run.assessment.definition, alert, saved_answer(run, alert.item_no))
-            level, answer_changed = state["level"], state["answer_changed"]
-        else:  # 검사 밖의 신호(P3 키워드 감지 등)는 아직 없다 — 오면 '위기'로 보여 준다
-            level, answer_changed = "crisis", False
-        alert_rows.append({
-            "id": alert.id,
-            "student_id": alert.student_id,
-            "display_code": student_of[alert.student_id].display_code,
-            "name": student_of[alert.student_id].name,
-            "case_id": case_of.get(alert.student_id),
-            "run_id": alert.run_id,
-            "item_no": alert.item_no,
-            "source": alert.source,
-            "level": level,
-            "answer_changed": answer_changed,
-            "detail": alert.detail,
-            "created_at": alert.created_at,
-            "acknowledged_by_name": name_of.get(alert.acknowledged_by),
-            "acknowledged_at": alert.acknowledged_at,
-        })
+    alert_rows = [alert_row(alert, student_of[alert.student_id], case_of.get(alert.student_id), runs_by_id.get(alert.run_id), name_of.get(alert.acknowledged_by))
+                  for alert in alerts]  # 머리말 알림 창(F2)과 같은 줄
     # 맨 위 띠: 아직 확인하지 않은 '위기' 상태 알림만 (확인 권장은 목록에서)
     unacked_crisis = [row for row in alert_rows if row["acknowledged_at"] is None and row["level"] == "crisis"]
     banner = {"alert": unacked_crisis[0], "more": len(unacked_crisis) - 1} if unacked_crisis else None

@@ -1,14 +1,33 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, NavLink, Outlet, useNavigate } from "react-router"
 
-import { getMe, lockScreen, logout } from "../api"
-import type { CounselorOut } from "../types"
+import { ApiError, getMe, getPendingAlerts, lockScreen, logout } from "../api"
+import type { CounselorOut, PendingAlerts } from "../types"
+import AlertsMenu from "./AlertsMenu"
 import ServerCheck from "./ServerCheck"
 
-// 로그인한 뒤의 공통 틀: 위쪽 머리말(로고, 메뉴, 서버 끊김 알림, 준비 중인 기능, 이름, 잠금, 로그아웃) + 아래 내용(Outlet)
+const POLL_MS = 20_000 // 새 알림을 몇 초마다 묻나 — 설치형 PC 한 대면 폴링으로 충분 (DEV_FLOW 4-2). 머리말이 묻는다(F2) — 어느 화면에서든 수가 보이게, 전엔 홈만
+
+// 안쪽 화면이 받는 것 (Outlet context) — 홈은 이 값이 바뀌면 대시보드를 다시 받는다 (F2: 폴링은 머리말 한 곳)
+export type AlertsContext = {
+    pending: PendingAlerts | null // 마지막으로 받은 미확인 수 · 번호. 아직 모르면 null
+    pollFailed: boolean // 폴링이 1분 넘게(3번 연속) 실패 — 홈이 '연결이 끊겨…'를 띄운다
+    refreshPending: () => void // 확인 처리 뒤 — 머리말 수를 바로 다시 맞춘다 (다음 폴링을 기다리지 않게)
+}
+
+// 같은 값이면 상태를 바꾸지 않는다 — 20초마다 홈이 괜히 다시 비교하지 않게
+function samePending(a: PendingAlerts, b: PendingAlerts): boolean {
+    return a.unacked === b.unacked && a.crisis_unacked === b.crisis_unacked
+        && a.newest_crisis_id === b.newest_crisis_id && a.newest_unacked_id === b.newest_unacked_id
+}
+
+// 로그인한 뒤의 공통 틀: 위쪽 머리말(로고, 메뉴, 서버 끊김 알림, 준비 중인 기능, 알림, 이름, 잠금, 로그아웃) + 아래 내용(Outlet)
 function AppLayout() {
     const navigate = useNavigate() // 코드에서 다른 주소로 이동할 때 쓰는 함수
     const [me, setMe] = useState<CounselorOut | null>(null) // 로그인한 사람 정보. 없으면 null
+    const [pending, setPending] = useState<PendingAlerts | null>(null)
+    const [pollFailed, setPollFailed] = useState(false)
+    const pollFailures = useRef(0) // 폴링 연속 실패 수 — 한두 번 끊김은 조용히, 1분 넘게 끊기면 알린다
 
     // 틀이 처음 그려진 뒤 한 번: 내가 누구인지 서버에 묻는다
     useEffect(() => {
@@ -21,6 +40,37 @@ function AppLayout() {
         }
         loadMe()
     }, [])
+
+    // 새 알림이 있나 (P4 4-2 → F2에서 머리말로): 수와 번호만 묻는 주소라 열람 기록이 남지 않고, 로그인 시간도 늘리지 않는다(background)
+    const refreshPending = useCallback(async () => {
+        try {
+            const fresh = await getPendingAlerts()
+            pollFailures.current = 0
+            setPollFailed(false)
+            setPending((current) => (current !== null && samePending(current, fresh) ? current : fresh))
+        } catch (err) {
+            if (err instanceof ApiError && err.status === 401) {
+                return // 로그인 만료 — 이유는 만료 창이 알려 준다. 연결 실패로 세지 않는다 (다시 로그인하면 다음 폴링부터 그대로 이어진다)
+            }
+            pollFailures.current += 1
+            if (pollFailures.current >= 3) {
+                setPollFailed(true)
+            }
+        }
+    }, [])
+
+    // 처음 한 번 묻고, 그 뒤엔 POLL_MS마다. 탭이 안 보이면 쉰다
+    useEffect(() => {
+        refreshPending()
+        const timer = setInterval(() => {
+            if (!document.hidden) {
+                refreshPending()
+            }
+        }, POLL_MS)
+        return () => clearInterval(timer)
+    }, [refreshPending])
+
+    const alertsContext = useMemo<AlertsContext>(() => ({ pending, pollFailed, refreshPending }), [pending, pollFailed, refreshPending])
 
     function handleLogout() {
         logout() // 접속기록에 남기고 브라우저의 토큰을 지운다 (P5-4)
@@ -41,6 +91,7 @@ function AppLayout() {
         <ServerCheck />
         <div className="account">
           <Link to="/planned" className="account-link">준비 중인 기능</Link>  {/* 메뉴가 아니라 이름 옆 링크 — 메뉴는 4개 상한 (F1, 결정 27) */}
+          <AlertsMenu pending={pending} onChanged={refreshPending} />  {/* 알림 단추 + 창 (F2, 피드백 ①) — 메뉴가 아니라 머리말 단추 */}
           {me && <span>{me.name} 선생님</span>}
           <button type="button" onClick={lockScreen}>잠금</button>  {/* 즉시 잠금 (F1, 피드백 ⑦) — 15분 자리 비움 잠금과 같은 창, 비밀번호로 풀린다 */}
           <button type="button" onClick={handleLogout}>로그아웃</button>
@@ -48,8 +99,8 @@ function AppLayout() {
       </header>
 
       <main className="app-main">
-        {/* 학생 목록 · 케이스 화면 등이 이 자리에 들어간다 */}
-        <Outlet />
+        {/* 학생 목록 · 케이스 화면 등이 이 자리에 들어간다. 홈은 알림 수(context)를 받아 바뀌면 다시 불러온다 */}
+        <Outlet context={alertsContext} />
       </main>
     </>
     )

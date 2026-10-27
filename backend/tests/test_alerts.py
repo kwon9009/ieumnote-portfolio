@@ -1,4 +1,5 @@
-"""위기 알림 주소 시험 (P4 4-2): 확인 처리(누가 · 언제, 처음 것이 남음, 내 것만) · 새 알림 폴링(수와 번호만, 열람 기록 없음)."""
+"""위기 알림 주소 시험 (P4 4-2): 확인 처리(누가 · 언제, 처음 것이 남음, 내 것만) · 새 알림 폴링(수와 번호만, 열람 기록 없음) ·
+머리말 알림 창 목록(F2: 미확인 전부 + 확인한 것 20건씩, 홈 내역과 같은 줄, 열람 기록)."""
 from datetime import datetime, timedelta
 
 import pytest
@@ -37,6 +38,12 @@ def crisis_alert_for(client, headers, code):
     return alert["id"], run_id
 
 
+def alerts_page(client, headers, before=None):
+    response = client.get("/api/alerts" if before is None else f"/api/alerts?before={before}", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
 def pending(client, headers):
     response = client.get("/api/alerts/pending", headers=headers)
     assert response.status_code == 200, response.text
@@ -46,6 +53,7 @@ def pending(client, headers):
 def test_alert_endpoints_require_login(client):
     assert client.post("/api/alerts/1/ack").status_code == 401
     assert client.get("/api/alerts/pending").status_code == 401
+    assert client.get("/api/alerts").status_code == 401
 
 
 def test_acknowledging_records_who_and_when_and_clears_the_banner(client, login_as, db):
@@ -123,3 +131,67 @@ def test_pending_counts_only_my_unacknowledged_alerts_without_an_audit_row(clien
 
     db.expire_all()
     assert db.query(AuditLog).filter(AuditLog.action.in_(["view_dashboard", "view_alerts"])).count() == 0  # 폴링은 열람 기록을 남기지 않는다 (결과 열람 view_run은 별개)
+
+
+def test_alert_list_shows_all_my_unacked_then_acked_with_the_home_row(client, login_as, db):
+    """머리말 알림 창(F2, 피드백 ①): 미확인은 전부(최근 것부터) · 확인한 것은 한 장 · 남의 학생 것은 빠진다.
+    줄은 홈 알림 내역과 같은 모양 · 같은 상태 계산(답을 낮추면 '확인 권장 · 답 바뀜'). 열 때마다 열람 기록 한 줄(view_alerts)."""
+    me = login_as("test@school.kr")
+    other = login_as("other@school.kr")
+    crisis_alert_for(client, other, "1-1-02")  # 남의 학생 — 내 창에 나오면 안 된다
+    first, _ = crisis_alert_for(client, me, "2-1-07")
+    second, second_run = crisis_alert_for(client, me, "3-2-12")
+    third, _ = crisis_alert_for(client, me, "2-1-07")
+    answer(client, me, second_run, 9, 0)  # 답을 낮춤 → 확인 권장(답 바뀜), 여전히 미확인
+    client.post(f"/api/alerts/{first}/ack", headers=me)
+
+    body = alerts_page(client, me)
+
+    assert [row["id"] for row in body["unacked"]] == [third, second]
+    assert [row["id"] for row in body["acked"]] == [first]
+    assert body["more"] is False
+    assert body["acked"][0]["acknowledged_by_name"] == "테스트상담사"
+    assert next(row for row in body["unacked"] if row["id"] == second)["level"] == "check"
+    home = {row["id"]: row for row in client.get("/api/dashboard", headers=me).json()["alerts"]}
+    assert all(row == home[row["id"]] for row in body["unacked"] + body["acked"])  # 홈 내역과 같은 줄 (학생 코드 · 이름 · 케이스 · 상태 · 확인한 사람)
+    db.expire_all()
+    assert db.query(AuditLog).filter(AuditLog.action == "view_alerts").count() == 1
+
+
+def test_alert_list_pages_acknowledged_alerts_by_time_then_number(client, login_as, db):
+    """확인한 알림은 20건씩 — 앞 장의 마지막 번호로 이어 받는다. 만든 시각이 같으면 번호가 큰 것이 먼저(홈과 같은 순서)라
+    같은 시각의 알림이 장 경계에 걸쳐도 빠지거나 겹치지 않는다. '더 보기'에는 미확인이 다시 오지 않고, 부를 때마다 열람 기록 한 줄."""
+    me = login_as("test@school.kr")
+    me_id = db.query(Counselor).filter(Counselor.email == "test@school.kr").one().id
+    student = student_id_of(client, me, "2-1-07")
+    base = now_kst().replace(microsecond=0)
+    for i in range(25):  # 확인한 알림 25건 — 18번째부터 7건은 같은 시각이라 20번째 경계가 그 안에 걸린다
+        created = base - timedelta(minutes=min(i, 18))
+        db.add(RiskAlert(student_id=student, source="keyword_gate", detail=f"신호 {i}", created_at=created, acknowledged_by=me_id, acknowledged_at=base))
+    db.add(RiskAlert(student_id=student, source="keyword_gate", detail="아직 미확인", created_at=base - timedelta(days=3)))
+    db.commit()
+    acked_order = [alert.id for alert in db.query(RiskAlert).filter(RiskAlert.acknowledged_at.is_not(None))
+                   .order_by(RiskAlert.created_at.desc(), RiskAlert.id.desc()).all()]
+
+    first = alerts_page(client, me)
+    assert [row["detail"] for row in first["unacked"]] == ["아직 미확인"]  # 오래된 미확인도 맨 위에 — 확인한 알림 뒤로 묻히지 않는다
+    assert ([row["id"] for row in first["acked"]], first["more"]) == (acked_order[:20], True)
+    second = alerts_page(client, me, before=first["acked"][-1]["id"])
+    assert (second["unacked"], [row["id"] for row in second["acked"]], second["more"]) == ([], acked_order[20:], False)
+    db.expire_all()
+    assert db.query(AuditLog).filter(AuditLog.action == "view_alerts").count() == 2
+
+
+def test_alert_list_cursor_must_be_my_alert(client, login_as, db):
+    """이어 받기의 기준 번호도 내 학생의 알림이어야 한다 — 남의 것이든 없는 번호든 같은 404, 0 이하는 422. 열람 기록은 남지 않는다."""
+    other = login_as("other@school.kr")
+    theirs, _ = crisis_alert_for(client, other, "1-1-02")
+    me = login_as("test@school.kr")
+
+    responses = [client.get(f"/api/alerts?before={number}", headers=me) for number in (theirs, 9999)]
+
+    assert [r.status_code for r in responses] == [404, 404]
+    assert responses[0].json() == responses[1].json() == {"detail": "알림을 찾을 수 없습니다."}
+    assert client.get("/api/alerts?before=0", headers=me).status_code == 422
+    db.expire_all()
+    assert db.query(AuditLog).filter(AuditLog.action == "view_alerts").count() == 0

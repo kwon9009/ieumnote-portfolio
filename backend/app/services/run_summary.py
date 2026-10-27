@@ -8,7 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..core.clock import now_kst
-from ..models import AssessmentRun, Counselor, RiskAlert
+from ..models import AssessmentRun, Counselor, RiskAlert, Student
 from .scoring import is_crisis_answer
 
 
@@ -59,6 +59,31 @@ def alert_out(definition: dict[str, Any], alert: RiskAlert, saved: dict[str, Any
         "detail": alert.detail,
         "created_at": alert.created_at,
         "acknowledged_by": alert.acknowledged_by,
+        "acknowledged_at": alert.acknowledged_at,
+    }
+
+
+def alert_row(alert: RiskAlert, student: Student, case_id: int | None, run: AssessmentRun | None, acknowledged_by_name: str | None) -> dict[str, Any]:
+    """알림 한 줄 (schemas/alert.AlertRowOut) — 홈 알림 내역(4-1)과 머리말 알림 창(F2)이 같은 줄을 쓴다. 상태는 결과 화면과 같은 계산(alert_out)."""
+    if run is not None:
+        state = alert_out(run.assessment.definition, alert, saved_answer(run, alert.item_no))
+        level, answer_changed = state["level"], state["answer_changed"]
+    else:  # 검사 밖의 신호(P3 키워드 감지 등)는 아직 없다 — 오면 '위기'로 보여 준다
+        level, answer_changed = "crisis", False
+    return {
+        "id": alert.id,
+        "student_id": alert.student_id,
+        "display_code": student.display_code,
+        "name": student.name,
+        "case_id": case_id,
+        "run_id": alert.run_id,
+        "item_no": alert.item_no,
+        "source": alert.source,
+        "level": level,
+        "answer_changed": answer_changed,
+        "detail": alert.detail,
+        "created_at": alert.created_at,
+        "acknowledged_by_name": acknowledged_by_name,
         "acknowledged_at": alert.acknowledged_at,
     }
 

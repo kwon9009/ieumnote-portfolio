@@ -1,7 +1,7 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
 import type {
-    AlertAckOut, AnswerIn, AssessmentListItem, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NoteCreate,
+    AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut,
 } from "./types"
@@ -438,7 +438,12 @@ export function ackAlert(alertId: number): Promise<AlertAckOut> {
     return apiFetch<AlertAckOut>(`/api/alerts/${alertId}/ack`, { method: "POST" })
 }
 
-// 새 알림 폴링: 수와 번호만 — 대시보드가 몇 초마다 부른다 (열람 기록이 남지 않는 주소)
+// 머리말 알림 창 (F2): 처음 열 때는 미확인 전부 + 확인한 알림 20건, '더 보기'는 before(앞 장의 마지막 번호)로 이어서. 부를 때마다 서버에 열람 기록 한 줄
+export function getAlerts(before?: number): Promise<AlertListOut> {
+    return apiFetch<AlertListOut>(before === undefined ? "/api/alerts" : `/api/alerts?before=${before}`)
+}
+
+// 새 알림 폴링: 수와 번호만 — 머리말이 몇 초마다 부른다(F2 — 어느 화면에서든 수가 보이게, 전엔 홈만) (열람 기록이 남지 않는 주소)
 export function getPendingAlerts(): Promise<PendingAlerts> {
     return apiFetch<PendingAlerts>("/api/alerts/pending", {}, { background: true }) // 뒤에서 혼자 부르는 요청 — 401이어도 화면을 새로 불러오지 않는다
 }

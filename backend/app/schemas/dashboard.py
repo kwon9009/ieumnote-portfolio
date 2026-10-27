@@ -1,9 +1,9 @@
 """대시보드 스키마 (P4 4-1) — 로그인하면 오늘 먼저 볼 것 한 묶음."""
-from datetime import date, datetime
-from typing import Literal
+from datetime import date
 
 from pydantic import BaseModel
 
+from .alert import AlertRowOut  # 알림 한 줄 — 머리말 알림 창(F2)과 같은 모양
 from .memo import MemoOut
 from .schedule import ScheduleItemOut  # 일정 한 건 — 일정 주소와 같은 모양 (4-6)
 from .student import StudentBrief, StudentListItem
@@ -13,27 +13,9 @@ class DashboardStudentRow(StudentListItem):
     """담당 학생 한 줄 — 학생 목록과 같은 줄(services/student_rows): 최근 케이스 · 최근 검사 · 최근 상담 · 다음 일정, 위험도순 (4-4)."""
 
 
-class DashboardAlertOut(BaseModel):
-    """알림 내역 한 줄. 상태(level)는 결과 화면과 같은 계산 (services/run_summary.alert_out)."""
-    id: int
-    student_id: int
-    display_code: str
-    name: str  # 학생 이름 — 줄엔 '2-1-07 강하루'로 (4-9)
-    case_id: int | None  # 그 학생의 가장 최근 케이스 — 띠의 학생 코드를 누르면 케이스로 (없으면 학생 화면으로) (4-4)
-    run_id: int | None
-    item_no: int | None
-    source: str
-    level: Literal["crisis", "check"]
-    answer_changed: bool
-    detail: str
-    created_at: datetime
-    acknowledged_by_name: str | None  # 확인한 상담사 이름 (아직이면 비어 있음)
-    acknowledged_at: datetime | None
-
-
 class CrisisBanner(BaseModel):
     """맨 위 붉은 띠: 아직 확인하지 않은 위기 알림 중 가장 최근 1건 + '외 N건'. 없으면 띠도 없다."""
-    alert: DashboardAlertOut
+    alert: AlertRowOut
     more: int
 
 
@@ -51,7 +33,7 @@ class DashboardOut(BaseModel):
     counts: DashboardCounts
     banner: CrisisBanner | None
     students: list[DashboardStudentRow]
-    alerts: list[DashboardAlertOut]  # 최근 것부터, 최대 20건
+    alerts: list[AlertRowOut]  # 최근 것부터, 최대 20건 — 전체는 머리말 알림 창(F2)
     overdue: list[ScheduleItemOut]  # 지난 일정 — 학생 일정, 오늘 0시 전 · 2주 안, 아직 예정(4-7) + 오늘 완료한 것(status done — 홈에서 흐리게 남는다, F1)
     schedule: list[ScheduleItemOut]  # 오늘 · 내일, 시각순 — 홈은 오늘만 줄로, 내일은 수만 센다 (F1)
     later: list[ScheduleItemOut]  # 모레부터 앞으로 잡힌 것 전부(취소 빼고), 시각순 — 홈은 '이번 주 남은 일정' 수만 센다 (F1)

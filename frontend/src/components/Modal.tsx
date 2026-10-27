@@ -31,6 +31,12 @@ function Modal({ labelledBy, onClose, onEscape, className, children }: {
         return // 한글 조합 중이거나 잠금 · 만료 창이 떠 있으면 가로채지 않는다
       }
       const active = document.activeElement
+      if (active instanceof HTMLElement && active.closest(".app-header .account")) {
+        return // 머리말의 알림 · 잠금 · 로그아웃은 창(z 40)보다 위에서 따로 움직인다 — 그 안의 Tab · Esc는 가로채지 않는다 (F2)
+      }
+      if (event.key === "Escape" && document.querySelector(".alerts-panel")) {
+        return // 머리말 알림 창이 열려 있으면 Esc는 그 창부터 닫는다 (AlertsMenu)
+      }
       const inside = root.contains(active)
       if (event.key === "Escape") {
         if (inside || active === document.body) {
