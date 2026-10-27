@@ -31,4 +31,5 @@ class CaseDetail(BaseModel):
     closed_at: datetime | None
     summary: str | None
     student: StudentBrief
-    notes: list[NoteOut]  # 최근 회기가 맨 위로 오도록 정렬
+    notes: list[NoteOut]  # 최근 회기가 맨 위로 오도록 정렬 — 살아 있는 일지만
+    discarded_notes: list[NoteOut]  # 지운 일지(폐기 대기, P5-5) — 최근에 지운 것이 위. 되살릴 수 있다

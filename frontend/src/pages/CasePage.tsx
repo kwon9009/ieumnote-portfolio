@@ -1,7 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 
-import { ApiError, deleteNote, getCase, getStudentSchedule, updateCase, updateSchedule } from "../api"
+import { ApiError, discardNote, getCase, getStudentSchedule, restoreNote, updateCase, updateSchedule } from "../api"
 import ConcernTag from "../components/ConcernTag"
 import IntakeForm from "../components/IntakeForm"
 import NoteForm from "../components/NoteForm"
@@ -291,6 +291,7 @@ function CaseView({ caseId }: { caseId: string }) {
           ))}
         </ul>
       )}
+      {detail.discarded_notes.length > 0 && <DiscardedNotes notes={detail.discarded_notes} readOnly={closed} onChanged={reload} />}
       {/* 검사는 케이스가 아니라 학생에게 붙는다 — 그 학생의 점수 추이(4-3) + 검사 이력 전체(2-5 ③-b) */}
       <RunHistory studentId={detail.student.id} />
     </section>
@@ -339,14 +340,15 @@ function NoteItem({ caseId, note, session, readOnly, onChanged }: {
   const [error, setError] = useState("")
 
   async function handleDelete() {
-    // 진짜로 지운다(MVP는 진짜 삭제). 되돌릴 수 없으니 한 번 더 묻는다
-    if (!window.confirm("이 상담일지를 지울까요? 지우면 되돌릴 수 없습니다.")) {
-      return
-    }
+    // 묻지 않는다 — 진짜 지우지 않고(P5-5, 결정 4 — 공공기록물) 아래 '지운 일지'로 가서 한 번에 되살릴 수 있다. 되돌릴 수 없는 것만 한 번 묻는다(일정 취소 · 안 한 메모)
     try {
-      await deleteNote(note.id)
+      await discardNote(note.id)
       onChanged()
     } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        onChanged() // 이미 지웠거나 그새 종결된 뒤 — 화면이 묵었으니 다시 받는다
+        return
+      }
       setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
     }
   }
@@ -385,5 +387,54 @@ function NoteItem({ caseId, note, session, readOnly, onChanged }: {
   )
 }
 
+// 지운 일지 (P5-5, 결정 4): 진짜 지우지 않고 여기 남긴다 — 공공기록물은 앱이 임의로 폐기할 수 없다(공공기록물법 제27조). 접혀 있고, 펼치면 흐린 목록 + 되살리기(종결 전만)
+function DiscardedNotes({ notes, readOnly, onChanged }: { notes: NoteOut[]; readOnly: boolean; onChanged: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false) // 되살리기 연타 방지
+  const [error, setError] = useState("")
+
+  async function restore(note: NoteOut) {
+    setError("")
+    setBusy(true)
+    try {
+      await restoreNote(note.id)
+      onChanged() // 되살아난 일지는 원래 자리(상담 일시 순)로 — 목록을 다시 받는다
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        onChanged() // 이미 되살렸거나 그새 종결된 뒤 — 화면이 묵었으니 다시 받는다
+      } else {
+        setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="discarded-notes">
+      <button type="button" className="link-button" aria-expanded={open} aria-controls="discarded-notes" onClick={() => setOpen(!open)}>
+        {open ? "지운 일지 접기" : `지운 일지 ${notes.length}건 보기`}
+      </button>
+      {open && (
+        <ul id="discarded-notes" className="note-list">
+          {notes.map((note) => (
+            <li key={note.id} className="note note-discarded" data-kind={note.kind}>
+              <div className="note-when">
+                {dateText(note.held_at, todayISO())} {timeText(note.held_at)} · {NOTE_KIND_LABEL[note.kind]}{note.discarded_at && ` · ${dateText(note.discarded_at, todayISO())} 지움`}
+              </div>
+              <p className="note-content">{note.content}</p>
+              {!readOnly && (
+                <div className="note-actions">
+                  <button type="button" disabled={busy} onClick={() => restore(note)}>되살리기</button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p className="form-error">{error}</p>}
+    </div>
+  )
+}
 
 export default CasePage

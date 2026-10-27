@@ -54,6 +54,7 @@ export type NoteOut = {
     kind: NoteKind
     content: string
     next_plan: string | null
+    discarded_at: string | null  // 지운 시각 — 살아 있는 일지는 null, 케이스의 지운 일지 목록에서만 값이 있다 (P5-5)
 }
 
 // 다른 모양 안에 함께 살리는 학생 기본 정보 (schemas/student.py의 StudentBrief)
@@ -94,7 +95,8 @@ export type CaseDetail = {
     closed_at: string | null    // 아직 종결 안 했으면 null
     summary: string | null
     student: StudentBrief
-    notes: NoteOut[]    // 최신순 (서버가 정렬해서 준다)
+    notes: NoteOut[]    // 최신순 (서버가 정렬해서 준다) — 살아 있는 일지만
+    discarded_notes: NoteOut[]  // 지운 일지(폐기 대기) — 최근에 지운 것이 위, 되살릴 수 있다 (P5-5)
 }
 
 // POST /api/cases/{id}/notes로 보내는 모양 (schemas/note.py의 NoteCreate). 작성자는 서버가 토큰에서 정한다

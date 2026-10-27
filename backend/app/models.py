@@ -78,8 +78,13 @@ class Case(Base):
 
     student: Mapped["Student"] = relationship(back_populates="cases")
     notes: Mapped[list["SessionNote"]] = relationship(
-        back_populates="case", order_by="SessionNote.held_at.desc()"
+        back_populates="case", order_by="SessionNote.held_at.desc()",
+        primaryjoin="and_(Case.id == SessionNote.case_id, SessionNote.discarded_at.is_(None))",  # 살아 있는 일지만 — 케이스 화면 · '최근 상담' · 회기 번호가 다 이걸 본다 (P5-5)
     )  # 최근 회기가 맨 위로 오도록 정렬
+    discarded_notes: Mapped[list["SessionNote"]] = relationship(
+        primaryjoin="and_(Case.id == SessionNote.case_id, SessionNote.discarded_at.isnot(None))",
+        order_by=lambda: [SessionNote.discarded_at.desc(), SessionNote.id.desc()], viewonly=True,  # 같은 초에 둘을 지우면 번호로 — 순서가 흔들리지 않게 (lambda: SessionNote는 아래에서 정의된다)
+    )  # 지운 일지 = 폐기 대기 (P5-5, 결정 4) — 되살릴 수 있고 진짜 지우는 주소는 없다. 최근에 지운 것이 위
 
 
 class SessionNote(Base):
@@ -92,9 +97,10 @@ class SessionNote(Base):
     kind: Mapped[str] = mapped_column(String(10), default="student", server_default=text("'student'"))  # student(학생 회기) · guardian(보호자 상담 — 회기로 세지 않는다, 4-10)
     content: Mapped[str] = mapped_column(Text)  # 회기 내용 — 민감정보, 실서비스에선 암호화 대상
     next_plan: Mapped[str | None] = mapped_column(Text)
+    discarded_at: Mapped[datetime | None] = mapped_column(DateTime)  # 지운 시각 = 폐기 대기 (P5-5). 비어 있으면 살아 있는 일지. 진짜 지우는 주소는 없다(공공기록물법 제27조 — 폐기는 학교 기록물 절차)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
-    case: Mapped["Case"] = relationship(back_populates="notes")
+    case: Mapped["Case"] = relationship(back_populates="notes")  # back_populates 로 둔다 — backref 로 바꾸면 Case.notes 의 '살아 있는 일지만' 조건을 물려받아 지운 일지를 못 찾는다(되살리기가 깨진다)
 
 class AuditLog(Base):
     """접속기록 - 누가, 언제, 어디서(IP), 무엇을 했는가 (backend/db-schema.sql의 audit_logs 테이블; 안전성 확보조치 기준 제2조 · 제8조, P5-4)
@@ -105,8 +111,8 @@ class AuditLog(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     counselor_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))  # 누가 — 없는 이메일로 로그인에 실패했을 땐 비어 있다(이메일은 detail에)
-    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4) — 나중에 export 등
-    target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case | run | student | counselor(대시보드 · 로그인)
+    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) — 나중에 export 등
+    target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case | run | student | note(일지 지우기 · 되살리기) | counselor(대시보드 · 로그인)
     target_id: Mapped[int | None] = mapped_column(Integer)  # 어느 것에: 케이스 번호 · 검사 실시 번호 — 없는 이메일의 로그인 실패는 비어 있다
     ip: Mapped[str | None] = mapped_column(String(45), default=current_client_ip)  # 어디서 — 요청의 접속지(core/request_context, IPv6까지 45자). 요청 밖(seed · 명령)은 비어 있다
     detail: Mapped[str | None] = mapped_column(String(200))  # 덧붙임: 로그인 실패 때 시도한 이메일 · 로그아웃 까닭(idle = 자리 비움 잠금)

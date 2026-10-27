@@ -2572,3 +2572,12 @@ a.history-row:hover {
   background: transparent;
   color: var(--moss);
 }
+
+/* 지운 일지 (P5-5): 목록 아래 접힌 한 줄, 펼치면 흐린 목록 */
+.discarded-notes {
+  margin-top: 10px;
+}
+
+.note-discarded .note-content {
+  color: var(--ink-muted);
+}

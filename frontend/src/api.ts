@@ -354,9 +354,14 @@ export function getStudentRuns(studentId: number | string): Promise<StudentRuns>
     return apiFetch<StudentRuns>(`/api/students/${studentId}/runs`)
 }
 
-// 상담일지 지우기: 성공하면 204 - 돌려받는 것이 없다
-export function deleteNote(noteId: number): Promise<void> {
+// 상담일지 지우기 = 폐기 대기로 (P5-5): 목록에서 빠지고 케이스의 '지운 일지'에 남는다. 성공하면 204 - 돌려받는 것이 없다
+export function discardNote(noteId: number): Promise<void> {
     return apiFetch<void>(`/api/notes/${noteId}`, { method: "DELETE" })
+}
+
+// 지운 일지 되살리기 (P5-5) — 종결한 케이스 · 살아 있는 일지는 서버가 409
+export function restoreNote(noteId: number): Promise<NoteOut> {
+    return apiFetch<NoteOut>(`/api/notes/${noteId}/restore`, { method: "POST" })
 }
 
 // 대시보드(①): 띠 · 숫자 · 담당 학생 · 알림 내역 · 오늘 일정 · 메모를 한 번에. 열 때마다 열람 기록이 남는다

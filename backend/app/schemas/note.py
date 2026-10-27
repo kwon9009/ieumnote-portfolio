@@ -18,6 +18,7 @@ class NoteOut(BaseModel):
     kind: NoteKind      # 학생 회기 · 보호자 상담 (4-10)
     content: str        # 회기 내용 — 민감정보, 실서비스에선 암호화 대상
     next_plan: str | None   # 다음 회기 계획
+    discarded_at: datetime | None = None  # 지운 시각 — 살아 있는 일지는 null, 케이스의 '지운 일지' 목록에서만 값이 있다 (P5-5)
 
 class NoteCreate(BaseModel):
     """새 상담일지를 만들 때 받는 스키마. 케이스와 작성자는 여기서 받지 않는다 (주소와 토큰에서 정해진다)."""

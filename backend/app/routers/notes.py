@@ -1,14 +1,15 @@
 # note.py는 상담일지 스키마를 정의하는 파일이고, notes.py는 상담일지 라우터를 정의하는 파일이다.
 
-"""상담일지 쓰기/고치기/지우기 주소. 자기 학생의 케이스에만 접근 가능."""
+"""상담일지 쓰기/고치기/지우기(= 폐기 대기)/되살리기 주소. 자기 학생의 케이스에만 접근 가능."""
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from ..core.clock import now_kst
 from ..database import get_db
-from ..deps import get_current_counselor, get_my_open_case, get_my_open_note  # '내 학생의 케이스·상담일지'를 찾아 준다 (아니면 404) — 종결한 케이스면 409 (4-5)
-from ..models import Case, Counselor, SessionNote
+from ..deps import CASE_CLOSED, get_current_counselor, get_my_note, get_my_open_case, get_my_open_note  # '내 학생의 케이스·상담일지'를 찾아 준다 (아니면 404) — 종결한 케이스면 409 (4-5)
+from ..models import AuditLog, Case, Counselor, SessionNote
 from ..schemas.note import NoteCreate, NoteOut, NoteUpdate  # 상담일지 스키마
 
 router = APIRouter()
@@ -51,10 +52,30 @@ def update_note(
     return note
 
 @router.delete("/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)  # http_204_no_content: 성공했지만 돌려줄 내용이 없음을 나타내는 상태코드
-def delete_note(
-    note: Annotated[SessionNote, Depends(get_my_open_note)],  # 주소의 note_id로 '내 학생의 상담일지'를 찾아 준다 (아니면 404). 케이스를 종결했으면 409
+def discard_note(
+    note: Annotated[SessionNote, Depends(get_my_open_note)],  # 주소의 note_id로 '내 학생의 상담일지'를 찾아 준다 (아니면 404). 케이스를 종결했거나 이미 지운 일지면 409
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],  # DB 세션
 ):
-    """자기 학생의 상담일지를 지운다. 지운 뒤에는 돌려줄 내용이 없으니 204 (MVP 때 진짜 삭제 - DEV_FLOW 결정 4단계)"""
-    db.delete(note)
+    """자기 학생의 상담일지를 지운다 = 폐기 대기로 옮긴다 (P5-5, 결정 4). 목록에서 빠지고 케이스의 '지운 일지'에 남아 되살릴 수 있다 — 진짜 지우는 주소는 없다(공공기록물법 제27조: 폐기는 학교 기록물 절차)."""
+    note.discarded_at = now_kst()
+    db.add(AuditLog(counselor_id=counselor.id, action="discard_note", target_type="note", target_id=note.id))
     db.commit()
+
+
+@router.post("/notes/{note_id}/restore", response_model=NoteOut)
+def restore_note(
+    note: Annotated[SessionNote, Depends(get_my_note)],  # 지운 일지도 찾는다 (내 학생 것이 아니면 404)
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """지운 일지를 되살린다 (P5-5) — 원래 자리(상담 일시 순)로 돌아간다. 종결한 케이스는 409, 지운 일지가 아니면 409."""
+    if note.case.status == "closed":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CASE_CLOSED)
+    if note.discarded_at is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="지운 일지가 아닙니다.")
+    note.discarded_at = None
+    db.add(AuditLog(counselor_id=counselor.id, action="restore_note", target_type="note", target_id=note.id))
+    db.commit()
+    db.refresh(note)
+    return note

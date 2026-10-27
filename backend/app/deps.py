@@ -157,6 +157,7 @@ def get_my_alert(
     return alert
 
 CASE_CLOSED = "종결한 케이스입니다. 다시 온 학생은 새로 접수하세요."
+NOTE_DISCARDED = "지운 일지입니다. 되살린 뒤 고칠 수 있습니다."  # 폐기 대기 중인 일지의 고치기 · 지우기 (P5-5)
 
 
 def get_my_open_case(case: Annotated[Case, Depends(get_my_case)]) -> Case:
@@ -167,9 +168,11 @@ def get_my_open_case(case: Annotated[Case, Depends(get_my_case)]) -> Case:
 
 
 def get_my_open_note(note: Annotated[SessionNote, Depends(get_my_note)]) -> SessionNote:
-    """'내 학생의 상담일지'이고 그 케이스가 종결 전이면 돌려준다. 종결했으면 409 — 고치기 · 지우기도 막는다."""
+    """'내 학생의 상담일지'이고 그 케이스가 종결 전이며 지운 일지가 아니면 돌려준다. 종결했으면 409 — 고치기 · 지우기도 막는다. 지운 일지도 409(되살린 뒤에, P5-5)."""
     if note.case.status == "closed":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CASE_CLOSED)
+    if note.discarded_at is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=NOTE_DISCARDED)
     return note
 
 

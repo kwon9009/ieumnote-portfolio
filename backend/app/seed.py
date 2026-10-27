@@ -117,6 +117,10 @@ def run() -> None:
         db.add(SessionNote(case_id=c_a07.id, counselor_id=seoyeon.id,
                            held_at=datetime.fromisoformat(held),
                            content=content, next_plan=plan))
+    # 지운 일지(폐기 대기) 예시 — 같은 회기를 두 번 올렸다가 지운 것. 케이스 아래 '지운 일지 1건 보기'에 남는다 (P5-5)
+    db.add(SessionNote(case_id=c_a07.id, counselor_id=seoyeon.id, held_at=datetime.fromisoformat("2026-06-30 14:00"),
+                       content="(중복 입력) 6/30 회기 — 위 일지와 같은 내용을 한 번 더 올림", next_plan=None,
+                       discarded_at=datetime.fromisoformat("2026-07-01 09:10")))
 
     # ── 일정 (대시보드 '오늘 일정' · ⑪ 주간 일정 시안) — 시연이 언제든 '오늘'에 걸리도록 오늘(한국 시간) 기준으로 잡는다 ──
     today = now_kst().date()
@@ -194,7 +198,7 @@ def run() -> None:
     print(f"상담사 {db.query(Counselor).count()}명, "
           f"학생 {db.query(Student).count()}명, "
           f"케이스 {db.query(Case).count()}건, "
-          f"상담일지 {db.query(SessionNote).count()}건 생성 완료")
+          f"상담일지 {db.query(SessionNote).filter(SessionNote.discarded_at.is_(None)).count()}건(지운 일지 {db.query(SessionNote).filter(SessionNote.discarded_at.isnot(None)).count()}건) 생성 완료")
     print(f"기본 제공 검사 {len(assessment_ids)}종: {', '.join(assessment_ids)}")
     print(f"일정 {db.query(ScheduleItem).count()}건, 메모 {db.query(Memo).count()}건, 검사 결과 {db.query(AssessmentRun).count()}건, 위기 알림 {db.query(RiskAlert).count()}건 (오늘 {today} 기준)")
     print(f"데모 계정: seoyeon@school.kr / jihun@school.kr" + (f" (비밀번호: {DEMO_PASSWORD})" if APP_ENV == "dev" else " (비밀번호: .env의 DEMO_PASSWORD 값)"))
