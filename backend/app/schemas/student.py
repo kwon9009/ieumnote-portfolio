@@ -67,8 +67,14 @@ class StudentDetail(StudentBrief):
     is_mine: bool  # 내 학생인가 — 화면은 이름이 아니라 이것으로 판단한다(동명이인 상담사)
 
 
-class RosterItem(StudentBrief):
-    """전교생 찾기의 한 줄 (4-9-b): 점수 없이 누구인지와 담당만 — 접수 · 검사 · 일정을 잡으려고 찾는 자리."""
+class RosterItem(BaseModel):
+    """전교생 찾기의 한 줄 (4-9-b): 누구인지 · 자리 · 담당만 — 접수 · 검사 · 일정을 잡으려고 찾는 자리.
+    열람 기록 없이 모든 상담사에게 가는 명단이라 관심군 · 자살위험 · 상담 동의 · 나이는 싣지 않는다 (F4-1) — 그런 칸은 학생 한 명 주소로만(내 학생 · 담당 없는 학생, 열람 기록이 남는다)."""
+    id: int
+    display_code: str
+    name: str
+    grade: int
+    class_no: int  # 학년 · 반으로 거를 때 (F4 학년 칩)
     counselor_name: str | None  # 담당 상담사 이름. null = 담당 없음 — 첫 행동 때 담당이 된다 (결정 17). 남의 이름이면 그 학생의 주소는 전부 404
     is_mine: bool
 

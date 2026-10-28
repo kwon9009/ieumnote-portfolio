@@ -79,9 +79,9 @@ def read_dashboard(
     # 아직 안 한 것부터(오래된 순) — 그다음 끝낸 것(최근에 끝낸 순)
     memos.sort(key=lambda memo: (memo.done_at is not None, memo.created_at if memo.done_at is None else -memo.done_at.timestamp(), memo.id))
 
-    db.add(AuditLog(counselor_id=counselor.id, action="view_dashboard", target_type="counselor", target_id=counselor.id))  # 열람 기록
-    db.commit()
-    return {
+    # 응답을 먼저 다 만들고 열람 기록을 커밋한다 — 커밋하면 읽어 둔 학생 · 케이스 · 일정 · 메모가 만료돼, 그 뒤에 만지면 줄마다 다시 읽는다
+    # (F4-1 측정: 담당 481명에 질의 1,012번 → 14번). from_attributes: 줄에 든 케이스 · 메모 객체를 응답 모양으로 — FastAPI가 반환 뒤에 하던 일을 커밋 전에
+    out = DashboardOut.model_validate({
         "today": today,
         "counts": {
             "students": len(students),
@@ -98,4 +98,7 @@ def read_dashboard(
         "schedule": [schedule_out(item) for item in two_days],  # 일정 주소와 같은 모양 (services/schedules)
         "later": [schedule_out(item) for item in later],
         "memos": memos,
-    }
+    }, from_attributes=True)
+    db.add(AuditLog(counselor_id=counselor.id, action="view_dashboard", target_type="counselor", target_id=counselor.id))  # 열람 기록
+    db.commit()
+    return out

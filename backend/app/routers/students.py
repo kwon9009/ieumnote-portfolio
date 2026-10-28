@@ -31,7 +31,8 @@ def list_students(
     검사 시작 화면도 학생 고르기에 이 주소를 쓰므로 그 화면을 열 때도 한 줄 남는다 — 점수는 안 그리지만 응답엔 실려 간다('열람 = 서버가 내준 횟수').
     점수 없는 가벼운 목록 주소는 P5 점검 목록과 같이 미룸.
     """
-    rows = build_student_rows(db, counselor, now_kst()).rows
+    # 응답 모양은 커밋 전에 — 커밋하면 줄의 케이스가 만료돼 줄마다 다시 읽는다 (F4-1 측정: 481명에 질의 196번 → 8번, 홈과 같은 까닭)
+    rows = [StudentListItem.model_validate(row, from_attributes=True) for row in build_student_rows(db, counselor, now_kst()).rows]
     db.add(AuditLog(counselor_id=counselor.id, action="list_students", target_type="counselor", target_id=counselor.id))
     db.commit()
     return rows

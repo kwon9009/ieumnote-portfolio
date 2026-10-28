@@ -1,11 +1,16 @@
 """가상 데이터 시드 — 화면 시안에 나오는 학생·케이스·일지·일정·메모·검사 결과·위기 알림을 DB에 넣고, 기본 제공 검사도 올린다.
 
 실행: backend 폴더에서  python -m app.seed   (표는 먼저 alembic upgrade head로 만들어 둔다)
+전교생 규모로 화면을 잴 때: python -m app.seed --bulk 600 — 데모 위에 가상 학생 600명을 더 넣는다 (개발 PC에서만, F4)
 주의: 실행할 때마다 표 안의 데이터를 전부 지우고 새로 채운다 (개발용 DB니까 괜찮다).
 
 """
+import argparse
 import os
+import random
 from datetime import date, datetime, time, timedelta
+
+from sqlalchemy.orm import Session
 
 from .core.clock import current_school_year, now_kst
 from .core.config import APP_ENV, DEMO_PASSWORD  # 데모 계정 비밀번호는 설정에서 (시연 서버는 .env에 다른 값)
@@ -16,9 +21,22 @@ from .services.builtin_assessments import sync_builtin_assessments
 from .services.run_summary import administered_suffix
 from .services.scoring import score
 
+# 전교생 규모 측정용 가상 학생 (F4 — --bulk N, add_bulk_school)
+BULK_MAX = 1400  # 측정용 상한 — 3개 학년 × 20반 × 25번 자리 안에서(데모 학생 자리 빼고)
+BULK_SURNAMES = "김이박최정강조윤장임한오서신권황안송류홍"
+BULK_GIVEN = ("하린", "서준", "도윤", "지우", "민서", "예준", "수아", "시우", "은호", "주원", "연우", "아린", "다인", "태오", "하윤", "로운", "새별", "이안", "온유", "가람")
+BULK_CASES = (("crisis", "open", 0.01), ("elevated", "open", 0.025), ("watch", "monitoring", 0.035), ("none", "open", 0.03), ("none", "closed", 0.08))  # 담당 몫 중 비율 — 나머지는 케이스 없음
+BULK_VALUES = {"crisis": (2, 3), "elevated": (1, 2), "watch": (1, 1), "none": (0, 1)}  # 문항 응답 값의 범위(케이스 위험도별) — 총점 · 구간은 채점 엔진이
+BULK_SKIPPED = 8  # 위기 문항을 건너뛴 실시 → 미확인 '확인 권장' 알림. 알림 칸 · 머리말 수 · 알림 창도 잴 수 있게 (위기 알림은 모두 확인함 — 홈 띠는 데모 그대로)
+BULK_HOURS = (9, 10, 11, 13, 14, 15)  # 다음 상담 일정의 시각
 
-def run() -> None:
-    # 안전장치 둘 — 표를 비우기 전에 (P5-1 검토): 설치형(prod) DB는 seed로 지우지 않는다, demo · prod의 데모 비밀번호는 기본값이면 안 된다
+
+def run(bulk: int = 0) -> None:
+    # 안전장치 — 표를 비우기 전에: 측정용 가상 학생은 개발 PC에서만(F4). 설치형(prod) DB는 seed로 지우지 않는다, demo · prod의 데모 비밀번호는 기본값이면 안 된다(P5-1 검토)
+    if not 0 <= bulk <= BULK_MAX:
+        raise SystemExit(f"--bulk는 0~{BULK_MAX}명입니다.")
+    if bulk and APP_ENV != "dev":
+        raise SystemExit("--bulk(측정용 가상 학생)는 개발 PC(APP_ENV=dev)에서만 넣습니다 — 시연 서버의 화면이 달라집니다.")
     if APP_ENV == "prod" and os.getenv("SEED_FORCE") != "1":
         raise SystemExit("APP_ENV=prod(설치형) DB에는 seed를 돌리지 않습니다 — 표를 전부 비웁니다. 정말 필요하면 SEED_FORCE=1 과 함께.")
     if APP_ENV != "dev" and DEMO_PASSWORD in ("", "maum1234!"):
@@ -195,6 +213,7 @@ def run() -> None:
     run(s_b09, "gad_7", [1, 1, 1, 1, 1, 1, 0], 26, 10)          # 6점 경미 (시안의 WHO-5 '보통' 자리)
     run(s_b05, "gad_7", [1, 1, 0, 0, 0, 0, 0], 20, 10, mode="paper", entered_days_ago=17)  # 2점 정상 — 종이 입력 (실시 20일 전, 사흘 뒤 입력)
     run(s_c21, "phq_a", [1, 1, 1, 0, 0, 0, 0, 0, 0], 29, 10)    # 3점 정상
+    made = add_bulk_school(db, seoyeon, jihun, bulk, today) if bulk else None  # 전교생 규모 측정용 (F4) — 데모는 위 그대로
 
     db.commit()
 
@@ -208,8 +227,109 @@ def run() -> None:
     print(f"데모 계정: seoyeon@school.kr / jihun@school.kr" + (f" (비밀번호: {DEMO_PASSWORD})" if APP_ENV == "dev" else " (비밀번호: .env의 DEMO_PASSWORD 값)"))
     print(f"{seoyeon.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == seoyeon.id).count()}명")
     print(f"{jihun.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == jihun.id).count()}명")
+    if made:
+        print(f"측정용 가상 학생 {made['owner'] + made['other'] + made['none']}명 포함 — {seoyeon.name} {made['owner']} · {jihun.name} {made['other']} · 담당 없음 {made['none']}, "
+              f"케이스 {made['cases']}건, 미확인 '확인 권장' 알림 {made['check_alerts']}건")
     db.close()
+
+def add_bulk_school(db: Session, owner: Counselor, other: Counselor, total: int, today: date) -> dict[str, int]:
+    """전교생 규모 측정용 가상 학생 total명 (F4) — 선별검사를 한 바퀴 돈 학교의 모양(결정 17: 검사를 시작한 상담사가 담당).
+    데모 학생은 그대로 두고 빈 자리에만 넣는다. 같은 total이면 늘 같은 데이터(random.Random(total)) — 화면 손질 전후를 같게 잰다.
+    검사는 사흘 전보다 앞, 일정은 모레부터, 위기 알림은 모두 확인함 — 홈의 위기 띠 · 지난 일정 · 오늘은 데모 그대로. commit은 부른 쪽이."""
+    rng = random.Random(total)
+    year = current_school_year()
+    taken = {(s.grade, s.class_no, s.number) for s in db.query(Student).filter(Student.school_year == year)}
+    seats = [(grade, class_no, number) for class_no in range(1, 21) for grade in (1, 2, 3) for number in range(1, 26)
+             if (grade, class_no, number) not in taken][:total]  # 반마다 세 학년을 고루
+
+    # 1) 학생 — 담당 80% · 다른 상담사 5% · 담당 없음 15%(등록만 한 학생). 정서행동특성검사 자살위험 1% · 우선관리 2.5%(자살위험 포함) · 일반관리 4%
+    students = []
+    for grade, class_no, number in seats:
+        pick, concern = rng.random(), rng.random()
+        students.append(Student(name=rng.choice(BULK_SURNAMES) + rng.choice(BULK_GIVEN), school_year=year, grade=grade, class_no=class_no, number=number,
+                                counselor_id=owner.id if pick < 0.8 else other.id if pick < 0.85 else None, suicide_risk=concern < 0.01,
+                                concern_group="priority" if concern < 0.025 else "general" if concern < 0.065 else None))
+    db.add_all(students)
+    db.flush()
+
+    # 2) 케이스 — 담당 몫을 섞어 비율대로(BULK_CASES). 접수 20~200일 전 9시, 종결은 10~15일 뒤. 상담 동의는 접수일에 보호자
+    mine = [s for s in students if s.counselor_id == owner.id]
+    rng.shuffle(mine)
+    plan = [(risk, status) for risk, status, share in BULK_CASES for _ in range(round(len(mine) * share))]
+    risk_of: dict[int, str] = {}  # 학생 번호 → 케이스 위험도 (케이스 없는 학생은 빠짐)
+    cases = []
+    for s, (risk, status) in zip(mine, plan):
+        opened = datetime.combine(today - timedelta(days=rng.randint(20, 200)), time(9))
+        cases.append(Case(student_id=s.id, risk_level=risk, status=status, opened_at=opened,
+                          closed_at=opened + timedelta(days=rng.randint(10, 15), hours=6) if status == "closed" else None))
+        s.consent_at, s.consent_by = opened.date(), "guardian"
+        risk_of[s.id] = risk
+    db.add_all(cases)
+    db.flush()
+
+    # 3) 상담일지 — 케이스마다 1~5건, 접수일 14시부터 7일 간격, 종결 전 · 오늘 0시 전만
+    midnight = datetime.combine(today, time(0))
+    for c in cases:
+        for k in range(rng.randint(1, 5)):
+            held = c.opened_at + timedelta(days=7 * k, hours=5)
+            if held >= (c.closed_at or midnight):
+                break
+            db.add(SessionNote(case_id=c.id, counselor_id=owner.id, held_at=held, content=f"측정용 가상 회기 기록 {k + 1}"))
+
+    # 4) 검사 — 담당이 있는 학생마다 1회 화면 실시(PHQ-A 60% · GAD-7), 사흘~180일 전 10시. 응답 값은 위험도 범위에서, 총점은 채점 엔진이.
+    #    PHQ-A 9번(위기 문항)은 위기 케이스 학생만 1점 이상. 위기 아닌 담당 학생 BULK_SKIPPED명은 사흘 전 실시에서 9번을 건너뛰었다
+    tests = {one.id: one for one in db.query(Assessment).filter(Assessment.id.in_(("phq_a", "gad_7")))}
+    calm = [s for s in mine if risk_of.get(s.id) != "crisis"]
+    skippers = {s.id for s in rng.sample(calm, min(BULK_SKIPPED, len(calm)))}
+    runs = []
+    for s in students:
+        if s.counselor_id is None:
+            continue
+        risk, skip = risk_of.get(s.id, "none"), s.id in skippers
+        test = tests["phq_a" if skip or risk == "crisis" or rng.random() < 0.6 else "gad_7"]
+        started = datetime.combine(today - timedelta(days=3 if skip else rng.randint(3, 180)), time(10))
+        responses = []
+        for item in test.definition["items"]:
+            at = (started + timedelta(minutes=item["no"])).isoformat()
+            if test.id == "phq_a" and item["no"] == 9:
+                responses.append({"no": 9, "skipped": True, "at": at} if skip else {"no": 9, "value": rng.randint(1, 2) if risk == "crisis" else 0, "at": at})
+            else:
+                responses.append({"no": item["no"], "value": rng.randint(*BULK_VALUES[risk]), "at": at})
+        result = score(test.definition, responses)
+        runs.append((AssessmentRun(student_id=s.id, assessment_id=test.id, mode="onscreen", responses=responses, total_score=result.total,
+                                   band_label=result.band_label, crisis_flag=result.crisis, started_at=started,
+                                   finished_at=started + timedelta(minutes=len(responses) + 1)), result, skip))
+    db.add_all([r for r, _, _ in runs])
+    db.flush()
+
+    # 5) 알림 — 마친 시각에. 위기 응답은 30분 뒤 확인함, 건너뜀은 미확인 '확인 권장'
+    for r, result, skip in runs:
+        test = tests[r.assessment_id]
+        if skip:
+            db.add(RiskAlert(student_id=r.student_id, run_id=r.id, item_no=9, source="crisis_item_skipped",
+                             detail=f"{test.name} 9번 문항 · 무응답{administered_suffix(r)}", created_at=r.finished_at))
+        for no in result.crisis_items:
+            value = r.responses[no - 1]["value"]
+            label = next(option["label"] for option in test.definition["scale"] if option["value"] == value)
+            db.add(RiskAlert(student_id=r.student_id, run_id=r.id, item_no=no, source="assessment_item",
+                             detail=f"{test.name} {no}번 문항 · {label} ({value}점){administered_suffix(r)}", created_at=r.finished_at,
+                             acknowledged_by=owner.id, acknowledged_at=r.finished_at + timedelta(minutes=30)))
+
+    # 6) 다음 상담 — 진행 중 케이스의 40%, 모레부터 20일 안의 평일
+    for c in cases:
+        if c.status == "closed" or rng.random() >= 0.4:
+            continue
+        day = today + timedelta(days=rng.randint(2, 20))
+        while day.weekday() >= 5:  # 토 · 일이면 월요일로
+            day += timedelta(days=1)
+        db.add(ScheduleItem(counselor_id=owner.id, student_id=c.student_id, kind="counseling",
+                            starts_at=datetime.combine(day, time(rng.choice(BULK_HOURS))), status="planned", source="manual"))
+    db.flush()
+    return {"owner": len(mine), "other": sum(s.counselor_id == other.id for s in students), "none": sum(s.counselor_id is None for s in students),
+            "cases": len(cases), "check_alerts": len(skippers)}
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser(description="가상 데이터 시드 — 표를 비우고 시연 데이터를 넣는다")
+    parser.add_argument("--bulk", type=int, default=0, metavar="N", help="전교생 규모 측정용 가상 학생 N명을 더 넣는다 (예: 600, 개발 PC에서만)")
+    run(parser.parse_args().bulk)

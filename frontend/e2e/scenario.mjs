@@ -87,8 +87,8 @@ try {
   await shot("scenario-case.png")
 
   // 7. 로그아웃
-  await click("document.querySelector('.account button')", "로그아웃")
-  await waitFor("location.pathname === '/login'")
+  await click(byText(".account button", "로그아웃"), "로그아웃") // 머리말 첫 단추는 '알림'(F2) — 글자로 찾는다
+  if (!(await waitFor("location.pathname === '/login'"))) throw new Error("로그아웃 뒤 로그인 화면으로 가지 않음") // F2 뒤 '알림'을 눌러도 통과하던 단계
   step("로그아웃", { path: await evaluate("location.pathname") })
   console.log(`\n합계 ${clicks}회 클릭 · 키 입력 9회(종이 응답) · 글 입력 3칸(이메일 · 비밀번호 · 일지)`)
 } catch (err) {

@@ -104,6 +104,7 @@ def list_alerts(
         case = latest_case_of(alert.student)
         return alert_row(alert, alert.student, case.id if case else None, alert.run, names.get(alert.acknowledged_by))
 
+    out = {"unacked": [row(alert) for alert in unacked], "acked": [row(alert) for alert in page], "more": more}  # 줄은 커밋 전에 — 커밋하면 알림 · 학생 · 실시가 만료돼 줄마다 다시 읽는다 (F4-1, 홈과 같은 까닭)
     db.add(AuditLog(counselor_id=counselor.id, action="view_alerts", target_type="counselor", target_id=counselor.id))  # 열람 기록
     db.commit()
-    return {"unacked": [row(alert) for alert in unacked], "acked": [row(alert) for alert in page], "more": more}
+    return out

@@ -7,6 +7,7 @@
 |---|---|
 | `scenario.mjs` | **1단계 완료 기준의 하루 시나리오**를 클릭만으로 끝까지: 로그인 → 홈 띠의 위기 알림 확인 → 케이스 → 상담일지 → 다른 학생 종이 PHQ-A 채점 → 결과 → 케이스 → 로그아웃. 단계마다 누른 횟수를 센다 |
 | `screens.mjs` | 모든 화면(로그인 · 홈 · 학생 목록 · 케이스 · 학생 · 검사 시작 · 종이 입력 · 결과 · 학생 검사 화면)을 열어 **보이는 글을 받아 적고** 스크린숏을 남긴다 — 글 정리 · 용어 점검용 |
+| `density.mjs` | **화면 밀도 측정**(F4): 전교생 규모(`seed --bulk 600`)에서 화면 크기 셋(1280×900 · 1366×650 · 1920×960)마다 홈 · 학생 목록의 페이지 높이 · 첫 화면에 다 보이는 줄 · 줄 높이 · '오늘' · 메모 칸 위치 · 응답 시간과 크기 · 입력 지연을 JSON 한 줄씩 — 화면 손질 전후 비교용(아래 '밀도 측정') |
 
 ## 실행
 
@@ -23,3 +24,26 @@ node e2e\screens.mjs
 
 환경변수: `BASE`(기본 http://localhost:5173) · `EDGE`(msedge.exe 경로) · `OUT`(스크린숏 폴더, 기본 e2e/out) · `PROFILE`(브라우저 프로필 폴더, 기본 e2e/profiles/default — 다시 돌릴 땐 지우고) · `DEMO_PASSWORD`(seed 계정 비밀번호, 기본 maum1234!).
 시나리오는 **seed 직후 1회**를 기준으로 쓴다(띠의 미확인 위기 알림을 확인하는 단계가 있다) — 다시 돌리려면 `python -m app.seed`부터. 실패하면 오류를 찍고 종료 코드 1.
+
+## 밀도 측정 (density.mjs)
+
+**빌드본에서만 잰다** — 개발 서버(`npm run dev`)는 StrictMode라 요청 · 그리기가 두 번 돌고 압축 전 코드라 숫자가 흔들린다(스크립트가 개발 서버를 알아보면 멈춘다). 손질 전과 뒤를 **그날 seed한 같은 수의 DB**로 잰다 — seed의 일정 · 검사 날짜는 그날 기준이라, 지난날 채운 DB는 홈의 지난 일정 · '오늘' · '내일 N건'이 달라져 위치가 밀린다.
+
+1. 측정용 DB를 따로 만들어 서버를 켠다(개발 DB `ieumnote.db`는 그대로). 8000에 개발용 서버가 떠 있으면 먼저 끈다 — 안 끄면 이 서버가 뜨지 못하고 측정은 개발 DB를 잰다(스크립트는 담당 학생이 100명보다 적으면 멈춘다). `backend` 폴더, PowerShell 한 창에서:
+
+```
+$env:DATABASE_URL="sqlite:///./bulk.db"
+.venv\Scripts\python.exe -m alembic upgrade head
+.venv\Scripts\python.exe -m app.seed --bulk 600
+.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+```
+
+   `--bulk`는 `APP_ENV=dev`(개발 PC)에서만 돈다. 같은 수면 같은 학생이 들어간다(데모 학생은 그대로, 빈 자리에만). `bulk.db`는 `*.db`라 커밋되지 않는다.
+2. `frontend` 폴더에서 `npm run build` → `npx vite preview` (4173 — `/api`는 개발 서버와 같은 8000으로 간다: `preview.proxy`의 기본값이 `server.proxy`)
+3. 다른 창, `frontend` 폴더에서: `$env:LABEL="before"; node e2e\density.mjs` (손질 뒤에는 그날 1번 seed · 2번 빌드부터 다시 하고 `after`)
+
+결과는 크기 × 화면마다 JSON 한 줄과, 마지막에 F4 목표(손질 뒤 기준)에 닿았는지 ○ · ×(종료 코드와 무관). 칸의 뜻:
+`students` 홈 머리의 담당 학생 수 · `page` 페이지 전체 높이 · `rows` 표 줄 수 · `inView` 첫 화면(학생 상자가 생기면 그 안)에 다 보이는 줄 · `rowH` 줄 높이 ·
+`todayTop` · `aheadTop` · `memoTop` · `alertsTop` 페이지 맨 위에서 '오늘' · '내일 N건' · 메모 칸 · 알림 내역까지(px, 없으면 -1) ·
+`others` 학생 목록 표 아래 명단 줄 · `apiMs` · `apiKB` 화면 응답의 시간과 크기(학생 목록은 담당 표 응답, `rosterMs` · `rosterKB`는 전교생 명단 응답) ·
+`noteTypingMs`(홈 '일정 추가'의 메모 칸) · `searchMs`(학생 찾기 칸) 값을 하나 넣고 다시 그려지기까지(ms, 10번 평균을 세 번 재서 가운데 값 — 시간 값은 실행마다 흔들린다).

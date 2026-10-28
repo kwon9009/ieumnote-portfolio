@@ -106,9 +106,9 @@ def student_detail(student: Student, counselor_id: int) -> dict:
 
 
 def roster_item(student: Student, counselor_id: int) -> dict:
-    """전교생 찾기의 한 줄 (schemas/student.RosterItem) — 점수 없이 누구인지와 담당만."""
-    return {**student_brief(student), "counselor_name": student.counselor.name if student.counselor else None,
-            "is_mine": student.counselor_id == counselor_id}
+    """전교생 찾기의 한 줄 (schemas/student.RosterItem) — 누구인지 · 자리 · 담당만. student_brief를 쓰지 않는다: 관심군 · 위험 · 동의까지 따라 나간다 (F4-1)."""
+    return {"id": student.id, "display_code": student.display_code, "name": student.name, "grade": student.grade, "class_no": student.class_no,
+            "counselor_name": student.counselor.name if student.counselor else None, "is_mine": student.counselor_id == counselor_id}
 
 
 def roster_matches(student: Student, wanted: str) -> bool:

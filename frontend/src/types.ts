@@ -382,8 +382,13 @@ export type PendingAlerts = {
     newest_unacked_id: number | null
 }
 
-// 전교생 찾기의 한 줄 (schemas/student.py의 RosterItem, 4-9-b) — 점수 없이 누구인지와 담당만
-export type RosterItem = StudentBrief & {
+// 전교생 찾기의 한 줄 (schemas/student.py의 RosterItem, 4-9-b) — 누구인지 · 자리 · 담당만. 관심군 · 위험 · 동의는 오지 않는다(열람 기록 없는 명단, F4-1)
+export type RosterItem = {
+    id: number
+    display_code: string            // '2-1-07'
+    name: string
+    grade: number
+    class_no: number                // 학년 · 반으로 거를 때 (F4 학년 칩)
     counselor_name: string | null   // 담당 상담사 이름. null = 담당 없음 — 접수 · 검사 · 일정을 시작하면 내 학생 (결정 17)
     is_mine: boolean
 }

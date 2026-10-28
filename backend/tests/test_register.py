@@ -209,6 +209,19 @@ def test_roster_lists_everyone_this_year_with_their_counselor(client, login_as, 
     assert db.query(AuditLog).filter(AuditLog.action.like("%roster%")).count() == 0  # 점수가 없는 명단 — 열람 기록 없음
 
 
+def test_roster_rows_carry_no_sensitive_fields(client, login_as, db):
+    """열람 기록 없이 모든 상담사에게 가는 명단이라 누구인지 · 자리 · 담당만 — 남의 학생의 관심군 · 자살위험 · 동의 · 나이는 실리지 않는다 (F4-1)."""
+    me = login_as(ME)
+    soyul = student_named(db, "문소율")  # 다른 상담사의 학생
+    soyul.concern_group, soyul.suicide_risk, soyul.birth_date = "priority", True, date(2013, 4, 2)
+    db.commit()
+
+    rows = client.get("/api/students/roster", headers=me).json()
+
+    assert len(rows) == 6
+    assert all(set(row) == {"id", "display_code", "name", "grade", "class_no", "counselor_name", "is_mine"} for row in rows)
+
+
 # ── 첫 행동 때 자동 담당 (결정 17) ─────────────────────────────
 
 def test_intake_claims_an_unassigned_student_and_hides_them_from_others(client, login_as, db):

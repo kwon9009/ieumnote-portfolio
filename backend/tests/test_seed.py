@@ -1,7 +1,15 @@
-"""seed 안전장치 (P5-1): 설치형(prod) DB는 비우지 않고, demo · prod에선 기본 데모 비밀번호를 거부한다 — 표를 건드리기 전에 멈춘다."""
+"""seed 안전장치 (P5-1): 설치형(prod) DB는 비우지 않고, demo · prod에선 기본 데모 비밀번호를 거부한다 — 표를 건드리기 전에 멈춘다.
+측정용 가상 학생 --bulk (F4-1): 개발 PC에서만, 빈 자리에만, 같은 수면 같은 데이터, 홈의 띠 · 오늘은 데모 그대로."""
+from datetime import date, timedelta
+
 import pytest
+from sqlalchemy.orm import sessionmaker
 
 from app import seed
+from app.core.clock import now_kst
+from app.database import Base, make_engine
+from app.models import AssessmentRun, Counselor, RiskAlert, ScheduleItem, Student
+from app.services.builtin_assessments import sync_builtin_assessments
 
 
 @pytest.fixture(autouse=True)
@@ -26,3 +34,58 @@ def test_seed_refuses_the_default_password_outside_dev(monkeypatch, password):
     monkeypatch.setattr(seed, "DEMO_PASSWORD", password)
     with pytest.raises(SystemExit, match="DEMO_PASSWORD"):
         seed.run()
+
+
+@pytest.mark.parametrize("bulk", [-1, seed.BULK_MAX + 1])
+def test_seed_bulk_refuses_a_count_out_of_range(monkeypatch, bulk):
+    monkeypatch.setattr(seed, "APP_ENV", "dev")
+    with pytest.raises(SystemExit, match="--bulk"):
+        seed.run(bulk)
+
+
+def test_seed_bulk_runs_only_on_a_dev_pc(monkeypatch):
+    """측정용 가상 학생은 개발 PC에서만 — 시연 서버(demo)에 섞이면 시연 화면이 달라진다."""
+    monkeypatch.setattr(seed, "APP_ENV", "demo")
+    monkeypatch.setattr(seed, "DEMO_PASSWORD", "something-else")
+    with pytest.raises(SystemExit, match="APP_ENV=dev"):
+        seed.run(600)
+
+
+def test_bulk_school_fills_empty_seats_and_keeps_the_demo_home(client, login_as, db):
+    """600명: 있는 학생 자리는 건너뛰고 빈 자리에만. 위기 알림은 모두 확인함이라 홈 띠는 그대로이고 미확인은 '확인 권장' 8건뿐,
+    검사는 사흘 전보다 앞 · 일정은 모레부터. 홈 표는 담당 학생 전부(시험 데이터 5 + 담당 몫)."""
+    sync_builtin_assessments(db)  # 채점에 검사 정의가 필요하다 — conftest DB에는 검사가 없다
+    me, other = (db.query(Counselor).filter_by(email=email).one() for email in ("test@school.kr", "other@school.kr"))
+    today = now_kst().date()
+
+    made = seed.add_bulk_school(db, me, other, 600, today)
+    db.commit()
+    home = client.get("/api/dashboard", headers=login_as("test@school.kr")).json()
+
+    assert made["owner"] + made["other"] + made["none"] == 600 and db.query(Student).count() == 6 + 600
+    assert len(home["students"]) == 5 + made["owner"] and home["banner"] is None
+    assert home["counts"]["unacked_alerts"] == made["check_alerts"] == 8
+    assert {alert.source for alert in db.query(RiskAlert).filter(RiskAlert.acknowledged_at.is_(None))} == {"crisis_item_skipped"}
+    assert max(run.started_at.date() for run in db.query(AssessmentRun)) <= today - timedelta(days=3)
+    assert min(item.starts_at.date() for item in db.query(ScheduleItem)) >= today + timedelta(days=2)
+
+
+def bulk_rows(path) -> list[tuple]:
+    """빈 DB(상담사 둘)에 가상 학생 40명을 넣고 학생 줄을 돌려준다."""
+    engine = make_engine(f"sqlite:///{path}")
+    Base.metadata.create_all(bind=engine)
+    with sessionmaker(bind=engine)() as db:
+        sync_builtin_assessments(db)
+        owner, other = Counselor(email="a@school.kr", name="가", password_hash="-"), Counselor(email="b@school.kr", name="나", password_hash="-")
+        db.add_all([owner, other])
+        db.flush()
+        seed.add_bulk_school(db, owner, other, 40, date(2026, 10, 28))
+        db.commit()
+        rows = [(s.display_code, s.name, s.counselor_id, s.concern_group, s.consent_at) for s in db.query(Student).order_by(Student.id)]
+    engine.dispose()
+    return rows
+
+
+def test_bulk_school_is_the_same_for_the_same_count(tmp_path):
+    """같은 수면 같은 데이터 — 화면을 손질하기 전과 뒤를 같은 학교로 잴 수 있게."""
+    assert bulk_rows(tmp_path / "one.db") == bulk_rows(tmp_path / "two.db")
