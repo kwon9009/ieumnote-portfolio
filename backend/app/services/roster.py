@@ -121,6 +121,15 @@ def roster_matches(student: Student, wanted: str) -> bool:
     return wanted in student.name
 
 
+CONCERN_FIRST = {"priority": 1, "general": 2, None: 3}
+
+
+def unassigned_order(student: Student) -> int:
+    """담당 없는 학생 목록의 순서 (F4-2-b): 자살위험 → 우선관리군 → 일반관리군 → 나머지. 정서행동특성검사 관심군은 아직 아무도 맡지 않았어도
+    학교가 계속 살피는 학생이라 앞에 둔다(학생마음건강중앙지원단 '관심군 … 지속관리'). 같은 묶음 안은 자리순 — 질의가 자리순이고 정렬은 그 순서를 지킨다."""
+    return 0 if student.suicide_risk else CONCERN_FIRST[student.concern_group]
+
+
 # ── CSV 읽기 ────────────────────────────────────────────────
 
 def decode_csv(data: bytes) -> str:

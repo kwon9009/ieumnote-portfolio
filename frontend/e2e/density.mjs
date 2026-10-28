@@ -32,17 +32,18 @@ const HOME = `(() => {
     apiMs: Math.round(api?.duration ?? -1), apiKB: Math.round((api?.decodedBodySize ?? 0) / 1024) }
 })()`
 
-// 학생 목록: 페이지 높이 · 담당 표 줄 수와 첫 화면에 다 보이는 줄 · 표 아래 명단 줄 · 두 응답(담당 · 전교생)
+// 학생 목록: 페이지 높이 · 담당 표 줄 수와 첫 화면에 다 보이는 줄 · 표 아래 명단 줄(F4-2-b부터 찾을 때만 — 기본 화면은 0) · 세 응답(담당 · 전교생 · 담당 없는 학생 수)
 const STUDENTS = `(() => {
   const vh = innerHeight
   const rows = [...document.querySelectorAll('.students .student-table tbody tr')]
   const api = (path) => performance.getEntriesByType('resource').find((e) => new URL(e.name).pathname === path)
-  const mine = api('/api/students'), roster = api('/api/students/roster')
+  const mine = api('/api/students'), roster = api('/api/students/roster'), counts = api('/api/students/unassigned/counts')
   return { page: document.documentElement.scrollHeight, vh, rows: rows.length,
     inView: rows.filter((r) => { const b = r.getBoundingClientRect(); return b.height > 0 && b.top >= 0 && b.bottom <= vh }).length, rowH: Math.round(rows[0]?.getBoundingClientRect().height ?? 0),
     others: document.querySelectorAll('.roster-list li').length,
     apiMs: Math.round(mine?.duration ?? -1), apiKB: Math.round((mine?.decodedBodySize ?? 0) / 1024),
-    rosterMs: Math.round(roster?.duration ?? -1), rosterKB: Math.round((roster?.decodedBodySize ?? 0) / 1024) }
+    rosterMs: Math.round(roster?.duration ?? -1), rosterKB: Math.round((roster?.decodedBodySize ?? 0) / 1024),
+    countsMs: Math.round(counts?.duration ?? -1) }
 })()`
 
 // 입력 칸에 값을 차례로 넣고, 넣을 때마다 화면이 다시 그려질 때까지(다음 할 일 차례가 올 때까지) 걸린 시간의 평균 ms.

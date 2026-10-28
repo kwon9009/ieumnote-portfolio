@@ -45,5 +45,5 @@ $env:DATABASE_URL="sqlite:///./bulk.db"
 결과는 크기 × 화면마다 JSON 한 줄과, 마지막에 F4 목표(손질 뒤 기준)에 닿았는지 ○ · ×(종료 코드와 무관). 칸의 뜻:
 `students` 홈 머리의 담당 학생 수 · `page` 페이지 전체 높이 · `rows` 표 줄 수 · `inView` 첫 화면(학생 상자가 생기면 그 안)에 다 보이는 줄 · `rowH` 줄 높이 ·
 `todayTop` · `aheadTop` · `memoTop` · `alertsTop` 페이지 맨 위에서 '오늘' · '내일 N건' · 메모 칸 · 알림 내역까지(px, 없으면 -1) ·
-`others` 학생 목록 표 아래 명단 줄 · `apiMs` · `apiKB` 화면 응답의 시간과 크기(학생 목록은 담당 표 응답, `rosterMs` · `rosterKB`는 전교생 명단 응답) ·
+`others` 학생 목록 표 아래 명단 줄(F4-2-b부터 찾을 때만 — 기본 화면은 0) · `apiMs` · `apiKB` 화면 응답의 시간과 크기(학생 목록은 담당 표 응답, `rosterMs` · `rosterKB`는 전교생 명단 응답, `countsMs`는 '담당 없음' 칩의 수 응답) ·
 `noteTypingMs`(홈 '일정 추가'의 메모 칸) · `searchMs`(학생 찾기 칸) 값을 하나 넣고 다시 그려지기까지(ms, 10번 평균을 세 번 재서 가운데 값 — 시간 값은 실행마다 흔들린다).

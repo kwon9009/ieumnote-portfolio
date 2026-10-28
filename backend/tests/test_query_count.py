@@ -57,3 +57,19 @@ def test_query_count_does_not_grow_with_students(client, login_as, db, path):
     add_students(db, 5, first=2)
 
     assert count_queries(client, path, me) == before
+
+
+@pytest.mark.parametrize("path", ["/api/students/unassigned", "/api/students/unassigned/counts"])
+def test_unassigned_query_count_does_not_grow_with_students(client, login_as, db, path):
+    """학생 목록의 '담당 없음'(F4-2-b) 목록과 수도 — 목록은 응답을 커밋 전에 만들어 줄마다 다시 읽지 않는다."""
+    def add_free(count: int, first: int) -> None:
+        for number in range(first, first + count):  # 담당 없는 관심군 학생 (3학년 8반)
+            db.add(Student(name=f"담당없음{number}", school_year=current_school_year(), grade=3, class_no=8, number=number, counselor_id=None, concern_group="general"))
+        db.commit()
+
+    add_free(1, first=1)
+    me = login_as("test@school.kr")
+    before = count_queries(client, path, me)
+    add_free(5, first=2)
+
+    assert count_queries(client, path, me) == before

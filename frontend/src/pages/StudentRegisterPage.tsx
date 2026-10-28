@@ -144,8 +144,9 @@ function StudentRegisterPage() {
             </div>
           )}
           {done && (
+            // 올린 학생은 담당 없음이라 '학생 목록'은 '담당 없음' 보기로 연다 (F4-2-b)
             <div className="csv-done">
-              <p><b>{done.added}</b>명 추가했습니다 · {done.skipped}명 이미 있음 · {done.conflicts.length}건 겹침 — <Link to="/students">학생 목록</Link></p>
+              <p><b>{done.added}</b>명 추가했습니다 · {done.skipped}명 이미 있음 · {done.conflicts.length}건 겹침 — <Link to="/students?unassigned=1">학생 목록</Link></p>
               <CsvConflicts conflicts={done.conflicts} />
             </div>
           )}

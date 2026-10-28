@@ -69,7 +69,7 @@ class StudentDetail(StudentBrief):
 
 class RosterItem(BaseModel):
     """전교생 찾기의 한 줄 (4-9-b): 누구인지 · 자리 · 담당만 — 접수 · 검사 · 일정을 잡으려고 찾는 자리.
-    열람 기록 없이 모든 상담사에게 가는 명단이라 관심군 · 자살위험 · 상담 동의 · 나이는 싣지 않는다 (F4-1) — 그런 칸은 학생 한 명 주소로만(내 학생 · 담당 없는 학생, 열람 기록이 남는다)."""
+    열람 기록 없이 모든 상담사에게 가는 명단이라 관심군 · 자살위험 · 상담 동의 · 나이는 싣지 않는다 (F4-1) — 그런 칸은 학생 한 명 주소(내 학생 · 담당 없는 학생)와 담당 없는 학생 목록(F4-2-b)으로만, 둘 다 열람 기록이 남는다."""
     id: int
     display_code: str
     name: str
@@ -77,6 +77,26 @@ class RosterItem(BaseModel):
     class_no: int  # 학년 · 반으로 거를 때 (F4 학년 칩)
     counselor_name: str | None  # 담당 상담사 이름. null = 담당 없음 — 첫 행동 때 담당이 된다 (결정 17). 남의 이름이면 그 학생의 주소는 전부 404
     is_mine: bool
+
+
+class UnassignedItem(BaseModel):
+    """담당 없는 학생 한 줄 (F4-2-b): 누구인지 · 자리 + 정서행동특성검사 관심군 — 학생 목록의 '담당 없음'이 관심군을 앞에, 뱃지와 함께 보인다.
+    아무도 맡지 않은 학생은 어느 상담사나 열 수 있어(결정 17) 관심군도 싣되, 열람 기록이 남는 이 주소로만 (명단 RosterItem엔 싣지 않는다, F4-1)."""
+    id: int
+    display_code: str
+    name: str
+    grade: int
+    class_no: int
+    concern_group: Literal["general", "priority"] | None
+    suicide_risk: bool
+
+
+class UnassignedCounts(BaseModel):
+    """담당 없는 학생 수 (F4-2-b) — 학생 목록의 '담당 없음' 칩(F4-3에선 홈의 한 줄도). 누구인지는 싣지 않는다."""
+    total: int
+    concern: int  # 관심군 — 일반관리군 · 우선관리군 · 자살위험
+    urgent: int  # 우선관리군 또는 자살위험('학생 정보'에서 자살위험은 우선관리군 + 자살위험으로 저장된다)
+    suicide: int  # 자살위험
 
 
 class StudentCreate(BaseModel):

@@ -393,6 +393,25 @@ export type RosterItem = {
     is_mine: boolean
 }
 
+// 담당 없는 학생 한 줄 (schemas/student.py의 UnassignedItem, F4-2-b): 누구인지 · 자리 + 관심군 — 학생 목록의 '담당 없음'(관심군이 앞에)
+export type UnassignedItem = {
+    id: number
+    display_code: string
+    name: string
+    grade: number
+    class_no: number
+    concern_group: ConcernGroup | null
+    suicide_risk: boolean
+}
+
+// 담당 없는 학생 수 (schemas/student.py의 UnassignedCounts, F4-2-b): '담당 없음' 칩 — 누구인지는 없다
+export type UnassignedCounts = {
+    total: number
+    concern: number   // 관심군 — 일반관리군 · 우선관리군 · 자살위험
+    urgent: number    // 우선관리군 또는 자살위험
+    suicide: number   // 자살위험
+}
+
 // 학생 한 명 등록 (schemas/student.py의 StudentCreate). 학년도를 비우면 올해, 생년월일은 선택
 export type StudentCreate = {
     name: string

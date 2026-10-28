@@ -3,7 +3,7 @@
 import type {
     AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
-    StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut,
+    StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
 } from "./types"
 import { getTestRun } from "./testMode"
 
@@ -247,6 +247,16 @@ export function getStudents(): Promise<StudentListItem[]> {
 // 전교생 찾기 (4-9-b): 올해 학년도 전원, 담당과 무관 — 점수가 없어 열람 기록도 없다
 export function getRoster(): Promise<RosterItem[]> {
     return apiFetch<RosterItem[]>("/api/students/roster")
+}
+
+// 담당 없는 학생 (F4-2-b): 올해 명단에서 아무도 맡지 않은 학생, 관심군이 앞에 — 관심군이 실려 서버가 열람 기록을 남긴다('담당 없음'을 열 때만)
+export function getUnassigned(): Promise<UnassignedItem[]> {
+    return apiFetch<UnassignedItem[]>("/api/students/unassigned")
+}
+
+// 담당 없는 학생 수 (F4-2-b): '담당 없음' 칩 — 수만이라 열람 기록이 없다
+export function getUnassignedCounts(): Promise<UnassignedCounts> {
+    return apiFetch<UnassignedCounts>("/api/students/unassigned/counts")
 }
 
 // 학생 한 명 등록 (4-9-b): 201. 담당은 아직 없다 — 접수 · 검사 · 일정을 시작하면 내 학생. 같은 자리면 서버가 409(누구인지 알려 준다)

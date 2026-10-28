@@ -222,6 +222,70 @@ def test_roster_rows_carry_no_sensitive_fields(client, login_as, db):
     assert all(set(row) == {"id", "display_code", "name", "grade", "class_no", "counselor_name", "is_mine"} for row in rows)
 
 
+# ── 담당 없는 학생 (F4-2-b) ───────────────────────────────
+
+def test_unassigned_lists_free_students_this_year_with_concern_groups_first(client, login_as, db):
+    """'담당 없음' 보기: 올해 명단의 담당 없는 학생만(내 학생 · 남의 학생 · 다른 학년도는 빼고) — 자살위험 → 우선관리군 → 일반관리군 → 나머지,
+    그 안은 자리순. 관심군이 실리므로 열람 기록 한 줄 — 누가 열었는지(상담사)까지."""
+    me = login_as(ME)
+    for name, seat, group, suicide in [("나머지", "1-1-09", None, False), ("일반", "1-2-01", "general", False), ("우선", "3-1-01", "priority", False),
+                                       ("자살뒤", "2-2-02", None, True), ("자살앞", "1-5-02", "priority", True), ("우선앞", "1-3-03", "priority", False)]:
+        student = db.get(Student, add_unassigned(db, name, seat))
+        student.concern_group, student.suicide_risk = group, suicide
+        db.commit()  # 아래 student_named가 expire_all로 저장 전 값을 버리지 않게
+    db.add(Student(name="내년", school_year=current_school_year() + 1, grade=1, class_no=4, number=4, counselor_id=None, concern_group="priority"))
+    db.add(Student(name="작년", school_year=current_school_year() - 1, grade=1, class_no=4, number=5, counselor_id=None, concern_group="priority"))  # 진급 처리 전에 남은 줄
+    haru, soyul = student_named(db, "강하루"), student_named(db, "문소율")  # 내 학생 · 남의 학생 — 관심군이어도 '담당 없음'이 아니다
+    haru.concern_group = soyul.concern_group = "priority"
+    db.commit()
+
+    rows = client.get("/api/students/unassigned", headers=me).json()
+
+    assert [(row["display_code"], row["name"], row["concern_group"], row["suicide_risk"]) for row in rows] == [
+        ("1-5-02", "자살앞", "priority", True), ("2-2-02", "자살뒤", None, True), ("1-3-03", "우선앞", "priority", False),
+        ("3-1-01", "우선", "priority", False), ("1-2-01", "일반", "general", False), ("1-1-09", "나머지", None, False)]
+    assert all(set(row) == {"id", "display_code", "name", "grade", "class_no", "concern_group", "suicide_risk"} for row in rows)
+    [log] = db.query(AuditLog).filter_by(action="list_unassigned").all()
+    assert (log.counselor_id, log.target_type, log.target_id) == (counselor_id_of(db, ME), "counselor", counselor_id_of(db, ME))
+
+
+def test_unassigned_counts_are_numbers_only_and_leave_no_audit_row(client, login_as, db):
+    """'담당 없음' 칩의 수: 올해 담당 없는 학생 전원 · 관심군 · 우선관리군(자살위험 포함) · 자살위험 — 누구인지 없이 수만이라 열람 기록이 없다.
+    내 학생 · 다른 학년도는 세지 않는다."""
+    me = login_as(ME)
+    for name, seat, group, suicide in [("나머지", "1-1-09", None, False), ("일반", "1-2-01", "general", False), ("우선", "3-1-01", "priority", False),
+                                       ("자살만", "2-2-02", None, True), ("자살우선", "1-5-02", "priority", True)]:
+        student = db.get(Student, add_unassigned(db, name, seat))
+        student.concern_group, student.suicide_risk = group, suicide
+        db.commit()
+    db.add(Student(name="작년", school_year=current_school_year() - 1, grade=1, class_no=4, number=5, counselor_id=None, concern_group="priority", suicide_risk=True))
+    student_named(db, "강하루").suicide_risk = True  # 내 학생 — 세지 않는다
+    db.commit()
+
+    counts = client.get("/api/students/unassigned/counts", headers=me)
+
+    assert counts.status_code == 200
+    assert counts.json() == {"total": 5, "concern": 4, "urgent": 3, "suicide": 2}
+    assert db.query(AuditLog).filter(AuditLog.action.like("%unassigned%")).count() == 0
+    assert client.get("/api/students/unassigned/counts").status_code == 401
+
+
+def test_unassigned_drops_a_student_once_someone_takes_them(client, login_as, db):
+    """접수하면 그 상담사의 학생이 되어 '담당 없음'에서 빠진다 — 다른 상담사 화면에서도."""
+    me, other = login_as(ME), login_as(OTHER)
+    free_id = add_unassigned(db, "홍길동", "1-1-09")
+    assert [row["id"] for row in client.get("/api/students/unassigned", headers=other).json()] == [free_id]
+
+    assert client.post(f"/api/students/{free_id}/cases", json={}, headers=me).status_code == 201
+
+    assert client.get("/api/students/unassigned", headers=me).json() == []
+    assert client.get("/api/students/unassigned", headers=other).json() == []
+
+
+def test_unassigned_needs_login(client):
+    assert client.get("/api/students/unassigned").status_code == 401
+
+
 # ── 첫 행동 때 자동 담당 (결정 17) ─────────────────────────────
 
 def test_intake_claims_an_unassigned_student_and_hides_them_from_others(client, login_as, db):

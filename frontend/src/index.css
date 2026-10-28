@@ -2938,6 +2938,23 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   font-size: 13px;
 }
 
+/* 학년 · 반 묶음과 '담당 없음' 칩 (F4-2-b): 칩은 학년 칩 바로 뒤 — 누르면 표 대신 담당 없는 학생(목록 가까이에서 눌린 것이 보이게).
+   아무도 맡지 않은 자살위험 수만 점토색(표의 자살위험 뱃지와 같은 색) — 관심군 총수는 칩의 보통 글자 */
+.seat-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.free-chip {
+  margin-left: 10px;
+}
+
+.free-chip .free-urgent {
+  color: var(--clay);
+}
+
 /* 케이스의 '이전 일지 N건 보기' */
 .notes-more {
   margin-top: 10px;
