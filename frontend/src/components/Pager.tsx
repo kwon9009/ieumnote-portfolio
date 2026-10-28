@@ -44,15 +44,15 @@ function Pager({ page, count, onPage, label, top }: {
   // 처음 · 끝 쪽에서 '이전' · '다음'은 disabled 대신 aria-disabled — 누른 단추가 막히면서 초점이 화면 맨 위로 사라지지 않게
   return (
     <nav className="pager" aria-label={label}>
-      <button type="button" aria-label="이전 쪽" aria-disabled={page === 0} onClick={() => go(page - 1)}>‹</button>
+      <button type="button" className="chip" aria-label="이전 쪽" aria-disabled={page === 0} onClick={() => go(page - 1)}>‹</button>
       {pageNumbers(page, count).map((one, index) => (one === null
         ? <span key={`gap-${index}`} className="pager-gap" aria-hidden="true">…</span>
         : (
-          <button type="button" key={one} aria-label={`${one + 1}쪽`} aria-current={one === page ? "page" : undefined} onClick={() => go(one)}>
+          <button type="button" key={one} className="chip" aria-label={`${one + 1}쪽`} aria-current={one === page ? "page" : undefined} onClick={() => go(one)}>
             {one + 1}
           </button>
         )))}
-      <button type="button" aria-label="다음 쪽" aria-disabled={page === count - 1} onClick={() => go(page + 1)}>›</button>
+      <button type="button" className="chip" aria-label="다음 쪽" aria-disabled={page === count - 1} onClick={() => go(page + 1)}>›</button>
     </nav>
   )
 }

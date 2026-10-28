@@ -1,4 +1,5 @@
-"""대시보드 주소 (P4 4-1) — 로그인하면 오늘 먼저 볼 것: 미확인 위기 알림 띠 · 담당 학생(위험도순) · 알림 내역 · 오늘 일정 · 메모. 내 것만."""
+"""대시보드 주소 (P4 4-1) — 로그인하면 오늘 먼저 볼 것: 미확인 위기 알림 띠 · 담당 학생(위험도순) · 알림 내역 · 오늘 일정 · 메모. 내 것만 —
+예외 하나: 표 위 띠의 '담당 없는 자살위험 · 우선관리군' 수(F4-3, 누구인지 없이 수만 — 아무도 맡지 않은 관심군이 묻히지 않게)."""
 from datetime import datetime, time, timedelta
 from typing import Annotated
 
@@ -11,14 +12,20 @@ from ..deps import get_current_counselor
 from ..models import AuditLog, Counselor, Memo, RiskAlert, ScheduleItem
 from ..schemas.dashboard import DashboardOut
 from ..schemas.schedule import STUDENT_KINDS
+from ..services.roster import count_free, free_students
 from ..services.run_summary import acknowledger_names, alert_row
 from ..services.schedules import schedule_out
-from ..services.student_rows import build_student_rows  # 담당 학생 표는 학생 목록과 같은 계산 (4-4)
+from ..services.student_rows import band_counts, build_student_rows  # 담당 학생 표는 학생 목록과 같은 계산 (4-4) · 표 위 띠도 같은 갈래 (F4-3)
 
 router = APIRouter()
 
 ALERTS_SHOWN = 20  # 알림 내역은 최근 20건까지 — 전체는 머리말 알림 창(F2, routers/alerts.list_alerts)
 OVERDUE_DAYS = 14  # 지난 예정 일정은 2주까지만 보인다 — 그보다 오래된 것은 조용히 빠진다 (4-7)
+
+
+def unassigned_band(free: dict) -> dict:
+    """표 위 띠의 셋째 묶음 (F4-3): 담당 없는 자살위험 · 우선관리군(자살위험이 아닌) — 둘째 묶음과 같은 뜻으로 나눠 센다."""
+    return {"unassigned_suicide": free["suicide"], "unassigned_priority": free["urgent"] - free["suicide"]}
 
 
 @router.get("/dashboard", response_model=DashboardOut)
@@ -33,7 +40,6 @@ def read_dashboard(
     now = now_kst()
     today = now.date()
     day_start = datetime.combine(today, time.min)
-    week_start = day_start - timedelta(days=today.weekday())  # 이번 주 월요일 0시
 
     table = build_student_rows(db, counselor, now)  # 담당 학생 표 — 학생 목록과 같은 줄 (services/student_rows)
     students, runs_by_id = table.students, table.runs_by_id
@@ -55,13 +61,12 @@ def read_dashboard(
     unacked_crisis = [row for row in alert_rows if row["acknowledged_at"] is None and row["level"] == "crisis"]
     banner = {"alert": unacked_crisis[0], "more": len(unacked_crisis) - 1} if unacked_crisis else None
 
-    # 일정: 내 것, 취소 빼고. 지난 일정(아래), 오늘 · 내일(홈은 오늘만 줄로 · 내일은 수만), 모레부터(홈은 이번 주 남은 수만) — F1.
-    # 센 것(이번 주 상담 · 재검사 예정)은 숫자만
-    since = min(week_start, day_start - timedelta(days=OVERDUE_DAYS))
+    # 일정: 내 것, 취소 빼고. 지난 일정(아래), 오늘 · 내일(홈은 오늘만 줄로 · 내일은 수만), 모레부터(홈은 이번 주 남은 수만) — F1
+    since = day_start - timedelta(days=OVERDUE_DAYS)
     upcoming = (
         db.query(ScheduleItem)
         .filter(ScheduleItem.counselor_id == counselor.id, ScheduleItem.status != "cancelled")
-        .filter(ScheduleItem.starts_at >= since)  # 이번 주 월요일 또는 2주 전부터 — 그 전 것은 어디에도 안 쓴다
+        .filter(ScheduleItem.starts_at >= since)  # 2주 전부터 — 그 전 것은 어디에도 안 쓴다
         .options(selectinload(ScheduleItem.student), selectinload(ScheduleItem.assessment))
         .order_by(ScheduleItem.starts_at, ScheduleItem.id)
         .all()
@@ -72,9 +77,6 @@ def read_dashboard(
     overdue = [item for item in upcoming
                if item.kind in STUDENT_KINDS and item.starts_at < day_start
                and (item.status == "planned" or (item.status == "done" and item.done_at is not None and item.done_at >= day_start))]
-    week_sessions = sum(1 for item in upcoming
-                        if item.kind in ("counseling", "guardian") and week_start <= item.starts_at < week_start + timedelta(days=7))
-    retests_planned = sum(1 for item in upcoming if item.kind == "retest" and item.status == "planned" and item.starts_at >= day_start)
     memos = db.query(Memo).filter(Memo.counselor_id == counselor.id).all()
     # 아직 안 한 것부터(오래된 순) — 그다음 끝낸 것(최근에 끝낸 순)
     memos.sort(key=lambda memo: (memo.done_at is not None, memo.created_at if memo.done_at is None else -memo.done_at.timestamp(), memo.id))
@@ -84,12 +86,10 @@ def read_dashboard(
     out = DashboardOut.model_validate({
         "today": today,
         "counts": {
-            "students": len(students),
-            "open_cases": sum(1 for student in students for case in student.cases if case.status != "closed"),
-            "week_sessions": week_sessions,
-            "retests_planned": retests_planned,
             "unacked_alerts": sum(1 for row in alert_rows if row["acknowledged_at"] is None),  # 20건 너머까지 센다
             "newest_unacked_id": next((row["id"] for row in alert_rows if row["acknowledged_at"] is None), None),  # 폴링 비교용
+            **band_counts(table.rows),  # 표 위 관심군 수: 진행 중 케이스 없는 자살위험 · 우선관리군 (F4-3)
+            **unassigned_band(count_free(free_students(db))),  # 담당 없는 수 — 칩과 같은 계산, 수만이라 list_unassigned 기록은 없다
         },
         "banner": banner,
         "students": table.rows,

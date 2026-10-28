@@ -115,7 +115,9 @@ function StudentRegisterPage() {
           </label>
         </div>
         {oneError && <p className="form-error">{oneError} <Link to="/students">학생 목록에서 찾기</Link></p>}
-        <button type="submit" disabled={saving}>{saving ? "등록 중…" : "등록"}</button>
+        <div className="note-form-buttons">
+          <button type="submit" className="fill-button" disabled={saving}>{saving ? "등록 중…" : "등록"}</button>
+        </div>
       </form>
 
       <form className="note-form register-csv" onSubmit={uploadCsv}>
@@ -153,8 +155,8 @@ function StudentRegisterPage() {
         </div>
         <div className="note-form-buttons">
           {preview === null
-            ? <button type="button" onClick={previewCsv} disabled={file === null || busy}>{busy ? "세어 보는 중…" : "미리 보기"}</button>
-            : <button type="submit" disabled={busy || preview.added === 0}>{busy ? "올리는 중…" : `${preview.added}명 올리기`}</button>}
+            ? <button type="button" className="fill-button" onClick={previewCsv} disabled={file === null || busy}>{busy ? "세어 보는 중…" : "미리 보기"}</button>
+            : <button type="submit" className="fill-button" disabled={busy || preview.added === 0}>{busy ? "올리는 중…" : `${preview.added}명 올리기`}</button>}
         </div>
       </form>
     </section>

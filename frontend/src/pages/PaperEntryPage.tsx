@@ -236,13 +236,13 @@ function PaperEntryPage() {
 
       <div className="paper-actions">
         <span className="muted">{form.items.length - missing.length} / {form.items.length}문항 입력</span>
-        <button ref={submitRef} type="button" className="paper-submit" onClick={handleSubmit} disabled={saving || deleting}>
+        <button ref={submitRef} type="button" className="fill-button paper-submit" onClick={handleSubmit} disabled={saving || deleting}>
           {saving ? "채점하는 중…" : "채점하기"}
         </button>
         {/* 지우기(4-2-c)는 DOM에서 채점하기 뒤에 — Tab 순서가 마지막 문항 → 채점하기 → 지우기가 되게. 화면에선 CSS order로 채점하기 앞에 놓인다.
             서버에 저장된 답이 있으면(채점하기 도중 끊긴 경우) 서버가 409로 막으니 버튼 대신 그 이유를 보여 준다 */}
         {saving ? null : stored === 0 ? (
-          <button type="button" className="link-button" onClick={handleDelete} disabled={saving || deleting}>
+          <button type="button" className="line-button" onClick={handleDelete} disabled={saving || deleting}>
             {deleting ? "지우는 중…" : "이 검사 지우기"}
           </button>
         ) : (

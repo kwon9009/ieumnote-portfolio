@@ -4,9 +4,9 @@
 
 | 글꼴 | 용도(index.css) | 출처 | 사용권 |
 |---|---|---|---|
-| 고운바탕 Regular · Bold | `--font-note` (기록 · 학생 코드 · 점수) | github.com/google/fonts `ofl/gowunbatang` | SIL OFL 1.1 — `OFL-GowunBatang.txt` |
-| 고운돋움 Regular | `--font-ui` (메뉴 · 단추 · 설명) | github.com/google/fonts `ofl/gowundodum` | SIL OFL 1.1 — `OFL-GowunDodum.txt` |
-| 나눔펜스크립트 Regular | `--font-hand` (홈 날짜 한 곳) | github.com/google/fonts `ofl/nanumpenscript` | SIL OFL 1.1 — `OFL-NanumPenScript.txt` |
+| 고운바탕 Regular · Bold | `--font-note` (사람이 쓴 글 — 상담일지 · 학생의 말 · 메모, 로고, 학생 검사 화면) | github.com/google/fonts `ofl/gowunbatang` | SIL OFL 1.1 — `OFL-GowunBatang.txt` |
+| 고운돋움 Regular | `--font-ui` (메뉴 · 단추 · 제목 · 숫자 · 학생 코드) | github.com/google/fonts `ofl/gowundodum` | SIL OFL 1.1 — `OFL-GowunDodum.txt` |
+| 나눔펜스크립트 Regular | `--font-hand` (지금 쓰는 곳 없음 — F4-3, 시연 자료와 맞추려 둠) | github.com/google/fonts `ofl/nanumpenscript` | SIL OFL 1.1 — `OFL-NanumPenScript.txt` |
 
 원본 TTF(7~8MB)를 fontTools로 **한글 전체(가~힣 11,172자) + 자모 + 기본 라틴 · 문장 부호 · 화살표 · 수학 기호**만 남겨 woff2로 바꿨다(각 0.4~0.5MB).
 다시 만들려면: `pip install fonttools brotli` 뒤

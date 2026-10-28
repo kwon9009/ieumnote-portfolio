@@ -62,8 +62,8 @@ function StudentPage() {
         <span className="muted student-seat">{data.student.display_code}</span>
         <ConcernTag student={data.student} />
         <ConsentTag student={data.student} />
-        <button type="button" className="student-info-button" aria-expanded={editingStudent} onClick={() => setEditingStudent((open) => !open)}>학생 정보</button>
-        <Link className="start-assessment" to={`/assess?student=${data.student.id}`}>검사 시작</Link>
+        <button type="button" className="line-button student-info-button" aria-expanded={editingStudent} onClick={() => setEditingStudent((open) => !open)}>학생 정보</button>
+        <Link className="fill-button start-assessment" to={`/assess?student=${data.student.id}`}>검사 시작</Link>
       </div>
       {editingStudent && (
         <StudentInfo

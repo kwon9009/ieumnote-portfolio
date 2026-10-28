@@ -93,8 +93,8 @@ function AppLayout() {
           <Link to="/planned" className="account-link">준비 중인 기능</Link>  {/* 메뉴가 아니라 이름 옆 링크 — 메뉴는 4개 상한 (F1, 결정 27) */}
           <AlertsMenu pending={pending} onChanged={refreshPending} />  {/* 알림 단추 + 창 (F2, 피드백 ①) — 메뉴가 아니라 머리말 단추 */}
           {me && <span>{me.name} 선생님</span>}
-          <button type="button" onClick={lockScreen}>잠금</button>  {/* 즉시 잠금 (F1, 피드백 ⑦) — 15분 자리 비움 잠금과 같은 창, 비밀번호로 풀린다 */}
-          <button type="button" onClick={handleLogout}>로그아웃</button>
+          <button type="button" className="line-button" onClick={lockScreen}>잠금</button>  {/* 즉시 잠금 (F1, 피드백 ⑦) — 15분 자리 비움 잠금과 같은 창, 비밀번호로 풀린다 */}
+          <button type="button" className="line-button" onClick={handleLogout}>로그아웃</button>
         </div>
       </header>
 

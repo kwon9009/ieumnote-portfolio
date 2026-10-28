@@ -35,6 +35,17 @@ def row_order(row: dict) -> tuple:
     return (3, 0)
 
 
+def band_counts(rows: list[dict]) -> dict:
+    """홈 표 위 관심군 수 (F4-3): 진행 중 케이스가 없는 자살위험 · 우선관리군 — 표의 줄 순서(row_order)와 같은 갈래(진행 중 바로 뒤로 앞당긴 줄)라
+    첫 쪽에서 안 보여도 수로 보인다. 쪽과 상관없이 담당 전체. 관심군은 파이썬에서 센다(결정 32)."""
+    outside = [0, 0]  # 자살위험 · 우선관리군
+    for row in rows:
+        group, rank = row_order(row)
+        if group == 1:
+            outside[rank] += 1
+    return {"suicide_outside": outside[0], "priority_outside": outside[1]}
+
+
 def student_brief(student: Student) -> dict:
     """다른 응답 안에 싣는 학생 기본 정보 (schemas/student.StudentBrief) — 손으로 조립하던 곳이 셋이라 한 곳에 (4-9)."""
     return {"id": student.id, "display_code": student.display_code, "name": student.name, "grade": student.grade,

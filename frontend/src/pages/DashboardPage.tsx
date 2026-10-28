@@ -10,7 +10,7 @@ import ScheduleRow, { byDay, scheduleLinks } from "../components/ScheduleRow"
 import { clockText, dateText, dayHeading, dayText, nowISO, shiftDate, studentLabel, timeText, weekdayText, weekEndOf } from "../format"
 import { pageCount, pageParam, pageSlice } from "../paging"
 import StudentTable from "../components/StudentTable"
-import type { AlertRowOut, CrisisBanner, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut, ScheduleStatus } from "../types"
+import type { AlertRowOut, CrisisBanner, DashboardCounts, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut, ScheduleStatus } from "../types"
 
 // ① 대시보드 = 홈 (P4 4-1, design/MainNote.dc.html): 로그인하면 오늘 먼저 볼 것이 한 화면에
 // 맨 위 띠(미확인 위기 알림) → 담당 학생 위험도순 + 메모 / 알림 내역 + 오늘 일정. 전부 내 것만 (서버가 거른다)
@@ -81,19 +81,16 @@ function DashboardPage() {
       {/* 미확인 위기 알림 띠는 화면 맨 위 — 상담사가 이 화면을 연 첫 번째 이유 (4-2-d) */}
       {data.banner && <CrisisBand banner={data.banner} today={today} busy={acking !== null} onAck={ack} />}
       <div className="dash-head">
-        {/* 날짜는 손글씨체 — 화면 표기 규칙(2026-09-10)에서 손글씨를 허락한 유일한 자리 */}
-        <span className="dash-date">{dateText(today)} {weekdayText(today)}</span>
         <h2>오늘의 상담 노트</h2>
-        <p className="dash-counts">
-          담당 학생 <b>{counts.students}</b>명 · 진행 중 케이스 <b>{counts.open_cases}</b>건 ·
-          이번 주 상담 <b>{counts.week_sessions}</b>건 · 재검사 예정 <b>{counts.retests_planned}</b>건
-        </p>
+        {/* 날짜는 제목 뒤 작은 글자 (F4-3, 피드백 ⑫ — 손글씨체를 걷음) */}
+        <span className="dash-date">{dateText(today)} {weekdayText(today)}</span>
+        {/* 머리엔 숫자를 두지 않는다 — 담당 수 · 진행 중 케이스 · 이번 주 상담 · 재검사 예정은 표 · 일정 칸과 겹치고 할 일로 이어지지 않는다 (F4-3 사용자 리뷰) */}
       </div>
       {(error || pollFailed) && <p className="form-error dash-notice">{error || "연결이 끊겨 새 알림을 받지 못하고 있습니다."}</p>}
 
       <div className="dash-columns">
         <div className="dash-main">
-          <StudentBlock rows={data.students} today={today} />
+          <StudentBlock rows={data.students} counts={counts} today={today} />
           <MemoList memos={data.memos} />
         </div>
         {/* 오른쪽은 일정(지난 일정 · 오늘)이 먼저 — 긴 알림 내역 아래로 밀리지 않게 (4-2-d 검토, F1) */}
@@ -122,7 +119,7 @@ function CrisisBand({ banner, today, busy, onAck }: { banner: CrisisBanner; toda
       {more > 0 && <span className="crisis-band-more">외 {more}건 미확인</span>}
       <span className="crisis-band-actions">
         {alert.run_id !== null && <Link className="crisis-band-link" to={`/runs/${alert.run_id}`}>결과 보기</Link>}
-        <button type="button" className="ack-button" disabled={busy} onClick={() => onAck(alert.id)}>확인하기</button>
+        <button type="button" className="line-button ack-button" disabled={busy} onClick={() => onAck(alert.id)}>확인하기</button>
       </span>
     </div>
   )
@@ -132,7 +129,7 @@ function CrisisBand({ banner, today, busy, onAck }: { banner: CrisisBanner; toda
 // 10명씩 쪽으로(F4-2) — 첫 쪽이 가장 급한 학생(서버의 순서). 지금 쪽은 주소의 ?page= — 케이스에 갔다가 '뒤로' 오면 보던 쪽으로
 const STUDENTS_PAGE = 10
 
-function StudentBlock({ rows, today }: { rows: DashboardStudentRow[]; today: string }) {
+function StudentBlock({ rows, counts, today }: { rows: DashboardStudentRow[]; counts: DashboardCounts; today: string }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const count = pageCount(rows.length, STUDENTS_PAGE)
   const page = Math.min(pageParam(searchParams.get("page")), count - 1) // 학생이 줄어 쪽이 없어졌으면 마지막 쪽
@@ -142,11 +139,32 @@ function StudentBlock({ rows, today }: { rows: DashboardStudentRow[]; today: str
         <h3>담당 학생 · 위험도순</h3>
         <Link to="/students">학생 목록</Link>
       </div>
+      <RiskBand counts={counts} />
       {rows.length === 0 ? <p className="muted">담당 학생이 없습니다.</p> : <StudentTable rows={pageSlice(rows, page, STUDENTS_PAGE)} today={today} />}
       {/* replace : 쪽마다 '뒤로'가 멈추지 않게 (월간 일정의 ?month= 와 같은 규칙) */}
       <Pager page={page} count={count} onPage={(next) => setSearchParams(next === 0 ? {} : { page: String(next + 1) }, { replace: true })} label="담당 학생 쪽" />
     </div>
   )
+}
+
+// 표 위 관심군 수 (F4-3, 피드백 ②⑥ — 사용자 리뷰 '꼭 필요한 것만'): 첫 쪽 표에서 안 보이는 관심군만 한 줄로. 쪽과 상관없이 담당 전체, 글자만(누르지 않는다).
+// 묶음 둘 — 진행 중 케이스 없는 자살위험 · 우선관리군(표에서 진행 중 케이스 뒤로 밀린 줄, 서버가 표의 줄 순서와 같은 갈래로 센다)과
+// 아무도 맡지 않은 자살위험 · 우선관리군(학생 목록 '담당 없음' 칩과 같은 계산). 0인 이름 · 묶음은 숨기고, 넷 다 0이면 줄도 없다.
+// 묶음 사이 공백은 낭독기 · 복사에서 숫자가 다음 말에 붙지 않게
+function RiskBand({ counts }: { counts: DashboardCounts }) {
+  const num = (key: string, value: number) => <b data-count={key}>{value}</b>
+  const flagged = (key: string, suicide: number, priority: number) => ( // '자살위험 N · 우선관리군 N' — 0인 이름은 뺀다
+    <>{suicide > 0 && <>자살위험 {num(`${key}-suicide`, suicide)}</>}{suicide > 0 && priority > 0 && " · "}{priority > 0 && <>우선관리군 {num(`${key}-priority`, priority)}</>}</>
+  )
+  const { suicide_outside: suicide, priority_outside: priority, unassigned_suicide: freeSuicide, unassigned_priority: freePriority } = counts
+  const groups = [
+    (suicide > 0 || priority > 0) && <span key="outside">진행 중 케이스 없는 {flagged("outside", suicide, priority)}</span>,
+    (freeSuicide > 0 || freePriority > 0) && <span key="free">담당 없는 {flagged("free", freeSuicide, freePriority)}</span>,
+  ].filter(Boolean)
+  if (groups.length === 0) {
+    return null
+  }
+  return <p className="risk-counts">{groups.map((group, i) => <Fragment key={i}>{i > 0 && " "}{group}</Fragment>)}</p>
 }
 
 // 서버와 같은 순서: 아직 안 한 것(오래된 순) → 끝낸 것(최근에 끝낸 순). 메모를 고친 뒤 화면에서 다시 줄을 세울 때 쓴다
@@ -250,7 +268,7 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
             </label>
             <button
               type="button"
-              className="memo-delete"
+              className="line-button"
               disabled={busyId === memo.id}
               onClick={() => remove(memo)}
               aria-label={`메모 지우기: ${memo.content}`} // 화면 낭독기에 어느 메모인지 — 보이는 글자 '지우기'는 그대로
@@ -264,13 +282,14 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
       <form className="memo-form" onSubmit={handleAdd}>
         <input
           type="text"
+          required // 빈 칸으로 '추가'를 누르면 브라우저가 이 칸을 가리킨다(다른 폼과 같이). 공백만은 handleAdd가 거른다
           value={content}
           onChange={(e) => setContent(e.target.value)}
           placeholder="+ 메모 추가"
           aria-label="새 메모"
           maxLength={500} // 서버와 같은 한도
         />
-        <button type="submit" disabled={adding || content.trim() === ""}>추가</button>
+        <button type="submit" className="line-button" disabled={adding}>추가</button>  {/* 한 줄 폼의 제출은 테두리. 빈 칸은 위 required가 가리킨다 — 잠가 두면 흐린 단추가 거의 안 보인다 (F4-3) */}
       </form>
       {error && <p className="form-error">{error}</p>}
     </div>
@@ -374,7 +393,7 @@ function ScheduleList({ items, later, overdue, today, students, onChanged }: {
     <div className="dash-block">
       <div className="dash-label">
         <h3>일정</h3>
-        {!adding && <button type="button" className="link-button" onClick={() => { setAdding(true); setSaved(null) }}>일정 추가</button>}
+        {!adding && <button type="button" className="line-button" onClick={() => { setAdding(true); setSaved(null) }}>일정 추가</button>}
         <Link to="/schedule">이번 달</Link>  {/* 월간 일정 화면 (4-11) — 맨 뒤라야 오른쪽 끝, 담당 학생 블록의 '학생 목록'과 같은 자리 */}
       </div>
       {adding && (

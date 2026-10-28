@@ -17,18 +17,22 @@ async function waitFor(expr, ms = 15000) { for (let t = 0; t < ms; t += 50) { if
 async function go(url) { await send("Page.navigate", { url }); await sleep(250); await waitFor("document.readyState === 'complete'") }
 const byText = (selector, text) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((el) => el.textContent.trim() === ${JSON.stringify(text)})`
 
-// 홈: 머리의 담당 학생 수 · 페이지 높이 · 표 줄 수와 첫 화면(학생 상자가 생기면 그 안)에 다 보이는 줄 · 줄 높이 · '오늘' · '내일 N건' · 메모 칸 · 알림 내역의 위치 · 대시보드 응답
+// 홈: 담당 학생 쪽 수(측정용 DB인지) · 페이지 높이 · 표 줄 수와 첫 화면(학생 상자가 생기면 그 안)에 다 보이는 줄 · 줄 높이 · '오늘' · '내일 N건' · 메모 칸 · 알림 내역의 위치 ·
+// 표 위 띠의 아래 끝 · 줄 수(F4-3) · 대시보드 응답
 const HOME = `(() => {
   const vh = innerHeight, at = (el) => el ? Math.round(el.getBoundingClientRect().top + scrollY) : -1
   const rows = [...document.querySelectorAll('.dash-main .student-table tbody tr')]
   const box = document.querySelector('.dash-scroll') // 안쪽 스크롤 학생 상자가 생기면 그 안 — 지금은 없다(F4-2는 상자 대신 쪽 나누기, 결정 33)
   const lo = box ? Math.max(0, box.getBoundingClientRect().top) : 0, hi = box ? Math.min(vh, box.getBoundingClientRect().bottom) : vh
   const api = performance.getEntriesByType('resource').find((e) => new URL(e.name).pathname === '/api/dashboard')
-  return { students: Number(document.querySelector('.dash-counts b')?.textContent ?? -1), page: document.documentElement.scrollHeight, vh, rows: rows.length,
+  const pager = [...document.querySelectorAll('nav[aria-label="담당 학생 쪽"] button')] // 마지막 쪽 번호 = 끝에서 둘째 단추('다음' 앞)
+  return { pages: Number(pager.at(-2)?.textContent ?? -1), page: document.documentElement.scrollHeight, vh, rows: rows.length,
     inView: rows.filter((r) => { const b = r.getBoundingClientRect(); return b.height > 0 && b.top >= lo && b.bottom <= hi }).length, // 접어 숨긴 줄(크기 0)은 빼고
     rowH: Math.round(rows[0]?.getBoundingClientRect().height ?? 0),
     todayTop: at(${byText(".schedule-day", "오늘")}), aheadTop: at(document.querySelector('.schedule-ahead')),
     memoTop: at(document.querySelector('.memo-form')), alertsTop: at(document.getElementById('alert-list-heading')),
+    bandBottom: (() => { const band = document.querySelector('.risk-counts'); return band ? Math.round(band.getBoundingClientRect().bottom + scrollY) : -1 })(),
+    bandLines: new Set([...document.querySelectorAll('.risk-counts > span')].map((span) => span.offsetTop)).size,
     apiMs: Math.round(api?.duration ?? -1), apiKB: Math.round((api?.decodedBodySize ?? 0) / 1024) }
 })()`
 
@@ -74,6 +78,8 @@ const GOALS = [
   ["1366x650", "home", "첫 화면 학생 7줄 이상", (m) => m.inView >= 7],
   ["1366x650", "home", "'오늘'이 첫 화면", (m) => m.todayTop >= 0 && m.todayTop < m.vh],
   ["1366x650", "home", "메모 칸까지 한 번 내려 닿음", (m) => m.memoTop >= 0 && m.memoTop < 2 * m.vh],
+  ["1280x900", "home", "표 위 띠가 첫 화면 · 한 줄 (F4-3)", (m) => m.bandBottom >= 0 && m.bandBottom < m.vh && m.bandLines === 1],
+  ["1366x650", "home", "표 위 띠가 첫 화면 (F4-3)", (m) => m.bandBottom >= 0 && m.bandBottom < m.vh],
 ]
 
 try {
@@ -103,7 +109,7 @@ try {
     if (!(await waitFor("document.querySelectorAll('.dash-main .student-table tbody tr').length > 0"))) throw new Error("홈 학생 표가 뜨지 않음")
     await sleep(400) // 글꼴 · 늦게 오는 줄이 자리를 잡게
     const home = { label: LABEL, size, screen: "home", ...(await evaluate(HOME)) }
-    if (home.students < 100) throw new Error(`담당 학생 ${home.students}명 — seed --bulk 600 DB의 서버가 맞나요? (8000에 개발 서버가 떠 있으면 그 DB를 잰다)`)
+    if (home.pages < 10) throw new Error(`담당 학생 ${home.pages}쪽 — seed --bulk 600 DB의 서버가 맞나요? (8000에 개발 서버가 떠 있으면 그 DB를 잰다)`)
     await evaluate(`${byText("button", "일정 추가")}?.click()`)
     if (!(await waitFor("!!document.querySelector('.schedule-note-input')"))) throw new Error("'일정 추가' 칸이 열리지 않음")
     home.noteTypingMs = await median3(typing(".schedule-note-input", NOTE_VALUES))

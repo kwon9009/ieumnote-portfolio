@@ -20,10 +20,11 @@ class CrisisBanner(BaseModel):
 
 
 class DashboardCounts(BaseModel):
-    students: int  # 담당 학생
-    open_cases: int  # 진행 중 케이스 (open · monitoring)
-    week_sessions: int  # 이번 주(월~일) 상담 일정 (개인상담 · 보호자 상담, 취소 제외)
-    retests_planned: int  # 오늘 이후 예정된 재검사
+    """홈의 수 — 표 위 관심군 수 넷(F4-3)과 머리말 알림 폴링용 둘. 머리의 담당 수 · 진행 중 케이스 · 이번 주 상담 · 재검사 예정은 F4-3 사용자 리뷰에서 뺐다."""
+    suicide_outside: int  # 진행 중 케이스가 없는 내 학생 중 자살위험 — 표에서 진행 중 바로 뒤로 앞당긴 줄 (F4-2)
+    priority_outside: int  # 같은 자리의 우선관리군(자살위험이 아닌)
+    unassigned_suicide: int  # 담당 없는 학생 중 자살위험 — 학생 목록 '담당 없음' 칩과 같은 계산(count_free), 누구인지 없이 수만 (F4-3)
+    unassigned_priority: int  # 담당 없는 학생 중 우선관리군(자살위험이 아닌) — 둘째 묶음의 '우선관리군'과 같은 뜻
     unacked_alerts: int  # 아직 확인하지 않은 알림 전체 수 (내역의 20건 제한과 무관 — '미확인 N' 배지)
     newest_unacked_id: int | None  # 가장 최근 미확인 알림의 번호 — 폴링(/alerts/pending)과 비교해 변화를 알아챈다
 

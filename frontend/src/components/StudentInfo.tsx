@@ -138,8 +138,8 @@ function StudentInfo({ studentId, onSaved, onClose }: {
       </div>
       {error && <p className="form-error">{error}</p>}
       <div className="note-form-buttons">
-        <button type="submit" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
-        <button type="button" className="secondary" onClick={onClose} disabled={saving}>취소</button>
+        <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
+        <button type="button" className="line-button" onClick={onClose} disabled={saving}>취소</button>
       </div>
     </form>
   )

@@ -23,7 +23,7 @@ function AlertRow({ alert, today, busy, onAck }: {
         {alert.level === "check" && <> · {ALERT_LEVEL_LABEL.check}{alert.answer_changed && " (답 바뀜)"}</>}
       </span>
       {alert.acknowledged_at === null && (
-        <button type="button" className="ack-button" disabled={busy} onClick={() => onAck(alert.id)} aria-label={`확인하기: ${studentLabel(alert)} ${alert.detail}`}>
+        <button type="button" className="line-button ack-button" disabled={busy} onClick={() => onAck(alert.id)} aria-label={`확인하기: ${studentLabel(alert)} ${alert.detail}`}>
           확인하기
         </button>
       )}

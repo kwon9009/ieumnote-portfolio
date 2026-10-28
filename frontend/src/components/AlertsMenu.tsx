@@ -55,7 +55,7 @@ function AlertsMenu({ pending, onChanged }: {
       <button
         ref={button}
         type="button"
-        className="alerts-button"
+        className="line-button alerts-button"
         aria-expanded={open}
         aria-controls="alerts-panel"
         aria-label={unacked > 0 ? `알림, 미확인 ${unacked}건` : "알림"}
@@ -158,7 +158,7 @@ function AlertsPanel({ panelRef, onClose, onChanged }: {
       <div className="alerts-panel-head">
         <h3 id="alerts-panel-title" tabIndex={-1}>알림</h3>  {/* tabIndex -1 : 확인 처리 뒤 초점을 받을 수 있게 (Tab 순서엔 안 들어감) */}
         {left > 0 && <span className="badge-crisis">미확인 {left}</span>}
-        <button type="button" className="modal-close" onClick={onClose}>닫기</button>
+        <button type="button" className="line-button modal-close" onClick={onClose}>닫기</button>
       </div>
       {error && <p className="form-error">{error}</p>}
       {unacked === null ? (

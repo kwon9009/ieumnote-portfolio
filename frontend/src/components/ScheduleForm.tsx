@@ -85,7 +85,7 @@ function ScheduleForm({ students = [], fixedStudent, initialStartsAt, onSaved, o
               <button
                 type="button"
                 key={label}
-                className="period-chip"
+                className="chip period-chip"
                 aria-pressed={startsAt.slice(11, 16) === clock}
                 onClick={() => setStartsAt((current) => `${(current.length >= 10 ? current : defaultStartsAt()).slice(0, 10)}T${clock}`)}
               >
@@ -133,8 +133,8 @@ function ScheduleForm({ students = [], fixedStudent, initialStartsAt, onSaved, o
       </label>
       {error && <p className="form-error">{error}</p>}
       <div className="note-form-buttons">
-        <button type="submit" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
-        <button type="button" className="secondary" onClick={onCancel} disabled={saving}>취소</button>
+        <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
+        <button type="button" className="line-button" onClick={onCancel} disabled={saving}>취소</button>
       </div>
     </form>
   )

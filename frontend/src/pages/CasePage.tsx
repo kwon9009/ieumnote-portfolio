@@ -166,7 +166,7 @@ function CaseView({ caseId }: { caseId: string }) {
         <span className="muted student-seat">{detail.student.display_code}</span>
         <ConcernTag student={detail.student} />
         <ConsentTag student={detail.student} />
-        <button type="button" className="student-info-button" aria-expanded={editingStudent} onClick={() => setEditingStudent((open) => !open)}>학생 정보</button>
+        <button type="button" className="line-button student-info-button" aria-expanded={editingStudent} onClick={() => setEditingStudent((open) => !open)}>학생 정보</button>
         {closed ? (
           <span className="risk" data-risk={detail.risk_level}>{RISK_LABEL[detail.risk_level]}</span>
         ) : (
@@ -184,7 +184,7 @@ function CaseView({ caseId }: { caseId: string }) {
             ))}
           </select>
         )}
-        <Link className="start-assessment" to={`/assess?student=${detail.student.id}`}>검사 시작</Link>
+        <Link className="fill-button start-assessment" to={`/assess?student=${detail.student.id}`}>검사 시작</Link>
       </div>
       {editingStudent && (
         // 학생 정보 (4-9-d): 이름 · 자리 · 생년월일 · 관심군 — 학생의 것이라 종결한 케이스에서도 고칠 수 있다
@@ -215,7 +215,7 @@ function CaseView({ caseId }: { caseId: string }) {
             </select>
             {" · "}{dateText(detail.opened_at, todayISO())} 접수
             {" · "}
-            <button type="button" className="link-button" onClick={() => setClosing(true)} disabled={busy || closing}>종결하기</button>
+            <button type="button" className="line-button" onClick={() => setClosing(true)} disabled={busy || closing}>종결하기</button>
           </>
         )}
       </p>
@@ -235,9 +235,9 @@ function CaseView({ caseId }: { caseId: string }) {
                     {item.note && ` · ${item.note}`}
                   </span>
                   {item.starts_at.slice(0, 16) <= nowISO() && (
-                    <button type="button" className="link-button" onClick={() => changeSchedule(item, "done")}>완료</button>
+                    <button type="button" className="line-button" onClick={() => changeSchedule(item, "done")}>완료</button>
                   )}
-                  <button type="button" className="link-button" onClick={() => changeSchedule(item, "cancelled")}>취소</button>
+                  <button type="button" className="line-button" onClick={() => changeSchedule(item, "cancelled")}>취소</button>
                 </li>
               ))}
             </ul>
@@ -247,7 +247,7 @@ function CaseView({ caseId }: { caseId: string }) {
           {upcomingError && <span className="form-error">{upcomingError}</span>}
           {!scheduling && (
             <div className="case-next-add">
-              <button type="button" className="link-button" onClick={() => setScheduling(true)}>일정 추가</button>
+              <button type="button" className="line-button" onClick={() => setScheduling(true)}>일정 추가</button>
             </div>
           )}
         </div>
@@ -289,7 +289,7 @@ function CaseView({ caseId }: { caseId: string }) {
           />
         ) : (
           <div className="case-closed-actions">
-            <button type="button" onClick={() => setReopening(true)}>다시 접수</button>
+            <button type="button" className="line-button" onClick={() => setReopening(true)}>다시 접수</button>
           </div>
         )
       ) : (
@@ -348,8 +348,8 @@ function CloseForm({ initial, busy, onCancel, onClose }: {
       </label>
       <p className="muted">종결하면 이 케이스는 읽기만 할 수 있습니다. 다시 온 학생은 새로 접수합니다.</p>
       <div className="note-form-buttons">
-        <button type="submit" disabled={busy}>{busy ? "저장 중…" : "종결하기"}</button>
-        <button type="button" className="secondary" onClick={onCancel} disabled={busy}>취소</button>
+        <button type="submit" className="fill-button" disabled={busy}>{busy ? "저장 중…" : "종결하기"}</button>
+        <button type="button" className="line-button" onClick={onCancel} disabled={busy}>취소</button>
       </div>
     </form>
   )
@@ -412,8 +412,8 @@ function NoteItem({ caseId, note, session, readOnly, hidden, onSaved, onChanged 
       {note.next_plan && <p className="note-plan">다음 계획 — {note.next_plan}</p>}
       {!readOnly && (
         <div className="note-actions">
-          <button type="button" onClick={() => setEditing(true)}>고치기</button>
-          <button type="button" onClick={handleDelete}>지우기</button>
+          <button type="button" className="line-button" onClick={() => setEditing(true)}>고치기</button>
+          <button type="button" className="line-button" onClick={handleDelete}>지우기</button>
         </div>
       )}
       {error && <p className="form-error">{error}</p>}
@@ -464,7 +464,7 @@ function DiscardedNotes({ notes, readOnly, onChanged, onRestored }: {
               <p className="note-content">{note.content}</p>
               {!readOnly && (
                 <div className="note-actions">
-                  <button type="button" disabled={busy} onClick={() => restore(note)}>되살리기</button>
+                  <button type="button" className="line-button" disabled={busy} onClick={() => restore(note)}>되살리기</button>
                 </div>
               )}
             </li>

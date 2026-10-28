@@ -14,7 +14,7 @@ from ..database import get_db
 from ..deps import get_current_counselor, get_my_student
 from ..models import AuditLog, Counselor, Student
 from ..schemas.student import CsvResult, RosterItem, StudentCreate, StudentDetail, StudentListItem, StudentUpdate, UnassignedCounts, UnassignedItem
-from ..services.roster import CsvError, MAX_BYTES, check_consent, find_seat, import_students, parse_students_csv, roster_item, roster_matches, student_detail, unassigned_order
+from ..services.roster import CsvError, MAX_BYTES, check_consent, count_free, find_seat, free_students, import_students, parse_students_csv, roster_item, roster_matches, student_detail, unassigned_order
 from ..services.student_rows import NO_CASE, RISK_ORDER, build_student_rows  # noqa: F401 — RISK_ORDER · NO_CASE는 예전부터 여기서 가져다 쓴다
 
 router = APIRouter()
@@ -65,14 +65,8 @@ def unassigned_counts(
 ):
     """담당 없는 학생 수 (F4-2-b): 학생 목록의 '담당 없음' 칩 — 전원 · 관심군 · 우선관리군(자살위험 포함) · 자살위험.
     누구인지 없이 수만이라 열람 기록을 남기지 않는다. 관심군이 실린 목록은 '담당 없음'을 열 때만 받는다(아래, 그때 기록 한 줄).
-    관심군은 파이썬에서 센다 — SQL이 관심군으로 거르지 않는다(결정 32의 전제)."""
-    students = db.query(Student).filter(Student.school_year == current_school_year(), Student.counselor_id.is_(None)).all()
-    return UnassignedCounts(
-        total=len(students),
-        concern=sum(1 for one in students if one.suicide_risk or one.concern_group is not None),
-        urgent=sum(1 for one in students if one.suicide_risk or one.concern_group == "priority"),
-        suicide=sum(1 for one in students if one.suicide_risk),
-    )
+    홈의 '담당 없는 자살위험 · 우선관리군' 수(F4-3)도 같은 계산(services/roster.count_free)."""
+    return UnassignedCounts(**count_free(free_students(db)))
 
 
 @router.get("/students/unassigned", response_model=list[UnassignedItem])
@@ -83,13 +77,7 @@ def unassigned_students(
     """담당 없는 학생 (F4-2-b): 올해 명단에서 아직 아무도 맡지 않은 학생 — 학생 목록의 '담당 없음' 보기가 열릴 때만 부른다.
     관심군 · 자살위험을 싣고 그 학생들을 앞에 둔다(services/roster.unassigned_order). 담당 없는 학생은 어느 상담사나 열 수 있지만(결정 17)
     관심군은 건강 민감정보라 열람 기록 한 줄(list_unassigned = '담당 없음'을 연 것) — 그래서 기록 없는 명단(roster) · 수(위)와 따로 둔다."""
-    students = (
-        db.query(Student)
-        .filter(Student.school_year == current_school_year(), Student.counselor_id.is_(None))
-        .order_by(Student.grade, Student.class_no, Student.number)
-        .all()
-    )
-    rows = [UnassignedItem.model_validate(student, from_attributes=True) for student in sorted(students, key=unassigned_order)]  # 응답은 커밋 전에 (F4-1)
+    rows = [UnassignedItem.model_validate(student, from_attributes=True) for student in sorted(free_students(db), key=unassigned_order)]  # 응답은 커밋 전에 (F4-1)
     db.add(AuditLog(counselor_id=counselor.id, action="list_unassigned", target_type="counselor", target_id=counselor.id))
     db.commit()
     return rows

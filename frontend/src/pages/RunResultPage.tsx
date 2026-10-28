@@ -164,15 +164,15 @@ function RunResultPage() {
           <p>실시 중 · {seenCount} / {detail.items.length}문항</p>
           {detail.mode === "onscreen" && (
             // replace : 결과 화면이 검사 화면 바로 뒤에 남지 않게 — 검사 모드를 마친 뒤 뒤로 가기 한 번에 점수가 보이면 안 된다 ('이어서 입력'과 같게)
-            <button type="button" onClick={() => navigate(`/runs/${detail.id}/take`, { replace: location.key !== "default" })}>이어서 실시</button>
+            <button type="button" className="fill-button" onClick={() => navigate(`/runs/${detail.id}/take`, { replace: location.key !== "default" })}>이어서 실시</button>
           )}
           {detail.mode === "paper" && (
             // replace : 결과 화면은 거쳐 가는 단계 — 입력 화면의 '← 돌아가기' · 지운 뒤의 이동이 결과 화면이 아니라 그 앞으로 가게 (첫 페이지면 그대로 둔다)
-            <button type="button" onClick={() => navigate(`/runs/${detail.id}/paper`, { replace: location.key !== "default" })}>이어서 입력</button>
+            <button type="button" className="fill-button" onClick={() => navigate(`/runs/${detail.id}/paper`, { replace: location.key !== "default" })}>이어서 입력</button>
           )}
           {/* 답이 하나도 없으면 잘못 시작한 실시일 수 있다 — 지울 수 있게 (4-2-c) */}
           {seenCount === 0 && (
-            <button type="button" className="link-button" disabled={deleting} onClick={remove}>
+            <button type="button" className="line-button" disabled={deleting} onClick={remove}>
               {deleting ? "지우는 중…" : "이 검사 지우기"}
             </button>
           )}
@@ -222,7 +222,7 @@ function RunResultPage() {
                     <span className="result-alert-ack">
                       {alert.acknowledged_at !== null
                         ? `${alert.acknowledged_by_name ?? "상담사"} 확인 · ${dateText(alert.acknowledged_at, detail.started_at)} ${clockText(alert.acknowledged_at)}`
-                        : <button type="button" className="ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인하기</button>}
+                        : <button type="button" className="line-button ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인하기</button>}
                     </span>
                   </span>
                 </li>

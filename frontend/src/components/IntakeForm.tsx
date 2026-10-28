@@ -36,9 +36,9 @@ function IntakeForm({ studentId, title, onOpened, onCancel }: {
       </label>
       {error && <p className="form-error">{error}</p>}
       <div className="note-form-buttons">
-        <button type="submit" disabled={submitting}>{submitting ? "접수 중…" : "접수"}</button>
+        <button type="submit" className="fill-button" disabled={submitting}>{submitting ? "접수 중…" : "접수"}</button>
         {onCancel && (
-          <button type="button" className="secondary" onClick={onCancel} disabled={submitting}>취소</button>
+          <button type="button" className="line-button" onClick={onCancel} disabled={submitting}>취소</button>
         )}
       </div>
     </form>

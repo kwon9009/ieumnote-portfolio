@@ -108,24 +108,24 @@ function ScheduleRow({ item, links, onStatus, onMove }: {
           <span className="schedule-actions">
             {links.log && <Link to={links.log}>일지 쓰기</Link>}
             {links.assess && <Link to={links.assess}>검사 시작</Link>}
-            <button type="button" className="link-button" ref={doneButton} onClick={() => { focusAfter.current = "done"; onStatus(item, "done") }}>완료</button>
-            <button type="button" className="link-button" onClick={() => onStatus(item, "cancelled")}>취소</button>
-            {onMove && !moving && <button type="button" className="link-button" onClick={() => setMoving(true)}>시각 옮기기</button>}
+            <button type="button" className="line-button" ref={doneButton} onClick={() => { focusAfter.current = "done"; onStatus(item, "done") }}>완료</button>
+            <button type="button" className="line-button" onClick={() => onStatus(item, "cancelled")}>취소</button>
+            {onMove && !moving && <button type="button" className="line-button" onClick={() => setMoving(true)}>시각 옮기기</button>}
           </span>
         )}
         {item.status === "done" && (
           // 흐린 글자만으로 알리지 않는다 — '완료' 글자를 같이 (F1, 피드백 ⑨ · ⑪)
           <span className="schedule-actions">
             <span className="schedule-state">완료</span>
-            <button type="button" className="link-button" ref={undoButton} onClick={() => { focusAfter.current = "planned"; onStatus(item, "planned") }}>되돌리기</button>
+            <button type="button" className="line-button" ref={undoButton} onClick={() => { focusAfter.current = "planned"; onStatus(item, "planned") }}>되돌리기</button>
           </span>
         )}
         {moving && (
           <span className="schedule-move">
             <input type="datetime-local" value={startsAt} min={moveRange.min} max={moveRange.max} aria-label="옮길 일시" onChange={(e) => setStartsAt(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelMove() } }} />  {/* Esc는 옮기기만 접는다 — 날짜 창까지 닫지 않게 */}
-            <button type="button" className="link-button" disabled={busy || startsAt.length < 16} onClick={saveMove}>저장</button>
-            <button type="button" className="link-button" disabled={busy} onClick={cancelMove}>취소</button>
+            <button type="button" className="line-button" disabled={busy || startsAt.length < 16} onClick={saveMove}>저장</button>
+            <button type="button" className="line-button" disabled={busy} onClick={cancelMove}>취소</button>
           </span>
         )}
         {moveError && <span className="form-error">{moveError}</span>}

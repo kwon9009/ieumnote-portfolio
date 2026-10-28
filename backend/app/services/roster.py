@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 from sqlalchemy.orm import Session
 
-from ..core.clock import age_on, now_kst
+from ..core.clock import age_on, current_school_year, now_kst
 from ..models import Student
 from .student_rows import student_brief
 
@@ -122,6 +122,27 @@ def roster_matches(student: Student, wanted: str) -> bool:
 
 
 CONCERN_FIRST = {"priority": 1, "general": 2, None: 3}
+
+
+def free_students(db: Session) -> list[Student]:
+    """올해 담당 없는 학생, 자리순 — 학생 목록의 '담당 없음'(칩의 수 · 목록)과 홈의 수가 같은 질의 하나를 쓴다 (F4-2-b · F4-3)."""
+    return (
+        db.query(Student)
+        .filter(Student.school_year == current_school_year(), Student.counselor_id.is_(None))
+        .order_by(Student.grade, Student.class_no, Student.number)
+        .all()
+    )
+
+
+def count_free(students: list[Student]) -> dict:
+    """담당 없는 학생 수 (schemas/student.UnassignedCounts) — 전원 · 관심군 · 우선관리군(자살위험 포함) · 자살위험.
+    관심군은 파이썬에서 센다 — SQL이 관심군으로 거르지 않는다(결정 32의 전제)."""
+    return {
+        "total": len(students),
+        "concern": sum(1 for one in students if one.suicide_risk or one.concern_group is not None),
+        "urgent": sum(1 for one in students if one.suicide_risk or one.concern_group == "priority"),
+        "suicide": sum(1 for one in students if one.suicide_risk),
+    }
 
 
 def unassigned_order(student: Student) -> int:

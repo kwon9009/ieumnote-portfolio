@@ -112,11 +112,11 @@ function NoteForm({ caseId, note, initialHeldAt, initialKind, aside, onSaved, on
       </label>
       {error && <p className="form-error">{error}</p>}
       <div className="note-form-buttons">
-        <button type="submit" disabled={saving}>
+        <button type="submit" className="fill-button" disabled={saving}>
           {saving ? "저장 중…" : "저장"}
         </button>
         {onCancel && (
-          <button type="button" className="secondary" onClick={onCancel}>
+          <button type="button" className="line-button" onClick={onCancel}>
             취소
           </button>
         )}

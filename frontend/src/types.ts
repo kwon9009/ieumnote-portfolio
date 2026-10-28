@@ -331,10 +331,10 @@ export type MemoOut = {
 }
 
 export type DashboardCounts = {
-    students: number
-    open_cases: number
-    week_sessions: number
-    retests_planned: number
+    suicide_outside: number         // 진행 중 케이스가 없는 내 학생 중 자살위험 — 표에서 진행 중 바로 뒤로 앞당긴 줄 (F4-2)
+    priority_outside: number        // 같은 자리의 우선관리군(자살위험이 아닌)
+    unassigned_suicide: number      // 담당 없는 학생 중 자살위험 — 학생 목록 '담당 없음' 칩과 같은 계산, 수만
+    unassigned_priority: number     // 담당 없는 학생 중 우선관리군(자살위험이 아닌)
     unacked_alerts: number         // 아직 확인하지 않은 알림 전체 수 ('미확인 N' 배지)
     newest_unacked_id: number | null // 가장 최근 미확인 알림 번호 (폴링 비교용)
 }

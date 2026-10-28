@@ -129,7 +129,7 @@ function AssessStartPage() {
         {student !== null && !picking ? (
           <div className="picked-student">
             <span className="choice-name">{studentLabel(student)}</span>
-            <button type="button" className="link-button" onClick={() => setPicking(true)}>다른 학생 고르기</button>
+            <button type="button" className="line-button" onClick={() => setPicking(true)}>다른 학생 고르기</button>
           </div>
         ) : (
           <>
@@ -231,7 +231,7 @@ function AssessStartPage() {
 
       <div className="assess-start-actions">
         {/* 단추 위 안내 · '취소' · 바닥글은 두지 않는다 — 제목과 단추가 할 일을 말한다 (4-2-d) */}
-        <button type="submit" disabled={student === null || assessmentId === "" || starting || (mode === "paper" && administeredOn === "")}>
+        <button type="submit" className="fill-button" disabled={student === null || assessmentId === "" || starting || (mode === "paper" && administeredOn === "")}>
           {starting ? "시작하는 중…" : mode === "paper" ? "응답 입력 시작" : "검사 모드로 시작"}
         </button>
       </div>

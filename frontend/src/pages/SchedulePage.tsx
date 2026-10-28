@@ -162,8 +162,8 @@ function SchedulePage() {
         <Modal labelledBy="calendar-day-title" onClose={closeDay} onEscape={adding ? () => setAddingDay(null) : closeDay} className="calendar-day">
           <div className="dash-label modal-head">
             <h3 id="calendar-day-title">{dayHeading(activeDay, today)}</h3>
-            {canAdd && !adding && <button type="button" className="link-button" onClick={() => { setAddingDay(activeDay); setMoved(null) }}>일정 추가</button>}
-            <button type="button" className="modal-close" onClick={closeDay}>닫기</button>
+            {canAdd && !adding && <button type="button" className="line-button" onClick={() => { setAddingDay(activeDay); setMoved(null) }}>일정 추가</button>}
+            <button type="button" className="line-button modal-close" onClick={closeDay}>닫기</button>
           </div>
           {adding && (
             <ScheduleForm

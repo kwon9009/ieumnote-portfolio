@@ -159,7 +159,7 @@ function StudentsPage() {
           {onlyFree && counts !== null ? `담당 없음 ${counts.total}명 · 관심군 먼저` : `담당 학생 ${students.length}명 · 위험도순`}
           {roster !== null && ` · 전교생 ${everyone.length}명`}
         </span>
-        <Link className="students-register" to="/students/new">학생 등록</Link>
+        <Link className="fill-button students-register" to="/students/new">학생 등록</Link>
         {(students.length > 0 || everyone.length > 0) && (
           <input
             ref={searchBox}
@@ -176,9 +176,9 @@ function StudentsPage() {
         <div className="seat-filter">
           {/* 학년 칩 + 반 고르기 (F4-2) — 반은 학년마다 스무 개 남짓이라 칩 대신 고르기 칸 */}
           <div className="seat-group" role="group" aria-label="학년 · 반">
-            <button type="button" className="seat-chip" aria-pressed={grade === null} onClick={() => setView(null, null)}>전체</button>
+            <button type="button" className="chip seat-chip" aria-pressed={grade === null} onClick={() => setView(null, null)}>전체</button>
             {grades.map((one) => (
-              <button type="button" key={one} className="seat-chip" aria-pressed={grade === one} onClick={() => setView(one, null)}>{one}학년</button>
+              <button type="button" key={one} className="chip seat-chip" aria-pressed={grade === one} onClick={() => setView(one, null)}>{one}학년</button>
             ))}
             {grade !== null && (
               <select className="seat-class" aria-label="반" value={classNo ?? ""} onChange={(e) => setView(grade, e.target.value === "" ? null : Number(e.target.value))}>
@@ -192,7 +192,7 @@ function StudentsPage() {
           {counts !== null && !searching && (
             <button
               type="button"
-              className="seat-chip free-chip"
+              className="chip seat-chip free-chip"
               aria-pressed={onlyFree}
               onClick={() => (onlyFree ? setView(grade, classNo, 0, false) : setView(null, null, 0, true))}
             >

@@ -44,6 +44,7 @@
   --line-soft: #EDEAE1;   /* 옅은 선: 표의 줄 사이 */
   --line-mid: #E2DCC9;    /* 고르기 목록의 줄 사이 (design/AssessStart.dc.html) */
   --line-track: #E9E4D3;  /* 진행 막대 바탕 (design/AssessNote.dc.html) */
+  --line-strong: var(--ink-faint);  /* 진한 선: 테두리 단추 · 칩 · 고르기 칸 (F4-3, 피드백 ⑬) — 있는 색을 빌림 */
 
   /* 강조 */
   --moss: #5E7355;        /* 이끼: 로고·링크·주요 버튼 */
@@ -58,10 +59,15 @@
   --risk-watch: var(--moss);    /* 관찰 */
   --risk-none: #948F83;         /* 정상: 흐린 글자 */
 
+  /* 밀도 (F4-3, 피드백 ②): 줄 위아래 여백 — 표 · 알림 · 일정 · 명단 · 검사 이력은 --row-pad, 메모 줄은 더 촘촘하게 */
+  --row-pad: 8px;
+  --row-pad-tight: 5px;
+  --block-gap: 20px;            /* 홈 블록 사이 */
+
   /* 글꼴 */
-  --font-ui: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;  /* 화면 글자: 메뉴·버튼·설명 */
-  --font-note: "Gowun Batang", serif;  /* 기록 글자: 로고·학생 코드·점수·메모 */
-  --font-hand: "Nanum Pen Script", cursive;  /* 손글씨: 대시보드 날짜 한 곳만 */
+  --font-ui: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;  /* 화면 글자: 메뉴 · 단추 · 제목 · 숫자 · 학생 코드 · 이름 */
+  --font-note: "Gowun Batang", serif;  /* 사람이 쓴 글(상담일지 · 학생의 말 · 메모) + 로고 · 학생 검사 화면 */
+  --font-hand: "Nanum Pen Script", cursive;  /* 지금 쓰는 곳 없음(F4-3) — 시연 자료와 맞추려 둔다 */
 }
 
 body {
@@ -148,22 +154,20 @@ body {
   white-space: nowrap;
 }
 
-/* 머리말 단추(알림 · 잠금 · 로그아웃): .account 바로 아래 단추만 — 알림 창 안의 단추(확인하기 · 닫기 · 더 보기)에 번지지 않게 (F2) */
-.app-header .account > button {
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: transparent;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-
 /* 아래 내용: 주소에 따라 바뀌는 화면 */
 /* 본문: 2560px 모니터에서 왼쪽에 몰려 오른쪽 절반이 비지 않게 — 최대 1680px을 가운데에 두고 양옆은 균등 (좁은 화면은 24px) */
 .app-main {
   padding: 24px max(24px, calc((100% - 1680px) / 2)) 40px;
+}
+
+/* 상담사 화면 제목 (F4-3, 피드백 ⑫): h2 20px · h3 16px, 고딕 — 학생 검사 화면 · 로그인 · 잠금 창은 .app-main 밖이라 닿지 않는다.
+   :where()는 특이도가 0이라 화면마다의 규칙(13px 칸 이름 .result-label 등)이 이긴다 */
+:where(.app-main) h2 {
+  font-size: 20px;
+}
+
+:where(.app-main) h3 {
+  font-size: 16px;
 }
 
 a {
@@ -299,7 +303,7 @@ a {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 10px 16px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .students-head h2 {
@@ -308,6 +312,7 @@ a {
 
 .students-head .student-search {
   margin-left: auto;
+  margin-bottom: 0;  /* 머리 줄 안에선 아래 여백 없이 (검사 시작 화면의 찾기 칸은 그대로) */
   max-width: 260px;
 }
 
@@ -329,17 +334,15 @@ a {
 
 .student-table th,
 .student-table td {
-  padding: 12px 10px;
+  padding: var(--row-pad) 10px;
 }
 
 .student-table td {
   border-bottom: 1px solid var(--line-soft);
 }
 
-/* 학생 코드는 기록 글자(바탕체) */
+/* 학생 칸: 코드 · 이름이 한 줄로 */
 .student-table .code {
-  font-family: var(--font-note);
-  font-size: 15px;
   white-space: nowrap;
 }
 
@@ -368,6 +371,7 @@ a {
 
 .case-head {
   display: flex;
+  flex-wrap: wrap;  /* 좁은 창에선 '검사 시작'이 다음 줄로 (F4-3) */
   align-items: baseline;
   gap: 12px;
   margin-top: 18px;
@@ -375,18 +379,13 @@ a {
 
 .case-head h2 {
   margin: 0;
-  font-family: var(--font-note);  /* 학생 이름 — 사람 글은 기록 글자 */
-}
-
-.student-seat {
-  font-family: var(--font-note);  /* 머리 옆의 자리 '2-1-07' — 표 · 고르기의 코드와 같은 글자 (4-9) */
 }
 
 /* 케이스 머리의 위험도 · 상태 고르기 (4-5): 고르면 바로 저장. 위험도는 뱃지와 같은 색(.risk[data-risk]) */
 .risk-select,
 .status-select {
   padding: 2px 6px;
-  border: 1px solid var(--line-soft);
+  border: 1px solid var(--line-strong);  /* 고를 수 있는 칸으로 보이게 (F4-3, 피드백 ⑬) */
   border-radius: 6px;
   background: var(--paper);
   font: inherit;
@@ -407,28 +406,9 @@ a {
   gap: 4px;
 }
 
-.case-meta .link-button {
-  font-size: inherit;
-}
-
 /* 종결한 케이스: 일지 대신 '다시 접수' 하나 */
 .case-closed-actions {
   margin: 16px 0;
-}
-
-.case-closed-actions button {
-  padding: 8px 16px;
-  border: none;
-  border-radius: 8px;
-  background: var(--moss);
-  color: var(--paper);
-  font: inherit;
-  cursor: pointer;
-}
-
-.case-closed-actions button:disabled {
-  opacity: 0.6;
-  cursor: default;
 }
 
 /* 일정 추가 · 완료 · 취소 (4-6) */
@@ -463,18 +443,14 @@ a {
 }
 
 .schedule-form-student b {
-  font-family: var(--font-note);
   color: var(--ink);
 }
 
 .schedule-actions {
   display: flex;
+  align-items: baseline;  /* 밑줄 링크와 테두리 단추의 글자 줄을 맞춘다 (F4-3) */
   gap: 10px;
   margin-top: 2px;
-}
-
-.schedule-actions .link-button {
-  font-size: 12.5px;
 }
 
 /* 케이스 화면의 다음 일정 (앞으로 잡힌 것 전부 — 보통 한두 줄) */
@@ -485,10 +461,6 @@ a {
   gap: 10px;
   margin: 8px 0 0;
   font-size: 14px;
-}
-
-.case-next .link-button {
-  font-size: 13px;
 }
 
 .case-next-list {
@@ -505,10 +477,6 @@ a {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 10px;
-}
-
-.case-next-list .link-button {
-  font-size: 12.5px; /* 홈의 완료 · 취소와 같은 크기 — 그 일정에 붙은 단추로 보이게 */
 }
 
 .case-next > .form-error,
@@ -583,66 +551,22 @@ a {
   resize: vertical;               /* 세로로만 늘릴 수 있게 */
 }
 
-.note-form button {
-  align-self: flex-start;  /* 버튼이 폭 전체로 늘어나지 않게 */
-  padding: 9px 20px;
-  border: none;
-  border-radius: 8px;
-  background: var(--moss);
-  color: var(--paper);
-  font: inherit;
-  cursor: pointer;
-}
-
-.note-form button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-/* 폼 아래 버튼 줄: 저장 · 취소 */
+/* 폼 아래 단추 줄: 저장(채움) · 취소(테두리) — 줄 높이가 같게 늘어난다 */
 .note-form-buttons {
   display: flex;
   gap: 8px;
 }
 
-/* 취소처럼 덜 중요한 버튼: 바탕색 없이 글자만 */
-.note-form button.secondary {
-  background: none;
-  color: var(--ink-muted);
-}
-
-/* 일지마다 고치기 · 지우기: 작은 글자 버튼 */
+/* 일지마다 고치기 · 지우기(테두리 단추) */
 .note-actions {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   margin-top: 6px;
 }
 
-.note-actions button {
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-
-.note-actions button:hover {
-  color: var(--ink);
-}
-
-
-/* 케이스 화면의 '검사 시작하기' 버튼 */
+/* 케이스 화면의 '검사 시작'(채움, 링크) — 오른쪽 끝으로 */
 .case-head .start-assessment {
-  margin-left: auto;  /* 오른쪽 끝으로 */
-  padding: 7px 14px;
-  border-radius: 8px;
-  background: var(--moss);
-  color: var(--paper);
-  font-size: 13.5px;
-  text-decoration: none;
-  white-space: nowrap;
+  margin-left: auto;
 }
 
 /* 검사 시작 화면 (design/AssessStart.dc.html) */
@@ -659,7 +583,7 @@ a {
   border-bottom: 1px solid var(--line);
 }
 
-/* 링크처럼 보이는 버튼: 돌아가기 · 다른 학생 고르기 · 취소 */
+/* 글자만 단추 — 이동 · 펼침(← 돌아가기 · 더 보기 · 이전 일지 보기). 학생 검사 화면 · 잠금 창과 같이 쓰므로 값을 바꾸지 않는다 */
 .link-button {
   padding: 0;
   border: none;
@@ -675,10 +599,102 @@ a {
   cursor: default;
 }
 
+/* 단추 3층 + 칩 (F4-3, 피드백 ⑬): 모양은 이 클래스들만 정하고, 자리(margin · order)는 화면마다의 클래스가 정한다.
+   채움 = 그 칸의 마지막 조작(폼마다 하나 이하) · 주 동작으로 가는 링크('검사 시작' · '학생 등록')
+   테두리 = 상태를 바꾸는 조작 · 칸 열기 · 폼 취소 · 창 닫기 · 줄 안이나 한 줄 폼의 제출   글자만(.link-button) = 이동 · 펼침   칩 = 고르기 · 쪽 번호.
+   원소 선택자로 모양을 주지 않는다 — 클래스를 빠뜨린 단추는 브라우저 기본 모양으로 바로 드러난다(e2e/tiers.mjs가 지킨다) */
+.fill-button {
+  display: inline-block;
+  padding: 7px 14px;
+  border: none;
+  border-radius: 8px;
+  background: var(--moss);
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--paper);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fill-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.line-button {
+  padding: 3px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink-soft);  /* --ink-muted는 12.5px에서 대비 3.4:1, --ink-soft는 5.1:1 */
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.line-button:not(:disabled):hover,
+.line-button:focus-visible,
+.line-button[aria-expanded="true"] {
+  border-color: var(--moss);
+  color: var(--moss);
+}
+
+.line-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 알림 '확인하기'는 테두리 단추 중 이끼색 — 머리말 '로그아웃'과 같은 회색으로 묻히지 않게. 마우스를 올리면 이끼색으로 칠한다(F4-3 전과 같이).
+   위기 띠의 점토 단추는 뒤의 .crisis-band 규칙이 이긴다 */
+.ack-button {
+  border-color: var(--moss);
+  color: var(--moss);
+}
+
+.ack-button:not(:disabled):hover,
+.ack-button:focus-visible {
+  background: var(--moss);
+  color: var(--paper);
+}
+
+.chip {
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--moss);
+  color: var(--moss);
+}
+
+/* 눌린 칩 · 지금 쪽: 이중 테두리(이끼 채움 아님) — 테두리가 1 → 3px이라 안쪽 여백을 그만큼 줄여 크기 그대로 */
+.chip[aria-pressed="true"],
+.chip[aria-current="page"] {
+  padding: 0 6px;
+  border: 3px double var(--moss);
+  color: var(--moss);
+  font-weight: 600;
+}
+
+.chip[aria-disabled="true"],
+.chip[aria-disabled="true"]:hover {
+  border-color: var(--line-strong);
+  color: var(--ink-soft);
+  opacity: 0.35;
+  cursor: default;
+}
+
 .assess-start-head h2 {
   margin: 0;
-  font-family: var(--font-note);
-  font-size: 21px;
 }
 
 /* 1 · 학생: 정해졌으면 한 줄, 고르는 중이면 찾기 칸 + 목록 */
@@ -735,7 +751,6 @@ a {
   margin-bottom: 14px;
   font-size: 13px;
   color: var(--ink-muted);
-  letter-spacing: 0.07em;
 }
 
 /* 고르기 한 줄: 라디오 + 이름 + 설명. 고른 줄은 짙은 종이 바탕 */
@@ -763,7 +778,6 @@ a {
 }
 
 .choice-name {
-  font-family: var(--font-note);
   font-size: 16px;
   white-space: nowrap;
 }
@@ -800,7 +814,6 @@ a {
 }
 
 .choice-title {
-  font-family: var(--font-note);
   font-size: 16px;
 }
 
@@ -856,27 +869,6 @@ a {
   margin-top: 28px;
   padding-top: 18px;
   border-top: 1px solid var(--line);
-}
-
-.assess-start-actions .link-button {
-  font-size: 13.5px;
-}
-
-/* 시작 버튼만 진하게 — 같은 줄의 '취소'(.link-button)까지 칠하지 않도록 type="submit"으로 좁힌다 */
-.assess-start-actions button[type="submit"] {
-  padding: 12px 22px;
-  border: none;
-  border-radius: 8px;
-  background: var(--moss);
-  color: var(--paper);
-  font: inherit;
-  font-size: 13.5px;
-  cursor: pointer;
-}
-
-.assess-start-actions button[type="submit"]:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .assess-start .form-error {
@@ -1192,8 +1184,6 @@ legend.take-question {
 
 .result-head h2 {
   margin: 0;
-  font-family: var(--font-note);
-  font-size: 21px;
 }
 
 .result-student {
@@ -1258,29 +1248,8 @@ a.result-student:focus-visible {
   margin: 0;
 }
 
-.result-open button {
-  padding: 8px 16px;
-  border: none;
-  border-radius: 8px;
-  background: var(--moss);
-  color: var(--paper);
-  font: inherit;
-  font-size: 13.5px;
-  cursor: pointer;
-}
-
 .result-open .result-small {
   flex-basis: 100%;  /* 버튼 아래 한 줄을 다 차지 */
-}
-
-/* '이 실시 지우기'(4-2-c)는 글자 링크 모양 그대로 — 위의 .result-open button(이끼색 채움)보다 구체적이라 이긴다 */
-.result-open .link-button {
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  color: var(--moss);
-  font-size: 13px;
 }
 
 /* 두 칸: 왼쪽 문항별 응답, 오른쪽 총점 · 알림 · 권고. 좁은 화면에선 위아래로 */
@@ -1310,7 +1279,6 @@ a.result-student:focus-visible {
   margin: 0 0 10px;
   font-size: 13px;
   font-weight: normal;
-  letter-spacing: 0.07em;
   color: var(--ink-muted);
 }
 
@@ -1364,7 +1332,6 @@ a.result-student:focus-visible {
 }
 
 .result-score {
-  font-family: var(--font-note);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1381,7 +1348,6 @@ a.result-student:focus-visible {
 .result-note-label {
   flex-shrink: 0;
   font-size: 11px;
-  letter-spacing: 0.08em;
   color: var(--ink-faint);
 }
 
@@ -1412,7 +1378,6 @@ a.result-student:focus-visible {
 }
 
 .result-total-number {
-  font-family: var(--font-note);
   font-weight: 700;
   font-size: 44px;
   font-variant-numeric: tabular-nums;
@@ -1447,7 +1412,6 @@ a.result-student:focus-visible {
 }
 
 .result-clock {
-  font-family: var(--font-note);
   font-variant-numeric: tabular-nums;
   color: var(--ink-muted);
 }
@@ -1494,7 +1458,7 @@ a.result-student:focus-visible {
   grid-template-columns: 76px 64px 1fr 150px;  /* 실시일 · 검사 · 점수(수준) · 비고 */
   gap: 0 12px;
   align-items: baseline;
-  padding: 12px 6px;
+  padding: var(--row-pad) 6px;
   border-bottom: 1px solid var(--line-soft);
   font-size: 13.5px;
   color: var(--ink);
@@ -1514,8 +1478,6 @@ a.history-row:hover {
 }
 
 .history-score {
-  font-family: var(--font-note);
-  font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1554,12 +1516,10 @@ a.history-row:hover {
   justify-content: space-between;
   margin-bottom: 6px;
   font-size: 12.5px;
-  letter-spacing: 0.05em;
   color: var(--ink-muted);
 }
 
 .trend-span {
-  letter-spacing: 0;
   color: var(--ink-faint);
 }
 
@@ -1582,7 +1542,6 @@ a.history-row:hover {
 }
 
 .trend-tick {
-  font-family: var(--font-note);
   font-size: 11px;
   fill: var(--ink-muted);
 }
@@ -1645,7 +1604,6 @@ a.history-row:hover {
 }
 
 .trend-value {
-  font-family: var(--font-note);
   font-size: 13px;
   fill: var(--ink);
   paint-order: stroke;  /* 종이색 테두리 — 절단점 점선 · 선 위에서도 숫자가 뜬다 */
@@ -1680,8 +1638,6 @@ a.history-row:hover {
 
 .paper-head h2 {
   margin: 0;
-  font-family: var(--font-note);
-  font-size: 21px;
 }
 
 /* 실시일 — 흐린 보조 글이 아니라 본문 색 · 크기 (4-2-b 검토: 잘못 들어간 날짜를 알아채는 자리) */
@@ -1724,7 +1680,6 @@ a.history-row:hover {
 /* 머리글 위 줄의 키: 이 숫자를 누르면 그 보기 */
 .paper-key {
   display: block;
-  font-family: var(--font-note);
   font-size: 15px;
   color: var(--moss);
 }
@@ -1769,20 +1724,7 @@ a.history-row:hover {
 
 .paper-submit {
   order: 1;  /* 화면에선 맨 오른쪽(DOM에선 '이 실시 지우기'보다 앞 — Tab 순서는 채점하기가 먼저) */
-  margin-left: auto;  /* 오른쪽 끝으로 */
-  padding: 10px 22px;
-  border: none;
-  border-radius: 8px;
-  background: var(--moss);
-  color: var(--paper);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.paper-submit:disabled {
-  opacity: 0.5;
-  cursor: default;
+  margin-left: auto;  /* 오른쪽 끝으로 — 모양은 채움(.fill-button) */
 }
 
 .paper .form-error {
@@ -1803,29 +1745,15 @@ a.history-row:hover {
   border-bottom: 1px solid var(--line);
 }
 
-/* 날짜만 손글씨체 — 화면 표기 규칙(2026-09-10)에서 손글씨를 허락한 유일한 자리 */
-.dash-date {
-  font-family: var(--font-hand);
-  font-size: 30px;
-}
-
 .dash-head h2 {
   margin: 0;
-  font-family: var(--font-note);
-  font-size: 21px;
 }
 
-.dash-counts {
-  margin: 0 0 0 auto;  /* 넓은 화면: 오른쪽 끝. 좁으면 flex-wrap이 둘째 줄로 내린다 */
-  font-size: 13.5px;
-  color: var(--ink-muted);
-}
-
-.dash-counts b {
-  font-family: var(--font-note);
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ink);
+/* 날짜: 제목 뒤 작은 글자 (F4-3, 피드백 ⑫ — 손글씨체를 걷음) */
+.dash-date {
+  font-size: 13px;
+  color: var(--ink-soft);
+  white-space: nowrap;
 }
 
 /* 맨 위 붉은 띠: 미확인 위기 알림 */
@@ -1834,7 +1762,7 @@ a.history-row:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
-  margin: 0 0 18px;  /* 띠는 화면 맨 위 — 아래의 머리줄과 띄운다 (4-2-d) */
+  margin: 0 0 14px;  /* 띠는 화면 맨 위 — 아래의 머리줄과 띄운다 (4-2-d) */
   padding: 12px 16px;
   border: 1px solid var(--clay-line);
   border-radius: 8px;
@@ -1846,7 +1774,6 @@ a.history-row:hover {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-family: var(--font-note);
   font-weight: 700;
   color: var(--clay);
   white-space: nowrap;
@@ -1858,10 +1785,6 @@ a.history-row:hover {
   height: 7px;
   border-radius: 50%;
   background: var(--clay);
-}
-
-.crisis-band-text b {
-  font-family: var(--font-note);
 }
 
 .crisis-band-student {
@@ -1886,7 +1809,7 @@ a.history-row:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 28px;
-  padding-top: 22px;
+  padding-top: var(--block-gap);
 }
 
 .dash-main {
@@ -1894,7 +1817,7 @@ a.history-row:hover {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: var(--block-gap);
 }
 
 .dash-side {
@@ -1902,7 +1825,7 @@ a.history-row:hover {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: var(--block-gap);
 }
 
 @media (min-width: 900px) {
@@ -1916,21 +1839,19 @@ a.history-row:hover {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   font-size: 13px;
-  letter-spacing: 0.07em;
   color: var(--ink-muted);
 }
 
 .dash-label h3 {
   margin: 0;
-  font: inherit;  /* 제목 요소지만 모양은 라벨 그대로 */
+  color: var(--ink);  /* 칸 제목 — 상담사 화면 h3(16px 굵게) (F4-3, 피드백 ⑫) */
 }
 
 .dash-label a {
   margin-left: auto;
   font-size: 12.5px;
-  letter-spacing: 0;
 }
 
 /* 빈 상태 문구: 같은 칸의 목록 글자 크기로 */
@@ -1939,17 +1860,32 @@ a.history-row:hover {
   font-size: 13.5px;
 }
 
-.dash-label .badge-crisis {
-  letter-spacing: 0;
-}
-
 .dash-table {
   max-width: none;
 }
 
-.dash-table td b {
-  font-family: var(--font-note);
-  font-size: 15px;
+/* 홈 표 위 관심군 수 (F4-3): 첫 쪽 표에서 안 보이는 관심군만 글자 한 줄 — 칩 · 테두리 없이(누르는 것이 아니다), 넘치면 묶음째 다음 줄(묶음 안은 끊지 않는다).
+   수는 굵게, 자살위험 수만 점토색('담당 없음' 칩의 .free-urgent와 같은 규칙 — 우선관리군은 먹색). 0인 수는 그리지 않는다 */
+.risk-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.risk-counts span {
+  white-space: nowrap;
+}
+
+.risk-counts b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.risk-counts b:is([data-count="outside-suicide"], [data-count="free-suicide"]) {
+  color: var(--clay);
 }
 
 .dash-run,
@@ -1985,12 +1921,11 @@ a.history-row:hover {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  padding: 7px 0;
+  padding: var(--row-pad-tight) 0;
   font-size: 14px;
 }
 
-.memo input:disabled,
-.memo-delete:disabled {
+.memo input:disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -2016,24 +1951,10 @@ a.history-row:hover {
   text-decoration: line-through;
 }
 
-.memo-delete {
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  font-size: 12.5px;
-  color: var(--ink-faint);
-  cursor: pointer;
-}
-
-.memo-delete:hover {
-  color: var(--clay);
-}
-
 .memo-form {
   display: flex;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 .memo-form input {
@@ -2048,22 +1969,6 @@ a.history-row:hover {
   color: var(--ink);
 }
 
-.memo-form button {
-  padding: 8px 14px;
-  border: none;
-  border-radius: 8px;
-  background: var(--moss);
-  color: var(--paper);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.memo-form button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 /* 알림 내역 */
 .alert-list {
   margin: 0;
@@ -2073,15 +1978,17 @@ a.history-row:hover {
 
 .alert-item {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: var(--row-pad) 0;
   border-bottom: 1px solid var(--line-soft);
   font-size: 13.5px;
 }
 
-.alert-item b {
-  font-family: var(--font-note);
+/* 학생 · 내용은 한 줄을 다 쓰고, 시각 줄 끝에 '확인하기' (F4-3 밀도 — 화면에서만 옮긴다. 읽는 순서는 그대로) */
+.alert-item > :first-child {
+  flex-basis: 100%;
 }
 
 .alert-item[data-level="crisis"] b {
@@ -2117,7 +2024,7 @@ a.history-row:hover {
   grid-template-columns: 50px 1fr;
   gap: 0 12px;
   align-items: start;
-  padding: 10px 0;
+  padding: var(--row-pad-tight) 0;  /* 줄 안 단추가 테두리 단추(26px)라 여백을 더 줄여 줄 높이를 지킨다 (F4-3) */
   border-top: 1px solid var(--line-mid);
   font-size: 13.5px;
 }
@@ -2131,7 +2038,6 @@ a.history-row:hover {
 }
 
 .schedule-time {
-  font-family: var(--font-note);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2142,19 +2048,14 @@ a.history-row:hover {
   min-width: 0;
 }
 
-.schedule-who b {
-  font-family: var(--font-note);
-}
-
 .schedule-note {
   font-size: 12.5px;
   color: var(--ink-muted);
 }
 
 .schedule-day {
-  margin: 12px 0 4px;
+  margin: 10px 0 3px;
   font-size: 12px;
-  letter-spacing: 0.07em;
   color: var(--ink-faint);
 }
 
@@ -2173,38 +2074,13 @@ a.history-row:hover {
   margin-top: 12px;
 }
 
-/* 줄 안의 '일지 쓰기' · '검사 시작' 링크 — 옆의 완료 · 취소 단추와 같은 모양 (학생 코드 링크는 표의 링크와 같은 모양 그대로) */
+/* 줄 안의 '일지 쓰기' · '검사 시작' — 다른 화면으로 가는 밑줄 링크(F4-3, 피드백 ⑬): 옆의 완료 · 취소(테두리 단추)와 구분된다 */
 .schedule-actions a {
   font-size: 12.5px;
-  color: var(--moss);
-  text-decoration: none;
+  text-underline-offset: 3px;
 }
 
-/* 알림 확인하기 (4-2): 작은 테두리 버튼 — 대시보드 띠 · 알림 내역 · 결과 화면이 같이 쓴다 */
-.ack-button {
-  padding: 4px 10px;
-  border: 1px solid var(--moss);
-  border-radius: 6px;
-  background: transparent;
-  font: inherit;
-  font-size: 12.5px;
-  color: var(--moss);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.ack-button:hover,
-.ack-button:focus-visible {
-  background: var(--moss);
-  color: var(--paper);
-}
-
-.ack-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-/* 띠의 '확인하기'는 점토색으로 — 띠에서 할 일이 이것 하나 */
+/* 띠의 '확인하기'는 점토색으로 칠한다 — 띠에서 할 일이 이것 하나 (테두리 단추 · 이끼색 '확인하기'를 이긴다) */
 .crisis-band .ack-button {
   padding: 7px 14px;
   border-color: var(--clay);
@@ -2214,6 +2090,7 @@ a.history-row:hover {
 
 .crisis-band .ack-button:hover,
 .crisis-band .ack-button:focus-visible {
+  border-color: var(--clay);  /* 테두리 단추의 이끼색 hover 테두리가 끼어들지 않게 */
   background: var(--paper);
   color: var(--clay);
 }
@@ -2231,8 +2108,7 @@ a.history-row:hover {
 }
 
 .alert-item .ack-button {
-  align-self: flex-start;
-  margin-top: 4px;
+  margin-left: auto;  /* 시각 줄 끝으로 */
 }
 
 .result-alert-ack {
@@ -2255,16 +2131,7 @@ a.history-row:hover {
   outline-offset: 3px;
 }
 
-/* 학생 목록: '학생 등록' 단추, 찾을 때만 보이는 담당 아닌 학생 (4-9-c) */
-.students-head .students-register {   /* 케이스 머리의 '검사 시작'(.start-assessment)과 같은 크기 */
-  padding: 7px 14px;
-  border-radius: 8px;
-  background: var(--moss);
-  color: var(--paper);
-  font-size: 13.5px;
-  text-decoration: none;
-}
-
+/* 학생 목록의 명단: 찾을 때 표 아래 · '담당 없음' 보기 (4-9-c · F4-2-b) */
 .roster {
   max-width: 640px;
   margin-top: 18px;
@@ -2277,14 +2144,9 @@ a.history-row:hover {
 }
 
 .roster-list li {
-  padding: 9px 4px;
+  padding: var(--row-pad) 4px;
   border-bottom: 1px solid var(--line);
   font-size: 14px;
-}
-
-.roster-list a,
-.roster-list .roster-other {
-  font-family: var(--font-note);
 }
 
 .roster-list .roster-other {
@@ -2327,16 +2189,6 @@ a.history-row:hover {
   color: var(--ink-muted);
 }
 
-/* 명단 CSV의 '나머지 N건 보기' (F4-2): .note-form button(이끼색 채움)보다 구체적이어야 글자 링크로 남는다 — .result-open .link-button 과 같은 사정 */
-.note-form .link-button {
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  color: var(--moss);
-  font-size: 13px;
-}
-
 /* 정서행동특성검사 관심군 (4-9-d): 케이스 위험도와 출처가 다른 별도 칸 — 머리엔 결과가 있을 때만 작은 글자 태그, 표엔 작은 뱃지.
    고치는 자리는 '학생 정보' 칸. 색은 위험도 변수를 빌려 쓰되 태그는 흐리게(위험도 고르기와 겨루지 않게) */
 .concern-tag,
@@ -2348,24 +2200,6 @@ a.history-row:hover {
 
 .concern-tag[data-concern="suicide"] {
   color: var(--clay);
-}
-
-/* '학생 정보' 단추: 머리말의 로그아웃과 같은 테두리 있는 작은 단추 — 옆의 정서행동검사 태그(글자)와 구분되게 (사용자 피드백 2026-10-26) */
-.student-info-button {
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: transparent;
-  font: inherit;
-  font-size: 12.5px;
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-
-.student-info-button:hover,
-.student-info-button[aria-expanded="true"] {
-  border-color: var(--moss);
-  color: var(--moss);
 }
 
 .student-info .note-form-buttons {
@@ -2444,8 +2278,6 @@ a.history-row:hover {
 
 .calendar-head h2 {
   margin: 0;
-  font-family: var(--font-note);
-  font-size: 22px;
 }
 
 .calendar-head .calendar-arrow {
@@ -2497,7 +2329,6 @@ a.history-row:hover {
 }
 
 .calendar-date {
-  font-family: var(--font-note);
   font-size: 13px;
   color: var(--ink-muted);
 }
@@ -2553,35 +2384,12 @@ a.history-row:hover {
   font-size: 13px;
 }
 
-.schedule-move .link-button {
-  font-size: 12.5px;  /* 줄의 완료 · 취소와 같은 크기 */
-}
-
 /* 교시 칩 (4-11): 일시 칸 아래 한 줄 — 누르면 시각만 바뀐다 */
 .period-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;  /* 7개가 일시 칸 폭(약 360px)에 한 줄로 들어가게 */
   margin-top: 6px;
-}
-
-/* .note-form button(이끼색 채움)보다 구체적이어야 칩 모양이 된다 — .result-open .link-button 과 같은 사정 */
-.note-form .period-chip {
-  padding: 2px 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  font: inherit;
-  font-size: 12.5px;
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-
-.note-form .period-chip:hover,
-.note-form .period-chip[aria-pressed="true"] {
-  border-color: var(--moss);
-  background: transparent;
-  color: var(--moss);
 }
 
 /* 지운 일지 (P5-5): 목록 아래 접힌 한 줄, 펼치면 흐린 목록 */
@@ -2625,29 +2433,8 @@ a.history-row:hover {
   outline: none;
 }
 
-.modal-head h3 {
-  font-size: 15px;
-  letter-spacing: 0;
-  color: var(--ink);
-}
-
 .modal-close {
-  margin-left: auto;
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: transparent;
-  font: inherit;
-  font-size: 12.5px;
-  letter-spacing: 0;
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-
-.modal-close:hover,
-.modal-close:focus-visible {
-  border-color: var(--moss);
-  color: var(--moss);
+  margin-left: auto;  /* 모양은 테두리 단추(.line-button) */
 }
 
 /* 홈 일정 (F1): 방금 잡은 '오늘 밖' 일정 한 줄 · 내일 · 이번 주 남은 수 · 완료 글자 */
@@ -2794,11 +2581,6 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   color: var(--paper);
 }
 
-.app-header .account > .alerts-button[aria-expanded="true"] {
-  border-color: var(--moss);
-  color: var(--moss);
-}
-
 /* 알림 창: 단추 아래로 펼쳐지는 목록(모달 아님) — 날짜 창(40)보다 위, 잠금 창(50)보다 아래(.account의 45 안). 잠그면 머리말과 함께 숨는다 */
 .alerts-panel {
   position: absolute;
@@ -2843,7 +2625,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   margin-top: 10px;
 }
 
-/* 쪽 번호 (F4-2): 긴 목록 아래 가운데 — 지금 쪽은 이끼색 테두리, 나머지는 흐린 글자. 쪽이 하나면 그리지 않는다 */
+/* 쪽 번호 (F4-2): 긴 목록 아래 가운데. 쪽이 하나면 그리지 않는다 */
 .pager {
   display: flex;
   flex-wrap: wrap;
@@ -2853,37 +2635,19 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   margin-top: 10px;
 }
 
-.pager button {
+/* 쪽 번호는 네모 칩(F4-3) — 같은 폭으로 늘어선다. 지금 쪽은 이중 테두리(.chip[aria-current]),
+   첫 쪽의 '이전' · 끝 쪽의 '다음'은 막지 않고(aria-disabled) 흐리게만(.chip[aria-disabled]) — 누르면 아무 일도 없다 */
+.pager .chip {
+  box-sizing: border-box;
   min-width: 30px;
   height: 30px;
   padding: 0 6px;
-  border: 1px solid transparent;
   border-radius: 6px;
-  background: none;
-  font: inherit;
   font-size: 13.5px;
-  color: var(--ink-muted);
-  cursor: pointer;
 }
 
-.pager button:hover {
-  border-color: var(--line);
-  color: var(--ink);
-}
-
-.pager button[aria-current="page"] {
-  border-color: var(--moss);
-  color: var(--moss);
-  font-weight: 600;
-}
-
-/* 첫 쪽의 '이전' · 끝 쪽의 '다음': 막지 않고(aria-disabled) 흐리게만 — 누르면 아무 일도 없다 */
-.pager button[aria-disabled="true"],
-.pager button[aria-disabled="true"]:hover {
-  border-color: transparent;
-  color: var(--ink-muted);
-  opacity: 0.35;
-  cursor: default;
+.pager .chip[aria-current="page"] {
+  padding: 0 4px;  /* 테두리 3px — 바깥 30px 그대로 */
 }
 
 .pager-gap {
@@ -2893,39 +2657,18 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   color: var(--ink-faint);
 }
 
-/* 학생 목록의 학년 칩 · 반 고르기 (F4-2): 일정 추가 칸의 교시 칩과 같은 모양 */
+/* 학생 목록의 학년 칩 · 반 고르기 (F4-2): 칩 모양은 .chip(일정 추가 칸의 교시 칩과 같다) */
 .seat-filter {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin-bottom: 14px;
-}
-
-.seat-chip {
-  padding: 3px 11px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-
-.seat-chip:hover,
-.seat-chip[aria-pressed="true"] {
-  border-color: var(--moss);
-  color: var(--moss);
-}
-
-.seat-chip[aria-pressed="true"] {
-  font-weight: 600;
+  margin-bottom: 10px;
 }
 
 .seat-class {
   padding: 4px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: #fff;
   font: inherit;
