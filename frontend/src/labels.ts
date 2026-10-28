@@ -29,9 +29,10 @@ export const MODE_SHORT_LABEL: Record<RunMode, string> = {
     class: "학급",
 }
 
-// 위기 알림의 지금 상태 (2-4 ③)
+// 위기 알림의 지금 상태 (2-4 ③). '위기 응답'은 위험도(RISK_LABEL)의 '위기'와 다른 말이라 알림엔 '위기' 한 낱말을 쓰지 않는다 (F4-4).
+// 화면의 알림 단계 글자는 모두 여기서 — e2e/icons.mjs가 다른 곳에 글자를 직접 쓰면 잡는다. 알림 출처(문항 · 앞으로의 문장 감지)와 상관없이 같은 이름(P3 때 다시 볼 것)
 export const ALERT_LEVEL_LABEL: Record<AlertLevel, string> = {
-    crisis: "위기",
+    crisis: "위기 응답",
     check: "확인 권장",
 }
 

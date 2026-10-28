@@ -4,7 +4,8 @@ import { clockText, dayText, studentLabel } from "../format"
 import { ALERT_LEVEL_LABEL } from "../labels"
 import type { AlertRowOut } from "../types"
 
-// 알림 한 줄 — 홈 알림 내역(4-1)과 머리말 알림 창(F2)이 같은 부품: 학생 · 내용(결과 화면 링크) · 시각 · 확인한 사람 · 확인 권장 표시, 미확인이면 '확인하기'
+// 알림 한 줄 — 홈 알림 내역(4-1)과 머리말 알림 창(F2)이 같은 부품: 학생 · 내용(결과 화면 링크) · 단계(위기 응답 · 확인 권장) · 시각 · 확인한 사람, 미확인이면 '확인하기'.
+// 단계는 두 단계 모두 글자로 — 색만으로 알리지 않는다 (F4-4, 피드백 ⑨)
 function AlertRow({ alert, today, busy, onAck }: {
   alert: AlertRowOut
   today: string // '오늘 · 어제'를 가르는 기준
@@ -18,9 +19,8 @@ function AlertRow({ alert, today, busy, onAck }: {
         ? <Link to={`/runs/${alert.run_id}`}><b>{studentLabel(alert)}</b> · {alert.detail}</Link>
         : <span><b>{studentLabel(alert)}</b> · {alert.detail}</span>}
       <span className="alert-when">
-        {dayText(alert.created_at, today)} {clockText(alert.created_at)} ·{" "}
+        {ALERT_LEVEL_LABEL[alert.level]}{alert.answer_changed && " · 답 바뀜"} · {dayText(alert.created_at, today)} {clockText(alert.created_at)} ·{" "}
         {alert.acknowledged_at === null ? "미확인" : `${alert.acknowledged_by_name ?? "상담사"} 확인`}
-        {alert.level === "check" && <> · {ALERT_LEVEL_LABEL.check}{alert.answer_changed && " (답 바뀜)"}</>}
       </span>
       {alert.acknowledged_at === null && (
         <button type="button" className="line-button ack-button" disabled={busy} onClick={() => onAck(alert.id)} aria-label={`확인하기: ${studentLabel(alert)} ${alert.detail}`}>

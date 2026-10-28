@@ -4,6 +4,7 @@ import { dateText, dayText, studentLabel, timeText } from "../format"
 import { RISK_LABEL, STATUS_LABEL } from "../labels"
 import type { StudentListItem } from "../types"
 import ConcernBadge from "./ConcernBadge"
+import { RiskGauge } from "./Icon"
 
 // 담당 학생 표 — 홈(4-1)과 학생 목록(4-4)이 같은 표를 쓴다: 학생 · 위험도 · 최근 검사 · 최근 상담 · 다음 일정 (위험도순은 서버가 정한다)
 // 줄의 학생 코드는 케이스로, 케이스가 없으면 학생 화면으로 — 상담 없이 검사만 하는 학생도 있으므로
@@ -36,8 +37,11 @@ function StudentRow({ row, today }: { row: StudentListItem; today: string }) {
       <td>
         {row.latest_case
           ? <>
-              <span className="risk" data-risk={row.latest_case.risk_level}>{RISK_LABEL[row.latest_case.risk_level]}</span>
-              {/* 종결한 케이스는 진행 중과 구분되게 흐린 글로 (2026-10-12 결정: 목록은 종결도 보여 준다) */}
+              {/* 진행 중이면 위험도 게이지(F4-4, 피드백 ⑨ — 색만으로 알리지 않게). 종결한 케이스는 게이지 없이 흐린 글로 — 지금 위기로 읽히지 않게
+                  (2026-10-12 결정: 목록은 종결도 보여 준다) */}
+              <span className="risk" data-risk={row.latest_case.risk_level} data-closed={row.latest_case.status === "closed"}>
+                {row.latest_case.status !== "closed" && <RiskGauge level={row.latest_case.risk_level} />}{RISK_LABEL[row.latest_case.risk_level]}
+              </span>
               {row.latest_case.status === "closed" && <span className="muted"> · {STATUS_LABEL.closed}</span>}
             </>
           : <span className="muted">—</span>}

@@ -5,6 +5,7 @@ import { ApiError } from "../api"
 import { clockText, scheduleRange, studentLabel, todayISO } from "../format"
 import { SCHEDULE_KIND_LABEL } from "../labels"
 import type { ScheduleItemOut, ScheduleStatus, StudentListItem } from "../types"
+import { KindIcon } from "./Icon"
 
 // 일정 한 줄 — 홈의 일정 블록(4-6 · 4-7)과 월간 일정 화면(4-11)이 같은 부품을 쓴다: 시각 · 학생(또는 제목) · 종류 · 메모,
 // 예정이면 일지 쓰기 · 검사 시작 · 완료 · 취소, 완료면 되돌리기. 어디서 눌러도 결과가 같다. '시각 옮기기'(onMove)는 월간 화면만 준다
@@ -101,7 +102,7 @@ function ScheduleRow({ item, links, onStatus, onMove }: {
     <li className="schedule-item" data-status={item.status}>
       <span className="schedule-time">{clockText(item.starts_at)}</span>
       <span className="schedule-body">
-        <span className="schedule-who">{links.code ? <Link to={links.code}><b>{head}</b></Link> : <b>{head}</b>}{what && ` · ${what}`}</span>
+        <span className="schedule-who"><KindIcon kind={item.kind} />{links.code ? <Link to={links.code}><b>{head}</b></Link> : <b>{head}</b>}{what && ` · ${what}`}</span>
         {item.note && <span className="schedule-note">{item.note}</span>}
         {item.status === "planned" && !moving && (
           // 옮기는 동안엔 숨긴다 — '취소'가 둘(일정 취소 · 옮기기 취소) 보이지 않게

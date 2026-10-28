@@ -1,6 +1,7 @@
 import { Link } from "react-router"
 
 import { dateText, todayISO } from "../format"
+import { ALERT_LEVEL_LABEL } from "../labels"
 import type { RunSummary } from "../types"
 
 // 점수 추이 (P4 4-3, design/CaseDetail.dc.html '점수 추이'). 검사마다 그래프 하나 — PHQ-A(0~27)와 GAD-7(0~21)은 척도가 달라 한 축에 겹치지 않는다.
@@ -75,13 +76,14 @@ function OneChart({ series }: { series: Series }) {
         <polyline className="trend-line" points={points} />
         {runs.map((run, i) => {
           const score = run.total_score ?? 0
-          const title = [dateText(run.started_at, today), `${score}점`, run.band_label, run.total_prorated && "무응답 보정", run.crisis_flag && "위기 응답"]
+          const title = [dateText(run.started_at, today), `${score}점`, run.band_label, run.total_prorated && "무응답 보정", run.crisis_flag && ALERT_LEVEL_LABEL.crisis]
             .filter(Boolean).join(" · ")
           return (
             // SVG 안의 링크: 점을 누르면 그 결과 화면으로. <title> : 마우스를 올리면 뜨는 설명. data-prorated : 무응답 보정 점은 점선 테두리
             <Link key={run.id} to={`/runs/${run.id}`} className="trend-point" data-crisis={run.crisis_flag} data-last={i === n - 1} data-prorated={run.total_prorated}>
               <title>{title}</title>
               <circle className="trend-hit" cx={x(i)} cy={y(score)} r={14} />
+              {run.crisis_flag && <circle className="trend-ring" cx={x(i)} cy={y(score)} r={8} />}  {/* 위기 응답 회차는 바깥 고리도 — 흑백 · 인쇄에서 채운 마지막 점과 갈리게 (F4-4) */}
               <circle className="trend-dot" cx={x(i)} cy={y(score)} r={run.crisis_flag || i === n - 1 ? 4.6 : 3.6} />
               {labeled(i) && <text className="trend-value" x={x(i)} y={y(score) - 14} textAnchor="middle">{score}</text>}
               {labeled(i) && <text className="trend-date" x={x(i)} y={218} textAnchor="middle">{dateText(run.started_at, today)}</text>}

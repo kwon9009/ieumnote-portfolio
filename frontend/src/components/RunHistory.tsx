@@ -3,7 +3,7 @@ import { Link } from "react-router"
 
 import { ApiError, getStudentRuns } from "../api"
 import { dateText, todayISO } from "../format"
-import { MODE_SHORT_LABEL } from "../labels"
+import { ALERT_LEVEL_LABEL, MODE_SHORT_LABEL } from "../labels"
 import type { RunSummary } from "../types"
 import TrendChart from "./TrendChart"
 import SoonTag from "./SoonTag"
@@ -52,8 +52,7 @@ function RunNote({ run }: { run: RunSummary }) {
   const items = run.alert_items.map((no) => `${no}번`).join(" · ") // 예: "9번"
   return (
     <>
-      {run.alert_level === "crisis" && <span data-level="crisis">{items} 위기 응답</span>}
-      {run.alert_level === "check" && <span data-level="check">{items} 확인 권장</span>}
+      {run.alert_level !== null && <span data-level={run.alert_level}>{items} {ALERT_LEVEL_LABEL[run.alert_level]}</span>}
       {run.total_prorated && <span>무응답 보정</span>}
       {run.finished_at === null && <span>{MODE_SHORT_LABEL[run.mode]} · {run.seen_count} / {run.item_count}문항</span>}
     </>

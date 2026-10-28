@@ -58,6 +58,7 @@
   --risk-elevated: #8A7038;     /* 주의: 황토 */
   --risk-watch: var(--moss);    /* 관찰 */
   --risk-none: #948F83;         /* 정상: 흐린 글자 */
+  --alert-check: var(--ink-soft);  /* 알림 '확인 권장': 먹색 — 위험도 '주의'의 황토와 가름 (F4-4, 피드백 ⑨). 있는 색을 빌림 */
 
   /* 밀도 (F4-3, 피드백 ②): 줄 위아래 여백 — 표 · 알림 · 일정 · 명단 · 검사 이력은 --row-pad, 메모 줄은 더 촘촘하게 */
   --row-pad: 8px;
@@ -361,6 +362,32 @@ a {
 
 .risk[data-risk="none"] {
   color: var(--risk-none);
+}
+
+/* 종결한 케이스의 위험도: 게이지 없이 흐린 글자 — 지난 위험도가 지금 위기로 읽히지 않게 (F4-4) */
+.risk[data-closed="true"] {
+  color: var(--ink-muted);
+}
+
+/* 아이콘 (F4-4, 피드백 ⑨ — components/Icon.tsx): 글자 크기를 따라가는 단색 그림, 색은 부모 글자색. 늘 글자와 같이 쓴다(낭독기엔 숨김) */
+.icon {
+  width: 1em;
+  height: 1em;
+  margin-right: 0.25em;
+  vertical-align: -0.15em;
+}
+
+.icon-slot {
+  display: inline-block;
+  width: 1.25em;  /* 그림 없는 종류(기타)도 같은 자리 — 줄의 글자가 들쭉날쭉하지 않게 */
+}
+
+/* 위험도 게이지: 4칸 막대(위기 4 · 주의 3 · 관찰 2 · 일반 1), 빈 칸은 바닥 눈금. 색은 위험도 글자색 그대로 */
+.risk-gauge {
+  width: 1.5em;
+  height: 0.8em;
+  margin-right: 0.35em;
+  fill: currentColor;
 }
 
 /* 케이스 상세 */
@@ -1207,7 +1234,7 @@ a.result-student:focus-visible {
   color: var(--ink-muted);
 }
 
-/* 머리의 알림 표시: ● 위기 문항 응답(점토) / ● 확인 권장(황토) */
+/* 머리의 알림 표시: ● 위기 응답(점토) / ● 확인 권장(먹색 — F4-4) */
 .result-flag {
   display: inline-flex;
   align-items: center;
@@ -1228,7 +1255,7 @@ a.result-student:focus-visible {
 }
 
 .result-flag[data-level="check"] {
-  color: var(--risk-elevated);
+  color: var(--alert-check);
 }
 
 /* 제출 전 안내 + 이어서 실시 */
@@ -1426,7 +1453,7 @@ a.result-student:focus-visible {
 }
 
 .result-alerts li[data-level="check"] .result-alert-level {
-  color: var(--risk-elevated);
+  color: var(--alert-check);
 }
 
 .result-guidance {
@@ -1495,7 +1522,7 @@ a.history-row:hover {
 }
 
 .history-note [data-level="check"] {
-  color: var(--risk-elevated);
+  color: var(--alert-check);
 }
 
 /* 점수 추이 (4-3) — design/CaseDetail.dc.html: 검사마다 그래프 하나, 이끼색 선, 점토색 절단점 점선. 색은 전부 변수로 */
@@ -1583,6 +1610,13 @@ a.history-row:hover {
 .trend-point[data-crisis="true"] .trend-dot {
   fill: var(--clay);
   stroke: var(--clay);
+}
+
+/* 위기 응답 회차의 바깥 고리 (F4-4): 채운 점 둘(마지막 · 위기)이 흑백 · 인쇄에서도 갈리게 */
+.trend-ring {
+  fill: none;
+  stroke: var(--clay);
+  stroke-width: 1.4;
 }
 
 .trend-point[data-prorated="true"] .trend-dot {
@@ -1995,9 +2029,10 @@ a.history-row:hover {
   color: var(--clay);
 }
 
+/* 시각 줄: 단계(위기 응답 · 확인 권장) · 시각 · 확인 — 읽는 글이라 먹색(대비 5:1 넘게, F4-4). 미확인 위기 응답만 점토색 */
 .alert-when {
   font-size: 12px;
-  color: var(--ink-muted);
+  color: var(--alert-check);
 }
 
 .alert-item[data-level="crisis"][data-acked="false"] .alert-when {
@@ -2009,7 +2044,7 @@ a.history-row:hover {
 }
 
 .alert-item[data-acked="true"] .alert-when {
-  color: var(--ink-faint);
+  color: var(--alert-check);  /* 확인한 줄도 같은 먹색 — 흐린 글자(2.1:1)는 읽기 어렵다. 확인했다는 것은 '○○ 확인' 글자와 빠진 단추가 말한다 */
 }
 
 /* 오늘 일정 */
@@ -2115,7 +2150,7 @@ a.history-row:hover {
   display: block;
   margin-top: 4px;
   font-size: 12px;
-  color: var(--ink-muted);
+  color: var(--alert-check);
 }
 
 /* 대시보드 위쪽의 작은 오류 줄 (내용은 그대로 두고 알려만 준다) */
@@ -2329,8 +2364,15 @@ a.history-row:hover {
 }
 
 .calendar-date {
+  display: flex;
+  justify-content: space-between;  /* 날짜 숫자 · 오른쪽 끝 '!' */
   font-size: 13px;
   color: var(--ink-muted);
+}
+
+/* 날짜 칸의 '!' (F4-4): 지난 일정(날짜가 지났는데 아직 예정)이 있는 날 — '+n' 뒤에 숨은 줄까지 센다. 칸 이름(aria-label)에도 '지난 일정 N건' */
+.calendar-mark {
+  color: var(--clay);
 }
 
 .calendar-cell[data-today="true"] .calendar-date {
@@ -2351,12 +2393,15 @@ a.history-row:hover {
   color: var(--ink);
 }
 
+/* 완료 줄은 취소선, 지난 예정 줄은 굵게 — 색만으로 알리지 않게 (F4-4, 피드백 ⑨) */
 .calendar-item[data-status="done"] {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
+  text-decoration: line-through;
 }
 
 .calendar-item[data-late="true"] {
   color: var(--clay);
+  font-weight: 600;
 }
 
 .calendar-more {
@@ -2558,7 +2603,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   z-index: 45;
 }
 
-/* 머리말 알림 (F2, 피드백 ①): '알림 N' 단추 — 수는 머리말 폴링, 위기가 있으면 점토색 */
+/* 머리말 알림 (F2, 피드백 ①): '알림 N' 단추 — 수는 머리말 폴링. 미확인 위기 응답이 있으면 수 옆에 점토색 '위기 응답' 뱃지(F4-4 — 전엔 수 배지 색만) */
 .alerts-button {
   display: inline-flex;
   align-items: center;
@@ -2576,9 +2621,14 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   text-align: center;
 }
 
-.alerts-button[data-crisis="true"] .alerts-count {
+.alerts-crisis {
+  padding: 0 6px;
+  border-radius: 99px;
   background: var(--clay);
-  color: var(--paper);
+  color: var(--paper);  /* 점토 바탕에 종이색 글자 4.6:1 */
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
 }
 
 /* 알림 창: 단추 아래로 펼쳐지는 목록(모달 아님) — 날짜 창(40)보다 위, 잠금 창(50)보다 아래(.account의 45 안). 잠그면 머리말과 함께 숨는다 */

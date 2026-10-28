@@ -3,6 +3,7 @@ import { useLocation } from "react-router"
 
 import { ackAlert, ApiError, getAlerts } from "../api"
 import { todayISO } from "../format"
+import { ALERT_LEVEL_LABEL } from "../labels"
 import type { AlertRowOut, PendingAlerts } from "../types"
 import AlertRow from "./AlertRow"
 
@@ -50,6 +51,7 @@ function AlertsMenu({ pending, onChanged }: {
   }, [open])
 
   const unacked = pending?.unacked ?? 0
+  const crisis = pending?.crisis_unacked ?? 0 // 그중 아직 위기 응답인 것 — 수 옆에 글자 뱃지로 (F4-4: 전엔 수 배지 색만)
   return (
     <>
       <button
@@ -58,11 +60,11 @@ function AlertsMenu({ pending, onChanged }: {
         className="line-button alerts-button"
         aria-expanded={open}
         aria-controls="alerts-panel"
-        aria-label={unacked > 0 ? `알림, 미확인 ${unacked}건` : "알림"}
-        data-crisis={(pending?.crisis_unacked ?? 0) > 0}
+        aria-label={unacked > 0 ? `알림, 미확인 ${unacked}건${crisis > 0 ? ` · ${ALERT_LEVEL_LABEL.crisis} ${crisis}건` : ""}` : "알림"}
+        data-crisis={crisis > 0}
         onClick={() => setOpenOn(open ? null : location.pathname)}
       >
-        알림{unacked > 0 && <span className="alerts-count">{unacked}</span>}
+        알림{unacked > 0 && <span className="alerts-count">{unacked}</span>}{crisis > 0 && <span className="alerts-crisis">{ALERT_LEVEL_LABEL.crisis}</span>}
       </button>
       {open && <AlertsPanel panelRef={panel} onClose={() => setOpenOn(null)} onChanged={onChanged} />}
     </>

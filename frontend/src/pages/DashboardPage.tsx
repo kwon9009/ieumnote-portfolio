@@ -4,6 +4,7 @@ import { Link, useOutletContext, useSearchParams } from "react-router"
 import { ackAlert, ApiError, createMemo, deleteMemo, getDashboard, updateMemo, updateSchedule } from "../api"
 import AlertRow from "../components/AlertRow"
 import type { AlertsContext } from "../components/AppLayout"
+import { Icon } from "../components/Icon"
 import Pager from "../components/Pager"
 import ScheduleForm from "../components/ScheduleForm"
 import ScheduleRow, { byDay, scheduleLinks } from "../components/ScheduleRow"
@@ -414,7 +415,7 @@ function ScheduleList({ items, later, overdue, today, students, onChanged }: {
       {overdue.length > 0 && (
         // 지났는데 아직 '예정'인 일정 — 상담이면 '일지 쓰기', 아니면 완료 · 취소. 오늘 완료한 것은 흐리게 남는다. 없으면 묶음 자체가 안 보인다
         <div className="schedule-overdue">
-          <p className={overdueLeft > 0 ? "schedule-day schedule-day-overdue" : "schedule-day"}>{overdueLeft > 0 ? `지난 일정 ${overdueLeft}건` : "지난 일정"}</p>  {/* 점토색은 남은 것이 있을 때만 */}
+          <p className={overdueLeft > 0 ? "schedule-day schedule-day-overdue" : "schedule-day"}>{overdueLeft > 0 ? <><Icon name="late" />지난 일정 {overdueLeft}건</> : "지난 일정"}</p>  {/* 점토색 · '!'는 남은 것이 있을 때만 — 월간 달력 칸의 '!'와 같은 뜻 (F4-4) */}
           {byDay(pageSlice(overdue, overdueNow, OVERDUE_PAGE)).map(([day, dayItems]) => (
             <Fragment key={day}>
               <p className="schedule-day">{dayHeading(day, today)}</p>

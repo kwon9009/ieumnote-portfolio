@@ -154,7 +154,7 @@ function RunResultPage() {
           {dateText(detail.started_at)} · {MODE_LABEL[detail.mode]}{whenText && ` · ${whenText}`}
         </span>
         {headline && (
-          <span className="result-flag" data-level={headline}>{headline === "crisis" ? "위기 응답" : "확인 권장"}</span>
+          <span className="result-flag" data-level={headline}>{ALERT_LEVEL_LABEL[headline]}</span>
         )}
       </div>
 
@@ -222,7 +222,7 @@ function RunResultPage() {
                     <span className="result-alert-ack">
                       {alert.acknowledged_at !== null
                         ? `${alert.acknowledged_by_name ?? "상담사"} 확인 · ${dateText(alert.acknowledged_at, detail.started_at)} ${clockText(alert.acknowledged_at)}`
-                        : <button type="button" className="line-button ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인하기</button>}
+                        : <>미확인 <button type="button" className="line-button ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인하기</button></>}
                     </span>
                   </span>
                 </li>
