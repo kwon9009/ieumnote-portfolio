@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { ApiError, getSchedule, getStudents, updateSchedule } from "../api"
-import { Icon, KindIcon } from "../components/Icon"
+import { KindIcon } from "../components/Icon"
 import Modal from "../components/Modal"
 import ScheduleForm from "../components/ScheduleForm"
 import ScheduleRow, { byDay, scheduleHead, scheduleLinks } from "../components/ScheduleRow"
@@ -131,7 +131,7 @@ function SchedulePage() {
           {weekdays.map((name) => <div key={name} className="calendar-weekday">{name}</div>)}
           {cells.map((day, index) => {
             const list = byDate.get(day) ?? []
-            const late = list.filter(isLate).length // '+n' 뒤에 숨은 줄까지 — 칸의 '!'가 대신 센다 (F4-4)
+            const late = list.filter(isLate).length // '+n' 뒤에 숨은 줄까지 센다 — 칸 이름(낭독기)의 '지난 일정 N건' (F4-4)
             return (
               <button
                 type="button"
@@ -147,7 +147,7 @@ function SchedulePage() {
                 aria-label={`${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일 ${weekdayText(day)}${list.length > 0 ? ` · 일정 ${list.length}건` : ""}${late > 0 ? ` · 지난 일정 ${late}건` : ""}`}
                 onClick={() => openDayWindow(day)}
               >
-                <span className="calendar-date">{Number(day.slice(8, 10))}{late > 0 && <span className="calendar-mark"><Icon name="late" /></span>}</span>
+                <span className="calendar-date">{Number(day.slice(8, 10))}</span>
                 {list.slice(0, CELL_LINES).map((item) => (
                   <span key={item.id} className="calendar-item" data-status={item.status} data-late={isLate(item)}>
                     {clockText(item.starts_at)} <KindIcon kind={item.kind} />{scheduleHead(item)}

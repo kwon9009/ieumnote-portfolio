@@ -1,12 +1,12 @@
-// F4-4: 아이콘 · 알림 단계 이름 지킴이 — 그림은 Icon.tsx 한 벌로 늘 글자와 같이(낭독기엔 숨김), 알림 단계 글자('위기 응답' · '확인 권장')는 labels.ts 한 곳에서,
-// 위험도 게이지 · 달력 칸의 '!' · 머리말 '위기 응답' 뱃지가 서버 값과 맞는지 본다. 시연 데이터(seed)가 든 서버에서 — seed 바로 뒤(확인 안 한 위기 응답 알림이 있을 때).
+// F4-4: 아이콘 · 알림 단계 이름 지킴이 — 그림(위험도 게이지 · 일정 종류 이모지 — 이모지는 index.css에서 CSS로)은 늘 글자와 같이(낭독기엔 숨김), 알림 단계 글자('위기 응답' · '확인 권장')는 labels.ts 한 곳에서,
+// 위험도 게이지 · 달력 칸 이름의 '지난 일정 N건' · 머리말 '알림' 단추(위기 응답이면 수 배지 점토색)가 서버 값과 맞는지 본다. 시연 데이터(seed)가 든 서버에서 — seed 바로 뒤(확인 안 한 위기 응답 알림이 있을 때).
 // 환경변수: BASE · EDGE · PROFILE · DEMO_PASSWORD (scenario.mjs와 같음)
 import { spawn } from "node:child_process"
 import { readdirSync, readFileSync, statSync } from "node:fs"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import ts from "typescript" // .tsx를 읽는 데만 — 빌드(tsc)에 쓰는 devDependencies 그대로
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
-const PORT = 9365, BASE = process.env.BASE || "http://localhost:5173", PROFILE = process.env.PROFILE || "e2e/profiles/icons"
+const PORT = 9365, BASE = process.env.BASE || "http://localhost:5173", PROFILE = resolve(process.env.PROFILE || "e2e/profiles/icons") // 절대 경로로 — 상대 경로를 주면 Edge가 뜨자마자 꺼진다
 const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!"
 const SRC = new URL("../src/", import.meta.url)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -16,7 +16,8 @@ function check(name, ok, detail = "") { total++; if (ok) passed++; console.log(`
 
 // ── 정적 검사 (TypeScript 파서로 — 주석은 보지 않는다)
 const LEVEL_WORDS = ["위기 응답", "확인 권장"]
-const SVG_FILES = ["components/Icon.tsx", "components/TrendChart.tsx", "pages/AssessTakePage.tsx"] // 아이콘 한 벌 · 그래프 · 검사 모드 자물쇠
+const KIND_EMOJI = ["👤", "👪", "📋", "👥"] // 일정 종류 이모지 — index.css의 .kind-emoji[data-kind] 한 곳에서만 정한다(소스엔 없다)
+const SVG_FILES = ["components/Icon.tsx", "components/TrendChart.tsx", "pages/AssessTakePage.tsx"] // 위험도 게이지 · 그래프 · 검사 모드 자물쇠
 function sourceFiles(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)
@@ -36,7 +37,7 @@ for (const file of sourceFiles(srcDir)) {
       const attr = (name) => node.attributes.properties.find((one) => ts.isJsxAttribute(one) && one.name.getText(source) === name)?.initializer
       if (tag === "svg" && !SVG_FILES.includes(rel)) svgElsewhere.push(where(node))
       if (rel === "components/Icon.tsx") {
-        if (tag === "svg" && attr("aria-hidden")?.text !== "true") iconProblems.push(`${where(node)} aria-hidden 없음`)
+        if ((tag === "svg" || tag === "span") && attr("aria-hidden")?.text !== "true") iconProblems.push(`${where(node)} aria-hidden 없음`)
         if (tag === "title") iconProblems.push(`${where(node)} <title>`)
         for (const name of ["fill", "stroke", "color"]) {
           const value = attr(name)
@@ -47,6 +48,7 @@ for (const file of sourceFiles(srcDir)) {
     }
     const text = ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node) || ts.isJsxText(node) ? node.text : null
     if (text !== null && rel !== "labels.ts" && LEVEL_WORDS.some((word) => text.includes(word))) wordsElsewhere.push(where(node))
+    if (text !== null && KIND_EMOJI.some((emoji) => text.includes(emoji))) svgElsewhere.push(`${where(node)} 이모지`)
     if (rel === "labels.ts" && ts.isVariableDeclaration(node) && node.initializer && ts.isObjectLiteralExpression(node.initializer)) {
       labelValues[node.name.getText(source)] = node.initializer.properties.filter(ts.isPropertyAssignment).map((one) => ts.isStringLiteralLike(one.initializer) ? one.initializer.text : null)
     }
@@ -54,8 +56,8 @@ for (const file of sourceFiles(srcDir)) {
   }
   visit(source)
 }
-check(`소스: <svg>는 ${SVG_FILES.join(" · ")}에만`, svgElsewhere.length === 0, svgElsewhere.join(" "))
-check("Icon.tsx: <svg>는 모두 aria-hidden, <title> · 색 값 · style 없음(currentColor · none만)", iconProblems.length === 0, iconProblems.join(" | "))
+check(`소스: <svg>는 ${SVG_FILES.join(" · ")}에만, 일정 종류 이모지는 소스에 없음(index.css 한 곳)`, svgElsewhere.length === 0, svgElsewhere.join(" "))
+check("Icon.tsx: 그림(svg · 이모지 칸)은 모두 aria-hidden, <title> · 색 값 · style 없음(currentColor · none만)", iconProblems.length === 0, iconProblems.join(" | "))
 check("알림 단계 글자('위기 응답' · '확인 권장')는 labels.ts에만", wordsElsewhere.length === 0, wordsElsewhere.join(" "))
 const alertWords = labelValues.ALERT_LEVEL_LABEL ?? [], riskWords = labelValues.RISK_LABEL ?? []
 check("ALERT_LEVEL_LABEL과 RISK_LABEL의 글자가 겹치지 않는다", alertWords.length === 2 && riskWords.length === 4 && !alertWords.some((word) => riskWords.includes(word)), { alertWords, riskWords })
@@ -70,23 +72,24 @@ async function go(url) { await send("Page.navigate", { url }); await sleep(300);
 const fill = (selector, value) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
 const api = (path) => evaluate(`fetch(${JSON.stringify(path)}, { headers: { Authorization: 'Bearer ' + localStorage.getItem('ieumnote.token') } }).then((r) => r.json())`)
 
-// 그림마다: 낭독기엔 숨기고(aria-hidden) 같은 부모에 글자가 있다 — 글자 없는 곳은 달력 날짜 칸의 '!'뿐(칸 이름이 대신 말한다)
-const SVG_AUDIT = `(() => {
-  const bad = []
-  for (const svg of document.querySelectorAll('svg.icon, svg.risk-gauge')) {
-    const holder = svg.closest('.calendar-mark') ? svg.closest('.calendar-cell') : svg.parentElement
-    const spoken = holder.matches('.calendar-cell') ? holder.getAttribute('aria-label') : holder.textContent
-    if (svg.getAttribute('aria-hidden') !== 'true' || !spoken || !spoken.trim()) bad.push(holder.className)
-  }
-  return { count: document.querySelectorAll('svg.icon, svg.risk-gauge').length, bad }
+// 그림마다: 낭독기엔 숨기고(aria-hidden) 같은 부모에 글자가 있다 — 위험도 게이지와 일정 종류 이모지.
+// 이모지 칸은 글자 내용이 비어 있고(CSS ::before로 그린다) 아는 종류엔 그려진 이모지가, 기타엔 빈자리만 있다
+const MARK_AUDIT = `(() => {
+  const marks = [...document.querySelectorAll('svg.risk-gauge, .kind-emoji')]
+  const drawn = (mark) => getComputedStyle(mark, '::before').content
+  const bad = marks.filter((mark) => mark.getAttribute('aria-hidden') !== 'true' || !mark.parentElement.textContent.trim()
+    || (mark.matches('.kind-emoji') && (mark.textContent !== '' || (mark.dataset.kind === 'other' ? !['none', 'normal'].includes(drawn(mark)) : !/^".+"$/.test(drawn(mark))))))
+    .map((mark) => (mark.dataset.kind ?? mark.parentElement.className) + ' ' + (mark.matches('.kind-emoji') ? drawn(mark) : ''))
+  return { count: marks.length, kinds: [...new Set(marks.filter((mark) => mark.matches('.kind-emoji')).map((mark) => mark.dataset.kind + ' ' + drawn(mark)))], bad }
 })()`
-async function auditSvgs(screen) {
-  const r = await evaluate(SVG_AUDIT)
-  check(`${screen}: 그림 ${r?.count ?? "?"}개 모두 aria-hidden · 글자와 같이`, !!r && r.count > 0 && r.bad.length === 0, r?.bad ?? "no result")
+async function auditMarks(screen) {
+  const r = await evaluate(MARK_AUDIT)
+  check(`${screen}: 그림 ${r?.count ?? "?"}개 모두 aria-hidden · 글자와 같이, 이모지는 CSS로(${r?.kinds?.join(" · ") ?? "?"})`, !!r && r.count > 0 && r.bad.length === 0, r?.bad ?? "no result")
 }
 
 try {
   let targets; for (let i = 0; i < 60; i++) { try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); break } catch { await sleep(250) } }
+  if (!targets) throw new Error(`Edge 디버깅 포트 ${PORT}에 붙지 못했습니다 — EDGE(${EDGE}) · PROFILE(${PROFILE})을 확인하세요`)
   ws = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl)
   await new Promise((r) => ws.addEventListener("open", r))
   ws.addEventListener("message", (e) => {
@@ -102,8 +105,8 @@ try {
   check("로그인 → 홈", await waitFor("location.pathname === '/' && !!document.querySelector('.dash-main .student-table')", 15000))
   await sleep(600)
 
-  // 홈: 게이지(진행 중 줄만, 막대 높이로 센 칸 수 = 위험도) · 알림 줄의 단계 글자 · 머리말 '위기 응답' 뱃지
-  await auditSvgs("홈")
+  // 홈: 게이지(진행 중 줄만, 막대 높이로 센 칸 수 = 위험도) · 알림 줄의 단계 글자 · 머리말 '알림' 단추(위기 응답이면 수 배지 점토색 · 이름에 수, 글자 뱃지 없음)
+  await auditMarks("홈")
   const gauges = await evaluate(`[...document.querySelectorAll('.dash-main .student-table .risk')].map((risk) => ({
     risk: risk.dataset.risk, closed: risk.dataset.closed === 'true', text: risk.textContent,
     bars: risk.querySelector('svg.risk-gauge') ? [...risk.querySelectorAll('svg.risk-gauge rect')].filter((bar) => bar.getBBox().height > 2).length : null }))`)
@@ -113,23 +116,25 @@ try {
   const rows = await evaluate(`[...document.querySelectorAll('.alert-item')].map((row) => [row.dataset.level, row.querySelector('.alert-when')?.textContent ?? ''])`)
   check("홈 알림 내역: 시각 줄이 단계 글자로 시작(위기 응답 · 확인 권장)", rows.length > 0 && rows.every(([level, when]) => when.startsWith(LEVEL[level])), rows)
   const alerts = await api("/api/alerts/pending")
-  const badge = await evaluate(`({ label: document.querySelector('.alerts-button')?.getAttribute('aria-label') ?? '', text: document.querySelector('.alerts-button .alerts-crisis')?.textContent ?? null })`)
-  check(`머리말: 미확인 위기 응답 ${alerts.crisis_unacked}건 → '${LEVEL.crisis}' 뱃지 · 이름에 수`, alerts.crisis_unacked > 0
-    ? badge.text === LEVEL.crisis && badge.label.includes(`${LEVEL.crisis} ${alerts.crisis_unacked}건`)
-    : badge.text === null, badge)
+  const button = await evaluate(`(() => { const btn = document.querySelector('.alerts-button'), count = btn?.querySelector('.alerts-count')
+    const probe = document.createElement('span'); probe.style.background = 'var(--clay)'; document.body.append(probe); const clay = getComputedStyle(probe).backgroundColor; probe.remove()
+    return { label: btn?.getAttribute('aria-label') ?? '', crisis: btn?.dataset.crisis ?? null, clayCount: !!count && getComputedStyle(count).backgroundColor === clay, badges: btn ? btn.querySelectorAll('span').length - (count ? 1 : 0) : -1 } })()`)
+  check(`머리말 '알림' 단추: 미확인 위기 응답 ${alerts.crisis_unacked}건 → 수 배지 점토색 · 이름에 수, 글자 뱃지 없음`, button.badges === 0 && (alerts.crisis_unacked > 0
+    ? button.crisis === "true" && button.clayCount && button.label.includes(`${LEVEL.crisis} ${alerts.crisis_unacked}건`)
+    : button.crisis === "false" && !button.clayCount && !button.label.includes(LEVEL.crisis)), button)
 
-  // 월간 일정: 칸 줄마다 종류 그림(기타는 빈자리), 날짜 칸의 '!'와 칸 이름 = 서버 일정으로 센 지난 일정(날짜가 지났는데 예정 · 학생 일정) — 숨은 줄까지
+  // 월간 일정: 칸 줄마다 종류 이모지(기타는 빈칸), 날짜 칸 이름의 '지난 일정 N건' = 서버 일정으로 센 지난 일정(날짜가 지났는데 예정 · 학생 일정) — 숨은 줄까지. 칸에 '!'는 없다
   await go(`${BASE}/schedule`); await waitFor("document.querySelectorAll('.calendar-cell').length > 27 && !document.body.textContent.includes('불러오는 중')")
-  await auditSvgs("월간 일정")
+  await auditMarks("월간 일정")
   const span = await evaluate(`[...document.querySelectorAll('.calendar-cell')].map((cell) => cell.dataset.day)`)
   const month = await api(`/api/schedule?from=${span[0]}&to=${span[span.length - 1]}`)
   const items = month.items ?? month
   const today = await evaluate("(() => { const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 10) })()")
   const lateOf = (day) => items.filter((item) => item.starts_at.slice(0, 10) === day && item.status === "planned" && day < today && ["counseling", "guardian", "retest"].includes(item.kind)).length
-  const cells = await evaluate(`[...document.querySelectorAll('.calendar-cell')].map((cell) => ({ day: cell.dataset.day, mark: !!cell.querySelector('.calendar-mark svg.icon'), label: cell.getAttribute('aria-label'),
-    lines: cell.querySelectorAll('.calendar-item').length, kinds: [...cell.querySelectorAll('.calendar-item')].filter((line) => line.querySelector(':scope > svg.icon, :scope > .icon-slot')).length }))`)
-  const wrong = cells.filter((cell) => { const late = lateOf(cell.day); return cell.mark !== late > 0 || cell.label.includes(`지난 일정 ${late}건`) !== late > 0 || cell.kinds !== cell.lines })
-  check(`월간 일정: 날짜 칸 '!' · 칸 이름 = 지난 일정(${cells.filter((cell) => lateOf(cell.day) > 0).length}칸), 칸 줄마다 종류 그림`, cells.length > 27 && cells.some((cell) => cell.mark) && wrong.length === 0, wrong)
+  const cells = await evaluate(`[...document.querySelectorAll('.calendar-cell')].map((cell) => ({ day: cell.dataset.day, label: cell.getAttribute('aria-label'), marks: cell.querySelectorAll('.calendar-date svg, .calendar-date span').length,
+    lines: cell.querySelectorAll('.calendar-item').length, kinds: [...cell.querySelectorAll('.calendar-item')].filter((line) => line.querySelector(':scope > .kind-emoji')).length }))`)
+  const wrong = cells.filter((cell) => { const late = lateOf(cell.day); return cell.marks > 0 || cell.label.includes(`지난 일정 ${late}건`) !== late > 0 || cell.kinds !== cell.lines })
+  check(`월간 일정: 칸 이름의 '지난 일정 N건' = 지난 일정(${cells.filter((cell) => lateOf(cell.day) > 0).length}칸 — 숨은 줄까지), 날짜엔 표시 없음, 칸 줄마다 종류 이모지`, cells.length > 27 && cells.some((cell) => lateOf(cell.day) > 0) && wrong.length === 0, wrong)
 
   // 결과 화면(위기 응답 실시) · 케이스의 검사 이력과 추이: 단계 글자, 미확인이면 '미확인', 위기 회차 고리 수 = 위기 점 수
   const students = await api("/api/students")

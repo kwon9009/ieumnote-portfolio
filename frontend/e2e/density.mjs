@@ -2,8 +2,9 @@
 // 빌드본에서만 잰다(npm run build → npx vite preview, 4173): 개발 서버는 StrictMode라 요청 · 그리기가 두 번 돌고 압축 전 코드라 숫자가 흔들린다.
 // 화면 크기 셋마다 홈과 학생 목록을 열어 한 줄씩 JSON으로 찍는다. 손질 전후를 각각 그날 seed --bulk 600으로 채운 DB로 재서 DEV_FLOW의 F4 기록에 표로 남긴다(seed의 일정 · 검사 날짜는 그날 기준).
 import { spawn } from "node:child_process"
+import { resolve } from "node:path"
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
-const PORT = 9362, BASE = process.env.BASE || "http://localhost:4173", PROFILE = process.env.PROFILE || "e2e/profiles/" + (process.env.PROFILE_NAME || "density")
+const PORT = 9362, BASE = process.env.BASE || "http://localhost:4173", PROFILE = resolve(process.env.PROFILE || "e2e/profiles/" + (process.env.PROFILE_NAME || "density")) // 절대 경로로 — 상대 경로를 주면 Edge가 뜨자마자 꺼진다
 const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!" // seed 계정 비밀번호
 const LABEL = process.env.LABEL || "" // 결과 줄에 붙일 이름 — 예: LABEL=before
 const SIZES = [[1280, 900], [1366, 650], [1920, 960]] // 노트북 · 작은 노트북의 브라우저 안 높이 · 모니터
@@ -84,6 +85,7 @@ const GOALS = [
 
 try {
   let targets; for (let i = 0; i < 60; i++) { try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); break } catch { await sleep(250) } }
+  if (!targets) throw new Error(`Edge 디버깅 포트 ${PORT}에 붙지 못했습니다 — EDGE(${EDGE}) · PROFILE(${PROFILE})을 확인하세요`)
   ws = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl)
   await new Promise((r) => ws.addEventListener("open", r))
   ws.addEventListener("message", (e) => {

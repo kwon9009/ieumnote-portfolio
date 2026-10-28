@@ -3,8 +3,9 @@
 // 단계마다 누른 횟수를 센다. 모든 이동은 화면의 링크 · 단추로만(주소 직접 입력 없음).
 import { spawn } from "node:child_process"
 import { writeFileSync } from "node:fs"
+import { resolve } from "node:path"
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
-const PORT = 9360, BASE = process.env.BASE || "http://localhost:5173", PROFILE = process.env.PROFILE || "e2e/profiles/" + (process.env.PROFILE_NAME || "default"), OUT = process.env.OUT || "e2e/out"
+const PORT = 9360, BASE = process.env.BASE || "http://localhost:5173", PROFILE = resolve(process.env.PROFILE || "e2e/profiles/" + (process.env.PROFILE_NAME || "default")), OUT = process.env.OUT || "e2e/out" // 절대 경로로 — 상대 경로를 주면 Edge가 뜨자마자 꺼진다
 const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!" // seed 계정 비밀번호 — 시연 서버는 DEMO_PASSWORD=… 로
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdio: "ignore" })
@@ -27,6 +28,7 @@ const step = (name, info) => { steps.push({ name, clicks, info }); console.log(`
 const byText = (selector, text) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((el) => el.textContent.trim() === ${JSON.stringify(text)})`
 try {
   let targets; for (let i = 0; i < 60; i++) { try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); break } catch { await sleep(250) } }
+  if (!targets) throw new Error(`Edge 디버깅 포트 ${PORT}에 붙지 못했습니다 — EDGE(${EDGE}) · PROFILE(${PROFILE})을 확인하세요`)
   ws = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl)
   await new Promise((r) => ws.addEventListener("open", r))
   ws.addEventListener("message", (e) => {

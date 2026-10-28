@@ -51,7 +51,7 @@ function AlertsMenu({ pending, onChanged }: {
   }, [open])
 
   const unacked = pending?.unacked ?? 0
-  const crisis = pending?.crisis_unacked ?? 0 // 그중 아직 위기 응답인 것 — 수 옆에 글자 뱃지로 (F4-4: 전엔 수 배지 색만)
+  const crisis = pending?.crisis_unacked ?? 0 // 그중 아직 위기 응답인 것 — 수 배지가 점토색, 낭독기 이름엔 'M건' (F4-4 사용자 리뷰: 글자 뱃지 없이 예전처럼)
   return (
     <>
       <button
@@ -64,7 +64,7 @@ function AlertsMenu({ pending, onChanged }: {
         data-crisis={crisis > 0}
         onClick={() => setOpenOn(open ? null : location.pathname)}
       >
-        알림{unacked > 0 && <span className="alerts-count">{unacked}</span>}{crisis > 0 && <span className="alerts-crisis">{ALERT_LEVEL_LABEL.crisis}</span>}
+        알림{unacked > 0 && <span className="alerts-count">{unacked}</span>}
       </button>
       {open && <AlertsPanel panelRef={panel} onClose={() => setOpenOn(null)} onChanged={onChanged} />}
     </>

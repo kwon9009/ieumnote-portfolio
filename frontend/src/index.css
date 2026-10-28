@@ -369,17 +369,32 @@ a {
   color: var(--ink-muted);
 }
 
-/* 아이콘 (F4-4, 피드백 ⑨ — components/Icon.tsx): 글자 크기를 따라가는 단색 그림, 색은 부모 글자색. 늘 글자와 같이 쓴다(낭독기엔 숨김) */
-.icon {
-  width: 1em;
-  height: 1em;
-  margin-right: 0.25em;
-  vertical-align: -0.15em;
+/* 일정 종류 이모지 (F4-4, 피드백 ⑨ · 사용자 리뷰 — components/Icon.tsx의 KindIcon): 종류마다 화면 글꼴의 컬러 이모지 한 자를 CSS로 그린다(::before —
+   줄의 글자 내용엔 들어가지 않는다). 늘 글자와 같이 쓰고 낭독기엔 숨긴다. 폭을 정해 둬 그림 없는 종류(기타)도 같은 자리 — 줄의 글자가 들쭉날쭉하지 않게 */
+.kind-emoji {
+  display: inline-block;
+  width: 1.45em;
 }
 
-.icon-slot {
-  display: inline-block;
-  width: 1.25em;  /* 그림 없는 종류(기타)도 같은 자리 — 줄의 글자가 들쭉날쭉하지 않게 */
+.kind-emoji::before {
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+}
+
+.kind-emoji[data-kind="counseling"]::before {
+  content: "👤";  /* 개인상담: 한 사람 */
+}
+
+.kind-emoji[data-kind="guardian"]::before {
+  content: "👪";  /* 보호자 상담: 가족 */
+}
+
+.kind-emoji[data-kind="retest"]::before,
+.kind-emoji[data-kind="class_test"]::before {
+  content: "📋";  /* 재검사 · 학급 검사: 검사지 — 앞의 학생 · 제목 글자로 갈린다 */
+}
+
+.kind-emoji[data-kind="meeting"]::before {
+  content: "👥";  /* 연계 회의: 여럿 */
 }
 
 /* 위험도 게이지: 4칸 막대(위기 4 · 주의 3 · 관찰 2 · 일반 1), 빈 칸은 바닥 눈금. 색은 위험도 글자색 그대로 */
@@ -2364,15 +2379,8 @@ a.history-row:hover {
 }
 
 .calendar-date {
-  display: flex;
-  justify-content: space-between;  /* 날짜 숫자 · 오른쪽 끝 '!' */
   font-size: 13px;
   color: var(--ink-muted);
-}
-
-/* 날짜 칸의 '!' (F4-4): 지난 일정(날짜가 지났는데 아직 예정)이 있는 날 — '+n' 뒤에 숨은 줄까지 센다. 칸 이름(aria-label)에도 '지난 일정 N건' */
-.calendar-mark {
-  color: var(--clay);
 }
 
 .calendar-cell[data-today="true"] .calendar-date {
@@ -2603,7 +2611,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   z-index: 45;
 }
 
-/* 머리말 알림 (F2, 피드백 ①): '알림 N' 단추 — 수는 머리말 폴링. 미확인 위기 응답이 있으면 수 옆에 점토색 '위기 응답' 뱃지(F4-4 — 전엔 수 배지 색만) */
+/* 머리말 알림 (F2, 피드백 ①): '알림 N' 단추 — 수는 머리말 폴링, 위기 응답이 있으면 수 배지가 점토색(F4-4 사용자 리뷰: 글자 뱃지 없이 — 낭독기 이름엔 '위기 응답 M건') */
 .alerts-button {
   display: inline-flex;
   align-items: center;
@@ -2621,14 +2629,9 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   text-align: center;
 }
 
-.alerts-crisis {
-  padding: 0 6px;
-  border-radius: 99px;
+.alerts-button[data-crisis="true"] .alerts-count {
   background: var(--clay);
-  color: var(--paper);  /* 점토 바탕에 종이색 글자 4.6:1 */
-  font-size: 11px;
-  line-height: 18px;
-  white-space: nowrap;
+  color: var(--paper);
 }
 
 /* 알림 창: 단추 아래로 펼쳐지는 목록(모달 아님) — 날짜 창(40)보다 위, 잠금 창(50)보다 아래(.account의 45 안). 잠그면 머리말과 함께 숨는다 */

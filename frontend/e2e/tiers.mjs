@@ -4,10 +4,10 @@
 // COMPARE(앞서 남긴 JSON 경로 — 주면 학생 화면 스타일이 하나라도 다르면 실패)
 import { spawn } from "node:child_process"
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import ts from "typescript" // .tsx를 읽는 데만 — 빌드(tsc)에 쓰는 devDependencies 그대로
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
-const PORT = 9364, BASE = process.env.BASE || "http://localhost:5173", PROFILE = process.env.PROFILE || "e2e/profiles/tiers", OUT = process.env.OUT || "e2e/out"
+const PORT = 9364, BASE = process.env.BASE || "http://localhost:5173", PROFILE = resolve(process.env.PROFILE || "e2e/profiles/tiers"), OUT = process.env.OUT || "e2e/out" // 절대 경로로 — 상대 경로를 주면 Edge가 뜨자마자 꺼진다
 const LABEL = process.env.LABEL || "now", COMPARE = process.env.COMPARE
 const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!"
 const SRC = new URL("../src/", import.meta.url)
@@ -127,6 +127,7 @@ async function record(group, selectors) {
 
 try {
   let targets; for (let i = 0; i < 60; i++) { try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); break } catch { await sleep(250) } }
+  if (!targets) throw new Error(`Edge 디버깅 포트 ${PORT}에 붙지 못했습니다 — EDGE(${EDGE}) · PROFILE(${PROFILE})을 확인하세요`)
   ws = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl)
   await new Promise((r) => ws.addEventListener("open", r))
   ws.addEventListener("message", (e) => {
