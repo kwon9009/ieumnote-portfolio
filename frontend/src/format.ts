@@ -78,6 +78,11 @@ export function studentLabel(student: { display_code: string; name: string }): s
     return `${student.display_code} ${student.name}`
 }
 
+// 학생 코드 '2-1-07' → [2, 1, 7] (학년 · 반 · 번호) — 코드는 자리에서 만든 것이라(4-9) 거꾸로 읽어도 된다. 학생 목록의 학년 · 반 고르기(F4-2)도 쓴다
+export function seatOf(code: string): number[] {
+    return code.split("-").map(Number)
+}
+
 // 찾기 글자가 '2' · '2-1' · '2-1-7' 꼴이면 자리를 숫자로 앞에서부터 비교(2학년 · 2학년 1반 · 2학년 1반 7번), 아니면 이름 부분 일치.
 // 서버의 전교생 찾기(services/roster.roster_matches)와 같은 규칙 — 글자로 비교하면 '2-1'이 10반까지 잡고 '2-1-7'은 '2-1-07'을 놓친다 (4-9-c).
 // 끝의 '-'는 화면에서만 무시한다 — '2-1'을 치는 도중의 '2-'에서 목록이 비지 않게
@@ -88,7 +93,7 @@ export function studentMatches(student: { display_code: string; name: string }, 
     }
     const parts = query.split("-")
     if (parts.length <= 3 && parts.every((part) => /^\d+$/.test(part.trim()))) {
-        const seat = student.display_code.split("-").map(Number) // '2-1-07' → [2, 1, 7]
+        const seat = seatOf(student.display_code)
         return parts.every((part, index) => Number(part) === seat[index])
     }
     return student.name.includes(query)

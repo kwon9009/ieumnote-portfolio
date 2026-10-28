@@ -1,12 +1,14 @@
 import { Fragment, useEffect, useRef, useState, type SubmitEvent } from "react"
-import { Link, useOutletContext } from "react-router"
+import { Link, useOutletContext, useSearchParams } from "react-router"
 
 import { ackAlert, ApiError, createMemo, deleteMemo, getDashboard, updateMemo, updateSchedule } from "../api"
 import AlertRow from "../components/AlertRow"
 import type { AlertsContext } from "../components/AppLayout"
+import Pager from "../components/Pager"
 import ScheduleForm from "../components/ScheduleForm"
 import ScheduleRow, { byDay, scheduleLinks } from "../components/ScheduleRow"
 import { clockText, dateText, dayHeading, dayText, nowISO, shiftDate, studentLabel, timeText, weekdayText, weekEndOf } from "../format"
+import { pageCount, pageParam, pageSlice } from "../paging"
 import StudentTable from "../components/StudentTable"
 import type { AlertRowOut, CrisisBanner, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut, ScheduleStatus } from "../types"
 
@@ -126,15 +128,23 @@ function CrisisBand({ banner, today, busy, onAck }: { banner: CrisisBanner; toda
   )
 }
 
-// 담당 학생 · 위험도순 — 표는 학생 목록과 같은 부품(components/StudentTable) (4-4)
+// 담당 학생 · 위험도순 — 표는 학생 목록과 같은 부품(components/StudentTable) (4-4).
+// 10명씩 쪽으로(F4-2) — 첫 쪽이 가장 급한 학생(서버의 순서). 지금 쪽은 주소의 ?page= — 케이스에 갔다가 '뒤로' 오면 보던 쪽으로
+const STUDENTS_PAGE = 10
+
 function StudentBlock({ rows, today }: { rows: DashboardStudentRow[]; today: string }) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const count = pageCount(rows.length, STUDENTS_PAGE)
+  const page = Math.min(pageParam(searchParams.get("page")), count - 1) // 학생이 줄어 쪽이 없어졌으면 마지막 쪽
   return (
     <div className="dash-block">
       <div className="dash-label">
         <h3>담당 학생 · 위험도순</h3>
         <Link to="/students">학생 목록</Link>
       </div>
-      {rows.length === 0 ? <p className="muted">담당 학생이 없습니다.</p> : <StudentTable rows={rows} today={today} />}
+      {rows.length === 0 ? <p className="muted">담당 학생이 없습니다.</p> : <StudentTable rows={pageSlice(rows, page, STUDENTS_PAGE)} today={today} />}
+      {/* replace : 쪽마다 '뒤로'가 멈추지 않게 (월간 일정의 ?month= 와 같은 규칙) */}
+      <Pager page={page} count={count} onPage={(next) => setSearchParams(next === 0 ? {} : { page: String(next + 1) }, { replace: true })} label="담당 학생 쪽" />
     </div>
   )
 }
@@ -150,9 +160,12 @@ function sortMemos(list: MemoOut[]): MemoOut[] {
   })
 }
 
-// 메모: 체크 목록. 쓰기 · 끝냄 · 지우기 — 서버 응답으로 목록만 고친다 (대시보드 전체를 다시 받지 않는다)
+// 메모: 체크 목록. 쓰기 · 끝냄 · 지우기 — 서버 응답으로 목록만 고친다 (대시보드 전체를 다시 받지 않는다). 5개씩 쪽으로 (F4-2)
+const MEMOS_PAGE = 5
+
 function MemoList({ memos }: { memos: MemoOut[] }) {
   const [items, setItems] = useState(memos) // 처음 값은 대시보드에서, 그 뒤엔 응답으로 직접 고친다
+  const [page, setPage] = useState(0)
   const [content, setContent] = useState("")
   const [adding, setAdding] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null) // 요청 중인 메모 — 그 줄의 체크 · 지우기를 잠근다 (두 번 누르기 방지)
@@ -180,6 +193,8 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
     const ok = await attempt(async () => {
       const created = await createMemo(text)
       setItems((prev) => sortMemos([...prev, created]))
+      // 새 메모는 '아직 안 한 것'의 맨 뒤(오래된 순)라 다음 쪽일 수 있다 — 그 쪽으로 넘겨 쓴 메모가 보이게
+      setPage(Math.floor(sortMemos([...items, created]).findIndex((one) => one.id === created.id) / MEMOS_PAGE))
     })
     if (ok) {
       setContent("") // 실패했으면 쓴 글을 남겨 둔다 — 다시 보낼 수 있게
@@ -216,11 +231,13 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
     setBusyId(null)
   }
 
+  const count = pageCount(items.length, MEMOS_PAGE)
+  const current = Math.min(page, count - 1) // 지워서 쪽이 없어졌으면 마지막 쪽
   return (
     <div className="dash-block">
       <div className="dash-label"><h3>메모</h3></div>
       <ul className="memo-list">
-        {items.map((memo) => (
+        {pageSlice(items, current, MEMOS_PAGE).map((memo) => (
           <li key={memo.id} className="memo" data-done={memo.done_at !== null}>
             <label>
               <input
@@ -243,6 +260,7 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
           </li>
         ))}
       </ul>
+      <Pager page={current} count={count} onPage={setPage} label="메모 쪽" />
       <form className="memo-form" onSubmit={handleAdd}>
         <input
           type="text"
@@ -259,8 +277,9 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
   )
 }
 
-// 알림 내역: 최근 20건(전체는 머리말 '알림' 창 — F2). 줄마다 결과 화면으로. '미확인 N'은 20건 너머까지 센 서버 값. 미확인이면 '확인하기'
-const ALERTS_OPEN = 5 // 확인한 알림은 '최근에 확인한' 5건까지 펼치고 나머지는 '지난 알림 더 보기' 뒤에 — 미확인은 모두 보인다 (4-4)
+// 알림 내역: 최근 20건(전체는 머리말 '알림' 창 — F2). 미확인이 먼저, 5건씩 쪽으로(F4-2 — 전엔 미확인 전부 + 확인한 것 5건, 4-4).
+// 미확인이 다섯을 넘으면 다음 쪽에도 있다 — 제목 옆 '미확인 N'은 20건 너머까지 센 서버 값이라 늘 전체 수. 줄마다 결과 화면으로, 미확인이면 '확인하기'
+const ALERTS_PAGE = 5
 
 function AlertList({ alerts, unacked, today, busy, onAck }: {
   alerts: AlertRowOut[]
@@ -269,17 +288,15 @@ function AlertList({ alerts, unacked, today, busy, onAck }: {
   busy: boolean
   onAck: (alertId: number) => void
 }) {
-  const [showAll, setShowAll] = useState(false)
-  const acked = alerts.filter((alert) => alert.acknowledged_at !== null)
-  // 펼칠 5건은 '확인한 시각'이 늦은 순 — 만든 순으로 고르면 오래된 알림을 방금 확인했을 때 그 줄이 '더 보기' 뒤로 숨는다. 표시 순서(만든 순)는 그대로
-  const recent = new Set(
-    [...acked]
-      .sort((a, b) => (a.acknowledged_at === b.acknowledged_at ? b.id - a.id : (a.acknowledged_at ?? "") < (b.acknowledged_at ?? "") ? 1 : -1))
-      .slice(0, ALERTS_OPEN)
-      .map((alert) => alert.id),
-  )
-  const shown = showAll ? alerts : alerts.filter((alert) => alert.acknowledged_at === null || recent.has(alert.id))
-  const hidden = alerts.length - shown.length
+  const [page, setPage] = useState(0)
+  // 미확인 → 확인한 것. 미확인은 서버 순서(만든 시각이 늦은 것부터), 확인한 것은 '확인한 시각'이 늦은 것부터 —
+  // 오래된 알림을 방금 확인해도 그 줄이 남은 미확인 바로 뒤에 '○○ 확인'으로 남는다(4-4 검토와 같은 까닭. 남은 미확인이 다섯보다 적으면 같은 쪽)
+  const acked = alerts
+    .filter((alert) => alert.acknowledged_at !== null)
+    .sort((a, b) => (a.acknowledged_at === b.acknowledged_at ? b.id - a.id : (a.acknowledged_at ?? "") < (b.acknowledged_at ?? "") ? 1 : -1))
+  const ordered = [...alerts.filter((alert) => alert.acknowledged_at === null), ...acked]
+  const count = pageCount(ordered.length, ALERTS_PAGE)
+  const current = Math.min(page, count - 1) // 다시 받아 줄이 줄었으면 마지막 쪽
   return (
     <div className="dash-block">
       <div className="dash-label">
@@ -290,21 +307,19 @@ function AlertList({ alerts, unacked, today, busy, onAck }: {
         <p className="muted">알림이 없습니다.</p>
       ) : (
         <ul className="alert-list">
-          {shown.map((alert) => <AlertRow key={alert.id} alert={alert} today={today} busy={busy} onAck={onAck} />)}  {/* 머리말 알림 창(F2)과 같은 줄 */}
+          {pageSlice(ordered, current, ALERTS_PAGE).map((alert) => <AlertRow key={alert.id} alert={alert} today={today} busy={busy} onAck={onAck} />)}  {/* 머리말 알림 창(F2)과 같은 줄 */}
         </ul>
       )}
-      {hidden > 0 && (
-        <button type="button" className="link-button" onClick={() => setShowAll(true)}>지난 알림 더 보기</button>
-      )}
-      {showAll && acked.length > ALERTS_OPEN && (
-        <button type="button" className="link-button" onClick={() => setShowAll(false)}>접기</button>
-      )}
+      <Pager page={current} count={count} onPage={setPage} label="알림 내역 쪽" />
     </div>
   )
 }
 
 // 일정 (홈, F1 — 피드백 ③ · ⑪): 지난 일정(일지 안 쓴 상담, 4-7) + 오늘만. 내일부터는 수만 한 줄 — 앞뒤를 훑어보고 잡는 곳은 월간 일정(4-11).
+// 지난 일정은 5건씩 쪽으로, 그 쪽 안에서 날짜별로 묶는다 (F4-2). 오늘 일정은 나누지 않는다 — 하루 일정이 쪽 뒤로 숨지 않게
 // 학생 일정은 "2-1-07 강하루 · 개인상담", 학생 없는 일정은 제목으로. 줄은 월간 화면과 같은 부품(ScheduleRow). 지난 일정을 완료하면 그 날엔 흐리게 남는다(되돌리기)
+const OVERDUE_PAGE = 5
+
 function ScheduleList({ items, later, overdue, today, students, onChanged }: {
   items: ScheduleItemOut[] // 오늘 · 내일 (서버가 보내는 그대로 — 내일은 수만 센다)
   later: ScheduleItemOut[] // 모레부터 — '이번 주 남은 일정' 수만 센다
@@ -323,6 +338,11 @@ function ScheduleList({ items, later, overdue, today, students, onChanged }: {
   const tomorrowCount = ahead.filter((item) => item.starts_at.slice(0, 10) === tomorrow).length
   const weekCount = ahead.filter((item) => item.starts_at.slice(0, 10) <= weekEnd).length
   const overdueLeft = overdue.filter((item) => item.status === "planned").length // 아직 남은 지난 일정 — 오늘 완료한 것은 흐리게 보이되 세지 않는다
+  // 처음 열 때는 아직 남은(예정) 지난 일정이 있는 첫 쪽 — 일지를 쓰고 돌아오면 오늘 완료한(흐린) 줄만 든 쪽이 아니라 남은 일부터.
+  // 연 뒤엔 그대로 — 완료 · 되돌리기로 쪽이 바뀌지 않게(흐린 줄은 제자리에 남는다, F1)
+  const [overduePage, setOverduePage] = useState(() => Math.floor(Math.max(0, overdue.findIndex((item) => item.status === "planned")) / OVERDUE_PAGE))
+  const overdueCount = pageCount(overdue.length, OVERDUE_PAGE)
+  const overdueNow = Math.min(overduePage, overdueCount - 1) // 처리해서 줄이 줄었으면 마지막 쪽
   const [now, setNow] = useState(nowISO) // 분마다 다시 잰다 — 홈을 열어 둔 채 시각이 지나면 그 줄에 '일지 쓰기' · '검사 시작'이 나타나게 (4-7 검토)
   useEffect(() => {
     const timer = setInterval(() => setNow(nowISO()), 60_000)
@@ -376,12 +396,13 @@ function ScheduleList({ items, later, overdue, today, students, onChanged }: {
         // 지났는데 아직 '예정'인 일정 — 상담이면 '일지 쓰기', 아니면 완료 · 취소. 오늘 완료한 것은 흐리게 남는다. 없으면 묶음 자체가 안 보인다
         <div className="schedule-overdue">
           <p className={overdueLeft > 0 ? "schedule-day schedule-day-overdue" : "schedule-day"}>{overdueLeft > 0 ? `지난 일정 ${overdueLeft}건` : "지난 일정"}</p>  {/* 점토색은 남은 것이 있을 때만 */}
-          {byDay(overdue).map(([day, dayItems]) => (
+          {byDay(pageSlice(overdue, overdueNow, OVERDUE_PAGE)).map(([day, dayItems]) => (
             <Fragment key={day}>
               <p className="schedule-day">{dayHeading(day, today)}</p>
               <ul className="schedule-list">{rows(dayItems)}</ul>
             </Fragment>
           ))}
+          <Pager page={overdueNow} count={overdueCount} onPage={setOverduePage} label="지난 일정 쪽" />
         </div>
       )}
       <p className="schedule-day">오늘</p>

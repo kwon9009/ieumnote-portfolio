@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from "react"
+import { useEffect, useMemo, useState, type SubmitEvent } from "react"
 
 import { ApiError, createSchedule, getAssessments } from "../api"
 import { SCHEDULE_KIND_LABEL, STUDENT_KINDS } from "../labels"
@@ -41,8 +41,9 @@ function ScheduleForm({ students = [], fixedStudent, initialStartsAt, onSaved, o
   const withTest = TEST_KINDS.includes(kind)
   const needsStudent = STUDENT_KINDS.includes(kind)
   const needsTitle = !needsStudent && studentId === "" // 학생 없는 일정(학급 검사 · 회의 · 기타)은 제목으로 부른다
-  // 학생 고르기는 코드순 — 홈 표의 위험도순은 코드로 찾을 때 뒤섞여 보인다 (찾기 칸이 없는 고르기 칸이라 순서가 유일한 길잡이)
-  const options = [...students].sort((a, b) => a.display_code.localeCompare(b.display_code, "ko", { numeric: true }))
+  // 학생 고르기는 코드순 — 홈 표의 위험도순은 코드로 찾을 때 뒤섞여 보인다 (찾기 칸이 없는 고르기 칸이라 순서가 유일한 길잡이).
+  // 정렬은 학생 목록이 바뀔 때만 — 담당 수백 명이면 메모 칸에 한 글자 칠 때마다 다시 줄 세우지 않게 (F4-2)
+  const options = useMemo(() => [...students].sort((a, b) => a.display_code.localeCompare(b.display_code, "ko", { numeric: true })), [students])
 
   useEffect(() => {
     if (withTest && assessments === null) {

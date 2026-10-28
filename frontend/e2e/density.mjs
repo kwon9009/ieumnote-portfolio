@@ -21,7 +21,7 @@ const byText = (selector, text) => `[...document.querySelectorAll(${JSON.stringi
 const HOME = `(() => {
   const vh = innerHeight, at = (el) => el ? Math.round(el.getBoundingClientRect().top + scrollY) : -1
   const rows = [...document.querySelectorAll('.dash-main .student-table tbody tr')]
-  const box = document.querySelector('.dash-scroll') // F4-3에서 생기는 학생 상자 — 전에는 없다
+  const box = document.querySelector('.dash-scroll') // 안쪽 스크롤 학생 상자가 생기면 그 안 — 지금은 없다(F4-2는 상자 대신 쪽 나누기, 결정 33)
   const lo = box ? Math.max(0, box.getBoundingClientRect().top) : 0, hi = box ? Math.min(vh, box.getBoundingClientRect().bottom) : vh
   const api = performance.getEntriesByType('resource').find((e) => new URL(e.name).pathname === '/api/dashboard')
   return { students: Number(document.querySelector('.dash-counts b')?.textContent ?? -1), page: document.documentElement.scrollHeight, vh, rows: rows.length,

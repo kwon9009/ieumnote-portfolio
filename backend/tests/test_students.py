@@ -110,3 +110,34 @@ def test_ties_are_in_seat_order_not_code_string_order(client, login_as, db):
     codes = codes_of(client.get("/api/students", headers=login_as("test@school.kr")))
 
     assert codes[-3:] == ["1-9-01", "1-10-05", "2-3-11"]  # 케이스 없는 학생들 — 자리순
+
+
+def test_flagged_students_come_right_after_open_cases(client, login_as, db):
+    """정서행동 관심군의 자살위험 · 우선관리군은 진행 중 케이스 바로 뒤 — 종결 · 케이스 없음보다 앞(F4-2: 표를 쪽으로 나누면 뒤쪽 줄은 안 보인다).
+    둘 중엔 자살위험이 먼저. 진행 중 케이스가 있으면 케이스 위험도 자리 그대로이고, 일반관리군은 올리지 않는다. 홈 표도 같은 순서."""
+    from datetime import datetime
+
+    from app.core.clock import current_school_year
+    from app.models import Case, Counselor, Student
+
+    me_id = db.query(Counselor).filter(Counselor.email == "test@school.kr").one().id
+    year = current_school_year()
+    def add(seat, name, **flags):
+        grade, class_no, number = (int(part) for part in seat.split("-"))
+        student = Student(name=name, school_year=year, grade=grade, class_no=class_no, number=number, counselor_id=me_id, **flags)
+        db.add(student)
+        db.flush()
+        return student
+    add("3-9-09", "위험이", suicide_risk=True)  # 자리는 뒤여도 케이스 없는 학생들보다 앞
+    add("1-5-01", "우선이", concern_group="priority")
+    closed = add("1-5-02", "종결이", suicide_risk=True)
+    add("1-5-03", "일반이", concern_group="general")
+    db.add(Case(student_id=closed.id, risk_level="crisis", status="closed", opened_at=datetime(2026, 9, 1)))
+    db.query(Student).filter(Student.name == "임시우").one().suicide_risk = True  # 진행 중(관찰) 케이스가 있는 학생 — 제자리
+    db.query(Student).filter(Student.name == "서도담").one().concern_group = "priority"  # 진행 중(주의) — 관심군을 케이스보다 먼저 보면 관찰 뒤로 밀려 잡힌다
+    db.commit()
+
+    me = login_as("test@school.kr")
+    expected = ["2-1-07", "3-2-12", "1-2-09", "1-5-02", "3-9-09", "1-5-01", "3-3-21", "1-5-03", "2-3-11"]
+    assert codes_of(client.get("/api/students", headers=me)) == expected
+    assert [row["display_code"] for row in client.get("/api/dashboard", headers=me).json()["students"]] == expected

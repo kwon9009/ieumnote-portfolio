@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from "react"
+import { useEffect, useRef, useState, type SubmitEvent } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
 
 import { ApiError, createStudent, importStudentsCsv } from "../api"
@@ -85,20 +85,6 @@ function StudentRegisterPage() {
     }
   }
 
-  function summary(result: CsvResult) {
-    return (
-      <>
-        {result.conflicts.length > 0 && (
-          <ul className="csv-conflicts">
-            {result.conflicts.map((one) => (
-              <li key={one.line}>{one.line}줄 {one.display_code} {one.name} — 그 자리에 이미 있는 학생: {one.existing_name} (넣지 않습니다)</li>
-            ))}
-          </ul>
-        )}
-      </>
-    )
-  }
-
   return (
     <section className="register">
       <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
@@ -154,13 +140,13 @@ function StudentRegisterPage() {
           {preview && (
             <div className="csv-preview">
               <p><b>{preview.added}</b>명 추가 · <b>{preview.skipped}</b>명 이미 있음 · <b>{preview.conflicts.length}</b>건 겹침 — {preview.school_year}학년도</p>
-              {summary(preview)}
+              <CsvConflicts conflicts={preview.conflicts} />
             </div>
           )}
           {done && (
             <div className="csv-done">
               <p><b>{done.added}</b>명 추가했습니다 · {done.skipped}명 이미 있음 · {done.conflicts.length}건 겹침 — <Link to="/students">학생 목록</Link></p>
-              {summary(done)}
+              <CsvConflicts conflicts={done.conflicts} />
             </div>
           )}
         </div>
@@ -171,6 +157,35 @@ function StudentRegisterPage() {
         </div>
       </form>
     </section>
+  )
+}
+
+// 겹친 줄(같은 자리에 다른 이름) — 5줄까지, 나머지는 '나머지 N건 보기' (F4-2: 다른 학년도의 명단을 올리면 거의 모든 줄이 겹친다)
+const CONFLICTS_SHOWN = 5
+
+function CsvConflicts({ conflicts }: { conflicts: CsvResult["conflicts"] }) {
+  const [all, setAll] = useState(false)
+  const list = useRef<HTMLUListElement>(null)
+  // 펼치면 초점을 처음 드러난 줄로 — 누른 단추가 사라지며 초점이 떨어지지 않게 (케이스의 '이전 일지 보기'와 같은 규칙)
+  useEffect(() => {
+    if (all) {
+      (list.current?.children[CONFLICTS_SHOWN] as HTMLElement | undefined)?.focus()
+    }
+  }, [all])
+  if (conflicts.length === 0) {
+    return null
+  }
+  return (
+    <>
+      <ul className="csv-conflicts" ref={list}>
+        {(all ? conflicts : conflicts.slice(0, CONFLICTS_SHOWN)).map((one) => (
+          <li key={one.line} tabIndex={-1}>{one.line}줄 {one.display_code} {one.name} — 그 자리에 이미 있는 학생: {one.existing_name} (넣지 않습니다)</li>
+        ))}
+      </ul>
+      {!all && conflicts.length > CONFLICTS_SHOWN && (
+        <button type="button" className="link-button" onClick={() => setAll(true)}>나머지 {conflicts.length - CONFLICTS_SHOWN}건 보기</button>
+      )}
+    </>
   )
 }
 

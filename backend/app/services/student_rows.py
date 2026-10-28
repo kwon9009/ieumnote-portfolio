@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..models import AssessmentRun, Case, Counselor, ScheduleItem, Student
 from .run_summary import newest_first
 
-# 위험도 순서표: 숫자가 작을수록 위로. 표의 순서는 진행 중(위험도순) → 종결(위험도순) → 케이스 없음 — 종결한 위기 케이스가 맨 위에 '위기'로 남지 않게 (4-5 검토)
+# 위험도 순서표: 숫자가 작을수록 위로. 표의 순서는 진행 중(위험도순) → 자살위험 · 우선관리군 → 종결(위험도순) → 케이스 없음 — 종결한 위기 케이스가 맨 위에 '위기'로 남지 않게 (4-5 검토)
 RISK_ORDER = {"crisis": 0, "elevated": 1, "watch": 2, "none": 3}
 NO_CASE = 4  # 예전 표기 — 지금은 아래 row_order가 정한다
 
@@ -22,12 +22,17 @@ def latest_case_of(student: Student) -> Case | None:
 
 
 def row_order(row: dict) -> tuple:
-    """표의 줄 순서: 진행 중 케이스(위험도순) → 종결한 케이스(위험도순) → 케이스 없음. 같으면 자리순(학년 · 반 · 번호) —
-    학생을 자리순으로 받아 두고 안정 정렬(sort는 같은 키의 순서를 지킨다)에 맡긴다."""
+    """표의 줄 순서: 진행 중 케이스(위험도순) → 정서행동 관심군의 자살위험 · 우선관리군(진행 중 케이스가 없는) → 종결한 케이스(위험도순) → 케이스 없음.
+    같으면 자리순(학년 · 반 · 번호) — 학생을 자리순으로 받아 두고 안정 정렬(sort는 같은 키의 순서를 지킨다)에 맡긴다.
+    관심군을 올리는 까닭(F4-2): 표를 쪽으로 나누면 뒤쪽 줄은 사실상 안 보인다 — 아직 케이스를 열지 않은 자살위험 학생이 마지막 쪽에 묻히지 않게."""
     case = row["latest_case"]
-    if case is None:
-        return (2, 0)
-    return (1 if case.status == "closed" else 0, RISK_ORDER[case.risk_level])
+    if case is not None and case.status != "closed":
+        return (0, RISK_ORDER[case.risk_level])
+    if row["suicide_risk"] or row["concern_group"] == "priority":
+        return (1, 0 if row["suicide_risk"] else 1)
+    if case is not None:
+        return (2, RISK_ORDER[case.risk_level])
+    return (3, 0)
 
 
 def student_brief(student: Student) -> dict:
