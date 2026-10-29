@@ -2,7 +2,7 @@
 
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config
+from sqlalchemy import engine_from_config, event
 from sqlalchemy import pool
 
 from alembic import context
@@ -71,7 +71,12 @@ def run_migrations_online() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        hide_parameters=True,   # 이음노트: 이행 중 오류 문장에도 학생 글을 싣지 않는다 (F5-1, app/database.py와 같다)
     )
+    if connectable.dialect.name == "sqlite":
+        @event.listens_for(connectable, "connect")
+        def secure_delete(dbapi_connection, _record):
+            dbapi_connection.execute("PRAGMA secure_delete=ON")  # 이음노트: 이행이 고친 줄의 옛 글자도 0으로 덮는다 (F5-1). 외래 키 검사는 켜지 않는다(표를 다시 만드는 이행이 깨진다)
 
     with connectable.connect() as connection:
         context.configure(

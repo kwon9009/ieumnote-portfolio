@@ -1,6 +1,8 @@
 # config.py : 환경변수 읽기, DB 연결 주소, JWT 비밀키, 로그인 유지 시간 등 설정값을 모아 둔 곳
 
+import base64   # DATA_KEY 글자(base64url)를 키 바이트로 바꾸는 도구
 import os   # 환경변수를 읽는 도구
+import re   # DATA_KEY 모양 검사
 from dotenv import load_dotenv  # .env 파일을 읽어서 환경변수로 올려 줌
 
 load_dotenv()   # 부르면 config.py가 있는 곳부터 위로 올라가며 .env를 찾음 -> backend/.env를 찾아냄
@@ -13,6 +15,25 @@ if not JWT_SECRET:
 
 if len(JWT_SECRET) < 32:
     raise RuntimeError("JWT_SECRET이 너무 짧습니다(32자 이상). .env.example에 적힌 명령으로 새로 만드세요.")
+
+
+# ── F5-1: 학생 기록 칸을 암호화하는 키 (설계 문서) ──
+# JWT_SECRET과 같은 명령으로 만들되 다른 값(43자 = 32바이트). 이 키는 DB와 짝이다 — DB를 옮기면 키도 같이 옮기고,
+# 키를 잃으면 암호화한 칸은 다시 열 수 없다(개발 · 시연 DB는 가상 데이터라 seed로 새로 만든다). 설치형의 DPAPI · 복구 코드는 F14 — 그때 이 함수만 바뀐다
+def _read_data_key(raw: str | None, jwt_secret: str) -> bytes:
+    """DATA_KEY(base64url 43자) → 키 32바이트. 넣은 값은 어떤 오류 문장에도 싣지 않는다."""
+    if not raw:
+        raise RuntimeError("DATA_KEY 환경변수가 없습니다 — 학생 기록 칸을 암호화하는 키입니다. .env.example에 적힌 명령으로 만들어 .env에 넣으세요. "
+                           "이미 암호화한 DB라면 그때 쓴 키를 그대로 넣어야 합니다.")
+    # 모양부터 본다 — base64 해독은 따옴표 · 공백 같은 낯선 글자를 조용히 버려서, 잘못 넣은 값이 다른 키로 풀려도 모른다
+    if not re.fullmatch(r"[A-Za-z0-9_-]{43}", raw):
+        raise RuntimeError("DATA_KEY 모양이 다릅니다(영문 · 숫자 · - · _ 43자). .env.example에 적힌 명령으로 만든 값을 따옴표 없이 그대로 넣으세요.")
+    if raw == jwt_secret:
+        raise RuntimeError("DATA_KEY는 JWT_SECRET과 다른 값이어야 합니다 — 같은 명령을 한 번 더 돌려 새 값을 넣으세요.")
+    return base64.urlsafe_b64decode(raw + "=")  # 43자 + '=' → 32바이트
+
+
+DATA_KEY = _read_data_key(os.getenv("DATA_KEY"), JWT_SECRET)
 
 # 로그인 유지 시간(분). 상담실 PC는 여럿이 쓸 수 있어서 하루 근무 시간 정도로 짧게 설정
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', 480))    # os.getenv는 문자열을 반환하므로 int로 변환. 기본값은 480분(8시간)

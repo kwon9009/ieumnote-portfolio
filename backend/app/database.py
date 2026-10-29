@@ -11,18 +11,22 @@ from .core.config import DATABASE_URL
 
 
 def make_engine(url: str):
-    """DB 엔진 하나. SQLite면 연결마다 외래 키 검사를 켠다 (P5 점검 1).
+    """DB 엔진 하나. SQLite면 연결마다 외래 키 검사와 '지운 글 덮어쓰기'를 켠다 (P5 점검 1 · F5-1).
 
     SQLite는 외래 키 검사가 기본으로 꺼져 있어서, 없는 학생을 가리키는 검사 실시 같은 줄이 조용히 들어갈 수 있었다.
+    secure_delete: 지우거나 고친 줄의 옛 글자를 파일 빈 곳에 남기지 않고 0으로 덮는다 — 지운 메모 · 고친 일지의 옛 글이 DB 파일에 남지 않게.
     PRAGMA는 연결마다 켜야 해서(DB 설정이 아니라 연결 설정) 엔진의 'connect' 사건에 건다. 시험용 DB도 이 함수로 만든다(conftest).
     check_same_thread=False: FastAPI가 요청마다 다른 스레드를 쓸 수 있어서 필요한 SQLite 전용 옵션.
+    hide_parameters=True: SQL 오류 문장 · 로그에 넣은 값(학생 글)을 싣지 않는다 — 저장 중 오류 하나로 일지가 서버 기록에 남지 않게 (F5-1).
+    대신 개발 중 오류에서도 값이 안 보인다.
     """
     is_sqlite = url.startswith("sqlite")
-    engine = create_engine(url, connect_args={"check_same_thread": False} if is_sqlite else {})
+    engine = create_engine(url, connect_args={"check_same_thread": False} if is_sqlite else {}, hide_parameters=True)
     if is_sqlite:
         @event.listens_for(engine, "connect")
-        def enable_foreign_keys(dbapi_connection, _record):
+        def sqlite_pragmas(dbapi_connection, _record):
             dbapi_connection.execute("PRAGMA foreign_keys=ON")
+            dbapi_connection.execute("PRAGMA secure_delete=ON")
     return engine
 
 

@@ -3,6 +3,13 @@
 테스트를 실행하기 전에 공용으로 준비해야 하는 것들을 모아 둔 곳.
 예) 테스트용 DB를 만들고 데이터를 넣은 뒤, FastAPI 앱이 그 DB를 쓰게 바꿔 끼우는 작업
 """
+import os
+import secrets
+
+# 시험은 늘 무작위 칸 암호화 키로 — 앱을 불러오기(import) 전에 넣어야 config가 읽는다. .env의 값보다 앞선다(load_dotenv는 이미 있는 값을 덮지 않는다).
+# 개발 PC의 진짜 키(.env)는 시험이 쓰지 않는다 (F5-1). Alembic 이행 시험의 하위 프로세스도 이 값을 물려받는다
+os.environ["DATA_KEY"] = secrets.token_urlsafe(32)
+
 from datetime import datetime                   # 케이스를 연 날짜(opened_at)를 만들 때 사용
 
 import pytest

@@ -156,6 +156,8 @@ text = f"""# 이음노트 시연 서버 설정 — deploy/install.sh 가 만들�
 APP_ENV=demo
 DATABASE_URL=sqlite:///{data_dir}/ieumnote.db
 JWT_SECRET={secrets.token_urlsafe(48)}
+# 학생 기록 칸 암호화 키(F5-1) — DB와 짝. 지우거나 바꾸면 이 DB를 열 수 없다
+DATA_KEY={secrets.token_urlsafe(32)}
 DEMO_PASSWORD={pw}
 LOGIN_MAX_FAILURES=10
 LOGIN_LOCK_MINUTES=15
@@ -167,6 +169,8 @@ with os.fdopen(fd, "w") as f:
 print(f"{env_file} 저장")
 PY
 fi
+. "$APP_DIR/deploy/data_key.sh"   # 이미 있던 .env(다시 설치)에 키가 없으면 — 아직 평문 DB일 때만 새로 만든다
+ensure_data_key "$ENV_FILE" "$DATA_DIR/ieumnote.db" "$APP_DIR/backend/.venv/bin/python"
 chown "root:$SVC_USER" "$ENV_FILE" # 서비스는 읽기만, 고치는 건 root
 chmod 640 "$ENV_FILE"
 
