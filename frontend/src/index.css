@@ -411,6 +411,32 @@ a {
   margin: 0 auto;  /* 읽는 화면 — 넓은 모니터에선 가운데에 좁게 */
 }
 
+/* 케이스 2단 (F4-4-b, 결정 26): 화면 폭 1200px 이상만 — 이름 줄 아래를 왼쪽 열(이 케이스) | 오른쪽 열(이 학생의 검사 이력 · 추이)로.
+   grid는 자리만 정한다 — 화면 순서 = 코드 순서(order · 열 위치 지정을 쓰지 않는다, tiers.mjs가 검사한다). screen에만 적용돼 인쇄는 늘 1단.
+   감싸는 div엔 여백 · 테두리가 없어 1200px 미만은 전과 같다. 오른쪽 열을 조금 넓게(1 : 1.15) — 1200에서도 그래프 눈금 글자가 10px 아래로 줄지 않게 */
+@media screen and (min-width: 1200px) {
+  .case-wide {
+    max-width: 1440px;
+  }
+
+  .case-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);  /* minmax(0, …) : 띄어쓰기 없는 긴 글도 옆 열을 밀어내지 않는다 */
+    gap: 28px;
+    margin-top: 16px;
+  }
+
+  .case-side {
+    border-left: 1px solid var(--line);  /* 홈 오른쪽 열(.dash-side)과 같은 선 */
+    padding-left: 28px;
+  }
+
+  .case-main > :first-child,
+  .case-side > :first-child {
+    margin-top: 0;  /* grid 안에선 위 여백이 겹쳐 사라지지 않는다 — 두 열의 첫 줄 높이를 맞춘다 */
+  }
+}
+
 .case-head {
   display: flex;
   flex-wrap: wrap;  /* 좁은 창에선 '검사 시작'이 다음 줄로 (F4-3) */
@@ -1187,7 +1213,7 @@ legend.take-question {
 
 
 /* 좁은 화면(태블릿 세로 · 휴대폰): 양옆 여백과 문항 글자를 줄인다 */
-@media (max-width: 600px) {
+@media screen and (max-width: 600px) {
   .take-head,
   .take-body,
   .take-help {
@@ -1877,7 +1903,7 @@ a.history-row:hover {
   gap: var(--block-gap);
 }
 
-@media (min-width: 900px) {
+@media screen and (min-width: 900px) {
   .dash-side {
     border-left: 1px solid var(--line);
     padding-left: 28px;
@@ -2754,4 +2780,55 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 /* 케이스의 '이전 일지 N건 보기' */
 .notes-more {
   margin-top: 10px;
+}
+
+/* 인쇄 (F4-4-b) — 인쇄 규칙은 여기 한 곳(파일 끝: 우선순위가 같은 화면 규칙을 순서로 이긴다). 화면 전용 배치(@media 폭 조건)는 screen을 붙인다.
+   케이스 · 학생 · 검사 결과 화면만 보이는 기록 그대로 1단으로 — 홈 · 학생 목록 · 월간 일정 같은 다른 화면은 빈 종이(학생 명단이 종이로 남지 않게).
+   조작하는 것(버튼 · 선택 버튼 · 페이지 번호 · 입력 양식) · 준비 중 · 지운 일지 · 헤더(맨 위 메뉴줄)는 빼고, '시연용 · 가상 데이터' · '이전 일지 N건 보기'(인쇄에서 빠진 일지가 있다는 표시)는 남긴다.
+   숨김은 상담사 화면(.app-main)에만. !important는 안전장치 — 지금은 :is()가 목록에서 가장 센 선택자의 우선순위(0,2,0)를 받아 .note-form{display:flex} 같은 화면 규칙도 이기지만,
+   나중에 더 센 화면 규칙이 와도 숨김이 지지 않게. 버튼은 버튼 종류 클래스로 숨긴다(button 태그 선택자는 tiers.mjs가 막는다).
+   visibility는 쓰지 않는다 — 잠금 중엔 잠금 창만 나온다(뒤 화면은 자리까지 뺀다) */
+@media print {
+  :root {
+    --paper: #fff;
+    --paper-deep: #fff;
+    --ink-faint: var(--ink-muted);  /* 흐린 글자(2.1:1)는 종이에서 더 흐리다 */
+  }
+
+  :where(.app-main) > :not(.case, .result),
+  :where(.app-main) :is(.fill-button, .line-button, .link-button:not(.notes-more), .chip, .pager, .soon-item, .discarded-notes, .case-meta-action, form),
+  .app-header > :not(.server-status[data-status="demo"]) {
+    display: none !important;
+  }
+
+  body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
+    display: none !important;  /* 따로 둔다 — :has()를 모르는 옛 브라우저는 이 규칙만 버리고 위의 숨김은 지킨다(선택자 하나가 틀리면 묶음째 버려진다) */
+  }
+
+  .app-header,
+  .app-main {
+    padding: 0;
+    border: 0;
+  }
+
+  .risk-select,
+  .status-select {
+    appearance: none;  /* 선택 상자(드롭다운)는 고른 글자만 */
+    field-sizing: content;  /* 가장 긴 보기('모니터링')만큼 비워 두지 않게 */
+    border: 0;
+    padding: 0;
+    background: none;
+  }
+
+  :where(.app-main) :is(h2, h3, .history-title) {
+    break-after: avoid;  /* 제목만 페이지 끝에 홀로 남지 않게 */
+  }
+
+  .note,
+  .history-row,
+  .result-item,
+  .result-card,
+  .trend-chart {
+    break-inside: avoid;  /* 일지 · 이력 줄 · 문항 · 카드 · 그래프가 페이지 사이에서 잘리지 않게 */
+  }
 }

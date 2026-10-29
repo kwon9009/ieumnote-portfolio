@@ -1,7 +1,9 @@
 // F4-3: 단추 3층 지킴이 — 상담사 화면의 단추가 모두 계층 클래스(채움 · 테두리 · 글자만 · 칩)를 달았는지, 원소 선택자로 단추 모양을 주는 CSS 규칙이 없는지,
 // 폼마다 채움이 하나 이하인지, 학생 검사 화면 · 로그인 · 잠금 창의 모양이 그대로인지(계산 스타일을 JSON으로 남겨 전후 비교) 본다. 시연 데이터(seed)가 든 서버에서.
+// F4-4-b: 케이스 화면 배치도 본다 — 화면 순서 = 코드 순서(order · 뒤집기 · grid 열 위치 지정 · aside 없음), 가로 스크롤 없음, 펼친 입력창이 열 폭을 넘지 않음,
+// 화면 폭 1200px 이상이면 이름 줄 아래가 2단(왼쪽 열 케이스 | 오른쪽 열 검사 이력, 두 열의 첫 줄이 같은 높이), 좁으면 1단(이력이 아래). 학생 화면엔 2단이 없다
 // 환경변수: BASE · EDGE · PROFILE · DEMO_PASSWORD(scenario.mjs와 같음), OUT(JSON · 스크린숏 폴더, 기본 e2e/out), LABEL(JSON 이름, 기본 now),
-// COMPARE(앞서 남긴 JSON 경로 — 주면 학생 화면 스타일이 하나라도 다르면 실패)
+// COMPARE(앞서 남긴 JSON 경로 — 주면 학생 화면 스타일이 하나라도 다르면 실패), WIDTH · HEIGHT(화면 크기, 기본 1280 × 900 — 케이스 배치는 2단 경계 바로 위아래인 1200 · 1199로 돌린다)
 import { spawn } from "node:child_process"
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
@@ -9,6 +11,7 @@ import ts from "typescript" // .tsx를 읽는 데만 — 빌드(tsc)에 쓰는 d
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 const PORT = 9364, BASE = process.env.BASE || "http://localhost:5173", PROFILE = resolve(process.env.PROFILE || "e2e/profiles/tiers"), OUT = process.env.OUT || "e2e/out" // 절대 경로로 — 상대 경로를 주면 Edge가 뜨자마자 꺼진다
 const LABEL = process.env.LABEL || "now", COMPARE = process.env.COMPARE
+const WIDTH = Number(process.env.WIDTH || 1280), HEIGHT = Number(process.env.HEIGHT || 900)
 const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!"
 const SRC = new URL("../src/", import.meta.url)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -114,6 +117,35 @@ async function audit(state, shown, clicked = "clicked") {
   check(`${state}: 계층 없는 단추 0 · 채움 둘 이상인 폼 0 (단추 ${r?.buttons ?? "?"}개)`, !!r && r.buttons > 0 && r.loose.length === 0 && r.forms.length === 0, r ? JSON.stringify({ loose: r.loose, forms: r.forms }) : "no result")
 }
 
+// 케이스 배치 (F4-4-b): 화면 순서 = 코드 순서 — 케이스 안 어디에도 order · 뒤집기(*-reverse) · dense가 없고, 두 열은 grid 위치를 지정하지 않는다.
+// aside(따로 읽는 영역)도 없다. 가로 스크롤이 없고 열 안의 펼친 입력창 · 그래프(학생 정보 · 일정 추가 · 종결 · 일지 고치기)가 열 폭을 넘지 않는다.
+// 오른쪽 열엔 검사 이력이 있고, 2단이면 두 열의 첫 내용(상태 표시줄 · '검사 이력' 제목)이 같은 높이에서 시작한다 — 열 상자 자체는 grid라 늘 같은 높이라서 첫 내용끼리 본다
+const LAYOUT = `(() => {
+  const root = document.querySelector('.app-main .case')
+  if (!root) return null
+  const moved = [root, ...root.querySelectorAll('*')].filter((el) => { const s = getComputedStyle(el); return s.order !== '0' || s.flexDirection.endsWith('-reverse') || s.flexWrap === 'wrap-reverse' || s.gridAutoFlow.includes('dense') })
+  const columns = root.querySelector(':scope > .case-columns')
+  const placed = columns ? [...columns.children].filter((el) => { const s = getComputedStyle(el); return s.gridColumnStart !== 'auto' || s.gridRowStart !== 'auto' }) : []
+  const main = columns?.querySelector(':scope > .case-main'), side = columns?.querySelector(':scope > .case-side')
+  const m = main?.getBoundingClientRect(), d = side?.getBoundingClientRect()
+  const mf = main?.firstElementChild?.getBoundingClientRect(), df = side?.firstElementChild?.getBoundingClientRect()
+  return {
+    asides: root.querySelectorAll('aside, [role=complementary]').length, moved: moved.map((el) => String(el.className)), placed: placed.map((el) => el.className),
+    scrollX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    overflow: Math.max(main ? main.scrollWidth - main.clientWidth : 0, side ? side.scrollWidth - side.clientWidth : 0),
+    columns: !!columns, grid: !!columns && getComputedStyle(columns).display === 'grid', history: !!side?.querySelector(':scope > .history'),
+    sideBy: !!(m && d && mf && df) && m.right <= d.left && Math.abs(mf.top - df.top) < 1, below: !!(m && d) && d.top >= m.bottom - 1,
+  }
+})()`
+async function layout(state, { columns = true } = {}) {
+  if (columns) await waitFor("!!document.querySelector('.case-side .history-title')", 5000) // 검사 이력은 따로 받아 온다 — 오른쪽 열이 찬 뒤에 잰다
+  const r = await evaluate(LAYOUT)
+  const two = WIDTH >= 1200
+  const shape = columns ? (two ? "2단(왼쪽 열 케이스 | 오른쪽 열 검사 이력)" : "1단(검사 이력이 아래)") : "2단 없음"
+  check(`${state}: 배치 ${shape} · 화면 순서 = 코드 순서 · 가로 스크롤 없음`, !!r && r.asides === 0 && r.moved.length === 0 && r.placed.length === 0 && r.scrollX <= 0 && r.overflow <= 0
+    && (columns ? r.columns && r.history && (two ? r.grid && r.sideBy : !r.grid && r.below) : !r.columns), r ?? "no result")
+}
+
 // 학생 검사 화면 · 로그인 · 잠금 창: 계산 스타일 — 이 단위가 바꾸면 안 되는 모양
 const PROPS = ["font-family", "font-size", "font-weight", "line-height", "letter-spacing", "color", "background-color", "border-top-width", "border-top-style", "border-top-color",
   "border-radius", "padding-top", "padding-right", "padding-bottom", "padding-left", "box-shadow", "text-decoration-line"]
@@ -137,7 +169,7 @@ try {
     if (m.method === "Runtime.exceptionThrown") console.log("  [page exception]", JSON.stringify(m.params.exceptionDetails).slice(0, 300))
   })
   await send("Page.enable"); await send("Runtime.enable")
-  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false })
 
   // 로그인 화면
   await go(`${BASE}/login`)
@@ -168,13 +200,20 @@ try {
   await go(`${BASE}/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.case-head')")
   await record("counselor-back", [".case > .link-button"])
   await audit("케이스", "!!document.querySelector('.case-next')")
+  await layout("케이스")
+  await shot(`tiers-${LABEL}-case`)
   await audit("케이스 '학생 정보' 칸", "!!document.querySelector('.student-info')", await click(".student-info-button"))
+  await layout("케이스 '학생 정보' 칸")
   await click(".student-info-button"); await waitFor("!document.querySelector('.student-info')")
   await audit("케이스 '일정 추가' 칸", "!!document.querySelector('.case .schedule-form')", await clickText(".case-next-add button", "일정 추가"))
+  await layout("케이스 '일정 추가' 칸")
   await audit("케이스 '종결하기' 칸", "!!document.querySelector('.case-close')", await clickText(".case-meta button", "종결하기"))
+  await layout("케이스 '종결하기' 칸")
   await go(`${BASE}/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.note-actions')")
   await audit("케이스 일지 '고치기'", "!!document.querySelector('li.note .note-form')", await clickText(".note-actions button", "고치기"))
+  await layout("케이스 일지 '고치기'")
   await audit("케이스 지운 일지 펼침", "!!document.getElementById('discarded-notes')", await click(".discarded-notes > button"))
+  await layout("케이스 지운 일지 펼침")
 
   // 케이스 없는 학생 · 검사 시작 · 월간 일정 — 날짜 창은 시드 일정이 있는 오늘 칸을 열어 일정 줄의 단추와 '시각 옮기기' 칸까지 본다
   const noCase = rows.find((row) => row.latest_case === null)
@@ -183,6 +222,7 @@ try {
   } else {
     await go(`${BASE}/students/${noCase.id}`); await waitFor("!!document.querySelector('.student-info-button')")
     await audit("학생 화면 '학생 정보' 칸", "!!document.querySelector('.student-info')", await click(".student-info-button"))
+    await layout("학생 화면", { columns: false })
   }
   await go(`${BASE}/assess`)
   await audit("검사 시작", "!!document.querySelector('.assess-start')")

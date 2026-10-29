@@ -16,7 +16,8 @@ import type { CaseDetail, CaseStatus, CaseUpdate, NoteOut, RiskLevel, ScheduleIt
 
 const NOTES_SHOWN = 5 // 상담일지는 최근 5건부터 — 회기 전에 다시 읽는 것은 지난 몇 번. 그 전 것은 '이전 일지 N건 보기' (F4-2)
 
-// 케이스 상세 화면: 학생 · 위험도 · 상태, 상담일지(최신순), 그 학생의 검사 이력
+// 케이스 상세 화면: 학생 · 위험도 · 상태, 상담일지(최신순), 그 학생의 검사 이력. 화면 폭 1200px 이상이면 이름 줄 아래를 2단(두 열)으로 —
+// 왼쪽 열은 이 케이스(상태 · 다음 일정 · 일지), 오른쪽 열은 이 학생의 검사 이력 · 추이. 화면 순서는 코드 순서 그대로 (F4-4-b, 결정 26)
 // 위험도 · 상태는 머리에서 고르면 바로 저장되고, 종결도 여기서 한다 (4-5). 종결한 케이스는 읽기만 — 다시 온 학생은 새로 접수
 // 케이스마다 새로 그린다(key) — '다시 접수'로 /cases/A → /cases/B로 갈 때 옛 화면의 상태(잠금 · 열어 둔 칸 · 옛 내용)가 남지 않게 (4-5 검토)
 function CasePage() {
@@ -158,7 +159,7 @@ function CaseView({ caseId }: { caseId: string }) {
   const notesOpen = allNotes || (revealId !== null && detail.notes.findIndex((note) => note.id === revealId) >= NOTES_SHOWN) // 이전 일지까지 보이는가
 
   return (
-    <section className="case">
+    <section className="case case-wide">
       <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
 
       <div className="case-head">
@@ -186,141 +187,148 @@ function CaseView({ caseId }: { caseId: string }) {
         )}
         <Link className="fill-button start-assessment" to={`/assess?student=${detail.student.id}`}>검사 시작</Link>
       </div>
-      {editingStudent && (
-        // 학생 정보 (4-9-d): 이름 · 자리 · 생년월일 · 관심군 — 학생의 것이라 종결한 케이스에서도 고칠 수 있다
-        <StudentInfo
-          studentId={detail.student.id}
-          onSaved={(saved) => { setDetail((current) => (current === null ? current : { ...current, student: { ...current.student, ...saved } })); setEditingStudent(false) }}
-          onClose={() => setEditingStudent(false)}
-        />
-      )}
-      <p className="muted case-meta">
-        {closed ? (
-          <>
-            {STATUS_LABEL.closed} · {dateText(detail.opened_at, todayISO())} 접수
-            {detail.closed_at && <> · {dateText(detail.closed_at, todayISO())} 종결</>}
-          </>
-        ) : (
-          <>
-            {/* 상태: 진행 중 ↔ 모니터링. 종결은 따로 — 되돌릴 수 없어서 칸을 열어 한 번 더 묻는다 */}
-            <select
-              className="status-select"
-              value={detail.status}
-              aria-label="상태"
-              disabled={busy}
-              onChange={(e) => change({ status: e.target.value as CaseStatus })}
-            >
-              <option value="open">{STATUS_LABEL.open}</option>
-              <option value="monitoring">{STATUS_LABEL.monitoring}</option>
-            </select>
-            {" · "}{dateText(detail.opened_at, todayISO())} 접수
-            {" · "}
-            <button type="button" className="line-button" onClick={() => setClosing(true)} disabled={busy || closing}>종결하기</button>
-          </>
-        )}
-      </p>
-      {detail.summary && <p className="muted case-summary">{detail.summary}</p>}
-      {!closed && (upcoming !== null || upcomingError !== "") && (
-        // 다음 일정(앞으로 잡힌 것 전부, 가까운 순) + 줄마다 취소 + '일정 추가' (4-6)
-        // 못 받아 왔으면 '없음' 대신 이유를 보이고, 취소가 실패하면 목록은 그대로 두고 이유를 옆에 보인다 — 한 번 더 누를 수 있게 (홈과 같은 규칙)
-        <div className="case-next">
-          <span>다음 일정</span>
-          {upcoming !== null && upcoming.length > 0 ? (
-            <ul className="case-next-list">
-              {upcoming.map((item) => (
-                <li key={item.id}>
-                  <span>
-                    {dateText(item.starts_at, todayISO())} {clockText(item.starts_at)} · {SCHEDULE_KIND_LABEL[item.kind] ?? item.kind}
-                    {item.assessment_name && ` · ${item.assessment_name}`}
-                    {item.note && ` · ${item.note}`}
-                  </span>
-                  {item.starts_at.slice(0, 16) <= nowISO() && (
-                    <button type="button" className="line-button" onClick={() => changeSchedule(item, "done")}>완료</button>
-                  )}
-                  <button type="button" className="line-button" onClick={() => changeSchedule(item, "cancelled")}>취소</button>
-                </li>
-              ))}
-            </ul>
-          ) : upcomingError === "" ? (
-            <span className="muted">없음</span>
-          ) : null}
-          {upcomingError && <span className="form-error">{upcomingError}</span>}
-          {!scheduling && (
-            <div className="case-next-add">
-              <button type="button" className="line-button" onClick={() => setScheduling(true)}>일정 추가</button>
+      {/* 이름 줄 아래: 화면 폭 1200px 이상이면 2단(index.css .case-columns). 좁으면 감싸는 div가 없는 것과 같다(1단) */}
+      <div className="case-columns">
+        <div className="case-main">
+          {editingStudent && (
+            // 학생 정보 (4-9-d): 이름 · 자리 · 생년월일 · 관심군 — 학생의 것이라 종결한 케이스에서도 고칠 수 있다
+            <StudentInfo
+              studentId={detail.student.id}
+              onSaved={(saved) => { setDetail((current) => (current === null ? current : { ...current, student: { ...current.student, ...saved } })); setEditingStudent(false) }}
+              onClose={() => setEditingStudent(false)}
+            />
+          )}
+          <p className="muted case-meta">
+            {closed ? (
+              <>
+                {STATUS_LABEL.closed} · {dateText(detail.opened_at, todayISO())} 접수
+                {detail.closed_at && <> · {dateText(detail.closed_at, todayISO())} 종결</>}
+              </>
+            ) : (
+              <>
+                {/* 상태: 진행 중 ↔ 모니터링. 종결은 따로 — 되돌릴 수 없어서 칸을 열어 한 번 더 묻는다 */}
+                <select
+                  className="status-select"
+                  value={detail.status}
+                  aria-label="상태"
+                  disabled={busy}
+                  onChange={(e) => change({ status: e.target.value as CaseStatus })}
+                >
+                  <option value="open">{STATUS_LABEL.open}</option>
+                  <option value="monitoring">{STATUS_LABEL.monitoring}</option>
+                </select>
+                {" · "}{dateText(detail.opened_at, todayISO())} 접수
+                <span className="case-meta-action">{" · "}<button type="button" className="line-button" onClick={() => setClosing(true)} disabled={busy || closing}>종결하기</button></span>  {/* 인쇄할 땐 버튼과 앞의 ' · '를 함께 뺀다 */}
+              </>
+            )}
+          </p>
+          {detail.summary && <p className="muted case-summary">{detail.summary}</p>}
+          {!closed && (upcoming !== null || upcomingError !== "") && (
+            // 다음 일정(앞으로 잡힌 것 전부, 가까운 순) + 줄마다 취소 + '일정 추가' (4-6)
+            // 못 받아 왔으면 '없음' 대신 이유를 보이고, 취소가 실패하면 목록은 그대로 두고 이유를 옆에 보인다 — 한 번 더 누를 수 있게 (홈과 같은 규칙)
+            <div className="case-next">
+              <span>다음 일정</span>
+              {upcoming !== null && upcoming.length > 0 ? (
+                <ul className="case-next-list">
+                  {upcoming.map((item) => (
+                    <li key={item.id}>
+                      <span>
+                        {dateText(item.starts_at, todayISO())} {clockText(item.starts_at)} · {SCHEDULE_KIND_LABEL[item.kind] ?? item.kind}
+                        {item.assessment_name && ` · ${item.assessment_name}`}
+                        {item.note && ` · ${item.note}`}
+                      </span>
+                      {item.starts_at.slice(0, 16) <= nowISO() && (
+                        <button type="button" className="line-button" onClick={() => changeSchedule(item, "done")}>완료</button>
+                      )}
+                      <button type="button" className="line-button" onClick={() => changeSchedule(item, "cancelled")}>취소</button>
+                    </li>
+                  ))}
+                </ul>
+              ) : upcomingError === "" ? (
+                <span className="muted">없음</span>
+              ) : null}
+              {upcomingError && <span className="form-error">{upcomingError}</span>}
+              {!scheduling && (
+                <div className="case-next-add">
+                  <button type="button" className="line-button" onClick={() => setScheduling(true)}>일정 추가</button>
+                </div>
+              )}
             </div>
           )}
-        </div>
-      )}
-      {!closed && scheduling && (
-        <ScheduleForm
-          fixedStudent={detail.student}
-          onSaved={() => { setScheduling(false); setScheduleCount((count) => count + 1) }}
-          onCancel={() => setScheduling(false)}
-        />
-      )}
-      {saveError && <p className="form-error">{saveError}</p>}
-
-      {closing && (
-        <CloseForm
-          initial={detail.summary ?? ""}
-          busy={busy}
-          onCancel={() => setClosing(false)}
-          onClose={async (summary) => {
-            // 새 상담일지 칸에 적던 글은 종결하면 사라진다(칸이 닫힌다) — 저장하지 않은 글이 있으면 한 번 묻는다
-            if (noteDraft && !window.confirm("적던 상담일지가 있습니다. 저장하지 않고 종결할까요?")) {
-              return
-            }
-            if (await change({ status: "closed", summary })) {
-              setClosing(false)
-            }
-          }}
-        />
-      )}
-
-      {closed ? (
-        // 종결한 케이스엔 일지를 더 쓰지 않는다. 다시 온 학생은 새 케이스로 — 접수 사유를 적을 수 있게 같은 접수 칸을 연다
-        reopening ? (
-          <IntakeForm
-            studentId={detail.student.id}
-            title="다시 접수"
-            onOpened={(newCaseId) => navigate(`/cases/${newCaseId}${location.search}`, { replace: true })} // replace : 뒤로 가기가 종결 화면으로 돌아오지 않게. ?schedule=&at= 는 새 케이스로 (4-7)
-            onCancel={() => setReopening(false)}
-          />
-        ) : (
-          <div className="case-closed-actions">
-            <button type="button" className="line-button" onClick={() => setReopening(true)}>다시 접수</button>
-          </div>
-        )
-      ) : (
-        // 상담일지가 먼저 — 회기 전엔 지난 일지 · 다음 계획을 읽고 쓴다. 검사는 아래 (4-2-d 검토)
-        <NoteForm key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`} caseId={caseId} initialHeldAt={scheduleAt ?? undefined} initialKind={noteKind} onSaved={noteSaved} onDirtyChange={setNoteDraft} aside={<><SoonTag name="ai_draft" /><SoonTag name="transcript" /></>} />
-      )}
-      <h3>상담일지 · {detail.notes.length}건</h3>
-      {detail.notes.length === 0 ? (
-        <p className="muted">상담일지가 없습니다.</p>
-      ) : (
-        // 접힌 일지도 그려 둔다(hidden) — 위에 새 일지가 들어와 고치던 일지가 여섯째로 밀려도 칸과 적던 글이 사라지지 않게
-        <ul className="note-list" ref={notesList}>
-          {detail.notes.map((note, index) => (
-            <NoteItem key={note.id}
-            caseId={caseId}
-            note={note}
-            session={note.kind === "student" ? sessions.length - sessions.indexOf(note) : null}
-            readOnly={closed}
-            hidden={!notesOpen && index >= NOTES_SHOWN}
-            onSaved={noteChanged}
-            onChanged={reload}
+          {!closed && scheduling && (
+            <ScheduleForm
+              fixedStudent={detail.student}
+              onSaved={() => { setScheduling(false); setScheduleCount((count) => count + 1) }}
+              onCancel={() => setScheduling(false)}
             />
-          ))}
-        </ul>
-      )}
-      {!notesOpen && detail.notes.length > NOTES_SHOWN && (
-        <button type="button" className="link-button notes-more" onClick={() => setAllNotes(true)}>이전 일지 {detail.notes.length - NOTES_SHOWN}건 보기</button>
-      )}
-      {detail.discarded_notes.length > 0 && <DiscardedNotes notes={detail.discarded_notes} readOnly={closed} onChanged={reload} onRestored={noteChanged} />}
-      {/* 검사는 케이스가 아니라 학생에게 붙는다 — 그 학생의 점수 추이(4-3) + 검사 이력 전체(2-5 ③-b) */}
-      <RunHistory studentId={detail.student.id} />
+          )}
+          {saveError && <p className="form-error">{saveError}</p>}
+
+          {closing && (
+            <CloseForm
+              initial={detail.summary ?? ""}
+              busy={busy}
+              onCancel={() => setClosing(false)}
+              onClose={async (summary) => {
+                // 새 상담일지 칸에 적던 글은 종결하면 사라진다(칸이 닫힌다) — 저장하지 않은 글이 있으면 한 번 묻는다
+                if (noteDraft && !window.confirm("적던 상담일지가 있습니다. 저장하지 않고 종결할까요?")) {
+                  return
+                }
+                if (await change({ status: "closed", summary })) {
+                  setClosing(false)
+                }
+              }}
+            />
+          )}
+
+          {closed ? (
+            // 종결한 케이스엔 일지를 더 쓰지 않는다. 다시 온 학생은 새 케이스로 — 접수 사유를 적을 수 있게 같은 접수 칸을 연다
+            reopening ? (
+              <IntakeForm
+                studentId={detail.student.id}
+                title="다시 접수"
+                onOpened={(newCaseId) => navigate(`/cases/${newCaseId}${location.search}`, { replace: true })} // replace : 뒤로 가기가 종결 화면으로 돌아오지 않게. ?schedule=&at= 는 새 케이스로 (4-7)
+                onCancel={() => setReopening(false)}
+              />
+            ) : (
+              <div className="case-closed-actions">
+                <button type="button" className="line-button" onClick={() => setReopening(true)}>다시 접수</button>
+              </div>
+            )
+          ) : (
+            // 상담일지가 먼저 — 회기 전엔 지난 일지 · 다음 계획을 읽고 쓴다. 검사는 오른쪽 열(좁으면 아래) (4-2-d 검토 · F4-4-b)
+            <NoteForm key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`} caseId={caseId} initialHeldAt={scheduleAt ?? undefined} initialKind={noteKind} onSaved={noteSaved} onDirtyChange={setNoteDraft} aside={<><SoonTag name="ai_draft" /><SoonTag name="transcript" /></>} />
+          )}
+          <h3>상담일지 · {detail.notes.length}건</h3>
+          {detail.notes.length === 0 ? (
+            <p className="muted">상담일지가 없습니다.</p>
+          ) : (
+            // 접힌 일지도 부품은 남겨 둔다(hidden — 화면엔 그리지 않고, 고치는 중이면 보인다): 위에 새 일지가 들어와 고치던 일지가 여섯째로 밀려도 고치던 입력창과 적던 글이 사라지지 않게
+            <ul className="note-list" ref={notesList}>
+              {detail.notes.map((note, index) => (
+                <NoteItem key={note.id}
+                caseId={caseId}
+                note={note}
+                session={note.kind === "student" ? sessions.length - sessions.indexOf(note) : null}
+                readOnly={closed}
+                hidden={!notesOpen && index >= NOTES_SHOWN}
+                onSaved={noteChanged}
+                onChanged={reload}
+                />
+              ))}
+            </ul>
+          )}
+          {!notesOpen && detail.notes.length > NOTES_SHOWN && (
+            <button type="button" className="link-button notes-more" onClick={() => setAllNotes(true)}>이전 일지 {detail.notes.length - NOTES_SHOWN}건 보기</button>
+          )}
+          {detail.discarded_notes.length > 0 && <DiscardedNotes notes={detail.discarded_notes} readOnly={closed} onChanged={reload} onRestored={noteChanged} />}
+        </div>
+        {/* 오른쪽 열(좁으면 아래) — 검사는 케이스가 아니라 학생에게 붙는다: 그 학생의 점수 추이(4-3) + 검사 이력 전체(2-5 ③-b).
+            케이스와 이어 읽는 내용이라 따로 된 영역(aside)이 아니라 div */}
+        <div className="case-side">
+          <RunHistory studentId={detail.student.id} />
+        </div>
+      </div>
     </section>
   )
 }
