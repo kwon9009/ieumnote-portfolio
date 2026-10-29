@@ -7,6 +7,7 @@
   행 번호는 넣지 않는다(새 행은 저장 전에 번호가 없다) — 같은 칸의 다른 행으로 옮긴 값은 풀린다. 그러니 칸 암호화는 'DB 파일이 복사 · 도난돼도 읽히지 않게'
   하는 장치이고, 파일을 고칠 수 있는 사람을 막는 장치는 아니다(그쪽은 파일 권한 · BitLocker).
 - 키 · 값은 어떤 오류 문장에도 싣지 않는다. 풀 수 없으면 DecryptError(칸 이름만).
+- v1 함수(encrypt · decrypt · pad · pack · unpack)는 지우거나 모양을 바꾸지 않는다 — 칸 암호화 이행(alembic e1f2a3b4c5d6)과 이미 저장한 값이 쓴다. 키를 바꾸는 v2는 새 함수로.
 """
 import base64
 import binascii
@@ -85,17 +86,23 @@ def _open(token, aad: str, key: bytes) -> bytes | None:
         return None
 
 
-def pack(value, block: int) -> bytes:
+def pad(data: bytes, block: int) -> bytes:
+    """뒤에 공백을 채워 길이를 block의 배수로 — JSON 글자에만 쓴다(JSON은 뒤 공백을 무시하므로 풀면 같은 값)"""
+    return data + b" " * (-len(data) % block)
+
+
+def pack(value, block: int, grow: bool = False) -> bytes:
     """짧은 값(위험도 · 관심군 · 자살위험 · 총점 등, 결정 32)을 JSON 글자로 적고 공백으로 block 바이트까지 채운다 — 암호문 길이로 값을 알 수 없게.
     JSON이라 풀면 원래 타입이 그대로 나온다(true → True, 12 → 12, null → None).
-    block보다 길면 ValueError — 조용히 늘리면 길이가 값을 다시 드러낸다. 오류 문장에 값은 싣지 않는다"""
+    block보다 길면: grow=False는 ValueError(값이 정해진 칸 — 조용히 늘리면 길이가 값을 다시 드러낸다), grow=True는 block의 다음 배수까지
+    (수준 이름 · 알림 내용처럼 등록 검사에서 길어질 수 있는 글 — 위기 응답 저장이 실패하는 것보다 길이가 드러나는 편이 낫다). 오류 문장에 값은 싣지 않는다"""
     data = json.dumps(value, ensure_ascii=False).encode("utf-8")
-    if len(data) > block:
+    if len(data) > block and not grow:
         raise ValueError(f"값이 채움 크기({block}바이트)보다 깁니다 — 이 칸의 채움 크기를 늘리세요")
-    return data + b" " * (block - len(data))
+    return pad(data, block)
 
 
 def unpack(data: bytes):
     """pack의 반대 — 뒤의 공백은 JSON이 무시한다. 실패하면 JSON 예외가 나는데 그 예외엔 평문이 들어 있다 —
-    부르는 쪽(F5-1b의 칸 타입)이 예외 체인 없이 DecryptError로 바꿔 올린다"""
+    부르는 쪽(칸 타입 · 이행)이 예외 체인 없이 DecryptError로 바꿔 올린다"""
     return json.loads(data.decode("utf-8"))

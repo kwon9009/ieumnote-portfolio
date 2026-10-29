@@ -4,23 +4,62 @@
 확인: http://127.0.0.1:8000/api/health  (서버 생존 확인)
       http://127.0.0.1:8000/docs    (FastAPI가 자동으로 만들어주는 API 문서)
 """
+import logging
 import mimetypes
+from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import ResponseValidationError
+from fastapi.responses import FileResponse, JSONResponse
 
+from .check_encryption import startup_check
 from .core.config import DOCS_ENABLED, FRONTEND_DIST
+from .core.crypto import DecryptError
+from .database import engine
 from .routers import alerts, assessments, auth, cases, dashboard, health, memos, notes, runs, schedule, students
 from .core.request_context import ClientIPMiddleware
 
+log = logging.getLogger("uvicorn.error")  # uvicorn이 터미널(시연 서버는 journald)에 찍는 기록
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """서버가 켜질 때 한 번 (F5-1b): DB가 칸 암호화 이행을 마쳤는지 · DATA_KEY가 이 DB의 키인지 본다 — 아니면 화면을 열기 전에 서버가 서지 않는다
+    (일지를 다 쓰고 저장할 때가 아니라). 문장대로 하면 고쳐진다(check_encryption.startup_check). 시험(TestClient를 with 없이)에선 돌지 않는다."""
+    with engine.connect() as connection:
+        startup_check(connection)
+    yield
+
+
 # API 문서(/docs · /openapi.json)는 개발 PC(APP_ENV=dev)에서만 — 시연 · 설치형에선 주소 구조를 내보내지 않는다 (P5 점검 2)
-app = FastAPI(title="이음노트 API", version="0.1.0",
+app = FastAPI(title="이음노트 API", version="0.1.0", lifespan=lifespan,
               docs_url="/docs" if DOCS_ENABLED else None, redoc_url=None, openapi_url="/openapi.json" if DOCS_ENABLED else None)
 
 app.add_middleware(ClientIPMiddleware)  # 요청마다 접속지(IP)를 기억 — 모든 접속기록(AuditLog)에 붙는다 (P5-4)
 
 # CORS 설정 없음 : 화면은 Vite 프록시(/api)를 거쳐 같은 출처로 요청하므로 필요 없음.
+
+
+def unreadable_response(request: Request, what) -> JSONResponse:
+    """저장된 값 하나를 풀 수 없을 때(손상 · 다른 키로 쓴 값, F5-1b) — 화면엔 할 일 한 줄('(500)' 대신), 서버 기록엔 어느 칸 · 어느 주소인지(값은 없음)."""
+    log.error("기록을 열 수 없음 — %s %s: %s (진단: python -m app.check_encryption)", request.method, request.url.path, what)
+    return JSONResponse(status_code=500, content={"detail": "저장된 기록 일부를 열 수 없습니다. 이음노트 담당자에게 알려 주세요."})
+
+
+@app.exception_handler(DecryptError)
+async def unreadable_record(request: Request, exc: DecryptError):
+    return unreadable_response(request, exc)
+
+
+@app.exception_handler(ResponseValidationError)
+async def unreadable_while_answering(request: Request, exc: ResponseValidationError):
+    """응답을 만들며 관계(예: 케이스의 일지)를 늦게 읽다가 못 푼 값은 FastAPI가 '응답 검증 오류'로 감싼다 — 그 안의 복호화 실패도 같은 한 줄로."""
+    causes = [str(error.get("ctx", {}).get("error", "")) for error in exc.errors()]
+    unreadable = [cause for cause in causes if cause.startswith("DecryptError")]
+    if not unreadable:
+        raise exc  # 다른 응답 오류는 그대로 — 서버 오류(500)와 traceback
+    return unreadable_response(request, unreadable[0])
 
 # 라우터 등록
 app.include_router(health.router, prefix="/api")    # /api/health 로 접근 가능

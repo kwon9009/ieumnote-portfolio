@@ -5,6 +5,7 @@
   2) 위험 수준(risk_level)은 케이스에 붙는다 — 학생이라는 사람이 아니라 '지금 이 시기'의 상태.
 검사 관련 표(검사 정의 · 실시 기록 · 위기 알림 · 외부 검사 결과)는 P2 2-1에서 더함.
 일정 · 메모(대시보드 · ⑪ 상담 일정)는 P4 4-0에서 더함.
+학생 기록 칸 16개는 칸마다 암호화한다(F5-1b, core/encrypted_types) — 읽고 쓰는 코드는 그대로이고, SQL에서 그 칸으로 거르거나 정렬하지 않는다.
 
 """
 from datetime import date, datetime
@@ -14,7 +15,14 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
 from .core.clock import age_on, now_kst  # 만 14세 판정 — Student.under_14 (P5-6)
+from .core.encrypted_types import EncryptedJSON, EncryptedText, EncryptedValue  # 학생 기록 칸 암호화 (F5-1b, 결정 25 · 31 · 32 · 35)
 from .core.request_context import current_client_ip  # 접속기록의 접속지 기본값 (P5-4)
+
+
+def _none() -> None:
+    """비울 수 있는 값 칸(EncryptedValue)의 기본값 — '비어 있음'도 칸 타입을 지나 암호문이 되게. 칸을 빼고 넣는 길(대량 넣기)에서도 NULL이 남지 않는다.
+    default=None은 '기본값 없음'으로 처리돼서 함수로 둔다"""
+    return None
 
 
 class Counselor(Base):
@@ -53,8 +61,9 @@ class Student(Base):
     consent_by: Mapped[str | None] = mapped_column(String(10))
     # 학생정서·행동특성검사 결과 (4-9-d): 케이스 위험도(우리 판단)와 출처가 다른 공식 검사라 학생에 붙는 별도 칸.
     # concern_group = general(일반관리군) · priority(우선관리군) · 비면 해당 없음. suicide_risk = 같은 검사의 자살위험군 표시
-    concern_group: Mapped[str | None] = mapped_column(String(10))
-    suicide_risk: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    concern_group: Mapped[str | None] = mapped_column(EncryptedValue("students.concern_group", str), default=_none)
+    suicide_risk: Mapped[bool] = mapped_column(EncryptedValue("students.suicide_risk", bool, nullable=False), default=False,  # 둘 다 암호화 — 비어 있음 · 아니오도 암호문(결정 32)
+                                               server_default=text("0"))  # DB 선언(DEFAULT 0)과 맞춘 것 — 앱이 쓴 행은 늘 암호문, 원문 SQL로 넣은 시험 행만 평문 '0'
     counselor_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))       # 비어 있으면 "담당 없음"
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     counselor: Mapped["Counselor | None"] = relationship(back_populates="students")
@@ -83,8 +92,8 @@ class Case(Base):
     opened_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     closed_at: Mapped[datetime | None] = mapped_column(DateTime)  # NULL = 진행 중
     status: Mapped[str] = mapped_column(String(20), default="open")  # open | monitoring | closed
-    risk_level: Mapped[str] = mapped_column(String(20), default="none")  # none | watch | elevated | crisis
-    summary: Mapped[str | None] = mapped_column(Text)
+    risk_level: Mapped[str] = mapped_column(EncryptedValue("cases.risk_level", str, nullable=False), default="none")  # none | watch | elevated | crisis — 암호화(결정 32)
+    summary: Mapped[str | None] = mapped_column(EncryptedText("cases.summary"))
 
     student: Mapped["Student"] = relationship(back_populates="cases")
     notes: Mapped[list["SessionNote"]] = relationship(
@@ -105,8 +114,8 @@ class SessionNote(Base):
     counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))
     held_at: Mapped[datetime] = mapped_column(DateTime)  # 상담한 날짜·시각
     kind: Mapped[str] = mapped_column(String(10), default="student", server_default=text("'student'"))  # student(학생 회기) · guardian(보호자 상담 — 회기로 세지 않는다, 4-10)
-    content: Mapped[str] = mapped_column(Text)  # 회기 내용 — 민감정보, 실서비스에선 암호화 대상
-    next_plan: Mapped[str | None] = mapped_column(Text)
+    content: Mapped[str] = mapped_column(EncryptedText("session_notes.content"))  # 회기 내용 — 민감정보, 암호화(F5-1b)
+    next_plan: Mapped[str | None] = mapped_column(EncryptedText("session_notes.next_plan"))
     discarded_at: Mapped[datetime | None] = mapped_column(DateTime)  # 지운 시각 = 폐기 대기 (P5-5). 비어 있으면 살아 있는 일지. 진짜 지우는 주소는 없다(공공기록물법 제27조 — 폐기는 학교 기록물 절차)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -161,10 +170,10 @@ class AssessmentRun(Base):
     assessment_id: Mapped[str] = mapped_column(ForeignKey("assessments.id"))
     mode: Mapped[str] = mapped_column(String(20))   # paper(A 종이 후 입력) | onscreen(B 1:1 화면) | class(C 학급) - 결정 5
     battery_run_id: Mapped[int | None] = mapped_column(Integer)     # 여러 검사를 묶어 실시할 때의 묶음 번호. 현재는 비워둠 (결정 6)
-    responses: Mapped[list | None] = mapped_column(JSON)    # 문항마다 저장(2-4 ②). [{"no": 1, "value": 2, "at": "2026-10-21T10:27:10", "note": "...", "history": [{"value": 3, "at": "..."}]}, {"no": 9, "skipped": true, "at": "..."}] — history는 바뀌기 전 답
-    total_score: Mapped[int | None] = mapped_column(Integer)  # 제출하면 채점 엔진이 채운다. 건너뛴 문항이 있으면 비어 있음(산출 불가)
-    band_label: Mapped[str | None] = mapped_column(String(50))  # "중간 수준" 등. 총점이 없으면 비어 있음
-    crisis_flag: Mapped[bool] = mapped_column(Boolean, default=False)   # 위기 규칙이 걸렸는가
+    responses: Mapped[list | None] = mapped_column(EncryptedJSON("assessment_runs.responses"))    # 암호화(F5-1b) — 문항마다 저장(2-4 ②). [{"no": 1, "value": 2, "at": "2026-10-21T10:27:10", "note": "...", "history": [{"value": 3, "at": "..."}]}, {"no": 9, "skipped": true, "at": "..."}] — history는 바뀌기 전 답
+    total_score: Mapped[int | None] = mapped_column(EncryptedValue("assessment_runs.total_score", int), default=_none)  # 제출하면 채점 엔진이 채운다. 건너뛴 문항이 있으면 비어 있음(산출 불가)
+    band_label: Mapped[str | None] = mapped_column(EncryptedValue("assessment_runs.band_label", str, block=160, grow=True), default=_none)  # "중간 수준" 등. 총점이 없으면 비어 있음
+    crisis_flag: Mapped[bool] = mapped_column(EncryptedValue("assessment_runs.crisis_flag", bool, nullable=False), default=False)   # 위기 규칙이 걸렸는가 — 넷 다 암호화(결정 32)
     started_at: Mapped[datetime] = mapped_column(DateTime)  # 한국 시간 - 주소(API)에서 채운다
     finished_at: Mapped[datetime | None] = mapped_column(DateTime)  # 비어 있으면 아직 제출 전
 
@@ -180,7 +189,7 @@ class RiskAlert(Base):
     run_id: Mapped[int | None] = mapped_column(ForeignKey("assessment_runs.id"))    # 어느 검사 실시에서 나왔나 (검사 밖의 신호면 비움)
     item_no: Mapped[int | None] = mapped_column(Integer)  # 어느 문항에서 나왔나 — 같은 실시의 같은 문항은 알림 한 번 (2-4 ②)
     source: Mapped[str] = mapped_column(String(30))  # "assessment_item"(위기 응답) | "crisis_item_skipped"(위기 문항 건너뜀) | "keyword_gate" | "classifier"
-    detail: Mapped[str] = mapped_column(Text)   # 무엇이 걸렸나 (예: "PHQ-A 9번 문항 2점")
+    detail: Mapped[str] = mapped_column(EncryptedValue("risk_alerts.detail", str, block=512, nullable=False, grow=True))   # 무엇이 걸렸나 (예: "PHQ-A 9번 문항 · 며칠 동안 (1점)") — 암호화 · 길이 맞춤: 보기 이름 길이로 몇 점 응답인지 드러나지 않게(결정 32)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())  # 알림이 생성된 시각
     acknowledged_by: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))  # 누가 확인했나
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime)  # 비어 있으면 아직 아무도 확인 안 함 (확인 처리 4-2)
@@ -197,8 +206,8 @@ class ExternalResult(Base):
     test_name: Mapped[str] = mapped_column(String(100))  # 'MMPI-A' 등
     administered_at: Mapped[datetime] = mapped_column(DateTime)  # 실시일
     administered_by: Mapped[str | None] = mapped_column(String(100))  # 실시 기관 · 플랫폼
-    scores: Mapped[list | None] = mapped_column(JSON)  # [{"scale": "D", "t": 71}, ...]
-    summary: Mapped[str | None] = mapped_column(Text)  # 해석 요약 — 민감정보, 실서비스에선 암호화 대상
+    scores: Mapped[list | None] = mapped_column(EncryptedJSON("external_results.scores"))  # [{"scale": "D", "t": 71}, ...] — 암호화(F5-1b)
+    summary: Mapped[str | None] = mapped_column(EncryptedText("external_results.summary"))  # 해석 요약 — 민감정보, 암호화(F5-1b)
     attachment_path: Mapped[str | None] = mapped_column(String(255))  # 결과지 파일 위치 (나중에, 암호화 저장)
     recorded_by: Mapped[int] = mapped_column(ForeignKey("counselors.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
@@ -213,11 +222,11 @@ class ScheduleItem(Base):
     counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))  # 누구의 일정인가 — 대시보드는 내 일정만
     student_id: Mapped[int | None] = mapped_column(ForeignKey("students.id"))  # 비어 있으면 학생 없는 일정 (학급 검사 · 회의)
     kind: Mapped[str] = mapped_column(String(20))  # counseling(개인상담) | guardian(보호자 상담) | retest(재검사) | class_test(학급 검사) | meeting(연계 회의) | other
-    title: Mapped[str | None] = mapped_column(String(100))  # 학생 없는 일정의 이름 ("Wee센터 연계 회의"). 학생 일정은 비워 두면 화면이 "2-1-07 · 개인상담"으로 만든다
+    title: Mapped[str | None] = mapped_column(EncryptedText("schedule_items.title"))  # 학생 없는 일정의 이름 ("Wee센터 연계 회의"). 학생 일정은 비워 두면 화면이 "2-1-07 · 개인상담"으로 만든다. 학생 이름이 들어갈 수 있어 암호화(결정 35)
     assessment_id: Mapped[str | None] = mapped_column(ForeignKey("assessments.id"))  # 재검사 · 학급 검사의 검사
     starts_at: Mapped[datetime] = mapped_column(DateTime)  # 한국 시간. '5교시' 같은 교시 표기는 학교마다 달라 나중에 (설정)
     ends_at: Mapped[datetime | None] = mapped_column(DateTime)
-    note: Mapped[str | None] = mapped_column(Text)  # 한 줄 ("검사 먼저 — PHQ-A 재검사", "전화", "컴퓨터실 · 세션 코드 발급 예정")
+    note: Mapped[str | None] = mapped_column(EncryptedText("schedule_items.note"))  # 한 줄 ("검사 먼저 — PHQ-A 재검사", "전화", "컴퓨터실 · 세션 코드 발급 예정") — 암호화(F5-1b)
     status: Mapped[str] = mapped_column(String(20), default="planned")  # planned | done | cancelled
     done_at: Mapped[datetime | None] = mapped_column(DateTime)  # 완료한 시각 (F1) — 홈 '지난 일정'에 오늘 완료한 것을 흐리게 남기려고. 다시 예정 · 취소면 비운다
     source: Mapped[str] = mapped_column(String(20), default="manual")  # manual(직접 등록) | retest_rule(검사 결과 수준에 따라 자동 등록 — 날짜는 바꿀 수 있다, ⑪)
@@ -234,6 +243,6 @@ class Memo(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))
-    content: Mapped[str] = mapped_column(Text)  # 자유 글 — 보호자 연락처 등이 적힐 수 있어 민감정보, 실서비스에선 암호화 대상
+    content: Mapped[str] = mapped_column(EncryptedText("memos.content"))  # 자유 글 — 보호자 연락처 등이 적힐 수 있어 민감정보, 암호화(F5-1b)
     done_at: Mapped[datetime | None] = mapped_column(DateTime)  # 비어 있으면 아직 안 함 (체크하면 시각이 들어간다)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

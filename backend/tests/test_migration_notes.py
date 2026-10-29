@@ -8,6 +8,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 BEFORE = "a7b8c9d0e1f2"  # 접속기록 이행 (P5-4) — 바로 앞
 THIS = "b8c9d0e1f2a3"
+PLAIN_HEAD = "d0e1f2a3b4c5"  # 칸 암호화(F5-1b) 바로 앞 — 일지 내용을 평문으로 읽어 확인하는 곳
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
@@ -31,16 +32,17 @@ def test_upgrade_adds_discarded_at_and_downgrade_refuses_while_notes_are_discard
         con.execute("INSERT INTO cases (id, student_id, status, risk_level, opened_at) VALUES (1, 1, 'open', 'none', '2026-05-12 00:00:00')")
         con.execute("INSERT INTO session_notes (id, case_id, counselor_id, held_at, content) VALUES (1, 1, 1, '2026-05-12 14:00:00', '첫 회기')")
 
-    assert alembic(db, "upgrade", "head").returncode == 0
+    assert alembic(db, "upgrade", PLAIN_HEAD).returncode == 0
 
     assert rows(db, "SELECT id, content, discarded_at FROM session_notes") == [(1, "첫 회기", None)]
+    assert alembic(db, "upgrade", "head").returncode == 0  # 칸 암호화까지 — 아래 되돌리기가 암호화를 먼저 풀고 지나간다
     with sqlite3.connect(db) as con:
         con.execute("UPDATE session_notes SET discarded_at = '2026-10-27 09:00:00' WHERE id = 1")
 
     refused = alembic(db, "downgrade", BEFORE)
 
     assert refused.returncode != 0 and "폐기 대기" in refused.stdout + refused.stderr
-    assert rows(db, "SELECT version_num FROM alembic_version") == [(THIS,)]
+    assert rows(db, "SELECT version_num FROM alembic_version") == [(THIS,)]  # 이 이행은 아무것도 바꾸지 않았다 — 위의 이행 되돌리기(칸 암호화 · 일정 완료 시각 · 동의)는 이미 끝났다
     with sqlite3.connect(db) as con:
         con.execute("UPDATE session_notes SET discarded_at = NULL")
 

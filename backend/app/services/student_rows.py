@@ -5,9 +5,9 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, load_only, selectinload
 
-from ..models import AssessmentRun, Case, Counselor, ScheduleItem, Student
+from ..models import AssessmentRun, Case, Counselor, ScheduleItem, SessionNote, Student
 from .run_summary import newest_first
 
 # 위험도 순서표: 숫자가 작을수록 위로. 표의 순서는 진행 중(위험도순) → 자살위험 · 우선관리군 → 종결(위험도순) → 케이스 없음 — 종결한 위기 케이스가 맨 위에 '위기'로 남지 않게 (4-5 검토)
@@ -65,7 +65,10 @@ def build_student_rows(db: Session, counselor: Counselor, now: datetime) -> Stud
     students = (
         db.query(Student)
         .filter(Student.counselor_id == counselor.id)
-        .options(selectinload(Student.cases).selectinload(Case.notes))  # 케이스와 일지를 한꺼번에 (N+1 방지)
+        .options(selectinload(Student.cases).options(  # 케이스와 일지를 한꺼번에 (N+1 방지) — 표가 쓰는 칸만 읽는다(F5-1b: 쓰지 않는 값을 풀면 느리고, 하나만 깨져도 홈이 멈춘다)
+            load_only(Case.student_id, Case.status, Case.risk_level, Case.opened_at, Case.closed_at),  # 케이스 요약은 풀지 않는다
+            selectinload(Case.notes).load_only(SessionNote.held_at, SessionNote.kind),  # 일지는 상담 일시 · 구분만 — 내용 · 다음 계획은 풀지 않는다
+        ))
         .order_by(Student.grade, Student.class_no, Student.number, Student.school_year.desc(), Student.id)  # 자리순 — row_order의 동점 순서 (옛 학년도의 같은 자리는 뒤로)
         .all()
     )

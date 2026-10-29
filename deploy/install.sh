@@ -177,7 +177,9 @@ chmod 640 "$ENV_FILE"
 say "7/8 DB · 가상 데이터"
 cd "$APP_DIR/backend"
 run_as_svc() { runuser -u "$SVC_USER" -- env HOME="$DATA_DIR" PYTHONDONTWRITEBYTECODE=1 "$@"; }
-run_as_svc .venv/bin/alembic upgrade head
+systemctl stop ieumnote 2>/dev/null || true   # 다시 설치할 때: 이행하는 동안 옛 코드가 DB에 쓰지 않게(update.sh와 같다) — 새 서버엔 서비스가 없어 그냥 지나간다. 8/8에서 다시 켠다
+run_as_svc .venv/bin/alembic upgrade head \
+  || die "DB 구조에서 멈췄습니다 — 서비스는 꺼진 채입니다(사이트가 열리지 않음). 위 오류의 마지막 줄대로 고친 뒤 같은 명령: bash $APP_DIR/deploy/install.sh ${DOMAIN:-}"
 if [ ! -f "$DATA_DIR/seeded-at" ]; then
   run_as_svc .venv/bin/python -m app.seed
   date >"$DATA_DIR/seeded-at"

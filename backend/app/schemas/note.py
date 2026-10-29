@@ -16,7 +16,7 @@ class NoteOut(BaseModel):
     id: int
     held_at: datetime   # 상담한 날짜.시각
     kind: NoteKind      # 학생 회기 · 보호자 상담 (4-10)
-    content: str        # 회기 내용 — 민감정보, 실서비스에선 암호화 대상
+    content: str        # 회기 내용 — 민감정보, DB에선 암호화(F5-1b)
     next_plan: str | None   # 다음 회기 계획
     discarded_at: datetime | None = None  # 지운 시각 — 살아 있는 일지는 null, 케이스의 '지운 일지' 목록에서만 값이 있다 (P5-5)
 
@@ -24,7 +24,7 @@ class NoteCreate(BaseModel):
     """새 상담일지를 만들 때 받는 스키마. 케이스와 작성자는 여기서 받지 않는다 (주소와 토큰에서 정해진다)."""
     held_at: NaiveDatetime      # 상담한 날짜·시각 (필수, 한국 시간 - 끝에 Z 같은 시간대 표시가 붙으면 422 에러)
     kind: NoteKind = "student"  # 비우면 학생 회기 (4-10)
-    content: Content            # 회기 내용 — 민감정보, 실서비스에선 암호화 대상 (필수, 공백을 뺀 한 글자 이상)
+    content: Content            # 회기 내용 — 민감정보, DB에선 암호화(F5-1b) (필수, 공백을 뺀 한 글자 이상)
     next_plan: str | None = None   # 다음 회기 계획 (선택)
 
 class NoteUpdate(BaseModel):

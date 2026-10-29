@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, load_only, selectinload
 
 from ..core.clock import current_school_year, now_kst
 from ..database import get_db
@@ -51,7 +51,8 @@ def roster(
     students = (
         db.query(Student)
         .filter(Student.school_year == (year or current_school_year()))
-        .options(selectinload(Student.counselor))
+        .options(load_only(Student.name, Student.school_year, Student.grade, Student.class_no, Student.number, Student.counselor_id),  # 명단에 싣는 평문 칸만 — 전교생의 관심군 · 자살위험(암호)을 풀지 않는다(F5-1b)
+                 selectinload(Student.counselor))
         .order_by(Student.grade, Student.class_no, Student.number)
         .all()
     )

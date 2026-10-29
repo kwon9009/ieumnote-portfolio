@@ -9,6 +9,7 @@ from alembic import context
 
 from app import models  # noqa: F401 - 불러오기만 해도 models.py의 표들이 Base.metadata에 올라간다
 from app.core.config import DATABASE_URL
+from app.core.encrypted_types import EncryptedType
 from app.database import Base
 
 # this is the Alembic Config object, which provides
@@ -35,6 +36,15 @@ target_metadata = Base.metadata     # 이음노트: 모델(표 설계도). autog
 # ... etc.
 
 
+def compare_type(context, inspected_column, metadata_column, inspected_type, metadata_type):
+    """이음노트: 암호 칸(F5-1b)의 DB 선언(VARCHAR · BOOLEAN · INTEGER · JSON)은 일부러 그대로 두었다 — 값은 늘 'enc:v1:' 글자이고
+    SQLite는 선언과 상관없이 그대로 담는다(이행 e1f2a3b4c5d6). 이 칸들만 타입 비교(alembic check · autogenerate)에서 빼고,
+    나머지 칸은 alembic의 원래 비교(None을 돌려주면 원래 비교로 간다)."""
+    if isinstance(metadata_type, EncryptedType):
+        return False
+    return None
+
+
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
 
@@ -54,6 +64,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         render_as_batch=True,   # 이음노트: SQLite는 칸 바꾸기(ALTER)를 못 해서, 표를 새로 만들어 옮겨 담는 방식으로
+        compare_type=compare_type,   # 이음노트: 암호 칸은 타입 비교에서 뺀다 (위 함수)
     )
 
     with context.begin_transaction():
@@ -82,6 +93,7 @@ def run_migrations_online() -> None:
         context.configure(
             connection=connection, target_metadata=target_metadata,
             render_as_batch=True,   # 이음노트: SQLite는 칸 바꾸기(ALTER)를 못 해서, 표를 새로 만들어 옮겨 담는 방식으로
+            compare_type=compare_type,   # 이음노트: 암호 칸은 타입 비교에서 뺀다 (위 함수)
         )
 
         with context.begin_transaction():

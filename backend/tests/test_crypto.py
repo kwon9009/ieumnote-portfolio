@@ -85,6 +85,17 @@ def test_pack_refuses_values_longer_than_the_block():
     assert "xxxx" not in str(caught.value)
 
 
+def test_pad_and_growing_pack():
+    """pad: 길이를 block의 배수로(JSON 칸 — 검사 응답). pack(grow=True): block을 넘는 글은 다음 배수로 — 수준 이름 · 알림 내용(F5-1b)"""
+    assert crypto.pad(b"[1]", 8) == b"[1]     " and crypto.pad(b"12345678", 8) == b"12345678" and crypto.pad(b"123456789", 8) == b"123456789" + b" " * 7
+    long_label = "아주 긴 등록 검사 이름" * 10   # JSON으로 300바이트 남짓
+    packed = crypto.pack(long_label, 160, grow=True)
+    assert len(packed) % 160 == 0 and len(packed) > 160 and crypto.unpack(packed) == long_label
+    assert len(crypto.pack("짧은 이름", 160, grow=True)) == 160   # 넘지 않으면 grow와 상관없이 block 그대로
+    with pytest.raises(ValueError):
+        crypto.pack(long_label, 160)
+
+
 def test_read_data_key_accepts_only_the_generated_shape():
     jwt_secret = secrets.token_urlsafe(48)
     good = secrets.token_urlsafe(32)

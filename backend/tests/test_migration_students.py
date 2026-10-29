@@ -13,7 +13,8 @@ import pytest
 BACKEND = Path(__file__).resolve().parents[1]
 BEFORE = "c1f3a2d4e5b6"  # 실명 · 자리 이행 바로 앞
 THIS = "d4e5f6a7b8c9"  # 실명 · 자리 이행 (4-9-a)
-HEAD = "d0e1f2a3b4c5"  # 맨 위: 일정 완료 시각 이행 (F1) — 그 아래 상담 동의(c9d0e1f2a3b4, P5-6) · 일지 폐기 대기(b8c9d0e1f2a3, P5-5)
+HEAD = "e1f2a3b4c5d6"  # 맨 위: 학생 기록 칸 암호화 (F5-1b) — 그 아래 일정 완료 시각(d0e1f2a3b4c5, F1) · 상담 동의(c9d0e1f2a3b4, P5-6) · 일지 폐기 대기(b8c9d0e1f2a3, P5-5)
+PLAIN_HEAD = "d0e1f2a3b4c5"  # 칸 암호화 바로 앞 — 평문 값을 원문 SQL로 읽어 확인하는 곳
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
@@ -44,7 +45,7 @@ def test_upgrade_moves_legacy_codes_into_seats_and_downgrade_puts_them_back(tmp_
         con.execute("INSERT INTO cases (id, student_id, status, risk_level, opened_at) VALUES (1, 1, 'open', 'crisis', '2026-05-12 00:00:00')")
         con.execute("INSERT INTO session_notes (id, case_id, counselor_id, held_at, content) VALUES (1, 1, 1, '2026-05-12 14:00:00', '첫 회기')")
 
-    done = alembic(db, "upgrade", "head")
+    done = alembic(db, "upgrade", PLAIN_HEAD)
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert rows(db, "SELECT id, name, grade, class_no, number, birth_date FROM students ORDER BY id") == [
@@ -60,7 +61,8 @@ def test_upgrade_moves_legacy_codes_into_seats_and_downgrade_puts_them_back(tmp_
             con.execute("INSERT INTO students (name, school_year, grade, class_no, number) "
                         "VALUES ('겹침', (SELECT school_year FROM students WHERE id = 1), 2, 1, 7)")
 
-    assert alembic(db, "downgrade", BEFORE).returncode == 0  # 관심군 이행과 자리 이행을 차례로 되돌린다
+    assert alembic(db, "upgrade", "head").returncode == 0  # 칸 암호화까지 올린 뒤 되돌린다 — 되돌리기가 암호화(F5-1b)를 지나 평문으로 돌아온다
+    assert alembic(db, "downgrade", BEFORE).returncode == 0  # 칸 암호화 · 관심군 이행 · 자리 이행을 차례로 되돌린다
     assert rows(db, "SELECT id, display_code FROM students ORDER BY id") == [
         (1, "중2-A-07"), (2, "중3-B-12"), (3, "중2-C-03"), (4, "중0-Z-04"), (5, "중2-Z-99")]
     assert alembic(db, "upgrade", "head").returncode == 0

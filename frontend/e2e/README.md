@@ -43,6 +43,7 @@ $env:DATABASE_URL="sqlite:///./bulk.db"
 ```
 
    `--bulk`는 `APP_ENV=dev`(개발 PC)에서만 돈다. 같은 수면 같은 학생이 들어간다(데모 학생은 그대로, 빈 자리에만). `bulk.db`는 `*.db`라 커밋되지 않는다.
+   측정이 끝나면 **이 창을 닫는다**(또는 `Remove-Item Env:DATABASE_URL`) — 남겨 두면 이 창에서 켜는 서버 · alembic이 개발 DB 대신 `bulk.db`를 본다.
 2. `frontend` 폴더에서 `npm run build` → `npx vite preview` (4173 — `/api`는 개발 서버와 같은 8000으로 간다: `preview.proxy`의 기본값이 `server.proxy`)
 3. 다른 창, `frontend` 폴더에서: `$env:LABEL="before"; node e2e\density.mjs` (손질 뒤에는 그날 1번 seed · 2번 빌드부터 다시 하고 `after`)
 
