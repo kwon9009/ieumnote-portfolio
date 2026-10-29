@@ -17,6 +17,7 @@ from .database import SessionLocal
 from .models import AuditLog, Counselor
 
 LOGIN_ACTIONS = ("login", "login_failed", "logout")
+SYSTEM_ACTIONS = ("backup", "check_backup")   # 누구가 비면 서버 · 명령이 한 일(F5-2) — '(없는 계정)'이 아니다
 WORK_HOURS = range(7, 21)  # 07:00~20:59 — 그 밖의 로그인은 따로 보여 준다
 KST_OFFSET = timedelta(hours=9)
 
@@ -42,6 +43,8 @@ def report(db: Session, month: str) -> str:
     names = {c.id: f"{c.name} <{c.email}>" for c in db.query(Counselor).all()}
 
     def who(row: AuditLog) -> str:
+        if row.counselor_id is None and row.action in SYSTEM_ACTIONS:
+            return "(자동 · 명령)"
         return names.get(row.counselor_id, "(없는 계정)")
 
     lines = [f"접속기록 점검 — {month} (한국 시간 1일 0시 ~ 말일 24시) · {len(rows)}건", "", "[로그인 · 로그아웃 · 실패]"]
@@ -58,6 +61,8 @@ def report(db: Session, month: str) -> str:
             works[who(row)][row.action] += 1
         if row.action == "login_failed":
             flagged.append(f"  로그인 실패 {local:%m-%d %H:%M} {row.detail or '-'} → {who(row)} · 접속지 {row.ip or '-'}")
+        elif row.action == "check_backup" and "실패" in (row.detail or ""):
+            flagged.append(f"  백업 풀어 보기 실패 {local:%m-%d %H:%M} {row.detail}")   # 백업이 있어도 열 수 없다는 뜻 — 담당자가 본다
         elif row.action == "login" and local.hour not in WORK_HOURS:
             flagged.append(f"  업무 시간 밖 로그인 {local:%m-%d %H:%M} {who(row)} · 접속지 {row.ip or '-'}")
     for name, counts in logins.items():

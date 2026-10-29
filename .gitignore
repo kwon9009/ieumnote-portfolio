@@ -10,6 +10,10 @@ __pycache__/
 *.db
 # DB journal -- sqlite3에서 쓰는 임시 파일
 *.db-journal
+# 백업 (F5-2) -- 암호문이지만 학생 기록 DB 통째라 학교 밖(GitHub)으로 내보내지 않는다
+backend/backups/
+*.inbak
+*.inbak.*.tmp
 # 비밀키 (0-5에서 만듦)
 .env
 

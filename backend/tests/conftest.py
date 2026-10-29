@@ -5,10 +5,17 @@
 """
 import os
 import secrets
+import tempfile
+from pathlib import Path
 
 # 시험은 늘 무작위 칸 암호화 키로 — 앱을 불러오기(import) 전에 넣어야 config가 읽는다. .env의 값보다 앞선다(load_dotenv는 이미 있는 값을 덮지 않는다).
 # 개발 PC의 진짜 키(.env)는 시험이 쓰지 않는다 (F5-1). Alembic 이행 시험의 하위 프로세스도 이 값을 물려받는다
 os.environ["DATA_KEY"] = secrets.token_urlsafe(32)
+# 테스트가 개발 DB · 백업 폴더를 건드리지 않게 (F5-2): 앱의 기본 DB 주소를 '쓰면 안 되는' 임시 파일로 바꿔 둔다(테스트는 저마다 임시 DB를 쓰고,
+# 끝에 그 파일이 생기지 않았는지 본다). 백업 폴더 설정은 비운다 — .env에 USB 폴더를 적어 두어도 테스트 파일이 거기로 가지 않게
+_GUARD_DB = Path(tempfile.mkdtemp(prefix="ieumnote-test-")) / "must-not-be-used.db"
+os.environ["DATABASE_URL"] = f"sqlite:///{_GUARD_DB.as_posix()}"
+os.environ["BACKUP_DIR"] = ""
 
 from datetime import datetime                   # 케이스를 연 날짜(opened_at)를 만들 때 사용
 
@@ -26,6 +33,13 @@ from app.models import Case, Counselor, SessionNote, Student  # 테이블 모델
 # 테스트 상담사 공통 비밀번호의 해시.
 # Argon2는 일부러 느려서(1-1 ①), 테스트마다 다시 만들지 않고 이 파일을 읽을 때 한 번만 만든다
 TEST_PASSWORD_HASH = hash_password("test-pass-1234")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def nothing_used_the_app_db():
+    """테스트가 모두 끝났을 때: 앱의 기본 DB(가짜 주소)가 생기지 않았다 — 어떤 테스트도 개발 DB로 가는 길(모듈 엔진)을 타지 않았다"""
+    yield
+    assert not _GUARD_DB.exists(), "테스트가 앱의 기본 DB 엔진을 썼습니다 — 개발 DB에 쓸 뻔했습니다"
 
 
 @pytest.fixture(autouse=True)

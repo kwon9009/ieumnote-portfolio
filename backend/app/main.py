@@ -4,6 +4,7 @@
 확인: http://127.0.0.1:8000/api/health  (서버 생존 확인)
       http://127.0.0.1:8000/docs    (FastAPI가 자동으로 만들어주는 API 문서)
 """
+import asyncio
 import logging
 import mimetypes
 from contextlib import asynccontextmanager
@@ -14,10 +15,11 @@ from fastapi.exceptions import ResponseValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
 from .check_encryption import startup_check
+from .core import backups
 from .core.config import DOCS_ENABLED, FRONTEND_DIST
 from .core.crypto import DecryptError
 from .database import engine
-from .routers import alerts, assessments, auth, cases, dashboard, health, memos, notes, runs, schedule, students
+from .routers import alerts, assessments, auth, backup, cases, dashboard, health, memos, notes, runs, schedule, students
 from .core.request_context import ClientIPMiddleware
 
 log = logging.getLogger("uvicorn.error")  # uvicorn이 터미널(시연 서버는 journald)에 찍는 기록
@@ -26,10 +28,20 @@ log = logging.getLogger("uvicorn.error")  # uvicorn이 터미널(시연 서버�
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """서버가 켜질 때 한 번 (F5-1b): DB가 칸 암호화 이행을 마쳤는지 · DATA_KEY가 이 DB의 키인지 본다 — 아니면 화면을 열기 전에 서버가 서지 않는다
-    (일지를 다 쓰고 저장할 때가 아니라). 문장대로 하면 고쳐진다(check_encryption.startup_check). 시험(TestClient를 with 없이)에선 돌지 않는다."""
+    (일지를 다 쓰고 저장할 때가 아니라). 문장대로 하면 고쳐진다(check_encryption.startup_check). 테스트(TestClient를 with 없이)에선 돌지 않는다.
+    그다음 날마다 백업(F5-2a)을 뒤에서 건다 — 서버 시작은 백업을 기다리지 않고, 시작 검사에서 멈춘 DB는 백업하지 않는다."""
     with engine.connect() as connection:
         startup_check(connection)
-    yield
+        db_file = backups.database_file(connection)
+    daily = None
+    if db_file is not None:
+        backups.mark_pending(db_file)
+        daily = asyncio.create_task(backups.daily(db_file))   # 참조를 붙들어 둔다 — 버린 작업은 중간에 사라질 수 있다
+    try:
+        yield
+    finally:
+        if daily is not None:
+            daily.cancel()
 
 
 # API 문서(/docs · /openapi.json)는 개발 PC(APP_ENV=dev)에서만 — 시연 · 설치형에선 주소 구조를 내보내지 않는다 (P5 점검 2)
@@ -73,6 +85,7 @@ app.include_router(dashboard.router, prefix="/api")  # /api/dashboard (오늘 �
 app.include_router(memos.router, prefix="/api")      # /api/memos (대시보드 체크 목록)
 app.include_router(alerts.router, prefix="/api")     # /api/alerts/{id}/ack (확인 처리) · /api/alerts/pending (새 알림 폴링, P4 4-2) · /api/alerts (머리말 알림 창, F2)
 app.include_router(schedule.router, prefix="/api")   # /api/schedule (잡기 · 완료 · 취소) · /api/students/{id}/schedule (다음 일정, 4-6)
+app.include_router(backup.router, prefix="/api")     # /api/backup (백업 상태 · 지금 백업, F5-2a)
 
 
 mimetypes.add_type("font/woff2", ".woff2")  # 윈도우의 mimetypes 표엔 woff2가 없어 글꼴이 octet-stream으로 나간다 — 브라우저는 받지만 바로잡아 둔다

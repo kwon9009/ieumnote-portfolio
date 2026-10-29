@@ -57,3 +57,9 @@ LOGIN_LOCK_MINUTES = int(os.getenv("LOGIN_LOCK_MINUTES", 15))
 
 # 빌드한 화면(frontend/dist)을 FastAPI가 같이 내보낼 때의 위치. 비우면 화면은 내보내지 않는다 — 개발 PC에선 Vite가 화면을 맡는다
 FRONTEND_DIST = os.getenv("FRONTEND_DIST", "")
+
+# 백업 폴더(F5-2) — 비우면 DB 파일이 있는 폴더 아래 backups. 상대 경로는 DB 폴더 기준. 클라우드 동기화(OneDrive · Dropbox · Google Drive) · 네트워크 폴더는 거절한다.
+# 적은 폴더는 미리 만들어 둔다(없으면 USB를 뺀 것으로 보고 쓰지 않는다). .env엔 따옴표 없이 — 큰따옴표 안의 \b · \t 같은 글자는 다른 글자로 바뀐다
+BACKUP_DIR = os.getenv("BACKUP_DIR", "")
+if any(ord(letter) < 32 for letter in BACKUP_DIR):
+    raise RuntimeError("BACKUP_DIR에 보이지 않는 글자가 섞였습니다 — .env에서 따옴표를 빼고 적으세요(예: BACKUP_DIR=E:\\이음노트백업).")

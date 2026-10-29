@@ -156,8 +156,9 @@ text = f"""# 이음노트 시연 서버 설정 — deploy/install.sh 가 만들�
 APP_ENV=demo
 DATABASE_URL=sqlite:///{data_dir}/ieumnote.db
 JWT_SECRET={secrets.token_urlsafe(48)}
-# 학생 기록 칸 암호화 키(F5-1) — DB와 짝. 지우거나 바꾸면 이 DB를 열 수 없다
-DATA_KEY={secrets.token_urlsafe(32)}
+# 학생 기록 칸 암호화 키(F5-1) — DB · 백업과 짝. 지우거나 바꾸면 이 DB · 백업을 열 수 없다. 값은 바로 아래 data_key.sh가 넣는다
+# (암호화된 DB나 백업이 남아 있으면 새 키를 만들지 않고 멈춘다 — .env를 지우고 다시 설치하는 길에서도)
+DATA_KEY=
 DEMO_PASSWORD={pw}
 LOGIN_MAX_FAILURES=10
 LOGIN_LOCK_MINUTES=15
@@ -177,6 +178,10 @@ chmod 640 "$ENV_FILE"
 say "7/8 DB · 가상 데이터"
 cd "$APP_DIR/backend"
 run_as_svc() { runuser -u "$SVC_USER" -- env HOME="$DATA_DIR" PYTHONDONTWRITEBYTECODE=1 "$@"; }
+if [ -s "$DATA_DIR/ieumnote.db" ]; then   # 다시 설치할 때: 이행 전 백업(F5-2, update.sh와 같다) — 서비스를 끄기 전에, 실패하면 서비스는 켜진 채로 멈춘다(화면 빌드는 이미 새것)
+  run_as_svc .venv/bin/python -m app.backup \
+    || die "이행 전 백업을 만들지 못해 멈췄습니다 — 서비스는 아직 켜져 있습니다(화면은 방금 새로 빌드됨). 위 줄의 까닭대로 고친 뒤 같은 명령: bash $APP_DIR/deploy/install.sh ${DOMAIN:-}"
+fi
 systemctl stop ieumnote 2>/dev/null || true   # 다시 설치할 때: 이행하는 동안 옛 코드가 DB에 쓰지 않게(update.sh와 같다) — 새 서버엔 서비스가 없어 그냥 지나간다. 8/8에서 다시 켠다
 run_as_svc .venv/bin/alembic upgrade head \
   || die "DB 구조에서 멈췄습니다 — 서비스는 꺼진 채입니다(사이트가 열리지 않음). 위 오류의 마지막 줄대로 고친 뒤 같은 명령: bash $APP_DIR/deploy/install.sh ${DOMAIN:-}"

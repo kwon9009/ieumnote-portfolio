@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 새 코드 반영 — PC에서 push한 뒤 서버에서:  bash /opt/ieumnote/deploy/update.sh
-# 저장소 받기 → 파이썬 패키지 → 화면 빌드 → 암호화 키 → 서비스 멈춤 · DB 구조(alembic) → 서비스 재시작 → 확인. 가상 데이터는 그대로 둔다.
+# 저장소 받기 → 파이썬 패키지 → 암호화 키 → 설정 확인 · 이행 전 백업 → 화면 빌드 → 서비스 멈춤 · DB 구조(alembic) → 서비스 재시작 → 확인. 가상 데이터는 그대로 둔다.
 set -euo pipefail
 
 APP_DIR=/opt/ieumnote
@@ -25,22 +25,36 @@ if [ -z "${UPDATE_FROM:-}" ] && [ "$(sha256sum "$APP_DIR/deploy/update.sh" | cut
   UPDATE_FROM=$before exec bash "$APP_DIR/deploy/update.sh" "$@"
 fi
 
-say "빌드"
+say "파이썬 패키지"
 cd "$APP_DIR/backend"
 .venv/bin/pip install -q -r requirements.txt
-cd "$APP_DIR/frontend"
-npm ci --no-audit --no-fund --loglevel=error
-npm run build --silent
 
 say "암호화 키(DATA_KEY)"
 . "$APP_DIR/deploy/data_key.sh"
 ensure_data_key "$APP_DIR/backend/.env" "$DATA_DIR/ieumnote.db" "$APP_DIR/backend/.venv/bin/python"
 
+say "설정 확인 · 이행 전 백업"
+cd "$APP_DIR/backend"
+# 화면을 빌드하기 전에, 서비스를 끄기 전에 — 여기서 멈추면 화면 · API 모두 옛 판 그대로 돈다
+# 새 코드가 설정(.env)을 읽을 수 있는지 미리 본다(DB에는 붙지 않는다). 화면 빌드 폴더는 아직 옛것이라 여기선 보지 않는다(FRONTEND_DIST=) —
+# 지난 빌드가 망가졌어도 이 명령을 다시 돌리면 아래 '화면 빌드'가 고친다
+runuser -u "$SVC_USER" -- env HOME="$DATA_DIR" PYTHONDONTWRITEBYTECODE=1 FRONTEND_DIST= .venv/bin/python -c 'import app.main' \
+  || die "설정(.env) 오류 — 위 오류의 마지막 줄대로 고친 뒤 같은 명령: bash $APP_DIR/deploy/update.sh  (서비스는 옛 판 그대로 돌고 있습니다)"
+# 이행 전 백업(F5-2) — 온라인 백업이라 켜진 채로 일관된 사본이 뜬다. 명령으로 만든 백업이라 개수로 솎지 않고 14일 남는다
+runuser -u "$SVC_USER" -- env HOME="$DATA_DIR" PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m app.backup \
+  || die "이행 전 백업을 만들지 못해 멈췄습니다 — 서비스는 옛 판 그대로 돌고 있습니다. 위 줄의 까닭대로 고친 뒤 같은 명령: bash $APP_DIR/deploy/update.sh"
+
+say "화면 빌드"
+cd "$APP_DIR/frontend"
+npm ci --no-audit --no-fund --loglevel=error
+npm run build --silent
+cd "$APP_DIR/backend"
+# 새 화면 빌드까지 읽히는지 — 서비스를 끄기 전에 한 번 더(망가진 빌드로 서비스를 다시 켜지 않게)
+runuser -u "$SVC_USER" -- env HOME="$DATA_DIR" PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -c 'import app.main' \
+  || die "화면 빌드 결과를 읽지 못했습니다 — 서비스는 아직 켜져 있습니다(API는 옛 판). 위 오류의 마지막 줄대로 고친 뒤 같은 명령: bash $APP_DIR/deploy/update.sh"
+
 say "DB 구조"
 cd "$APP_DIR/backend"
-# 서비스를 끄기 전에 새 코드가 설정(.env)을 읽을 수 있는지 미리 본다 — .env 실수는 사이트가 켜진 채로 잡힌다(설정 · 빌드 폴더만 보고 DB에는 붙지 않는다)
-runuser -u "$SVC_USER" -- env HOME="$DATA_DIR" PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -c 'import app.main' \
-  || die "설정(.env) 오류 — 위 오류의 마지막 줄대로 고친 뒤 같은 명령: bash $APP_DIR/deploy/update.sh  (서비스는 옛 판 그대로 돌고 있습니다)"
 systemctl stop ieumnote   # 이행하는 동안 옛 코드가 DB에 쓰지 않게 — 아래 '서비스'에서 다시 켠다
 runuser -u "$SVC_USER" -- env HOME="$DATA_DIR" PYTHONDONTWRITEBYTECODE=1 .venv/bin/alembic upgrade head \
   || die "DB 구조에서 멈췄습니다 — 서비스는 꺼진 채입니다(사이트가 열리지 않음). 위 오류의 마지막 줄대로 고친 뒤 같은 명령: bash $APP_DIR/deploy/update.sh"
