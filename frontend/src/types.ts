@@ -380,6 +380,19 @@ export type PendingAlerts = {
     crisis_unacked: number
     newest_crisis_id: number | null
     newest_unacked_id: number | null
+    backup_attention: BackupAttention // 헤더 이름 옆 표시(F5-2b, 결정 46) — 백업에 문제가 있을 때만
+}
+
+// 백업 표시 (schemas/backup.py의 attention): backup = 백업 확인 필요 · db = 기록 파일(DB) 이상 · null = 없음
+export type BackupAttention = "backup" | "db" | null
+
+// GET · POST /api/backup의 응답 (schemas/backup.py의 BackupStatusOut, F5-2) — 경로 · 파일 이름 · 키는 오지 않는다
+export type BackupStatus = {
+    last_at: string | null      // 마지막 백업 시각 "2026-10-30T09:02:13"(한국 시간) — 없으면 아직 백업이 없거나, 지금 백업 폴더를 볼 수 없다(그때는 failure에 까닭)
+    running: boolean            // 백업 중(서버가 막 켜져 첫 시도가 끝나기 전도)
+    failed_at: string | null    // 마지막 백업 뒤에 실패했으면 그 시각
+    failure: string | null      // 그 까닭과 할 일 한 줄(상담사용 — 서버가 정한 글 그대로)
+    attention: BackupAttention
 }
 
 // 전교생 찾기의 한 줄 (schemas/student.py의 RosterItem, 4-9-b) — 누구인지 · 자리 · 담당만. 관심군 · 위험 · 동의는 오지 않는다(열람 기록 없는 명단, F4-1)

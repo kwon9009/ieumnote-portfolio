@@ -42,6 +42,8 @@ KEEP_TODAY = 10               # 오늘 것은 첫 백업 + 10개까지(지난 �
 CHECK_EVERY = timedelta(days=7)      # 백업을 다시 풀어 보는 간격
 CHECK_RETRY = timedelta(days=1)      # 풀어 보기가 실패했으면 하루 뒤 다시 — 통과할 때까지
 FUTURE_SLACK = timedelta(minutes=10) # 이름의 시각이 지금보다 이만큼 넘게 앞서면 시계가 틀렸던 때의 파일 — '가장 새 백업'으로 믿지 않는다
+ATTENTION_FRESH = 30.0       # 헤더 표시(F5-2b)는 이 초 안에 본 값을 그대로 — 20초 폴링마다 백업 폴더를 다시 읽지 않게
+ATTENTION_WAIT = 0.5         # 다시 볼 때 기다리는 한도(초) — 느린 USB가 위기 알림 폴링을 붙잡지 않게(넘으면 뒤에서 마저 본다)
 STALE_AFTER = timedelta(days=2)      # 마지막 백업이 이보다 오래되면 '확인 필요'
 DEADLINE_SECONDS = 30         # 다른 프로그램이 DB를 쥐고 있을 때 백업을 포기하는 시간
 FREE_MARGIN = 200 * 1024 * 1024      # 백업 뒤에도 남겨 둘 디스크 공간 — 백업이 마지막 공간을 써서 일지 저장이 실패하지 않게
@@ -52,21 +54,21 @@ KIND_LABEL = {"auto": "자동", "manual": "수동", "command": "명령"}
 
 # 상담사가 보는 한 줄(관리 창 · 503) — 까닭과 할 일만, 경로 · 키 · 값 없음. 출력 줄이라 윈도 기본 인코딩(cp949)에 있는 글자만 쓴다
 MESSAGES = {
-    "missing_db": "DB 파일이 없습니다.",
+    "missing_db": "DB 파일이 없습니다. 이음노트 담당자에게 알려 주세요.",
     "unreadable": "DB를 읽지 못했습니다. 이음노트 담당자에게 알려 주세요.",
     "busy_db": "다른 프로그램이 DB를 쓰고 있었습니다. 잠시 뒤 다시 눌러 주세요.",
-    "db_check": "DB 검사에서 문제가 나왔습니다. 이음노트 담당자에게 바로 알려 주세요.",
+    "db_check": "기록 파일(DB)에 이상이 있습니다. 이음노트 담당자에게 바로 알려 주세요.",   # 헤더 한 줄과 같은 글(F5-2b) — '검사'는 심리검사로 읽혀서 쓰지 않는다
     "key": "DATA_KEY가 이 DB의 키가 아닙니다. 이음노트 담당자에게 알려 주세요.",
     "too_big": "DB가 너무 큽니다(1GB 넘음). 이음노트 담당자에게 알려 주세요.",
-    "missing_drive": "백업 폴더가 보이지 않습니다(USB를 뺐을 수 있습니다). USB를 꽂은 뒤 '지금 백업'을 눌러 주세요.",
+    "missing_drive": "백업 폴더가 보이지 않습니다(USB를 뺐을 수 있습니다). USB를 꽂은 뒤 '지금 백업'을 눌러 주세요. 꽂았는데도 그대로면 이음노트 담당자에게 알려 주세요.",
     "refused": "백업 폴더가 {where} 안이라 쓰지 않았습니다. 이음노트 담당자에게 알려 주세요.",
     "disk": "백업할 디스크 공간이 모자랍니다. 이음노트 담당자에게 알려 주세요.",
     "write": "백업 폴더에 쓸 수 없습니다. 이음노트 담당자에게 알려 주세요.",
     "verify": "백업 파일을 다시 열어 보지 못했습니다. 이음노트 담당자에게 알려 주세요.",
-    "check": "지난 백업을 풀어 보지 못했습니다. 이음노트 담당자에게 알려 주세요.",
+    "check": "지난 백업 파일이 열리지 않았습니다. 이음노트 담당자에게 알려 주세요.",
     "unsupported": "이 PC의 SQLite가 백업 기능(serialize)을 지원하지 않습니다. 이음노트 담당자에게 알려 주세요.",
     "unexpected": "백업 중 예상하지 못한 문제가 생겼습니다. 이음노트 담당자에게 알려 주세요.",
-    "folder": "백업 폴더를 열어 볼 수 없습니다(권한). 이음노트 담당자에게 알려 주세요.",
+    "folder": "백업 폴더를 열어 볼 수 없습니다. 이음노트 담당자에게 알려 주세요.",
 }
 FOLDER_KINDS = ("missing_drive", "refused", "folder")   # 폴더 문제 — 상태는 저장된 실패가 아니라 지금 다시 본다
 DB_KINDS = ("missing_db", "unreadable", "db_check", "key", "too_big", "unsupported")   # DB 쪽 문제 — USB 같은 폴더 문제보다 먼저 보인다
@@ -143,7 +145,10 @@ def refused(real: str, places: Places) -> tuple[str, str] | None:
         return ("refused", "네트워크 폴더")
     lowered = os.path.normcase(real)
     for kind, root in places.sync_roots:
-        root = os.path.normcase(os.path.realpath(root))
+        try:
+            root = os.path.normcase(os.path.realpath(root))
+        except OSError:   # 풀 수 없는 동기화 폴더 — 적힌 글자 그대로 견준다
+            root = os.path.normcase(root)
         if lowered == root or lowered.startswith(root.rstrip("\\/") + os.sep):
             return ("refused", kind)
     if any(part.lower() in GOOGLE_NAMES for part in Path(real).parts):
@@ -262,7 +267,12 @@ def folder_problem(folder: Path) -> tuple[str, str] | None:
     .env의 BACKUP_DIR로 정한 폴더는 미리 만들어 둬야 한다 — 없으면 USB를 뺀 것으로 본다
     (같은 드라이브 글자로 꽂힌 다른 USB에 폴더를 새로 만들어 백업을 흘리지 않게). 기본 폴더(DB 폴더 아래 backups)만 앱이 만든다"""
     places = system_places()
-    found = refused(str(folder), places) or refused(os.path.realpath(folder), places)
+    found = refused(str(folder), places)
+    if found is None:
+        try:
+            found = refused(os.path.realpath(folder), places)
+        except OSError:   # 경로를 풀다 난 오류(상한 USB 등) — 상태가 오류(500)가 아니라 '볼 수 없는 폴더'로
+            return ("folder", "")
     if found is None and BACKUP_DIR:
         try:
             exists = folder.is_dir()
@@ -631,6 +641,7 @@ def made_on(folder: Path, db_stem: str, day: date) -> bool:
 # ── 백업 한 번 · 상태 ─────────────────────────────────────────
 
 _lock = threading.Lock()
+_attention_lock = threading.Lock()   # 헤더 표시를 새로 보는 일(attention)을 하나만 띄우게
 _state: dict[str, dict] = {}   # DB 파일마다: running · pending(서버가 켜진 뒤 첫 시도 전) · failure(kind, message, at) · logged
 
 
@@ -656,6 +667,7 @@ def run(db_file: Path, kind: str, counselor_id: int | None = None, ip: str | Non
         raise failed
     state["failure"] = None
     state["logged"] = None
+    _stale_mark(state)
     return made
 
 
@@ -697,6 +709,7 @@ def _fail(db_file: Path, error: BackupError, slot: str = "failure") -> None:
     """상태에 남긴다 — slot: failure(백업) · check_failure(풀어 보기 — 다음 풀어 보기가 통과할 때까지)"""
     state = _state.setdefault(str(db_file), {})
     state[slot] = (error.kind, error.message, now_kst())
+    state["attention_seen"] = ("db" if error.kind == "db_check" else "backup", 0.0)   # 헤더 표시는 바로 '문제'로 — 다음 폴링이 새로 보되, 느려도 그사이 점이 사라지지 않게
     if state.get("logged") != error.kind:   # 같은 실패는 서버 기록에 한 번만(종류가 바뀌면 다시)
         state["logged"] = error.kind
         log.warning("백업하지 못했습니다(%s) · 대상 DB: %s · 폴더: %s", error.kind, db_file, folder_for(db_file))
@@ -734,8 +747,51 @@ def status(db_file: Path) -> dict:
         attention = "db" if failure[0] == "db_check" else "backup"
     elif last_at and not running and now_kst() - last_at > STALE_AFTER:
         attention = "backup"
+    _state.setdefault(str(db_file), {})["attention_seen"] = (attention, time.monotonic())   # 헤더 폴링이 이 값을 쓴다(attention)
     return {"last_at": last_at, "running": running, "failed_at": failure[2] if failure else None,
             "failure": failure[1] if failure else None, "attention": attention}
+
+
+def attention(db_file: Path | None) -> str | None:
+    """헤더 폴링이 함께 받는 표시 하나(F5-2b, 결정 46) — 이름 옆 점 · DB 이상 한 줄. 위기 알림 폴링을 붙잡지 않게
+    ATTENTION_FRESH초 안에 본 값은 그대로 쓰고, 다시 볼 때도 ATTENTION_WAIT초까지만 기다린다(느린 USB면 지난 값 — 뒤에서 마저 본다).
+    상태를 못 읽으면 '확인 필요'(backup) — 백업이 멈춘 날 표시까지 사라지지 않게"""
+    if db_file is None:
+        return None
+    state = _state.setdefault(str(db_file), {})
+    seen = state.get("attention_seen")
+    if seen is not None and time.monotonic() - seen[1] < ATTENTION_FRESH:
+        return seen[0]
+    with _attention_lock:   # 폴링이 한꺼번에 와도 새로 보는 일은 하나만
+        worker = state.get("attention_worker")
+        started = worker is None or not worker.is_alive()   # 이미 보고 있으면(느린 폴더) 기다리지 않고 지난 값
+        if started:
+            worker = threading.Thread(target=_see_attention, args=(db_file,), daemon=True)
+            worker.start()
+            state["attention_worker"] = worker
+    if started:
+        worker.join(ATTENTION_WAIT)
+    seen = state.get("attention_seen")
+    return seen[0] if seen is not None else None
+
+
+def _stale_mark(state: dict) -> None:
+    """상태가 바뀌었다 — 다음 폴링이 표시를 새로 보게 하되, 그때까지는 지난 값"""
+    seen = state.get("attention_seen")
+    if seen is not None:
+        state["attention_seen"] = (seen[0], 0.0)
+
+
+def _see_attention(db_file: Path) -> None:
+    """status()가 표시를 새로 적는다(attention_seen) — 못 읽으면 '확인 필요'(원인은 서버 기록에 한 번)"""
+    try:
+        status(db_file)
+    except Exception:
+        state = _state.setdefault(str(db_file), {})
+        state["attention_seen"] = ("backup", time.monotonic())
+        if not state.get("attention_logged"):
+            state["attention_logged"] = True
+            log.exception("백업 상태를 보지 못함(헤더 표시) · 대상 DB: %s", db_file)
 
 
 # ── 주 1회 풀어 보기 ──────────────────────────────────────────
@@ -813,6 +869,7 @@ def check_if_due(db_file: Path) -> str | None:
         _fail(db_file, BackupError("check"), slot="check_failure")
     else:
         _state.setdefault(str(db_file), {})["check_failure"] = None
+        _stale_mark(_state[str(db_file)])
     return problem or "이상 없음"
 
 
@@ -845,6 +902,15 @@ def _failed_name(last: tuple[datetime, str] | None) -> str | None:
 
 # ── 서버가 켜져 있는 동안 ─────────────────────────────────────
 
+def check_db(db_file: Path) -> None:
+    """DB만 검사한다(메모리 사본뿐 — 파일은 쓰지 않는다). DB 쪽 문제면 상태에 남긴다"""
+    try:
+        snapshot(db_file)
+    except BackupError as error:
+        if error.kind in DB_KINDS:
+            _fail(db_file, error)
+
+
 def mark_pending(db_file: Path) -> None:
     """서버가 켜진 직후 — 첫 시도가 끝날 때까지 상태는 '진행 중'(켜자마자 연 창이 '오래됨'으로 보이지 않게).
     지난 풀어 보기가 실패였으면 그 표시를 되살린다 — 다시 켜도 다음 풀어 보기가 통과할 때까지 남게"""
@@ -867,7 +933,10 @@ async def daily(db_file: Path) -> None:
 
 def daily_once(db_file: Path) -> None:
     """무엇이 잘못돼도 서버를 멈추지 않는다 — 서버 기록 한 줄 + 상태"""
+    first = _state.setdefault(str(db_file), {}).get("pending")   # 서버가 켜진 뒤 첫 시도
     try:
+        if first:
+            check_db(db_file)   # 켤 때 한 번은 DB를 검사한다(오늘 백업이 있어도, 백업 폴더를 볼 수 없어도) — 다시 켜서 'DB 이상' 줄이 고치지도 않고 사라지지 않게
         if not made_on(folder_for(db_file), db_file.stem, now_kst().date()):
             run(db_file, "auto")
         check_if_due(db_file)

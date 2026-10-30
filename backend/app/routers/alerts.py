@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, selectinload
 
+from ..core import backups
 from ..core.clock import now_kst
 from ..database import get_db
 from ..deps import get_current_counselor, get_my_alert  # get_my_alert: 주소의 alert_id가 '내 학생의 알림'일 때만 (아니면 404)
@@ -63,6 +64,7 @@ def pending_alerts(
         "crisis_unacked": len(crisis),
         "newest_crisis_id": crisis[0].id if crisis else None,
         "newest_unacked_id": unacked[0].id if unacked else None,
+        "backup_attention": backups.attention(backups.database_file(db.connection())),  # 헤더 이름 옆 표시(F5-2b) — 열람 기록 없음
     }
 
 

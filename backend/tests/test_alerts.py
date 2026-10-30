@@ -111,23 +111,23 @@ def test_pending_counts_only_my_unacknowledged_alerts_without_an_audit_row(clien
     me = login_as("test@school.kr")
     other = login_as("other@school.kr")
     crisis_alert_for(client, other, "1-1-02")  # 남의 학생 — 내 수에 들어가면 안 된다
-    assert pending(client, me) == {"unacked": 0, "crisis_unacked": 0, "newest_crisis_id": None, "newest_unacked_id": None}
+    assert pending(client, me) == {"unacked": 0, "crisis_unacked": 0, "newest_crisis_id": None, "newest_unacked_id": None, "backup_attention": None}
 
     first, _ = crisis_alert_for(client, me, "2-1-07")
     second, second_run = crisis_alert_for(client, me, "3-2-12")
-    assert pending(client, me) == {"unacked": 2, "crisis_unacked": 2, "newest_crisis_id": second, "newest_unacked_id": second}
+    assert pending(client, me) == {"unacked": 2, "crisis_unacked": 2, "newest_crisis_id": second, "newest_unacked_id": second, "backup_attention": None}
 
     answer(client, me, second_run, 9, 0)  # 답을 낮춤 → 확인 권장: 미확인이지만 띠엔 오르지 않는다
-    assert pending(client, me) == {"unacked": 2, "crisis_unacked": 1, "newest_crisis_id": first, "newest_unacked_id": second}  # 확인 권장도 미확인이다
+    assert pending(client, me) == {"unacked": 2, "crisis_unacked": 1, "newest_crisis_id": first, "newest_unacked_id": second, "backup_attention": None}  # 확인 권장도 미확인이다
 
     client.post(f"/api/alerts/{first}/ack", headers=me)
-    assert pending(client, me) == {"unacked": 1, "crisis_unacked": 0, "newest_crisis_id": None, "newest_unacked_id": second}
+    assert pending(client, me) == {"unacked": 1, "crisis_unacked": 0, "newest_crisis_id": None, "newest_unacked_id": second, "backup_attention": None}
 
     # 검사 밖의 알림(실시 없음 — P3 키워드 감지 등)은 답으로 상태를 정할 수 없으니 '위기'로 센다
     outside = RiskAlert(student_id=student_id_of(client, me, "2-1-07"), source="keyword_gate", detail="검사 밖의 신호", created_at=now_kst())
     db.add(outside)
     db.commit()
-    assert pending(client, me) == {"unacked": 2, "crisis_unacked": 1, "newest_crisis_id": outside.id, "newest_unacked_id": outside.id}
+    assert pending(client, me) == {"unacked": 2, "crisis_unacked": 1, "newest_crisis_id": outside.id, "newest_unacked_id": outside.id, "backup_attention": None}
 
     db.expire_all()
     assert db.query(AuditLog).filter(AuditLog.action.in_(["view_dashboard", "view_alerts"])).count() == 0  # 폴링은 열람 기록을 남기지 않는다 (결과 열람 view_run은 별개)

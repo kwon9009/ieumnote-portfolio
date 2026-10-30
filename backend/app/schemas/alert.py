@@ -39,6 +39,7 @@ class PendingAlertsOut(BaseModel):
     crisis_unacked: int  # 그중 지금도 '위기' 상태인 것 — 대시보드 띠에 오르는 수
     newest_crisis_id: int | None  # 띠에 오를 가장 최근 알림의 번호 — 바뀌면 화면이 대시보드를 다시 받는다
     newest_unacked_id: int | None  # 수준과 상관없이 가장 최근 미확인 알림의 번호 — '확인 1건 + 새 확인 권장 1건'처럼 수가 그대로인 변화도 잡으려고
+    backup_attention: Literal["backup", "db"] | None = None  # 헤더 이름 옆 표시(F5-2b, 결정 46): backup = 백업 확인 필요 · db = 기록 파일(DB) 이상(헤더 한 줄) — 새 요청 없이 이 폴링에 얹는다
 
 
 class AlertListOut(BaseModel):

@@ -604,6 +604,76 @@ def test_api_status_and_back_up_now(client, login_as, tmp_path):
     assert (sorted(repo_backups.iterdir()) if repo_backups.is_dir() else None) == before
 
 
+def test_header_polling_carries_the_backup_mark(client, login_as, tmp_path, monkeypatch):
+    """헤더의 20초 폴링(/api/alerts/pending)이 백업 표시를 함께 받는다(F5-2b, 결정 46): 평소 없음 · 백업 문제면 backup · DB 이상이면 db.
+    백업 상태를 못 읽으면 '확인 필요'(backup)로 — 표시가 사라지지 않게. 느린 폴더도 폴링을 0.5초 넘게 붙잡지 않는다"""
+    headers = login_as("test@school.kr")
+    monkeypatch.setattr(backups, "ATTENTION_FRESH", 0)   # 폴링마다 새로 본다(테스트)
+    poll = lambda: client.get("/api/alerts/pending", headers=headers).json()["backup_attention"]
+    assert poll() is None
+    monkeypatch.setattr(backups, "BACKUP_DIR", str(tmp_path / "usb"))   # USB를 꽂지 않았다
+    assert poll() == "backup"
+    monkeypatch.setattr(backups, "BACKUP_DIR", "")
+    monkeypatch.setattr(backups, "integrity_problems", lambda _connection: ["row 3 missing from index uq_students_seat"])
+    assert client.post("/api/backup", headers=headers).status_code == 503
+    assert poll() == "db"
+    monkeypatch.setattr(backups, "status", lambda _db_file: 1 / 0)
+    response = client.get("/api/alerts/pending", headers=headers)
+    assert response.status_code == 200 and response.json()["backup_attention"] == "backup"
+
+    def slow_status(db_file):   # 응답이 느린 USB
+        time.sleep(3)
+        return {"attention": None}
+
+    monkeypatch.setattr(backups, "status", slow_status)
+    started = time.monotonic()
+    response = client.get("/api/alerts/pending", headers=headers)
+    assert response.status_code == 200 and time.monotonic() - started < 2 and response.json()["unacked"] == 0   # 위기 알림 수는 기다리지 않고
+
+
+def test_unresolvable_folder_path_is_a_folder_problem(client, tmp_path, monkeypatch):
+    """경로를 풀다 난 오류(상한 USB 등 — 파이썬이 그대로 올리는 오류 번호)는 상태 오류(500)가 아니라 '백업 폴더를 열어 볼 수 없습니다', 표시는 '확인 필요'"""
+    path = small_db(tmp_path / "school" / "test.db")
+
+    def broken(_path, *args, **kwargs):
+        raise OSError(22, "인식할 수 없는 볼륨")
+
+    monkeypatch.setattr(backups.os.path, "realpath", broken)
+    shown = backups.status(path)
+    assert shown["attention"] == "backup" and shown["failure"] == backups.MESSAGES["folder"]
+
+
+def test_mark_right_after_a_failure_does_not_wait_for_a_slow_folder(client, login_as, monkeypatch):
+    """실패가 남은 바로 뒤엔 헤더 표시가 '확인 필요' — 폴더를 다시 보는 일이 느려도(느린 USB) 그사이 점이 사라지지 않는다"""
+    headers = login_as("test@school.kr")
+    poll = lambda: client.get("/api/alerts/pending", headers=headers).json()["backup_attention"]
+    assert poll() is None
+    monkeypatch.setattr(backups.shutil, "disk_usage", lambda _folder: shutil._ntuple_diskusage(10**9, 10**9 - 1000, 1000))
+    assert client.post("/api/backup", headers=headers).status_code == 503
+
+    def slow_status(db_file):
+        time.sleep(3)
+        return {"attention": None}
+
+    monkeypatch.setattr(backups, "status", slow_status)
+    started = time.monotonic()
+    assert poll() == "backup" and time.monotonic() - started < 2
+
+
+def test_restart_keeps_the_db_problem_line(client, tmp_path, monkeypatch):
+    """서버를 다시 켜도 'DB 이상'이 고치지도 않고 사라지지 않는다 — 오늘 백업이 이미 있어도 켤 때 한 번은 DB를 검사한다(파일은 쓰지 않는다)"""
+    path = small_db(tmp_path / "school" / "test.db")
+    backups.run(path, "auto")   # 아침 백업
+    monkeypatch.setattr(backups, "integrity_problems", lambda _connection: ["row 3 missing from index uq_students_seat"])
+    with pytest.raises(backups.BackupError):
+        backups.run(path, "manual")   # 저녁 '지금 백업'에서 DB 이상
+    assert backups.status(path)["attention"] == "db"
+    backups._state.pop(str(path), None)   # PC를 다시 켰다
+    backups.mark_pending(path)
+    backups.daily_once(path)
+    assert backups.status(path)["attention"] == "db" and len(made_files(path.parent / "backups")) == 1
+
+
 def test_api_busy_and_refused_folder(client, login_as, tmp_path, monkeypatch):
     """백업 중이면 409 · 거절 폴더면 503 — 한국어 한 줄, 경로 없음"""
     headers = login_as("test@school.kr")

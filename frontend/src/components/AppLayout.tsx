@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Link, NavLink, Outlet, useNavigate } from "react-router"
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router"
 
 import { ApiError, getMe, getPendingAlerts, lockScreen, logout } from "../api"
 import type { CounselorOut, PendingAlerts } from "../types"
 import AlertsMenu from "./AlertsMenu"
+import ManageMenu from "./ManageMenu"
 import ServerCheck from "./ServerCheck"
 
 const POLL_MS = 20_000 // 새 알림을 몇 초마다 묻나 — 설치형 PC 한 대면 폴링으로 충분 (DEV_FLOW 4-2). 머리말이 묻는다(F2) — 어느 화면에서든 수가 보이게, 전엔 홈만
@@ -18,16 +19,27 @@ export type AlertsContext = {
 // 같은 값이면 상태를 바꾸지 않는다 — 20초마다 홈이 괜히 다시 비교하지 않게
 function samePending(a: PendingAlerts, b: PendingAlerts): boolean {
     return a.unacked === b.unacked && a.crisis_unacked === b.crisis_unacked
-        && a.newest_crisis_id === b.newest_crisis_id && a.newest_unacked_id === b.newest_unacked_id
+        && a.newest_crisis_id === b.newest_crisis_id && a.newest_unacked_id === b.newest_unacked_id && a.backup_attention === b.backup_attention
 }
 
-// 로그인한 뒤의 공통 틀: 위쪽 머리말(로고, 메뉴, 서버 끊김 알림, 준비 중인 기능, 알림, 이름, 잠금, 로그아웃) + 아래 내용(Outlet)
+// 헤더에서 여는 창 — 한 번에 하나만(F5-2b: 키보드로 알림 창을 연 채 이름을 눌러도 두 창이 겹치지 않게)
+type HeaderPanel = "alerts" | "manage"
+
+// 로그인한 뒤의 공통 틀: 위쪽 헤더(로고, 메뉴, 서버 끊김 알림 · DB 이상 한 줄, 준비 중인 기능, 알림, 이름('관리' 창), 잠금, 로그아웃) + 아래 내용(Outlet)
 function AppLayout() {
     const navigate = useNavigate() // 코드에서 다른 주소로 이동할 때 쓰는 함수
+    const { pathname } = useLocation()
     const [me, setMe] = useState<CounselorOut | null>(null) // 로그인한 사람 정보. 없으면 null
     const [pending, setPending] = useState<PendingAlerts | null>(null)
     const [pollFailed, setPollFailed] = useState(false)
     const pollFailures = useRef(0) // 폴링 연속 실패 수 — 한두 번 끊김은 조용히, 1분 넘게 끊기면 알린다
+    const [panelOn, setPanelOn] = useState<{ which: HeaderPanel; path: string } | null>(null) // 연 헤더 창과 연 화면의 주소
+    if (panelOn !== null && panelOn.path !== pathname) {
+        setPanelOn(null) // 다른 화면으로 가면 닫는다 — 마우스 없이 떠났다가 돌아와도 창이 저절로 다시 열리지 않게
+    }
+    const openPanel = panelOn !== null && panelOn.path === pathname ? panelOn.which : null
+    const openAlerts = useCallback((open: boolean) => setPanelOn(open ? { which: "alerts", path: pathname } : null), [pathname])
+    const openManage = useCallback((open: boolean) => setPanelOn(open ? { which: "manage", path: pathname } : null), [pathname])
 
     // 틀이 처음 그려진 뒤 한 번: 내가 누구인지 서버에 묻는다
     useEffect(() => {
@@ -89,10 +101,16 @@ function AppLayout() {
           <NavLink to="/assess">검사 시작</NavLink>
         </nav>
         <ServerCheck />
+        {/* DB 이상은 그때만 헤더에 한 줄 — 상한 DB는 학생을 빠뜨린 채 보일 수 있다(F5-2b, 결정 46). 드물고 급한 일이라 나타날 때 스크린 리더가 바로 읽는다(alert) */}
+        {pending?.backup_attention === "db" && (
+          <span className="db-notice" role="alert">기록 파일(DB)에 이상이 있습니다. 이음노트 담당자에게 바로 알려 주세요.</span>
+        )}
         <div className="account">
           <Link to="/planned" className="account-link">준비 중인 기능</Link>  {/* 메뉴가 아니라 이름 옆 링크 — 메뉴는 4개 상한 (F1, 결정 27) */}
-          <AlertsMenu pending={pending} onChanged={refreshPending} />  {/* 알림 단추 + 창 (F2, 피드백 ①) — 메뉴가 아니라 머리말 단추 */}
-          {me && <span>{me.name} 선생님</span>}
+          <AlertsMenu pending={pending} onChanged={refreshPending} open={openPanel === "alerts"} onOpen={openAlerts} />  {/* 알림 버튼 + 창 (F2, 피드백 ①) — 메뉴가 아니라 헤더 버튼 */}
+          {me && (
+            <ManageMenu name={me.name} attention={pending?.backup_attention ?? null} open={openPanel === "manage"} onOpen={openManage} onChanged={refreshPending} />
+          )}  {/* 이름 버튼 + '관리' 창 (F5-2b) — 백업 상태 한 줄 · 지금 백업 */}
           <button type="button" className="line-button" onClick={lockScreen}>잠금</button>  {/* 즉시 잠금 (F1, 피드백 ⑦) — 15분 자리 비움 잠금과 같은 창, 비밀번호로 풀린다 */}
           <button type="button" className="line-button" onClick={handleLogout}>로그아웃</button>
         </div>

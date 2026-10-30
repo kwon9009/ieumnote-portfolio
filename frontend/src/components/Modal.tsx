@@ -34,8 +34,11 @@ function Modal({ labelledBy, onClose, onEscape, className, children }: {
       if (active instanceof HTMLElement && active.closest(".app-header .account")) {
         return // 머리말의 알림 · 잠금 · 로그아웃은 창(z 40)보다 위에서 따로 움직인다 — 그 안의 Tab · Esc는 가로채지 않는다 (F2)
       }
-      if (event.key === "Escape" && document.querySelector(".alerts-panel")) {
-        return // 머리말 알림 창이 열려 있으면 Esc는 그 창부터 닫는다 (AlertsMenu)
+      if (event.key === "Escape" && event.defaultPrevented) {
+        return // 헤더 창이 이 Esc로 이미 닫혔다(키보드로 헤더 창을 먼저 열면 그 창의 처리기가 먼저 돈다) — 날짜 창 · 쓰던 일정은 그대로
+      }
+      if (event.key === "Escape" && document.querySelector(".header-panel")) {
+        return // 헤더 창(알림 · 관리)이 열려 있으면 Esc는 그 창부터 닫는다 (AlertsMenu · ManageMenu, F5-2b)
       }
       const inside = root.contains(active)
       if (event.key === "Escape") {

@@ -180,11 +180,13 @@ try {
   check("로그인 → 홈", await waitFor("location.pathname === '/' && !!document.querySelector('.dash-main')", 15000))
   await sleep(600)
 
-  // 홈 · '일정 추가' 칸 · 알림 창
+  // 홈 · '일정 추가' 칸 · 알림 창 · 관리 창(F5-2b)
   await audit("홈", "!!document.querySelector('.dash-main')")
   await audit("홈 '일정 추가' 칸", "!!document.querySelector('.dash-side .schedule-form')", await clickText(".dash-label button", "일정 추가"))
   await audit("머리말 알림 창", "!!document.querySelector('.alerts-panel')", await click(".alerts-button"))
   await click(".alerts-button"); await sleep(200)
+  await audit("헤더 관리 창", "!!document.querySelector('.manage-panel') && !document.querySelector('.manage-status').textContent.includes('불러오는 중')", await click(".manage-button"))
+  await click(".manage-button"); await sleep(200)
 
   // 학생 목록 · '담당 없음' · 학생 등록
   await go(`${BASE}/students`)

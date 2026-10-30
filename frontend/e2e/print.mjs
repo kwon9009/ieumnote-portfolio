@@ -97,6 +97,15 @@ try {
   check("케이스 인쇄: 선택 상자는 고른 글자만 · 상태 표시줄 끝에 ' · '가 남지 않음", caseState.selects.length > 0 && caseState.selects.every((a) => a === "none") && !caseState.meta.endsWith("·"), caseState)
   await printing(false)
 
+  // 헤더 '관리' 창(F5-2b)을 연 채 인쇄해도 창이 종이에 남지 않는다 — 헤더 묶음 안에 있어 헤더와 함께 빠진다
+  await evaluate("document.querySelector('.manage-button')?.click()")
+  const manageOpen = await waitFor("!!document.querySelector('.manage-panel')", 5000)
+  await printing(true)
+  const manageShown = await evaluate(`${SHOWN}('.manage-panel, .manage-panel button').length`)
+  check("관리 창을 연 채 케이스 인쇄: 창 · 그 안 버튼이 남지 않음", manageOpen && manageShown === 0, { manageOpen, manageShown })
+  await printing(false)
+  await evaluate("document.querySelector('.manage-button')?.click()")
+
   // 결과 화면(위기 응답 실시): '위기 응답' 표시 · 알림 카드 · 문항 · '진단이 아닙니다'가 남고 '확인하기' · '← 돌아가기'는 빠진다 — 미확인 카드는 '미확인' 글자가 말한다
   const runs = (await api("GET", `/api/students/${haru.id}/runs`)).body.runs
   const crisisRun = runs.find((run) => run.alert_level === "crisis")

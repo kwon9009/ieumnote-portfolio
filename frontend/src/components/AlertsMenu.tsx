@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type RefObject } from "react"
-import { useLocation } from "react-router"
 
 import { ackAlert, ApiError, getAlerts } from "../api"
 import { todayISO } from "../format"
@@ -9,14 +8,14 @@ import AlertRow from "./AlertRow"
 
 // 머리말 '알림' 단추 + 알림 창 (F2, 피드백 ① — 머리말에서, 많아도 전부 확인). 수는 머리말의 폴링(AppLayout)이 준다 — 어느 화면에서든 보인다.
 // 창은 단추 아래로 펼쳐지는 목록이다(모달이 아님 — 뒤 화면을 어둡게 가리지 않고, 날짜 창 위에서도 열린다). 미확인은 전부, 확인한 알림은 20건씩 '더 보기'.
-// 열 때마다 서버에 열람 기록 한 줄(학생 이름 · 위기 내용이 나오므로). Esc · 바깥 누르기 · '닫기' · 다른 화면으로 가면 닫힌다(Esc는 초점을 단추로 — 날짜 창이 떠 있으면 그 창으로 — 돌려준다)
-function AlertsMenu({ pending, onChanged }: {
+// 열 때마다 서버에 열람 기록 한 줄(학생 이름 · 위기 내용이 나오므로). Esc · 바깥 누르기 · '닫기' · 다른 화면으로 가면 닫힌다(Esc · '닫기'는 초점을 버튼으로 — 날짜 창이 떠 있으면 그 창으로 — 돌려준다).
+// 헤더 창(알림 · 관리)은 한 번에 하나라 열림은 AppLayout이 정한다(F5-2b)
+function AlertsMenu({ pending, onChanged, open, onOpen }: {
   pending: PendingAlerts | null // 머리말 폴링의 마지막 값 — 아직 모르면 null
   onChanged: () => void // 창에서 확인 처리를 했을 때 — 머리말 수와 홈 화면을 바로 다시 맞춘다
+  open: boolean // AppLayout이 연 화면의 주소와 함께 기억한다 — 다른 화면으로 가면(줄의 결과 링크 포함) 저절로 닫힌다
+  onOpen: (open: boolean) => void
 }) {
-  const location = useLocation()
-  const [openOn, setOpenOn] = useState<string | null>(null) // 창을 연 화면의 주소 — 다른 화면으로 가면(줄의 결과 링크 포함) 저절로 닫힌다
-  const open = openOn === location.pathname
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
 
@@ -27,7 +26,7 @@ function AlertsMenu({ pending, onChanged }: {
     function onPointerDown(event: MouseEvent) {
       const target = event.target as Node
       if (!panel.current?.contains(target) && !button.current?.contains(target)) {
-        setOpenOn(null) // 바깥을 누르면 닫는다 (단추는 제 onClick이 여닫는다)
+        onOpen(false) // 바깥을 누르면 닫는다 (버튼은 제 onClick이 여닫는다)
       }
     }
     function onKey(event: KeyboardEvent) {
@@ -35,11 +34,14 @@ function AlertsMenu({ pending, onChanged }: {
         return // 잠금 · 만료 창이 떠 있으면 가로채지 않는다
       }
       const active = document.activeElement
-      if (panel.current?.contains(active) || active === button.current || active === document.body) {
+      const inModal = active instanceof Element && active.closest(".modal") !== null // 날짜 창 안 — 날짜 창은 헤더 창이 있으면 Esc를 양보한다(F5-2b)
+      if (panel.current?.contains(active) || active === button.current || active === document.body || inModal) {
         event.preventDefault()
-        setOpenOn(null)
-        const modal = document.querySelector<HTMLElement>(".modal")
-        ;(modal ?? button.current)?.focus() // 연 자리로 — 날짜 창이 떠 있으면 그 창으로(창 밖 단추에 남으면 Esc · Tab이 창에 닿지 않는다), 아니면 단추로
+        onOpen(false)
+        if (!inModal) {
+          const modal = document.querySelector<HTMLElement>(".modal")
+          ;(modal ?? button.current)?.focus() // 연 자리로 — 날짜 창이 떠 있으면 그 창으로(창 밖 단추에 남으면 Esc · Tab이 창에 닿지 않는다), 아니면 단추로
+        }
       }
     }
     document.addEventListener("mousedown", onPointerDown)
@@ -48,7 +50,14 @@ function AlertsMenu({ pending, onChanged }: {
       document.removeEventListener("mousedown", onPointerDown)
       document.removeEventListener("keydown", onKey)
     }
-  }, [open])
+  }, [open, onOpen])
+
+  // '닫기': Esc와 같이 초점을 연 자리로 돌려준다 — 버튼이 사라지면 초점이 body로 떨어진다(F5-2b)
+  function dismiss() {
+    onOpen(false)
+    const modal = document.querySelector<HTMLElement>(".modal")
+    ;(modal ?? button.current)?.focus()
+  }
 
   const unacked = pending?.unacked ?? 0
   const crisis = pending?.crisis_unacked ?? 0 // 그중 아직 위기 응답인 것 — 수 배지가 점토색, 낭독기 이름엔 'M건' (F4-4 사용자 리뷰: 글자 뱃지 없이 예전처럼)
@@ -62,19 +71,20 @@ function AlertsMenu({ pending, onChanged }: {
         aria-controls="alerts-panel"
         aria-label={unacked > 0 ? `알림, 미확인 ${unacked}건${crisis > 0 ? ` · ${ALERT_LEVEL_LABEL.crisis} ${crisis}건` : ""}` : "알림"}
         data-crisis={crisis > 0}
-        onClick={() => setOpenOn(open ? null : location.pathname)}
+        onClick={() => onOpen(!open)}
       >
         알림{unacked > 0 && <span className="alerts-count">{unacked}</span>}
       </button>
-      {open && <AlertsPanel panelRef={panel} onClose={() => setOpenOn(null)} onChanged={onChanged} />}
+      {open && <AlertsPanel panelRef={panel} onClose={() => onOpen(false)} onDismiss={dismiss} onChanged={onChanged} />}
     </>
   )
 }
 
 // 창의 내용: 열 때 한 번 받는다(미확인 전부 + 확인한 알림 20건). 확인 처리는 그 줄만 고친다 — 줄이 사라지지 않고 '○○ 확인'으로 남아 무엇을 했는지 보인다
-function AlertsPanel({ panelRef, onClose, onChanged }: {
+function AlertsPanel({ panelRef, onClose, onDismiss, onChanged }: {
   panelRef: RefObject<HTMLDivElement | null>
-  onClose: () => void
+  onClose: () => void // 결과 링크를 눌러 다른 화면으로 갈 때
+  onDismiss: () => void // '닫기' — 초점을 연 자리로
   onChanged: () => void
 }) {
   const [unacked, setUnacked] = useState<AlertRowOut[] | null>(null) // null = 불러오는 중
@@ -152,15 +162,15 @@ function AlertsPanel({ panelRef, onClose, onChanged }: {
     <div
       ref={panelRef}
       id="alerts-panel"
-      className="alerts-panel"
+      className="header-panel alerts-panel"
       role="dialog"
       aria-labelledby="alerts-panel-title"
       onClick={(event) => { if ((event.target as HTMLElement).closest("a")) onClose() }}
     >
-      <div className="alerts-panel-head">
+      <div className="header-panel-head">
         <h3 id="alerts-panel-title" tabIndex={-1}>알림</h3>  {/* tabIndex -1 : 확인 처리 뒤 초점을 받을 수 있게 (Tab 순서엔 안 들어감) */}
         {left > 0 && <span className="badge-crisis">미확인 {left}</span>}
-        <button type="button" className="line-button modal-close" onClick={onClose}>닫기</button>
+        <button type="button" className="line-button modal-close" onClick={onDismiss}>닫기</button>
       </div>
       {error && <p className="form-error">{error}</p>}
       {unacked === null ? (

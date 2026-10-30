@@ -1,7 +1,7 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
 import type {
-    AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NoteCreate,
+    AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
 } from "./types"
@@ -456,4 +456,14 @@ export function getAlerts(before?: number): Promise<AlertListOut> {
 // 새 알림 폴링: 수와 번호만 — 머리말이 몇 초마다 부른다(F2 — 어느 화면에서든 수가 보이게, 전엔 홈만) (열람 기록이 남지 않는 주소)
 export function getPendingAlerts(): Promise<PendingAlerts> {
     return apiFetch<PendingAlerts>("/api/alerts/pending", {}, { background: true }) // 뒤에서 혼자 부르는 요청 — 401이어도 화면을 새로 불러오지 않는다
+}
+
+// 백업 상태 (F5-2b '관리' 창): 창을 열 때 한 번 — 마지막 백업 시각 · 실패 한 줄. 학생 정보가 없어 열람 기록은 남지 않는다
+export function getBackupStatus(): Promise<BackupStatus> {
+    return apiFetch<BackupStatus>("/api/backup", {}, { background: true }) // 헤더 창이 받는 값 — 401이어도 화면 전체를 새로 불러오지 않게
+}
+
+// 지금 백업 (F5-2b): 끝나면 새 상태. 실패 까닭은 서버가 한 줄(detail)로 — 접속기록에 누른 상담사 한 줄
+export function backupNow(): Promise<BackupStatus> {
+    return apiFetch<BackupStatus>("/api/backup", { method: "POST" })
 }
