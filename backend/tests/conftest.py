@@ -24,6 +24,7 @@ from fastapi.testclient import TestClient       # FastAPI 테스트용 클라이
 from sqlalchemy.orm import sessionmaker         # DB 세션을 찍어 내는 틀을 만드는 도구
 
 from app.core import login_guard                # 로그인 실패 · 접속기록 상한(메모리) — 시험마다 비운다
+from app.core import restore_mark               # 복구 표시(메모리, F5-2c) — 시험마다 비운다
 from app.core.clock import current_school_year  # 학생의 학년도 — 올해 학년도로 넣어야 전교생 찾기(올해만) 시험이 해를 넘겨도 산다
 from app.core.security import hash_password     # 비밀번호를 해시로 바꾸는 함수
 from app.database import Base, get_db, make_engine  # Base: 모든 테이블 모델의 뿌리 / get_db: 요청마다 DB 세션을 빌려주는 의존성 / make_engine: 외래 키 검사가 켜진 엔진
@@ -50,6 +51,14 @@ def fresh_login_guard():
     yield
     login_guard._failures.clear()
     login_guard._records.clear()
+
+
+@pytest.fixture(autouse=True)
+def fresh_restore_mark():
+    """복구 표시(F5-2c)는 서버가 켜질 때(lifespan) 프로세스 메모리에 읽어 두므로 시험마다 비운다 — 앞 시험이 켠 서버의 값으로 뒤 시험의 요청을 거절하지 않게"""
+    restore_mark.current = None
+    yield
+    restore_mark.current = None
 
 
 def add_test_data(db):

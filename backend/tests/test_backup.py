@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -21,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app import audit_report, main
 from app import backup as backup_command
-from app.core import backup_format, backups, crypto
+from app.core import backup_format, backups, crypto, server_lock
 from app.core.clock import now_kst
 from app.core.config import BACKUP_DIR
 from app.database import Base, make_engine
@@ -42,7 +43,7 @@ sys.addaudithook(_record_connects)   # 뗄 수 없어 깃발로 켜고 끈다
 
 
 def raw(path: Path, sql: str, *params) -> list:
-    with sqlite3.connect(path) as con:
+    with closing(sqlite3.connect(path)) as con, con:   # with만 쓰면 연결이 닫히지 않는다(윈도에서 그 DB를 지우거나 바꾸지 못한다)
         return con.execute(sql, params).fetchall()
 
 
@@ -309,7 +310,7 @@ def test_refusal_reaches_the_default_folder_and_links(client, tmp_path, monkeypa
 
 def test_pruning_by_day(tmp_path):
     """지난 날짜는 그날 첫 백업과 마지막 백업, 오늘은 첫 백업 + 10개, 14일이 지난 날짜는 지운다 — 오늘까지의 최근 7일치(백업한 날짜)는 남긴다.
-    '지금 백업'을 여러 번 눌러도 그날 아침 백업(= 전날 끝)이 밀리지 않는다. 명령으로 만든 백업(이행 전) · 복구 전 백업은 나이만 본다"""
+    '지금 백업'을 여러 번 눌러도 그날 아침 백업(= 전날 끝)이 밀리지 않는다. 명령으로 만든 백업(이행 전)은 나이만 보고, 복구 전 백업은 지우지 않는다(F5-2c)"""
     now = datetime(2026, 10, 29, 12, 0, 0)
     busy = tmp_path / "busy"
     autos = [fake_backup(busy, datetime(2026, 10, 29, 9) - timedelta(days=day)) for day in range(14)]
@@ -341,15 +342,15 @@ def test_pruning_by_day(tmp_path):
             fake_backup(other, datetime(2026, 9, 1, 9), suffix=" (복사본)"),            # 이름 형식이 다른 파일
             fake_backup(other, datetime(2026, 9, 1, 9), kind="복구전", mine=False)]
     recent = [fake_backup(other, datetime(2026, 10, day, 9)) for day in range(30 - backups.KEEP_LAST_DAYS, 30)]   # 이 키의 최근 n일치 — 다른 키 파일이 '최근 n일치' 덕에 남는 게 아니게
-    old_pre = fake_backup(other, datetime(2026, 10, 1, 9), kind="복구전")              # 14일 지난 복구 전 백업 — 지운다
+    old_pre = fake_backup(other, datetime(2026, 9, 1, 9), kind="복구전")               # 오래된 복구 전 백업 — 지우지 않는다(복구로 사라진 기록의 하나뿐인 사본)
     old_command = fake_backup(other, datetime(2026, 10, 2, 9), made_by="command")     # 14일 지난 이행 전 백업 — 지운다
     old_temp, fresh_temp = other / ".이음노트-백업-test-20261029-090000.inbak.123.tmp", other / ".이음노트-백업-test-20261029-100000.inbak.456.tmp"
     old_temp.write_bytes(b"x")
     fresh_temp.write_bytes(b"x")
     os.utime(old_temp, (time.time() - 7200, time.time() - 7200))
     backups.prune(other, "test", now)
-    assert {item.name for item in other.iterdir()} == {item.name for item in kept + recent} | {fresh_temp.name}
-    assert not old_pre.exists() and not old_command.exists()
+    assert {item.name for item in other.iterdir()} == {item.name for item in kept + recent + [old_pre]} | {fresh_temp.name}
+    assert not old_command.exists()
 
 
 def test_today_uses_the_korean_date_and_only_this_key(tmp_path):
@@ -735,6 +736,118 @@ def test_no_backup_when_the_startup_check_stops(tmp_path, monkeypatch):
             pass
     time.sleep(0.5)
     assert not (tmp_path / "backups").exists()
+    lock = server_lock.hold(path)   # 시작 검사에서 멈춰도 서버 잠금은 놓는다(F5-2c)
+    assert lock is not None
+    server_lock.release(lock)
+    engine.dispose()
+
+
+def test_second_server_on_the_same_db_does_not_start(tmp_path, monkeypatch):
+    """같은 DB로 서버를 둘 켜면 두 번째는 서지 않는다(F5-2c 서버 잠금) — 복구 명령이 잠금을 쥔 동안도 같다. 첫 서버가 꺼지면 다시 선다"""
+    path = small_db(tmp_path / "test.db")
+    engine = make_engine(f"sqlite:///{path}")
+    monkeypatch.setattr(main, "engine", engine)
+    monkeypatch.setattr(server_lock, "SERVER_WAIT", 0.3)
+    with TestClient(main.app):
+        with pytest.raises(RuntimeError, match=rf"이 DB로 켜진 서버가 이미 있거나 복구 중입니다\(서버 PID {os.getpid()} "):   # 쥔 쪽을 말한다
+            with TestClient(main.app):
+                pass
+    lock = server_lock.hold(path)   # 복구 중
+    try:
+        with pytest.raises(RuntimeError, match="복구 중"):
+            with TestClient(main.app):
+                pass
+    finally:
+        server_lock.release(lock)
+    with TestClient(main.app) as live:
+        assert live.get("/api/health").status_code == 200
+    assert server_lock.lock_file(path).name == "test.db.server-lock"
+    engine.dispose()
+
+
+def test_server_locks_before_it_opens_the_db(tmp_path, monkeypatch):
+    """복구가 잠금을 쥔 동안 켠 서버는 DB 파일을 열지도 만들지도 않고 '복구 중'으로 선다 — 시작 검사(이행 전 DB)보다 잠금이 먼저"""
+    missing = tmp_path / "missing.db"
+    engine = make_engine(f"sqlite:///{missing}")
+    monkeypatch.setattr(main, "engine", engine)
+    monkeypatch.setattr(server_lock, "SERVER_WAIT", 0.2)
+    lock = server_lock.hold(missing, role="복구")
+    try:
+        with pytest.raises(RuntimeError, match=r"복구 중입니다\(복구 PID"):
+            with TestClient(main.app):
+                pass
+        assert not missing.exists()
+        before = tmp_path / "before.db"   # 이행 전 DB여도 '이행 전'이 아니라 '복구 중'
+        plain = make_engine(f"sqlite:///{before}")
+        Base.metadata.create_all(plain)
+        raw(before, "INSERT INTO students (name, school_year, grade, class_no, number, suicide_risk) VALUES ('가', 2026, 1, 1, 1, 0)")
+        monkeypatch.setattr(main, "engine", plain)
+        held = server_lock.hold(before, role="복구")
+        try:
+            with pytest.raises(RuntimeError, match="복구 중"):
+                with TestClient(main.app):
+                    pass
+        finally:
+            server_lock.release(held)
+        plain.dispose()
+    finally:
+        server_lock.release(lock)
+    engine.dispose()
+
+
+def test_server_refuses_to_start_as_root(tmp_path, monkeypatch):
+    """리눅스에서 root로는 서지 않는다(명령과 같은 규칙) — root 소유 잠금 파일 · 백업이 생기기 전에, 잠금 파일도 만들지 않는다"""
+    path = small_db(tmp_path / "test.db")
+    engine = make_engine(f"sqlite:///{path}")
+    monkeypatch.setattr(main, "engine", engine)
+    monkeypatch.setattr(main, "running_as_root", lambda: True)
+    with pytest.raises(RuntimeError, match="root로는 서버를 켜지 않습니다"):
+        with TestClient(main.app):
+            pass
+    assert not server_lock.lock_file(path).exists()
+    engine.dispose()
+
+
+def test_server_waits_for_a_lock_that_is_let_go(tmp_path, monkeypatch):
+    """--reload가 일하는 프로세스를 바꿀 때처럼 잠금이 곧 풀리면 기다렸다 선다(SERVER_WAIT)"""
+    path = small_db(tmp_path / "test.db")
+    engine = make_engine(f"sqlite:///{path}")
+    monkeypatch.setattr(main, "engine", engine)
+    monkeypatch.setattr(server_lock, "SERVER_WAIT", 3)
+    lock = server_lock.hold(path)
+    threading.Timer(0.3, server_lock.release, args=(lock,)).start()
+    with TestClient(main.app) as live:
+        assert live.get("/api/health").status_code == 200
+    engine.dispose()
+
+
+def test_linux_lock_does_not_wait(tmp_path, monkeypatch):
+    """리눅스 쪽(fcntl.flock): 기다리지 않는 배타 잠금(LOCK_EX | LOCK_NB), 쥔 곳이 있으면(BlockingIOError) Held — 윈도 테스트에서도 그 갈래를 돌린다"""
+    calls = []
+
+    def flock(fd, flags):
+        calls.append(flags)
+        if len(calls) > 1:
+            raise BlockingIOError
+
+    monkeypatch.setitem(sys.modules, "fcntl", types.SimpleNamespace(LOCK_EX=2, LOCK_NB=4, flock=flock))
+    monkeypatch.setattr(server_lock, "os", types.SimpleNamespace(**{**{name: getattr(os, name) for name in dir(os) if not name.startswith("__")}, "name": "posix"}))
+    first = server_lock.hold(tmp_path / "x.db")
+    with pytest.raises(server_lock.Held):
+        server_lock.hold(tmp_path / "x.db")
+    server_lock.release(first)
+    assert calls == [2 | 4, 2 | 4]
+
+
+def test_server_starts_without_a_lock_file_it_cannot_make(tmp_path, monkeypatch, caplog):
+    """잠금 파일을 만들 수 없는 폴더(권한)면 경고 한 줄 뒤 선다 — 잠금이 없다고 앱을 못 쓰게 하지는 않는다"""
+    path = small_db(tmp_path / "test.db")
+    engine = make_engine(f"sqlite:///{path}")
+    monkeypatch.setattr(main, "engine", engine)
+    monkeypatch.setattr(server_lock, "hold", lambda *_args, **_kwargs: None)
+    with TestClient(main.app) as live:
+        assert live.get("/api/health").status_code == 200
+    assert "서버 잠금 파일을 열지 못했습니다" in caplog.text and str(server_lock.lock_file(path)) in caplog.text
     engine.dispose()
 
 
@@ -846,4 +959,4 @@ def test_monthly_report_shows_backup_rows(db):
 def test_gitignore_keeps_backups_out_of_git():
     """백업은 암호문이지만 학생 기록 DB 통째라 GitHub(학교 밖)로 올리지 않는다 — 사용자는 git add -A로 커밋한다"""
     lines = (BACKEND.parent / ".gitignore").read_text(encoding="utf-8").splitlines()
-    assert {"backend/backups/", "*.inbak", "*.inbak.*.tmp"} <= set(lines)
+    assert {"backend/backups/", "*.inbak", "*.inbak.*.tmp", "*.server-lock", "*.db"} <= set(lines)   # *.db: 복구 임시 파일(<DB 이름>-복구중-<번호>.db)도

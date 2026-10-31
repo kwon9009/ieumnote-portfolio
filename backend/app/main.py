@@ -7,6 +7,7 @@
 import asyncio
 import logging
 import mimetypes
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -14,8 +15,9 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import ResponseValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
+from .backup import running_as_root
 from .check_encryption import startup_check
-from .core import backups
+from .core import backups, restore_mark, restores, server_lock
 from .core.config import DOCS_ENABLED, FRONTEND_DIST
 from .core.crypto import DecryptError
 from .database import engine
@@ -29,12 +31,29 @@ log = logging.getLogger("uvicorn.error")  # uvicorn이 터미널(시연 서버�
 async def lifespan(_app: FastAPI):
     """서버가 켜질 때 한 번 (F5-1b): DB가 칸 암호화 이행을 마쳤는지 · DATA_KEY가 이 DB의 키인지 본다 — 아니면 화면을 열기 전에 서버가 서지 않는다
     (일지를 다 쓰고 저장할 때가 아니라). 문장대로 하면 고쳐진다(check_encryption.startup_check). 테스트(TestClient를 with 없이)에선 돌지 않는다.
-    그다음 날마다 백업(F5-2a)을 뒤에서 건다 — 서버 시작은 백업을 기다리지 않고, 시작 검사에서 멈춘 DB는 백업하지 않는다."""
-    with engine.connect() as connection:
-        startup_check(connection)
-        db_file = backups.database_file(connection)
+    그보다 먼저, DB에 붙기 전에 서버 잠금(F5-2c)을 잡는다 — 같은 DB로 켠 서버가 이미 있거나 복구 중이면 서지 않는다
+    (복구가 잠금을 쥔 동안 DB 파일을 열지도 만들지도 않게). 꺼질 때(시작 검사에서 멈출 때도) 놓는다.
+    시작 검사 뒤에 마지막 복구 시각을 읽어 둔다(restore_mark) — 복구 전에 연 화면의 요청을 거절하는 기준.
+    그다음 날마다 백업(F5-2a)을 뒤에서 건다 — 서버 시작은 백업을 기다리지 않고, 시작 검사에서 멈춘 DB는 백업하지 않는다.
+    리눅스에서 root로는 서지 않는다(명령과 같은 규칙) — root가 만든 잠금 파일 · 백업은 서비스 계정이 다루지 못한다."""
+    if running_as_root():
+        raise RuntimeError("root로는 서버를 켜지 않습니다(만든 파일이 root 소유가 되면 서비스가 다루지 못합니다). systemctl start ieumnote로 켜세요.")
+    planned = backups.url_file(engine.url)   # 연결하기 전에 주소로 — 엔진이 연결하면 없는 DB 파일을 만든다
+    lock = hold_server_lock(planned)
+    try:
+        with engine.connect() as connection:
+            db_file = backups.database_file(connection)
+            if planned is not None and db_file is not None and not same_file(planned, db_file):
+                raise RuntimeError(f"서버가 연 DB({db_file})가 잠근 DB({planned})와 다릅니다. 이음노트 담당자에게 알려 주세요.")
+            startup_check(connection)
+            restore_mark.load(connection)
+    except BaseException:
+        server_lock.release(lock)
+        raise
     daily = None
     if db_file is not None:
+        for item in restores.leftovers(db_file):   # 죽은 복구가 남긴 평문 DB 사본 — 서버 기록에 한 줄씩
+            log.warning("지난 복구가 남긴 임시 DB 사본(평문)이 있습니다: %s — 복구 미리 보기가 돌고 있지 않으면 지우세요", item)
         backups.mark_pending(db_file)
         daily = asyncio.create_task(backups.daily(db_file))   # 참조를 붙들어 둔다 — 버린 작업은 중간에 사라질 수 있다
     try:
@@ -42,6 +61,31 @@ async def lifespan(_app: FastAPI):
     finally:
         if daily is not None:
             daily.cancel()
+        server_lock.release(lock)
+
+
+def hold_server_lock(db_file: Path | None) -> int | None:
+    """같은 DB로 켠 서버는 하나만 (F5-2c) — 이미 켜진 서버가 있거나 복구 중이면 RuntimeError(서지 않는다).
+    잠금 파일을 만들 수 없으면(권한) 경고 한 줄 뒤 선다 — 잠금이 없다고 앱을 못 쓰게 하지는 않는다"""
+    if db_file is None:
+        return None
+    try:
+        lock = server_lock.hold(db_file, wait=server_lock.SERVER_WAIT)
+    except server_lock.Held as held:
+        who = f"({held.who})" if held.who else ""
+        raise RuntimeError(f"이 DB로 켜진 서버가 이미 있거나 복구 중입니다{who}. 대상 DB: {db_file}\n"
+                           "다른 서버 창을 끄거나 복구가 끝난 뒤 다시 켜세요.") from None
+    if lock is None:
+        log.warning("서버 잠금 파일을 열지 못했습니다(권한 · 읽기 전용 · 다른 계정의 파일): %s — 같은 DB로 서버를 둘 켜도 막지 못하고 복구 명령도 돌지 않습니다. "
+                    "서버를 끈 채 이 파일을 지우세요", server_lock.lock_file(db_file))
+    return lock
+
+
+def same_file(first: Path, second: Path) -> bool:
+    try:
+        return os.path.samefile(first, second)
+    except OSError:
+        return os.path.normcase(os.path.realpath(first)) == os.path.normcase(os.path.realpath(second))
 
 
 # API 문서(/docs · /openapi.json)는 개발 PC(APP_ENV=dev)에서만 — 시연 · 설치형에선 주소 구조를 내보내지 않는다 (P5 점검 2)
@@ -49,6 +93,7 @@ app = FastAPI(title="이음노트 API", version="0.1.0", lifespan=lifespan,
               docs_url="/docs" if DOCS_ENABLED else None, redoc_url=None, openapi_url="/openapi.json" if DOCS_ENABLED else None)
 
 app.add_middleware(ClientIPMiddleware)  # 요청마다 접속지(IP)를 기억 — 모든 접속기록(AuditLog)에 붙는다 (P5-4)
+app.add_middleware(restore_mark.RestoreMarkMiddleware)  # 복구 전에 연 화면의 요청은 409 — 응답마다 마지막 복구 시각을 붙인다 (F5-2c)
 
 # CORS 설정 없음 : 화면은 Vite 프록시(/api)를 거쳐 같은 출처로 요청하므로 필요 없음.
 

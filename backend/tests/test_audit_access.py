@@ -159,7 +159,7 @@ def test_monthly_report_counts_logins_and_flags_failures_and_off_hours(client, d
 
     text_out = report(db, "2026-10")
 
-    assert text_out.startswith("접속기록 점검 — 2026-10 (한국 시간 1일 0시 ~ 말일 24시) · 6건")
+    assert text_out.startswith("접속기록 점검 · 2026-10 (한국 시간 1일 0시 ~ 말일 24시) · 6건")
     assert f"  {me.name} <{me.email}>: 로그인 3 · 로그아웃 1 · 실패 0  접속지 10.0.0.5(4)" in text_out
     assert "  (없는 계정): 로그인 0 · 로그아웃 0 · 실패 1  접속지 10.0.0.9(1)" in text_out
     assert f"  {me.name} <{me.email}>: view_case 1" in text_out

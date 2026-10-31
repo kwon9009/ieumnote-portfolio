@@ -7,7 +7,7 @@
 - 어디에: DB 파일이 있는 폴더 아래 backups(바꾸려면 .env의 BACKUP_DIR — 그 폴더는 미리 만들어 둔다, 없으면 USB를 뺀 것으로 본다).
   클라우드 동기화(OneDrive · Dropbox · Google Drive 등) · 네트워크 폴더는 거절.
 - 남기기: 14일. 지난 날짜는 그날 첫 백업(= 전날 끝)과 마지막 백업, 오늘은 첫 백업 + 10개까지, 최근 7일치(날짜)는 나이와 상관없이 남긴다.
-  명령으로 만든 백업(시연 서버 이행 전)은 개수로 솎지 않는다. 다른 키로 만든 백업은 지우지 않는다.
+  명령으로 만든 백업(시연 서버 이행 전)은 개수로 솎지 않는다. 다른 키로 만든 백업 · '복구 전' 파일(F5-2c)은 지우지 않는다.
 - 실패해도 앱은 멈추지 않는다 — 서버 기록 한 줄 + 상태(관리 창, F5-2b).
 같은 디스크의 백업은 DB 손상 · 잘못된 이행 · 잘못 지운 것을 되돌린다. 디스크 고장 · 도난 · PC 교체는 막지 못한다(PC 밖 사본은 F14).
 """
@@ -48,8 +48,10 @@ STALE_AFTER = timedelta(days=2)      # 마지막 백업이 이보다 오래되�
 DEADLINE_SECONDS = 30         # 다른 프로그램이 DB를 쥐고 있을 때 백업을 포기하는 시간
 FREE_MARGIN = 200 * 1024 * 1024      # 백업 뒤에도 남겨 둘 디스크 공간 — 백업이 마지막 공간을 써서 일지 저장이 실패하지 않게
 TEMP_MAX_AGE = 3600           # 이보다 오래 남은 임시 파일은 죽은 쓰기로 보고 지운다(다른 프로세스가 쓰는 중인 것은 건드리지 않게)
+REINDEX_KIND = "pre-reindex-raw"   # --reindex 전 바이트 그대로 봉한 보관 파일(F5-2c) — 잃는 기록이 없으니 KEEP_DAYS가 지나면 지운다
 NAME = re.compile(r"^이음노트-(?P<kind>백업|복구전)-(?P<db>.+)-(?P<stamp>\d{8}-\d{6})(?:-(?P<n>\d+))?\.inbak$")
 TEMP = re.compile(r"^\.이음노트-.+\.inbak\.\d+\.tmp$")
+CARRIED = re.compile(r"^복구 전 기록(?:\([^)]*\))? · ")   # 복구로 옮겨 붙인 접속기록의 머리(core/restores.MARK) — 풀어 보기 기록을 읽을 때 뗀다
 KIND_LABEL = {"auto": "자동", "manual": "수동", "command": "명령"}
 
 # 상담사가 보는 한 줄(관리 창 · 503) — 까닭과 할 일만, 경로 · 키 · 값 없음. 출력 줄이라 윈도 기본 인코딩(cp949)에 있는 글자만 쓴다
@@ -103,8 +105,8 @@ def database_file(connection) -> Path | None:
     return None
 
 
-def url_file(url: str) -> Path | None:
-    """설정의 DATABASE_URL → DB 파일(명령이 쓴다 — 상대 경로는 실행 폴더 기준, 서버와 같다)"""
+def url_file(url) -> Path | None:
+    """DB 주소(글자 또는 엔진의 URL) → DB 파일 — 연결하지 않고(명령 · 서버 잠금이 쓴다, 상대 경로는 실행 폴더 기준 — SQLite와 같다)"""
     parsed = make_url(url)
     if parsed.get_backend_name() != "sqlite" or not parsed.database or parsed.database == ":memory:":
         return None
@@ -580,7 +582,8 @@ def prune(folder: Path, db_stem: str, now: datetime) -> list[Path]:
     """이 DB 이름 · 이 키의 백업만 솎는다 — 지운 파일 목록. 다른 키 · 다른 DB 이름 · 이름 형식이 다른 파일은 건드리지 않는다.
     지난 날짜는 그날 첫 백업(아침 = 전날 끝 상태)과 마지막 백업, 오늘(과 시계가 앞선 날짜)은 첫 백업 + KEEP_TODAY개.
     KEEP_DAYS일이 지난 날짜는 지운다 — 단 오늘까지의 최근 KEEP_LAST_DAYS일치(날짜)는 남긴다.
-    명령으로 만든 백업(시연 서버 이행 전)과 '복구 전' 백업은 개수로 솎지 않고 나이만 본다. 1시간 넘게 남은 임시 파일(죽은 쓰기)도 지운다"""
+    명령으로 만든 백업(시연 서버 이행 전)과 색인 고치기 전 보관 파일은 개수로 솎지 않고 나이만 본다. '복구 전' 백업 · 상한 DB 보관 파일은
+    지우지 않는다(F5-2c — 복구로 사라진 기록의 하나뿐인 사본이라 다 쓴 뒤 담당자가 지운다). 1시간 넘게 남은 임시 파일(죽은 쓰기)도 지운다"""
     try:
         files = listing(folder, db_stem)
     except BackupError:   # 목록을 볼 수 없는 폴더 — 솎지 않는다(상태가 알린다)
@@ -599,7 +602,7 @@ def prune(folder: Path, db_stem: str, now: datetime) -> list[Path]:
         too_old = day < oldest_kept and day not in kept_days
         if too_many or too_old:
             doomed.append(item.path)
-    by_age = [item for item in files if item.mine and (item.kind == "복구전" or item.made_by == "command")]
+    by_age = [item for item in files if item.mine and ((item.kind == "백업" and item.made_by == "command") or item.made_by == REINDEX_KIND)]
     doomed += [item.path for item in by_age if item.at.date() < oldest_kept]
     doomed += _dead_temps(folder)
     for path in doomed:
@@ -893,10 +896,11 @@ def _due(last: tuple[datetime, str] | None) -> bool:
 
 
 def _failed_name(last: tuple[datetime, str] | None) -> str | None:
-    """마지막 풀어 보기가 실패였으면 그 파일 이름 — 기록은 '자동 · <파일> · 실패: <까닭>'"""
+    """마지막 풀어 보기가 실패였으면 그 파일 이름 — 기록은 '자동 · <파일> · 실패: <까닭>'.
+    복구로 옮겨 붙인 줄(F5-2c)은 앞에 '복구 전 기록' 머리가 붙어 있다 — 떼고 본다(복구 뒤에도 상한 파일을 다시 보게)"""
     if not last or " · 실패: " not in last[1]:
         return None
-    parts = last[1].split(" · ")
+    parts = CARRIED.sub("", last[1]).split(" · ")
     return parts[1] if len(parts) > 2 else None
 
 

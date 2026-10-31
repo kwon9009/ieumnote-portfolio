@@ -23,6 +23,31 @@ export const LOCK_EVENT = "ieumnote:lock"
 export function lockScreen(): void {
     window.dispatchEvent(new Event(LOCK_EVENT))
 }
+// 복구 표시 (F5-2c): 서버는 응답마다 마지막 복구 시각을 머리글로 붙인다. 이 화면은 처음 받은 값을 기억해 요청마다 같이 보낸다 —
+// 그사이 DB를 백업 때로 되돌렸으면 값이 달라 서버가 거절한다(409, 아무것도 쓰지 않는다). 복구로 케이스 · 일지 번호가 다시 쓰여
+// 그 전에 연 화면이 저장하면 다른 학생의 기록에 들어갈 수 있어서다. 다시 로그인해도(잠금을 풀어도) 화면은 그대로이므로 토큰이 아니라 화면을 본다.
+// 알게 되면 RESTORED_EVENT로 알리고 헤더(AppLayout)가 한 줄을 띄운다. 페이지를 새로 불러오면 기억이 비어 새 값을 받는다
+const RESTORED_HEADER = "X-Ieumnote-Restored"
+export const RESTORED_EVENT = "ieumnote:restored"
+let screenMark: string | null = null // 이 화면이 처음 받은 복구 표시
+let openedBeforeRestore = false
+
+export function screenBeforeRestore(): boolean {
+    return openedBeforeRestore
+}
+
+// 응답의 복구 표시를 이 화면의 것과 맞춰 본다 — 처음이면 기억하고, 다르면 알린다. 이 화면이 복구 전에 연 것이면 true
+function checkRestored(res: Response): boolean {
+    const served = res.headers.get(RESTORED_HEADER) // 서버가 아닌 답(서버가 꺼져 Vite가 502)엔 없다
+    if (served !== null && screenMark === null) {
+        screenMark = served
+    } else if (served !== null && served !== screenMark && !openedBeforeRestore) {
+        openedBeforeRestore = true
+        window.dispatchEvent(new Event(RESTORED_EVENT))
+    }
+    return openedBeforeRestore
+}
+
 let expiredWhileLoading = false // 만료가 '불러오기'(GET)에서 났는가 — 그 화면은 빈 채로 멈춰 있으니 다시 로그인한 뒤 새로 불러와야 한다
 
 export function expiredDuringLoad(): boolean {
@@ -121,6 +146,7 @@ export async function login(email: string, password: string): Promise<void> {
     if (!res.ok) {
         throw new ApiError(res.status, await errorMessage(res)) // 실패하면 화면에 보여 줄 문구를 담아 던진다
     }
+    checkRestored(res) // 복구 전에 연 화면에서 다시 로그인했으면(잠금 풀기) 알린다 — 이 화면에선 여전히 저장할 수 없다
     const data: TokenOut = await res.json() // 성공하면 JSON을 파싱하고
     saveToken(data.access_token) // 토큰을 브라우저 저장소(localStorage)에 넣는다
     localStorage.setItem(EMAIL_KEY, email) // 만료 뒤 다시 로그인할 때 쓴다
@@ -206,9 +232,16 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, options:
     if (token) {
         headers.set("Authorization", `Bearer ${token}`) // 토큰이 있으면 헤더에 붙인다. Bearer : "이 토큰을 가진 사람"
     }
+    if (screenMark !== null) {
+        headers.set(RESTORED_HEADER, screenMark) // 이 화면이 처음 받은 복구 표시 — 그사이 복구했으면 서버가 409로 거절한다 (F5-2c)
+    }
 
     const res = await fetch(path, { ...init, headers }) // init의 나머지(method, body 등)는 그대로, headers만 새로 만든 걸로 바꿔서 fetch
 
+    if (checkRestored(res)) {
+        // 복구 전에 연 화면 — 헤더(AppLayout)가 '처음 화면으로'를 띄운다. 학생 화면엔 헤더가 없으니 학생 말투로 선생님을 부르게
+        throw new ApiError(409, getTestRun() !== null ? "잠시 멈췄어요. 선생님을 불러 주세요." : "이음노트를 백업 때로 되돌렸습니다. 헤더의 '처음 화면으로'를 눌러 다시 여세요.")
+    }
     if (res.status === 401) {
         // 토큰이 가짜거나 만료됨(8시간) → 로그인 화면으로 보내지 않는다 — 보내면 페이지를 새로 불러와 쓰던 글이 사라진다 (P5-3).
         // 토큰도 지우지 않는다: 문지기(RequireLogin · TestModeGuard)가 지금 화면을 그대로 두고, SessionExpired가 그 위에서 비밀번호를 다시 받는다

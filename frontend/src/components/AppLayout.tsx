@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router"
 
-import { ApiError, getMe, getPendingAlerts, lockScreen, logout } from "../api"
+import { ApiError, RESTORED_EVENT, getMe, getPendingAlerts, lockScreen, logout, screenBeforeRestore } from "../api"
 import type { CounselorOut, PendingAlerts } from "../types"
 import AlertsMenu from "./AlertsMenu"
 import ManageMenu from "./ManageMenu"
@@ -32,6 +32,7 @@ function AppLayout() {
     const [me, setMe] = useState<CounselorOut | null>(null) // 로그인한 사람 정보. 없으면 null
     const [pending, setPending] = useState<PendingAlerts | null>(null)
     const [pollFailed, setPollFailed] = useState(false)
+    const [beforeRestore, setBeforeRestore] = useState(screenBeforeRestore) // 이 화면이 복구 전에 연 것인가 (F5-2c) — 알게 되면 헤더에 한 줄
     const pollFailures = useRef(0) // 폴링 연속 실패 수 — 한두 번 끊김은 조용히, 1분 넘게 끊기면 알린다
     const [panelOn, setPanelOn] = useState<{ which: HeaderPanel; path: string } | null>(null) // 연 헤더 창과 연 화면의 주소
     if (panelOn !== null && panelOn.path !== pathname) {
@@ -64,6 +65,9 @@ function AppLayout() {
             if (err instanceof ApiError && err.status === 401) {
                 return // 로그인 만료 — 이유는 만료 창이 알려 준다. 연결 실패로 세지 않는다 (다시 로그인하면 다음 폴링부터 그대로 이어진다)
             }
+            if (screenBeforeRestore()) {
+                return // 복구 전에 연 화면 — 헤더 한 줄이 알려 준다. 연결 실패로 세지 않는다
+            }
             pollFailures.current += 1
             if (pollFailures.current >= 3) {
                 setPollFailed(true)
@@ -81,6 +85,13 @@ function AppLayout() {
         }, POLL_MS)
         return () => clearInterval(timer)
     }, [refreshPending])
+
+    // 복구 전에 연 화면 (F5-2c): apiFetch가 알면 알린다. 틀이 그려지기 전에(로그인 · 검사 모드 종료에서) 이미 알았으면 처음부터 켠다
+    useEffect(() => {
+        const show = () => setBeforeRestore(true)
+        window.addEventListener(RESTORED_EVENT, show)
+        return () => window.removeEventListener(RESTORED_EVENT, show)
+    }, [])
 
     const alertsContext = useMemo<AlertsContext>(() => ({ pending, pollFailed, refreshPending }), [pending, pollFailed, refreshPending])
 
@@ -104,6 +115,13 @@ function AppLayout() {
         {/* DB 이상은 그때만 헤더에 한 줄 — 상한 DB는 학생을 빠뜨린 채 보일 수 있다(F5-2b, 결정 46). 드물고 급한 일이라 나타날 때 스크린 리더가 바로 읽는다(alert) */}
         {pending?.backup_attention === "db" && (
           <span className="db-notice" role="alert">기록 파일(DB)에 이상이 있습니다. 이음노트 담당자에게 바로 알려 주세요.</span>
+        )}
+        {/* 복구 전에 연 화면 (F5-2c): 저장은 서버가 거절한다. 창으로 덮지 않는다 — 쓰던 글을 복사해 둘 수 있게. 버튼은 페이지를 새로 불러 홈부터 */}
+        {beforeRestore && (
+          <span className="db-notice" role="alert">
+            이음노트를 백업 때로 되돌렸습니다. 이 화면은 그 전에 연 것이라 저장되지 않습니다. 쓰던 글은 복사해 두세요.{" "}
+            <button type="button" className="line-button" onClick={() => window.location.replace("/")}>처음 화면으로</button>
+          </span>
         )}
         <div className="account">
           <Link to="/planned" className="account-link">준비 중인 기능</Link>  {/* 메뉴가 아니라 이름 옆 링크 — 메뉴는 4개 상한 (F1, 결정 27) */}
