@@ -103,7 +103,7 @@ def add_test_data(db):
 
     # 2-1-07 케이스의 상담일지 3건 — 최신순 정렬을 확인하려고 일부러 날짜를 섞어서 넣는다
     for held in ("2026-05-12 14:00", "2026-08-12 14:00", "2026-06-30 14:00"):
-        db.add(SessionNote(case_id=a07_case.id, counselor_id=me.id,
+        db.add(SessionNote(case_id=a07_case.id, student_id=a07_case.student_id, counselor_id=me.id,
                            held_at=datetime.fromisoformat(held), content=f"{held} 상담 기록"))
     db.commit()
 

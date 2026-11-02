@@ -3,8 +3,10 @@ import { Link, useSearchParams } from "react-router"
 
 import { ApiError, getRoster, getStudents, getUnassigned, getUnassignedCounts } from "../api"
 import ConcernBadge from "../components/ConcernBadge"
+import Modal from "../components/Modal"
 import Pager from "../components/Pager"
-import StudentTable from "../components/StudentTable"
+import QuickNoteForm from "../components/QuickNoteForm"
+import StudentTable, { RecordButton } from "../components/StudentTable"
 import { seatOf, studentLabel, studentMatches, todayISO } from "../format"
 import { pageCount, pageParam, pageSlice } from "../paging"
 import type { RosterItem, StudentListItem, UnassignedCounts, UnassignedItem } from "../types"
@@ -12,6 +14,8 @@ import type { RosterItem, StudentListItem, UnassignedCounts, UnassignedItem } fr
 const MINE_PAGE = 20 // 담당 학생 표 한 쪽
 const FREE_PAGE = 20 // '담당 없음' 목록 한 쪽 — 표 대신 보이는 목록이라 표와 같은 수
 const FOUND_PAGE = 10 // 찾을 때 표 아래 목록(담당 없는 학생 · 다른 선생님 학생) 한 쪽
+
+type RecordTarget = { id: number; name: string; display_code: string; mine: boolean } // '기록' 창을 연 학생 — mine: 이미 내 담당인가(저장 뒤 문구)
 
 // 학생 목록 화면: 내 담당 학생을 위험도순으로(홈의 표와 같은 칸, 4-4) + 전교생 찾기 + 학생 등록 (4-9-c)
 // 담당 학생 = 내가 접수 · 검사 · 일정을 시작한 학생(결정 17). 기본은 내 학생만 — 담당 아닌 학생은 찾기로 닿고, 늘 펼쳐 두지 않는다
@@ -21,6 +25,8 @@ const FOUND_PAGE = 10 // 찾을 때 표 아래 목록(담당 없는 학생 · �
 // 열어서 접수하거나 검사를 시작하면 내 학생이 된다. 찾기는 늘 전교생 명단에서 — 내 학생은 표, 그 밖(담당 없음 · 다른 선생님 학생은 이름만, 열리지 않는다)은 표 아래.
 // 학년 · 반 · '담당 없음' · 쪽은 주소에(?grade=2&class=3&unassigned=1&page=2) — 학생을 열었다가 '뒤로' 오면 보던 자리로. 찾기 글자는 주소에 두지 않는다
 // (치는 동안 주소를 바꾸면 입력이 끊긴다). 그래서 찾는 동안의 두 목록의 쪽은 화면 안에만 둔다 — 돌아오면 찾기 칸이 비니 그 쪽도 뜻이 없다
+// 기록 한 줄 (F9-a2-①b, 결정 53): 케이스 없는 학생 줄(담당 표 · 찾기의 담당 없음 · '담당 없음' 목록)의 '기록' → 작은 창 — 케이스를 열지 않고 적는다.
+// 저장하면 목록을 다시 받는다(담당 없던 학생은 내 담당 표로 옮겨 온다) · 알림 한 줄
 function StudentsPage() {
   const [students, setStudents] = useState<StudentListItem[] | null>(null) // 내 담당. null = 아직 불러오는 중
   const [roster, setRoster] = useState<RosterItem[] | null>([]) // 올해 전교생 — 담당과 무관, 점수 · 관심군 없음(학년 칩 · 찾기). null = 못 불러옴(담당 표는 그대로 보인다)
@@ -34,8 +40,12 @@ function StudentsPage() {
   const othersTop = useRef<HTMLDivElement>(null)
   const searchBox = useRef<HTMLInputElement>(null)
   const wantFree = searchParams.get("unassigned") === "1" // 주소가 '담당 없음' 보기를 가리키나
+  const [recording, setRecording] = useState<RecordTarget | null>(null) // '기록' 창을 연 학생 (F9-a2-①b)
+  const [saved, setSaved] = useState("") // 방금 저장한 기록 한 줄의 알림 문구
+  const [reloadCount, setReloadCount] = useState(0) // 기록을 저장할 때마다 1씩 — 담당 표 · 명단 · 수를 다시 받는다
+  const savedLine = useRef<HTMLParagraphElement>(null)
 
-  // 화면이 처음 그려진 뒤 한 번: 내 담당 · 전교생 명단 · 담당 없는 학생 수를 같이 묻는다
+  // 화면이 처음 그려진 뒤 한 번(그리고 기록을 저장할 때마다): 내 담당 · 전교생 명단 · 담당 없는 학생 수를 같이 묻는다
   useEffect(() => {
     async function load() {
       try {
@@ -48,7 +58,20 @@ function StudentsPage() {
       }
     }
     load()
-  }, [])
+  }, [reloadCount])
+
+  // 기록 한 줄을 저장한 뒤 (F9-a2-①b): 창을 닫고 목록을 다시 받는다 — 담당 없던 학생은 내 담당 표로 옮겨 온다. 초점은 알림 문구로(연 자리의 버튼이 사라질 수 있다)
+  function recordSaved(target: RecordTarget) {
+    setRecording(null)
+    setSaved(`${studentLabel(target)} · 기록 한 줄 저장${target.mine ? "" : " · 담당 학생이 되었습니다"}`)
+    setFree(null) // '담당 없음' 목록은 열려 있으면 바로, 아니면 다음에 열 때 다시 받는다
+    setReloadCount((count) => count + 1)
+  }
+  useEffect(() => {
+    if (saved) {
+      savedLine.current?.focus()
+    }
+  }, [saved])
 
   // '담당 없음'을 처음 열 때(주소로 바로 와도) 한 번 받는다 — 관심군이 실려 서버가 열람 기록을 남기므로, 칩의 수만 볼 땐 받지 않는다
   useEffect(() => {
@@ -172,6 +195,7 @@ function StudentsPage() {
           />
         )}
       </div>
+      {saved && <p className="students-saved" role="status" tabIndex={-1} ref={savedLine}>{saved}</p>}
       {!onlyFree && !searching && <RiskLine students={students} />}
       {grades.length > 0 && (
         <div className="seat-filter">
@@ -215,7 +239,7 @@ function StudentsPage() {
       {showTable && matches.length > 0 && (
         // tabIndex -1 : 긴 표의 아래에서 쪽을 넘기면 표 머리로 올리면서 초점도 여기로(Pager의 top) — 초점이 화면 밖 쪽 번호에 남지 않게
         <div className="students-mine" ref={tableTop} tabIndex={-1}>
-          <StudentTable rows={pageSlice(matches, page, MINE_PAGE)} today={todayISO()} />
+          <StudentTable rows={pageSlice(matches, page, MINE_PAGE)} today={todayISO()} onRecord={(row) => setRecording({ id: row.id, name: row.name, display_code: row.display_code, mine: true })} />
           <Pager
             page={page}
             count={mineCount}
@@ -232,7 +256,11 @@ function StudentsPage() {
               ? pageSlice(found, listNow, listSize).map((one) => (
                   <li key={one.id}>
                     {one.counselor_name === null
-                      ? <><Link to={`/students/${one.id}`}>{studentLabel(one)}</Link><span className="muted"> · 담당 없음</span></> // 열어서 접수 · 검사를 시작하면 내 학생
+                      ? <>
+                          <Link to={`/students/${one.id}`}>{studentLabel(one)}</Link><span className="muted"> · 담당 없음</span>
+                          {/* 열어서 접수 · 검사를 시작하거나 기록 한 줄을 적으면 내 학생 */}
+                          <RecordButton student={one} onClick={() => setRecording({ id: one.id, name: one.name, display_code: one.display_code, mine: false })} />
+                        </>
                       : <><span className="roster-other">{studentLabel(one)}</span><span className="muted"> · {one.counselor_name} 선생님</span></>}
                   </li>
                 ))
@@ -241,6 +269,7 @@ function StudentsPage() {
                   <li key={one.id}>
                     <Link to={`/students/${one.id}`}>{studentLabel(one)}</Link>
                     <ConcernBadge student={one} />
+                    <RecordButton student={one} onClick={() => setRecording({ id: one.id, name: one.name, display_code: one.display_code, mine: false })} />
                   </li>
                 ))}
           </ul>
@@ -252,6 +281,18 @@ function StudentsPage() {
             top={othersTop}
           />
         </div>
+      )}
+      {recording && (
+        <Modal labelledBy="quick-note-title" onClose={() => setRecording(null)} className="quick-note-modal">
+          <QuickNoteForm
+            studentId={recording.id}
+            studentName={recording.name}
+            studentLabel={studentLabel(recording)}
+            titleId="quick-note-title"
+            onSaved={() => recordSaved(recording)}
+            onCancel={() => setRecording(null)}
+          />
+        </Modal>
       )}
     </section>
   )

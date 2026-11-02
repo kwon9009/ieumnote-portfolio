@@ -1,15 +1,23 @@
 import { useEffect, useState } from "react"
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router"
 
-import { ApiError, getStudentRuns } from "../api"
+import { ApiError, discardNote, getStudentNotes, getStudentRuns } from "../api"
 import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
 import IntakeForm from "../components/IntakeForm"
+import QuickNoteForm, { quickNoteSummary } from "../components/QuickNoteForm"
 import { RunTable } from "../components/RunHistory"
 import StudentInfo from "../components/StudentInfo"
-import type { StudentRuns } from "../types"
+import { dateText, studentLabel, timeText, todayISO } from "../format"
+import { NOTE_KIND_LABEL } from "../labels"
+import type { NoteOut, StudentBrief, StudentRuns } from "../types"
 
-// 학생 화면 — 케이스가 한 번도 없던 학생: 검사 이력(상담 없이 검사만 하는 학생, 2-5 ①-b) + 접수 (4-5)
+// 기록은 상담 일시 순(최근 먼저), 같은 시각이면 나중에 적은 것 — 서버의 목록과 같은 순서
+function sortNotes(notes: NoteOut[]): NoteOut[] {
+  return [...notes].sort((a, b) => b.held_at.localeCompare(a.held_at) || b.id - a.id)
+}
+
+// 학생 화면 — 케이스가 한 번도 없던 학생: 검사 이력(상담 없이 검사만 하는 학생, 2-5 ①-b) + 접수 (4-5) + 케이스 없이 적은 기록 한 줄 (F9-a2-①b, 결정 53)
 // 케이스가 있는 학생은 케이스 화면이 같은 표를 보여 주므로 그리로 보낸다 (학생 목록의 코드 링크와 같은 규칙; 종결한 케이스면 그 화면의 '다시 접수'로)
 function StudentPage() {
   const { studentId = "" } = useParams() // 주소 /students/:studentId의 값 (글자)
@@ -18,6 +26,9 @@ function StudentPage() {
   const [data, setData] = useState<StudentRuns | null>(null) // null = 아직 불러오는 중
   const [editingStudent, setEditingStudent] = useState(false) // '학생 정보' 칸이 열려 있는가 (4-9-d)
   const [error, setError] = useState("")
+  const [notes, setNotes] = useState<NoteOut[] | null>(null) // 케이스 없이 적은 기록(최근 먼저). null = 아직
+  const [notesError, setNotesError] = useState("")
+  const [recording, setRecording] = useState(false) // '기록 한 줄' 양식을 열었는가
 
   useEffect(() => {
     async function load() {
@@ -29,6 +40,19 @@ function StudentPage() {
     }
     load()
   }, [studentId])
+
+  // 케이스가 없는 학생일 때만 기록을 받는다 — 케이스가 있으면 아래에서 케이스 화면으로 보내니 묻지 않는다(열람 기록도 남기지 않게)
+  const caseless = data !== null && data.student.case_id === null
+  useEffect(() => {
+    if (!caseless) {
+      return
+    }
+    let stale = false
+    getStudentNotes(studentId).then((rows) => { if (!stale) setNotes(rows) }, () => { if (!stale) setNotesError("기록을 불러오지 못했습니다.") })
+    return () => {
+      stale = true
+    }
+  }, [caseless, studentId])
 
   // 돌아가기: 들어온 곳으로(홈 · 학생 목록 · 결과 화면). 주소를 직접 쳐서 연 첫 페이지면 학생 목록으로 — 다른 화면의 '← 돌아가기'와 같은 규칙
   function goBack() {
@@ -80,8 +104,87 @@ function StudentPage() {
         title="접수"
         onOpened={(caseId) => navigate(`/cases/${caseId}${location.search}`, { replace: location.key !== "default" })} // 홈 일정의 ?schedule=&at= 는 새 케이스로 따라간다 (4-7)
       />
+      {/* 기록 한 줄 (F9-a2-①b, 결정 53): 케이스를 열지 않고 적어 둔 기록 — 담임 상의 · 보호자 전화 · 복도에서 잠깐. 나이스 줄엔 들어가고, 접수하면 그 케이스의 '접수 전 기록'이 된다 */}
+      <div className="quick-notes">
+        <div className="quick-notes-head">
+          <h3>기록 · {notes?.length ?? 0}건</h3>
+          <button type="button" className="line-button" aria-expanded={recording} onClick={() => setRecording((open) => !open)}>기록 한 줄</button>
+        </div>
+        {recording && (
+          <QuickNoteForm
+            studentId={data.student.id}
+            studentName={data.student.name}
+            studentLabel={studentLabel(data.student)}
+            onSaved={(saved) => { setNotes((current) => sortNotes([saved, ...(current ?? [])])); setRecording(false) }}
+            onCancel={() => setRecording(false)}
+          />
+        )}
+        {notesError && <p className="form-error">{notesError}</p>}
+        {notes !== null && notes.length === 0 && !recording && <p className="muted">기록이 없습니다.</p>}
+        {notes !== null && notes.length > 0 && (
+          <ul className="note-list">
+            {notes.map((note) => (
+              <QuickNoteItem
+                key={note.id}
+                note={note}
+                student={data.student}
+                onSaved={(saved) => setNotes((current) => sortNotes((current ?? []).map((one) => (one.id === saved.id ? saved : one))))}
+                onDiscarded={() => setNotes((current) => (current ?? []).filter((one) => one.id !== note.id))}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
       <RunTable runs={data.runs} />
     </section>
+  )
+}
+
+// 기록 한 줄 한 건 — '고치기'는 그 자리가 같은 작은 양식으로, '지우기'는 묻지 않는다(폐기 대기 — 접수하면 그 케이스의 '지운 일지'에서 되살릴 수 있다, P5-5)
+function QuickNoteItem({ note, student, onSaved, onDiscarded }: {
+  note: NoteOut
+  student: StudentBrief
+  onSaved: (saved: NoteOut) => void
+  onDiscarded: () => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [error, setError] = useState("")
+
+  async function handleDelete() {
+    try {
+      await discardNote(note.id)
+      onDiscarded()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    }
+  }
+
+  if (editing) {
+    return (
+      <li className="note">
+        <QuickNoteForm
+          studentId={student.id}
+          studentName={student.name}
+          studentLabel={studentLabel(student)}
+          note={note}
+          onSaved={(saved) => { setEditing(false); onSaved(saved) }}
+          onCancel={() => setEditing(false)}
+        />
+      </li>
+    )
+  }
+
+  return (
+    <li className="note" data-kind={note.kind}>
+      <div className="note-when">{dateText(note.held_at, todayISO())} {timeText(note.held_at)} · {NOTE_KIND_LABEL[note.kind]}</div>
+      <p className="note-content">{note.content}</p>
+      <p className="note-neis">{quickNoteSummary(note)}</p>
+      <div className="note-actions">
+        <button type="button" className="line-button" onClick={() => setEditing(true)}>고치기</button>
+        <button type="button" className="line-button" onClick={handleDelete}>지우기</button>
+      </div>
+      {error && <p className="form-error">{error}</p>}
+    </li>
   )
 }
 

@@ -11,7 +11,7 @@ import StudentInfo from "../components/StudentInfo"
 import { clockText, dateText, nowISO, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
 import SoonTag from "../components/SoonTag"
-import { NOTE_HEAD_LABEL, NOTE_METHOD_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL } from "../labels"
+import { NOTE_HEAD_LABEL, NOTE_KIND_LABEL, NOTE_METHOD_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL } from "../labels"
 import type { CaseDetail, CaseStatus, CaseUpdate, NoteOut, RiskLevel, ScheduleItemOut, ScheduleStatus } from "../types"
 
 const NOTES_SHOWN = 5 // 상담일지는 최근 5건부터 — 회기 전에 다시 읽는 것은 지난 몇 번. 그 전 것은 '이전 일지 N건 보기' (F4-2)
@@ -155,7 +155,7 @@ function CaseView({ caseId }: { caseId: string }) {
   }
 
   const closed = detail.status === "closed"
-  const sessions = detail.notes.filter((note) => note.kind === "student") // 회기 번호는 학생 회기만 센다 (4-10) — 목록은 최신순
+  const sessions = detail.notes.filter((note) => note.kind === "student" && !note.pre_intake) // 회기 번호는 학생 회기만 센다 (4-10) — 접수 전 기록(F9-a2-①b)은 회기가 아니다. 목록은 최신순
   const notesOpen = allNotes || (revealId !== null && detail.notes.findIndex((note) => note.id === revealId) >= NOTES_SHOWN) // 이전 일지까지 보이는가
 
   return (
@@ -309,7 +309,7 @@ function CaseView({ caseId }: { caseId: string }) {
                 <NoteItem key={note.id} studentName={detail.student.name}
                 caseId={caseId}
                 note={note}
-                session={note.kind === "student" ? sessions.length - sessions.indexOf(note) : null}
+                session={sessions.includes(note) ? sessions.length - sessions.indexOf(note) : null}
                 readOnly={closed}
                 hidden={!notesOpen && index >= NOTES_SHOWN}
                 onSaved={noteChanged}
@@ -380,6 +380,17 @@ function neisSummary(note: NoteOut): { text: string; empty: boolean } {
   return { text: `${note.kind === "other" ? "나이스 분류 없음" : "나이스"} · ${parts.join(" · ")}`, empty }
 }
 
+// 일지 머리의 이름: 학생 회기는 'N회기', 접수 전 기록(F9-a2-①b — 케이스 없이 적어 두었다가 접수 때 붙은 기록 한 줄)은 '접수 전 기록 · 누구와', 그 밖은 누구와의 이름
+function noteHead(note: NoteOut, session: number | null): string {
+  if (session !== null) {
+    return `${session}회기`
+  }
+  if (note.pre_intake) {
+    return `접수 전 기록 · ${NOTE_KIND_LABEL[note.kind]}`
+  }
+  return NOTE_HEAD_LABEL[note.kind]
+}
+
 // 상담일지 한 건. "고치기"를 누르면 그 자리가 고치기 폼으로 바뀐다. 종결한 케이스에선 읽기만(열어 둔 고치기 칸도 닫힌다 — 서버도 409)
 function NoteItem({ caseId, note, session, studentName, readOnly, hidden, onSaved, onChanged }: {
   caseId: string
@@ -431,9 +442,9 @@ function NoteItem({ caseId, note, session, studentName, readOnly, hidden, onSave
   }
 
   return (
-    <li className="note" data-kind={note.kind} tabIndex={-1}>
+    <li className="note" data-kind={note.kind} data-pre-intake={note.pre_intake || undefined} tabIndex={-1}>
       <div className="note-when">
-        {dateText(note.held_at, todayISO())} {timeText(note.held_at)} · {session !== null ? `${session}회기` : NOTE_HEAD_LABEL[note.kind]}
+        {dateText(note.held_at, todayISO())} {timeText(note.held_at)} · {noteHead(note, session)}
       </div>
       <p className="note-content">{note.content}</p>
       {note.next_plan && <p className="note-plan">다음 계획 — {note.next_plan}</p>}
@@ -487,7 +498,7 @@ function DiscardedNotes({ notes, readOnly, onChanged, onRestored }: {
           {notes.map((note) => (
             <li key={note.id} className="note note-discarded" data-kind={note.kind}>
               <div className="note-when">
-                {dateText(note.held_at, todayISO())} {timeText(note.held_at)} · {NOTE_HEAD_LABEL[note.kind]}{note.discarded_at && ` · ${dateText(note.discarded_at, todayISO())} 지움`}
+                {dateText(note.held_at, todayISO())} {timeText(note.held_at)} · {noteHead(note, null)}{note.discarded_at && ` · ${dateText(note.discarded_at, todayISO())} 지움`}
               </div>
               <p className="note-content">{note.content}</p>
               {!readOnly && (

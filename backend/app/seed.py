@@ -87,7 +87,7 @@ def run(bulk: int = 0) -> None:
     s_b05 = student("2-2-05", "백다온", seoyeon)   # 상담 동의 확인 전
     s_c21 = student("3-3-21", "류한결", seoyeon, consent=("2026-03-05", "student"))
     s_a02 = student("1-1-02", "문소율", jihun, consent=("2026-03-04", "guardian"))   # 케이스 없는 학생
-    student("2-3-11", "정우주", seoyeon)  # 케이스 없는 학생
+    s_c11 = student("2-3-11", "정우주", seoyeon)  # 케이스 없는 학생 — 아래 '기록 한 줄' 하나
     # 정서행동특성검사 관심군 (4-9-d) — 시연 화면에 뱃지 세 가지가 보이게
     s_a07.concern_group, s_a07.suicide_risk = "priority", True
     s_a15.concern_group = "priority"
@@ -138,13 +138,13 @@ def run(bulk: int = 0) -> None:
     # 나이스 묶음(F9-a): 방법 · 걸린 시간 · 상담구분 — 시연에서 접힌 한 줄이 채워져 보이게. 그날의 자리는 학생 자리 그대로(모두 올해 상담)
     neis = [("in_person", 45, "학업"), ("in_person", 45, "정신건강"), ("in_person", 50, "학업"), ("in_person", 45, "대인관계"), ("in_person", 45, "학업")]
     for (held, content, plan), (method, minutes, neis_type) in zip(notes, neis):
-        db.add(SessionNote(case_id=c_a07.id, counselor_id=seoyeon.id,
+        db.add(SessionNote(case_id=c_a07.id, student_id=s_a07.id, counselor_id=seoyeon.id,
                            held_at=datetime.fromisoformat(held),
                            content=content, next_plan=plan,
                            method=method, minutes=minutes, neis_type=neis_type,
                            school_year=s_a07.school_year, grade=s_a07.grade, class_no=s_a07.class_no))
     # 지운 일지(폐기 대기) 예시 — 같은 회기를 두 번 올렸다가 지운 것. 케이스 아래 '지운 일지 1건 보기'에 남는다 (P5-5)
-    db.add(SessionNote(case_id=c_a07.id, counselor_id=seoyeon.id, held_at=datetime.fromisoformat("2026-06-30 14:00"),
+    db.add(SessionNote(case_id=c_a07.id, student_id=s_a07.id, counselor_id=seoyeon.id, held_at=datetime.fromisoformat("2026-06-30 14:00"),
                        content="(중복 입력) 6/30 회기 — 위 일지와 같은 내용을 한 번 더 올림", next_plan=None, minutes=50, neis_type="학업",
                        school_year=s_a07.school_year, grade=s_a07.grade, class_no=s_a07.class_no,
                        discarded_at=datetime.fromisoformat("2026-07-01 09:10")))
@@ -182,6 +182,11 @@ def run(bulk: int = 0) -> None:
         db.add(Memo(counselor_id=seoyeon.id, content=content))
     db.add(Memo(counselor_id=seoyeon.id, content="개학 첫 주 체크인 검사 명단 정리", done_at=at(-1, 17)))  # 끝낸 메모 하나
     db.add(Memo(counselor_id=jihun.id, content="1-1-02 문소율 담임 면담 요청"))  # 박지훈의 메모
+
+    # 케이스 없는 학생의 '기록 한 줄' (F9-a2-①b, 결정 53) — 2-3-11 정우주: 담임이 와서 10분 상의. 케이스를 열지 않고 적어 두었다가 접수하면 그 케이스의 '접수 전 기록'으로 붙는다
+    db.add(SessionNote(case_id=None, student_id=s_c11.id, pre_intake=True, counselor_id=seoyeon.id, kind="teacher", held_at=at(-3, 10, 10),
+                       content="담임: 최근 말수가 줄고 점심을 자주 거른다고 함. 다음 주에 한 번 보기로", method="in_person", minutes=10, neis_type="정서발달",
+                       school_year=s_c11.school_year, grade=s_c11.grade, class_no=s_c11.class_no))
 
     # ── 검사 결과 · 위기 알림 (대시보드 '최근 검사' · 알림 내역 · 추이 시안) — 오늘 기준 날짜. 점수는 채점 엔진으로 계산해 넣는다
     #    (손으로 적은 총점이 응답과 어긋나지 않게). 9번에 1점 이상이면 엔진이 위기로 보고, 알림은 응답 시각에 맞춰 넣는다
@@ -281,7 +286,7 @@ def add_bulk_school(db: Session, owner: Counselor, other: Counselor, total: int,
             held = c.opened_at + timedelta(days=7 * k, hours=5)
             if held >= (c.closed_at or midnight):
                 break
-            db.add(SessionNote(case_id=c.id, counselor_id=owner.id, held_at=held, content=f"측정용 가상 회기 기록 {k + 1}", minutes=45, neis_type="학업"))
+            db.add(SessionNote(case_id=c.id, student_id=c.student_id, counselor_id=owner.id, held_at=held, content=f"측정용 가상 회기 기록 {k + 1}", minutes=45, neis_type="학업"))
 
     # 4) 검사 — 담당이 있는 학생마다 1회 화면 실시(PHQ-A 60% · GAD-7), 사흘~180일 전 10시. 응답 값은 위험도 범위에서, 총점은 채점 엔진이.
     #    PHQ-A 9번(위기 문항)은 위기 케이스 학생만 1점 이상. 위기 아닌 담당 학생 BULK_SKIPPED명은 사흘 전 실시에서 9번을 건너뛰었다

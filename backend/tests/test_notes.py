@@ -321,3 +321,130 @@ def test_neis_tree_matches_the_note_lists():
             assert data["tree"][kind["category"]][kind["group"]] == kind["types"]
     assert schedule_groups_for("class_test") == ["심리검사"] and types_in_group("심리검사") == ["개인심리검사", "집단심리검사", "기타"]
     assert "개인상담" not in schedule_groups_for("admin") and schedule_groups_for("counseling") == [] and schedule_groups_for("other") == []
+
+
+# ── 케이스 없는 학생의 '기록 한 줄' (F9-a2-①b, 결정 38 · 53) ──────────────────
+def student_id_of(client, headers, code):
+    """전교생 명단(/students/roster)에서 학생 코드로 번호를 찾는다 — 케이스 없는 학생도, 담당 없는 학생도 명단엔 있다."""
+    return next(row["id"] for row in client.get("/api/students/roster", headers=headers).json() if row["display_code"] == code)
+
+
+def row_of(client, headers, student_id):
+    return next(row for row in client.get("/api/students", headers=headers).json() if row["id"] == student_id)
+
+
+# 담임이 와서 10분 상의한 기록 — 누구와 · 방법 · 걸린 시간 · 상담구분 · 메모 한 줄(content)
+QUICK = {"held_at": "2026-09-02T10:10:00", "kind": "teacher", "method": "in_person", "minutes": 10, "neis_type": "정서발달",
+         "content": "담임: 말수가 줄었다고 함 — 다음 주에 한 번 보기로"}
+
+
+def test_quick_record_is_saved_without_a_case_and_listed_on_the_student(client, login_as, tmp_path):
+    """케이스 없는 학생(2-3-11)에 기록 한 줄: 201, 케이스 번호 없이 학생 번호 · pre_intake로 저장되고 그 학생의 기록 목록에 보인다.
+    학생 목록 줄의 '최근 상담'은 학생과 한 기록만 — 담임 상의는 올리지 않는다(4-10)."""
+    me = login_as("test@school.kr")
+    sid = student_id_of(client, me, "2-3-11")
+
+    created = client.post(f"/api/students/{sid}/notes", json=QUICK, headers=me)
+
+    assert created.status_code == 201
+    body = created.json()
+    assert body["pre_intake"] is True and body["kind"] == "teacher" and body["neis_type"] == "정서발달" and body["minutes"] == 10 and body["discarded_at"] is None
+    assert [note["id"] for note in client.get(f"/api/students/{sid}/notes", headers=me).json()] == [body["id"]]
+    assert raw(tmp_path / "test.db", "SELECT case_id, student_id, pre_intake, school_year FROM session_notes WHERE id = ?", body["id"]) == [(None, sid, 1, 2026)]
+    assert row_of(client, me, sid)["last_note_at"] is None and row_of(client, me, sid)["latest_case"] is None   # 담임 상의는 '최근 상담'이 아니다
+    client.post(f"/api/students/{sid}/notes", json={**QUICK, "kind": "student", "neis_type": "대인관계", "held_at": "2026-09-03T12:30:00"}, headers=me)
+    assert row_of(client, me, sid)["last_note_at"] == "2026-09-03T12:30:00"   # 학생과 한 기록은 케이스가 없어도 '최근 상담'
+
+
+def test_quick_record_refused_while_a_case_is_active(client, login_as):
+    """진행 중 케이스가 있는 학생(2-1-07)엔 409 — 일지는 케이스 화면에 쓴다. 화면은 그 줄에 '기록'을 두지 않지만 서버도 막는다."""
+    me = login_as("test@school.kr")
+    sid = student_id_of(client, me, "2-1-07")
+
+    response = client.post(f"/api/students/{sid}/notes", json=QUICK, headers=me)
+
+    assert response.status_code == 409 and "케이스 화면" in response.json()["detail"]
+
+
+def test_quick_record_for_others_student_is_404_and_leaves_nothing(client, login_as):
+    """남의 학생(1-1-02)엔 쓰기도 목록도 404 — 있다는 것도 알려 주지 않고, 그 학생의 케이스엔 아무것도 생기지 않는다."""
+    me, other = login_as("test@school.kr"), login_as("other@school.kr")
+    sid = student_id_of(client, other, "1-1-02")
+
+    assert client.post(f"/api/students/{sid}/notes", json=QUICK, headers=me).status_code == 404
+    assert client.get(f"/api/students/{sid}/notes", headers=me).status_code == 404
+    assert client.get(f"/api/cases/{case_id_of(client, other, '1-1-02')}", headers=other).json()["notes"] == []
+
+
+def test_quick_record_claims_an_unassigned_student(client, login_as):
+    """담당 없는 학생(등록만 한 학생)에 기록 한 줄을 적으면 적은 내가 담당이 된다(결정 17 — 접수 · 검사 · 일정과 같은 첫 행동). 그 뒤 다른 상담사에겐 404."""
+    me = login_as("test@school.kr")
+    sid = client.post("/api/students", json={"name": "새학생", "grade": 1, "class_no": 5, "number": 3}, headers=me).json()["id"]
+    assert client.get(f"/api/students/{sid}", headers=me).json()["is_mine"] is False
+
+    assert client.post(f"/api/students/{sid}/notes", json=QUICK, headers=me).status_code == 201
+
+    assert client.get(f"/api/students/{sid}", headers=me).json()["is_mine"] is True
+    assert client.post(f"/api/students/{sid}/notes", json=QUICK, headers=login_as("other@school.kr")).status_code == 404
+
+
+def test_quick_records_become_pre_intake_notes_of_the_new_case(client, login_as):
+    """접수하면 케이스 없이 적어 둔 기록(지운 것까지)이 그 케이스에 붙는다 — pre_intake는 남고, 케이스에 새로 쓴 일지는 pre_intake가 아니다.
+    붙은 뒤엔 학생의 기록 목록은 비고, 진행 중 케이스가 생겼으니 기록 한 줄은 409."""
+    me = login_as("test@school.kr")
+    sid = student_id_of(client, me, "2-3-11")
+    live = client.post(f"/api/students/{sid}/notes", json=QUICK, headers=me).json()
+    gone = client.post(f"/api/students/{sid}/notes", json={**QUICK, "content": "잘못 적음"}, headers=me).json()
+    assert client.delete(f"/api/notes/{gone['id']}", headers=me).status_code == 204   # 케이스 없이도 지울 수 있다(폐기 대기)
+
+    opened = client.post(f"/api/students/{sid}/cases", json={"summary": "담임 의뢰"}, headers=me)
+
+    assert opened.status_code == 201
+    detail = opened.json()
+    assert [note["id"] for note in detail["notes"]] == [live["id"]] and detail["notes"][0]["pre_intake"] is True
+    assert [note["id"] for note in detail["discarded_notes"]] == [gone["id"]]   # 지운 것도 따라온다 — 케이스의 '지운 일지'에서 되살릴 수 있다
+    assert client.get(f"/api/students/{sid}/notes", headers=me).json() == []
+    fresh = client.post(f"/api/cases/{detail['id']}/notes", json=NEW_NOTE, headers=me).json()
+    assert fresh["pre_intake"] is False
+    assert client.post(f"/api/students/{sid}/notes", json=QUICK, headers=me).status_code == 409
+
+
+def test_quick_record_after_closure_attaches_only_to_the_new_case(client, login_as):
+    """종결한 케이스만 있는 학생(3-3-21)도 기록 한 줄을 적을 수 있고, 다시 접수하면 새 케이스에만 붙는다 — 옛 케이스는 그대로."""
+    me = login_as("test@school.kr")
+    sid = student_id_of(client, me, "3-3-21")
+    old_case = case_id_of(client, me, "3-3-21")
+    note = client.post(f"/api/students/{sid}/notes", json=QUICK, headers=me)
+    assert note.status_code == 201
+
+    new_case = client.post(f"/api/students/{sid}/cases", json={}, headers=me).json()
+
+    assert [n["id"] for n in new_case["notes"]] == [note.json()["id"]]
+    assert client.get(f"/api/cases/{old_case}", headers=me).json()["notes"] == []
+
+
+def test_quick_record_is_checked_edited_discarded_and_restored_like_a_note(client, login_as):
+    """케이스 없는 기록도 일지와 같은 규칙: 상담구분은 '누구와'의 목록에 있어야 하고(422), 고치기 · 지우기 · 되살리기가 되며, 남의 상담사는 404."""
+    me = login_as("test@school.kr")
+    sid = student_id_of(client, me, "2-3-11")
+    assert client.post(f"/api/students/{sid}/notes", json={**QUICK, "neis_type": "학업"}, headers=me).status_code == 422   # 담임/교사 목록에 없는 짝
+    note = client.post(f"/api/students/{sid}/notes", json=QUICK, headers=me).json()
+
+    edited = client.patch(f"/api/notes/{note['id']}", json={"content": "보호자 통화로 고침", "kind": "guardian", "neis_type": "학생관련상담", "held_at": "2026-09-02T17:00:00"}, headers=me)
+    assert edited.status_code == 200 and edited.json()["kind"] == "guardian" and edited.json()["pre_intake"] is True and edited.json()["held_at"] == "2026-09-02T17:00:00"
+    assert client.delete(f"/api/notes/{note['id']}", headers=me).status_code == 204
+    assert client.get(f"/api/students/{sid}/notes", headers=me).json() == []
+    assert client.post(f"/api/notes/{note['id']}/restore", headers=me).status_code == 200
+    assert [n["id"] for n in client.get(f"/api/students/{sid}/notes", headers=me).json()] == [note["id"]]
+    assert client.patch(f"/api/notes/{note['id']}", json={"content": "x"}, headers=login_as("other@school.kr")).status_code == 404
+
+
+def test_listing_quick_records_leaves_an_access_row(client, login_as, db):
+    """기록 목록은 내용이 실리므로 열람 기록 한 줄(list_notes · 학생)을 남긴다."""
+    from app.models import AuditLog
+    me = login_as("test@school.kr")
+    sid = student_id_of(client, me, "2-3-11")
+
+    client.get(f"/api/students/{sid}/notes", headers=me)
+
+    assert db.query(AuditLog).filter_by(action="list_notes", target_type="student", target_id=sid).count() == 1

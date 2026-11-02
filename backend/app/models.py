@@ -10,7 +10,7 @@
 """
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, event, func, select, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -110,7 +110,11 @@ class SessionNote(Base):
     __tablename__ = "session_notes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"))
+    # 어느 학생의 기록인가 — 늘 있다. 케이스는 비어 있을 수 있다 (F9-a2-①b, 결정 38 · 53): 케이스 없는 학생의 '기록 한 줄'(담임 상의 · 보호자 전화 · 복도에서 잠깐)은
+    # case_id 없이 저장되고, 나중에 접수하면 그 케이스로 붙는다(routers/cases.open_case). 권한 검사(deps.get_my_note) · 최근 상담(services/student_rows)은 학생으로 찾는다
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    case_id: Mapped[int | None] = mapped_column(ForeignKey("cases.id"))  # NULL = 아직 케이스에 붙지 않은 기록
+    pre_intake: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))  # 케이스 없이 적은 기록인가 — 접수 뒤 케이스에 붙어도 남는다: '접수 전 기록'으로 보이고 회기를 세지 않는다
     counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))
     held_at: Mapped[datetime] = mapped_column(DateTime)  # 상담한 날짜·시각
     kind: Mapped[str] = mapped_column(String(10), default="student", server_default=text("'student'"))  # 누구와: student(학생 — 회기를 센다) · guardian(보호자) · teacher(담임/교사) · other(기타) (4-10 · F9-a, 결정 18 · 38). 나이스 중분류가 여기서 정해진다
@@ -128,7 +132,16 @@ class SessionNote(Base):
     discarded_at: Mapped[datetime | None] = mapped_column(DateTime)  # 지운 시각 = 폐기 대기 (P5-5). 비어 있으면 살아 있는 일지. 진짜 지우는 주소는 없다(공공기록물법 제27조 — 폐기는 학교 기록물 절차)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
-    case: Mapped["Case"] = relationship(back_populates="notes")  # back_populates 로 둔다 — backref 로 바꾸면 Case.notes 의 '살아 있는 일지만' 조건을 물려받아 지운 일지를 못 찾는다(되살리기가 깨진다)
+    case: Mapped["Case | None"] = relationship(back_populates="notes")  # back_populates 로 둔다 — backref 로 바꾸면 Case.notes 의 '살아 있는 일지만' 조건을 물려받아 지운 일지를 못 찾는다(되살리기가 깨진다)
+    student: Mapped["Student"] = relationship()  # 케이스 없는 기록도 학생은 안다 (F9-a2-①b)
+
+
+@event.listens_for(SessionNote, "before_insert")
+def _fill_student_from_case(_mapper, connection, note: SessionNote) -> None:
+    """일지는 늘 학생을 안다 (F9-a2-①b): case_id만 주고 만들면 그 케이스의 학생을 채운다 — 케이스로만 넣던 옛 자리(시험 · 측정 · 복구 도구)가 그대로 돌게.
+    앱의 주소는 둘 다 직접 준다(routers/notes.new_note)."""
+    if note.student_id is None and note.case_id is not None:
+        note.student_id = connection.execute(select(Case.student_id).where(Case.id == note.case_id)).scalar_one()
 
 class AuditLog(Base):
     """접속기록 - 누가, 언제, 어디서(IP), 무엇을 했는가 (backend/db-schema.sql의 audit_logs 테이블; 안전성 확보조치 기준 제2조 · 제8조, P5-4)

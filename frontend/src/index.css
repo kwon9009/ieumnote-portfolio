@@ -2989,6 +2989,87 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
    숨김은 상담사 화면(.app-main)에만. !important는 안전장치 — 지금은 :is()가 목록에서 가장 센 선택자의 우선순위(0,2,0)를 받아 .note-form{display:flex} 같은 화면 규칙도 이기지만,
    나중에 더 센 화면 규칙이 와도 숨김이 지지 않게. 버튼은 버튼 종류 클래스로 숨긴다(button 태그 선택자는 tiers.mjs가 막는다).
    visibility는 쓰지 않는다 — 잠금 중엔 잠금 창만 나온다(뒤 화면은 자리까지 뺀다) */
+/* 기록 한 줄 (F9-a2-①b, 결정 53): 케이스 없는 학생 줄의 '기록' · 창 · 작은 입력 양식 · 학생 화면의 기록 목록 · 케이스의 '접수 전 기록' */
+.record-button {
+  margin-left: 8px;
+  font-size: 13px;
+}
+
+.students-saved {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--moss);
+}
+
+.students-saved:focus {
+  outline: none;
+}
+
+.modal.quick-note-modal {
+  max-width: 680px;
+}
+
+.modal .note-form.quick-note {
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+.note-form.quick-note {
+  gap: 10px;
+}
+
+.quick-note-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.quick-note-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: flex-end;
+}
+
+.quick-note-row .note-kind {
+  padding-bottom: 6px;
+}
+
+.quick-note input[type="number"] {
+  width: 5.5em;
+}
+
+.quick-note-unit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+}
+
+.quick-note-none {
+  padding-bottom: 9px;
+  font-size: 13px;
+}
+
+.quick-notes {
+  margin-top: 24px;
+}
+
+.quick-notes-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.quick-notes-head h3 {
+  margin: 0;
+}
+
+.note[data-pre-intake="true"] .note-when {
+  color: var(--ink-muted);
+}
+
 @media print {
   :root {
     --paper: #fff;

@@ -1,6 +1,7 @@
 # note.py는 상담일지 스키마를 정의하는 파일이고, notes.py는 상담일지 라우터를 정의하는 파일이다.
 
-"""상담일지 쓰기/고치기/지우기(= 폐기 대기)/되살리기 주소와 나이스 분류 목록. 자기 학생의 케이스에만 접근 가능."""
+"""상담일지 쓰기/고치기/지우기(= 폐기 대기)/되살리기 주소와 나이스 분류 목록. 자기 학생의 케이스에만 접근 가능.
+케이스 없는 학생의 '기록 한 줄'(F9-a2-①b, 결정 38 · 53)도 여기 — 같은 일지 표에 case_id 없이 저장되고, 접수하면 그 케이스의 '접수 전 기록'이 된다."""
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -8,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..core.clock import now_kst, school_year_of
 from ..database import get_db
-from ..deps import CASE_CLOSED, get_current_counselor, get_my_note, get_my_open_case, get_my_open_note  # '내 학생의 케이스·상담일지'를 찾아 준다 (아니면 404) — 종결한 케이스면 409 (4-5)
+from ..deps import CASE_CLOSED, claim_student, get_current_counselor, get_my_note, get_my_open_case, get_my_open_note, get_my_student  # '내 학생의 케이스·상담일지'를 찾아 준다 (아니면 404) — 종결한 케이스면 409 (4-5)
 from ..models import AuditLog, Case, Counselor, SessionNote, Student
 from ..schemas.note import NoteCreate, NoteOut, NoteUpdate  # 상담일지 스키마
 from ..services.neis import check_neis_type, neis_types
@@ -22,6 +23,31 @@ def seat_of_the_day(student: Student, held_at) -> tuple[int, int | None, int | N
     year = school_year_of(held_at.date())
     same = year == student.school_year
     return year, (student.grade if same else None), (student.class_no if same else None)
+
+
+def new_note(note_in: NoteCreate, student: Student, counselor: Counselor, *, case_id: int | None) -> SessionNote:
+    """요청 내용 + 학생 + 작성자로 일지 한 건을 만든다(아직 DB에 넣지 않음) — 케이스에 쓰는 일지와 케이스 없는 '기록 한 줄'이 같은 칸 · 같은 검사를 거친다 (F9-a2-①b).
+    작성자는 요청 내용이 아니라 토큰에서(요청에서 받으면 다른 상담사가 쓴 것처럼 꾸밀 수 있다). 그날의 자리(학년도 · 학년 · 반)는 학생의 지금 자리에서 — 진급해도 지난 대장 · 나이스 줄이 바뀌지 않게 (F9-a)."""
+    neis_type = note_in.neis_type or None   # 빈 글자는 비움(고치기의 ""와 같은 뜻)
+    check_neis_type(note_in.kind, neis_type)   # 상담구분은 '누구와'의 나이스 목록에 있어야 한다(비워도 된다)
+    school_year, grade, class_no = seat_of_the_day(student, note_in.held_at)
+    return SessionNote(
+        case_id=case_id,                # 어느 케이스인지: 주소에서 (get_my_open_case가 '내 것'임을 이미 확인함). 케이스 없는 기록이면 비어 있다
+        student_id=student.id,          # 어느 학생인지 — 늘 적는다
+        pre_intake=case_id is None,     # 케이스 없이 적은 기록 — 접수 뒤에도 '접수 전 기록'으로 남는다
+        counselor_id=counselor.id,      # 누가 썼는지: 토큰에서 받음 <-> 요청 내용에서 받으면 작성자를 꾸밀 수 있다
+        held_at=note_in.held_at,
+        kind=note_in.kind,
+        content=note_in.content,
+        next_plan=note_in.next_plan,
+        method=note_in.method,
+        minutes=note_in.minutes,
+        neis_type=neis_type,
+        neis_line=note_in.neis_line or None,   # 빈 글자는 비움 — 내보낼 때 자동 문장을 쓴다
+        school_year=school_year,
+        grade=grade,
+        class_no=class_no,
+    )
 
 
 @router.get("/notes/neis-types")
@@ -39,29 +65,50 @@ def create_note(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],  # 현재 로그인한 상담사
     db: Annotated[Session, Depends(get_db)],  # DB 세션
 ):
-    """자기 학생의 케이스에 새 상담일지를 쓴다. 작성자는 요청 내용이 아니라 토큰에서 정한다. 작성자를 요청 내용에서 받으면 다른 상담사가 쓴 것처럼 꾸밀 수 있기 때문이다.
-    그날의 자리(학년도 · 학년 · 반)는 학생의 지금 자리를 적어 둔다 — 진급해도 지난 대장 · 나이스 줄이 바뀌지 않게 (F9-a)."""
-    neis_type = note_in.neis_type or None   # 빈 글자는 비움(고치기의 ""와 같은 뜻)
-    check_neis_type(note_in.kind, neis_type)   # 상담구분은 '누구와'의 나이스 목록에 있어야 한다(비워도 된다)
-    school_year, grade, class_no = seat_of_the_day(case.student, note_in.held_at)
-    note = SessionNote(
-        case_id=case.id,            # 어느 케이스인지: 주소에서 (get_my_case가 '내 것'임을 이미 확인함)
-        counselor_id=counselor.id,      # 누가 썼는지: 토큰에서 받음 <-> 요청 내용에서 받으면 작성자를 꾸밀 수 있다
-        held_at=note_in.held_at,
-        kind=note_in.kind,
-        content=note_in.content,
-        next_plan=note_in.next_plan,
-        method=note_in.method,
-        minutes=note_in.minutes,
-        neis_type=neis_type,
-        neis_line=note_in.neis_line or None,   # 빈 글자는 비움 — 내보낼 때 자동 문장을 쓴다
-        school_year=school_year,
-        grade=grade,
-        class_no=class_no,
-    )
+    """자기 학생의 케이스에 새 상담일지를 쓴다. 작성자는 요청 내용이 아니라 토큰에서 정한다(new_note). 케이스 없는 학생은 아래 create_student_note."""
+    note = new_note(note_in, case.student, counselor, case_id=case.id)
     db.add(note)
     db.commit()
     db.refresh(note)        # DB가 채운 값(id 등)을 다시 읽어 온다
+    return note
+
+
+@router.get("/students/{student_id}/notes", response_model=list[NoteOut])
+def list_student_notes(
+    student: Annotated[Student, Depends(get_my_student)],  # 내 학생 또는 담당 없는 학생 — 남의 학생 · 없는 학생은 404
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """케이스 없이 적은 '기록 한 줄' (F9-a2-①b, 결정 53) — 살아 있는 것만, 최근 것부터. 케이스에 붙은 일지는 케이스 상세(read_case)가 보여 준다.
+    내용이 실리므로 열람 기록 한 줄(list_notes). 남의 학생 · 없는 학생은 404 — 기록도 없다."""
+    notes = (
+        db.query(SessionNote)
+        .filter(SessionNote.student_id == student.id, SessionNote.case_id.is_(None), SessionNote.discarded_at.is_(None))
+        .order_by(SessionNote.held_at.desc(), SessionNote.id.desc())
+        .all()
+    )
+    db.add(AuditLog(counselor_id=counselor.id, action="list_notes", target_type="student", target_id=student.id))
+    db.commit()
+    return notes
+
+
+@router.post("/students/{student_id}/notes", status_code=status.HTTP_201_CREATED, response_model=NoteOut)
+def create_student_note(
+    note_in: NoteCreate,
+    student: Annotated[Student, Depends(get_my_student)],  # 내 학생 또는 담당 없는 학생 — 남의 학생이면 404(있다는 것도 알려 주지 않는다)
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """케이스 없는 학생의 '기록 한 줄' (F9-a2-①b, 결정 38 · 53): 담임 상의 · 보호자 전화 · 복도에서 잠깐 — 케이스를 열 일은 아니지만 나이스 줄은 되는 기록.
+    케이스를 만들지 않고 저장하고, 나중에 접수하면 그 케이스의 '접수 전 기록'으로 붙는다(cases.open_case). 진행 중 케이스가 있으면 409 — 일지는 케이스 화면에 쓴다.
+    담당 없는 학생이면 적는 내가 담당이 된다(결정 17 — 접수 · 검사 · 일정과 같은 첫 행동). 칸 검사(상담구분 짝 · 길이)는 케이스 일지와 같다(new_note)."""
+    if any(case.status != "closed" for case in student.cases):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="진행 중인 케이스가 있습니다 — 일지는 케이스 화면에서 씁니다.")
+    note = new_note(note_in, student, counselor, case_id=None)   # 422는 담당이 되기 전에
+    claim_student(db, student, counselor)
+    db.add(note)
+    db.commit()
+    db.refresh(note)
     return note
 
 @router.patch("/notes/{note_id}", response_model=NoteOut)  # patch : 상담일지를 고친다)
@@ -80,7 +127,7 @@ def update_note(
     if kind_after != note.kind or type_after != note.neis_type:   # 바뀐 뒤의 짝으로 본다 — 그대로인 옛 값은 다시 묻지 않는다(목록이 바뀐 해에도 내용은 고칠 수 있게)
         check_neis_type(kind_after, type_after)
     if "held_at" in changes:   # 상담 일시를 옮기면 그날의 자리도 그 날짜 기준으로
-        changes["school_year"], changes["grade"], changes["class_no"] = seat_of_the_day(note.case.student, changes["held_at"])
+        changes["school_year"], changes["grade"], changes["class_no"] = seat_of_the_day(note.student, changes["held_at"])
     for field, value in changes.items():
         setattr(note, field, value)  # note.content = '고친 내용'과 같다 (setattr(객체, 속성명, 값) : 객체의 속성을 바꾼다)
     db.commit()
@@ -105,8 +152,8 @@ def restore_note(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """지운 일지를 되살린다 (P5-5) — 원래 자리(상담 일시 순)로 돌아간다. 종결한 케이스는 409, 지운 일지가 아니면 409."""
-    if note.case.status == "closed":
+    """지운 일지를 되살린다 (P5-5) — 원래 자리(상담 일시 순)로 돌아간다. 종결한 케이스는 409, 지운 일지가 아니면 409. 케이스 없는 기록(F9-a2-①b)은 종결이 없다."""
+    if note.case is not None and note.case.status == "closed":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CASE_CLOSED)
     if note.discarded_at is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="지운 일지가 아닙니다.")

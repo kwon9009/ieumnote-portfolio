@@ -20,21 +20,23 @@ function defaultMethod(kind: NoteKind): NoteMethod {
   return kind === "guardian" ? "phone" : "in_person"
 }
 
-// 새로 쓸 때의 기본값은 같은 '누구와'의 지난 일지에서(목록은 최신순): 걸린 시간 · 상담구분
+// 새로 쓸 때의 기본값은 같은 '누구와'의 지난 일지에서(목록은 최신순): 걸린 시간 · 상담구분.
+// 접수 전 기록(F9-a2-①b — 복도에서 잠깐 10분 같은 짧은 기록)은 빼고 본다 — 케이스의 첫 회기 기본값이 10분이 되지 않게
 function lastMinutes(history: NoteOut[], kind: NoteKind): number {
-  return history.find((note) => note.kind === kind && note.minutes !== null)?.minutes ?? DEFAULT_MINUTES[kind]
+  return history.find((note) => note.kind === kind && !note.pre_intake && note.minutes !== null)?.minutes ?? DEFAULT_MINUTES[kind]
 }
 
 function lastNeisType(history: NoteOut[], kind: NoteKind): string {
-  return history.find((note) => note.kind === kind && note.neis_type !== null)?.neis_type ?? ""
+  return history.find((note) => note.kind === kind && !note.pre_intake && note.neis_type !== null)?.neis_type ?? ""
 }
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
-// 나이스 한 줄에 이름 · 학생 코드가 섞였나 — 나이스엔 개인식별정보를 적지 않는다. 경고만, 저장은 막지 않는다(다른 학생 이름은 F9-b 내보내기가 전교생 이름으로 다시 본다)
-function namesInLine(line: string, studentName: string | undefined): boolean {
+// 나이스 한 줄에 이름 · 학생 코드가 섞였나 — 나이스엔 개인식별정보를 적지 않는다. 경고만, 저장은 막지 않는다(다른 학생 이름은 F9-b 내보내기가 전교생 이름으로 다시 본다).
+// 기록 한 줄 양식(QuickNoteForm, F9-a2-①b)도 같은 검사를 쓴다
+export function namesInLine(line: string, studentName: string | undefined): boolean {
   if (SEAT_CODE.test(line) || CLASS_WORDS.test(line)) {
     return true
   }

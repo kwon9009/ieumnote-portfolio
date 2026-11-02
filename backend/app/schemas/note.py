@@ -29,10 +29,12 @@ class NoteOut(BaseModel):
     minutes: int | None      # 걸린 시간(분) — 비어 있으면 아직 안 채움
     neis_type: str | None    # 나이스 상담구분 — '누구와'에 맞는 목록(data/neis_types.json)의 값. 암호화(결정 32 — '자해 및 자살' 같은 값)
     neis_line: str | None    # 나이스 한 줄 — 암호화
+    pre_intake: bool = False  # 케이스 없이 적은 '기록 한 줄'인가 (F9-a2-①b, 결정 53) — 접수 뒤 케이스에 붙어도 '접수 전 기록'으로 보이고 회기를 세지 않는다
     discarded_at: datetime | None = None  # 지운 시각 — 살아 있는 일지는 null, 케이스의 '지운 일지' 목록에서만 값이 있다 (P5-5)
 
 class NoteCreate(BaseModel):
-    """새 상담일지를 만들 때 받는 스키마. 케이스와 작성자는 여기서 받지 않는다 (주소와 토큰에서 정해진다). 그날의 자리(학년도 · 학년 · 반)는 서버가 학생에서 채운다."""
+    """새 상담일지를 만들 때 받는 스키마. 케이스(또는 학생)와 작성자는 여기서 받지 않는다 (주소와 토큰에서 정해진다). 그날의 자리(학년도 · 학년 · 반)는 서버가 학생에서 채운다.
+    케이스 없는 학생의 '기록 한 줄'(F9-a2-①b)도 같은 모양 — content가 메모 한 줄이다."""
     held_at: NaiveDatetime      # 상담한 날짜·시각 (필수, 한국 시간 - 끝에 Z 같은 시간대 표시가 붙으면 422 에러)
     kind: NoteKind = "student"  # 비우면 학생 (4-10)
     content: Content            # 회기 내용 — 민감정보, DB에선 암호화(F5-1b) (필수, 공백을 뺀 한 글자 이상)

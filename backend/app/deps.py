@@ -101,8 +101,7 @@ def get_my_note(
 ) -> SessionNote:   # -> : 이 함수가 돌려주는 값의 타입. SessionNote 모델 객체를 돌려준다.
     note = (
         db.query(SessionNote)
-        .join(SessionNote.case)  # 상담일지에 그 케이스를 이어 붙이고
-        .join(Case.student)      # 케이스에 그 학생을 이어 붙여서
+        .join(SessionNote.student)  # 상담일지에 그 학생을 이어 붙여서 — 케이스 없이 적은 기록(F9-a2-①b)도 같은 길로 찾는다(일지는 늘 학생을 안다)
         .filter(SessionNote.id == note_id)  # 상담일지 번호가 맞는 것만
         .filter(Student.counselor_id == counselor.id)   # 권한 필터는 DB에서 - 내 학생의 상담일지일 때만 찾아진다
         .first()    # 첫 번째 상담일지를 가져온다. 없으면 None
@@ -168,8 +167,9 @@ def get_my_open_case(case: Annotated[Case, Depends(get_my_case)]) -> Case:
 
 
 def get_my_open_note(note: Annotated[SessionNote, Depends(get_my_note)]) -> SessionNote:
-    """'내 학생의 상담일지'이고 그 케이스가 종결 전이며 지운 일지가 아니면 돌려준다. 종결했으면 409 — 고치기 · 지우기도 막는다. 지운 일지도 409(되살린 뒤에, P5-5)."""
-    if note.case.status == "closed":
+    """'내 학생의 상담일지'이고 그 케이스가 종결 전이며 지운 일지가 아니면 돌려준다. 종결했으면 409 — 고치기 · 지우기도 막는다. 지운 일지도 409(되살린 뒤에, P5-5).
+    케이스 없이 적은 기록(F9-a2-①b)은 종결이 없다 — 지운 것만 본다."""
+    if note.case is not None and note.case.status == "closed":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CASE_CLOSED)
     if note.discarded_at is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=NOTE_DISCARDED)

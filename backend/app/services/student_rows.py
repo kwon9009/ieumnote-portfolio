@@ -5,6 +5,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session, load_only, selectinload
 
 from ..models import AssessmentRun, Case, Counselor, ScheduleItem, SessionNote, Student
@@ -65,9 +66,8 @@ def build_student_rows(db: Session, counselor: Counselor, now: datetime) -> Stud
     students = (
         db.query(Student)
         .filter(Student.counselor_id == counselor.id)
-        .options(selectinload(Student.cases).options(  # 케이스와 일지를 한꺼번에 (N+1 방지) — 표가 쓰는 칸만 읽는다(F5-1b: 쓰지 않는 값을 풀면 느리고, 하나만 깨져도 홈이 멈춘다)
+        .options(selectinload(Student.cases).options(  # 케이스를 한꺼번에 (N+1 방지) — 표가 쓰는 칸만 읽는다(F5-1b: 쓰지 않는 값을 풀면 느리고, 하나만 깨져도 홈이 멈춘다)
             load_only(Case.student_id, Case.status, Case.risk_level, Case.opened_at, Case.closed_at),  # 케이스 요약은 풀지 않는다
-            selectinload(Case.notes).load_only(SessionNote.held_at, SessionNote.kind),  # 일지는 상담 일시 · 구분만 — 내용 · 다음 계획은 풀지 않는다
         ))
         .order_by(Student.grade, Student.class_no, Student.number, Student.school_year.desc(), Student.id)  # 자리순 — row_order의 동점 순서 (옛 학년도의 같은 자리는 뒤로)
         .all()
@@ -97,10 +97,18 @@ def build_student_rows(db: Session, counselor: Counselor, now: datetime) -> Stud
     ):
         next_schedule.setdefault(item.student_id, item.starts_at)
 
+    # 최근 상담 = 살아 있는 학생 회기 가운데 가장 늦은 상담 일시 — 케이스 밖의 '기록 한 줄'(F9-a2-①b)도 학생과 했으면 상담이다. 보호자 통화 · 담임 상의는 세지 않는다 (4-10).
+    # 일지 표에서 학생별 최댓값만 묻는다(내용은 읽지 않는다) — 일지는 늘 학생을 아니 케이스를 거치지 않는다
+    last_note: dict[int, datetime] = dict(
+        db.query(SessionNote.student_id, func.max(SessionNote.held_at))
+        .filter(SessionNote.student_id.in_(student_ids), SessionNote.kind == "student", SessionNote.discarded_at.is_(None))
+        .group_by(SessionNote.student_id)
+        .all()
+    )
+
     rows = []
     for student in students:
         latest_case = latest_case_of(student)
-        held = [note.held_at for case in student.cases for note in case.notes if note.kind == "student"]  # 최근 상담 = 학생 회기만 (보호자 통화는 세지 않는다, 4-10)
         run = latest_run.get(student.id)
         rows.append({
             **student_brief(student),  # 번호 · 코드 · 이름 · 학년 · 관심군 · 동의 — 케이스 상세의 학생 모양과 한 곳에서(칸이 늘 때 빠뜨리지 않게, P5-6 검토)
@@ -114,7 +122,7 @@ def build_student_rows(db: Session, counselor: Counselor, now: datetime) -> Stud
                 "started_at": run.started_at,
                 "finished_at": run.finished_at,
             } if run else None,
-            "last_note_at": max(held, default=None),
+            "last_note_at": last_note.get(student.id),
             "next_schedule_at": next_schedule.get(student.id),
         })
     rows.sort(key=row_order)

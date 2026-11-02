@@ -71,6 +71,7 @@ export type NoteOut = {
     minutes: number | null      // 걸린 시간(분) — null = 아직 안 채움
     neis_type: string | null    // 나이스 상담구분 — '누구와'의 목록에서. null = 아직 안 고름
     neis_line: string | null    // 나이스 한 줄(이름 없이) — null = 내보낼 때 자동 문장
+    pre_intake: boolean         // 케이스 없이 적은 '기록 한 줄'인가 (F9-a2-①b, 결정 53) — 접수 뒤 케이스에 붙어도 '접수 전 기록'으로 보이고 회기를 세지 않는다
     discarded_at: string | null  // 지운 시각 — 살아 있는 일지는 null, 케이스의 지운 일지 목록에서만 값이 있다 (P5-5)
 }
 

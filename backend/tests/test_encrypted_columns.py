@@ -481,8 +481,8 @@ def test_startup_check_asks_for_the_missing_migration(tmp_path, monkeypatch):
     """이행을 빼먹고 새 코드로 켜면(값은 모두 암호문인데 단계가 코드보다 낮음) '없는 칸' traceback이 아니라 upgrade 문장 — 코드가 모르는 단계는 '코드를 받으라'(F9-a)"""
     monkeypatch.setattr(check_encryption, "APP_ENV", "dev")
     head, known = check_encryption.migration_head()
-    assert head == "a4b5c6d7e8f9" and "e1f2a3b4c5d6" in known and "f2a3b4c5d6e7" in known
-    for name, step, said in (("old", "e1f2a3b4c5d6", "이행 단계(e1f2a3b4c5d6)가 지금 코드(a4b5c6d7e8f9)보다 낮습니다"), ("now", head, None),
+    assert head == "b5c6d7e8f9a0" and "e1f2a3b4c5d6" in known and "f2a3b4c5d6e7" in known and "a4b5c6d7e8f9" in known
+    for name, step, said in (("old", "e1f2a3b4c5d6", "이행 단계(e1f2a3b4c5d6)가 지금 코드(b5c6d7e8f9a0)보다 낮습니다"), ("now", head, None),
                              ("newer", "f0e9d8c7b6a5", "모르는 이행 단계(f0e9d8c7b6a5)")):
         engine = make_db(tmp_path, f"{name}.db")
         mark_step(engine, step)

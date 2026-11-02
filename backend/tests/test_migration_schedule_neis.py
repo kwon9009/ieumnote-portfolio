@@ -9,6 +9,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "a4b5c6d7e8f9"
 PREVIOUS = "f2a3b4c5d6e7"
+HEAD = "b5c6d7e8f9a0"   # 코드의 head — 이 뒤에 F9-a2-①b 이행이 하나 더 있다
 COLUMNS = {"neis_group", "neis_type", "minutes", "headcount", "neis_line"}
 
 
@@ -35,4 +36,4 @@ def test_schedule_neis_columns_come_and_go(tmp_path):
     assert alembic(db, "upgrade", "head").returncode == 0
     assert COLUMNS <= columns_of(db)
     with sqlite3.connect(db) as con:
-        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(THIS,)]
+        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(HEAD,)]

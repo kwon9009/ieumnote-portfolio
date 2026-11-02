@@ -369,6 +369,20 @@ export function updateNote(noteId: number, changes: NoteUpdate): Promise<NoteOut
     })
 }
 
+// 케이스 없는 학생의 '기록 한 줄' (F9-a2-①b, 결정 53): 케이스를 만들지 않고 저장 — 담당 없는 학생이면 내가 담당이 된다. 진행 중 케이스가 있으면 서버가 409
+export function createStudentNote(studentId: number | string, note: NoteCreate): Promise<NoteOut> {
+    return apiFetch<NoteOut>(`/api/students/${studentId}/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(note),
+    })
+}
+
+// 그 학생의 케이스 없이 적은 기록(살아 있는 것, 최근 것부터) — 학생 화면의 '기록' 목록. 서버가 열람 기록을 남긴다
+export function getStudentNotes(studentId: number | string): Promise<NoteOut[]> {
+    return apiFetch<NoteOut[]>(`/api/students/${studentId}/notes`)
+}
+
 // 내가 지금 쓸 수 있는 검사 목록 (검사 시작 화면). 기본 제공이 먼저, 이름순 (순서는 서버가 정한다)
 export function getAssessments(): Promise<AssessmentListItem[]> {
     return apiFetch<AssessmentListItem[]>("/api/assessments")
