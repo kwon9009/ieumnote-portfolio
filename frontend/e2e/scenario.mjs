@@ -52,10 +52,17 @@ try {
   const bandText = await evaluate("document.querySelector('.crisis-band-text')?.innerText.replace(/\\s+/g, ' ')")
   await click("document.querySelector('.crisis-band .ack-button')", "띠 확인하기")
   await waitFor("!document.querySelector('.crisis-band')", 6000)
-  step("띠에서 위기 알림 확인", { was: bandText, bandGone: await evaluate("!document.querySelector('.crisis-band')"), ackedLine: await evaluate("[...document.querySelectorAll('.alert-item')].find((li) => li.dataset.acked === 'true')?.querySelector('.alert-when')?.textContent") })
+  // 확인한 알림은 헤더 '알림' 창에 남는다(홈엔 알림 내역이 없다 — 결정 60): 창을 열어 그 줄을 읽고 닫는다
+  await click("document.querySelector('.alerts-button')", "헤더 알림")
+  await waitFor("!!document.querySelector('.alerts-panel .alert-item')", 6000)
+  const ackedLine = await evaluate("[...document.querySelectorAll('.alerts-panel .alert-item')].find((li) => li.dataset.acked === 'true')?.querySelector('.alert-when')?.textContent")
+  await click("document.querySelector('.alerts-panel .modal-close')", "알림 창 닫기")
+  step("띠에서 위기 알림 확인", { was: bandText, bandGone: await evaluate("!document.querySelector('.crisis-band')"), ackedLine })
 
-  // 3. 그 학생 케이스 열기 — 알림 내역의 줄은 결과로, 표의 학생 코드는 케이스로
-  await click(byText(".dash-main td.code a", "2-1-07 강하루"), "표의 학생 코드")
+  // 3. 그 학생 케이스 열기 — 홈엔 표가 없으니(결정 60) 메뉴 '학생 목록'의 표에서, 학생 코드는 케이스로
+  await click(byText(".app-nav a", "학생 목록"), "메뉴 학생 목록")
+  await waitFor("location.pathname === '/students' && document.querySelectorAll('.students .student-table tbody tr').length > 0")
+  await click(byText(".students td.code a", "2-1-07 강하루"), "표의 학생 코드")
   await waitFor("/^\\/cases\\/\\d+$/.test(location.pathname) && !!document.querySelector('.note-form')")
   step("케이스 열기", { path: await evaluate("location.pathname"), head: await evaluate("document.querySelector('.case-head h2')?.textContent") })
 

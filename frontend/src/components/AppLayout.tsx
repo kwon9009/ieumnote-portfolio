@@ -14,6 +14,7 @@ export type AlertsContext = {
     pending: PendingAlerts | null // 마지막으로 받은 미확인 수 · 번호. 아직 모르면 null
     pollFailed: boolean // 폴링이 1분 넘게(3번 연속) 실패 — 홈이 '연결이 끊겨…'를 띄운다
     refreshPending: () => void // 확인 처리 뒤 — 머리말 수를 바로 다시 맞춘다 (다음 폴링을 기다리지 않게)
+    openAlerts: (open: boolean) => void // 홈 카드 '알림 보기'가 헤더 '알림' 창을 연다 (결정 60 — 홈엔 알림 내역이 없다)
 }
 
 // 같은 값이면 상태를 바꾸지 않는다 — 20초마다 홈이 괜히 다시 비교하지 않게
@@ -93,7 +94,7 @@ function AppLayout() {
         return () => window.removeEventListener(RESTORED_EVENT, show)
     }, [])
 
-    const alertsContext = useMemo<AlertsContext>(() => ({ pending, pollFailed, refreshPending }), [pending, pollFailed, refreshPending])
+    const alertsContext = useMemo<AlertsContext>(() => ({ pending, pollFailed, refreshPending, openAlerts }), [pending, pollFailed, refreshPending, openAlerts])
 
     function handleLogout() {
         logout() // 접속기록에 남기고 브라우저의 토큰을 지운다 (P5-4)

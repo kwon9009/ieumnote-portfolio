@@ -63,7 +63,7 @@ try {
   await go(`${BASE}/login`); await waitFor("!!document.querySelector('input[type=email]')")
   await fill("input[type=email]", "seoyeon@school.kr"); await fill("input[type=password]", PASSWORD)
   await evaluate("document.querySelector('button[type=submit]').click()")
-  check("로그인 → 홈", await waitFor("location.pathname === '/' && !!document.querySelector('.dash-main .student-table')", 15000))
+  check("로그인 → 홈", await waitFor("location.pathname === '/' && !!document.querySelector('.schedule-ahead')", 15000))  // 홈엔 표가 없다(결정 60) — 일정 칸의 '내일 N건' 줄이 뜨면 다 그려진 것
 
   const haru = (await api("GET", "/api/students")).body.find((row) => row.display_code === "2-1-07")
   const caseUrl = `${BASE}/cases/${haru.latest_case.id}`
@@ -120,7 +120,7 @@ try {
 
   // 홈 · 학생 목록 · 월간 일정: 빈 종이 — 학생 이름 · 위험도 명단이 종이로 남지 않게(화면이 다 뜬 뒤, 본문이 하나도 보이지 않는다)
   const blank = {}
-  for (const [path, ready] of [["/", ".dash-main .student-table"], ["/students", ".student-table"], ["/schedule", ".calendar-cell"]]) {
+  for (const [path, ready] of [["/", ".schedule-ahead"], ["/students", ".student-table"], ["/schedule", ".calendar-cell"]]) {
     await go(`${BASE}${path}`)
     if (!(await waitFor(`!!document.querySelector(${JSON.stringify(ready)})`))) { blank[path] = "안 뜸"; continue }
     await printing(true)

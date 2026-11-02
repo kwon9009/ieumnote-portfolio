@@ -18,4 +18,5 @@ def schedule_out(item: ScheduleItem) -> dict:
         "note": item.note,
         "status": item.status,
         "source": item.source,
+        "done_at": item.done_at,
     }

@@ -25,6 +25,7 @@ class ScheduleItemOut(BaseModel):
     note: str | None
     status: str  # planned | done | cancelled (대시보드 · 다음 일정은 cancelled를 보내지 않는다)
     source: str  # manual | retest_rule
+    done_at: datetime | None  # 완료한 시각 (F1) — 월간 일정 화면의 '지난 일정' 칸이 오늘 완료한 줄을 흐리게 남길 때 본다(결정 60, 홈 '지난 일정'과 같은 규칙). 예정이면 None
 
 
 class ScheduleCreate(BaseModel):

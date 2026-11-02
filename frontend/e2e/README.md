@@ -48,7 +48,7 @@ $env:DATABASE_URL="sqlite:///./bulk.db"
 3. 다른 창, `frontend` 폴더에서: `$env:LABEL="before"; node e2e\density.mjs` (손질 뒤에는 그날 1번 seed · 2번 빌드부터 다시 하고 `after`)
 
 결과는 크기 × 화면마다 JSON 한 줄과, 마지막에 F4 목표(손질 뒤 기준)에 닿았는지 ○ · ×(종료 코드와 무관). 칸의 뜻:
-`pages` 홈 담당 학생 표의 쪽 수(10쪽보다 적으면 측정용 DB가 아니라며 멈춘다) · `page` 페이지 전체 높이 · `rows` 표 줄 수 · `inView` 첫 화면(학생 상자가 생기면 그 안)에 다 보이는 줄 · `rowH` 줄 높이 ·
-`todayTop` · `aheadTop` · `memoTop` · `alertsTop` 페이지 맨 위에서 '오늘' · '내일 N건' · 메모 칸 · 알림 내역까지(px, 없으면 -1) · `bandBottom` · `bandLines` 표 위 관심군 수 줄의 아래 끝(px, 없으면 -1)과 줄 수(F4-3) ·
+`pages` 학생 목록 담당 표의 페이지 수(5보다 적으면 측정용 DB가 아니라며 멈춘다 — 홈엔 표가 없다, 결정 60) · `page` 페이지 전체 높이 · `rows` 표 줄 수 · `inView` 첫 화면에 다 보이는 줄 · `rowH` 줄 높이 · `table` 홈의 학생 표 수(0이어야 한다) ·
+`cards` 홈 카드 수(3) · `todayTop` · `aheadTop` · `memoTop` 페이지 맨 위에서 '오늘 일정' · '내일 N건' · 메모 칸까지(px, 없으면 -1) · `bandBottom` · `bandLines` 학생 목록 표 위 관심군 수 줄의 아래 끝(px, 없으면 -1)과 줄 수(F4-3) ·
 `others` 학생 목록 표 아래 명단 줄(F4-2-b부터 찾을 때만 — 기본 화면은 0) · `apiMs` · `apiKB` 화면 응답의 시간과 크기(학생 목록은 담당 표 응답, `rosterMs` · `rosterKB`는 전교생 명단 응답, `countsMs`는 '담당 없음' 칩의 수 응답) ·
 `noteTypingMs`(홈 '일정 추가'의 메모 칸) · `searchMs`(학생 찾기 칸) 값을 하나 넣고 다시 그려지기까지(ms, 10번 평균을 세 번 재서 가운데 값 — 시간 값은 실행마다 흔들린다).

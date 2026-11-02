@@ -182,7 +182,7 @@ try {
 
   // 홈 · '일정 추가' 칸 · 알림 창 · 관리 창(F5-2b)
   await audit("홈", "!!document.querySelector('.dash-main')")
-  await audit("홈 '일정 추가' 칸", "!!document.querySelector('.dash-side .schedule-form')", await clickText(".dash-label button", "일정 추가"))
+  await audit("홈 '일정 추가' 칸", "!!document.querySelector('.dash-main .schedule-form')", await clickText(".dash-label button", "일정 추가"))  // 일정 칸은 왼쪽 열 (결정 60)
   await audit("머리말 알림 창", "!!document.querySelector('.alerts-panel')", await click(".alerts-button"))
   await click(".alerts-button"); await sleep(200)
   await audit("헤더 관리 창", "!!document.querySelector('.manage-panel') && !document.querySelector('.manage-status').textContent.includes('불러오는 중')", await click(".manage-button"))

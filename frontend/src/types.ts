@@ -341,6 +341,7 @@ export type ScheduleItemOut = {
     note: string | null
     status: string                  // planned | done (취소한 것은 보내지 않는다)
     source: string                  // manual | retest_rule
+    done_at: string | null          // 완료한 시각 — 일정 화면의 '지난 일정' 칸이 오늘 완료한 줄을 흐리게 남긴다(F1 ⑪ · 결정 60). 예정이면 null
 }
 
 export type MemoOut = {

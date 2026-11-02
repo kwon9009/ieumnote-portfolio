@@ -172,6 +172,7 @@ function StudentsPage() {
           />
         )}
       </div>
+      {!onlyFree && !searching && <RiskLine students={students} />}
       {grades.length > 0 && (
         <div className="seat-filter">
           {/* 학년 칩 + 반 고르기 (F4-2) — 반은 학년마다 스무 개 남짓이라 칩 대신 고르기 칸 */}
@@ -253,6 +254,28 @@ function StudentsPage() {
         </div>
       )}
     </section>
+  )
+}
+
+// 표 위 관심군 한 줄 (홈에서 옮겨 옴 — 결정 60, 전엔 F4-3 홈의 risk-counts): 표 첫 페이지에서 안 보이는 관심군만 — 진행 중 케이스가 없어 위험도순 표의 뒤로 밀린
+// 자살위험 · 우선관리군 학생 수(담당 전체, 페이지와 상관없이). 글자만(누르지 않는다) — 숫자는 놓칠 학생을 막는 것만. 0인 이름은 빼고, 둘 다 0이면 줄도 없다.
+// 담당 없는 관심군은 '담당 없음' 버튼이 이미 센다. 찾는 중 · '담당 없음' 보기에선 표가 달라지니 숨긴다
+function RiskLine({ students }: { students: StudentListItem[] }) {
+  const outside = students.filter((one) => one.latest_case === null || one.latest_case.status === "closed") // 진행 중(open · monitoring) 케이스가 없는 학생
+  const suicide = outside.filter((one) => one.suicide_risk).length
+  const priority = outside.filter((one) => !one.suicide_risk && one.concern_group === "priority").length // 자살위험이면 그쪽에만 센다(한 학생을 두 번 세지 않게)
+  if (suicide === 0 && priority === 0) {
+    return null
+  }
+  return (
+    <p className="risk-counts">
+      <span>
+        진행 중 케이스 없는{" "}
+        {suicide > 0 && <>자살위험 <b data-count="outside-suicide">{suicide}</b></>}
+        {suicide > 0 && priority > 0 && " · "}
+        {priority > 0 && <>우선관리군 <b data-count="outside-priority">{priority}</b></>}
+      </span>
+    </p>
   )
 }
 

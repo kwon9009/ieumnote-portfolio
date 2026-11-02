@@ -1,19 +1,24 @@
-import { useEffect, useState } from "react"
+import { Fragment, useEffect, useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { ApiError, getSchedule, getStudents, updateSchedule } from "../api"
 import { KindIcon } from "../components/Icon"
 import Modal from "../components/Modal"
+import Pager from "../components/Pager"
 import ScheduleForm from "../components/ScheduleForm"
 import ScheduleRow, { byDay, scheduleHead, scheduleLinks } from "../components/ScheduleRow"
-import { clockText, dayHeading, monthCells, monthText, nowISO, scheduleRange, shiftMonth, todayISO, weekdayText } from "../format"
+import { clockText, dayHeading, monthCells, monthText, nowISO, scheduleRange, shiftDate, shiftMonth, todayISO, weekdayText } from "../format"
 import { STUDENT_KINDS } from "../labels"
+import { pageCount, pageSlice } from "../paging"
 import type { ScheduleItemOut, ScheduleStatus, StudentListItem } from "../types"
 
 const CELL_LINES = 3 // 날짜 칸에 보이는 줄 수 — 넘치면 '+n', 전체는 날짜 창에서
+const OVERDUE_DAYS = 14 // 지난 일정을 거슬러 보는 날 수 — 홈 대시보드의 '지난 일정'(서버 2주)과 같은 범위
+const OVERDUE_PAGE = 5 // 지난 일정 칸 한 페이지 (F4-2)
 
 // 월간 일정 화면 (4-11, 결정 20): 한 달을 한눈에 — 월요일 시작 7칸. 날짜를 누르면 그 날의 일정이 창으로 뜬다(F1, 피드백 ④ — 구글 캘린더처럼; 전엔 격자 아래 패널).
-// 창 안에서 완료 · 취소 · 일지 쓰기 · 검사 시작 · 시각 옮기기, 그리고 그 날짜로 채워진 일정 추가(지난 날짜도 — 결정 30). 홈은 '지금 처리할 것'(지난 · 오늘), 여기는 앞뒤를 훑어보고 잡는 곳.
+// 창 안에서 완료 · 취소 · 일지 쓰기 · 검사 시작 · 시각 옮기기, 그리고 그 날짜로 채워진 일정 추가(지난 날짜도 — 결정 30). 홈은 '오늘'만(결정 60), 여기는 앞뒤를 훑어보고 잡는 곳.
+// 맨 위 '지난 일정 N건' 칸(결정 60 — 전엔 홈에): 지났는데 아직 예정인 학생 일정 = 일지 안 쓴 상담(4-7). '일지 쓰기' · 완료 · 취소를 여기서, 오늘 완료한 것은 흐리게 남는다(되돌리기, F1 ⑪). 있을 때만 칸이 생긴다
 // 주소에 ?month=2026-11 — 케이스에서 돌아오거나 새로 고쳐도 그 달
 function SchedulePage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -39,6 +44,23 @@ function SchedulePage() {
   useEffect(() => {
     getStudents().then(setStudents).catch(() => setStudents([])) // 못 받으면 줄에 링크만 없다 — 일정 자체는 보인다
   }, [])
+
+  // 지난 일정 칸: 2주 전 ~ 어제의 학생 일정 가운데 아직 예정인 것 + 오늘 완료한 것(흐리게, 되돌리기) — 서버 대시보드의 '지난 일정'과 같은 규칙. 쓰기 뒤(version) 달과 함께 다시 받는다
+  const [overdue, setOverdue] = useState<ScheduleItemOut[] | null>(null) // null = 아직. 못 받으면 [] — 칸만 안 보이고 달력은 그대로
+  useEffect(() => {
+    let stale = false
+    getSchedule(shiftDate(today, -OVERDUE_DAYS), shiftDate(today, -1))
+      .then((list) => { if (!stale) setOverdue(list.filter((item) => STUDENT_KINDS.includes(item.kind) && (item.status === "planned" || (item.status === "done" && item.done_at !== null && item.done_at.slice(0, 10) === today)))) })
+      .catch(() => { if (!stale) setOverdue([]) })
+    return () => { stale = true }
+  }, [today, version])
+  // 처음엔 아직 남은(예정) 지난 일정이 있는 첫 페이지 — 일지를 쓰고 돌아오면 오늘 완료한(흐린) 줄만 든 페이지가 아니라 남은 일부터. 연 뒤엔 그대로(완료 · 되돌리기로 페이지가 바뀌지 않게, F1)
+  const [overduePage, setOverduePage] = useState<number | null>(null)
+  useEffect(() => {
+    if (overdue !== null && overduePage === null) {
+      setOverduePage(Math.floor(Math.max(0, overdue.findIndex((item) => item.status === "planned")) / OVERDUE_PAGE))
+    }
+  }, [overdue, overduePage])
 
   useEffect(() => {
     let stale = false // 달을 빨리 넘기면 늦게 온 응답이 새 달을 덮지 않게
@@ -114,11 +136,32 @@ function SchedulePage() {
   const adding = addingDay !== null && addingDay === activeDay
   const range = scheduleRange(today)
   const canAdd = activeDay !== null && activeDay >= range.min.slice(0, 10) && activeDay <= range.max.slice(0, 10) // 지난 날짜에도 일정 추가 (결정 30 — 깜빡 못 적은 상담을 그 날에)
-  const isLate = (item: ScheduleItemOut) => item.status === "planned" && item.starts_at.slice(0, 10) < today && STUDENT_KINDS.includes(item.kind) // 날짜가 지났는데 아직 '예정' — 홈 '지난 일정'과 같은 기준 · 같은 신호(점토색)
+  const isLate = (item: ScheduleItemOut) => item.status === "planned" && item.starts_at.slice(0, 10) < today && STUDENT_KINDS.includes(item.kind) // 날짜가 지났는데 아직 '예정' — 위 '지난 일정' 칸과 같은 기준 · 같은 신호(점토색)
   const weekdays = cells.slice(0, 7).map((day) => weekdayText(day).charAt(0)) // 월 … 일
+  const overdueList = overdue ?? []
+  const overdueLeft = overdueList.filter((item) => item.status === "planned").length // 아직 남은 지난 일정 — 오늘 완료한 것은 흐리게 보이되 세지 않는다
+  const overdueCount = pageCount(overdueList.length, OVERDUE_PAGE)
+  const overdueNow = Math.min(overduePage ?? 0, overdueCount - 1) // 처리해서 줄이 줄었으면 마지막 페이지
+  const linksFor = (item: ScheduleItemOut) => scheduleLinks(item, item.student ? rowOf.get(item.student.id) : undefined, now)
 
   return (
     <section className="calendar">
+      {overdueList.length > 0 && (
+        // 지났는데 아직 '예정'인 학생 일정 — 상담이면 '일지 쓰기', 아니면 완료 · 취소. 제목의 수는 남은 것만(점토색) — 아래 날짜 칸 이름의 '지난 일정 N건'과 같은 말
+        <div className="dash-block schedule-overdue">
+          <div className="dash-label">
+            <h3 className={overdueLeft > 0 ? "schedule-day-overdue" : undefined}>{overdueLeft > 0 ? `지난 일정 ${overdueLeft}건` : "지난 일정"}</h3>
+          </div>
+          {error && !activeDay && <p className="form-error">{error}</p>}
+          {byDay(pageSlice(overdueList, overdueNow, OVERDUE_PAGE)).map(([day, dayItems]) => (
+            <Fragment key={day}>
+              <p className="schedule-day">{dayHeading(day, today)}</p>
+              <ul className="schedule-list">{dayItems.map((item) => <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} />)}</ul>
+            </Fragment>
+          ))}
+          <Pager page={overdueNow} count={overdueCount} onPage={setOverduePage} label="지난 일정 쪽" />
+        </div>
+      )}
       <div className="calendar-head">
         <button type="button" className="link-button calendar-arrow" aria-label="지난달" onClick={() => goMonth(shiftMonth(month, -1))}>‹</button>
         <h2>{monthText(month)}</h2>
@@ -184,7 +227,7 @@ function SchedulePage() {
           ) : (
             <ul className="schedule-list">
               {dayItems.map((item) => (
-                <ScheduleRow key={item.id} item={item} links={scheduleLinks(item, item.student ? rowOf.get(item.student.id) : undefined, now)} onStatus={setStatus} onMove={move} />
+                <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} onMove={move} />
               ))}
             </ul>
           )}

@@ -102,19 +102,26 @@ try {
   await go(`${BASE}/login`); await waitFor("!!document.querySelector('input[type=email]')")
   await fill("input[type=email]", "seoyeon@school.kr"); await fill("input[type=password]", PASSWORD)
   await evaluate("document.querySelector('button[type=submit]').click()")
-  check("로그인 → 홈", await waitFor("location.pathname === '/' && !!document.querySelector('.dash-main .student-table')", 15000))
+  check("로그인 → 홈", await waitFor("location.pathname === '/' && !!document.querySelector('.dash-columns')", 15000))
   await sleep(600)
 
   // 홈: 게이지(진행 중 줄만, 막대 높이로 센 칸 수 = 위험도) · 알림 줄의 단계 글자 · 머리말 '알림' 단추(위기 응답이면 수 배지 점토색 · 이름에 수, 글자 뱃지 없음)
   await auditMarks("홈")
-  const gauges = await evaluate(`[...document.querySelectorAll('.dash-main .student-table .risk')].map((risk) => ({
+  // 학생 목록: 게이지(진행 중 줄만, 막대 높이로 센 칸 수 = 위험도) — 담당 학생 표는 홈이 아니라 여기(결정 60)
+  await go(`${BASE}/students`); await waitFor("document.querySelectorAll('.students .student-table tbody tr').length > 0"); await sleep(400)
+  await auditMarks("학생 목록")
+  const gauges = await evaluate(`[...document.querySelectorAll('.students .student-table .risk')].map((risk) => ({
     risk: risk.dataset.risk, closed: risk.dataset.closed === 'true', text: risk.textContent,
     bars: risk.querySelector('svg.risk-gauge') ? [...risk.querySelectorAll('svg.risk-gauge rect')].filter((bar) => bar.getBBox().height > 2).length : null }))`)
   const BARS = { crisis: 4, elevated: 3, watch: 2, none: 1 }
-  check("홈 표: 진행 중 줄의 게이지 칸 수 = 위험도, 종결 줄엔 게이지 없음, 칸 글자는 위험도 이름만", gauges.length > 0 && gauges.every((g) => (g.closed ? g.bars === null : g.bars === BARS[g.risk]) && ["위기", "주의", "관찰", "일반"].includes(g.text)), gauges)
+  check("학생 목록 표: 진행 중 줄의 게이지 칸 수 = 위험도, 종결 줄엔 게이지 없음, 칸 글자는 위험도 이름만", gauges.length > 0 && gauges.every((g) => (g.closed ? g.bars === null : g.bars === BARS[g.risk]) && ["위기", "주의", "관찰", "일반"].includes(g.text)), gauges)
   const LEVEL = Object.fromEntries([["crisis", alertWords[0]], ["check", alertWords[1]]])
-  const rows = await evaluate(`[...document.querySelectorAll('.alert-item')].map((row) => [row.dataset.level, row.querySelector('.alert-when')?.textContent ?? ''])`)
-  check("홈 알림 내역: 시각 줄이 단계 글자로 시작(위기 응답 · 확인 권장)", rows.length > 0 && rows.every(([level, when]) => when.startsWith(LEVEL[level])), rows)
+  // 알림 줄의 단계 글자: 홈엔 알림 내역이 없으니(결정 60) 헤더 '알림' 창을 열어 본다
+  await go(`${BASE}/`); await waitFor("!!document.querySelector('.dash-columns')"); await sleep(300)
+  await evaluate("document.querySelector('.alerts-button').click()"); await waitFor("!!document.querySelector('.alerts-panel .alert-item')", 6000)
+  const rows = await evaluate(`[...document.querySelectorAll('.alerts-panel .alert-item')].map((row) => [row.dataset.level, row.querySelector('.alert-when')?.textContent ?? ''])`)
+  check("헤더 알림 창: 시각 줄이 단계 글자로 시작(위기 응답 · 확인 권장)", rows.length > 0 && rows.every(([level, when]) => when.startsWith(LEVEL[level])), rows)
+  await evaluate("document.querySelector('.alerts-panel .modal-close')?.click()"); await sleep(200)
   const alerts = await api("/api/alerts/pending")
   const button = await evaluate(`(() => { const btn = document.querySelector('.alerts-button'), count = btn?.querySelector('.alerts-count')
     const probe = document.createElement('span'); probe.style.background = 'var(--clay)'; document.body.append(probe); const clay = getComputedStyle(probe).backgroundColor; probe.remove()

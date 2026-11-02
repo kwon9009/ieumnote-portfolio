@@ -89,6 +89,7 @@ def test_done_and_cancelled_change_next_schedule_and_dashboard(client, login_as)
     assert [item["id"] for item in client.get("/api/dashboard", headers=me).json()["later"]] == [second]  # 모레 → 접힌 '이후 일정'
 
     done = client.patch(f"/api/schedule/{first}", json={"status": "done"}, headers=me)
+    assert done.json()["done_at"] is not None  # 완료 시각이 응답에 실린다 — 월간 일정 화면의 '지난 일정' 칸이 오늘 완료한 줄을 흐리게 남기는 근거 (F1 ⑪ · 결정 60)
     assert (done.status_code, done.json()["status"]) == (200, "done")
     assert rows_by_code(client, me)["2-1-07"]["next_schedule_at"] == at(2, 13).isoformat()  # 완료한 것은 '다음'이 아니다
     assert [(item["id"], item["status"]) for item in client.get("/api/dashboard", headers=me).json()["schedule"]] == [(first, "done")]  # 내일 것만(둘째는 모레)
