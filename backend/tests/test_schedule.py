@@ -2,6 +2,7 @@
 from datetime import datetime, time, timedelta
 
 import pytest
+from sqlalchemy import text
 
 from app.core.clock import now_kst
 from app.models import Counselor, ScheduleItem
@@ -252,3 +253,49 @@ def test_done_at_is_stamped_on_done_and_cleared_on_undo_or_cancel(client, login_
     client.patch(f"/api/schedule/{item_id}", json={"status": "done"}, headers=me)
     client.patch(f"/api/schedule/{item_id}", json={"status": "cancelled"}, headers=me)
     assert done_at() is None
+
+
+# ── 학생 없는 일정의 나이스 한 줄 (F9-a2-①a, 결정 40 · 52 · 55) ──
+
+def test_admin_kind_and_neis_line_on_done(client, login_as, db):
+    """행정 업무 종류가 생겼다. 학급 검사를 완료하며 나이스 한 줄을 적으면 중분류는 서버가 채우고(심리검사), 상담구분 · 시간 · 인원 · 한 줄이 응답에 실린다.
+    한 줄은 DB에 암호문으로, 상담구분 · 시간 · 인원은 평문으로 남는다. 되돌려도(다시 예정) 적은 것은 남는다."""
+    me = login_as("test@school.kr")
+    admin = create(client, me, kind="admin", starts_at=at(0, 15).isoformat(), title="교직원 상담 연수")
+    assert admin.status_code == 201 and admin.json()["neis_group"] is None and admin.json()["neis_line"] is None
+    test = create(client, me, kind="class_test", starts_at=at(0, 10).isoformat(), title="2-3반 검사", assessment_id="gad_7").json()
+    done = client.patch(f"/api/schedule/{test['id']}", json={"status": "done", "neis_type": "집단심리검사", "minutes": 45, "headcount": 28, "neis_line": "2-3반 GAD-7 집단검사 실시"}, headers=me)
+    assert done.status_code == 200, done.text
+    body = done.json()
+    assert (body["status"], body["neis_group"], body["neis_type"], body["minutes"], body["headcount"], body["neis_line"]) == ("done", "심리검사", "집단심리검사", 45, 28, "2-3반 GAD-7 집단검사 실시")
+    raw = db.execute(text("SELECT neis_group, neis_type, minutes, neis_line FROM schedule_items WHERE id = :id"), {"id": test["id"]}).one()
+    assert raw[0] == "심리검사" and raw[1] == "집단심리검사" and raw[2] == 45 and raw[3].startswith("enc:v1:")   # 한 줄만 암호문
+    undone = client.patch(f"/api/schedule/{test['id']}", json={"status": "planned"}, headers=me).json()
+    assert undone["status"] == "planned" and undone["neis_type"] == "집단심리검사" and undone["minutes"] == 45   # 되돌려도 적은 것은 남는다
+    cleared = client.patch(f"/api/schedule/{test['id']}", json={"neis_type": "", "neis_line": ""}, headers=me).json()
+    assert cleared["neis_type"] is None and cleared["neis_line"] is None and cleared["neis_group"] == "심리검사"   # ""는 비우기, 중분류는 남는다
+
+
+def test_admin_picks_a_group_and_the_pair_must_match(client, login_as):
+    """행정 업무는 중분류를 골라야 하고, 상담구분은 그 중분류의 목록에 있어야 한다. 학생 일정 · '기타'엔 나이스 칸을 둘 수 없다."""
+    me = login_as("test@school.kr")
+    admin = create(client, me, kind="admin", starts_at=at(0, 15).isoformat(), title="연수").json()
+    no_group = client.patch(f"/api/schedule/{admin['id']}", json={"neis_type": "교직원 상담연수"}, headers=me)
+    assert no_group.status_code == 422 and "중분류를 골라야" in no_group.json()["detail"]
+    wrong_pair = client.patch(f"/api/schedule/{admin['id']}", json={"neis_group": "연수", "neis_type": "집단심리검사"}, headers=me)
+    assert wrong_pair.status_code == 422 and "'연수'의 상담구분 목록에 없습니다" in wrong_pair.json()["detail"]
+    student_group = client.patch(f"/api/schedule/{admin['id']}", json={"neis_group": "개인상담", "neis_type": "학업"}, headers=me)
+    assert student_group.status_code == 422 and "중분류 목록에 없습니다" in student_group.json()["detail"]   # 개인상담은 일지의 묶음 — 행정 업무로는 못 고른다
+    ok = client.patch(f"/api/schedule/{admin['id']}", json={"status": "done", "neis_group": "연수", "neis_type": "교직원 상담연수", "minutes": 60, "headcount": 24}, headers=me)
+    assert ok.status_code == 200 and ok.json()["neis_group"] == "연수"
+    a07 = rows_by_code(client, me)["2-1-07"]["id"]
+    counseling = create(client, me, kind="counseling", starts_at=at(0, 14).isoformat(), student_id=a07).json()
+    on_student = client.patch(f"/api/schedule/{counseling['id']}", json={"status": "done", "neis_type": "학업"}, headers=me)
+    assert on_student.status_code == 422 and "상담일지에 적습니다" in on_student.json()["detail"]
+    other = create(client, me, kind="other", starts_at=at(0, 9).isoformat(), title="교무실 회의").json()
+    on_other = client.patch(f"/api/schedule/{other['id']}", json={"minutes": 30}, headers=me)
+    assert on_other.status_code == 422 and "나이스에 올리지 않습니다" in on_other.json()["detail"]
+    assert client.patch(f"/api/schedule/{other['id']}", json={"status": "done"}, headers=me).status_code == 200   # 나이스 칸 없이 완료는 그대로
+    too_long = client.patch(f"/api/schedule/{admin['id']}", json={"neis_line": "가" * 201}, headers=me)
+    assert too_long.status_code == 422
+    assert client.patch(f"/api/schedule/{admin['id']}", json={"minutes": 0}, headers=me).status_code == 422

@@ -10,12 +10,16 @@ from ..database import get_db
 from ..deps import claim_student, get_current_counselor, get_my_student, mine_or_unassigned, usable_assessments
 from ..models import Assessment, Counselor, ScheduleItem, Student
 from ..schemas.schedule import ScheduleCreate, ScheduleItemOut, ScheduleUpdate
+from ..services.neis import check_schedule_neis
 from ..services.schedules import schedule_out
 
 router = APIRouter()
 
 SCHEDULE_HORIZON_DAYS = 365  # 오늘에서 앞뒤로 이보다 먼 날짜는 연도 오타로 본다 (결정 30 — 지난 날짜도 이 안이면 된다)
 RANGE_MAX_DAYS = 62  # 기간 조회 상한 — 월간 격자(최대 42칸) + 여유. 1년 치를 한 번에 당기지 않게 (4-11)
+
+
+NEIS_FIELDS = ("neis_group", "neis_type", "minutes", "headcount", "neis_line")   # 학생 없는 일정의 나이스 한 줄 (F9-a2-①a)
 
 
 def check_starts_at(starts_at: datetime) -> None:
@@ -108,6 +112,17 @@ def update_schedule(
         item.starts_at = changes["starts_at"]
     if changes.get("note") is not None:
         item.note = changes["note"] or None  # ""는 비우기
+    if any(field in changes for field in NEIS_FIELDS):   # 학생 없는 일정의 나이스 한 줄 (F9-a2-①a) — 보낸 칸만, 중분류 · 상담구분은 바뀐 뒤의 짝으로 본다
+        group_after = changes.get("neis_group", item.neis_group) or None
+        type_after = changes.get("neis_type", item.neis_type) or None   # ""는 비우기
+        item.neis_group = check_schedule_neis(item.kind, group_after, type_after)
+        item.neis_type = type_after
+        if "minutes" in changes:
+            item.minutes = changes["minutes"]
+        if "headcount" in changes:
+            item.headcount = changes["headcount"]
+        if "neis_line" in changes:
+            item.neis_line = changes["neis_line"] or None
     db.commit()
     db.refresh(item)
     return schedule_out(item)

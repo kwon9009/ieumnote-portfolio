@@ -66,8 +66,12 @@ export const SCHEDULE_KIND_LABEL: Record<ScheduleKind, string> = {
     retest: "재검사",
     class_test: "학급 검사",
     meeting: "연계 회의",
-    other: "기타",
+    admin: "행정 업무",   // F9-a2-①a (결정 52) — 학생 없는 일 가운데 나이스에 올리는 것(연수 · 프로그램 운영 · 연구 · 의뢰 …)
+    other: "기타",        // 나이스에 올리지 않는 일
 }
+
+// 완료할 때 나이스 한 줄을 적는 종류 (F9-a2-①a, 결정 40) — 학생 일정의 나이스 칸은 상담일지에, '기타'는 나이스에 안 올린다
+export const NEIS_SCHEDULE_KINDS: ScheduleKind[] = ["class_test", "meeting", "admin"]
 
 // 학생정서·행동특성검사 관심군 (4-9-d): 두 칸(concern_group · suicide_risk)을 화면에선 네 가지 중 하나로 고른다
 export type ConcernChoice = "none" | "general" | "priority" | "suicide"

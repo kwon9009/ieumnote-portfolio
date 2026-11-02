@@ -157,15 +157,17 @@ def run(bulk: int = 0) -> None:
 
     def schedule(counselor: Counselor, kind: str, days: int, hour: int, minute: int = 0, *, student: Student | None = None,
                  title: str | None = None, assessment_id: str | None = None, note: str | None = None,
-                 status: str = "planned", source: str = "manual") -> None:
+                 status: str = "planned", source: str = "manual", **neis) -> None:   # neis: 학생 없는 일정의 나이스 한 줄 (F9-a2-①a)
         db.add(ScheduleItem(counselor_id=counselor.id, student_id=student.id if student else None, kind=kind, title=title,
-                            assessment_id=assessment_id, starts_at=at(days, hour, minute), note=note, status=status, source=source))
+                            assessment_id=assessment_id, starts_at=at(days, hour, minute), note=note, status=status, source=source, **neis))
 
     # 시안의 WHO-5는 아직 기본 제공 검사가 아니라 GAD-7로 대신한다
     schedule(seoyeon, "counseling", -2, 10, 30, student=s_b12)  # 지났는데 아직 '예정' — 일지를 안 쓴 상담. 홈 '지난 일정'에 보인다 (4-7)
     schedule(seoyeon, "other", -2, 13, title="1학년 정서 예방교육", note="1-4반 · 학급 단위 · 5교시", status="done")
     schedule(seoyeon, "counseling", -1, 14, student=s_c04)  # 지난 일정 둘째 (어제)
     schedule(seoyeon, "other", -1, 14, 30, title="또래관계 향상 프로그램", note="2 / 6회기 · 8명 · 6교시", status="done")
+    schedule(seoyeon, "admin", -1, 16, title="교직원 상담 연수", note="시청각실", status="done",   # 완료할 때 적은 나이스 한 줄 (F9-a2-①a, 결정 40)
+             neis_group="연수", neis_type="교직원 상담연수", minutes=60, headcount=24, neis_line="학생 정서 위기 신호와 의뢰 절차 연수")
     schedule(seoyeon, "counseling", 0, 14, student=s_a07, note="검사 먼저 — PHQ-A 재검사")  # 오늘
     schedule(seoyeon, "guardian", 0, 16, student=s_a15, note="전화")
     schedule(seoyeon, "class_test", 1, 11, title="2-3반 학급 검사", assessment_id="gad_7", note="4교시 컴퓨터실 · 세션 코드 발급 예정")  # 내일

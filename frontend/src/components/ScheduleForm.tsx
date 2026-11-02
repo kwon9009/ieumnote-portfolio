@@ -5,7 +5,7 @@ import { SCHEDULE_KIND_LABEL, STUDENT_KINDS } from "../labels"
 import type { AssessmentListItem, ScheduleItemOut, ScheduleKind, StudentBrief } from "../types"
 import { scheduleRange, studentLabel, todayISO } from "../format"
 
-const KINDS: ScheduleKind[] = ["counseling", "guardian", "retest", "class_test", "meeting", "other"]
+const KINDS: ScheduleKind[] = ["counseling", "guardian", "retest", "class_test", "meeting", "admin", "other"]   // admin(행정 업무)은 F9-a2-①a
 const TEST_KINDS: ScheduleKind[] = ["retest", "class_test"] // 검사를 고를 수 있는 종류
 
 // 기본 일시: 내일 14:00 — 일정은 보통 다음 날 이후에 잡는다 (이 PC의 시각 = 한국 시간, datetime-local 칸 모양 "2026-10-25T14:00")

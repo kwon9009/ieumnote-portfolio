@@ -396,6 +396,10 @@ a {
 .kind-emoji[data-kind="meeting"]::before {
   content: "👥";  /* 연계 회의: 여럿 */
 }
+/* 행정 업무 (F9-a2-①a) — 연수 · 프로그램 운영 · 연구 · 의뢰 같은 나이스에 올리는 학생 없는 일 */
+.kind-emoji[data-kind="admin"]::before {
+  content: "📋";  /* 연계 회의: 여럿 */
+}
 
 /* 위험도 게이지: 4칸 막대(위기 4 · 주의 3 · 관찰 2 · 일반 1), 빈 칸은 바닥 눈금. 색은 위험도 글자색 그대로 */
 .risk-gauge {
@@ -2174,6 +2178,38 @@ a.history-row:hover {
 /* 모레부터의 일정 — 접어 두고 '더 보기'로 편다 */
 .schedule-later {
   margin-top: 10px;
+}
+
+/* 학생 없는 일정의 '완료' 칸 (F9-a2-①a, 결정 40): 줄 안에 펼쳐지는 작은 입력 양식 — 중분류 · 상담구분 · 걸린 시간 · 인원 · 나이스 한 줄, 저장 · 취소. '시각 옮기기' 칸과 같은 자리 */
+.schedule-done {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+.schedule-done select,
+.schedule-done input {
+  font: inherit;
+  font-size: 13px;
+}
+.schedule-done input[type="number"] {
+  width: 5.5em;
+}
+.schedule-done .schedule-done-line {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.schedule-done .schedule-done-unit {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+/* 완료한 학생 없는 일정 아래 나이스 한 줄 요약 — 카드의 일지 줄(.note-neis)과 같은 톤 */
+.schedule-neis {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
 }
 
 /* 지난 일정 칸 (4-7 → 결정 60: 월간 일정 화면 맨 위, 있을 때만): 칸 제목의 '지난 일정 N건'만 점토색 — 아직 처리할 것이 있다는 표시. 칸 제목(.dash-label h3)의 먹색보다 앞서야 한다 */

@@ -51,3 +51,49 @@ def check_neis_type(kind: str, neis_type: str | None) -> None:
                             detail=f"'{who}' 일지에는 나이스 상담구분을 두지 않습니다. 상담구분을 비우거나 '누구와'를 바꿔 주세요.")
     raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                         detail=f"'{neis_type}'은(는) '{who}' 일지의 나이스 상담구분 목록에 없습니다. 목록에서 골라 주세요.")
+
+
+# ── 학생 없는 일정의 나이스 한 줄 (F9-a2-①a, 결정 40 · 52 · 55) ──
+STUDENT_SCHEDULE_KINDS = ("counseling", "guardian", "retest")   # 학생 일정 — 나이스 칸은 상담일지에(F9-a). 일정엔 두지 않는다
+SCHEDULE_KIND_LABEL = {"class_test": "학급 검사", "meeting": "연계 회의", "admin": "행정 업무", "other": "기타"}
+
+
+def schedule_groups_for(kind: str) -> list[str]:
+    """그 일정 종류로 고를 수 있는 나이스 중분류 — data의 schedule_kinds(학급 검사 · 연계 회의는 하나, 행정 업무는 여럿). 학생 일정 · 기타는 빈 목록"""
+    return list(neis_types().get("schedule_kinds", {}).get(kind, {}).get("groups", []))
+
+
+def schedule_default_type(kind: str) -> str | None:
+    """종류의 기본 상담구분(학급 검사 '집단심리검사' · 연계 회의 '외부전문가에게 상담의뢰') — 화면이 미리 채운다"""
+    return neis_types().get("schedule_kinds", {}).get(kind, {}).get("default")
+
+
+def types_in_group(group: str) -> list[str]:
+    """중분류 하나의 상담구분 목록 — tree에서(중분류 이름은 대분류를 넘어 겹치지 않는다)"""
+    for category in neis_types().get("tree", {}).values():
+        if group in category:
+            return list(category[group])
+    return []
+
+
+def check_schedule_neis(kind: str, group: str | None, neis_type: str | None) -> str | None:
+    """일정의 나이스 칸이 맞는 짝인가 — 저장할 중분류를 돌려준다(종류가 하나면 서버가 채움). 아니면 422(어느 목록인지 말해 준다).
+    학생 일정 · '기타'엔 나이스 칸을 두지 않는다. 상담구분은 비워도 된다(아직 안 채움 — 내보내기의 '채울 줄')"""
+    label = SCHEDULE_KIND_LABEL.get(kind, kind)
+    if kind in STUDENT_SCHEDULE_KINDS:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            detail="학생 일정의 나이스 칸은 상담일지에 적습니다 — 일정에는 두지 않습니다.")
+    groups = schedule_groups_for(kind)
+    if not groups:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            detail=f"'{label}' 일정은 나이스에 올리지 않습니다. 올릴 일이면 종류를 학급 검사 · 연계 회의 · 행정 업무로 바꿔 주세요.")
+    if group is None and len(groups) == 1:
+        group = groups[0]
+    if group not in groups:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            detail=(f"'{group}'은(는) '{label}' 일정의 나이스 중분류 목록에 없습니다. 목록에서 골라 주세요." if group
+                                    else f"'{label}' 일정은 나이스 중분류를 골라야 합니다."))
+    if neis_type is not None and neis_type not in types_in_group(group):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            detail=f"'{neis_type}'은(는) '{group}'의 상담구분 목록에 없습니다. 목록에서 골라 주세요.")
+    return group

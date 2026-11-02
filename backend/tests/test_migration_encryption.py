@@ -35,7 +35,7 @@ def rows(db_path: Path, sql: str, *params) -> list:
         return con.execute(sql, params).fetchall()
 
 
-LATER = {"session_notes.neis_type", "session_notes.neis_line"}   # 칸 암호화 뒤의 이행(f2a3b4c5d6e7, F9-a)이 더한 암호 칸 — 이 시험은 칸 암호화 이행만 본다
+LATER = {"session_notes.neis_type", "session_notes.neis_line", "schedule_items.neis_line"}   # 칸 암호화 뒤의 이행(f2a3b4c5d6e7, F9-a)이 더한 암호 칸 — 이 시험은 칸 암호화 이행만 본다
 
 
 def snapshot(db_path: Path) -> dict:

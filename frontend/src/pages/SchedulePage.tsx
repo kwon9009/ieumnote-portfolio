@@ -10,7 +10,7 @@ import ScheduleRow, { byDay, scheduleHead, scheduleLinks } from "../components/S
 import { clockText, dayHeading, monthCells, monthText, nowISO, scheduleRange, shiftDate, shiftMonth, todayISO, weekdayText } from "../format"
 import { STUDENT_KINDS } from "../labels"
 import { pageCount, pageSlice } from "../paging"
-import type { ScheduleItemOut, ScheduleStatus, StudentListItem } from "../types"
+import type { ScheduleItemOut, ScheduleNeisFields, ScheduleStatus, StudentListItem } from "../types"
 
 const CELL_LINES = 3 // 날짜 칸에 보이는 줄 수 — 넘치면 '+n', 전체는 날짜 창에서
 const OVERDUE_DAYS = 14 // 지난 일정을 거슬러 보는 날 수 — 홈 대시보드의 '지난 일정'(서버 2주)과 같은 범위
@@ -121,6 +121,12 @@ function SchedulePage() {
     }
   }
 
+  // 학생 없는 일정의 완료: 줄의 '완료' 칸이 적은 나이스 한 줄과 함께 (F9-a2-①a, 결정 40). 실패하면 던진다 — 칸 아래에 서버 문구
+  async function finishWithNeis(item: ScheduleItemOut, fields: ScheduleNeisFields) {
+    await updateSchedule(item.id, { status: "done", ...fields })
+    setVersion((count) => count + 1)
+  }
+
   // 시각 옮기기: 서버가 범위를 본다(오늘 0시부터 1년 — 지난 날짜면 422 문구가 줄 아래에). 창은 이 날에 머물고(옮긴 줄은 빠진다) 옮긴 곳을 한 줄로 알린다
   async function move(item: ScheduleItemOut, startsAt: string) {
     await updateSchedule(item.id, { starts_at: startsAt })
@@ -227,7 +233,7 @@ function SchedulePage() {
           ) : (
             <ul className="schedule-list">
               {dayItems.map((item) => (
-                <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} onMove={move} />
+                <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} onMove={move} onDone={finishWithNeis} />
               ))}
             </ul>
           )}

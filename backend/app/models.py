@@ -230,7 +230,7 @@ class ScheduleItem(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))  # 누구의 일정인가 — 대시보드는 내 일정만
     student_id: Mapped[int | None] = mapped_column(ForeignKey("students.id"))  # 비어 있으면 학생 없는 일정 (학급 검사 · 회의)
-    kind: Mapped[str] = mapped_column(String(20))  # counseling(개인상담) | guardian(보호자 상담) | retest(재검사) | class_test(학급 검사) | meeting(연계 회의) | other
+    kind: Mapped[str] = mapped_column(String(20))  # counseling(개인상담) | guardian(보호자 상담) | retest(재검사) | class_test(학급 검사) | meeting(연계 회의) | other  admin(행정 업무)는 F9-a2-①a(결정 52) — 학생 없는 일로 나이스에 올리는 것
     title: Mapped[str | None] = mapped_column(EncryptedText("schedule_items.title"))  # 학생 없는 일정의 이름 ("Wee센터 연계 회의"). 학생 일정은 비워 두면 화면이 "2-1-07 · 개인상담"으로 만든다. 학생 이름이 들어갈 수 있어 암호화(결정 35)
     assessment_id: Mapped[str | None] = mapped_column(ForeignKey("assessments.id"))  # 재검사 · 학급 검사의 검사
     starts_at: Mapped[datetime] = mapped_column(DateTime)  # 한국 시간. '5교시' 같은 교시 표기는 학교마다 달라 나중에 (설정)
@@ -238,6 +238,13 @@ class ScheduleItem(Base):
     note: Mapped[str | None] = mapped_column(EncryptedText("schedule_items.note"))  # 한 줄 ("검사 먼저 — PHQ-A 재검사", "전화", "컴퓨터실 · 세션 코드 발급 예정") — 암호화(F5-1b)
     status: Mapped[str] = mapped_column(String(20), default="planned")  # planned | done | cancelled
     done_at: Mapped[datetime | None] = mapped_column(DateTime)  # 완료한 시각 (F1) — 홈 '지난 일정'에 오늘 완료한 것을 흐리게 남기려고. 다시 예정 · 취소면 비운다
+    # 학생 없는 일정의 나이스 한 줄 (F9-a2-①a, 결정 40 · 52 · 55): 학급 검사 · 연계 회의 · 행정 업무를 '완료'할 때 적는다 — 한 일정 = 나이스 줄 하나.
+    # 중분류 · 상담구분 · 시간 · 인원은 평문(학생 한 명의 기록이 아니라 모둠 · 교사 · 기관 일의 분류와 수 — 통계가 SQL로 센다), 한 줄만 암호(자유 글 — note · title과 같은 까닭)
+    neis_group: Mapped[str | None] = mapped_column(String(20))  # 나이스 중분류 — 학급 검사 '심리검사' · 연계 회의 '교내외의뢰'로 정해지고, 행정 업무는 data/neis_types.json schedule_kinds의 묶음에서 고른다
+    neis_type: Mapped[str | None] = mapped_column(String(64))   # 나이스 상담구분 — 그 중분류의 목록에서(services/neis.check_schedule_neis). 비면 내보내기의 '채울 줄'
+    minutes: Mapped[int | None] = mapped_column(Integer)        # 걸린 시간(분) — 나이스 상담시간
+    headcount: Mapped[int | None] = mapped_column(Integer)      # 상담인원(명) — 집단 · 연수의 참여 수
+    neis_line: Mapped[str | None] = mapped_column(EncryptedText("schedule_items.neis_line"))  # 나이스 상담내용 한 줄(이름 없이) — 암호화
     source: Mapped[str] = mapped_column(String(20), default="manual")  # manual(직접 등록) | retest_rule(검사 결과 수준에 따라 자동 등록 — 날짜는 바꿀 수 있다, ⑪)
     source_run_id: Mapped[int | None] = mapped_column(ForeignKey("assessment_runs.id"))  # 자동 등록이면 어느 검사 결과에서 나왔나
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

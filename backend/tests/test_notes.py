@@ -310,3 +310,14 @@ def test_neis_types_come_from_the_data_file(client, login_as):
     assert [len(kinds[k]["types"]) for k in ("student", "guardian", "teacher", "other")] == [14, 4, 6, 0]
     assert "자해 및 자살" in kinds["student"]["types"] and kinds["teacher"]["group"] == "교원 자문" and kinds["other"]["group"] is None
     assert set(types["methods"]) == {"in_person", "phone", "online"} and not any(key.startswith("_") for key in types)
+
+
+def test_neis_tree_matches_the_note_lists():
+    """data/neis_types.json: 일지의 묶음(kinds)은 분류 트리(tree)의 같은 묶음과 값이 같아야 한다 — 둘을 따로 고치면 일지와 일정 · 내보내기가 어긋난다 (F9-a2-①a, 결정 55)"""
+    from app.services.neis import neis_types, schedule_groups_for, types_in_group
+    data = neis_types()
+    for kind in data["kinds"].values():
+        if kind["group"] is not None:
+            assert data["tree"][kind["category"]][kind["group"]] == kind["types"]
+    assert schedule_groups_for("class_test") == ["심리검사"] and types_in_group("심리검사") == ["개인심리검사", "집단심리검사", "기타"]
+    assert "개인상담" not in schedule_groups_for("admin") and schedule_groups_for("counseling") == [] and schedule_groups_for("other") == []

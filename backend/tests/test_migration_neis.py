@@ -15,6 +15,7 @@ from app.core import crypto
 BACKEND = Path(__file__).resolve().parents[1]
 BEFORE = "e1f2a3b4c5d6"   # 칸 암호화 (F5-1b)
 THIS = "f2a3b4c5d6e7"     # 나이스 칸 (F9-a)
+HEAD = "a4b5c6d7e8f9"     # 코드의 head(F9-a2-①a 일정 나이스 칸) — 서버 시작 검사의 문구가 가리키는 단계
 
 
 def alembic(db_path: Path, *args: str, data_key: str | None = None) -> subprocess.CompletedProcess:
@@ -50,7 +51,7 @@ def test_upgrade_fills_the_new_columns_and_downgrade_removes_them(tmp_path):
     db = encrypted_db(tmp_path)
     done = alembic(db, "upgrade", "head")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert rows(db, "SELECT version_num FROM alembic_version") == [(THIS,)]
+    assert rows(db, "SELECT version_num FROM alembic_version") == [(HEAD,)]   # head까지 올라간다(F9-a2-①a의 일정 칸 이행이 뒤에 있다)
     for note_id, method, minutes, neis_type, neis_line, year, grade, class_no in rows(db, "SELECT id, method, minutes, neis_type, neis_line, school_year, grade, class_no FROM session_notes ORDER BY id"):
         assert (method, minutes, neis_line) == ("in_person", None, None), note_id
         assert crypto.is_token(neis_type), note_id   # 값 칸: '없음'도 암호문(서버 시작 검사가 NULL을 '암호화 안 됨'으로 본다)
@@ -99,7 +100,7 @@ def test_server_asks_for_the_migration_on_a_db_before_it(tmp_path):
             try:
                 check_encryption.startup_check(connection)
             except RuntimeError as error:
-                assert f"이행 단계({BEFORE})가 지금 코드({THIS})보다 낮습니다" in str(error) and "alembic upgrade head" in str(error)
+                assert f"이행 단계({BEFORE})가 지금 코드({HEAD})보다 낮습니다" in str(error) and "alembic upgrade head" in str(error)
             else:
                 raise AssertionError("이행 전 DB인데 시작 검사가 통과했다")
     finally:

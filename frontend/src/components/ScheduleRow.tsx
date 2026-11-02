@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { Link } from "react-router"
 
-import { ApiError } from "../api"
+import { ApiError, getNeisTypes } from "../api"
 import { clockText, scheduleRange, studentLabel, todayISO } from "../format"
-import { SCHEDULE_KIND_LABEL } from "../labels"
-import type { ScheduleItemOut, ScheduleStatus, StudentListItem } from "../types"
+import { NEIS_SCHEDULE_KINDS, SCHEDULE_KIND_LABEL } from "../labels"
+import type { NeisTypes, ScheduleItemOut, ScheduleNeisFields, ScheduleStatus, StudentListItem } from "../types"
 import { KindIcon } from "./Icon"
 
 // 일정 한 줄 — 홈의 일정 블록(4-6 · 4-7)과 월간 일정 화면(4-11)이 같은 부품을 쓴다: 시각 · 학생(또는 제목) · 종류 · 메모,
-// 예정이면 일지 쓰기 · 검사 시작 · 완료 · 취소, 완료면 되돌리기. 어디서 눌러도 결과가 같다. '시각 옮기기'(onMove)는 월간 화면만 준다
+// 예정이면 일지 쓰기 · 검사 시작 · 완료 · 취소, 완료면 되돌리기. 어디서 눌러도 결과가 같다. '시각 옮기기'(onMove)는 월간 화면만 준다.
+// 학생 없는 일정(학급 검사 · 연계 회의 · 행정 업무)의 '완료'는 줄 안에 작은 칸을 펼쳐 나이스 한 줄(중분류 · 상담구분 · 걸린 시간 · 인원 · 한 줄)을 적고 저장한다 —
+// 한 일정 = 나이스 줄 하나 (F9-a2-①a, 결정 40). 학생 일정의 나이스 칸은 상담일지에, '기타'는 나이스에 안 올리니 바로 완료
 
 export type RowLinks = { code?: string; log?: string; assess?: string } // 학생 코드 · '일지 쓰기' · '검사 시작'이 갈 곳 (없으면 안 그린다)
 
@@ -50,16 +52,47 @@ export function byDay(items: ScheduleItemOut[]): [string, ScheduleItemOut[]][] {
   return groups
 }
 
-function ScheduleRow({ item, links, onStatus, onMove }: {
+// 완료한 학생 없는 일정의 나이스 한 줄 요약 — "나이스 · 심리검사 · 집단심리검사 · 45분 · 28명 · …". 아무것도 안 적었으면 '아직 안 채움'(내보내기의 '채울 줄')
+export function scheduleNeisSummary(item: ScheduleItemOut): string {
+  if (item.neis_group === null && item.neis_type === null && item.minutes === null && item.headcount === null && !item.neis_line) {
+    return "나이스 · 아직 안 채움"
+  }
+  const parts = [item.neis_group, item.neis_type ?? "상담구분 없음", item.minutes === null ? "시간 안 적음" : `${item.minutes}분`]
+  if (item.headcount !== null) {
+    parts.push(`${item.headcount}명`)
+  }
+  if (item.neis_line) {
+    parts.push(item.neis_line)
+  }
+  return `나이스 · ${parts.filter(Boolean).join(" · ")}`
+}
+
+// 걸린 시간 기본값: 끝 시각이 있으면 그 길이, 없으면 45분(수업 한 시간 — 일지와 같은 기본값)
+function defaultMinutes(item: ScheduleItemOut): string {
+  if (item.minutes !== null) {
+    return String(item.minutes)
+  }
+  if (item.ends_at) {
+    const minutes = Math.round((Date.parse(item.ends_at) - Date.parse(item.starts_at)) / 60_000)
+    if (minutes >= 1 && minutes <= 600) {
+      return String(minutes)
+    }
+  }
+  return "45"
+}
+
+function ScheduleRow({ item, links, onStatus, onMove, onDone }: {
   item: ScheduleItemOut
   links: RowLinks
   onStatus: (item: ScheduleItemOut, status: ScheduleStatus) => void
   onMove?: (item: ScheduleItemOut, startsAt: string) => Promise<void> // 시각 옮기기 (4-11) — 실패하면 던진다(서버 문구가 줄 아래에)
+  onDone?: (item: ScheduleItemOut, fields: ScheduleNeisFields) => Promise<void> // 학생 없는 일정의 완료 — 나이스 한 줄과 함께 (F9-a2-①a). 실패하면 던진다
 }) {
   const kind = SCHEDULE_KIND_LABEL[item.kind] ?? item.kind
   const head = scheduleHead(item)
   // 뒤에 붙는 설명: 종류(앞부분에 이미 들어 있으면 생략) · 검사 이름
   const what = [head === kind || item.title?.includes(kind) ? null : kind, item.assessment_name].filter(Boolean).join(" · ")
+  const withNeis = NEIS_SCHEDULE_KINDS.includes(item.kind) && onDone !== undefined // 이 줄의 '완료'가 나이스 칸을 펼치는가
   const [moving, setMoving] = useState(false) // '시각 옮기기' 칸이 열려 있는가
   const [startsAt, setStartsAt] = useState(item.starts_at.slice(0, 16))
   const [moveError, setMoveError] = useState("")
@@ -73,6 +106,65 @@ function ScheduleRow({ item, links, onStatus, onMove }: {
       ;(item.status === "done" ? undoButton : doneButton).current?.focus()
     }
   }, [item.status])
+
+  // 완료 칸 (나이스 한 줄): 열 때 분류 목록을 받고(모듈이 한 번 받아 기억한다) 종류의 기본값을 채운다 — 전에 적은 값(되돌린 일정)이 있으면 그대로
+  const [finishing, setFinishing] = useState(false)
+  const [neis, setNeis] = useState<NeisTypes | null>(null)
+  const [neisError, setNeisError] = useState("")
+  const [group, setGroup] = useState(item.neis_group ?? "")
+  const [neisType, setNeisType] = useState(item.neis_type ?? "")
+  const [minutes, setMinutes] = useState(defaultMinutes(item))
+  const [headcount, setHeadcount] = useState(item.headcount === null ? "" : String(item.headcount))
+  const [line, setLine] = useState(item.neis_line ?? "")
+  const groups = neis?.schedule_kinds[item.kind]?.groups ?? []
+  const types = neis && group ? (Object.values(neis.tree).find((category) => group in category)?.[group] ?? []) : []
+
+  function openFinish() {
+    setFinishing(true)
+    setNeisError("")
+    getNeisTypes()
+      .then((data) => {
+        setNeis(data)
+        const kindGroups = data.schedule_kinds[item.kind]?.groups ?? []
+        setGroup((current) => current || (kindGroups.length === 1 ? kindGroups[0] : ""))
+        setNeisType((current) => current || (data.schedule_kinds[item.kind]?.default ?? ""))
+      })
+      .catch(() => setNeisError("나이스 분류 목록을 받지 못했습니다. 잠시 뒤 다시 눌러 주세요."))
+  }
+
+  function cancelFinish() {
+    setFinishing(false)
+    setNeisError("")
+  }
+
+  function changeGroup(next: string) {
+    setGroup(next)
+    const nextTypes = neis ? (Object.values(neis.tree).find((category) => next in category)?.[next] ?? []) : []
+    setNeisType((current) => (nextTypes.includes(current) ? current : "")) // 중분류를 바꾸면 그 목록에 없는 상담구분은 비운다
+  }
+
+  async function saveFinish() {
+    if (!onDone) {
+      return
+    }
+    setNeisError("")
+    setBusy(true)
+    try {
+      await onDone(item, {
+        neis_group: group || undefined,
+        neis_type: neisType,
+        minutes: minutes === "" ? null : Number(minutes),
+        headcount: headcount === "" ? null : Number(headcount),
+        neis_line: line.trim(),
+      })
+      focusAfter.current = "done"
+      setFinishing(false)
+    } catch (err) {
+      setNeisError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const moveRange = scheduleRange(todayISO()) // 옮길 수 있는 범위 — 지난 날짜도 된다 (결정 30: 미뤄진 상담을 실제 한 날로)
 
@@ -98,18 +190,26 @@ function ScheduleRow({ item, links, onStatus, onMove }: {
     }
   }
 
+  const escapeCloses = (close: () => void) => (e: KeyboardEvent) => { // Esc는 이 칸만 접는다 — 날짜 창까지 닫지 않게
+    if (e.key === "Escape") {
+      e.preventDefault()
+      e.stopPropagation()
+      close()
+    }
+  }
+
   return (
     <li className="schedule-item" data-status={item.status}>
       <span className="schedule-time">{clockText(item.starts_at)}</span>
       <span className="schedule-body">
         <span className="schedule-who"><KindIcon kind={item.kind} />{links.code ? <Link to={links.code}><b>{head}</b></Link> : <b>{head}</b>}{what && ` · ${what}`}</span>
         {item.note && <span className="schedule-note">{item.note}</span>}
-        {item.status === "planned" && !moving && (
-          // 옮기는 동안엔 숨긴다 — '취소'가 둘(일정 취소 · 옮기기 취소) 보이지 않게
+        {item.status === "planned" && !moving && !finishing && (
+          // 옮기는 · 완료 칸을 적는 동안엔 숨긴다 — '취소'가 둘 보이지 않게
           <span className="schedule-actions">
             {links.log && <Link to={links.log}>일지 쓰기</Link>}
             {links.assess && <Link to={links.assess}>검사 시작</Link>}
-            <button type="button" className="line-button" ref={doneButton} onClick={() => { focusAfter.current = "done"; onStatus(item, "done") }}>완료</button>
+            <button type="button" className="line-button" ref={doneButton} onClick={() => { if (withNeis) { openFinish() } else { focusAfter.current = "done"; onStatus(item, "done") } }}>완료</button>
             <button type="button" className="line-button" onClick={() => onStatus(item, "cancelled")}>취소</button>
             {onMove && !moving && <button type="button" className="line-button" onClick={() => setMoving(true)}>시각 옮기기</button>}
           </span>
@@ -121,10 +221,38 @@ function ScheduleRow({ item, links, onStatus, onMove }: {
             <button type="button" className="line-button" ref={undoButton} onClick={() => { focusAfter.current = "planned"; onStatus(item, "planned") }}>되돌리기</button>
           </span>
         )}
+        {item.status === "done" && NEIS_SCHEDULE_KINDS.includes(item.kind) && (
+          <span className="schedule-neis">{scheduleNeisSummary(item)}</span>  /* 완료한 학생 없는 일정 — 나이스 줄 하나가 어떻게 나갈지 (아무것도 안 적었으면 '아직 안 채움') */
+        )}
+        {finishing && (
+          // 학생 없는 일정의 완료 칸: 중분류(행정 업무만 고름) · 상담구분 · 걸린 시간 · 인원 · 나이스 한 줄 → 저장이 곧 완료
+          <span className="schedule-done" onKeyDown={escapeCloses(cancelFinish)}>
+            {groups.length > 1
+              ? (
+                <select aria-label="나이스 중분류" value={group} onChange={(e) => changeGroup(e.target.value)}>
+                  <option value="">중분류</option>
+                  {groups.map((one) => <option key={one} value={one}>{one}</option>)}
+                </select>
+              )
+              : group && <span className="schedule-done-unit">{group}</span>}
+            <select aria-label="나이스 상담구분" value={neisType} onChange={(e) => setNeisType(e.target.value)} disabled={!group}>
+              <option value="">상담구분</option>
+              {types.map((one) => <option key={one} value={one}>{one}</option>)}
+            </select>
+            <input type="number" min={1} max={600} value={minutes} aria-label="걸린 시간(분)" onChange={(e) => setMinutes(e.target.value)} />
+            <span className="schedule-done-unit">분</span>
+            <input type="number" min={1} max={2000} value={headcount} placeholder="인원" aria-label="상담인원(명)" onChange={(e) => setHeadcount(e.target.value)} />
+            <span className="schedule-done-unit">명</span>
+            <input type="text" className="schedule-done-line" value={line} maxLength={200} placeholder="나이스에 적을 한 줄 — 이름 없이 (비우면 내보낼 때 자동)" aria-label="나이스 한 줄" onChange={(e) => setLine(e.target.value)} />
+            <button type="button" className="line-button" disabled={busy || neis === null} onClick={saveFinish}>저장</button>
+            <button type="button" className="line-button" disabled={busy} onClick={cancelFinish}>취소</button>
+          </span>
+        )}
+        {neisError && <span className="form-error">{neisError}</span>}
         {moving && (
           <span className="schedule-move">
             <input type="datetime-local" value={startsAt} min={moveRange.min} max={moveRange.max} aria-label="옮길 일시" onChange={(e) => setStartsAt(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelMove() } }} />  {/* Esc는 옮기기만 접는다 — 날짜 창까지 닫지 않게 */}
+              onKeyDown={escapeCloses(cancelMove)} />
             <button type="button" className="line-button" disabled={busy || startsAt.length < 16} onClick={saveMove}>저장</button>
             <button type="button" className="line-button" disabled={busy} onClick={cancelMove}>취소</button>
           </span>

@@ -19,4 +19,9 @@ def schedule_out(item: ScheduleItem) -> dict:
         "status": item.status,
         "source": item.source,
         "done_at": item.done_at,
+        "neis_group": item.neis_group,   # 학생 없는 일정의 나이스 한 줄 (F9-a2-①a)
+        "neis_type": item.neis_type,
+        "minutes": item.minutes,
+        "headcount": item.headcount,
+        "neis_line": item.neis_line,
     }

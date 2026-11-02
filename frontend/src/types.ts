@@ -57,6 +57,8 @@ export type NoteMethod = "in_person" | "phone" | "online"
 export type NeisTypes = {
     methods: Record<NoteMethod, string>
     kinds: Record<NoteKind, { category: string | null; group: string | null; types: string[] }>
+    tree: Record<string, Record<string, string[]>>   // 대분류 › 중분류 › 상담구분 전체 (F9-a2-①a, 결정 55)
+    schedule_kinds: Partial<Record<ScheduleKind, { groups: string[]; default: string | null }>>   // 학생 없는 일정 종류 → 고를 수 있는 중분류 · 기본 상담구분
 }
 
 export type NoteOut = {
@@ -309,7 +311,7 @@ export type AlertRowOut = {
 export type CrisisBanner = { alert: AlertRowOut; more: number }
 
 // 일정 종류 (models.py ScheduleItem.kind)
-export type ScheduleKind = "counseling" | "guardian" | "retest" | "class_test" | "meeting" | "other"
+export type ScheduleKind = "counseling" | "guardian" | "retest" | "class_test" | "meeting" | "admin" | "other"  // admin(행정 업무)은 F9-a2-①a — 학생 없는 일 가운데 나이스에 올리는 것
 export type ScheduleStatus = "planned" | "done" | "cancelled"
 
 // POST /api/schedule로 보내는 모양 (schemas/schedule.py의 ScheduleCreate, 4-6). 학생이나 제목 중 하나는 있어야 한다
@@ -327,7 +329,16 @@ export type ScheduleUpdate = {
     status?: ScheduleStatus
     starts_at?: string
     note?: string
+    // 학생 없는 일정의 나이스 한 줄 (F9-a2-①a) — 중분류는 종류가 하나면 서버가 채운다. neis_type · neis_line ""는 비우기, minutes · headcount null은 비우기
+    neis_group?: string
+    neis_type?: string
+    minutes?: number | null
+    headcount?: number | null
+    neis_line?: string
 }
+
+// 일정 '완료' 칸이 보내는 나이스 칸만 (ScheduleRow → 홈 · 월간 화면이 status: "done"과 함께 PATCH)
+export type ScheduleNeisFields = Pick<ScheduleUpdate, "neis_group" | "neis_type" | "minutes" | "headcount" | "neis_line">
 
 export type ScheduleItemOut = {
     id: number
@@ -342,6 +353,12 @@ export type ScheduleItemOut = {
     status: string                  // planned | done (취소한 것은 보내지 않는다)
     source: string                  // manual | retest_rule
     done_at: string | null          // 완료한 시각 — 일정 화면의 '지난 일정' 칸이 오늘 완료한 줄을 흐리게 남긴다(F1 ⑪ · 결정 60). 예정이면 null
+    // 학생 없는 일정(학급 검사 · 연계 회의 · 행정 업무)의 나이스 한 줄 (F9-a2-①a, 결정 40) — 완료할 때 적는다. 학생 일정 · 기타는 늘 null
+    neis_group: string | null       // 나이스 중분류
+    neis_type: string | null        // 나이스 상담구분
+    minutes: number | null          // 걸린 시간(분)
+    headcount: number | null        // 상담인원(명)
+    neis_line: string | null        // 나이스 상담내용 한 줄
 }
 
 export type MemoOut = {

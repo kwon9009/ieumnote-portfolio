@@ -54,8 +54,9 @@ EXPECTED = {
     "external_results.scores": ("json", 256),
     "session_notes.neis_type": ("value", str, 64, True, False),   # F9-a — 이행 f2a3b4c5d6e7이 더한 칸(칸 암호화 이행 e1f2a3b4c5d6의 목록엔 없다)
     "session_notes.neis_line": ("text",),
+    "schedule_items.neis_line": ("text",),   # F9-a2-①a — 학생 없는 일정의 나이스 한 줄(이행 a4b5c6d7e8f9)
 }
-LATER = {"session_notes.neis_type", "session_notes.neis_line"}   # 칸 암호화 이행 뒤에 생긴 암호 칸 — 그 이행의 목록과 견줄 때 뺀다
+LATER = {"session_notes.neis_type", "session_notes.neis_line", "schedule_items.neis_line"}   # 칸 암호화 이행 뒤에 생긴 암호 칸 — 그 이행의 목록과 견줄 때 뺀다
 
 
 def spec_of(column_type: EncryptedType) -> tuple:
@@ -91,7 +92,7 @@ def load_migration():
 def test_encrypted_columns_are_the_fixed_list():
     """모델의 암호 칸 = 고정 목록(꼴 · 채움 크기까지, 16 + F9-a 2). 이름표는 지금은 실제 '표.칸'과 같다 — 칸 이름을 바꾸면 이 줄만 고친다"""
     columns = check_encryption.encrypted_columns()
-    assert len(columns) == len(EXPECTED) == 18
+    assert len(columns) == len(EXPECTED) == 19
     assert {column_type.aad: spec_of(column_type) for _table, _column, column_type in columns} == EXPECTED
     assert all(column_type.aad == f"{table}.{column}" for table, column, column_type in columns)
 
@@ -126,7 +127,7 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
     alert = RiskAlert(student_id=student.id, run_id=run.id, item_no=9, source="assessment_item", detail="PHQ-A 9번 문항 · 1주일 이상 (2점)")
     memo = Memo(counselor_id=me.id, content="메모 " + SECRET)
     item = ScheduleItem(counselor_id=me.id, kind="meeting", title="Wee센터 연계 회의 — 2-1-07 강하루", note="일정 메모 " + SECRET,
-                        starts_at=datetime(2026, 11, 2, 10))
+                        starts_at=datetime(2026, 11, 2, 10), neis_group="교내외의뢰", neis_type="외부전문가에게 상담의뢰", neis_line="의뢰 한 줄 " + SECRET)   # F9-a2-①a
     outside = ExternalResult(student_id=student.id, test_name="MMPI-A", administered_at=datetime(2026, 9, 1), scores=[{"scale": "D", "t": 71}],
                              summary="해석 " + SECRET, recorded_by=me.id)
     db.add_all([alert, memo, item, outside])
@@ -143,6 +144,7 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
         "assessment_runs.band_label": db.get(AssessmentRun, ids["run"]).band_label, "assessment_runs.crisis_flag": db.get(AssessmentRun, ids["run"]).crisis_flag,
         "risk_alerts.detail": db.get(RiskAlert, ids["alert"]).detail, "memos.content": db.get(Memo, ids["memo"]).content,
         "schedule_items.title": db.get(ScheduleItem, ids["item"]).title, "schedule_items.note": db.get(ScheduleItem, ids["item"]).note,
+        "schedule_items.neis_line": db.get(ScheduleItem, ids["item"]).neis_line,
         "external_results.scores": db.get(ExternalResult, ids["outside"]).scores, "external_results.summary": db.get(ExternalResult, ids["outside"]).summary,
     }
     wanted = {
@@ -152,6 +154,7 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
         "assessment_runs.total_score": 27, "assessment_runs.band_label": "다소 심한 수준", "assessment_runs.crisis_flag": True,
         "risk_alerts.detail": "PHQ-A 9번 문항 · 1주일 이상 (2점)", "memos.content": "메모 " + SECRET,
         "schedule_items.title": "Wee센터 연계 회의 — 2-1-07 강하루", "schedule_items.note": "일정 메모 " + SECRET,
+        "schedule_items.neis_line": "의뢰 한 줄 " + SECRET,
         "external_results.scores": [{"scale": "D", "t": 71}], "external_results.summary": "해석 " + SECRET,
     }
     assert set(back) == set(EXPECTED)
@@ -262,7 +265,7 @@ def test_app_code_never_puts_encrypted_columns_into_sql():
         for prop in mapper.column_attrs:
             if isinstance(prop.columns[0].type, EncryptedType):
                 attributes.setdefault(mapper.class_.__name__, []).append(prop.key)
-    assert sum(len(keys) for keys in attributes.values()) == 18
+    assert sum(len(keys) for keys in attributes.values()) == 19
     found = []
     for path in sorted((BACKEND / "app").rglob("*.py")):
         if path.name == "models.py":
@@ -478,8 +481,8 @@ def test_startup_check_asks_for_the_missing_migration(tmp_path, monkeypatch):
     """이행을 빼먹고 새 코드로 켜면(값은 모두 암호문인데 단계가 코드보다 낮음) '없는 칸' traceback이 아니라 upgrade 문장 — 코드가 모르는 단계는 '코드를 받으라'(F9-a)"""
     monkeypatch.setattr(check_encryption, "APP_ENV", "dev")
     head, known = check_encryption.migration_head()
-    assert head == "f2a3b4c5d6e7" and "e1f2a3b4c5d6" in known
-    for name, step, said in (("old", "e1f2a3b4c5d6", "이행 단계(e1f2a3b4c5d6)가 지금 코드(f2a3b4c5d6e7)보다 낮습니다"), ("now", head, None),
+    assert head == "a4b5c6d7e8f9" and "e1f2a3b4c5d6" in known and "f2a3b4c5d6e7" in known
+    for name, step, said in (("old", "e1f2a3b4c5d6", "이행 단계(e1f2a3b4c5d6)가 지금 코드(a4b5c6d7e8f9)보다 낮습니다"), ("now", head, None),
                              ("newer", "f0e9d8c7b6a5", "모르는 이행 단계(f0e9d8c7b6a5)")):
         engine = make_db(tmp_path, f"{name}.db")
         mark_step(engine, step)

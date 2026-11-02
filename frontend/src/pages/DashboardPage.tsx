@@ -8,7 +8,7 @@ import ScheduleForm from "../components/ScheduleForm"
 import ScheduleRow, { scheduleLinks } from "../components/ScheduleRow"
 import { clockText, dateText, dayHeading, dayText, nowISO, shiftDate, studentLabel, timeText, weekdayText, weekEndOf } from "../format"
 import { pageCount, pageSlice } from "../paging"
-import type { CrisisBanner, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut, ScheduleStatus } from "../types"
+import type { CrisisBanner, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut, ScheduleNeisFields, ScheduleStatus } from "../types"
 
 // ① 대시보드 = 홈 (P4 4-1 → 결정 60, 2026-11-02): 홈은 오늘 할 일만 — 다른 상담 도구 홈과 같은 짜임.
 // 맨 위 띠(미확인 위기 알림) → 숫자 카드 셋(오늘 상담 · 일지 안 쓴 상담 · 미확인 알림, 카드마다 그다음 할 일 링크 하나) → 오늘 일정 / 메모.
@@ -305,6 +305,12 @@ function TodayBlock({ items, later, todays, today, students, onChanged }: {
   // 줄에 붙는 링크(학생 코드 · 일지 쓰기 · 검사 시작)는 월간 화면과 같은 규칙 — components/ScheduleRow.scheduleLinks (4-7 · 4-11)
   const linksFor = (item: ScheduleItemOut) => scheduleLinks(item, item.student ? rowOf.get(item.student.id) : undefined, now)
 
+  // 학생 없는 일정(학급 검사 · 연계 회의 · 행정 업무)의 완료: 줄의 '완료' 칸이 적은 나이스 한 줄과 함께 — 실패하면 던져서 칸 아래에 문구가 남는다 (F9-a2-①a, 결정 40)
+  async function finishWithNeis(item: ScheduleItemOut, fields: ScheduleNeisFields) {
+    await updateSchedule(item.id, { status: "done", ...fields })
+    onChanged()
+  }
+
   // 완료 · 취소 · 되돌리기: 취소만 묻는다 — 완료한 일정은 흐리게 남아 '되돌리기'로 되살릴 수 있다(F1). 취소한 것은 어디에도 안 보인다
   async function setStatus(item: ScheduleItemOut, status: ScheduleStatus) {
     if (status === "cancelled" && !window.confirm("이 일정을 취소할까요?")) {
@@ -344,7 +350,7 @@ function TodayBlock({ items, later, todays, today, students, onChanged }: {
       {error && <p className="form-error">{error}</p>}
       {todays.length === 0
         ? <p className="muted">오늘 일정이 없습니다.</p>
-        : <ul className="schedule-list">{todays.map((item) => <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} />)}</ul>}
+        : <ul className="schedule-list">{todays.map((item) => <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} onDone={finishWithNeis} />)}</ul>}
       <p className="schedule-ahead">내일 {tomorrowCount}건 · 이번 주 남은 일정 {weekCount}건</p>
     </div>
   )
