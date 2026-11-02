@@ -123,6 +123,12 @@ export function shiftMonth(month: string, months: number): string {
 }
 
 // 만 나이 — 생일 당일부터 한 살 더 (서버 core/clock.age_on 과 같은 셈, P5-6). "YYYY-MM-DD" 둘
+// 두 날짜("2026-08-12" → "2026-11-02") 사이의 날 수 — '마지막 상담 N일 전' (F9-a2-②). 글자에서 바로 — 이 PC의 시간대가 끼지 않게 정오로 센다
+export function daysBetween(fromISO: string, toISO: string): number {
+    const at = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))
+    return Math.round((at(toISO) - at(fromISO)) / 86_400_000)
+}
+
 export function ageOn(birth: string, on: string): number {
     const years = Number(on.slice(0, 4)) - Number(birth.slice(0, 4))
     return on.slice(5) < birth.slice(5) ? years - 1 : years
@@ -131,4 +137,10 @@ export function ageOn(birth: string, on: string): number {
 // 그 주의 일요일 — 주는 월요일에 시작한다(월간 격자와 같은 규칙). 홈의 '이번 주 남은 일정' (F1)
 export function weekEndOf(isoDate: string): string {
     return shiftDate(isoDate, 6 - (localDate(isoDate).getDay() + 6) % 7)
+}
+
+// 그 날이 속한 학년도 (backend core/clock.school_year_of와 같은 셈): 학년도는 3월 1일에 시작 — 1 · 2월은 전년도 학년도 ("2027-02-10" → 2026)
+export function schoolYearOf(iso: string): number {
+    const year = Number(iso.slice(0, 4))
+    return Number(iso.slice(5, 7)) >= 3 ? year : year - 1
 }

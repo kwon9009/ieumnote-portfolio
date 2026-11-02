@@ -322,10 +322,14 @@ export function updateStudent(studentId: number | string, body: StudentUpdate): 
 
 // 명단(CSV) 일괄 등록 (4-9-b): dryRun이면 세어 보기만(아무것도 넣지 않는다). 틀린 줄이 있으면 서버가 422로 줄 번호와 이유를 준다.
 // 파일은 FormData로 — Content-Type은 브라우저가 경계 문자열과 함께 정하므로 직접 적지 않는다
-export function importStudentsCsv(file: File, dryRun: boolean): Promise<CsvResult> {
+export function importStudentsCsv(file: File, dryRun: boolean, schoolYear: number): Promise<CsvResult> {
     const form = new FormData()
     form.append("file", file)
-    return apiFetch<CsvResult>(`/api/students/csv${dryRun ? "?dry_run=1" : ""}`, { method: "POST", body: form })
+    const query = new URLSearchParams({ school_year: String(schoolYear) }) // 화면에서 고른 학년도 — 학년도 칸을 비운 줄에 적용된다 (결정 61)
+    if (dryRun) {
+        query.set("dry_run", "1")
+    }
+    return apiFetch<CsvResult>(`/api/students/csv?${query}`, { method: "POST", body: form })
 }
 
 // 케이스 하나와 학생, 상담일지(최신순), 내 학생의 케이스가 아니면 서버가 404

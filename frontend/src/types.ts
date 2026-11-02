@@ -87,6 +87,22 @@ export type StudentBrief = {
     under_14: boolean                   // 생년월일 기준 오늘 만 14세 미만 — 보호자 동의만, 태그는 '보호자 동의 확인 전'
 }
 
+// 연락처 묶음 (schemas/student.py의 Guardian · Agency, F9-a2-② 결정 54) — 전부 서버의 암호 칸. 상담확인서 · 의뢰서 · 위기 명단 · 정행특 대장(F9-b)의 재료
+export type AgencyKind = "wee_center" | "mental_health" | "youth_center" | "hospital" | "protection" | "other"
+export type Guardian = {
+    relation: string            // 어머니 · 아버지 · 조모 … (자유 글, 10자)
+    name: string | null
+    phone: string | null
+}
+export type Agency = {
+    kind: AgencyKind
+    name: string                // 기관명
+    contact: string | null      // 담당자
+    phone: string | null
+    referred_on: string | null  // "2026-06-30" 의뢰일
+    note: string | null
+}
+
 // 학생 고치기 (schemas/student.py의 StudentUpdate, 4-9-b · d · P5-6): 보낸 칸만 바뀐다. birth_date · concern_group의 null = 비우기, consent_at · consent_by는 둘 다 null일 때만 '확인 전'(하나만 null이면 422)
 export type StudentUpdate = {
     name?: string
@@ -99,6 +115,9 @@ export type StudentUpdate = {
     suicide_risk?: boolean
     consent_at?: string | null   // 동의일 · 동의자는 함께 — 둘 다 null이면 '확인 전' (P5-6)
     consent_by?: ConsentBy | null
+    phone?: string | null        // 연락처 묶음 (F9-a2-②): ""·null = 비우기. 목록은 보낸 그대로 저장(빈 목록 = 비우기)
+    guardians?: Guardian[]
+    agencies?: Agency[]
 }
 
 // GET /api/cases/{id}의 응답 (schemas/case.py의 CaseDetail)
@@ -464,7 +483,7 @@ export type UnassignedCounts = {
     suicide: number   // 자살위험
 }
 
-// 학생 한 명 등록 (schemas/student.py의 StudentCreate). 학년도를 비우면 올해, 생년월일은 선택
+// 학생 한 명 등록 (schemas/student.py의 StudentCreate). 학년도는 등록 화면에서 고른 값(비우면 올해), 생년월일은 선택
 export type StudentCreate = {
     name: string
     grade: number
@@ -483,6 +502,9 @@ export type StudentDetail = StudentBrief & {
     consent_by: ConsentBy | null        // 동의자 (P5-6) — 동의일은 StudentBrief.consent_at
     counselor_name: string | null
     is_mine: boolean
+    phone: string | null                // 연락처 묶음 (F9-a2-②) — 비어 있으면 null · 빈 목록
+    guardians: Guardian[]
+    agencies: Agency[]
 }
 
 // CSV 일괄 등록 결과 (schemas/student.py의 CsvResult). conflicts = 같은 자리에 다른 이름이 있어 넣지 않은 줄

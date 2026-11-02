@@ -5,6 +5,7 @@ import { RISK_LABEL, STATUS_LABEL } from "../labels"
 import type { StudentListItem } from "../types"
 import ConcernBadge from "./ConcernBadge"
 import { RiskGauge } from "./Icon"
+import NoteGap from "./NoteGap"
 
 // 담당 학생 표 (학생 목록 4-4; 홈의 표는 F9-a2-⓪에서 여기로 옮겨 왔다): 학생 · 위험도 · 최근 검사 · 최근 상담 · 다음 일정 (위험도순은 서버가 정한다)
 // 줄의 학생 코드는 케이스로, 케이스가 없으면 학생 화면으로 — 상담 없이 검사만 하는 학생도 있으므로
@@ -61,6 +62,8 @@ function StudentRow({ row, today, onRecord }: { row: StudentListItem; today: str
       </td>
       <td>
         {row.last_note_at ? dateText(row.last_note_at, today) : <span className="muted">—</span>}
+        {/* 관심군 · 자살위험 학생만 '마지막 상담 N일 전' 한 토막 (F9-a2-②, 결정 58) — 한 달이 넘으면 눈에 띄게 */}
+        <NoteGap student={row} lastNoteAt={row.last_note_at} today={today} />
         {onRecord && noActiveCase && <RecordButton student={row} onClick={() => onRecord(row)} />}
       </td>
       <td>

@@ -92,6 +92,12 @@ def run(bulk: int = 0) -> None:
     s_a07.concern_group, s_a07.suicide_risk = "priority", True
     s_a15.concern_group = "priority"
     s_c04.concern_group = "general"
+    # 연락처 묶음 (F9-a2-②, 결정 54) — 전부 가상 번호(010-0000-…). 강하루: 학생 연락처 · 보호자 둘 · Wee센터 의뢰 이력, 윤새봄: 보호자 하나
+    s_a07.phone = "010-0000-0107"
+    s_a07.guardians = [{"relation": "어머니", "name": "강보라", "phone": "010-0000-1107"}, {"relation": "아버지", "name": None, "phone": "010-0000-2107"}]
+    s_a07.agencies = [{"kind": "wee_center", "name": "○○교육지원청 Wee센터", "contact": "담당 상담사", "phone": "02-000-0000",
+                       "referred_on": "2026-06-30", "note": "보호자 동의 뒤 심층 상담 의뢰"}]
+    s_a15.guardians = [{"relation": "어머니", "name": None, "phone": "010-0000-1115"}]
     db.flush()
 
     # ── 케이스 ─────────────────────────────────────────────

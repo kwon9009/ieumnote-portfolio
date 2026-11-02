@@ -10,6 +10,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "b5c6d7e8f9a0"
 PREVIOUS = "a4b5c6d7e8f9"
+HEAD = "c6d7e8f9a0b1"   # 코드의 head — 이 뒤에 F9-a2-② 이행이 하나 더 있다
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
@@ -72,7 +73,7 @@ def test_student_id_is_filled_from_the_case_and_case_id_becomes_optional(tmp_pat
         assert con.execute("SELECT id, case_id FROM session_notes ORDER BY id").fetchall() == [(100, 10), (101, 11)]   # 일지는 그대로
     assert alembic(db, "upgrade", "head").returncode == 0
     with sqlite3.connect(db) as con:
-        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(THIS,)]
+        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(HEAD,)]
         assert con.execute("SELECT student_id FROM session_notes ORDER BY id").fetchall() == [(1,), (2,)]
 
 

@@ -1,6 +1,19 @@
 // 서버가 보내는 값(영어) -> 화면에 보일 문구(한국어). 학생 목록 · 케이스 · 검사 결과 화면이 같이 쓴다
 // Record<A, B> : A의 모든 값마다 B가 하나씩 - 하나라도 빠지면 TypeScript가 빨간 줄로 알려 준다
-import type { AlertLevel, CaseStatus, ConcernGroup, ConsentBy, NoteKind, NoteMethod, RiskLevel, RunMode, ScheduleKind } from "./types"
+import type { AgencyKind, AlertLevel, CaseStatus, ConcernGroup, ConsentBy, NoteKind, NoteMethod, RiskLevel, RunMode, ScheduleKind } from "./types"
+
+// 연계기관 종류 (schemas/student.py AgencyKind, F9-a2-② 결정 54) — 학생 정보 창의 연계기관 이력 고르기. 의뢰서 · 정행특 대장(F9-b)에 같은 이름으로
+export const AGENCY_KIND_LABEL: Record<AgencyKind, string> = {
+    wee_center: "Wee센터",
+    mental_health: "정신건강복지센터",
+    youth_center: "청소년상담복지센터",
+    hospital: "병원 · 의원",
+    protection: "경찰 · 아동보호기관",
+    other: "기타",
+}
+
+// 보호자 관계 — 자주 쓰는 것만 제안(자유 글, 10자)
+export const GUARDIAN_RELATIONS = ["어머니", "아버지", "조모", "조부", "이모 · 고모", "삼촌 · 외삼촌", "형제 · 자매", "보호자"]
 
 export const RISK_LABEL: Record<RiskLevel, string> = {
     crisis: "위기",

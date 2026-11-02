@@ -2,10 +2,25 @@ import { useEffect, useState, type SubmitEvent } from "react"
 
 import { ApiError, getStudent, updateStudent } from "../api"
 import { ageOn, todayISO } from "../format"
-import { CONCERN_CHOICE_LABEL, CONSENT_CHOICE_LABEL, concernChoice, type ConcernChoice, type ConsentChoice } from "../labels"
-import type { StudentDetail } from "../types"
+import { AGENCY_KIND_LABEL, CONCERN_CHOICE_LABEL, CONSENT_CHOICE_LABEL, GUARDIAN_RELATIONS, concernChoice, type ConcernChoice, type ConsentChoice } from "../labels"
+import type { Agency, AgencyKind, Guardian, StudentDetail } from "../types"
 
-// 학생 정보 칸 (4-9-d): 이름 · 학년 · 반 · 번호 · 생년월일 · 정서행동특성검사 관심군 · 상담 동의(P5-6)를 한 칸에서 고친다 — 이름 오타 · 반 이동 · 1년에 한 번 오는 관심군 명단.
+// 연락처 묶음의 입력 상태 — 칸은 전부 글자(비우면 서버로 null). 저장할 때 모두 빈 줄은 버린다
+type GuardianDraft = { relation: string; name: string; phone: string }
+type AgencyDraft = { kind: AgencyKind; name: string; contact: string; phone: string; referredOn: string; note: string }
+const MAX_GUARDIANS = 5
+const MAX_AGENCIES = 20
+
+function guardianDraft(one?: Guardian): GuardianDraft {
+  return { relation: one?.relation ?? "", name: one?.name ?? "", phone: one?.phone ?? "" }
+}
+
+function agencyDraft(one?: Agency): AgencyDraft {
+  return { kind: one?.kind ?? "wee_center", name: one?.name ?? "", contact: one?.contact ?? "", phone: one?.phone ?? "", referredOn: one?.referred_on ?? "", note: one?.note ?? "" }
+}
+
+// 학생 정보 칸 (4-9-d): 이름 · 학년 · 반 · 번호 · 생년월일 · 정서행동특성검사 관심군 · 상담 동의(P5-6) · 연락처 묶음(F9-a2-②, 결정 54)을 한 칸에서 고친다 — 이름 오타 · 반 이동 · 1년에 한 번 오는 관심군 명단.
+// 연락처 묶음: 학생 연락처 · 보호자(관계 · 이름 · 연락처, 여러 명) · 연계기관 이력(종류 · 기관명 · 담당자 · 연락처 · 의뢰일 · 메모) — 상담확인서 · 의뢰서 · 위기 명단 · 정행특 대장(F9-b)이 여기서 나온다. 서버엔 전부 암호 칸
 // 케이스 · 학생 머리의 '학생 정보'를 누르면 열린다. 저장은 고치기 주소(PATCH) 하나 — 자리를 옮길 때 그 자리에 누가 있으면 서버의 409 문구가 그대로.
 // 관심군을 머리의 고르기로 두지 않는 이유: 위험도(이 케이스를 보는 상담사의 판단) 옆에 나란히 서면 같은 것의 두 버전처럼 읽힌다 (사용자 피드백 2026-10-26)
 function StudentInfo({ studentId, onSaved, onClose }: {
@@ -22,6 +37,9 @@ function StudentInfo({ studentId, onSaved, onClose }: {
   const [concern, setConcern] = useState<ConcernChoice>("none")
   const [consentBy, setConsentBy] = useState<ConsentChoice>("none") // 상담 동의자 — 확인 전이면 동의일 칸을 숨긴다
   const [consentAt, setConsentAt] = useState("")
+  const [phone, setPhone] = useState("") // 연락처 묶음 (F9-a2-②)
+  const [guardians, setGuardians] = useState<GuardianDraft[]>([])
+  const [agencies, setAgencies] = useState<AgencyDraft[]>([])
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false)
 
@@ -38,6 +56,9 @@ function StudentInfo({ studentId, onSaved, onClose }: {
         setConcern(concernChoice(student))
         setConsentBy(student.consent_by ?? "none")
         setConsentAt(student.consent_at ?? "")
+        setPhone(student.phone ?? "")
+        setGuardians(student.guardians.map((one) => guardianDraft(one)))
+        setAgencies(student.agencies.map((one) => agencyDraft(one)))
       } catch (err) {
         setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
       }
@@ -48,6 +69,14 @@ function StudentInfo({ studentId, onSaved, onClose }: {
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setError("")
+    // 연락처 묶음: 모두 빈 줄은 버리고, 관계 없이 연락처만 적은 보호자는 '보호자'로. 기관명 없는 연계기관은 저장 전에 말한다(서버도 422)
+    const keptGuardians = guardians.filter((one) => one.relation.trim() || one.name.trim() || one.phone.trim())
+      .map((one) => ({ relation: one.relation.trim() || "보호자", name: one.name.trim() || null, phone: one.phone.trim() || null }))
+    const keptAgencies = agencies.filter((one) => one.name.trim() || one.contact.trim() || one.phone.trim() || one.referredOn || one.note.trim())
+    if (keptAgencies.some((one) => !one.name.trim())) {
+      setError("연계기관의 기관명을 적어 주세요.")
+      return
+    }
     setSaving(true)
     try {
       const saved = await updateStudent(studentId, {
@@ -60,6 +89,10 @@ function StudentInfo({ studentId, onSaved, onClose }: {
         suicide_risk: concern === "suicide",
         consent_at: consentBy === "none" ? null : consentAt, // 둘 다 null = 확인 전. 만 14세 미만의 '학생 본인'은 서버가 422로 — 문구가 아래에
         consent_by: consentBy === "none" ? null : consentBy,
+        phone: phone.trim() || null,
+        guardians: keptGuardians,
+        agencies: keptAgencies.map((one) => ({ kind: one.kind, name: one.name.trim(), contact: one.contact.trim() || null, phone: one.phone.trim() || null,
+                                               referred_on: one.referredOn || null, note: one.note.trim() || null })),
       })
       onSaved(saved)
     } catch (err) {
@@ -82,6 +115,14 @@ function StudentInfo({ studentId, onSaved, onClose }: {
     if (value !== "" && ageOn(value, todayISO()) < 14 && consentBy === "student") {
       setConsentBy("guardian") // 생년월일을 고쳐 14세 미만이 되면 '학생 본인'은 고를 수 없다
     }
+  }
+
+  function changeGuardian(index: number, patch: Partial<GuardianDraft>) {
+    setGuardians((current) => current.map((one, i) => (i === index ? { ...one, ...patch } : one)))
+  }
+
+  function changeAgency(index: number, patch: Partial<AgencyDraft>) {
+    setAgencies((current) => current.map((one, i) => (i === index ? { ...one, ...patch } : one)))
   }
 
   if (loaded === null) {
@@ -136,6 +177,79 @@ function StudentInfo({ studentId, onSaved, onClose }: {
           </label>
         )}
       </div>
+      {/* 연락처 묶음 (F9-a2-②, 결정 54): 학생 연락처 · 보호자 여러 명 · 연계기관 이력 — 줄을 더하고 빼며 적는다. 비운 줄은 저장하지 않는다 */}
+      <fieldset className="contact-group">
+        <legend>연락처</legend>
+        <div className="schedule-form-row">
+          <label className="contact-phone">
+            학생 연락처
+            <input name="phone" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={30} placeholder="010-0000-0000" inputMode="tel" />
+          </label>
+        </div>
+        <div className="contact-list">
+          <div className="contact-list-head">
+            <span>보호자{guardians.length > 0 && ` · ${guardians.length}명`}</span>
+            <button type="button" className="link-button" disabled={guardians.length >= MAX_GUARDIANS} onClick={() => setGuardians([...guardians, guardianDraft()])}>보호자 추가</button>
+          </div>
+          {guardians.map((one, index) => (
+            <div className="contact-row" key={index}>
+              <label>
+                관계
+                <input name={`guardian_relation_${index}`} list="guardian-relations" value={one.relation} maxLength={10} onChange={(e) => changeGuardian(index, { relation: e.target.value })} placeholder="어머니" />
+              </label>
+              <label>
+                이름 (선택)
+                <input name={`guardian_name_${index}`} value={one.name} maxLength={30} onChange={(e) => changeGuardian(index, { name: e.target.value })} />
+              </label>
+              <label>
+                연락처
+                <input name={`guardian_phone_${index}`} value={one.phone} maxLength={30} inputMode="tel" onChange={(e) => changeGuardian(index, { phone: e.target.value })} placeholder="010-0000-0000" />
+              </label>
+              <button type="button" className="line-button contact-remove" aria-label={`보호자 ${index + 1} 빼기`} onClick={() => setGuardians(guardians.filter((_, i) => i !== index))}>빼기</button>
+            </div>
+          ))}
+          <datalist id="guardian-relations">
+            {GUARDIAN_RELATIONS.map((relation) => <option key={relation} value={relation} />)}
+          </datalist>
+        </div>
+        <div className="contact-list">
+          <div className="contact-list-head">
+            <span>연계기관 이력{agencies.length > 0 && ` · ${agencies.length}건`}</span>
+            <button type="button" className="link-button" disabled={agencies.length >= MAX_AGENCIES} onClick={() => setAgencies([...agencies, agencyDraft()])}>기관 추가</button>
+          </div>
+          {agencies.map((one, index) => (
+            <div className="contact-row contact-row-agency" key={index}>
+              <label>
+                종류
+                <select name={`agency_kind_${index}`} value={one.kind} onChange={(e) => changeAgency(index, { kind: e.target.value as AgencyKind })}>
+                  {(Object.keys(AGENCY_KIND_LABEL) as AgencyKind[]).map((kind) => <option key={kind} value={kind}>{AGENCY_KIND_LABEL[kind]}</option>)}
+                </select>
+              </label>
+              <label>
+                기관명
+                <input name={`agency_name_${index}`} value={one.name} maxLength={60} onChange={(e) => changeAgency(index, { name: e.target.value })} />
+              </label>
+              <label>
+                담당자 (선택)
+                <input name={`agency_contact_${index}`} value={one.contact} maxLength={30} onChange={(e) => changeAgency(index, { contact: e.target.value })} />
+              </label>
+              <label>
+                연락처 (선택)
+                <input name={`agency_phone_${index}`} value={one.phone} maxLength={30} inputMode="tel" onChange={(e) => changeAgency(index, { phone: e.target.value })} />
+              </label>
+              <label>
+                의뢰일 (선택)
+                <input name={`agency_referred_${index}`} type="date" max={todayISO()} value={one.referredOn} onChange={(e) => changeAgency(index, { referredOn: e.target.value })} />
+              </label>
+              <label className="contact-note">
+                메모 (선택)
+                <input name={`agency_note_${index}`} value={one.note} maxLength={200} onChange={(e) => changeAgency(index, { note: e.target.value })} />
+              </label>
+              <button type="button" className="line-button contact-remove" aria-label={`연계기관 ${index + 1} 빼기`} onClick={() => setAgencies(agencies.filter((_, i) => i !== index))}>빼기</button>
+            </div>
+          ))}
+        </div>
+      </fieldset>
       {error && <p className="form-error">{error}</p>}
       <div className="note-form-buttons">
         <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>

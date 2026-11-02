@@ -1,8 +1,9 @@
 """학생 명단 (4-9-b): 등록 · CSV 일괄 등록 · 전교생 찾기의 규칙. 결정 10(실명 · 자리) · 17(등록한 학생은 담당 없음 — 첫 행동 때 담당).
 
 CSV는 나이스 명단을 엑셀에서 'CSV'로 저장한 파일을 생각한다 — 머리글 줄(앞 5줄 안에 있으면 된다)의 칸 이름으로 찾으므로 순서는 상관없고,
-모르는 칸(성별 등)은 무시한다.
-  필수: 학년 · 반 · 번호 · 이름(또는 성명)   선택: 학년도(비우면 올해 학년도) · 생년월일
+모르는 칸(생년월일 · 성별 · 연락처 등)은 무시한다.
+  필수: 학년 · 반 · 번호 · 이름(또는 성명)   선택: 학년도(비우면 화면에서 고른 학년도 — 안 고르면 올해)
+일괄 등록은 이 다섯 칸뿐(결정 61) — 생년월일 · 연락처 · 보호자 · 관심군 같은 나머지는 학생 정보 창에서 학생마다 적는다. 나이스 명단을 그대로 올려도 된다.
 글자는 UTF-8(BOM 있어도 됨)과 CP949(윈도우 엑셀의 기본 CSV) 둘 다 읽는다. 엑셀 파일(.xlsx)은 받지 않고 CSV로 저장하라고 말한다.
 틀린 줄이 하나라도 있으면 아무것도 넣지 않고 줄 번호와 이유를 돌려준다 — 반만 들어간 명단은 상담사가 알아채기 어렵다.
 숫자 칸은 '2' · '02' · '2학년' · '2026학년도'만 숫자로 읽고, '2-3' · '1.0' 같은 것은 그 값을 보여 주며 거절한다 — 조용히 다른 자리에 넣지 않게.
@@ -21,8 +22,8 @@ from ..core.clock import age_on, current_school_year, now_kst
 from ..models import Student
 from .student_rows import student_brief
 
-HEADERS = {"학년도": "school_year", "학년": "grade", "반": "class_no", "번호": "number", "이름": "name", "성명": "name", "생년월일": "birth_date"}
-KOREAN = {"school_year": "학년도", "grade": "학년", "class_no": "반", "number": "번호", "name": "이름", "birth_date": "생년월일"}
+HEADERS = {"학년도": "school_year", "학년": "grade", "반": "class_no", "번호": "number", "이름": "name", "성명": "name"}  # 다섯 칸뿐 (결정 61)
+KOREAN = {"school_year": "학년도", "grade": "학년", "class_no": "반", "number": "번호", "name": "이름"}
 REQUIRED = ("grade", "class_no", "number", "name")
 RANGES = {"grade": (1, 6), "class_no": (1, 50), "number": (1, 99), "school_year": (2000, 2100)}  # 스키마(StudentCreate)와 같은 범위
 NAME_MAX = 30
@@ -31,7 +32,7 @@ MAX_BYTES = 1_000_000
 HEADER_SCAN = 5  # 머리글은 앞 5줄 안에서 찾는다 — 제목 줄이 위에 있어도 되게
 EARLIEST_BIRTH = date(1990, 1, 1)
 NUMBER = re.compile(r"\s*(\d+)\s*(학년도|학년|반|번)?\s*")  # '2' · '02' · '2학년' · '2026학년도'
-BIRTH = re.compile(r"(\d{4})\D*(\d{1,2})\D*(\d{1,2})(?!\d)")  # '2013-04-02' · '2013. 4. 2.' · '20130402' · '2013-04-02 00:00:00'
+PHONE = re.compile(r"\+?[\d\-\s().]{7,30}")  # '010-1234-5678' · '02-123-4567' · '01012345678' — 숫자 · 하이픈 · 괄호 · 공백만, 7~30자 (F9-a2-②)
 EXCEL_HINT = "엑셀 파일(.xlsx)은 엑셀에서 '다른 이름으로 저장 → CSV UTF-8'로 저장한 뒤 올려 주세요."
 
 
@@ -52,7 +53,6 @@ class CsvRow:
     grade: int
     class_no: int
     number: int
-    birth_date: date | None
 
 
 def seat_code(grade: int, class_no: int, number: int) -> str:
@@ -64,6 +64,18 @@ def check_birth_date(value: date | None) -> date | None:
     """생년월일은 1990년부터 오늘까지 — 연도 오타(2103년 · 1900년)를 잡는다."""
     if value is not None and not (EARLIEST_BIRTH <= value <= now_kst().date()):
         raise ValueError("생년월일을 확인해 주세요.")
+    return value
+
+
+def check_phone(value: str | None) -> str | None:
+    """연락처는 숫자 · 하이픈 · 괄호 · 공백으로 7~30자 (F9-a2-②) — 이름 · 글이 섞인 칸을 잡는다. 비어 있으면 없음. 스키마(Guardian · Agency · StudentUpdate)가 쓴다 — CSV는 연락처를 읽지 않는다(결정 61)."""
+    if value is None:
+        return None
+    value = value.strip()
+    if not value:
+        return None
+    if not PHONE.fullmatch(value) or not any(ch.isdigit() for ch in value):
+        raise ValueError(f"연락처 '{value}'은(는) 010-1234-5678 처럼 숫자로 적어 주세요.")
     return value
 
 
@@ -102,7 +114,8 @@ def student_detail(student: Student, counselor_id: int) -> dict:
     """등록 · 고치기 응답 (schemas/student.StudentDetail) — 기본 정보 + 자리 칸 + 담당."""
     return {**student_brief(student), "school_year": student.school_year, "class_no": student.class_no, "number": student.number,
             "birth_date": student.birth_date, "consent_by": student.consent_by, "counselor_name": student.counselor.name if student.counselor else None,
-            "is_mine": student.counselor_id == counselor_id}
+            "is_mine": student.counselor_id == counselor_id,
+            "phone": student.phone, "guardians": student.guardians or [], "agencies": student.agencies or []}  # 연락처 묶음 (F9-a2-②) — 비어 있으면 빈 목록
 
 
 def roster_item(student: Student, counselor_id: int) -> dict:
@@ -179,20 +192,6 @@ def int_field(raw: str, key: str) -> int:
     return value
 
 
-def date_field(raw: str) -> date | None:
-    """'2013-04-02' · '2013. 4. 2.' · '20130402' · 엑셀의 '2013-04-02 00:00:00' → 날짜. 비어 있으면 없음."""
-    if not raw:
-        return None
-    found = BIRTH.match(raw)
-    if not found:
-        raise ValueError(f"생년월일 '{raw}'은(는) 2013-04-02 처럼 적어 주세요.")
-    try:
-        value = date(int(found.group(1)), int(found.group(2)), int(found.group(3)))
-    except ValueError:
-        raise ValueError(f"생년월일 '{raw}'을(를) 확인해 주세요.") from None
-    return check_birth_date(value)
-
-
 def find_header(reader) -> dict[str, int]:
     """앞 5줄 안에서 필수 칸 이름이 다 있는 줄을 머리글로 삼는다. 없으면 첫 줄 기준으로 무엇이 빠졌는지 말한다."""
     first_missing: list[str] | None = None
@@ -212,7 +211,7 @@ def find_header(reader) -> dict[str, int]:
             first_missing = missing
     if first_missing is None:
         raise CsvError(["빈 파일입니다."])
-    raise CsvError([f"첫 줄(머리글)에 {' · '.join(first_missing)} 칸이 없습니다. 필요한 칸: 학년 · 반 · 번호 · 이름 — 학년도 · 생년월일은 선택."])
+    raise CsvError([f"첫 줄(머리글)에 {' · '.join(first_missing)} 칸이 없습니다. 필요한 칸: 학년 · 반 · 번호 · 이름 — 학년도는 선택(비우면 고른 학년도)."])
 
 
 def parse_students_csv(data: bytes, default_year: int, filename: str = "") -> list[CsvRow]:
@@ -247,8 +246,7 @@ def parse_students_csv(data: bytes, default_year: int, filename: str = "") -> li
                 if any(ch < " " for ch in name):
                     raise ValueError("이름에 줄바꿈 같은 글자가 섞여 있습니다.")
                 grade, class_no, number = int_field(cell("grade"), "grade"), int_field(cell("class_no"), "class_no"), int_field(cell("number"), "number")
-                school_year = int_field(cell("school_year"), "school_year") if cell("school_year") else default_year
-                birth_date = date_field(cell("birth_date"))
+                school_year = int_field(cell("school_year"), "school_year") if cell("school_year") else default_year  # 비우면 화면에서 고른 학년도 (결정 61)
             except ValueError as error:
                 problems.append(f"{line}줄: {error}")
                 continue
@@ -257,7 +255,7 @@ def parse_students_csv(data: bytes, default_year: int, filename: str = "") -> li
                 problems.append(f"{line}줄: {seen[seat]}줄과 같은 자리입니다 ({seat_code(grade, class_no, number)}).")
             else:
                 seen[seat] = line
-            parsed.append(CsvRow(line, name, school_year, grade, class_no, number, birth_date))
+            parsed.append(CsvRow(line, name, school_year, grade, class_no, number))
     except csv.Error:
         raise CsvError([f"{reader.line_num}줄 근처의 파일 모양을 읽을 수 없습니다 — 엑셀에서 CSV로 다시 저장해 주세요."]) from None
     if problems:
@@ -269,6 +267,7 @@ def parse_students_csv(data: bytes, default_year: int, filename: str = "") -> li
 
 def import_students(db: Session, rows: list[CsvRow], default_year: int, dry_run: bool = False) -> dict:
     """새 자리는 담당 없이 넣고(결정 17), 같은 자리 + 같은 이름은 건너뛰고, 같은 자리 + 다른 이름은 쓰지 않고 알려 준다.
+    같은 자리 + 같은 이름이면 파일의 다른 칸으로 무엇도 고치지 않는다 — 일괄 등록은 자리와 이름뿐(결정 61), 나머지는 학생 정보 창에서.
     dry_run이면 세어 보기만 — 화면이 "N명 추가 · M명 건너뜀 · K건 겹침 — 올릴까요?"를 먼저 보여 줄 수 있게. commit은 부른 쪽이(기록과 함께)."""
     existing = {(s.school_year, s.grade, s.class_no, s.number): s for s in db.query(Student).all()}
     added = skipped = 0
@@ -280,8 +279,7 @@ def import_students(db: Session, rows: list[CsvRow], default_year: int, dry_run:
             if dry_run:
                 existing[key] = SimpleNamespace(name=row.name)
             else:
-                student = Student(name=row.name, school_year=row.school_year, grade=row.grade, class_no=row.class_no, number=row.number,
-                                  birth_date=row.birth_date, counselor_id=None)
+                student = Student(name=row.name, school_year=row.school_year, grade=row.grade, class_no=row.class_no, number=row.number, counselor_id=None)
                 db.add(student)
                 existing[key] = student
             added += 1

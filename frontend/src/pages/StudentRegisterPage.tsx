@@ -2,14 +2,18 @@ import { useEffect, useRef, useState, type SubmitEvent } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
 
 import { ApiError, createStudent, importStudentsCsv } from "../api"
-import { todayISO } from "../format"
+import { schoolYearOf, todayISO } from "../format"
 import type { CsvResult } from "../types"
 
 // 학생 등록 화면 (4-9-c): 개별 등록(한 명씩), 또는 일괄 등록(명단 CSV). 등록한 학생은 아직 담당이 없다 — 접수 · 검사 · 일정을 시작하는 사람이 담당(결정 17).
 // 개별 등록은 끝나면 바로 그 학생 화면으로(거기서 접수 · 검사 시작). CSV는 되돌리기가 없으니 '미리 보기'로 세어 본 뒤 올린다.
+// 학년도는 맨 위에서 한 번 고르고 둘이 같이 쓴다(결정 61 — 다른 상담 도구처럼). 일괄 등록은 학년도 · 학년 · 반 · 번호 · 이름뿐, 나머지는 학생 정보 창에서.
 function StudentRegisterPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  // 학년도 — 개별 · 일괄 공통. 기본은 오늘이 속한 학년도, 2월에 새 학년도 명단을 올릴 땐 다음 학년도를 고른다
+  const thisYear = schoolYearOf(todayISO())
+  const [schoolYear, setSchoolYear] = useState(String(thisYear))
   // 한 명 등록
   const [name, setName] = useState("")
   const [grade, setGrade] = useState("")
@@ -38,7 +42,7 @@ function StudentRegisterPage() {
     setOneError("")
     setSaving(true)
     try {
-      const created = await createStudent({ name: name.trim(), grade: Number(grade), class_no: Number(classNo), number: Number(number), birth_date: birthDate || null })
+      const created = await createStudent({ name: name.trim(), school_year: Number(schoolYear), grade: Number(grade), class_no: Number(classNo), number: Number(number), birth_date: birthDate || null })
       navigate(`/students/${created.id}`) // 바로 그 학생 화면 — 접수 · 검사 시작이 거기 있다
     } catch (err) {
       setOneError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") // 같은 자리면 서버의 409 문구("이미 있는 자리입니다 — 2-1-07 강하루")가 그대로
@@ -60,7 +64,7 @@ function StudentRegisterPage() {
     setCsvError("")
     setBusy(true)
     try {
-      setPreview(await importStudentsCsv(file, true))
+      setPreview(await importStudentsCsv(file, true, Number(schoolYear)))
     } catch (err) {
       setCsvError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") // 틀린 줄이 있으면 서버가 줄 번호와 이유를 준다
     } finally {
@@ -76,7 +80,7 @@ function StudentRegisterPage() {
     setCsvError("")
     setBusy(true)
     try {
-      setDone(await importStudentsCsv(file, false))
+      setDone(await importStudentsCsv(file, false, Number(schoolYear)))
       setPreview(null)
     } catch (err) {
       setCsvError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
@@ -89,6 +93,12 @@ function StudentRegisterPage() {
     <section className="register">
       <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
       <h2>학생 등록</h2>
+      <label className="register-year">
+        학년도
+        <select name="school_year" value={schoolYear} onChange={(e) => { setSchoolYear(e.target.value); setPreview(null); setDone(null) }}>
+          {[thisYear - 1, thisYear, thisYear + 1].map((year) => <option key={year} value={year}>{year}학년도</option>)}
+        </select>
+      </label>
 
       <form className="note-form register-one" onSubmit={registerOne}>
         <h3>개별 등록</h3>
@@ -123,7 +133,7 @@ function StudentRegisterPage() {
       <form className="note-form register-csv" onSubmit={uploadCsv}>
         <h3>일괄 등록 (CSV)</h3>
         {/* 상담사가 미리 알아야 할 한 줄만: 칸 이름과 저장 방법. 나머지 규칙(순서 무관 · 모르는 칸 무시 · 틀린 줄이 있으면 안 넣음)은 서버 문구가 그때그때 말한다 */}
-        <p id="csv-hint" className="muted">첫 줄이 학년 · 반 · 번호 · 이름(학년도 · 생년월일은 선택)인 파일 — 엑셀에서 'CSV UTF-8'로 저장합니다.</p>
+        <p id="csv-hint" className="muted">첫 줄이 학년 · 반 · 번호 · 이름인 파일(학년도 열은 선택 — 없으면 위에서 고른 학년도) — 엑셀에서 'CSV UTF-8'로 저장합니다. 생년월일 · 연락처 같은 다른 열은 읽지 않습니다(학생 정보 창에서 적습니다).</p>
         <label>
           명단 파일 (CSV)
           {/* 고를 때마다 입력과 상태를 비운다 — Chromium은 같은 이름의 파일을 다시 고르면 change를 내지 않아, 고친 파일을 다시 올릴 길이 없어진다 */}

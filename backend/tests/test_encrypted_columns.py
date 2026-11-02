@@ -55,8 +55,11 @@ EXPECTED = {
     "session_notes.neis_type": ("value", str, 64, True, False),   # F9-a — 이행 f2a3b4c5d6e7이 더한 칸(칸 암호화 이행 e1f2a3b4c5d6의 목록엔 없다)
     "session_notes.neis_line": ("text",),
     "schedule_items.neis_line": ("text",),   # F9-a2-①a — 학생 없는 일정의 나이스 한 줄(이행 a4b5c6d7e8f9)
+    "students.phone": ("text",),   # F9-a2-② — 연락처 묶음(이행 c6d7e8f9a0b1)
+    "students.guardians": ("json", 256),
+    "students.agencies": ("json", 256),
 }
-LATER = {"session_notes.neis_type", "session_notes.neis_line", "schedule_items.neis_line"}   # 칸 암호화 이행 뒤에 생긴 암호 칸 — 그 이행의 목록과 견줄 때 뺀다
+LATER = {"session_notes.neis_type", "session_notes.neis_line", "schedule_items.neis_line", "students.phone", "students.guardians", "students.agencies"}   # 칸 암호화 이행 뒤에 생긴 암호 칸 — 그 이행의 목록과 견줄 때 뺀다
 
 
 def spec_of(column_type: EncryptedType) -> tuple:
@@ -92,7 +95,7 @@ def load_migration():
 def test_encrypted_columns_are_the_fixed_list():
     """모델의 암호 칸 = 고정 목록(꼴 · 채움 크기까지, 16 + F9-a 2). 이름표는 지금은 실제 '표.칸'과 같다 — 칸 이름을 바꾸면 이 줄만 고친다"""
     columns = check_encryption.encrypted_columns()
-    assert len(columns) == len(EXPECTED) == 19
+    assert len(columns) == len(EXPECTED) == 22
     assert {column_type.aad: spec_of(column_type) for _table, _column, column_type in columns} == EXPECTED
     assert all(column_type.aad == f"{table}.{column}" for table, column, column_type in columns)
 
@@ -116,6 +119,9 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
     student = db.query(Student).filter_by(name="강하루").one()
     case = db.get(Case, 1)
     student.concern_group, student.suicide_risk = "priority", True
+    guardians = [{"relation": "어머니", "name": "이름 " + SECRET, "phone": "010-0000-1107"}]   # F9-a2-② 연락처 묶음
+    agencies = [{"kind": "wee_center", "name": "기관 " + SECRET, "contact": None, "phone": "02-000-0000", "referred_on": "2026-06-30", "note": None}]
+    student.phone, student.guardians, student.agencies = "010-0000-0107", guardians, agencies
     case.summary = "요약 " + SECRET
     note = SessionNote(case_id=case.id, counselor_id=me.id, held_at=datetime(2026, 10, 29, 10), content="내용 " + SECRET, next_plan="계획 " + SECRET,
                        neis_type="자해 및 자살", neis_line="나이스 한 줄 " + SECRET)
@@ -137,6 +143,8 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
 
     back = {
         "students.concern_group": db.get(Student, ids["student"]).concern_group, "students.suicide_risk": db.get(Student, ids["student"]).suicide_risk,
+        "students.phone": db.get(Student, ids["student"]).phone, "students.guardians": db.get(Student, ids["student"]).guardians,
+        "students.agencies": db.get(Student, ids["student"]).agencies,
         "cases.risk_level": db.get(Case, 1).risk_level, "cases.summary": db.get(Case, 1).summary,
         "session_notes.content": db.get(SessionNote, ids["note"]).content, "session_notes.next_plan": db.get(SessionNote, ids["note"]).next_plan,
         "session_notes.neis_type": db.get(SessionNote, ids["note"]).neis_type, "session_notes.neis_line": db.get(SessionNote, ids["note"]).neis_line,
@@ -149,6 +157,7 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
     }
     wanted = {
         "students.concern_group": "priority", "students.suicide_risk": True, "cases.risk_level": "crisis", "cases.summary": "요약 " + SECRET,
+        "students.phone": "010-0000-0107", "students.guardians": guardians, "students.agencies": agencies,
         "session_notes.content": "내용 " + SECRET, "session_notes.next_plan": "계획 " + SECRET, "assessment_runs.responses": responses,
         "session_notes.neis_type": "자해 및 자살", "session_notes.neis_line": "나이스 한 줄 " + SECRET,
         "assessment_runs.total_score": 27, "assessment_runs.band_label": "다소 심한 수준", "assessment_runs.crisis_flag": True,
@@ -265,7 +274,7 @@ def test_app_code_never_puts_encrypted_columns_into_sql():
         for prop in mapper.column_attrs:
             if isinstance(prop.columns[0].type, EncryptedType):
                 attributes.setdefault(mapper.class_.__name__, []).append(prop.key)
-    assert sum(len(keys) for keys in attributes.values()) == 19
+    assert sum(len(keys) for keys in attributes.values()) == 22
     found = []
     for path in sorted((BACKEND / "app").rglob("*.py")):
         if path.name == "models.py":
@@ -481,8 +490,8 @@ def test_startup_check_asks_for_the_missing_migration(tmp_path, monkeypatch):
     """이행을 빼먹고 새 코드로 켜면(값은 모두 암호문인데 단계가 코드보다 낮음) '없는 칸' traceback이 아니라 upgrade 문장 — 코드가 모르는 단계는 '코드를 받으라'(F9-a)"""
     monkeypatch.setattr(check_encryption, "APP_ENV", "dev")
     head, known = check_encryption.migration_head()
-    assert head == "b5c6d7e8f9a0" and "e1f2a3b4c5d6" in known and "f2a3b4c5d6e7" in known and "a4b5c6d7e8f9" in known
-    for name, step, said in (("old", "e1f2a3b4c5d6", "이행 단계(e1f2a3b4c5d6)가 지금 코드(b5c6d7e8f9a0)보다 낮습니다"), ("now", head, None),
+    assert head == "c6d7e8f9a0b1" and "e1f2a3b4c5d6" in known and "f2a3b4c5d6e7" in known and "b5c6d7e8f9a0" in known
+    for name, step, said in (("old", "e1f2a3b4c5d6", "이행 단계(e1f2a3b4c5d6)가 지금 코드(c6d7e8f9a0b1)보다 낮습니다"), ("now", head, None),
                              ("newer", "f0e9d8c7b6a5", "모르는 이행 단계(f0e9d8c7b6a5)")):
         engine = make_db(tmp_path, f"{name}.db")
         mark_step(engine, step)

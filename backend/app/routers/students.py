@@ -5,7 +5,7 @@
 """
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, load_only, selectinload
 
@@ -117,7 +117,7 @@ def update_student(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """이름 · 자리 · 생년월일 · 관심군 · 상담 동의 고치기 — 보낸 칸만. 자리를 옮길 때 그 자리에 다른 학생이 있으면 409. 고치는 것만으로 담당이 되지는 않는다."""
+    """이름 · 자리 · 생년월일 · 관심군 · 상담 동의 · 연락처 묶음(F9-a2-②) 고치기 — 보낸 칸만. 자리를 옮길 때 그 자리에 다른 학생이 있으면 409. 고치는 것만으로 담당이 되지는 않는다."""
     changes = body.model_dump(exclude_unset=True)
     # 자리 검사를 먼저 — 학생 행을 고친 뒤 조회하면 세션 설정에 따라 그 변경이 먼저 flush돼 DB 유니크 오류가 날 수 있다
     seat = {key: changes[key] if changes.get(key) is not None else getattr(student, key) for key in ("school_year", "grade", "class_no", "number")}
@@ -133,6 +133,12 @@ def update_student(
         student.concern_group = changes["concern_group"]  # null이면 해당 없음 (4-9-d)
     if changes.get("suicide_risk") is not None:
         student.suicide_risk = changes["suicide_risk"]
+    if "phone" in changes:  # 연락처 묶음 (F9-a2-②, 결정 54) — 보낸 그대로, 비우면 NULL. 날짜는 글자로(암호 JSON 칸엔 JSON이 적을 수 있는 값만)
+        student.phone = body.phone or None
+    if "guardians" in changes:
+        student.guardians = [one.model_dump(mode="json") for one in body.guardians or []] or None
+    if "agencies" in changes:
+        student.agencies = [one.model_dump(mode="json") for one in body.agencies or []] or None
     if {"birth_date", "consent_at", "consent_by"} & changes.keys():  # 상담 동의 (P5-6) — 안 보낸 쪽은 지금 값으로 채워 둘을 함께 본다. 생년월일만 고쳐도 적힌 동의를 바뀐 생년월일로 다시 본다(검토)
         consent_at = changes.get("consent_at", student.consent_at)
         consent_by = changes.get("consent_by", student.consent_by)
@@ -157,12 +163,14 @@ def import_students_csv(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
     dry_run: bool = False,
+    school_year: Annotated[int | None, Query(ge=2000, le=2100)] = None,
 ):
-    """CSV 일괄 등록 (4-9-b): 머리글 '학년 · 반 · 번호 · 이름(또는 성명)' 필수, '학년도 · 생년월일' 선택, 다른 칸은 무시. UTF-8 · CP949 둘 다.
+    """CSV 일괄 등록 (4-9-b · 결정 61): 머리글 '학년 · 반 · 번호 · 이름(또는 성명)' 필수, '학년도' 선택(비우면 화면에서 고른 school_year — 안 고르면 올해), 다른 칸(생년월일 · 연락처 · 성별 …)은 무시.
+    UTF-8 · CP949 둘 다. 일괄 등록은 자리와 이름뿐 — 나머지는 학생 정보 창에서 학생마다 적는다.
     틀린 줄이 하나라도 있으면 아무것도 넣지 않고 줄 번호와 이유를 돌려준다(422). 올린 학생은 담당 없음 — 첫 행동 때 담당이 된다 (결정 17).
     같은 자리 + 같은 이름은 건너뛰고(명단을 다시 올려도 안전), 같은 자리 + 다른 이름은 쓰지 않고 겹침 목록으로 돌려준다.
     dry_run=1이면 세어 보기만 하고 아무것도 넣지 않는다 — 올리기 전에 "N명 추가 · M명 건너뜀 · K건 겹침"을 보여 주려고(되돌리기가 없으니 미리 본다)."""
-    school_year = current_school_year()
+    school_year = school_year or current_school_year()  # 화면에서 고른 학년도 (결정 61) — 학년도 칸을 비운 줄에 적용
     try:
         rows = parse_students_csv(file.file.read(MAX_BYTES + 1), school_year, file.filename or "")
     except CsvError as error:
@@ -185,7 +193,7 @@ def read_student(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """학생 한 명의 기본 정보 (4-9-d) — '학생 정보' 칸이 이름 · 자리 · 생년월일 · 관심군을 채우려고. 생년월일 · 관심군이 있으니 접속기록을 남긴다(view_student, P5-4).
+    """학생 한 명의 기본 정보 (4-9-d) — '학생 정보' 칸이 이름 · 자리 · 생년월일 · 관심군 · 연락처 묶음(F9-a2-②)을 채우려고. 생년월일 · 관심군 · 연락처가 있으니 접속기록을 남긴다(view_student, P5-4).
     주소 순서: /students/roster · /students/unassigned 가 먼저 등록돼 있어 'roster' · 'unassigned'가 학생 번호로 읽히지 않는다."""
     db.add(AuditLog(counselor_id=counselor.id, action="view_student", target_type="student", target_id=student.id))
     db.commit()

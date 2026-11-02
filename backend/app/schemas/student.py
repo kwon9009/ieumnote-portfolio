@@ -1,10 +1,44 @@
 """학생 관련 주소가 밖으로 내보내는 데이터 스키마 정의"""
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-from ..services.roster import check_birth_date, check_consent_date
+from ..services.roster import check_birth_date, check_consent_date, check_phone
+
+# 연락처 묶음 (F9-a2-②, 결정 54) — 학생 연락처 · 보호자(여러 명) · 연계기관 이력. 전부 암호 칸(models.Student). 상담확인서 · 의뢰서 · 위기 명단 · 정행특 대장(F9-b)의 재료
+AgencyKind = Literal["wee_center", "mental_health", "youth_center", "hospital", "protection", "other"]  # Wee센터 · 정신건강복지센터 · 청소년상담복지센터 · 병원 · 경찰 · 아동보호 · 기타
+Phone = Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)]
+Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)]
+MAX_GUARDIANS = 5
+MAX_AGENCIES = 20
+
+
+class Guardian(BaseModel):
+    """보호자 한 명: 관계는 꼭(어머니 · 아버지 · 조모 … 자유 글), 이름 · 연락처는 선택."""
+    relation: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10)]
+    name: Short | None = None
+    phone: Phone | None = None
+
+    @field_validator("phone")
+    @classmethod
+    def phone_looks_like_a_number(cls, value: str | None) -> str | None:
+        return check_phone(value)
+
+
+class Agency(BaseModel):
+    """연계기관 이력 한 건: 종류 · 기관명은 꼭, 담당자 · 연락처 · 의뢰일 · 메모는 선택."""
+    kind: AgencyKind
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    contact: Short | None = None
+    phone: Phone | None = None
+    referred_on: date | None = None
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
+
+    @field_validator("phone")
+    @classmethod
+    def phone_looks_like_a_number(cls, value: str | None) -> str | None:
+        return check_phone(value)
 
 class CaseSummary(BaseModel):
     """학생 목록에 함께 싣는 '가장 최근 케이스' 요약"""
@@ -65,6 +99,9 @@ class StudentDetail(StudentBrief):
     consent_by: Literal["student", "guardian"] | None  # 동의자 (P5-6) — 학생 본인 · 보호자(법정대리인). 동의일(consent_at)과 함께 있거나 함께 비어 있다
     counselor_name: str | None  # 담당 상담사 이름. null = 담당 없음 — 첫 행동(접수 · 검사 · 일정) 때 담당이 된다 (결정 17)
     is_mine: bool  # 내 학생인가 — 화면은 이름이 아니라 이것으로 판단한다(동명이인 상담사)
+    phone: str | None = None  # 연락처 묶음 (F9-a2-②): 학생 연락처
+    guardians: list[Guardian] = []  # 보호자 여러 명 — 비어 있으면 빈 목록
+    agencies: list[Agency] = []  # 연계기관 이력
 
 
 class RosterItem(BaseModel):
@@ -134,6 +171,15 @@ class StudentUpdate(BaseModel):
     suicide_risk: bool | None = None
     consent_at: date | None = None  # 상담 동의일 (P5-6) — 동의자와 함께 보낸다, 둘 다 null이면 '확인 전'으로
     consent_by: Literal["student", "guardian"] | None = None  # 동의자 — 만 14세 미만은 guardian 만 (고치기 주소가 생년월일로 본다)
+    # 연락처 묶음 (F9-a2-②): 보낸 목록이 그대로 저장된다(빈 목록 · null = 비우기, 안 보내면 그대로). 학생 연락처는 ""로 비운다
+    phone: Phone | None = None
+    guardians: list[Guardian] | None = Field(default=None, max_length=MAX_GUARDIANS)
+    agencies: list[Agency] | None = Field(default=None, max_length=MAX_AGENCIES)
+
+    @field_validator("phone")
+    @classmethod
+    def phone_looks_like_a_number(cls, value: str | None) -> str | None:
+        return check_phone(value) if value else value  # ""는 비우기로 통과
 
     @field_validator("name")
     @classmethod
@@ -166,7 +212,7 @@ class CsvConflict(BaseModel):
 
 class CsvResult(BaseModel):
     """CSV 일괄 등록 결과 (4-9-b): 추가 N · 건너뜀 N(같은 자리 · 같은 이름) · 겹침 목록. dry_run이면 세어 본 것뿐."""
-    school_year: int  # 학년도 칸을 비운 줄에 적용된 학년도 — 화면이 "2026학년도로 등록"을 말할 수 있게
+    school_year: int  # 화면에서 고른 학년도(안 고르면 올해) — 학년도 칸을 비운 줄에 적용됐다. 화면이 "2026학년도"를 말할 수 있게 (결정 61)
     added: int
     skipped: int
     conflicts: list[CsvConflict]

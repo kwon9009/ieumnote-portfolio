@@ -6,6 +6,7 @@ import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
 import IntakeForm from "../components/IntakeForm"
 import NoteForm from "../components/NoteForm"
+import NoteGap from "../components/NoteGap"
 import ScheduleForm from "../components/ScheduleForm"
 import StudentInfo from "../components/StudentInfo"
 import { clockText, dateText, nowISO, timeText, todayISO } from "../format"
@@ -156,6 +157,7 @@ function CaseView({ caseId }: { caseId: string }) {
 
   const closed = detail.status === "closed"
   const sessions = detail.notes.filter((note) => note.kind === "student" && !note.pre_intake) // 회기 번호는 학생 회기만 센다 (4-10) — 접수 전 기록(F9-a2-①b)은 회기가 아니다. 목록은 최신순
+  const lastSessionAt = detail.notes.find((note) => note.kind === "student")?.held_at ?? null // 마지막으로 학생과 상담한 일시(접수 전 기록도 학생과 했으면) — 관심군의 'N일 전' (F9-a2-②)
   const notesOpen = allNotes || (revealId !== null && detail.notes.findIndex((note) => note.id === revealId) >= NOTES_SHOWN) // 이전 일지까지 보이는가
 
   return (
@@ -166,6 +168,7 @@ function CaseView({ caseId }: { caseId: string }) {
         <h2>{detail.student.name}</h2>
         <span className="muted student-seat">{detail.student.display_code}</span>
         <ConcernTag student={detail.student} />
+        <NoteGap student={detail.student} lastNoteAt={lastSessionAt} today={todayISO()} full />
         <ConsentTag student={detail.student} />
         <button type="button" className="line-button student-info-button" aria-expanded={editingStudent} onClick={() => setEditingStudent((open) => !open)}>학생 정보</button>
         {closed ? (

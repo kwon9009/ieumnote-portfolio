@@ -131,7 +131,7 @@ def test_update_of_someone_elses_student_is_404_but_unassigned_is_allowed(client
 # ── CSV 일괄 등록 ───────────────────────────────────────────
 
 CSV = (
-    "학년도,학년,반,번호,이름,생년월일,성별\n"
+    "학년도,학년,반,번호,이름,생년월일,성별\n"                   # 생년월일 · 성별 열은 읽지 않고 넘어간다 (결정 61)
     f"{current_school_year()},1,1,1,김새벽,2013-04-02,여\n"   # 새 학생 — 담당 없이 들어간다
     ",2,1,7,강하루,,남\n"                                       # 이미 있는 자리 · 같은 이름 (학년도 비움 = 올해) — 건너뜀
     f"{current_school_year()},3,2,12,다른이,,남\n"              # 이미 있는 자리 · 다른 이름 — 겹침으로 알려 주고 쓰지 않는다
@@ -148,7 +148,7 @@ def test_csv_import_adds_skips_and_reports_conflicts(client, login_as, db):
     assert response.json() == {"school_year": current_school_year(), "added": 1, "skipped": 1,
                                "conflicts": [{"line": 4, "display_code": "3-2-12", "name": "다른이", "existing_name": "서도담"}]}
     added = student_named(db, "김새벽")
-    assert (added.display_code, added.birth_date, added.counselor_id) == ("1-1-01", date(2013, 4, 2), None)  # 담당 없음 (결정 17)
+    assert (added.display_code, added.birth_date, added.counselor_id) == ("1-1-01", None, None)  # 담당 없음 (결정 17) · 생년월일 열은 읽지 않는다 (결정 61)
     assert student_named(db, "서도담").name == "서도담"  # 겹친 줄은 덮어쓰지 않는다
     assert db.query(Student).count() == before + 1
     assert "1-1-01" not in my_codes(client, me)  # 담당이 없으니 내 표엔 아직 없다
@@ -439,8 +439,8 @@ def test_csv_numbers_must_be_plain_and_the_value_is_shown(client, login_as, db):
     assert response.status_code == 422 and "'2-3'" in detail and "'7.0'" in detail
 
 
-def test_csv_reads_quoted_names_crlf_trailing_commas_title_row_and_date_variants(client, login_as, db):
-    """엑셀이 만드는 모양: 제목 줄 위에 하나, CRLF, 따옴표 속 쉼표, 끝의 빈 칸들, '2013. 4. 2.' · '2013-04-02 00:00:00' 생년월일."""
+def test_csv_reads_quoted_names_crlf_trailing_commas_and_a_title_row(client, login_as, db):
+    """엑셀이 만드는 모양: 제목 줄 위에 하나, CRLF, 따옴표 속 쉼표, 끝의 빈 칸들. 생년월일 열은 있어도 읽지 않는다(결정 61)."""
     text = ("2026학년도 1학년 명단,,,\r\n"
             "학년,반,번호,이름,생년월일,,,\r\n"
             "1,1,9,\"홍,길동\",2013. 4. 2.,,,\r\n"
@@ -450,7 +450,7 @@ def test_csv_reads_quoted_names_crlf_trailing_commas_title_row_and_date_variants
 
     assert response.status_code == 200, response.text
     assert response.json()["added"] == 2
-    assert (student_named(db, "홍,길동").birth_date, student_named(db, "홍길순").birth_date) == (date(2013, 4, 2), date(2013, 4, 2))
+    assert (student_named(db, "홍,길동").birth_date, student_named(db, "홍길순").birth_date) == (None, None)  # 학생 정보 창에서 적는다
 
 
 @pytest.mark.parametrize("data, hint", [
@@ -510,3 +510,81 @@ def test_read_one_student_is_for_mine_or_unassigned_only(client, login_as, db):
     assert client.get(f"/api/students/{free_id}", headers=me).json()["counselor_name"] is None
     assert client.get(f"/api/students/{others.id}", headers=me).status_code == 404
     assert client.get("/api/students/roster", headers=me).status_code == 200  # 학생 번호 주소에 가려지지 않는다
+
+
+# ── 연락처 묶음 (F9-a2-②, 결정 54): 학생 연락처 · 보호자(여러 명) · 연계기관 이력 — 전부 암호 칸, 학생 정보 창에서만(CSV는 읽지 않는다, 결정 61) ──────────
+CONTACTS = {
+    "phone": "010-0000-0107",
+    "guardians": [{"relation": "어머니", "name": "강보라", "phone": "010-0000-1107"}, {"relation": "아버지", "name": None, "phone": None}],
+    "agencies": [{"kind": "wee_center", "name": "○○교육지원청 Wee센터", "contact": "담당 상담사", "phone": "02-000-0000", "referred_on": "2026-06-30", "note": "심층 상담 의뢰"}],
+}
+
+
+def raw(path, sql, *params):
+    import sqlite3
+    with sqlite3.connect(path) as con:
+        return con.execute(sql, params).fetchall()
+
+
+def test_contacts_round_trip_and_are_stored_encrypted(client, login_as, db, tmp_path):
+    """학생 정보 고치기로 연락처 묶음을 저장하면 읽기 응답에 그대로 오고, DB 파일엔 암호문(enc:v1:)만 있다. 빈 목록 · ""로 비운다."""
+    me = login_as(ME)
+    sid = student_named(db, "강하루").id
+    before = client.get(f"/api/students/{sid}", headers=me).json()
+    assert (before["phone"], before["guardians"], before["agencies"]) == (None, [], [])
+
+    saved = client.patch(f"/api/students/{sid}", json=CONTACTS, headers=me)
+
+    assert saved.status_code == 200, saved.text
+    body = client.get(f"/api/students/{sid}", headers=me).json()
+    assert body["phone"] == "010-0000-0107" and body["guardians"] == CONTACTS["guardians"] and body["agencies"] == CONTACTS["agencies"]
+    stored = raw(tmp_path / "test.db", "SELECT phone, guardians, agencies FROM students WHERE id = ?", sid)[0]
+    assert all(value.startswith("enc:v1:") for value in stored) and not any("0107" in value or "Wee" in value for value in stored)
+    # 보낸 칸만 바뀐다 — 이름만 고쳐도 연락처는 그대로
+    client.patch(f"/api/students/{sid}", json={"name": "강하루"}, headers=me)
+    assert client.get(f"/api/students/{sid}", headers=me).json()["guardians"] == CONTACTS["guardians"]
+    cleared = client.patch(f"/api/students/{sid}", json={"phone": "", "guardians": [], "agencies": None}, headers=me).json()
+    assert (cleared["phone"], cleared["guardians"], cleared["agencies"]) == (None, [], [])
+    assert raw(tmp_path / "test.db", "SELECT phone, guardians, agencies FROM students WHERE id = ?", sid) == [(None, None, None)]
+
+
+@pytest.mark.parametrize("body", [
+    {"phone": "강하루 엄마"},                                                   # 글자가 섞인 연락처
+    {"guardians": [{"relation": "", "phone": "010-0000-0000"}]},                # 관계 없음
+    {"guardians": [{"relation": "어머니", "phone": "010-abcd"}]},               # 보호자 연락처에 글자
+    {"guardians": [{"relation": "어머니"}] * 6},                                 # 보호자 6명
+    {"agencies": [{"kind": "church", "name": "어딘가"}]},                        # 목록에 없는 종류
+    {"agencies": [{"kind": "hospital", "name": ""}]},                           # 기관명 없음
+    {"agencies": [{"kind": "hospital", "name": "병원", "referred_on": "어제"}]},  # 날짜가 아님
+])
+def test_contacts_reject_bad_values(client, login_as, db, body):
+    me = login_as(ME)
+    sid = student_named(db, "강하루").id
+
+    assert client.patch(f"/api/students/{sid}", json=body, headers=me).status_code == 422
+
+
+def test_contacts_of_someone_elses_student_are_404(client, login_as, db):
+    sid = student_named(db, "문소율").id
+    assert client.patch(f"/api/students/{sid}", json=CONTACTS, headers=login_as(ME)).status_code == 404
+
+
+def test_csv_takes_only_the_seat_and_name_and_the_chosen_school_year(client, login_as, db):
+    """일괄 등록은 학년도 · 학년 · 반 · 번호 · 이름뿐(결정 61) — 생년월일 · 연락처 · 보호자 열은 읽지 않고 넘어간다(학생 정보 창에서 적는다).
+    학년도는 화면에서 고른 값(school_year)이 비운 줄에 적용되고, 줄에 적힌 학년도가 있으면 그 줄은 그 값. 범위 밖 학년도는 422."""
+    me = login_as(ME)
+    year = current_school_year() + 1
+    text = ("학년도,학년,반,번호,이름,생년월일,연락처,보호자관계,보호자연락처\n"
+            ",1,1,1,김새벽,2013-04-02,010-0000-0001,어머니,010-0000-1001\n"        # 학년도 비움 — 고른 학년도(다음 학년도)로
+            f"{current_school_year()},1,1,3,박하늘,2013-05-06,엄마 번호,,\n")      # 올해로 적힌 줄 — 그대로 올해. 글자 연락처도 거절하지 않는다(읽지 않으니)
+
+    preview = client.post("/api/students/csv", params={"dry_run": 1, "school_year": year}, files=csv_file(text), headers=me)
+
+    assert preview.status_code == 200, preview.text
+    assert preview.json() == {"school_year": year, "added": 2, "skipped": 0, "conflicts": []}
+    done = client.post("/api/students/csv", params={"school_year": year}, files=csv_file(text), headers=me)
+    assert done.status_code == 200, done.text
+    new = student_named(db, "김새벽")
+    assert (new.school_year, new.display_code, new.birth_date, new.phone, new.guardians) == (year, "1-1-01", None, None, None)
+    assert (student_named(db, "박하늘").school_year, student_named(db, "박하늘").phone) == (current_school_year(), None)
+    assert client.post("/api/students/csv", params={"school_year": 1999}, files=csv_file(text), headers=me).status_code == 422

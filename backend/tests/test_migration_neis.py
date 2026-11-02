@@ -15,7 +15,7 @@ from app.core import crypto
 BACKEND = Path(__file__).resolve().parents[1]
 BEFORE = "e1f2a3b4c5d6"   # 칸 암호화 (F5-1b)
 THIS = "f2a3b4c5d6e7"     # 나이스 칸 (F9-a)
-HEAD = "b5c6d7e8f9a0"     # 코드의 head(F9-a2-①b 일지의 학생 칸) — 서버 시작 검사의 문구가 가리키는 단계
+HEAD = "c6d7e8f9a0b1"     # 코드의 head(F9-a2-② 학생 연락처 묶음) — 서버 시작 검사의 문구가 가리키는 단계
 
 
 def alembic(db_path: Path, *args: str, data_key: str | None = None) -> subprocess.CompletedProcess:
@@ -51,7 +51,7 @@ def test_upgrade_fills_the_new_columns_and_downgrade_removes_them(tmp_path):
     db = encrypted_db(tmp_path)
     done = alembic(db, "upgrade", "head")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert rows(db, "SELECT version_num FROM alembic_version") == [(HEAD,)]   # head까지 올라간다(F9-a2-①a · ①b의 이행이 뒤에 있다)
+    assert rows(db, "SELECT version_num FROM alembic_version") == [(HEAD,)]   # head까지 올라간다(F9-a2-①a · ①b · ②의 이행이 뒤에 있다)
     for note_id, method, minutes, neis_type, neis_line, year, grade, class_no in rows(db, "SELECT id, method, minutes, neis_type, neis_line, school_year, grade, class_no FROM session_notes ORDER BY id"):
         assert (method, minutes, neis_line) == ("in_person", None, None), note_id
         assert crypto.is_token(neis_type), note_id   # 값 칸: '없음'도 암호문(서버 시작 검사가 NULL을 '암호화 안 됨'으로 본다)

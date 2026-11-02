@@ -2310,6 +2310,23 @@ a.history-row:hover {
   margin: 12px 0 0;
 }
 
+.register-year {  /* 학년도 선택 (결정 61) — 개별 · 일괄 등록 공통, 제목 바로 아래 한 줄 */
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.register-year select {  /* 입력 양식의 고르기 상자와 같은 모양(.note-form select) */
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
 .register .note-form input[type="number"] {
   width: 90px;
 }
@@ -3068,6 +3085,74 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 .note[data-pre-intake="true"] .note-when {
   color: var(--ink-muted);
+}
+
+/* 연락처 묶음 (F9-a2-②, 결정 54): 학생 정보 창 안의 묶음 하나 — 학생 연락처 · 보호자 줄 · 연계기관 줄 */
+.contact-group {
+  margin: 0;
+  padding: 12px 14px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.contact-group legend {
+  padding: 0 4px;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.contact-group .contact-phone {
+  flex: 0 1 220px;
+}
+
+.contact-list {
+  margin-top: 10px;
+}
+
+.contact-list-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.contact-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin-top: 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+
+.contact-row label {
+  flex: 1 1 140px;
+}
+
+.contact-row .contact-note {
+  flex: 2 1 260px;
+}
+
+.contact-row .contact-remove {
+  margin-bottom: 1px;
+}
+
+/* 관심군 · 자살위험 학생의 '마지막 상담 N일 전' 한 토막 (F9-a2-②, 결정 58) — 표의 '최근 상담' 칸과 케이스 머리. 한 달이 넘거나 상담이 없으면 눈에 띄게 */
+.note-gap {
+  margin-left: 6px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.note-gap[data-late="true"] {
+  color: var(--clay);
+  font-weight: 600;
+}
+
+.case-head .note-gap {
+  font-size: 13px;
 }
 
 @media print {
