@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router"
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router"
 
 import { ApiError, RESTORED_EVENT, getMe, getPendingAlerts, lockScreen, logout, screenBeforeRestore } from "../api"
 import type { CounselorOut, PendingAlerts } from "../types"
@@ -125,7 +125,6 @@ function AppLayout() {
           </span>
         )}
         <div className="account">
-          <Link to="/planned" className="account-link">준비 중인 기능</Link>  {/* 메뉴가 아니라 이름 옆 링크 — 메뉴는 4개 상한 (F1, 결정 27) */}
           <AlertsMenu pending={pending} onChanged={refreshPending} open={openPanel === "alerts"} onOpen={openAlerts} />  {/* 알림 버튼 + 창 (F2, 피드백 ①) — 메뉴가 아니라 헤더 버튼 */}
           {me && (
             <ManageMenu name={me.name} attention={pending?.backup_attention ?? null} open={openPanel === "manage"} onOpen={openManage} onChanged={refreshPending} />

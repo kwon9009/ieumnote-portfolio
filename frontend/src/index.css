@@ -112,7 +112,7 @@ body {
   display: flex;
   flex-wrap: wrap;  /* 좁은 화면: 항목 단위로 줄바꿈 (낱말 중간에서 꺾이지 않게 아래 nowrap) */
   align-items: baseline;
-  gap: 16px;
+  gap: 10px 18px;
   /* 넓은 모니터: 머리말 안의 내용도 본문과 같은 폭(최대 1680px) 안에 — 양옆 여백은 max()로 24px 이상 */
   padding: 14px max(24px, calc((100% - 1680px) / 2));
   background: var(--paper-deep);
@@ -131,8 +131,8 @@ body {
 /* 머리말의 메뉴: 대시보드 · 학생 목록 · 검사 시작. 지금 있는 메뉴는 이끼색 */
 .app-nav {
   display: flex;
-  gap: 14px;
-  font-size: 14px;
+  gap: 16px;
+  font-size: 15px;
 }
 
 .app-nav a {
@@ -418,7 +418,7 @@ a {
 /* 케이스 2단 (F4-4-b, 결정 26): 화면 폭 1200px 이상만 — 이름 줄 아래를 왼쪽 열(이 케이스) | 오른쪽 열(이 학생의 검사 이력 · 추이)로.
    grid는 자리만 정한다 — 화면 순서 = 코드 순서(order · 열 위치 지정을 쓰지 않는다, tiers.mjs가 검사한다). screen에만 적용돼 인쇄는 늘 1단.
    감싸는 div엔 여백 · 테두리가 없어 1200px 미만은 전과 같다. 오른쪽 열을 조금 넓게(1 : 1.15) — 1200에서도 그래프 눈금 글자가 10px 아래로 줄지 않게 */
-@media screen and (min-width: 1200px) {
+@media screen and (min-width: 1000px) {  /* 결정 63: 태블릿 가로(1024)부터 두 단 */
   .case-wide {
     max-width: 1440px;
   }
@@ -440,6 +440,14 @@ a {
     margin-top: 0;  /* grid 안에선 위 여백이 겹쳐 사라지지 않는다 — 두 열의 첫 줄 높이를 맞춘다 */
   }
 }
+
+@media screen and (min-width: 1000px) and (max-width: 1199px) {  /* 태블릿 가로: 일지 쪽 단을 조금 넓게 */
+  .case-columns {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 22px;
+  }
+}
+
 
 .case-head {
   display: flex;
@@ -485,6 +493,8 @@ a {
 
 /* 일정 추가 · 완료 · 취소 (4-6) */
 .note-form select {
+  box-sizing: border-box;
+  min-height: 40px;
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -547,8 +557,12 @@ a {
 .case-next-list li {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 10px;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.case-next-list li > span:first-child {
+  flex: 1 1 220px;  /* 좁은 단(태블릿 가로의 두 단)에선 글이 제 줄을 차지하고 완료 · 취소 버튼이 함께 다음 줄로 (결정 63) */
 }
 
 .case-next > .form-error,
@@ -610,6 +624,8 @@ a {
 
 .note-form input,
 .note-form textarea {
+  box-sizing: border-box;
+  min-height: 40px;
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -657,11 +673,11 @@ a {
 
 /* 글자만 단추 — 이동 · 펼침(← 돌아가기 · 더 보기 · 이전 일지 보기). 학생 검사 화면 · 잠금 창과 같이 쓰므로 값을 바꾸지 않는다 */
 .link-button {
-  padding: 0;
+  padding: 4px 2px;  /* 결정 63: 글자 링크도 누를 자리를 조금 넓게 */
   border: none;
   background: none;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--moss);
   cursor: pointer;
 }
@@ -676,13 +692,17 @@ a {
    테두리 = 상태를 바꾸는 조작 · 칸 열기 · 폼 취소 · 창 닫기 · 줄 안이나 한 줄 폼의 제출   글자만(.link-button) = 이동 · 펼침   칩 = 고르기 · 쪽 번호.
    원소 선택자로 모양을 주지 않는다 — 클래스를 빠뜨린 단추는 브라우저 기본 모양으로 바로 드러난다(e2e/tiers.mjs가 지킨다) */
 .fill-button {
-  display: inline-block;
-  padding: 7px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 38px;  /* 결정 63: 마우스로도 손가락으로도 누르기 좋은 높이 */
+  padding: 8px 16px;
   border: none;
   border-radius: 8px;
   background: var(--moss);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--paper);
   text-decoration: none;
   white-space: nowrap;
@@ -695,12 +715,14 @@ a {
 }
 
 .line-button {
-  padding: 3px 10px;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 5px 12px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: transparent;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--ink-soft);  /* --ink-muted는 12.5px에서 대비 3.4:1, --ink-soft는 5.1:1 */
   white-space: nowrap;
   cursor: pointer;
@@ -732,12 +754,14 @@ a {
 }
 
 .chip {
-  padding: 2px 8px;
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 4px 12px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: transparent;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--ink-soft);
   white-space: nowrap;
   cursor: pointer;
@@ -2539,7 +2563,7 @@ a.history-row:hover {
 
 .calendar-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(120px, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));  /* 결정 63: 태블릿 폭(820)에서도 가로 스크롤 없이 */
   gap: 1px;
   background: var(--line);
   border: 1px solid var(--line);
@@ -2828,6 +2852,12 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   font-size: 13px;
 }
 
+.manage-planned {  /* 관리 창 맨 아래 '준비 중인 기능' 링크 (결정 63: 헤더에서 옮김) */
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 13.5px;
+}
+
 .manage-now {
   margin-top: 12px;
 }
@@ -3009,6 +3039,56 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 /* 케이스의 '이전 일지 N건 보기' */
 .notes-more {
   margin-top: 10px;
+}
+
+/* 태블릿 (결정 63): 손가락으로 누르는 기기에선 버튼과 입력창을 44px 이상으로, 표와 목록의 줄 간격을 넓게. 폭이 900px 아래면 헤더와 달력 칸의 여백을 줄인다 */
+@media screen and (pointer: coarse) {
+  :root {
+    --row-pad: 12px;
+  }
+
+  .fill-button,
+  .line-button,
+  .chip {
+    min-height: 44px;
+  }
+
+  .link-button {
+    padding: 10px 4px;
+  }
+
+  .note-form input,
+  .note-form select,
+  .note-form textarea,
+  .register-year select {
+    min-height: 44px;
+  }
+
+  input[type="radio"],
+  input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+@media screen and (max-width: 900px) {
+  .app-header {
+    padding: 10px 16px;
+    gap: 8px 14px;
+  }
+
+  .app-header .brand {
+    font-size: 20px;
+  }
+
+  .app-header .account {
+    gap: 8px;
+  }
+
+  .calendar-cell {
+    min-height: 84px;
+    padding: 4px 6px;
+  }
 }
 
 /* 인쇄 (F4-4-b) — 인쇄 규칙은 여기 한 곳(파일 끝: 우선순위가 같은 화면 규칙을 순서로 이긴다). 화면 전용 배치(@media 폭 조건)는 screen을 붙인다.

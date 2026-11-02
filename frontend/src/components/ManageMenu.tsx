@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react"
+import { Link } from "react-router"
 
 import { ApiError, backupNow, getBackupStatus } from "../api"
 import { clockText, dayText, todayISO } from "../format"
@@ -162,6 +163,8 @@ function ManagePanel({ panelRef, onClose, onChanged }: {
       <button ref={nowButton} type="button" className="line-button manage-now" disabled={busy} onClick={backUp}>
         {busy ? "백업 중…" : "지금 백업"}
       </button>
+      {/* 준비 중인 기능 목록 (결정 63: 헤더에서 이리로 — 헤더는 태블릿 폭에서도 한 줄) */}
+      <Link to="/planned" className="manage-planned" onClick={onClose}>준비 중인 기능</Link>
     </div>
   )
 }
