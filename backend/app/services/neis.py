@@ -13,7 +13,7 @@ from ..core import crypto
 
 NEIS_FILE = Path(__file__).resolve().parents[3] / "data" / "neis_types.json"   # 저장소의 data/neis_types.json (기본 제공 검사와 같은 자리)
 NEIS_TYPE_BLOCK = 64   # models.SessionNote.neis_type의 채움 크기 — 목록의 값은 이 안에 들어야 한다(결정 32: 값마다 같은 길이)
-KIND_LABEL = {"student": "학생", "guardian": "보호자", "teacher": "담임/교사", "other": "기타"}   # 화면의 '누구와'(labels.ts NOTE_KIND_LABEL과 같은 글)
+KIND_LABEL = {"student": "학생 본인", "guardian": "보호자", "teacher": "교사", "other": "기타"}   # 화면의 '누구와'(labels.ts NOTE_KIND_LABEL과 같은 글)
 
 
 @lru_cache(maxsize=1)
@@ -54,12 +54,12 @@ def check_neis_type(kind: str, neis_type: str | None) -> None:
 
 
 # ── 학생 없는 일정의 나이스 한 줄 (F9-a2-①a, 결정 40 · 52 · 55) ──
-STUDENT_SCHEDULE_KINDS = ("counseling", "guardian", "retest")   # 학생 일정 — 나이스 칸은 상담일지에(F9-a). 일정엔 두지 않는다
-SCHEDULE_KIND_LABEL = {"class_test": "학급 검사", "meeting": "연계 회의", "admin": "행정 업무", "other": "기타"}
+STUDENT_SCHEDULE_KINDS = ("student",)   # 내담자별 일정 — 나이스 칸은 짝이 되는 상담일지에(F9-a · 결정 64). 일정엔 두지 않는다
+SCHEDULE_KIND_LABEL = {"program": "프로그램", "admin": "행정 업무", "other": "기타"}
 
 
 def schedule_groups_for(kind: str) -> list[str]:
-    """그 일정 종류로 고를 수 있는 나이스 중분류 — data의 schedule_kinds(학급 검사 · 연계 회의는 하나, 행정 업무는 여럿). 학생 일정 · 기타는 빈 목록"""
+    """그 일정 유형으로 고를 수 있는 나이스 중분류 — data의 schedule_kinds(프로그램별 셋, 행정 업무 여덟). 내담자별 · 기타는 비어 있다"""
     return list(neis_types().get("schedule_kinds", {}).get(kind, {}).get("groups", []))
 
 
@@ -76,7 +76,7 @@ def types_in_group(group: str) -> list[str]:
     return []
 
 
-def check_schedule_neis(kind: str, group: str | None, neis_type: str | None) -> str | None:
+def check_schedule_neis(kind: str, group: str | None, neis_type: str | None, *, default_group: str | None = None) -> str | None:
     """일정의 나이스 칸이 맞는 짝인가 — 저장할 중분류를 돌려준다(종류가 하나면 서버가 채움). 아니면 422(어느 목록인지 말해 준다).
     학생 일정 · '기타'엔 나이스 칸을 두지 않는다. 상담구분은 비워도 된다(아직 안 채움 — 내보내기의 '채울 줄')"""
     label = SCHEDULE_KIND_LABEL.get(kind, kind)
@@ -89,6 +89,8 @@ def check_schedule_neis(kind: str, group: str | None, neis_type: str | None) -> 
                             detail=f"'{label}' 일정은 나이스에 올리지 않습니다. 올릴 일이면 종류를 학급 검사, 연계 회의, 행정 업무 가운데 하나로 바꿔 주세요.")
     if group is None and len(groups) == 1:
         group = groups[0]
+    if group is None and default_group in groups:   # 프로그램별: 검사가 있으면 심리검사, 없으면 프로그램운영 (라우터가 정해 준다)
+        group = default_group
     if group not in groups:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                             detail=(f"'{group}'은(는) '{label}' 일정의 나이스 중분류 목록에 없습니다. 목록에서 골라 주세요." if group

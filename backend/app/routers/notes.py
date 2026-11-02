@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 from ..core.clock import now_kst, school_year_of
 from ..database import get_db
 from ..deps import CASE_CLOSED, claim_student, get_current_counselor, get_my_note, get_my_open_case, get_my_open_note, get_my_student  # '내 학생의 케이스·상담일지'를 찾아 준다 (아니면 404) — 종결한 케이스면 409 (4-5)
-from ..models import AuditLog, Case, Counselor, SessionNote, Student
+from datetime import timedelta
+
+from ..models import AuditLog, Case, Counselor, ScheduleItem, SessionNote, Student
 from ..schemas.note import NoteCreate, NoteOut, NoteUpdate  # 상담일지 스키마
 from ..services.neis import check_neis_type, neis_types
 
@@ -67,10 +69,17 @@ def create_note(
 ):
     """자기 학생의 케이스에 새 상담일지를 쓴다. 작성자는 요청 내용이 아니라 토큰에서 정한다(new_note). 케이스 없는 학생은 아래 create_student_note."""
     note = new_note(note_in, case.student, counselor, case_id=case.id)
+    note.schedule = schedule_for(note, counselor)   # 일정 = 일지 한 벌 (결정 64)
     db.add(note)
     db.commit()
     db.refresh(note)        # DB가 채운 값(id 등)을 다시 읽어 온다
     return note
+
+
+def schedule_for(note: SessionNote, counselor: Counselor) -> ScheduleItem:
+    """일지에 짝이 되는 완료 일정 (결정 64, 다른 상담 도구처럼 일정과 일지가 한 벌): 일시 · 관계 · 길이는 일지 것. 달력과 일정 목록에 그 상담이 보인다"""
+    return ScheduleItem(counselor_id=counselor.id, student_id=note.student_id, kind="student", relation=note.kind, starts_at=note.held_at,
+                        ends_at=note.held_at + timedelta(minutes=note.minutes) if note.minutes else None, status="done", done_at=now_kst(), source="manual")
 
 
 @router.get("/students/{student_id}/notes", response_model=list[NoteOut])
@@ -105,6 +114,7 @@ def create_student_note(
     if any(case.status != "closed" for case in student.cases):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="상담이 진행 중인 학생입니다. 상담일지는 그 학생의 상담 화면에서 씁니다.")
     note = new_note(note_in, student, counselor, case_id=None)   # 422는 담당이 되기 전에
+    note.schedule = schedule_for(note, counselor)
     claim_student(db, student, counselor)
     db.add(note)
     db.commit()
@@ -130,6 +140,10 @@ def update_note(
         changes["school_year"], changes["grade"], changes["class_no"] = seat_of_the_day(note.student, changes["held_at"])
     for field, value in changes.items():
         setattr(note, field, value)  # note.content = '고친 내용'과 같다 (setattr(객체, 속성명, 값) : 객체의 속성을 바꾼다)
+    if note.schedule is not None:   # 짝이 되는 일정도 따라간다 (결정 64): 일시 · 관계 · 길이
+        note.schedule.starts_at = note.held_at
+        note.schedule.relation = note.kind
+        note.schedule.ends_at = note.held_at + timedelta(minutes=note.minutes) if note.minutes else None
     db.commit()
     db.refresh(note)  # DB가 채운 값(id 등)을 다시 읽어 온다
     return note
@@ -142,6 +156,9 @@ def discard_note(
 ):
     """자기 학생의 상담일지를 지운다 = 폐기 대기로 옮긴다 (P5-5, 결정 4). 목록에서 빠지고 케이스의 '지운 일지'에 남아 되살릴 수 있다 — 진짜 지우는 주소는 없다(공공기록물법 제27조: 폐기는 학교 기록물 절차)."""
     note.discarded_at = now_kst()
+    if note.schedule is not None:   # 일지를 지우면 짝이 되는 일정도 숨긴다 (결정 64) — 되살리면 다시 완료로
+        note.schedule.status = "cancelled"
+        note.schedule.done_at = None
     db.add(AuditLog(counselor_id=counselor.id, action="discard_note", target_type="note", target_id=note.id))
     db.commit()
 
@@ -158,6 +175,9 @@ def restore_note(
     if note.discarded_at is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="지운 일지가 아닙니다.")
     note.discarded_at = None
+    if note.schedule is not None:
+        note.schedule.status = "done"
+        note.schedule.done_at = now_kst()
     db.add(AuditLog(counselor_id=counselor.id, action="restore_note", target_type="note", target_id=note.id))
     db.commit()
     db.refresh(note)

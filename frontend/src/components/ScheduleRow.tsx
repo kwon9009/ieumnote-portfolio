@@ -3,7 +3,7 @@ import { Link } from "react-router"
 
 import { ApiError, getNeisTypes } from "../api"
 import { clockText, scheduleRange, studentLabel, todayISO } from "../format"
-import { NEIS_SCHEDULE_KINDS, SCHEDULE_KIND_LABEL } from "../labels"
+import { NEIS_SCHEDULE_KINDS, SCHEDULE_KIND_LABEL, scheduleKindLabel } from "../labels"
 import type { NeisTypes, ScheduleItemOut, ScheduleNeisFields, ScheduleStatus, StudentListItem } from "../types"
 import { KindIcon } from "./Icon"
 
@@ -24,11 +24,11 @@ export function scheduleLinks(item: ScheduleItemOut, row: StudentListItem | unde
   }
   const started = item.status === "planned" && item.starts_at.slice(0, 16) <= now
   const openCase = row.latest_case && row.latest_case.status !== "closed" ? row.latest_case : null
-  const query = `?schedule=${item.id}&at=${item.starts_at.slice(0, 16)}${item.kind === "guardian" ? "&kind=guardian" : ""}`
+  const query = `?schedule=${item.id}&at=${item.starts_at.slice(0, 16)}${item.relation && item.relation !== "student" ? `&kind=${item.relation}` : ""}`
   return {
     code: row.latest_case ? `/cases/${row.latest_case.id}` : `/students/${row.id}`,
-    log: started && (item.kind === "counseling" || item.kind === "guardian") ? `${openCase ? `/cases/${openCase.id}` : `/students/${row.id}`}${query}` : undefined,
-    assess: started && item.kind === "retest" && item.assessment_id ? `/assess?student=${row.id}&assessment=${item.assessment_id}` : undefined,
+    log: started && item.kind === "student" ? `${openCase ? `/cases/${openCase.id}` : `/students/${row.id}`}${query}` : undefined,
+    assess: started && item.kind === "student" && item.assessment_id ? `/assess?student=${row.id}&assessment=${item.assessment_id}` : undefined,
   }
 }
 
@@ -88,7 +88,7 @@ function ScheduleRow({ item, links, onStatus, onMove, onDone }: {
   onMove?: (item: ScheduleItemOut, startsAt: string) => Promise<void> // 시각 옮기기 (4-11) — 실패하면 던진다(서버 문구가 줄 아래에)
   onDone?: (item: ScheduleItemOut, fields: ScheduleNeisFields) => Promise<void> // 학생 없는 일정의 완료 — 나이스 한 줄과 함께 (F9-a2-①a). 실패하면 던진다
 }) {
-  const kind = SCHEDULE_KIND_LABEL[item.kind] ?? item.kind
+  const kind = scheduleKindLabel(item)
   const head = scheduleHead(item)
   // 뒤에 붙는 설명: 종류(앞부분에 이미 들어 있으면 생략) · 검사 이름
   const what = [head === kind || item.title?.includes(kind) ? null : kind, item.assessment_name].filter(Boolean).join(", ")
@@ -126,8 +126,9 @@ function ScheduleRow({ item, links, onStatus, onMove, onDone }: {
       .then((data) => {
         setNeis(data)
         const kindGroups = data.schedule_kinds[item.kind]?.groups ?? []
-        setGroup((current) => current || (kindGroups.length === 1 ? kindGroups[0] : ""))
-        setNeisType((current) => current || (data.schedule_kinds[item.kind]?.default ?? ""))
+        const programGroup = item.kind === "program" ? (item.assessment_id ? "심리검사" : "프로그램운영") : ""   // 프로그램별 기본 중분류 (결정 64): 검사가 붙은 학급 검사면 심리검사
+        setGroup((current) => current || (kindGroups.length === 1 ? kindGroups[0] : programGroup))
+        setNeisType((current) => current || (data.schedule_kinds[item.kind]?.default ?? (programGroup === "심리검사" ? "집단심리검사" : "")))
       })
       .catch(() => setNeisError("나이스 분류 목록을 받지 못했습니다. 잠시 뒤 다시 눌러 주세요."))
   }
@@ -202,7 +203,7 @@ function ScheduleRow({ item, links, onStatus, onMove, onDone }: {
     <li className="schedule-item" data-status={item.status}>
       <span className="schedule-time">{clockText(item.starts_at)}</span>
       <span className="schedule-body">
-        <span className="schedule-who"><KindIcon kind={item.kind} />{links.code ? <Link to={links.code}><b>{head}</b></Link> : <b>{head}</b>}{what && ` ${what}`}</span>
+        <span className="schedule-who"><KindIcon kind={item.kind} relation={item.relation} test={item.assessment_id !== null} />{links.code ? <Link to={links.code}><b>{head}</b></Link> : <b>{head}</b>}{what && ` ${what}`}</span>
         {item.note && <span className="schedule-note">{item.note}</span>}
         {item.status === "planned" && !moving && !finishing && (
           // 옮기는 · 완료 칸을 적는 동안엔 숨긴다 — '취소'가 둘 보이지 않게

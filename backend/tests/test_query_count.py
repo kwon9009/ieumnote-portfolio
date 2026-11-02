@@ -41,7 +41,7 @@ def add_students(db, count: int, first: int) -> None:
         db.flush()
         db.add_all([
             SessionNote(case_id=case.id, counselor_id=me.id, held_at=now - timedelta(days=7), content="기록"),
-            ScheduleItem(counselor_id=me.id, student_id=student.id, kind="counseling", starts_at=now + timedelta(days=3), status="planned"),
+            ScheduleItem(counselor_id=me.id, student_id=student.id, kind="student", relation="student", starts_at=now + timedelta(days=3), status="planned"),
             RiskAlert(student_id=student.id, run_id=run.id, item_no=9, source="crisis_item_skipped", detail="무응답", created_at=now - timedelta(days=3)),
             Memo(counselor_id=me.id, content=f"메모 {number}"),
         ])

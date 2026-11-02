@@ -67,7 +67,7 @@ def read_dashboard(
         db.query(ScheduleItem)
         .filter(ScheduleItem.counselor_id == counselor.id, ScheduleItem.status != "cancelled")
         .filter(ScheduleItem.starts_at >= since)  # 2주 전부터 — 그 전 것은 어디에도 안 쓴다
-        .options(selectinload(ScheduleItem.student), selectinload(ScheduleItem.assessment))
+        .options(selectinload(ScheduleItem.student), selectinload(ScheduleItem.assessment), selectinload(ScheduleItem.log))
         .order_by(ScheduleItem.starts_at, ScheduleItem.id)
         .all()
     )

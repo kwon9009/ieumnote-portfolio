@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type SubmitEvent, type ReactNode } from "react"
 
-import { ApiError, createNote, getNeisTypes, updateNote } from "../api"
+import { ApiError, createNote, getNeisTypes, updateNote, updateSchedule, writeScheduleLog } from "../api"
 import { nowISO } from "../format"
 import { NOTE_KIND_LABEL, NOTE_METHOD_LABEL } from "../labels"
 import type { NeisTypes, NoteKind, NoteMethod, NoteOut } from "../types"
@@ -57,8 +57,9 @@ export function namesInLine(line: string, studentName: string | undefined): bool
 // initialKind를 주면(보호자 상담 일정에서 왔을 때) '누구와'를 그 값으로 — 회기는 학생만 센다 (4-10, 결정 18)
 // 나이스 묶음 (F9-a, 결정 37): 글 칸 아래 접힌 한 줄 — 방법 · 걸린 시간 · 상담구분 · 나이스 한 줄. 기본값이 미리 채워져 확인만 하고 저장한다('바꾸기'로 펼친다).
 // 비워도 저장은 막지 않는다 — 내보내기(F9-b)가 '채울 줄'로 보여 준다
-function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, initialKind, aside, onSaved, onCancel, onDirtyChange }: {
+function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, initialKind, scheduleId, aside, onSaved, onCancel, onDirtyChange }: {
   caseId: string
+  scheduleId?: number // 예정 일정에서 '상담일지 작성'으로 왔으면 그 일정 번호 — 일지를 그 일정에 붙인다(일정은 완료가 된다, 결정 64)
   note?: NoteOut // ?: 는 "안 줘도 됨" — 새로 쓸 때는 주지 않는다
   history?: NoteOut[] // 이 케이스의 살아 있는 일지(최신순) — 새로 쓸 때 걸린 시간 · 상담구분 기본값을 같은 '누구와'의 지난 일지에서 (F9-a)
   studentName?: string // 나이스 한 줄에 이름이 섞이면 경고 (F9-a)
@@ -136,6 +137,12 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
       if (note) {
         // 고치기: 다음 계획 · 상담구분 · 한 줄을 지웠으면 ""를 보내야 지워진다 (null은 '안 바꿈' — 1-4 ③). 걸린 시간은 비울 수 없다(아래 blocked)
         saved = await updateNote(note.id, { held_at: heldAt, kind, content, next_plan: nextPlan, method, minutes, neis_type: neisType, neis_line: neisLine.trim() })
+      } else if (scheduleId !== undefined) {
+        // 일정에 붙는 일지 (결정 64): 일시 · 관계를 고쳤으면 일정을 먼저 맞추고, 일지는 일정에 붙인다 — 일정이 곧 완료
+        if (heldAt !== (initialHeldAt ?? "") || kind !== (initialKind ?? "student")) {
+          await updateSchedule(scheduleId, { starts_at: heldAt, relation: kind })
+        }
+        saved = await writeScheduleLog(scheduleId, { content, next_plan: nextPlan || null, method, minutes, neis_type: neisType || null, neis_line: neisLine.trim() || null })
       } else {
         saved = await createNote(caseId, { held_at: heldAt, kind, content, next_plan: nextPlan || null, method, minutes, neis_type: neisType || null, neis_line: neisLine.trim() || null })
         setContent("") // 새로 쓰기만: 저장했으니 칸을 비운다 (일시는 그대로 둔다)

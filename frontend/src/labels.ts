@@ -1,6 +1,6 @@
 // 서버가 보내는 값(영어) -> 화면에 보일 문구(한국어). 학생 목록 · 케이스 · 검사 결과 화면이 같이 쓴다
 // Record<A, B> : A의 모든 값마다 B가 하나씩 - 하나라도 빠지면 TypeScript가 빨간 줄로 알려 준다
-import type { AgencyKind, AlertLevel, CaseStatus, ConcernGroup, ConsentBy, NoteKind, NoteMethod, RiskLevel, RunMode, ScheduleKind } from "./types"
+import type { AgencyKind, AlertLevel, CaseStatus, ConcernGroup, ConsentBy, NoteKind, NoteMethod, RiskLevel, RunMode, ScheduleKind, ScheduleRelation } from "./types"
 
 // 연계기관 종류 (schemas/student.py AgencyKind, F9-a2-② 결정 54) — 학생 정보 창의 연계기관 이력 고르기. 의뢰서 · 정행특 대장(F9-b)에 같은 이름으로
 export const AGENCY_KIND_LABEL: Record<AgencyKind, string> = {
@@ -74,17 +74,27 @@ export const NOTE_METHOD_LABEL: Record<NoteMethod, string> = {
 
 // 일정 종류 (models.py ScheduleItem.kind) — 대시보드 '오늘 일정'
 export const SCHEDULE_KIND_LABEL: Record<ScheduleKind, string> = {
-    counseling: "개인상담",
+    student: "상담",        // 내담자별 — 줄에는 관계 이름(RELATION_LABEL)으로 보인다
+    program: "프로그램",    // 프로그램별 — 학급 검사 · 집단 프로그램
+    admin: "행정 업무",     // 나이스에 올리는 학생 없는 일
+    other: "기타",          // 나이스에 올리지 않는 일
+}
+
+// 내담자별 일정 줄의 이름 (결정 64): 관계에 따라 — 다른 상담 도구의 개인상담 · 학부모상담 · 교원자문과 같은 묶음
+export const RELATION_LABEL: Record<ScheduleRelation, string> = {
+    student: "개인상담",
     guardian: "보호자 상담",
-    retest: "재검사",
-    class_test: "학급 검사",
-    meeting: "연계 회의",
-    admin: "행정 업무",   // F9-a2-①a (결정 52) — 학생 없는 일 가운데 나이스에 올리는 것(연수 · 프로그램 운영 · 연구 · 의뢰 …)
-    other: "기타",        // 나이스에 올리지 않는 일
+    teacher: "교사 자문",
+    other: "기타 상담",
+}
+
+// 일정 줄에 보일 종류 이름 — 내담자별은 관계로, 그 밖은 유형으로
+export function scheduleKindLabel(item: { kind: ScheduleKind; relation: ScheduleRelation | null }): string {
+    return item.kind === "student" ? RELATION_LABEL[item.relation ?? "student"] : SCHEDULE_KIND_LABEL[item.kind] ?? item.kind
 }
 
 // 완료할 때 나이스 한 줄을 적는 종류 (F9-a2-①a, 결정 40) — 학생 일정의 나이스 칸은 상담일지에, '기타'는 나이스에 안 올린다
-export const NEIS_SCHEDULE_KINDS: ScheduleKind[] = ["class_test", "meeting", "admin"]
+export const NEIS_SCHEDULE_KINDS: ScheduleKind[] = ["program", "admin"]
 
 // 학생정서·행동특성검사 관심군 (4-9-d): 두 칸(concern_group · suicide_risk)을 화면에선 네 가지 중 하나로 고른다
 export type ConcernChoice = "none" | "general" | "priority" | "suicide"
@@ -109,7 +119,7 @@ export const CONCERN_BADGE: Record<ConcernChoice, string | null> = {
 }
 
 // 학생이 꼭 있어야 하는 일정 종류 — 서버도 같은 규칙 (schemas/schedule.py). 일정 추가 칸(학생 필수)과 월간 화면(날짜가 지났는데 '예정'이면 점토색)이 쓴다
-export const STUDENT_KINDS: ScheduleKind[] = ["counseling", "guardian", "retest"]
+export const STUDENT_KINDS: ScheduleKind[] = ["student"]
 
 // 상담 동의 (P5-6, 결정 22): '학생 정보' 칸의 고르기 — 확인 전 · 학생 본인 · 보호자(법정대리인)
 export type ConsentChoice = "none" | ConsentBy

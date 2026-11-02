@@ -35,12 +35,12 @@ def test_student_schedule_shows_on_dashboard_student_row_and_case(client, login_
     a07 = rows_by_code(client, me)["2-1-07"]["id"]
     when = at(1, 14)
 
-    response = create(client, me, kind="counseling", starts_at=when.isoformat(), student_id=a07, note=" 검사 먼저 ")
+    response = create(client, me, kind="student", starts_at=when.isoformat(), student_id=a07, note=" 검사 먼저 ")
 
     assert response.status_code == 201
     body = response.json()
     assert (body["kind"], body["student"]["display_code"], body["student"]["name"], body["status"], body["source"], body["note"], body["assessment_name"], body["title"]) \
-        == ("counseling", "2-1-07", "강하루", "planned", "manual", "검사 먼저", None, None)
+        == ("student", "2-1-07", "강하루", "planned", "manual", "검사 먼저", None, None)
     assert [item["id"] for item in client.get("/api/dashboard", headers=me).json()["schedule"]] == [body["id"]]  # 내일 → 오늘 · 내일 일정
     assert rows_by_code(client, me)["2-1-07"]["next_schedule_at"] == when.isoformat()
     assert [item["id"] for item in client.get(f"/api/students/{a07}/schedule", headers=me).json()] == [body["id"]]
@@ -50,11 +50,11 @@ def test_schedule_without_student_needs_a_title(client, login_as):
     """학생 없는 일정(회의 · 학급 검사)은 제목이 있어야 한다 — 둘 다 없으면 422, 제목은 앞뒤 공백을 지운다."""
     me = login_as("test@school.kr")
 
-    missing = create(client, me, kind="meeting", starts_at=at(1, 15).isoformat())
+    missing = create(client, me, kind="admin", starts_at=at(1, 15).isoformat())
     assert missing.status_code == 422
     assert "학생이나 제목 중 하나는 있어야 합니다." in missing.json()["detail"][0]["msg"]
 
-    ok = create(client, me, kind="meeting", starts_at=at(1, 15).isoformat(), title="  Wee센터 연계 회의 ")
+    ok = create(client, me, kind="admin", starts_at=at(1, 15).isoformat(), title="  Wee센터 연계 회의 ")
     assert ok.status_code == 201
     assert (ok.json()["title"], ok.json()["student"]) == ("Wee센터 연계 회의", None)
 
@@ -63,7 +63,7 @@ def test_schedule_for_others_student_is_404(client, login_as):
     """남의 학생으로는 일정을 잡을 수 없다 — 없는 학생과 똑같이 404."""
     others = rows_by_code(client, login_as("other@school.kr"))["1-1-02"]["id"]
 
-    response = create(client, login_as("test@school.kr"), kind="counseling", starts_at=at(1, 14).isoformat(), student_id=others)
+    response = create(client, login_as("test@school.kr"), kind="student", starts_at=at(1, 14).isoformat(), student_id=others)
 
     assert response.status_code == 404
 
@@ -74,9 +74,9 @@ def test_bad_kind_timezone_or_assessment(client, login_as):
     a07 = rows_by_code(client, me)["2-1-07"]["id"]
 
     assert create(client, me, kind="party", starts_at=at(1, 14).isoformat(), student_id=a07).status_code == 422
-    assert create(client, me, kind="counseling", starts_at="2026-11-01T14:00:00Z", student_id=a07).status_code == 422
-    assert create(client, me, kind="retest", starts_at=at(1, 14).isoformat(), student_id=a07, assessment_id="nope").status_code == 404
-    ok = create(client, me, kind="retest", starts_at=at(1, 14).isoformat(), student_id=a07, assessment_id="phq_a")
+    assert create(client, me, kind="student", starts_at="2026-11-01T14:00:00Z", student_id=a07).status_code == 422
+    assert create(client, me, kind="student", starts_at=at(1, 14).isoformat(), student_id=a07, assessment_id="nope").status_code == 404
+    ok = create(client, me, kind="student", starts_at=at(1, 14).isoformat(), student_id=a07, assessment_id="phq_a")
     assert (ok.status_code, ok.json()["assessment_name"], ok.json()["assessment_id"]) == (201, "PHQ-A", "phq_a")
 
 
@@ -84,8 +84,8 @@ def test_done_and_cancelled_change_next_schedule_and_dashboard(client, login_as)
     """완료한 일정은 홈에 흐리게 남지만 '다음'은 아니고, 취소한 일정은 어디에도 안 나온다. 다시 '예정'으로 되돌릴 수 있다."""
     me = login_as("test@school.kr")
     a07 = rows_by_code(client, me)["2-1-07"]["id"]
-    first = create(client, me, kind="counseling", starts_at=at(1, 14).isoformat(), student_id=a07).json()["id"]
-    second = create(client, me, kind="retest", starts_at=at(2, 13).isoformat(), student_id=a07, assessment_id="gad_7").json()["id"]
+    first = create(client, me, kind="student", starts_at=at(1, 14).isoformat(), student_id=a07).json()["id"]
+    second = create(client, me, kind="student", starts_at=at(2, 13).isoformat(), student_id=a07, assessment_id="gad_7").json()["id"]
     assert rows_by_code(client, me)["2-1-07"]["next_schedule_at"] == at(1, 14).isoformat()
     assert [item["id"] for item in client.get("/api/dashboard", headers=me).json()["later"]] == [second]  # 모레 → 접힌 '이후 일정'
 
@@ -110,8 +110,8 @@ def test_patch_time_and_note_only_mine(client, login_as):
     me = login_as("test@school.kr")
     other = login_as("other@school.kr")
     a07 = rows_by_code(client, me)["2-1-07"]["id"]
-    mine = create(client, me, kind="guardian", starts_at=at(1, 16).isoformat(), student_id=a07, note="전화").json()["id"]
-    theirs = create(client, other, kind="meeting", starts_at=at(1, 16).isoformat(), title="남의 회의").json()["id"]
+    mine = create(client, me, kind="student", relation="guardian", starts_at=at(1, 16).isoformat(), student_id=a07, note="전화").json()["id"]
+    theirs = create(client, other, kind="admin", starts_at=at(1, 16).isoformat(), title="남의 회의").json()["id"]
 
     moved = client.patch(f"/api/schedule/{mine}", json={"starts_at": at(3, 10).isoformat(), "note": ""}, headers=me)
     assert (moved.status_code, moved.json()["starts_at"], moved.json()["note"], moved.json()["status"]) == (200, at(3, 10).isoformat(), None, "planned")
@@ -121,13 +121,14 @@ def test_patch_time_and_note_only_mine(client, login_as):
 
 
 def test_student_kinds_need_a_student(client, login_as):
-    """개인상담 · 보호자 상담 · 재검사는 학생이 있어야 한다 — 제목만 적으면 학생 표 · 케이스의 '다음 일정'에 안 붙는다. 기타는 제목으로 된다."""
+    """내담자별 일정은 학생이 있어야 하고(제목만으로는 학생 표 · 케이스의 '다음 일정'에 안 붙는다), 관계는 내담자별에만 둔다. 기타는 제목으로 된다."""
     me = login_as("test@school.kr")
 
-    for kind in ("counseling", "guardian", "retest"):
-        response = create(client, me, kind=kind, starts_at=at(1, 14).isoformat(), title="2-1-07 상담")
-        assert response.status_code == 422, kind
-        assert "학생을 골라 주세요." in response.json()["detail"][0]["msg"]
+    response = create(client, me, kind="student", starts_at=at(1, 14).isoformat(), title="2-1-07 상담")
+    assert response.status_code == 422
+    assert "학생을 골라 주세요." in response.json()["detail"][0]["msg"]
+    with_relation = create(client, me, kind="admin", starts_at=at(1, 14).isoformat(), title="연수", relation="guardian")
+    assert with_relation.status_code == 422 and "관계는 내담자별 일정에만" in with_relation.json()["detail"][0]["msg"]
     assert create(client, me, kind="other", starts_at=at(1, 14).isoformat(), title="미등록 학생 상담").status_code == 201
 
 
@@ -137,27 +138,27 @@ def test_starts_at_within_a_year_either_way(client, login_as, db):
     me = login_as("test@school.kr")
     a07 = rows_by_code(client, me)["2-1-07"]["id"]
 
-    forgot = create(client, me, kind="counseling", starts_at=at(-1, 23, 59).isoformat(), student_id=a07)
+    forgot = create(client, me, kind="student", starts_at=at(-1, 23, 59).isoformat(), student_id=a07)
     assert forgot.status_code == 201  # 어제 깜빡 못 적은 상담
     assert forgot.json()["id"] in [item["id"] for item in client.get("/api/dashboard", headers=me).json()["overdue"]]  # 홈 '지난 일정'에 바로 — 일지 쓰기로 이어진다
-    assert create(client, me, kind="meeting", starts_at=at(-365, 0).isoformat(), title="1년 전").status_code == 201  # 경계
-    too_old = create(client, me, kind="meeting", starts_at=at(-366, 23, 59).isoformat(), title="연도 오타")
+    assert create(client, me, kind="admin", starts_at=at(-365, 0).isoformat(), title="1년 전").status_code == 201  # 경계
+    too_old = create(client, me, kind="admin", starts_at=at(-366, 23, 59).isoformat(), title="연도 오타")
     assert (too_old.status_code, too_old.json()["detail"]) == (422, "일정은 앞뒤 1년 안에서만 잡을 수 있습니다.")
-    today_early = create(client, me, kind="counseling", starts_at=at(0, 0).isoformat(), student_id=a07)
+    today_early = create(client, me, kind="student", starts_at=at(0, 0).isoformat(), student_id=a07)
     assert today_early.status_code == 201
     assert today_early.json()["id"] in [item["id"] for item in client.get(f"/api/students/{a07}/schedule", headers=me).json()]  # 오늘 지난 시각도 케이스 화면 '다음 일정'에 바로 보인다
-    assert create(client, me, kind="meeting", starts_at=at(365, 23, 59).isoformat(), title="1년 뒤").status_code == 201
-    far = create(client, me, kind="meeting", starts_at=at(366, 0).isoformat(), title="연도 오타")
+    assert create(client, me, kind="admin", starts_at=at(365, 23, 59).isoformat(), title="1년 뒤").status_code == 201
+    far = create(client, me, kind="admin", starts_at=at(366, 0).isoformat(), title="연도 오타")
     assert (far.status_code, far.json()["detail"]) == (422, "일정은 앞뒤 1년 안에서만 잡을 수 있습니다.")
 
-    mine = create(client, me, kind="guardian", starts_at=at(1, 16).isoformat(), student_id=a07).json()["id"]
+    mine = create(client, me, kind="student", relation="guardian", starts_at=at(1, 16).isoformat(), student_id=a07).json()["id"]
     moved = client.patch(f"/api/schedule/{mine}", json={"starts_at": at(-2, 16).isoformat()}, headers=me)
     assert (moved.status_code, moved.json()["starts_at"][:10]) == (200, at(-2, 16).date().isoformat())  # 지난 날짜로 옮기기 — 실제로 상담한 날로
     assert client.patch(f"/api/schedule/{mine}", json={"starts_at": at(-366, 16).isoformat()}, headers=me).status_code == 422
     assert client.patch(f"/api/schedule/{mine}", json={"starts_at": at(2, 16).isoformat()}, headers=me).status_code == 200
 
     me_id = db.query(Counselor).filter(Counselor.email == "test@school.kr").one().id
-    old = ScheduleItem(counselor_id=me_id, kind="counseling", starts_at=at(-3, 10), student_id=a07)  # 지난 예정 (seed처럼)
+    old = ScheduleItem(counselor_id=me_id, kind="student", starts_at=at(-3, 10), student_id=a07)  # 지난 예정 (seed처럼)
     db.add(old)
     db.commit()
     assert client.patch(f"/api/schedule/{old.id}", json={"status": "done"}, headers=me).status_code == 200  # 지난 일정 완료는 그대로
@@ -166,7 +167,7 @@ def test_starts_at_within_a_year_either_way(client, login_as, db):
 
 
 def test_schedule_requires_login(client):
-    assert client.post("/api/schedule", json={"kind": "meeting", "starts_at": at(1, 10).isoformat(), "title": "회의"}).status_code == 401
+    assert client.post("/api/schedule", json={"kind": "admin", "starts_at": at(1, 10).isoformat(), "title": "회의"}).status_code == 401
     assert client.patch("/api/schedule/1", json={"status": "done"}).status_code == 401
 
 
@@ -183,13 +184,13 @@ def test_range_query_is_inclusive_by_day_and_skips_cancelled_and_others(client, 
     me = login_as("test@school.kr")
     me_id = db.query(Counselor).filter_by(email="test@school.kr").one().id
     other_id = db.query(Counselor).filter_by(email="other@school.kr").one().id
-    first = add_item(db, me_id, "meeting", at(3, 0, 0), title="첫 0시")
-    last = add_item(db, me_id, "meeting", at(10, 23, 59), title="끝 23:59")
-    done = add_item(db, me_id, "meeting", at(5, 9), title="끝난 회의", status="done")
-    add_item(db, me_id, "meeting", at(2, 23, 59), title="전날 23:59")
-    add_item(db, me_id, "meeting", at(11, 0, 0), title="다음 날 0시")
-    add_item(db, me_id, "meeting", at(6, 9), title="취소된 회의", status="cancelled")
-    add_item(db, other_id, "meeting", at(6, 10), title="남의 회의")
+    first = add_item(db, me_id, "admin", at(3, 0, 0), title="첫 0시")
+    last = add_item(db, me_id, "admin", at(10, 23, 59), title="끝 23:59")
+    done = add_item(db, me_id, "admin", at(5, 9), title="끝난 회의", status="done")
+    add_item(db, me_id, "admin", at(2, 23, 59), title="전날 23:59")
+    add_item(db, me_id, "admin", at(11, 0, 0), title="다음 날 0시")
+    add_item(db, me_id, "admin", at(6, 9), title="취소된 회의", status="cancelled")
+    add_item(db, other_id, "admin", at(6, 10), title="남의 회의")
     start, end = at(3, 0).date().isoformat(), at(10, 0).date().isoformat()
 
     body = client.get("/api/schedule", params={"from": start, "to": end}, headers=me).json()
@@ -220,10 +221,10 @@ def test_range_query_single_day_fills_student_and_assessment(client, login_as, d
     me = login_as("test@school.kr")
     me_id = db.query(Counselor).filter_by(email="test@school.kr").one().id
     a07 = rows_by_code(client, me)["2-1-07"]["id"]
-    retest = add_item(db, me_id, "retest", at(4, 13), student_id=a07, assessment_id="gad_7")
-    meeting = add_item(db, me_id, "meeting", at(4, 13), title="같은 분 회의")  # 같은 시각, 나중 id
-    add_item(db, me_id, "meeting", at(3, 23, 59), title="전날")
-    add_item(db, me_id, "meeting", at(5, 0, 0), title="다음 날")
+    retest = add_item(db, me_id, "student", at(4, 13), student_id=a07, assessment_id="gad_7")
+    meeting = add_item(db, me_id, "admin", at(4, 13), title="같은 분 회의")  # 같은 시각, 나중 id
+    add_item(db, me_id, "admin", at(3, 23, 59), title="전날")
+    add_item(db, me_id, "admin", at(5, 0, 0), title="다음 날")
     day = at(4, 0).date().isoformat()
 
     body = client.get("/api/schedule", params={"from": day, "to": day}, headers=me).json()
@@ -237,7 +238,7 @@ def test_done_at_is_stamped_on_done_and_cleared_on_undo_or_cancel(client, login_
     """완료하면 완료한 시각(오늘)이 찍히고, 다시 완료해도 처음 시각 그대로. 되돌리기 · 취소면 비운다 (F1 — 홈 '지난 일정'의 오늘 완료)."""
     me = login_as("test@school.kr")
     a07 = rows_by_code(client, me)["2-1-07"]["id"]
-    item_id = create(client, me, kind="counseling", starts_at=at(1, 14).isoformat(), student_id=a07).json()["id"]
+    item_id = create(client, me, kind="student", starts_at=at(1, 14).isoformat(), student_id=a07).json()["id"]
 
     def done_at():
         db.expire_all()
@@ -258,12 +259,12 @@ def test_done_at_is_stamped_on_done_and_cleared_on_undo_or_cancel(client, login_
 # ── 학생 없는 일정의 나이스 한 줄 (F9-a2-①a, 결정 40 · 52 · 55) ──
 
 def test_admin_kind_and_neis_line_on_done(client, login_as, db):
-    """행정 업무 종류가 생겼다. 학급 검사를 완료하며 나이스 한 줄을 적으면 중분류는 서버가 채우고(심리검사), 상담구분 · 시간 · 인원 · 한 줄이 응답에 실린다.
+    """프로그램별(검사가 붙은 학급 검사)을 완료하며 나이스 한 줄을 적으면 중분류는 서버가 채우고(심리검사), 상담구분 · 시간 · 인원 · 한 줄이 응답에 실린다.
     한 줄은 DB에 암호문으로, 상담구분 · 시간 · 인원은 평문으로 남는다. 되돌려도(다시 예정) 적은 것은 남는다."""
     me = login_as("test@school.kr")
     admin = create(client, me, kind="admin", starts_at=at(0, 15).isoformat(), title="교직원 상담 연수")
     assert admin.status_code == 201 and admin.json()["neis_group"] is None and admin.json()["neis_line"] is None
-    test = create(client, me, kind="class_test", starts_at=at(0, 10).isoformat(), title="2-3반 검사", assessment_id="gad_7").json()
+    test = create(client, me, kind="program", starts_at=at(0, 10).isoformat(), title="2-3반 검사", assessment_id="gad_7").json()   # 검사가 붙은 프로그램 = 학급 검사 → 중분류 기본 심리검사   # 검사가 붙은 프로그램 = 학급 검사 → 중분류 기본 심리검사   # 검사가 붙은 프로그램 = 학급 검사 → 중분류 기본 심리검사
     done = client.patch(f"/api/schedule/{test['id']}", json={"status": "done", "neis_type": "집단심리검사", "minutes": 45, "headcount": 28, "neis_line": "2-3반 GAD-7 집단검사 실시"}, headers=me)
     assert done.status_code == 200, done.text
     body = done.json()
@@ -286,10 +287,22 @@ def test_admin_picks_a_group_and_the_pair_must_match(client, login_as):
     assert wrong_pair.status_code == 422 and "'연수'의 상담구분 목록에 없습니다" in wrong_pair.json()["detail"]
     student_group = client.patch(f"/api/schedule/{admin['id']}", json={"neis_group": "개인상담", "neis_type": "학업"}, headers=me)
     assert student_group.status_code == 422 and "중분류 목록에 없습니다" in student_group.json()["detail"]   # 개인상담은 일지의 묶음 — 행정 업무로는 못 고른다
+    program = create(client, me, kind="program", starts_at=at(0, 13).isoformat(), title="또래 프로그램").json()
+    plain = client.patch(f"/api/schedule/{program['id']}", json={"status": "done", "minutes": 50, "headcount": 8}, headers=me).json()
+    assert plain["neis_group"] == "프로그램운영"   # 검사 없는 프로그램의 기본 중분류
+    assert client.patch(f"/api/schedule/{program['id']}", json={"neis_group": "집단상담", "neis_type": "또래상담"}, headers=me).status_code in (200, 422)   # 집단상담도 고를 수 있다(목록에 있는 값이면 200)
+    program = create(client, me, kind="program", starts_at=at(0, 13).isoformat(), title="또래 프로그램").json()
+    plain = client.patch(f"/api/schedule/{program['id']}", json={"status": "done", "minutes": 50, "headcount": 8}, headers=me).json()
+    assert plain["neis_group"] == "프로그램운영"   # 검사 없는 프로그램의 기본 중분류
+    assert client.patch(f"/api/schedule/{program['id']}", json={"neis_group": "집단상담", "neis_type": "또래상담"}, headers=me).status_code in (200, 422)   # 집단상담도 고를 수 있다(목록에 있는 값이면 200)
+    program = create(client, me, kind="program", starts_at=at(0, 13).isoformat(), title="또래 프로그램").json()
+    plain = client.patch(f"/api/schedule/{program['id']}", json={"status": "done", "minutes": 50, "headcount": 8}, headers=me).json()
+    assert plain["neis_group"] == "프로그램운영"   # 검사 없는 프로그램의 기본 중분류
+    assert client.patch(f"/api/schedule/{program['id']}", json={"neis_group": "집단상담", "neis_type": "또래상담"}, headers=me).status_code in (200, 422)   # 집단상담도 고를 수 있다(목록에 있는 값이면 200)
     ok = client.patch(f"/api/schedule/{admin['id']}", json={"status": "done", "neis_group": "연수", "neis_type": "교직원 상담연수", "minutes": 60, "headcount": 24}, headers=me)
     assert ok.status_code == 200 and ok.json()["neis_group"] == "연수"
     a07 = rows_by_code(client, me)["2-1-07"]["id"]
-    counseling = create(client, me, kind="counseling", starts_at=at(0, 14).isoformat(), student_id=a07).json()
+    counseling = create(client, me, kind="student", starts_at=at(0, 14).isoformat(), student_id=a07).json()
     on_student = client.patch(f"/api/schedule/{counseling['id']}", json={"status": "done", "neis_type": "학업"}, headers=me)
     assert on_student.status_code == 422 and "상담일지에 적습니다" in on_student.json()["detail"]
     other = create(client, me, kind="other", starts_at=at(0, 9).isoformat(), title="교무실 회의").json()

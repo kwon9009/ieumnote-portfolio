@@ -326,7 +326,7 @@ def many(path: Path) -> dict:
         for number in (13, 14):
             session.add(SessionNote(id=100 + number, case_id=100 + number, counselor_id=me.id, held_at=T0, content=f"상담 {SECRET}", created_at=T0))
         session.add(AssessmentRun(id=111, student_id=ids[11], assessment_id="phq_a", mode="paper", started_at=T0))
-        session.add(ScheduleItem(id=116, counselor_id=me.id, student_id=ids[16], kind="counseling", starts_at=datetime(2026, 11, 2, 10), created_at=T0))
+        session.add(ScheduleItem(id=116, counselor_id=me.id, student_id=ids[16], kind="student", starts_at=datetime(2026, 11, 2, 10), created_at=T0))
         session.add(Memo(id=50, counselor_id=me.id, content=f"지울 메모 {SECRET}", created_at=T0))
     return ids
 
@@ -355,13 +355,13 @@ def test_preview_lists_what_each_student_loses(made, capsys):
         session.add(SessionNote(id=212, case_id=112, counselor_id=me.id, held_at=datetime(2026, 10, 30, 13), content=f"새 상담 {SECRET}", created_at=today))   # 12 일지
         session.get(SessionNote, 113).content = f"고친 상담 {SECRET}"   # 13 고친 일지
         session.get(SessionNote, 114).discarded_at = datetime(2026, 10, 30, 14)   # 14 지운 일지 되살아남
-        session.add(ScheduleItem(id=215, counselor_id=me.id, student_id=ids[15], kind="counseling", starts_at=datetime(2026, 10, 31, 14),
+        session.add(ScheduleItem(id=215, counselor_id=me.id, student_id=ids[15], kind="student", starts_at=datetime(2026, 10, 31, 14),
                                  note=f"메모 {SECRET}", created_at=today))   # 15 일정
         session.get(ScheduleItem, 116).status = "cancelled"   # 16 일정 바뀜
         session.add(ExternalResult(student_id=ids[17], test_name="MMPI-A", administered_at=datetime(2026, 10, 29), summary=f"요약 {SECRET}",
                                    recorded_by=me.id, created_at=today))   # 17 외부 결과
         session.add(RiskAlert(student_id=ids[18], item_no=9, source="crisis_item_skipped", detail="담당 없는 학생", created_at=datetime(2026, 10, 30, 10, 30)))   # 18 담당 없음 묶음 · 건너뜀은 확인 권장
-        session.add(ScheduleItem(counselor_id=me.id, kind="meeting", title=f"회의 {SECRET}", starts_at=datetime(2026, 10, 31, 15), created_at=today))   # 학생 없는 일정
+        session.add(ScheduleItem(counselor_id=me.id, kind="admin", title=f"회의 {SECRET}", starts_at=datetime(2026, 10, 31, 15), created_at=today))   # 학생 없는 일정
         session.delete(session.get(Memo, 50))
         me.password_hash = "hash-9"
         newcomer = Counselor(email="new@school.kr", name="새상담사", password_hash="x", created_at=today)
@@ -415,7 +415,7 @@ def test_every_column_change_is_listed(made, capsys):
     db_file, _backup, _ = made
     with edit(db_file) as session:
         session.add(Student(id=3, name="한이든", school_year=2026, grade=1, class_no=1, number=1, counselor_id=1, created_at=T0))
-        session.add(ScheduleItem(id=30, counselor_id=1, student_id=3, kind="counseling", starts_at=datetime(2026, 11, 5, 10), created_at=T0))
+        session.add(ScheduleItem(id=30, counselor_id=1, student_id=3, kind="student", starts_at=datetime(2026, 11, 5, 10), created_at=T0))
         session.get(SessionNote, 2).discarded_at = datetime(2026, 10, 3)   # 백업 땐 지운 일지
         session.add(AssessmentRun(id=40, student_id=1, assessment_id="phq_a", mode="onscreen", started_at=datetime(2026, 10, 2, 9), responses=[]))
     backup = backups.run(db_file, "manual")

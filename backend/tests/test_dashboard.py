@@ -148,12 +148,12 @@ def test_latest_run_last_note_and_next_schedule(client, login_as, db):
     me_id = counselor_id_of(db, "test@school.kr")
     a07 = student_id_of(client, me, "2-1-07")
     submit_run(client, me, "2-1-07", [1, 1, 1, 0, 0, 0, 0, 0, 0])  # 3점 정상
-    add_schedule(db, me_id, "counseling", at(-1, 10), student_id=a07, status="done")  # 지난 것은 '다음'이 아니다
-    add_schedule(db, me_id, "counseling", at(0, 0, 1), student_id=a07)  # 오늘 00:01 — 지났는데 아직 '예정'인 채로 남은 것도 '다음'이 아니다
-    add_schedule(db, me_id, "counseling", at(3, 14), student_id=a07)
-    add_schedule(db, me_id, "retest", at(1, 13), student_id=a07, assessment_id="phq_a")  # 더 가까운 것
-    add_schedule(db, me_id, "counseling", at(0, 23, 59), student_id=a07, status="cancelled")  # 더 가깝지만 취소된 것 — '다음'이 아니다
-    add_schedule(db, me_id, "counseling", at(0, 23, 58), student_id=a07, status="done")  # 앞당겨 끝낸 것도 아니다
+    add_schedule(db, me_id, "student", at(-1, 10), student_id=a07, status="done")  # 지난 것은 '다음'이 아니다
+    add_schedule(db, me_id, "student", at(0, 0, 1), student_id=a07)  # 오늘 00:01 — 지났는데 아직 '예정'인 채로 남은 것도 '다음'이 아니다
+    add_schedule(db, me_id, "student", at(3, 14), student_id=a07)
+    add_schedule(db, me_id, "student", at(1, 13), student_id=a07, assessment_id="phq_a")  # 더 가까운 것
+    add_schedule(db, me_id, "student", at(0, 23, 59), student_id=a07, status="cancelled")  # 더 가깝지만 취소된 것 — '다음'이 아니다
+    add_schedule(db, me_id, "student", at(0, 23, 58), student_id=a07, status="done")  # 앞당겨 끝낸 것도 아니다
 
     row = next(row for row in dashboard(client, me)["students"] if row["display_code"] == "2-1-07")
     assert (row["latest_run"]["assessment_name"], row["latest_run"]["total_score"], row["latest_run"]["band_label"], row["latest_run"]["max_score"]) == ("PHQ-A", 3, "정상 수준", 27)
@@ -230,22 +230,22 @@ def test_schedule_is_today_and_tomorrow_only_mine_not_cancelled(client, login_as
     me_id = counselor_id_of(db, "test@school.kr")
     other_id = counselor_id_of(db, "other@school.kr")
     a07 = student_id_of(client, me, "2-1-07")
-    add_schedule(db, me_id, "counseling", at(-1, 10), student_id=a07, status="done")
-    tomorrow = add_schedule(db, me_id, "class_test", at(1, 11), title="2-3반 학급 검사", assessment_id="gad_7", note="4교시 컴퓨터실")
-    today = add_schedule(db, me_id, "counseling", at(0, 14), student_id=a07, note="검사 먼저")
-    add_schedule(db, me_id, "meeting", at(0, 16), title="취소된 회의", status="cancelled")
-    later_retest = add_schedule(db, me_id, "retest", at(2, 13), student_id=a07, assessment_id="phq_a")  # 모레 → '이후 일정'
-    far_done = add_schedule(db, me_id, "counseling", at(30, 10), student_id=a07, status="done")  # 한 달 뒤인데 완료 — 이후 일정에 흐리게(되돌리기)
-    add_schedule(db, me_id, "meeting", at(5, 10), title="취소된 회의", status="cancelled")
-    add_schedule(db, other_id, "counseling", at(0, 15))
-    add_schedule(db, other_id, "counseling", at(3, 15))
+    add_schedule(db, me_id, "student", at(-1, 10), student_id=a07, status="done")
+    tomorrow = add_schedule(db, me_id, "program", at(1, 11), title="2-3반 학급 검사", assessment_id="gad_7", note="4교시 컴퓨터실")
+    today = add_schedule(db, me_id, "student", at(0, 14), student_id=a07, note="검사 먼저")
+    add_schedule(db, me_id, "admin", at(0, 16), title="취소된 회의", status="cancelled")
+    later_retest = add_schedule(db, me_id, "student", at(2, 13), student_id=a07, assessment_id="phq_a")  # 모레 → '이후 일정'
+    far_done = add_schedule(db, me_id, "student", at(30, 10), student_id=a07, status="done")  # 한 달 뒤인데 완료 — 이후 일정에 흐리게(되돌리기)
+    add_schedule(db, me_id, "admin", at(5, 10), title="취소된 회의", status="cancelled")
+    add_schedule(db, other_id, "student", at(0, 15))
+    add_schedule(db, other_id, "student", at(3, 15))
 
     body = dashboard(client, me)
     schedule = body["schedule"]
 
     assert [item["id"] for item in schedule] == [today, tomorrow]
     assert [item["id"] for item in body["later"]] == [later_retest, far_done]  # 모레부터 시각순 — 취소 · 남의 것은 빠진다
-    assert (schedule[0]["student"]["display_code"], schedule[0]["student"]["name"], schedule[0]["kind"], schedule[0]["note"], schedule[0]["assessment_name"]) == ("2-1-07", "강하루", "counseling", "검사 먼저", None)
+    assert (schedule[0]["student"]["display_code"], schedule[0]["student"]["name"], schedule[0]["kind"], schedule[0]["note"], schedule[0]["assessment_name"]) == ("2-1-07", "강하루", "student", "검사 먼저", None)
     assert (schedule[1]["student"], schedule[1]["title"], schedule[1]["assessment_name"], schedule[1]["assessment_id"]) == (None, "2-3반 학급 검사", "GAD-7", "gad_7")
 
 
@@ -255,14 +255,14 @@ def test_overdue_is_past_planned_within_two_weeks(client, login_as, db):
     me_id = counselor_id_of(db, "test@school.kr")
     other_id = counselor_id_of(db, "other@school.kr")
     a07 = student_id_of(client, me, "2-1-07")
-    old = add_schedule(db, me_id, "counseling", at(-14, 0), student_id=a07)  # 2주 전 0시 — 경계, 보인다
-    yesterday = add_schedule(db, me_id, "guardian", at(-1, 14), student_id=a07)
-    add_schedule(db, me_id, "counseling", at(-15, 23, 59), student_id=a07)  # 그 1분 전 — 2주 넘음, 조용히 빠진다
-    add_schedule(db, me_id, "meeting", at(-2, 11), title="지난 회의")  # 학생 일정이 아니다 — 지나도 안 보인다
-    add_schedule(db, me_id, "counseling", at(-1, 9), student_id=a07, status="done")  # 끝낸 것
-    add_schedule(db, me_id, "meeting", at(-1, 11), title="취소된 회의", status="cancelled")
-    today_early = add_schedule(db, me_id, "counseling", at(0, 0, 1), student_id=a07)  # 오늘 — 지난 일정이 아니라 오늘 일정
-    add_schedule(db, other_id, "counseling", at(-1, 10))
+    old = add_schedule(db, me_id, "student", at(-14, 0), student_id=a07)  # 2주 전 0시 — 경계, 보인다
+    yesterday = add_schedule(db, me_id, "student", at(-1, 14), student_id=a07, relation="guardian")
+    add_schedule(db, me_id, "student", at(-15, 23, 59), student_id=a07)  # 그 1분 전 — 2주 넘음, 조용히 빠진다
+    add_schedule(db, me_id, "admin", at(-2, 11), title="지난 회의")  # 학생 일정이 아니다 — 지나도 안 보인다
+    add_schedule(db, me_id, "student", at(-1, 9), student_id=a07, status="done")  # 끝낸 것
+    add_schedule(db, me_id, "admin", at(-1, 11), title="취소된 회의", status="cancelled")
+    today_early = add_schedule(db, me_id, "student", at(0, 0, 1), student_id=a07)  # 오늘 — 지난 일정이 아니라 오늘 일정
+    add_schedule(db, other_id, "student", at(-1, 10))
 
     body = dashboard(client, me)
 
@@ -347,10 +347,10 @@ def test_overdue_keeps_items_done_today_greyed(client, login_as, db):
     me = login_as("test@school.kr")
     me_id = counselor_id_of(db, "test@school.kr")
     a07 = student_id_of(client, me, "2-1-07")
-    planned = add_schedule(db, me_id, "counseling", at(-2, 10), student_id=a07)
-    done_now = add_schedule(db, me_id, "counseling", at(-1, 14), student_id=a07)
-    add_schedule(db, me_id, "guardian", at(-3, 9), student_id=a07, status="done", done_at=at(-1, 18))  # 어제 완료
-    add_schedule(db, me_id, "retest", at(-4, 9), student_id=a07, status="done")  # 완료 시각 없음(이행 전)
+    planned = add_schedule(db, me_id, "student", at(-2, 10), student_id=a07)
+    done_now = add_schedule(db, me_id, "student", at(-1, 14), student_id=a07)
+    add_schedule(db, me_id, "student", at(-3, 9), student_id=a07, relation="guardian", status="done", done_at=at(-1, 18))  # 어제 완료
+    add_schedule(db, me_id, "student", at(-4, 9), student_id=a07, status="done")  # 완료 시각 없음(이행 전)
 
     assert client.patch(f"/api/schedule/{done_now}", json={"status": "done"}, headers=me).status_code == 200
     assert [(item["id"], item["status"]) for item in dashboard(client, me)["overdue"]] == [(planned, "planned"), (done_now, "done")]

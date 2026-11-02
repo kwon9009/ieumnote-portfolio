@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, type SubmitEvent } from "react"
 
 import { ApiError, createSchedule, getAssessments } from "../api"
-import { SCHEDULE_KIND_LABEL, STUDENT_KINDS } from "../labels"
-import type { AssessmentListItem, ScheduleItemOut, ScheduleKind, StudentBrief } from "../types"
+import { RELATION_LABEL, SCHEDULE_KIND_LABEL, STUDENT_KINDS } from "../labels"
+import type { AssessmentListItem, ScheduleItemOut, ScheduleKind, ScheduleRelation, StudentBrief } from "../types"
 import { scheduleRange, studentLabel, todayISO } from "../format"
 
-const KINDS: ScheduleKind[] = ["counseling", "guardian", "retest", "class_test", "meeting", "admin", "other"]   // admin(행정 업무)은 F9-a2-①a
-const TEST_KINDS: ScheduleKind[] = ["retest", "class_test"] // 검사를 고를 수 있는 종류
+const KINDS: ScheduleKind[] = ["student", "program", "admin", "other"]   // 유형 4 (결정 64)
+const TEST_KINDS: ScheduleKind[] = ["student", "program"] // 검사를 고를 수 있는 유형(재검사 · 학급 검사)
+const RELATIONS: ScheduleRelation[] = ["student", "guardian", "teacher", "other"]
 
 // 기본 일시: 내일 14:00 — 일정은 보통 다음 날 이후에 잡는다 (이 PC의 시각 = 한국 시간, datetime-local 칸 모양 "2026-10-25T14:00")
 function defaultStartsAt(): string {
@@ -28,7 +29,8 @@ function ScheduleForm({ students = [], fixedStudent, initialStartsAt, onSaved, o
   onSaved: (item: ScheduleItemOut) => void
   onCancel: () => void
 }) {
-  const [kind, setKind] = useState<ScheduleKind>("counseling")
+  const [kind, setKind] = useState<ScheduleKind>("student")
+  const [relation, setRelation] = useState<ScheduleRelation>("student")
   const [startsAt, setStartsAt] = useState(initialStartsAt ?? defaultStartsAt())
   const [studentId, setStudentId] = useState(fixedStudent ? String(fixedStudent.id) : "") // "" = 학생 없는 일정
   const [title, setTitle] = useState("")
@@ -58,6 +60,7 @@ function ScheduleForm({ students = [], fixedStudent, initialStartsAt, onSaved, o
     try {
       const item = await createSchedule({
         kind,
+        relation: kind === "student" ? relation : null,
         starts_at: startsAt,
         student_id: studentId === "" ? null : Number(studentId),
         title: needsTitle ? title.trim() : null,
@@ -101,6 +104,17 @@ function ScheduleForm({ students = [], fixedStudent, initialStartsAt, onSaved, o
           </select>
         </label>
       </div>
+      {needsStudent && (
+        <fieldset className="note-kind">
+          <legend>관계</legend>
+          {RELATIONS.map((value) => (
+            <label key={value}>
+              <input type="radio" name="schedule-relation" value={value} checked={relation === value} onChange={() => setRelation(value)} />
+              {RELATION_LABEL[value]}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {fixedStudent ? (
         <p className="schedule-form-student">학생 <b>{studentLabel(fixedStudent)}</b></p>
       ) : (

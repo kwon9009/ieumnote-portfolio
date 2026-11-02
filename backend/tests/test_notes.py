@@ -243,7 +243,7 @@ def test_neis_type_must_belong_to_the_who(client, login_as):
     me = login_as("test@school.kr")
     case_id = case_id_of(client, me, "2-1-07")
     wrong = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "neis_type": "학생관련상담"}, headers=me)
-    assert wrong.status_code == 422 and "'학생' 일지의 나이스 상담구분 목록에 없습니다" in wrong.json()["detail"]
+    assert wrong.status_code == 422 and "'학생 본인' 일지의 나이스 상담구분 목록에 없습니다" in wrong.json()["detail"]
     other = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "kind": "other", "neis_type": "기타"}, headers=me)
     assert other.status_code == 422 and "'기타' 일지에는 나이스 상담구분을 두지 않습니다" in other.json()["detail"]
     teacher = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "kind": "teacher", "neis_type": "정서발달", "content": "담임과 상의"}, headers=me)
@@ -319,8 +319,8 @@ def test_neis_tree_matches_the_note_lists():
     for kind in data["kinds"].values():
         if kind["group"] is not None:
             assert data["tree"][kind["category"]][kind["group"]] == kind["types"]
-    assert schedule_groups_for("class_test") == ["심리검사"] and types_in_group("심리검사") == ["개인심리검사", "집단심리검사", "기타"]
-    assert "개인상담" not in schedule_groups_for("admin") and schedule_groups_for("counseling") == [] and schedule_groups_for("other") == []
+    assert schedule_groups_for("program") == ["프로그램운영", "집단상담", "심리검사"] and types_in_group("심리검사") == ["개인심리검사", "집단심리검사", "기타"]
+    assert "개인상담" not in schedule_groups_for("admin") and schedule_groups_for("student") == [] and schedule_groups_for("other") == []
 
 
 # ── 케이스 없는 학생의 '기록 한 줄' (F9-a2-①b, 결정 38 · 53) ──────────────────

@@ -134,11 +134,13 @@ class SessionNote(Base):
     school_year: Mapped[int | None] = mapped_column(Integer)
     grade: Mapped[int | None] = mapped_column(Integer)
     class_no: Mapped[int | None] = mapped_column(Integer)
+    schedule_id: Mapped[int | None] = mapped_column(ForeignKey("schedule_items.id"), unique=True)  # 짝이 되는 일정 (결정 64, 이행 d7e8f9a0b1c2): 새 일지는 늘 일정 하나와 함께 — 이행 전 일지는 비어 있을 수 있다
     discarded_at: Mapped[datetime | None] = mapped_column(DateTime)  # 지운 시각 = 폐기 대기 (P5-5). 비어 있으면 살아 있는 일지. 진짜 지우는 주소는 없다(공공기록물법 제27조 — 폐기는 학교 기록물 절차)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     case: Mapped["Case | None"] = relationship(back_populates="notes")  # back_populates 로 둔다 — backref 로 바꾸면 Case.notes 의 '살아 있는 일지만' 조건을 물려받아 지운 일지를 못 찾는다(되살리기가 깨진다)
     student: Mapped["Student"] = relationship()  # 케이스 없는 기록도 학생은 안다 (F9-a2-①b)
+    schedule: Mapped["ScheduleItem | None"] = relationship(back_populates="log")
 
 
 @event.listens_for(SessionNote, "before_insert")
@@ -248,7 +250,8 @@ class ScheduleItem(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))  # 누구의 일정인가 — 대시보드는 내 일정만
     student_id: Mapped[int | None] = mapped_column(ForeignKey("students.id"))  # 비어 있으면 학생 없는 일정 (학급 검사 · 회의)
-    kind: Mapped[str] = mapped_column(String(20))  # counseling(개인상담) | guardian(보호자 상담) | retest(재검사) | class_test(학급 검사) | meeting(연계 회의) | other  admin(행정 업무)는 F9-a2-①a(결정 52) — 학생 없는 일로 나이스에 올리는 것
+    kind: Mapped[str] = mapped_column(String(20))  # 유형 4 (결정 64, 다른 상담 도구와 같다): student(내담자별) | program(프로그램별) | admin(행정 업무) | other(기타). 옛 값(counseling · guardian · retest · class_test · meeting)은 이행 d7e8f9a0b1c2가 바꿨다
+    relation: Mapped[str | None] = mapped_column(String(10))  # 내담자별 일정의 관계 (결정 64): student(학생 본인) | guardian(보호자) | teacher(교사) | other(기타) — 짝이 되는 상담일지의 kind와 같다. 다른 유형은 비어 있다
     title: Mapped[str | None] = mapped_column(EncryptedText("schedule_items.title"))  # 학생 없는 일정의 이름 ("Wee센터 연계 회의"). 학생 일정은 비워 두면 화면이 "2-1-07 · 개인상담"으로 만든다. 학생 이름이 들어갈 수 있어 암호화(결정 35)
     assessment_id: Mapped[str | None] = mapped_column(ForeignKey("assessments.id"))  # 재검사 · 학급 검사의 검사
     starts_at: Mapped[datetime] = mapped_column(DateTime)  # 한국 시간. '5교시' 같은 교시 표기는 학교마다 달라 나중에 (설정)
@@ -269,6 +272,7 @@ class ScheduleItem(Base):
 
     student: Mapped["Student | None"] = relationship()  # 화면에 학생 코드를 보여 주려고
     assessment: Mapped["Assessment | None"] = relationship()  # 검사 이름
+    log: Mapped["SessionNote | None"] = relationship(back_populates="schedule", uselist=False)  # 짝이 되는 상담일지 (결정 64: 일정 = 일지 한 벌) — 없으면 아직 안 쓴 일정
 
 
 class Memo(Base):

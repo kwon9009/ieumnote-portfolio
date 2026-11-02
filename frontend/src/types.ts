@@ -73,6 +73,7 @@ export type NoteOut = {
     neis_line: string | null    // 나이스 한 줄(이름 없이) — null = 내보낼 때 자동 문장
     pre_intake: boolean         // 케이스 없이 적은 '기록 한 줄'인가 (F9-a2-①b, 결정 53) — 접수 뒤 케이스에 붙어도 '접수 전 기록'으로 보이고 회기를 세지 않는다
     discarded_at: string | null  // 지운 시각 — 살아 있는 일지는 null, 케이스의 지운 일지 목록에서만 값이 있다 (P5-5)
+    schedule_id?: number | null     // 짝이 되는 일정 (결정 64) — 이행 전 일지는 비어 있을 수 있다
 }
 
 // 다른 모양 안에 함께 살리는 학생 기본 정보 (schemas/student.py의 StudentBrief)
@@ -331,22 +332,37 @@ export type AlertRowOut = {
 export type CrisisBanner = { alert: AlertRowOut; more: number }
 
 // 일정 종류 (models.py ScheduleItem.kind)
-export type ScheduleKind = "counseling" | "guardian" | "retest" | "class_test" | "meeting" | "admin" | "other"  // admin(행정 업무)은 F9-a2-①a — 학생 없는 일 가운데 나이스에 올리는 것
+export type ScheduleKind = "student" | "program" | "admin" | "other"  // 유형 4 (결정 64, 다른 상담 도구와 같다): 내담자별 · 프로그램별 · 행정 업무 · 기타
+export type ScheduleRelation = "student" | "guardian" | "teacher" | "other"  // 내담자별 일정의 관계 — 상담일지의 kind와 같은 값
 export type ScheduleStatus = "planned" | "done" | "cancelled"
 
 // POST /api/schedule로 보내는 모양 (schemas/schedule.py의 ScheduleCreate, 4-6). 학생이나 제목 중 하나는 있어야 한다
 export type ScheduleCreate = {
     kind: ScheduleKind
+    relation?: ScheduleRelation | null  // 내담자별이면 관계 (비우면 학생 본인)
     starts_at: string               // "2026-10-25T14:00" — 한국 시간, 시간대 표시 없이
+    minutes?: number | null         // 길이(분) — 끝 시각, 프로그램별 · 행정 업무의 나이스 상담시간
     student_id: number | null
     title: string | null
     assessment_id: string | null
     note: string | null
+    log?: LogCreate | null          // 일지를 함께 쓰면 — 저장과 함께 완료 (결정 64)
+}
+
+// 일정과 함께(또는 나중에, POST /api/schedule/{id}/log) 쓰는 상담일지 부분 (결정 64)
+export type LogCreate = {
+    content: string
+    next_plan?: string | null
+    method?: NoteMethod
+    minutes?: number | null
+    neis_type?: string | null
+    neis_line?: string | null
 }
 
 // PATCH /api/schedule/{id}로 보내는 모양 (ScheduleUpdate). 보낸 칸만 바뀐다. note ""는 비우기
 export type ScheduleUpdate = {
     status?: ScheduleStatus
+    relation?: ScheduleRelation  // 내담자별 일정의 관계 (결정 64)
     starts_at?: string
     note?: string
     // 학생 없는 일정의 나이스 한 줄 (F9-a2-①a) — 중분류는 종류가 하나면 서버가 채운다. neis_type · neis_line ""는 비우기, minutes · headcount null은 비우기
@@ -363,7 +379,8 @@ export type ScheduleNeisFields = Pick<ScheduleUpdate, "neis_group" | "neis_type"
 export type ScheduleItemOut = {
     id: number
     kind: ScheduleKind
-    title: string | null            // 학생 없는 일정의 이름
+    relation: ScheduleRelation | null  // 내담자별 일정의 관계 (결정 64)
+    title: string | null            // 프로그램별 · 행정 업무 · 기타의 이름
     student: StudentBrief | null
     assessment_name: string | null
     assessment_id: string | null     // 재검사 줄의 '검사 시작' 링크 (4-7)
@@ -379,6 +396,7 @@ export type ScheduleItemOut = {
     minutes: number | null          // 걸린 시간(분)
     headcount: number | null        // 상담인원(명)
     neis_line: string | null        // 나이스 상담내용 한 줄
+    note_id: number | null          // 짝이 되는 상담일지 (결정 64) — 없으면 아직 안 쓴 일정
 }
 
 export type MemoOut = {

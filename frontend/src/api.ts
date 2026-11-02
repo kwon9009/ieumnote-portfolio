@@ -4,6 +4,7 @@ import type {
     AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NeisTypes, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
+    LogCreate,
 } from "./types"
 import { getTestRun } from "./testMode"
 
@@ -356,6 +357,15 @@ export function updateCase(caseId: number | string, changes: CaseUpdate): Promis
 }
 
 // 상담일지 쓰기: JSON으로 보낸다(로그인만 폼 형식). 성공하면 서버가 만든 일지(201)를 돌려준다
+// 예정 일정에 상담일지 쓰기 (결정 64) — 일시 · 관계는 일정 것, 저장하면 그 일정은 완료
+export function writeScheduleLog(itemId: number, log: LogCreate): Promise<NoteOut> {
+    return apiFetch<NoteOut>(`/api/schedule/${itemId}/log`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(log),
+    })
+}
+
 export function createNote(caseId: string, note: NoteCreate): Promise<NoteOut> {
     return apiFetch<NoteOut>(`/api/cases/${caseId}/notes`, {
         method: "POST",

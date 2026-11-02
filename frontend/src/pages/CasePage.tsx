@@ -31,7 +31,8 @@ function CaseView({ caseId }: { caseId: string }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const scheduleId = searchParams.get("schedule") // 홈의 일정에서 '일지 쓰기'로 왔으면 그 일정 번호 — 일지를 저장하면 완료로 바꾼다 (4-7)
   const scheduleAt = searchParams.get("at") // 그 일정의 시각 — 새 일지의 상담 일시로
-  const noteKind = searchParams.get("kind") === "guardian" ? ("guardian" as const) : undefined // 보호자 상담 일정에서 왔으면 일지 구분도 보호자 상담 (4-10)
+  const kindParam = searchParams.get("kind")
+  const noteKind = kindParam === "guardian" || kindParam === "teacher" || kindParam === "other" ? kindParam : undefined // 일정의 관계가 일지의 관계로 (4-10 · 결정 64)
   const [detail, setDetail] = useState<CaseDetail | null>(null) // null = 아직 불러오는 중
   const [editingStudent, setEditingStudent] = useState(false) // '학생 정보' 칸이 열려 있는가 (4-9-d)
   const [error, setError] = useState("")
@@ -110,12 +111,7 @@ function CaseView({ caseId }: { caseId: string }) {
       return
     }
     setSearchParams({}, { replace: true })
-    try {
-      await updateSchedule(Number(scheduleId), { status: "done" })
-      setScheduleCount((count) => count + 1)
-    } catch (err) {
-      setSaveError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
-    }
+    setScheduleCount((count) => count + 1)   // 일지가 그 일정에 붙어 완료가 됐다(결정 64, NoteForm이 일정 주소로 저장) — 다음 일정 목록을 다시 받는다
   }
 
   // 돌아가기: 들어온 곳으로(홈 · 학생 목록 · 결과 화면). 주소를 직접 쳐서 연 첫 페이지면 학생 목록으로 — 다른 화면의 '← 돌아가기'와 같은 규칙
@@ -299,7 +295,7 @@ function CaseView({ caseId }: { caseId: string }) {
             )
           ) : (
             // 상담일지가 먼저 — 회기 전엔 지난 일지 · 다음 계획을 읽고 쓴다. 검사는 오른쪽 열(좁으면 아래) (4-2-d 검토 · F4-4-b)
-            <NoteForm key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`} caseId={caseId} history={detail.notes} studentName={detail.student.name} initialHeldAt={scheduleAt ?? undefined} initialKind={noteKind} onSaved={noteSaved} onDirtyChange={setNoteDraft} />
+            <NoteForm key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`} caseId={caseId} history={detail.notes} studentName={detail.student.name} scheduleId={scheduleId === null ? undefined : Number(scheduleId)} initialHeldAt={scheduleAt ?? undefined} initialKind={noteKind} onSaved={noteSaved} onDirtyChange={setNoteDraft} />
           )}
           <h3>상담일지 {detail.notes.length}건</h3>
           {detail.notes.length === 0 ? (

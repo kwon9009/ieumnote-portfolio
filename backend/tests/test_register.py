@@ -319,7 +319,7 @@ def test_adding_a_schedule_claims_an_unassigned_student(client, login_as, db):
     free_id = add_unassigned(db, "홍길동", "1-1-09")
     tomorrow = datetime.combine(now_kst().date() + timedelta(days=1), time(14))
 
-    added = client.post("/api/schedule", json={"kind": "counseling", "starts_at": tomorrow.isoformat(), "student_id": free_id}, headers=me)
+    added = client.post("/api/schedule", json={"kind": "student", "starts_at": tomorrow.isoformat(), "student_id": free_id}, headers=me)
 
     assert added.status_code == 201, added.text
     assert student_named(db, "홍길동").counselor_id == counselor_id_of(db, ME)
@@ -333,7 +333,7 @@ def test_someone_elses_student_stays_hidden_at_every_door(client, login_as, db):
 
     assert client.post(f"/api/students/{others_id}/cases", json={}, headers=me).status_code == 404
     assert client.post("/api/runs", json={"student_id": others_id, "assessment_id": "phq_a", "mode": "onscreen"}, headers=me).status_code == 404
-    assert client.post("/api/schedule", json={"kind": "counseling", "starts_at": tomorrow.isoformat(), "student_id": others_id}, headers=me).status_code == 404
+    assert client.post("/api/schedule", json={"kind": "student", "starts_at": tomorrow.isoformat(), "student_id": others_id}, headers=me).status_code == 404
     assert client.patch(f"/api/students/{others_id}", json={"name": "바꿈"}, headers=me).status_code == 404
     assert client.get(f"/api/students/{others_id}/runs", headers=me).status_code == 404
     assert student_named(db, "문소율").counselor_id == counselor_id_of(db, OTHER)  # 그대로 남의 학생
@@ -378,7 +378,7 @@ def test_claims_are_recorded(client, login_as, db):
     tomorrow = datetime.combine(now_kst().date() + timedelta(days=1), time(14))
 
     client.post("/api/runs", json={"student_id": by_run, "assessment_id": "phq_a", "mode": "onscreen"}, headers=me)
-    client.post("/api/schedule", json={"kind": "counseling", "starts_at": tomorrow.isoformat(), "student_id": by_schedule}, headers=me)
+    client.post("/api/schedule", json={"kind": "student", "starts_at": tomorrow.isoformat(), "student_id": by_schedule}, headers=me)
     client.post("/api/runs", json={"student_id": by_run, "assessment_id": "gad_7", "mode": "onscreen"}, headers=me)  # 이미 내 학생 — 기록 없음
 
     logs = db.query(AuditLog).filter(AuditLog.action == "claim_student").order_by(AuditLog.id).all()
