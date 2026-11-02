@@ -4,7 +4,7 @@ import { Link, useOutletContext } from "react-router"
 import { ackAlert, ApiError, createMemo, deleteMemo, getDashboard, updateMemo, updateSchedule } from "../api"
 import type { AlertsContext } from "../components/AppLayout"
 import Pager from "../components/Pager"
-import ScheduleForm from "../components/ScheduleForm"
+import LogForm from "../components/LogForm"
 import ScheduleRow, { scheduleLinks } from "../components/ScheduleRow"
 import { clockText, dateText, dayHeading, dayText, nowISO, shiftDate, studentLabel, timeText, weekdayText, weekEndOf } from "../format"
 import { pageCount, pageSlice } from "../paging"
@@ -330,15 +330,15 @@ function TodayBlock({ items, later, todays, today, students, onChanged }: {
     <div className="dash-block">
       <div className="dash-label">
         <h3>오늘 일정</h3>
-        {!adding && <button type="button" className="line-button" onClick={() => { setAdding(true); setSaved(null) }}>일정 추가</button>}
+        {!adding && <button type="button" className="line-button" onClick={() => { setAdding(true); setSaved(null) }}>상담일지 추가</button>}
         <Link to="/schedule">이번 달</Link>  {/* 월간 일정 화면 (4-11) — 맨 뒤라야 오른쪽 끝 */}
       </div>
       {adding && (
-        <ScheduleForm
+        <LogForm
           students={students}
-          onSaved={(item) => {
+          onSaved={({ item }) => {
             setAdding(false)
-            setSaved(item.starts_at.slice(0, 10) === today ? null : item) // 오늘 것은 줄이 바로 생긴다
+            setSaved(item === null || item.starts_at.slice(0, 10) === today ? null : item) // 오늘 것은 줄이 바로 생긴다
             onChanged()
           }}
           onCancel={() => setAdding(false)}

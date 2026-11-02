@@ -182,7 +182,7 @@ try {
 
   // 홈 · '일정 추가' 칸 · 알림 창 · 관리 창(F5-2b)
   await audit("홈", "!!document.querySelector('.dash-main')")
-  await audit("홈 '일정 추가' 칸", "!!document.querySelector('.dash-main .schedule-form')", await clickText(".dash-label button", "일정 추가"))  // 일정 칸은 왼쪽 열 (결정 60)
+  await audit("홈 '상담일지 추가' 칸", "!!document.querySelector('.dash-main .schedule-form')", await clickText(".dash-label button", "상담일지 추가"))  // 일정 칸은 왼쪽 열 (결정 60)
   await audit("머리말 알림 창", "!!document.querySelector('.alerts-panel')", await click(".alerts-button"))
   await click(".alerts-button"); await sleep(200)
   await audit("헤더 관리 창", "!!document.querySelector('.manage-panel') && !document.querySelector('.manage-status').textContent.includes('불러오는 중')", await click(".manage-button"))
@@ -207,8 +207,8 @@ try {
   await audit("케이스 '학생 정보' 칸", "!!document.querySelector('.student-info')", await click(".student-info-button"))
   await layout("케이스 '학생 정보' 칸")
   await click(".student-info-button"); await waitFor("!document.querySelector('.student-info')")
-  await audit("케이스 '일정 추가' 칸", "!!document.querySelector('.case .schedule-form')", await clickText(".case-next-add button", "일정 추가"))
-  await layout("케이스 '일정 추가' 칸")
+  await audit("케이스 '상담일지 추가' 칸", "!!document.querySelector('.case .schedule-form')")  // 결정 64: 양식이 늘 열려 있다
+  await layout("케이스 '상담일지 추가' 칸")
   await audit("케이스 '종결하기' 칸", "!!document.querySelector('.case-close')", await clickText(".case-meta button", "종결하기"))
   await layout("케이스 '종결하기' 칸")
   await go(`${BASE}/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.note-actions')")
@@ -233,7 +233,7 @@ try {
   await audit("월간 날짜 창(오늘)", "!!document.querySelector('.modal .schedule-list')", await click(".calendar-cell[aria-current=date]"))
   await audit("월간 날짜 창 '시각 옮기기'", "!!document.querySelector('.modal .schedule-move')", await clickText(".modal .schedule-actions button", "시각 옮기기"))
   await clickText(".modal .schedule-move button", "취소"); await waitFor("!document.querySelector('.modal .schedule-move')")
-  await audit("월간 날짜 창 '일정 추가'", "!!document.querySelector('.modal .schedule-form')", await clickText(".modal-head button", "일정 추가"))
+  await audit("월간 날짜 창 '상담일지 추가'", "!!document.querySelector('.modal .schedule-form')", await clickText(".modal-head button", "상담일지 추가"))
 
   // 결과(마친 실시) · 종이 입력(실시 중) — 종이 실시는 API로 만들고 끝나면 지운다
   const run = (await api("GET", `/api/students/${haru.id}/runs`)).body?.runs?.find((one) => one.finished_at !== null) ?? null

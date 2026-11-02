@@ -5,7 +5,7 @@ import { ApiError, getSchedule, getStudents, updateSchedule } from "../api"
 import { KindIcon } from "../components/Icon"
 import Modal from "../components/Modal"
 import Pager from "../components/Pager"
-import ScheduleForm from "../components/ScheduleForm"
+import LogForm from "../components/LogForm"
 import ScheduleRow, { byDay, scheduleHead, scheduleLinks } from "../components/ScheduleRow"
 import { clockText, dayHeading, monthCells, monthText, nowISO, scheduleRange, shiftDate, shiftMonth, todayISO, weekdayText } from "../format"
 import { STUDENT_KINDS } from "../labels"
@@ -213,11 +213,11 @@ function SchedulePage() {
         <Modal labelledBy="calendar-day-title" onClose={closeDay} onEscape={adding ? () => setAddingDay(null) : closeDay} className="calendar-day">
           <div className="dash-label modal-head">
             <h3 id="calendar-day-title">{dayHeading(activeDay, today)}</h3>
-            {canAdd && !adding && <button type="button" className="line-button" onClick={() => { setAddingDay(activeDay); setMoved(null) }}>일정 추가</button>}
+            {canAdd && !adding && <button type="button" className="line-button" onClick={() => { setAddingDay(activeDay); setMoved(null) }}>상담일지 추가</button>}
             <button type="button" className="line-button modal-close" onClick={closeDay}>닫기</button>
           </div>
           {adding && (
-            <ScheduleForm
+            <LogForm
               students={students}
               initialStartsAt={`${activeDay}T14:00`}
               onSaved={() => { setAddingDay(null); setVersion((count) => count + 1) }}

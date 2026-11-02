@@ -5,6 +5,7 @@ import { ApiError, discardNote, getStudentNotes, getStudentRuns } from "../api"
 import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
 import IntakeForm from "../components/IntakeForm"
+import LogForm from "../components/LogForm"
 import QuickNoteForm, { quickNoteSummary } from "../components/QuickNoteForm"
 import { RunTable } from "../components/RunHistory"
 import StudentInfo from "../components/StudentInfo"
@@ -28,7 +29,8 @@ function StudentPage() {
   const [error, setError] = useState("")
   const [notes, setNotes] = useState<NoteOut[] | null>(null) // 케이스 없이 적은 기록(최근 먼저). null = 아직
   const [notesError, setNotesError] = useState("")
-  const [recording, setRecording] = useState(false) // '기록 한 줄' 양식을 열었는가
+  const [recording, setRecording] = useState(false) // 빠른 상담일지 양식을 열었는가
+  const [notesVersion, setNotesVersion] = useState(0) // 저장할 때마다 1씩 — 기록 목록을 다시 받는다 (결정 64: 일지는 일정 주소로 저장된다)
 
   useEffect(() => {
     async function load() {
@@ -52,7 +54,7 @@ function StudentPage() {
     return () => {
       stale = true
     }
-  }, [caseless, studentId])
+  }, [caseless, studentId, notesVersion])
 
   // 돌아가기: 들어온 곳으로(홈 · 학생 목록 · 결과 화면). 주소를 직접 쳐서 연 첫 페이지면 학생 목록으로 — 다른 화면의 '← 돌아가기'와 같은 규칙
   function goBack() {
@@ -111,11 +113,10 @@ function StudentPage() {
           <button type="button" className="line-button" aria-expanded={recording} onClick={() => setRecording((open) => !open)}>빠른 상담일지</button>
         </div>
         {recording && (
-          <QuickNoteForm
-            studentId={data.student.id}
-            studentName={data.student.name}
-            studentLabel={studentLabel(data.student)}
-            onSaved={(saved) => { setNotes((current) => sortNotes([saved, ...(current ?? [])])); setRecording(false) }}
+          <LogForm
+            fixedStudent={data.student}
+            quick
+            onSaved={() => { setRecording(false); setNotesVersion((count) => count + 1) }}
             onCancel={() => setRecording(false)}
           />
         )}

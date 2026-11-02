@@ -515,6 +515,20 @@ a {
   flex: 1 1 160px;
 }
 
+.note-form .log-toggle {  /* '일지 함께 작성' (결정 64) — 앞날 일정은 끄고, 지난 상담은 켜진 채. .note-form label의 세로 배치를 가로로 */
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 14px;
+}
+
+.log-hint {
+  margin: -4px 0 8px;
+}
+
 .schedule-form-student {
   margin: 0;
   font-size: 14px;

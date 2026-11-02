@@ -7,7 +7,7 @@ import ConsentTag from "../components/ConsentTag"
 import IntakeForm from "../components/IntakeForm"
 import NoteForm from "../components/NoteForm"
 import NoteGap from "../components/NoteGap"
-import ScheduleForm from "../components/ScheduleForm"
+import LogForm from "../components/LogForm"
 import StudentInfo from "../components/StudentInfo"
 import { clockText, dateText, nowISO, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
@@ -43,7 +43,6 @@ function CaseView({ caseId }: { caseId: string }) {
   const [reopening, setReopening] = useState(false) // 종결한 케이스에서 '다시 접수' 칸을 열었는가
   const [noteDraft, setNoteDraft] = useState(false) // 새 상담일지 칸에 적던 글이 있는가 — 종결하기 전에 한 번 묻는다
   const [upcoming, setUpcoming] = useState<ScheduleItemOut[] | null>(null) // 이 학생의 앞으로 잡힌 일정 (가까운 순). null = 아직
-  const [scheduling, setScheduling] = useState(false) // '일정 추가' 칸을 열었는가
   const [scheduleCount, setScheduleCount] = useState(0) // 일정을 잡거나 취소할 때마다 1씩 — 다음 일정을 다시 받는다
   const [upcomingError, setUpcomingError] = useState("") // 다음 일정을 못 받아 왔거나 취소가 실패한 이유 — '없음'으로 보이면 겹쳐 잡을 수 있어 따로 보인다
   const [allNotes, setAllNotes] = useState(false) // '이전 일지 N건 보기'를 눌렀는가. 접기는 두지 않는다
@@ -102,6 +101,20 @@ function CaseView({ caseId }: { caseId: string }) {
   function noteChanged(noteId: number) {
     setRevealId(noteId)
     reload()
+  }
+
+  // 상담일지 추가 양식이 저장한 뒤 (결정 64): 일정에 붙인 일지면 noteSaved, 새 일정(과 일지)이면 케이스와 다음 일정을 다시 받는다
+  function logSaved(result: { item: ScheduleItemOut | null; note: NoteOut | null }) {
+    if (result.note) {
+      noteSaved(result.note)
+      return
+    }
+    if (result.item?.note_id) {
+      noteChanged(result.item.note_id)
+    } else {
+      reload()
+    }
+    setScheduleCount((count) => count + 1)
   }
 
   // 새 일지를 저장한 뒤: 홈의 일정에서 '일지 쓰기'로 왔으면 그 일정을 완료로 — 홈 '지난 일정'에서 빠진다. 주소의 ?schedule= 은 한 번만 쓴다 (4-7)
@@ -246,19 +259,7 @@ function CaseView({ caseId }: { caseId: string }) {
                 <span className="muted">없음</span>
               ) : null}
               {upcomingError && <span className="form-error">{upcomingError}</span>}
-              {!scheduling && (
-                <div className="case-next-add">
-                  <button type="button" className="line-button" onClick={() => setScheduling(true)}>일정 추가</button>
-                </div>
-              )}
             </div>
-          )}
-          {!closed && scheduling && (
-            <ScheduleForm
-              fixedStudent={detail.student}
-              onSaved={() => { setScheduling(false); setScheduleCount((count) => count + 1) }}
-              onCancel={() => setScheduling(false)}
-            />
           )}
           {saveError && <p className="form-error">{saveError}</p>}
 
@@ -295,7 +296,10 @@ function CaseView({ caseId }: { caseId: string }) {
             )
           ) : (
             // 상담일지가 먼저 — 회기 전엔 지난 일지 · 다음 계획을 읽고 쓴다. 검사는 오른쪽 열(좁으면 아래) (4-2-d 검토 · F4-4-b)
-            <NoteForm key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`} caseId={caseId} history={detail.notes} studentName={detail.student.name} scheduleId={scheduleId === null ? undefined : Number(scheduleId)} initialHeldAt={scheduleAt ?? undefined} initialKind={noteKind} onSaved={noteSaved} onDirtyChange={setNoteDraft} />
+            // 상담일지 추가 (결정 64): 일정과 일지를 한 양식으로 — 앞날 일시에 '일지 함께 작성'을 끄면 일정만 잡힌다. 홈 · 일정 화면의 '상담일지 작성'으로 왔으면 그 일정에 붙인다
+            <LogForm key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`} fixedStudent={detail.student} history={detail.notes}
+              schedule={scheduleId === null ? undefined : { id: Number(scheduleId), starts_at: scheduleAt ?? nowISO(), relation: noteKind ?? "student" }}
+              onSaved={logSaved} onDirtyChange={setNoteDraft} />
           )}
           <h3>상담일지 {detail.notes.length}건</h3>
           {detail.notes.length === 0 ? (

@@ -5,7 +5,7 @@ import { ApiError, getRoster, getStudents, getUnassigned, getUnassignedCounts } 
 import ConcernBadge from "../components/ConcernBadge"
 import Modal from "../components/Modal"
 import Pager from "../components/Pager"
-import QuickNoteForm from "../components/QuickNoteForm"
+import LogForm from "../components/LogForm"
 import StudentTable, { RecordButton } from "../components/StudentTable"
 import { seatOf, studentLabel, studentMatches, todayISO } from "../format"
 import { pageCount, pageParam, pageSlice } from "../paging"
@@ -284,10 +284,9 @@ function StudentsPage() {
       )}
       {recording && (
         <Modal labelledBy="quick-note-title" onClose={() => setRecording(null)} className="quick-note-modal">
-          <QuickNoteForm
-            studentId={recording.id}
-            studentName={recording.name}
-            studentLabel={studentLabel(recording)}
+          <LogForm
+            fixedStudent={recording}
+            quick
             titleId="quick-note-title"
             onSaved={() => recordSaved(recording)}
             onCancel={() => setRecording(null)}
