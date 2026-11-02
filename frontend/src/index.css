@@ -2441,6 +2441,17 @@ a.history-row:hover {
   font-size: 14px;
 }
 
+.field-note {  /* 칸 이름 옆 작은 안내 한 토막 (결정 62) */
+  margin-left: 6px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.case-meta-action {
+  margin-left: 8px;
+}
+
 .note-neis-label {
   font-weight: 700;
   color: var(--ink-soft);

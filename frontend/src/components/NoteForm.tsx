@@ -161,20 +161,20 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
   }
 
   const lineWarning = neisLine && namesInLine(neisLine, studentName)
-    ? "나이스에는 이름 · 학생 코드 · 학년반을 넣지 않습니다 — 이 줄에서 빼 주세요(저장은 됩니다)."
+    ? "간결 일지에는 이름이나 학년반을 넣지 않습니다."
     : ""
   const blocked = note !== undefined && minutes === null // 고치기에서 걸린 시간을 지운 채로는 저장하지 않는다(서버는 '비울 수 없음' — 보낸 빈 값은 '안 바꿈'이 된다)
   const typesForKind = neisTypes?.kinds[kind]?.types ?? []
   const group = neisTypes?.kinds[kind]?.group
-  const minutesText = blocked ? "시간은 비울 수 없음 — 고칠 값을 적어 주세요" : minutes === null ? "시간 안 적음" : `${minutes}분`
+  const minutesText = blocked ? "시간을 비울 수 없습니다. 고칠 값을 적어 주세요" : minutes === null ? "시간 안 적음" : `${minutes}분`
   const summary = kind === "other"
-    ? `${NOTE_METHOD_LABEL[method]} · ${minutesText} · 나이스 분류 없음(기타)`
-    : `${NOTE_METHOD_LABEL[method]} · ${minutesText} · ${neisType || "상담구분 없음"} · ${neisLine.trim() ? "한 줄 적음" : "한 줄 자동"}`
+    ? `${NOTE_METHOD_LABEL[method]} ${minutesText}, 나이스에 올리지 않음`
+    : `${NOTE_METHOD_LABEL[method]} ${minutesText}, ${neisType || "상담구분 없음"}, ${neisLine.trim() ? "간결 일지 적음" : "간결 일지 자동"}`
 
     return (
     <form className="note-form" onSubmit={handleSubmit}>
       <div className="note-form-head">
-        <h3>{note ? "상담일지 고치기" : "새 상담일지"}</h3>
+        <h3>{note ? "상담일지 수정" : "상담일지 추가"}</h3>
         {aside}
       </div>
       <label>
@@ -188,7 +188,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
       </label>
       {/* 누구와 (4-10 · F9-a, 결정 38): 학생 · 보호자 · 담임/교사 · 기타 — 회기 번호는 학생만, 나이스 중분류(개인상담 · 학부모상담 · 교원 자문)가 여기서 정해진다 */}
       <fieldset className="note-kind">
-        <legend>누구와</legend>
+        <legend>관계</legend>
         {(Object.keys(NOTE_KIND_LABEL) as NoteKind[]).map((value) => (
           <label key={value}>
             <input type="radio" name="kind" value={value} checked={kind === value} onChange={() => changeKind(value)} />
@@ -197,7 +197,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
         ))}
       </fieldset>
       <label>
-        상담 내용 (나이스로 나가지 않음)
+        상세 일지 <span className="field-note">나이스 엑셀 파일에는 기록되지 않습니다</span>
         <textarea
           ref={contentRef}
           value={content}
@@ -207,7 +207,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
         />
       </label>
       <label>
-        다음 계획 (선택)
+        다음 계획
         <input value={nextPlan} onChange={(e) => setNextPlan(e.target.value)} />
       </label>
       {/* 나이스 묶음: 접힌 한 줄 — 확인만 하고 저장, 다를 때만 '바꾸기' */}
@@ -227,7 +227,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
             </select>
           </label>
           <fieldset className="note-minutes">
-            <legend>걸린 시간</legend>
+            <legend>상담 시간</legend>
             {MINUTE_CHOICES.map((choice) => (
               <button key={choice} type="button" className="chip" aria-pressed={minutes === choice} onClick={() => setMinutes(choice)}>{choice}분</button>
             ))}
@@ -239,18 +239,18 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
           </fieldset>
           {kind !== "other" ? (
             <label>
-              상담구분{group ? ` (나이스 ${group})` : ""}
+              상담구분{group ? ` (${group})` : ""}
               <select value={neisType} onChange={(e) => setNeisType(e.target.value)} disabled={neisTypes === null}>
-                <option value="">— 아직 안 고름 —</option>
+                <option value="">선택</option>
                 {typesForKind.map((value) => <option key={value} value={value}>{value}</option>)}
               </select>
             </label>
           ) : (
-            <p className="muted note-neis-none">'기타'(외부기관 · 또래 등)는 나이스 상담구분이 없습니다 — 내보낼 때 '채울 줄'로 다시 봅니다.</p>
+            <p className="muted note-neis-none">기타는 나이스에 올리지 않습니다.</p>
           )}
           <label>
-            나이스 한 줄 (선택 · 이름 없이)
-            <input value={neisLine} maxLength={200} onChange={(e) => setNeisLine(e.target.value)} placeholder="비우면 '대인관계 관련 개인상담'처럼 자동으로" />
+            나이스용 간결 일지
+            <input value={neisLine} maxLength={200} onChange={(e) => setNeisLine(e.target.value)} placeholder="비우면 자동으로 채웁니다" />
           </label>
           {neisError && <p className="form-error">{neisError}</p>}
         </div>

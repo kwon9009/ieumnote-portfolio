@@ -7,13 +7,13 @@ export const AGENCY_KIND_LABEL: Record<AgencyKind, string> = {
     wee_center: "Wee센터",
     mental_health: "정신건강복지센터",
     youth_center: "청소년상담복지센터",
-    hospital: "병원 · 의원",
-    protection: "경찰 · 아동보호기관",
+    hospital: "병원, 의원",
+    protection: "경찰, 아동보호기관",
     other: "기타",
 }
 
 // 보호자 관계 — 자주 쓰는 것만 제안(자유 글, 10자)
-export const GUARDIAN_RELATIONS = ["어머니", "아버지", "조모", "조부", "이모 · 고모", "삼촌 · 외삼촌", "형제 · 자매", "보호자"]
+export const GUARDIAN_RELATIONS = ["어머니", "아버지", "조모", "조부", "이모", "고모", "삼촌", "외삼촌", "형제", "자매", "보호자"]
 
 export const RISK_LABEL: Record<RiskLevel, string> = {
     crisis: "위기",
@@ -51,9 +51,9 @@ export const ALERT_LEVEL_LABEL: Record<AlertLevel, string> = {
 
 // 누구와 (models.py SessionNote.kind, 4-10 · F9-a) — 일지 칸의 고르기. 학생만 회기를 센다
 export const NOTE_KIND_LABEL: Record<NoteKind, string> = {
-    student: "학생",
+    student: "학생 본인",
     guardian: "보호자",
-    teacher: "담임/교사",
+    teacher: "교사",
     other: "기타",
 }
 
@@ -97,7 +97,7 @@ export const CONCERN_CHOICE_LABEL: Record<ConcernChoice, string> = {
     none: "관심군 아님",
     general: "일반관리군",
     priority: "우선관리군",
-    suicide: "우선관리군 · 자살위험",
+    suicide: "우선관리군(자살위험)",
 }
 
 // 표의 작은 뱃지 — 관심군이 아니면 뱃지도 없다
@@ -127,13 +127,13 @@ export type PlannedStage = "soon" | "next"
 
 export const PLANNED: { key: PlannedKey; name: string; line: string; stage: PlannedStage }[] = [
     { key: "class_mode", name: "학급 실시", line: "세션 코드로 컴퓨터실 PC 여러 대에서 동시에 검사", stage: "soon" },
-    { key: "other_device", name: "다른 기기에서 실시", line: "태블릿 · 휴대폰에서 검사 화면만 — 1회용 코드로 열기", stage: "soon" },
-    { key: "sheet_scan", name: "검사지 인쇄 · 스캔", line: "이음노트가 인쇄한 검사지를 스캔 · 촬영하면 응답을 미리 채움 — 학교 검사지는 지금처럼 키 입력", stage: "soon" },
-    { key: "registry", name: "검사 등록 · 가져오기", line: "자격 · 사용권이 있는 검사를 직접 등록, 엑셀로 문항 가져오기", stage: "soon" },
-    { key: "external_results", name: "외부 검사 결과", line: "MMPI 등 전산 등록이 안 되는 검사의 점수 · 해석 요약 기록", stage: "soon" },
-    { key: "export", name: "실적 내보내기", line: "상담일지 목록 · 나이스 입력용 엑셀, 검사 결과 내보내기", stage: "soon" },
+    { key: "other_device", name: "다른 기기에서 실시", line: "태블릿이나 휴대폰에서 1회용 코드로 검사 화면만 열기", stage: "soon" },
+    { key: "sheet_scan", name: "검사지 인쇄와 스캔", line: "인쇄한 검사지를 찍으면 응답을 미리 채워 대조합니다", stage: "soon" },
+    { key: "registry", name: "검사 등록과 가져오기", line: "사용권이 있는 검사를 직접 등록하거나 엑셀로 문항을 가져옵니다", stage: "soon" },
+    { key: "external_results", name: "외부 검사 결과", line: "MMPI처럼 전산 등록이 안 되는 검사의 점수와 해석 요약을 기록합니다", stage: "soon" },
+    { key: "export", name: "실적 내보내기", line: "나이스 입력용 엑셀, 상담관리대장, 검사 결과 파일", stage: "soon" },
     { key: "transcript", name: "축어록", line: "상담 녹음 파일을 이 PC 안에서 글로 옮기고 검수", stage: "soon" },
-    { key: "ai_draft", name: "AI 초안 · 요약", line: "이 PC 안의 AI가 일지 초안 · 축어록 요약 — 학생 이름은 보내지 않음", stage: "soon" },
+    { key: "ai_draft", name: "AI 초안과 요약", line: "이 PC 안의 AI가 일지 초안과 축어록 요약을 씁니다. 학생 이름은 보내지 않습니다", stage: "soon" },
     { key: "profiles", name: "학교별 프로필", line: "순회 상담교사: 학교마다 따로 저장하고 골라서 열기", stage: "soon" },
     { key: "guided_test", name: "문답형 진행", line: "AI가 문항을 읽어 주고 학생의 답을 받아 적음 (채점은 AI가 하지 않음)", stage: "next" },
     { key: "crisis_text", name: "위기 문장 감지", line: "학생이 덧붙인 말에서 위기 신호를 찾아 알림", stage: "next" },

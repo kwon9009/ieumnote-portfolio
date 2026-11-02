@@ -130,7 +130,7 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
                         responses=responses, total_score=27, band_label="다소 심한 수준", crisis_flag=True)
     db.add_all([note, run])
     db.flush()
-    alert = RiskAlert(student_id=student.id, run_id=run.id, item_no=9, source="assessment_item", detail="PHQ-A 9번 문항 · 1주일 이상 (2점)")
+    alert = RiskAlert(student_id=student.id, run_id=run.id, item_no=9, source="assessment_item", detail="PHQ-A 9번 문항 1주일 이상(2점)")
     memo = Memo(counselor_id=me.id, content="메모 " + SECRET)
     item = ScheduleItem(counselor_id=me.id, kind="meeting", title="Wee센터 연계 회의 — 2-1-07 강하루", note="일정 메모 " + SECRET,
                         starts_at=datetime(2026, 11, 2, 10), neis_group="교내외의뢰", neis_type="외부전문가에게 상담의뢰", neis_line="의뢰 한 줄 " + SECRET)   # F9-a2-①a
@@ -161,7 +161,7 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
         "session_notes.content": "내용 " + SECRET, "session_notes.next_plan": "계획 " + SECRET, "assessment_runs.responses": responses,
         "session_notes.neis_type": "자해 및 자살", "session_notes.neis_line": "나이스 한 줄 " + SECRET,
         "assessment_runs.total_score": 27, "assessment_runs.band_label": "다소 심한 수준", "assessment_runs.crisis_flag": True,
-        "risk_alerts.detail": "PHQ-A 9번 문항 · 1주일 이상 (2점)", "memos.content": "메모 " + SECRET,
+        "risk_alerts.detail": "PHQ-A 9번 문항 1주일 이상(2점)", "memos.content": "메모 " + SECRET,
         "schedule_items.title": "Wee센터 연계 회의 — 2-1-07 강하루", "schedule_items.note": "일정 메모 " + SECRET,
         "schedule_items.neis_line": "의뢰 한 줄 " + SECRET,
         "external_results.scores": [{"scale": "D", "t": 71}], "external_results.summary": "해석 " + SECRET,
@@ -237,7 +237,7 @@ def test_short_values_have_one_ciphertext_length_per_column(db, tmp_path):
     assert raw(path, "SELECT COUNT(*) FROM risk_alerts")[0][0] == 2 * 2 * (4 + 1)
     assert len({length for (length,) in raw(path, "SELECT length(detail) FROM risk_alerts")}) == 1
     db.expire_all()
-    assert any(" · 종이(실시 " in alert.detail and f"{this_year - 1}년" in alert.detail for alert in db.query(RiskAlert).all())
+    assert any(", 종이(실시 " in alert.detail and f"{this_year - 1}년" in alert.detail for alert in db.query(RiskAlert).all())
 
 
 def test_long_labels_grow_instead_of_failing_a_crisis_save():

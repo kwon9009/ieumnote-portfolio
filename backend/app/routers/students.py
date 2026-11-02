@@ -95,7 +95,7 @@ def create_student(
     school_year = body.school_year or current_school_year()
     taken = find_seat(db, school_year, body.grade, body.class_no, body.number)
     if taken is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 있는 자리입니다 — {taken.display_code} {taken.name}")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 있는 자리입니다: {taken.display_code} {taken.name}")
     student = Student(name=body.name, school_year=school_year, grade=body.grade, class_no=body.class_no, number=body.number,
                       birth_date=body.birth_date, counselor_id=None)
     db.add(student)
@@ -123,7 +123,7 @@ def update_student(
     seat = {key: changes[key] if changes.get(key) is not None else getattr(student, key) for key in ("school_year", "grade", "class_no", "number")}
     taken = find_seat(db, seat["school_year"], seat["grade"], seat["class_no"], seat["number"], exclude_id=student.id)
     if taken is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 있는 자리입니다 — {taken.display_code} {taken.name}")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 있는 자리입니다: {taken.display_code} {taken.name}")
     for key in ("name", "school_year", "grade", "class_no", "number"):
         if changes.get(key) is not None:
             setattr(student, key, changes[key])

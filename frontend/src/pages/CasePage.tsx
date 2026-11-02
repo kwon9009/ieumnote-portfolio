@@ -11,7 +11,6 @@ import ScheduleForm from "../components/ScheduleForm"
 import StudentInfo from "../components/StudentInfo"
 import { clockText, dateText, nowISO, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
-import SoonTag from "../components/SoonTag"
 import { NOTE_HEAD_LABEL, NOTE_KIND_LABEL, NOTE_METHOD_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL } from "../labels"
 import type { CaseDetail, CaseStatus, CaseUpdate, NoteOut, RiskLevel, ScheduleItemOut, ScheduleStatus } from "../types"
 
@@ -204,8 +203,8 @@ function CaseView({ caseId }: { caseId: string }) {
           <p className="muted case-meta">
             {closed ? (
               <>
-                {STATUS_LABEL.closed} · {dateText(detail.opened_at, todayISO())} 접수
-                {detail.closed_at && <> · {dateText(detail.closed_at, todayISO())} 종결</>}
+                {STATUS_LABEL.closed}, {dateText(detail.opened_at, todayISO())} 접수
+                {detail.closed_at && <>, {dateText(detail.closed_at, todayISO())} 종결</>}
               </>
             ) : (
               <>
@@ -220,8 +219,8 @@ function CaseView({ caseId }: { caseId: string }) {
                   <option value="open">{STATUS_LABEL.open}</option>
                   <option value="monitoring">{STATUS_LABEL.monitoring}</option>
                 </select>
-                {" · "}{dateText(detail.opened_at, todayISO())} 접수
-                <span className="case-meta-action">{" · "}<button type="button" className="line-button" onClick={() => setClosing(true)} disabled={busy || closing}>종결하기</button></span>  {/* 인쇄할 땐 버튼과 앞의 ' · '를 함께 뺀다 */}
+                {" "}{dateText(detail.opened_at, todayISO())} 접수
+                <span className="case-meta-action"><button type="button" className="line-button" onClick={() => setClosing(true)} disabled={busy || closing}>종결하기</button></span>  {/* 인쇄할 땐 버튼을 뺀다 */}
               </>
             )}
           </p>
@@ -236,9 +235,9 @@ function CaseView({ caseId }: { caseId: string }) {
                   {upcoming.map((item) => (
                     <li key={item.id}>
                       <span>
-                        {dateText(item.starts_at, todayISO())} {clockText(item.starts_at)} · {SCHEDULE_KIND_LABEL[item.kind] ?? item.kind}
-                        {item.assessment_name && ` · ${item.assessment_name}`}
-                        {item.note && ` · ${item.note}`}
+                        {dateText(item.starts_at, todayISO())} {clockText(item.starts_at)} {SCHEDULE_KIND_LABEL[item.kind] ?? item.kind}
+                        {item.assessment_name && `, ${item.assessment_name}`}
+                        {item.note && `, ${item.note}`}
                       </span>
                       {item.starts_at.slice(0, 16) <= nowISO() && (
                         <button type="button" className="line-button" onClick={() => changeSchedule(item, "done")}>완료</button>
@@ -300,9 +299,9 @@ function CaseView({ caseId }: { caseId: string }) {
             )
           ) : (
             // 상담일지가 먼저 — 회기 전엔 지난 일지 · 다음 계획을 읽고 쓴다. 검사는 오른쪽 열(좁으면 아래) (4-2-d 검토 · F4-4-b)
-            <NoteForm key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`} caseId={caseId} history={detail.notes} studentName={detail.student.name} initialHeldAt={scheduleAt ?? undefined} initialKind={noteKind} onSaved={noteSaved} onDirtyChange={setNoteDraft} aside={<><SoonTag name="ai_draft" /><SoonTag name="transcript" /></>} />
+            <NoteForm key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`} caseId={caseId} history={detail.notes} studentName={detail.student.name} initialHeldAt={scheduleAt ?? undefined} initialKind={noteKind} onSaved={noteSaved} onDirtyChange={setNoteDraft} />
           )}
-          <h3>상담일지 · {detail.notes.length}건</h3>
+          <h3>상담일지 {detail.notes.length}건</h3>
           {detail.notes.length === 0 ? (
             <p className="muted">상담일지가 없습니다.</p>
           ) : (
@@ -371,7 +370,7 @@ function CloseForm({ initial, busy, onCancel, onClose }: {
 function neisSummary(note: NoteOut): { text: string; empty: boolean } {
   const empty = note.minutes === null && note.neis_type === null && !note.neis_line
   if (empty) {
-    return { text: "나이스 · 아직 안 채움", empty }
+    return { text: "나이스 칸 비어 있음", empty }
   }
   const parts = [NOTE_METHOD_LABEL[note.method], note.minutes === null ? "시간 안 적음" : `${note.minutes}분`]
   if (note.kind !== "other") {
@@ -380,7 +379,7 @@ function neisSummary(note: NoteOut): { text: string; empty: boolean } {
   if (note.neis_line) {
     parts.push(note.neis_line)
   }
-  return { text: `${note.kind === "other" ? "나이스 분류 없음" : "나이스"} · ${parts.join(" · ")}`, empty }
+  return { text: note.kind === "other" ? `나이스에 올리지 않음, ${parts.join(" ")}` : `나이스 ${parts[0]} ${parts[1]}${parts.slice(2).map((one) => `, ${one}`).join("")}`, empty }
 }
 
 // 일지 머리의 이름: 학생 회기는 'N회기', 접수 전 기록(F9-a2-①b — 케이스 없이 적어 두었다가 접수 때 붙은 기록 한 줄)은 '접수 전 기록 · 누구와', 그 밖은 누구와의 이름
@@ -389,7 +388,7 @@ function noteHead(note: NoteOut, session: number | null): string {
     return `${session}회기`
   }
   if (note.pre_intake) {
-    return `접수 전 기록 · ${NOTE_KIND_LABEL[note.kind]}`
+    return `접수 전 기록(${NOTE_KIND_LABEL[note.kind]})`
   }
   return NOTE_HEAD_LABEL[note.kind]
 }
@@ -447,10 +446,10 @@ function NoteItem({ caseId, note, session, studentName, readOnly, hidden, onSave
   return (
     <li className="note" data-kind={note.kind} data-pre-intake={note.pre_intake || undefined} tabIndex={-1}>
       <div className="note-when">
-        {dateText(note.held_at, todayISO())} {timeText(note.held_at)} · {noteHead(note, session)}
+        {dateText(note.held_at, todayISO())} {timeText(note.held_at)}, {noteHead(note, session)}
       </div>
       <p className="note-content">{note.content}</p>
-      {note.next_plan && <p className="note-plan">다음 계획 — {note.next_plan}</p>}
+      {note.next_plan && <p className="note-plan">다음 계획: {note.next_plan}</p>}
       <p className="note-neis" data-empty={neisSummary(note).empty}>{neisSummary(note).text}</p>
       {!readOnly && (
         <div className="note-actions">
@@ -501,7 +500,7 @@ function DiscardedNotes({ notes, readOnly, onChanged, onRestored }: {
           {notes.map((note) => (
             <li key={note.id} className="note note-discarded" data-kind={note.kind}>
               <div className="note-when">
-                {dateText(note.held_at, todayISO())} {timeText(note.held_at)} · {noteHead(note, null)}{note.discarded_at && ` · ${dateText(note.discarded_at, todayISO())} 지움`}
+                {dateText(note.held_at, todayISO())} {timeText(note.held_at)}, {noteHead(note, null)}{note.discarded_at && `, ${dateText(note.discarded_at, todayISO())} 지움`}
               </div>
               <p className="note-content">{note.content}</p>
               {!readOnly && (

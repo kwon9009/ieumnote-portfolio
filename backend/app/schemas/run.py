@@ -116,7 +116,7 @@ class AlertOut(BaseModel):
     source: str  # "assessment_item"(위기 응답) | "crisis_item_skipped"(위기 문항 건너뜀)
     level: Literal["crisis", "check"]  # crisis: 위기 응답이 그대로 / check: 확인 권장 — 건너뜀이거나 답이 바뀜
     answer_changed: bool  # 알림을 만든 뒤 그 문항의 답이 바뀌었는가
-    detail: str  # 예: "PHQ-A 9번 문항 · 며칠 동안 (1점)" — 알림을 만든 순간의 답
+    detail: str  # 예: "PHQ-A 9번 문항 며칠 동안(1점)" — 알림을 만든 순간의 답
     created_at: datetime
     acknowledged_by: int | None  # 확인한 상담사 번호 (확인 처리 4-2)
     acknowledged_by_name: str | None  # 확인한 상담사 이름 — 화면에 '김서연 확인'

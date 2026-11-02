@@ -24,7 +24,7 @@ export function quickNoteSummary(note: NoteOut): string {
   if (note.neis_line) {
     parts.push(note.neis_line)
   }
-  return `${note.kind === "other" ? "나이스 분류 없음" : "나이스"} · ${parts.join(" · ")}`
+  return note.kind === "other" ? `나이스에 올리지 않음, ${parts.join(" ")}` : `나이스 ${parts[0]} ${parts[1]}${parts.slice(2).map((one) => `, ${one}`).join("")}`
 }
 
 // 기록 한 줄 (결정 53): 학생 목록 · 전교생 찾기의 줄에서 '기록'을 누르면 창으로, 학생 화면에선 그 자리에 — 누구와 · 방법 · 걸린 시간 · 상담구분 · 나이스 한 줄 · 메모 한 줄.
@@ -56,7 +56,7 @@ function QuickNoteForm({ studentId, studentName, studentLabel, titleId, note, on
   const [saving, setSaving] = useState(false) // 보내는 중이면 버튼을 잠근다 (두 번 저장 방지)
 
   useEffect(() => {
-    getNeisTypes().then(setNeisTypes).catch(() => setListError("상담구분 목록을 받지 못했습니다 — 비운 채 저장할 수 있습니다."))
+    getNeisTypes().then(setNeisTypes).catch(() => setListError("상담구분 목록을 받지 못했습니다. 비운 채 저장할 수 있습니다."))
   }, [])
 
   // '누구와'를 바꾸면 방법 기본값과 상담구분 목록이 바뀐다 — 고치기에서 저장된 '누구와'로 돌아오면 저장된 상담구분을 되살린다
@@ -88,20 +88,19 @@ function QuickNoteForm({ studentId, studentName, studentLabel, titleId, note, on
   const typesForKind = neisTypes?.kinds[kind]?.types ?? []
   const group = neisTypes?.kinds[kind]?.group
   const lineWarning = neisLine && namesInLine(neisLine, studentName)
-    ? "나이스에는 이름 · 학생 코드 · 학년반을 넣지 않습니다 — 이 줄에서 빼 주세요(저장은 됩니다)."
+    ? "간결 일지에는 이름이나 학년반을 넣지 않습니다."
     : ""
 
   return (
     <form className="note-form quick-note" onSubmit={handleSubmit}>
-      <h3 id={titleId}>{note ? "기록 고치기" : "기록 한 줄"} — {studentLabel}</h3>
-      {!note && <p className="quick-note-hint">케이스를 열지 않고 남기는 짧은 기록 — 나이스 줄에 들어가고, 접수하면 그 케이스의 '접수 전 기록'이 됩니다.</p>}
+      <h3 id={titleId}>{note ? "빠른 상담일지 수정" : "빠른 상담일지"} <span className="muted">{studentLabel}</span></h3>
       <div className="quick-note-row">
         <label>
           일시
           <input type="datetime-local" value={heldAt} onChange={(e) => setHeldAt(e.target.value)} required />
         </label>
         <fieldset className="note-kind">
-          <legend>누구와</legend>
+          <legend>관계</legend>
           {(Object.keys(NOTE_KIND_LABEL) as NoteKind[]).map((value) => (
             <label key={value}>
               <input type="radio" name="quick-kind" value={value} checked={kind === value} onChange={() => changeKind(value)} />
@@ -118,7 +117,7 @@ function QuickNoteForm({ studentId, studentName, studentLabel, titleId, note, on
           </select>
         </label>
         <label>
-          걸린 시간
+          상담 시간
           <span className="quick-note-unit">
             {/* 1분보다 작게 치면(0 · 빈칸) '시간 안 적음' — 0분 상담은 없다 */}
             <input type="number" min={1} max={600} value={minutes ?? ""} onChange={(e) => setMinutes(e.target.value !== "" && Number(e.target.value) >= 1 ? Number(e.target.value) : null)} /> 분
@@ -126,26 +125,26 @@ function QuickNoteForm({ studentId, studentName, studentLabel, titleId, note, on
         </label>
         {kind !== "other" ? (
           <label>
-            상담구분{group ? ` (나이스 ${group})` : ""}
+            상담구분{group ? ` (${group})` : ""}
             <select value={neisType} onChange={(e) => setNeisType(e.target.value)} disabled={neisTypes === null}>
-              <option value="">— 아직 안 고름 —</option>
+              <option value="">선택</option>
               {typesForKind.map((value) => <option key={value} value={value}>{value}</option>)}
             </select>
           </label>
         ) : (
-          <span className="muted quick-note-none">'기타'는 나이스 상담구분이 없습니다</span>
+          <span className="muted quick-note-none">기타는 나이스에 올리지 않습니다</span>
         )}
       </div>
       <label>
-        나이스 한 줄 (선택 · 이름 없이)
-        <input value={neisLine} maxLength={200} onChange={(e) => setNeisLine(e.target.value)} placeholder="비우면 내보낼 때 자동으로" />
+        나이스용 간결 일지
+        <input value={neisLine} maxLength={200} onChange={(e) => setNeisLine(e.target.value)} placeholder="비우면 자동으로 채웁니다" />
       </label>
       <label>
-        메모 한 줄 (나이스로 나가지 않음)
+        메모 <span className="field-note">나이스 엑셀 파일에는 기록되지 않습니다</span>
         <input value={content} onChange={(e) => setContent(e.target.value)} required placeholder="무슨 일이었는지 한 줄" />
       </label>
       {lineWarning && <p className="note-neis-warn" role="status">{lineWarning}</p>}
-      {blocked && <p className="muted">시간은 비울 수 없음 — 고칠 값을 적어 주세요</p>}
+      {blocked && <p className="muted">시간을 비울 수 없습니다. 고칠 값을 적어 주세요</p>}
       {listError && <p className="form-error">{listError}</p>}
       {error && <p className="form-error">{error}</p>}
       <div className="note-form-buttons">

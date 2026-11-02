@@ -45,7 +45,7 @@ function StudentRow({ row, today, onRecord }: { row: StudentListItem; today: str
               <span className="risk" data-risk={row.latest_case.risk_level} data-closed={row.latest_case.status === "closed"}>
                 {row.latest_case.status !== "closed" && <RiskGauge level={row.latest_case.risk_level} />}{RISK_LABEL[row.latest_case.risk_level]}
               </span>
-              {row.latest_case.status === "closed" && <span className="muted"> · {STATUS_LABEL.closed}</span>}
+              {row.latest_case.status === "closed" && <span className="muted">, {STATUS_LABEL.closed}</span>}
             </>
           : <span className="muted">—</span>}
       </td>
@@ -54,7 +54,7 @@ function StudentRow({ row, today, onRecord }: { row: StudentListItem; today: str
           <Link to={`/runs/${run.id}`} className="dash-run">
             {run.assessment_name}{" "}
             {run.total_score !== null
-              ? <><b>{run.total_score}</b>점 · {run.band_label}</>
+              ? <><b>{run.total_score}</b>점, {run.band_label}</>
               // 총점이 없는 이유는 둘: 아직 실시 중 / 무응답이 많아 총점 없음 (검사 이력 표와 같은 규칙)
               : <span className="muted">{run.finished_at === null ? "실시 중" : "총점 없음"}</span>}
           </Link>
@@ -78,7 +78,7 @@ function StudentRow({ row, today, onRecord }: { row: StudentListItem; today: str
 // '기록' (F9-a2-①b, 결정 53): 케이스 없는 학생 줄의 작은 버튼 — 누르면 기록 한 줄 창. 어느 학생인지 읽어 주어 여러 줄의 같은 글자가 구분되게(스크린 리더)
 export function RecordButton({ student, onClick }: { student: { display_code: string; name: string }; onClick: () => void }) {
   return (
-    <button type="button" className="link-button record-button" aria-label={`${studentLabel(student)} 기록 한 줄`} onClick={onClick}>기록</button>
+    <button type="button" className="link-button record-button" aria-label={`${studentLabel(student)} 빠른 상담일지`} onClick={onClick}>빠른 상담일지</button>
   )
 }
 

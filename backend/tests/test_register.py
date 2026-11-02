@@ -71,7 +71,7 @@ def test_create_rejects_a_taken_seat_but_allows_the_same_seat_next_year(client, 
     taken = client.post("/api/students", json={"name": "다른이", "grade": 2, "class_no": 1, "number": 7}, headers=me)
     next_year = client.post("/api/students", json={"name": "다른이", "grade": 2, "class_no": 1, "number": 7, "school_year": current_school_year() + 1}, headers=me)
 
-    assert (taken.status_code, taken.json()["detail"]) == (409, "이미 있는 자리입니다 — 2-1-07 강하루")
+    assert (taken.status_code, taken.json()["detail"]) == (409, "이미 있는 자리입니다: 2-1-07 강하루")
     assert next_year.status_code == 201
 
 
@@ -111,7 +111,7 @@ def test_update_rejects_moving_onto_a_taken_seat(client, login_as, db):
 
     response = client.patch(f"/api/students/{uju.id}", json={"grade": 2, "class_no": 1, "number": 7}, headers=me)
 
-    assert (response.status_code, response.json()["detail"]) == (409, "이미 있는 자리입니다 — 2-1-07 강하루")
+    assert (response.status_code, response.json()["detail"]) == (409, "이미 있는 자리입니다: 2-1-07 강하루")
     assert student_named(db, "정우주").display_code == "2-3-11"  # 그대로
 
 

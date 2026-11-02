@@ -69,17 +69,17 @@ try {
   const caseUrl = `${BASE}/cases/${haru.latest_case.id}`
   const caseReady = "!!document.querySelector('.case-side .history-title') && !!document.querySelector('.trend-chart') && !!document.querySelector('.note-list')"
 
-  // 케이스 ①: 일지 6건 — 인쇄에 남는 일지 수 + '이전 일지 N건 보기'의 N = '상담일지 · N건'(빠진 일지가 있다는 표시가 남는다)
+  // 케이스 ①: 일지 6건 — 인쇄에 남는 일지 수 + '이전 일지 N건 보기'의 N = '상담일지 N건'(빠진 일지가 있다는 표시가 남는다)
   const before = (await api("GET", `/api/cases/${haru.latest_case.id}`)).body
   const revived = before.notes.length <= 5 ? before.discarded_notes[0]?.id ?? null : null
   if (revived !== null) await api("POST", `/api/notes/${revived}/restore`)
   await go(caseUrl); await waitFor(caseReady)
   await printing(true)
-  const more = await evaluate(`(() => { const h3 = [...document.querySelectorAll('.case-main h3, .case h3')].find((h) => h.textContent.startsWith('상담일지')); const btn = document.querySelector('.notes-more')
+  const more = await evaluate(`(() => { const h3 = [...document.querySelectorAll('.case-main h3, .case h3')].find((h) => /^상담일지 \\d+건/.test(h.textContent)); const btn = document.querySelector('.notes-more')
     return { total: Number(h3?.textContent.match(/(\\d+)건/)?.[1] ?? -1), printed: ${SHOWN}('.note-list:not(#discarded-notes) > li.note').length, rest: Number(btn?.textContent.match(/(\\d+)건/)?.[1] ?? -1), shown: ${SHOWN}('.notes-more').length } })()`)
   await printing(false)
   if (revived !== null) await api("DELETE", `/api/notes/${revived}`) // 되살린 일지를 다시 지운다 — seed 그대로
-  check("케이스 인쇄(일지 6건): '이전 일지 N건 보기'가 남고 인쇄된 일지 + N = '상담일지 · N건'", more.total > 5 && more.shown === 1 && more.printed + more.rest === more.total, { revived, ...more })
+  check("케이스 인쇄(일지 6건): '이전 일지 N건 보기'가 남고 인쇄된 일지 + N = '상담일지 N건'", more.total > 5 && more.shown === 1 && more.printed + more.rest === more.total, { revived, ...more })
 
   // 케이스 ②: 화면은 2단 → 인쇄는 1단. 지운 일지를 펼친 채로 — 기록(이름 줄 · 위험도 · 상태 표시줄 · 다음 일정 · 일지 · 검사 이력 · 그래프)은 남고 버튼 · 지운 일지는 빠진다
   await go(caseUrl); await waitFor(caseReady)

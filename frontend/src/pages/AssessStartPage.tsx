@@ -10,8 +10,8 @@ import SoonTag from "../components/SoonTag"
 // 실시 방식 (DEV_FLOW 결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C)은 고르는 줄이 아니라 '준비 중' 글 한 줄 (F1, 결정 27 — 4-2-d를 뒤집음)
 // 설명 글은 두지 않는다 — 제목이 할 일을 말하고, 상담사가 미리 알아야 할 한 가지(비밀번호)만 note로
 const MODES: { mode: RunMode; title: string; note?: string }[] = [
-  { mode: "paper", title: "종이 실시 · 회수한 응답만 입력" },
-  { mode: "onscreen", title: "화면 실시 · 학생이 이 화면에서 직접", note: "끝낼 때 상담사 비밀번호가 필요합니다" },
+  { mode: "paper", title: "종이 실시 (회수한 응답을 입력)" },
+  { mode: "onscreen", title: "화면 실시 (학생이 이 화면에서 답함)", note: "끝낼 때 상담사 비밀번호가 필요합니다" },
 ]
 
 // 고르기 목록의 한 줄: 내 담당 학생(위험도)과 담당 없는 학생('담당 없음' — 검사를 시작하면 내 학생이 된다, 결정 17). 다른 선생님의 학생은 목록에 없다(서버가 404)
@@ -125,7 +125,7 @@ function AssessStartPage() {
 
       {/* fieldset + legend : 라디오 묶음에 이름을 붙인다 — 화면 낭독기가 "1 · 학생"이라고 읽는다 */}
       <fieldset className="assess-start-student">
-        <legend>1 · 학생</legend>
+        <legend>1. 학생</legend>
         {student !== null && !picking ? (
           <div className="picked-student">
             <span className="choice-name">{studentLabel(student)}</span>
@@ -136,8 +136,8 @@ function AssessStartPage() {
             <input
               type="search"
               className="student-search"
-              placeholder="이름 · 학년-반으로 찾기"
-              aria-label="이름 · 학년-반으로 찾기"
+              placeholder="이름이나 학년-반으로 찾기"
+              aria-label="이름이나 학년-반으로 찾기"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -165,7 +165,7 @@ function AssessStartPage() {
 
       <div className="assess-start-columns">
         <fieldset>
-          <legend>2 · 검사</legend>
+          <legend>2. 검사</legend>
           {assessments.length === 0 && <p className="muted">쓸 수 있는 검사가 없습니다.</p>}
           {assessments.map((assessment) => (
             <label key={assessment.id} className="choice" data-selected={assessment.id === assessmentId}>
@@ -180,7 +180,7 @@ function AssessStartPage() {
               <span className="choice-meta">
                 {/* 예: "우울 · 9문항 · 약 5분" — 없는 칸은 빼고 잇는다 */}
                 {[assessment.topic, `${assessment.item_count}문항`, assessment.minutes && `약 ${assessment.minutes}분`]
-                  .filter(Boolean).join(" · ")}
+                  .filter(Boolean).join(", ")}
               </span>
               {assessment.has_crisis_item && <span className="badge-crisis">위기 문항 포함</span>}
             </label>
@@ -188,7 +188,7 @@ function AssessStartPage() {
         </fieldset>
 
         <fieldset>
-          <legend>3 · 실시 방식</legend>
+          <legend>3. 실시 방식</legend>
           {MODES.map((option) => (
             <label key={option.mode} className="choice choice-mode" data-selected={option.mode === mode}>
               <input
@@ -220,12 +220,12 @@ function AssessStartPage() {
                 aria-describedby="administered-on-hint"
                 onChange={(e) => setAdministeredOn(e.target.value)}
               />
-              <span id="administered-on-hint" className="muted">학생이 답한 날 · 시작한 뒤에는 바꿀 수 없습니다</span>
+              <span id="administered-on-hint" className="muted">학생이 답한 날입니다. 시작한 뒤에는 바꿀 수 없습니다</span>
               {administeredOn === "" && <span className="form-error">실시일을 입력해 주세요</span>}
             </div>
           )}
           {/* 학급 실시(방식 C): 고르는 줄이 아니라 글 한 줄 — 비활성 단추 · 막다른 클릭 없이 (결정 27) */}
-          <p className="mode-soon"><SoonTag name="class_mode" /> · 세션 코드로 여러 PC에서</p>
+          <p className="mode-soon"><SoonTag name="class_mode" /></p>
         </fieldset>
       </div>
 

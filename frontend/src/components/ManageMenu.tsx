@@ -66,7 +66,7 @@ function ManageMenu({ name, attention, open, onOpen, onChanged }: {
         className="line-button manage-button"
         aria-expanded={open}
         aria-controls="manage-panel"
-        aria-label={mark ? `${name} 선생님 · 관리, ${mark}` : `${name} 선생님 · 관리`}
+        aria-label={mark ? `${name} 선생님, 관리, ${mark}` : `${name} 선생님, 관리`}
         data-attention={attention !== null}
         onClick={() => onOpen(!open)}
       >

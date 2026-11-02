@@ -55,16 +55,16 @@ export function byDay(items: ScheduleItemOut[]): [string, ScheduleItemOut[]][] {
 // 완료한 학생 없는 일정의 나이스 한 줄 요약 — "나이스 · 심리검사 · 집단심리검사 · 45분 · 28명 · …". 아무것도 안 적었으면 '아직 안 채움'(내보내기의 '채울 줄')
 export function scheduleNeisSummary(item: ScheduleItemOut): string {
   if (item.neis_group === null && item.neis_type === null && item.minutes === null && item.headcount === null && !item.neis_line) {
-    return "나이스 · 아직 안 채움"
+    return "나이스 칸 비어 있음"
   }
-  const parts = [item.neis_group, item.neis_type ?? "상담구분 없음", item.minutes === null ? "시간 안 적음" : `${item.minutes}분`]
+  const parts = [[item.neis_group, item.neis_type ?? "상담구분 없음"].filter(Boolean).join(" "), item.minutes === null ? "시간 안 적음" : `${item.minutes}분`]
   if (item.headcount !== null) {
     parts.push(`${item.headcount}명`)
   }
   if (item.neis_line) {
     parts.push(item.neis_line)
   }
-  return `나이스 · ${parts.filter(Boolean).join(" · ")}`
+  return `나이스 ${parts.filter(Boolean).join(", ")}`
 }
 
 // 걸린 시간 기본값: 끝 시각이 있으면 그 길이, 없으면 45분(수업 한 시간 — 일지와 같은 기본값)
@@ -91,7 +91,7 @@ function ScheduleRow({ item, links, onStatus, onMove, onDone }: {
   const kind = SCHEDULE_KIND_LABEL[item.kind] ?? item.kind
   const head = scheduleHead(item)
   // 뒤에 붙는 설명: 종류(앞부분에 이미 들어 있으면 생략) · 검사 이름
-  const what = [head === kind || item.title?.includes(kind) ? null : kind, item.assessment_name].filter(Boolean).join(" · ")
+  const what = [head === kind || item.title?.includes(kind) ? null : kind, item.assessment_name].filter(Boolean).join(", ")
   const withNeis = NEIS_SCHEDULE_KINDS.includes(item.kind) && onDone !== undefined // 이 줄의 '완료'가 나이스 칸을 펼치는가
   const [moving, setMoving] = useState(false) // '시각 옮기기' 칸이 열려 있는가
   const [startsAt, setStartsAt] = useState(item.starts_at.slice(0, 16))
@@ -202,12 +202,12 @@ function ScheduleRow({ item, links, onStatus, onMove, onDone }: {
     <li className="schedule-item" data-status={item.status}>
       <span className="schedule-time">{clockText(item.starts_at)}</span>
       <span className="schedule-body">
-        <span className="schedule-who"><KindIcon kind={item.kind} />{links.code ? <Link to={links.code}><b>{head}</b></Link> : <b>{head}</b>}{what && ` · ${what}`}</span>
+        <span className="schedule-who"><KindIcon kind={item.kind} />{links.code ? <Link to={links.code}><b>{head}</b></Link> : <b>{head}</b>}{what && ` ${what}`}</span>
         {item.note && <span className="schedule-note">{item.note}</span>}
         {item.status === "planned" && !moving && !finishing && (
           // 옮기는 · 완료 칸을 적는 동안엔 숨긴다 — '취소'가 둘 보이지 않게
           <span className="schedule-actions">
-            {links.log && <Link to={links.log}>일지 쓰기</Link>}
+            {links.log && <Link to={links.log}>상담일지 작성</Link>}
             {links.assess && <Link to={links.assess}>검사 시작</Link>}
             <button type="button" className="line-button" ref={doneButton} onClick={() => { if (withNeis) { openFinish() } else { focusAfter.current = "done"; onStatus(item, "done") } }}>완료</button>
             <button type="button" className="line-button" onClick={() => onStatus(item, "cancelled")}>취소</button>
@@ -239,11 +239,11 @@ function ScheduleRow({ item, links, onStatus, onMove, onDone }: {
               <option value="">상담구분</option>
               {types.map((one) => <option key={one} value={one}>{one}</option>)}
             </select>
-            <input type="number" min={1} max={600} value={minutes} aria-label="걸린 시간(분)" onChange={(e) => setMinutes(e.target.value)} />
+            <input type="number" min={1} max={600} value={minutes} aria-label="상담 시간(분)" onChange={(e) => setMinutes(e.target.value)} />
             <span className="schedule-done-unit">분</span>
             <input type="number" min={1} max={2000} value={headcount} placeholder="인원" aria-label="상담인원(명)" onChange={(e) => setHeadcount(e.target.value)} />
             <span className="schedule-done-unit">명</span>
-            <input type="text" className="schedule-done-line" value={line} maxLength={200} placeholder="나이스에 적을 한 줄 — 이름 없이 (비우면 내보낼 때 자동)" aria-label="나이스 한 줄" onChange={(e) => setLine(e.target.value)} />
+            <input type="text" className="schedule-done-line" value={line} maxLength={200} placeholder="나이스용 간결 일지 (비우면 자동으로 채웁니다)" aria-label="나이스용 간결 일지" onChange={(e) => setLine(e.target.value)} />
             <button type="button" className="line-button" disabled={busy || neis === null} onClick={saveFinish}>저장</button>
             <button type="button" className="line-button" disabled={busy} onClick={cancelFinish}>취소</button>
           </span>

@@ -74,7 +74,7 @@ function PaperEntryPage() {
       <section>
         <p className="form-error">{loadError}</p>
         {run !== null && <Link to={`/runs/${run.id}`}>결과 보기</Link>}
-        {run !== null && " · "}
+        {run !== null && ", "}
         <Link to="/students">학생 목록으로</Link>
       </section>
     )
@@ -178,14 +178,14 @@ function PaperEntryPage() {
       <div className="paper-head">
         <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
         <h2>
-          <span className="result-student">{studentLabel(run.student)}</span> {run.assessment.name} · 종이 응답 입력
+          <span className="result-student">{studentLabel(run.student)}</span> {run.assessment.name} 종이 응답 입력
         </h2>
         {/* 실시일(학생이 종이에 답한 날, 4-2-b)은 본문 크기로 — 몰아서 입력할 때 날짜가 잘못 들어간 걸 여기서 알아채게 */}
         <span className="paper-date">실시일 {dateText(run.started_at)}</span>
         <SoonTag name="sheet_scan" />  {/* 답안지 사진 인식 — 이 화면에 미리 채워 대조 (F1, 결정 27 · 피드백 ⑤) */}
       </div>
       {/* 학생용 안내문 · 긴 설명은 두지 않는다 — 머리글 줄에 키와 보기 이름이 같이 있다 (4-2-d) */}
-      <p className="paper-hint">숫자 키로 입력하면 다음 문항으로 넘어갑니다 · 무응답은 − 키 · ↑ ↓ 문항 이동</p>
+      <p className="paper-hint">숫자 키로 입력하면 다음 문항으로 넘어갑니다. 무응답은 − 키, 문항 이동은 ↑ ↓ 키</p>
 
       {/* 머리글: 위 줄은 누를 키(이끼색), 아래 줄은 보기 이름 */}
       <div className="paper-row paper-row-head" style={{ gridTemplateColumns: columns }}>
@@ -246,7 +246,7 @@ function PaperEntryPage() {
             {deleting ? "지우는 중…" : "이 검사 지우기"}
           </button>
         ) : (
-          <span className="muted">채점이 중간에 끊겼습니다 · 채점하기를 다시 누르세요</span>
+          <span className="muted">채점이 중간에 끊겼습니다. 채점하기를 다시 누르세요</span>
         )}
       </div>
       {error && <p className="form-error">{error}</p>}

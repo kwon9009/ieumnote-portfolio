@@ -43,7 +43,7 @@ function ServerCheck() {
     return <span className="server-status" data-status="down">서버에 연결되지 않았습니다</span>
   }
   if (env === "demo") {
-    return <span className="server-status" data-status="demo">시연용 · 가상 데이터</span> // 실제 학생 데이터는 정식으로 쓴 뒤에만
+    return <span className="server-status" data-status="demo">시연용, 가상 데이터</span> // 실제 학생 데이터는 정식으로 쓴 뒤에만
   }
   return null // 확인 중 · 정상: 글 없음
 }

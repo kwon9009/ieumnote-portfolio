@@ -250,7 +250,7 @@ function TakeFrame({ count, progress = 0, onExit, children }: {
             자살예방 상담전화는 2024년 1월부터 109로 통합(옛 1393), 청소년 상담은 1388 — 둘 다 24시간 */}
         <p className="take-help">
           <span>
-            이 검사는 진단이 아니에요 · 많이 힘들 땐 <span className="take-phone">109</span> · <span className="take-phone">1388</span>
+            이 검사는 진단이 아니에요. 많이 힘들 땐 <span className="take-phone">109</span>, <span className="take-phone">1388</span>
           </span>
         </p>
       </main>
@@ -292,7 +292,7 @@ function CounselorExit({ finished, onCancel, onUnlocked }: {
   return (
     <form className="take-body" onSubmit={handleSubmit}>
       <h2 className="take-question">선생님 확인</h2>
-      {!finished && <p className="take-text muted">아직 실시 중입니다 · '다음'으로 넘긴 답까지만 남습니다.</p>}
+      {!finished && <p className="take-text muted">아직 실시 중입니다. '다음'으로 넘긴 답까지만 남습니다.</p>}
       <label className="take-field">
         상담사 비밀번호
         <input

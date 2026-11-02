@@ -363,7 +363,7 @@ def test_quick_record_refused_while_a_case_is_active(client, login_as):
 
     response = client.post(f"/api/students/{sid}/notes", json=QUICK, headers=me)
 
-    assert response.status_code == 409 and "케이스 화면" in response.json()["detail"]
+    assert response.status_code == 409 and "상담 화면" in response.json()["detail"]
 
 
 def test_quick_record_for_others_student_is_404_and_leaves_nothing(client, login_as):

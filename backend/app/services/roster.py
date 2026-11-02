@@ -33,7 +33,7 @@ HEADER_SCAN = 5  # 머리글은 앞 5줄 안에서 찾는다 — 제목 줄이 �
 EARLIEST_BIRTH = date(1990, 1, 1)
 NUMBER = re.compile(r"\s*(\d+)\s*(학년도|학년|반|번)?\s*")  # '2' · '02' · '2학년' · '2026학년도'
 PHONE = re.compile(r"\+?[\d\-\s().]{7,30}")  # '010-1234-5678' · '02-123-4567' · '01012345678' — 숫자 · 하이픈 · 괄호 · 공백만, 7~30자 (F9-a2-②)
-EXCEL_HINT = "엑셀 파일(.xlsx)은 엑셀에서 '다른 이름으로 저장 → CSV UTF-8'로 저장한 뒤 올려 주세요."
+EXCEL_HINT = "엑셀 파일(.xlsx)은 엑셀에서 'CSV UTF-8'로 다시 저장한 뒤 올려 주세요."
 
 
 class CsvError(Exception):
@@ -175,7 +175,7 @@ def decode_csv(data: bytes) -> str:
         try:
             return data.decode("cp949")
         except UnicodeDecodeError:
-            raise CsvError([f"파일의 글자를 읽을 수 없습니다 — {EXCEL_HINT}"]) from None
+            raise CsvError([f"파일의 글자를 읽을 수 없습니다. {EXCEL_HINT}"]) from None
 
 
 def int_field(raw: str, key: str) -> int:
@@ -211,7 +211,7 @@ def find_header(reader) -> dict[str, int]:
             first_missing = missing
     if first_missing is None:
         raise CsvError(["빈 파일입니다."])
-    raise CsvError([f"첫 줄(머리글)에 {' · '.join(first_missing)} 칸이 없습니다. 필요한 칸: 학년 · 반 · 번호 · 이름 — 학년도는 선택(비우면 고른 학년도)."])
+    raise CsvError([f"첫 줄(머리글)에 {', '.join(first_missing)} 칸이 없습니다. 필요한 칸은 학년, 반, 번호, 이름이고 학년도는 선택입니다."])
 
 
 def parse_students_csv(data: bytes, default_year: int, filename: str = "") -> list[CsvRow]:
@@ -257,7 +257,7 @@ def parse_students_csv(data: bytes, default_year: int, filename: str = "") -> li
                 seen[seat] = line
             parsed.append(CsvRow(line, name, school_year, grade, class_no, number))
     except csv.Error:
-        raise CsvError([f"{reader.line_num}줄 근처의 파일 모양을 읽을 수 없습니다 — 엑셀에서 CSV로 다시 저장해 주세요."]) from None
+        raise CsvError([f"{reader.line_num}줄 근처의 파일 모양을 읽을 수 없습니다. 엑셀에서 CSV로 다시 저장해 주세요."]) from None
     if problems:
         raise CsvError(problems)
     if not parsed:

@@ -19,13 +19,13 @@ def newest_first() -> tuple:
 
 
 def administered_suffix(run: AssessmentRun) -> str:
-    """종이 입력이면 알림 글 끝에 붙이는 실시일 — " · 종이(실시 10월 22일)". 알림 시각(입력한 때)과 학생이 답한 날의 시차가 한 줄에 보이게 (4-2-b).
+    """종이 입력이면 알림 글 끝에 붙이는 실시일 — ", 종이(실시 10월 22일)". 알림 시각(입력한 때)과 학생이 답한 날의 시차가 한 줄에 보이게 (4-2-b).
     해를 넘겨 입력하면 연도도 — 화면의 dateText와 같은 규칙('12월 28일'만 있으면 앞으로 올 날처럼 읽힌다). 화면 실시엔 아무것도 붙지 않는다."""
     if run.mode != "paper":
         return ""
     when = run.started_at
     year = f"{when.year}년 " if when.year != now_kst().year else ""
-    return f" · 종이(실시 {year}{when.month}월 {when.day}일)"
+    return f", 종이(실시 {year}{when.month}월 {when.day}일)"
 
 
 def saved_answer(run: AssessmentRun, no: int | None) -> dict[str, Any] | None:

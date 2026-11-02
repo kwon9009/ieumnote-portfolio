@@ -8,7 +8,7 @@ function ConcernTag({ student }: { student: { concern_group: ConcernGroup | null
   if (choice === "none") {
     return null
   }
-  return <span className="concern-tag" data-concern={choice}>정서행동검사 · {CONCERN_CHOICE_LABEL[choice]}</span>
+  return <span className="concern-tag" data-concern={choice}>정서행동검사 {CONCERN_CHOICE_LABEL[choice]}</span>
 }
 
 export default ConcernTag

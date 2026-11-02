@@ -94,8 +94,8 @@ function DashboardPage() {
         <DashCard label="오늘 상담" count={todays.length}>
           <Link to="/schedule">이번 달 일정</Link>
         </DashCard>
-        <DashCard label="일지 안 쓴 상담" count={overdueLeft} urgent={overdueLeft > 0}>
-          <Link to="/schedule">{overdueLeft > 0 ? "일지 쓰기" : "지난 일정 보기"}</Link>  {/* 목록은 일정 화면 맨 위 '지난 일정' 칸 */}
+        <DashCard label="미작성 상담일지" count={overdueLeft} urgent={overdueLeft > 0}>
+          <Link to="/schedule">{overdueLeft > 0 ? "상담일지 작성" : "지난 일정 보기"}</Link>  {/* 목록은 일정 화면 맨 위 '지난 일정' 칸 */}
         </DashCard>
         <DashCard label="미확인 알림" count={counts.unacked_alerts} urgent={counts.unacked_alerts > 0}>
           <button type="button" className="link-button" onClick={() => openAlerts(true)}>알림 보기</button>  {/* 헤더 '알림' 창 — 위기 응답은 띠에서 바로 확인한다 */}
@@ -136,7 +136,7 @@ function CrisisBand({ banner, today, busy, onAck }: { banner: CrisisBanner; toda
         <Link className="crisis-band-student" to={alert.case_id !== null ? `/cases/${alert.case_id}` : `/students/${alert.student_id}`}>
           <b>{studentLabel(alert)}</b>
         </Link>
-        {" · "}{alert.detail} · {dayText(alert.created_at, today)} {timeText(alert.created_at)}
+        {", "}{alert.detail}, {dayText(alert.created_at, today)} {timeText(alert.created_at)}
       </span>
       {more > 0 && <span className="crisis-band-more">외 {more}건 미확인</span>}
       <span className="crisis-band-actions">
@@ -351,7 +351,7 @@ function TodayBlock({ items, later, todays, today, students, onChanged }: {
       {todays.length === 0
         ? <p className="muted">오늘 일정이 없습니다.</p>
         : <ul className="schedule-list">{todays.map((item) => <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} onDone={finishWithNeis} />)}</ul>}
-      <p className="schedule-ahead">내일 {tomorrowCount}건 · 이번 주 남은 일정 {weekCount}건</p>
+      <p className="schedule-ahead">내일 {tomorrowCount}건, 이번 주 남은 일정 {weekCount}건</p>
     </div>
   )
 }

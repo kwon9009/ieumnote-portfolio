@@ -168,7 +168,7 @@ function StudentInfo({ studentId, onSaved, onClose }: {
               <option key={value} value={value} disabled={value === "student" && under14}>{CONSENT_CHOICE_LABEL[value]}</option>
             ))}
           </select>
-          {under14 && <span className="field-hint">만 14세 미만 — 보호자(법정대리인) 동의</span>}
+          {under14 && <span className="field-hint">만 14세 미만은 보호자(법정대리인) 동의만</span>}
         </label>
         {consentBy !== "none" && (
           <label>
@@ -188,7 +188,7 @@ function StudentInfo({ studentId, onSaved, onClose }: {
         </div>
         <div className="contact-list">
           <div className="contact-list-head">
-            <span>보호자{guardians.length > 0 && ` · ${guardians.length}명`}</span>
+            <span>보호자{guardians.length > 0 && ` ${guardians.length}명`}</span>
             <button type="button" className="link-button" disabled={guardians.length >= MAX_GUARDIANS} onClick={() => setGuardians([...guardians, guardianDraft()])}>보호자 추가</button>
           </div>
           {guardians.map((one, index) => (
@@ -214,7 +214,7 @@ function StudentInfo({ studentId, onSaved, onClose }: {
         </div>
         <div className="contact-list">
           <div className="contact-list-head">
-            <span>연계기관 이력{agencies.length > 0 && ` · ${agencies.length}건`}</span>
+            <span>연계기관 이력{agencies.length > 0 && ` ${agencies.length}건`}</span>
             <button type="button" className="link-button" disabled={agencies.length >= MAX_AGENCIES} onClick={() => setAgencies([...agencies, agencyDraft()])}>기관 추가</button>
           </div>
           {agencies.map((one, index) => (

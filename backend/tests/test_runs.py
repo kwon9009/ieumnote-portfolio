@@ -260,7 +260,7 @@ def test_crisis_answer_alerts_the_counselor_at_once(client, login_as, db):
     [alert] = alerts_of(db, run_id)
     run = saved_run(db, run_id)
     assert (alert.student_id, alert.item_no, alert.source, alert.detail) == (
-        run.student_id, 9, "assessment_item", "PHQ-A 9번 문항 · 며칠 동안 (1점)")
+        run.student_id, 9, "assessment_item", "PHQ-A 9번 문항 며칠 동안(1점)")
     assert abs(alert.created_at - korea_now()) < timedelta(minutes=1)  # 한국 시간 (UTC였다면 9시간 차이)
     assert (alert.acknowledged_by, alert.acknowledged_at) == (None, None)
     assert run.finished_at is None  # 아직 제출 전
@@ -434,7 +434,7 @@ def test_submit_makes_the_alert_if_saving_did_not(client, login_as, db):
     client.post(f"/api/runs/{run_id}/submit", headers=me)
 
     [alert] = alerts_of(db, run_id)
-    assert (alert.item_no, alert.detail) == (9, "PHQ-A 9번 문항 · 1주일 이상 (2점)")
+    assert (alert.item_no, alert.detail) == (9, "PHQ-A 9번 문항 1주일 이상(2점)")
 
 
 def test_submit_result_and_alert_are_saved_together(client, login_as, db, monkeypatch):
@@ -486,7 +486,7 @@ def test_skipping_the_crisis_item_asks_for_a_check(client, login_as, db):
 
     assert (response.status_code, response.content) == (204, b"")
     [alert] = alerts_of(db, run_id)
-    assert (alert.item_no, alert.source, alert.detail) == (9, "crisis_item_skipped", "PHQ-A 9번 문항 · 무응답")
+    assert (alert.item_no, alert.source, alert.detail) == (9, "crisis_item_skipped", "PHQ-A 9번 문항 무응답")
 
 
 def test_skipping_other_items_alerts_nothing(client, login_as, db):
@@ -649,7 +649,7 @@ def test_crisis_alert_reads_as_crisis_until_the_answer_is_lowered(client, login_
     answer(client, me, run_id, 9, 1)
     [alert] = result_of(client, me, run_id).json()["alerts"]
     assert (alert["item_no"], alert["level"], alert["answer_changed"], alert["detail"]) == (
-        9, "crisis", False, "PHQ-A 9번 문항 · 며칠 동안 (1점)")
+        9, "crisis", False, "PHQ-A 9번 문항 며칠 동안(1점)")
 
     answer(client, me, run_id, 9, 0)
     body = result_of(client, me, run_id).json()
@@ -904,9 +904,9 @@ def test_paper_crisis_alert_says_when_the_paper_was_answered(client, login_as):
 
     details = [result_of(client, me, run_id).json()["alerts"][0]["detail"] for run_id in (paper, old_paper, screen)]
 
-    assert details == ["PHQ-A 9번 문항 · 며칠 동안 (1점) · 종이(실시 10월 20일)",
-                       f"PHQ-A 9번 문항 · 며칠 동안 (1점) · 종이(실시 {last_year}년 12월 28일)",
-                       "PHQ-A 9번 문항 · 며칠 동안 (1점)"]
+    assert details == ["PHQ-A 9번 문항 며칠 동안(1점), 종이(실시 10월 20일)",
+                       f"PHQ-A 9번 문항 며칠 동안(1점), 종이(실시 {last_year}년 12월 28일)",
+                       "PHQ-A 9번 문항 며칠 동안(1점)"]
 
 
 # ── 빈 실시 지우기 (4-2-c): 답이 하나도 저장되지 않은 실시만 ───────────

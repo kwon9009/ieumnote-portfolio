@@ -48,20 +48,20 @@ def _add_alert(db: Session, run: AssessmentRun, no: int, source: str, detail: st
 
 
 def add_crisis_alert(db: Session, run: AssessmentRun, no: int, value: int) -> None:
-    """위기 응답 알림(빨강). 예: "PHQ-A 9번 문항 · 며칠 동안 (1점)".
+    """위기 응답 알림(빨강). 예: "PHQ-A 9번 문항 며칠 동안(1점)".
 
     답을 위기 아님으로 바꿔도 지우지 않는다 — 위기 응답을 한 번이라도 했다는 사실은 상담사가 알아야 한다.
     대신 결과 화면이 응답 기록(history)을 보고 '답 바뀜'으로 낮춰 보여 준다 (2-4 ③).
     """
     label = next(option["label"] for option in run.assessment.definition["scale"] if option["value"] == value)
-    _add_alert(db, run, no, "assessment_item", f"{run.assessment.name} {no}번 문항 · {label} ({value}점){administered_suffix(run)}")
+    _add_alert(db, run, no, "assessment_item", f"{run.assessment.name} {no}번 문항 {label}({value}점){administered_suffix(run)}")
 
 
 def add_skip_alert(db: Session, run: AssessmentRun, no: int) -> None:
     """위기 문항을 건너뛰면 '확인 권장' 알림(주황) — 그 질문을 피했다는 것도 신호다 (2-4 ②-b).
     그 문항에 이미 알림이 있으면(위기 응답을 했다가 건너뛴 경우) 더하지 않는다 — 한 문항에 알림을 겹쳐 쌓지 않게."""
     if db.query(RiskAlert).filter(RiskAlert.run_id == run.id, RiskAlert.item_no == no).first() is None:
-        _add_alert(db, run, no, "crisis_item_skipped", f"{run.assessment.name} {no}번 문항 · 무응답{administered_suffix(run)}")
+        _add_alert(db, run, no, "crisis_item_skipped", f"{run.assessment.name} {no}번 문항 무응답{administered_suffix(run)}")
 
 
 def _choice_of(saved: dict) -> dict:

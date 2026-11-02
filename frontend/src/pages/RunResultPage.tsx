@@ -137,7 +137,7 @@ function RunResultPage() {
     ? (finishedAt !== null
       ? `입력 ${finishedAt.slice(0, 10) === detail.started_at.slice(0, 10) ? "" : `${dateText(finishedAt, detail.started_at)} `}${timeText(finishedAt)}`
       : "") // 입력 전이면 머리엔 날짜 · 방식만 — 상태는 아래 '실시 중' 한 줄에
-    : `${timeText(detail.started_at)}${finishedAt !== null ? ` – ${timeText(finishedAt)}` : " 시작"}`
+    : `${timeText(detail.started_at)}${finishedAt !== null ? `부터 ${timeText(finishedAt)}까지` : " 시작"}`
 
   return (
     <section className="result">
@@ -151,7 +151,7 @@ function RunResultPage() {
           {detail.assessment.name} 결과
         </h2>
         <span className="result-when">
-          {dateText(detail.started_at)} · {MODE_LABEL[detail.mode]}{whenText && ` · ${whenText}`}
+          {dateText(detail.started_at)} {MODE_LABEL[detail.mode]}{whenText && `, ${whenText}`}
         </span>
         {headline && (
           <span className="result-flag" data-level={headline}>{ALERT_LEVEL_LABEL[headline]}</span>
@@ -161,7 +161,7 @@ function RunResultPage() {
       {/* 제출 전: 지금까지의 답. 화면 실시면 이어서 실시(저장된 답부터, 2-5 ②-b), 종이면 이어서 입력(2-6) */}
       {finishedAt === null && (
         <div className="result-open">
-          <p>실시 중 · {seenCount} / {detail.items.length}문항</p>
+          <p>실시 중, {seenCount} / {detail.items.length}문항</p>
           {detail.mode === "onscreen" && (
             // replace : 결과 화면이 검사 화면 바로 뒤에 남지 않게 — 검사 모드를 마친 뒤 뒤로 가기 한 번에 점수가 보이면 안 된다 ('이어서 입력'과 같게)
             <button type="button" className="fill-button" onClick={() => navigate(`/runs/${detail.id}/take`, { replace: location.key !== "default" })}>이어서 실시</button>
@@ -191,15 +191,15 @@ function RunResultPage() {
             <>
               <p className="result-total">
                 <span className="result-total-number" data-crisis={detail.crisis_flag}>{detail.total_score}</span>
-                <span>/ {detail.max_score} · {detail.band_label}</span>
+                <span>/ {detail.max_score}, {detail.band_label}</span>
                 {detail.total_prorated && <span className="badge-soon">무응답 보정</span>}
               </p>
               {detail.total_prorated && (
-                <p className="result-small">무응답 {skippedCount}개 · 답한 문항으로 비례 계산한 총점</p>
+                <p className="result-small">무응답 {skippedCount}개, 답한 문항으로 비례 계산한 총점</p>
               )}
             </>
           ) : (
-            <p className="result-small">총점 없음 · 무응답 {skippedCount}개</p>
+            <p className="result-small">총점 없음, 무응답 {skippedCount}개</p>
           )}
         </div>
         )}
@@ -216,12 +216,12 @@ function RunResultPage() {
                   <span>
                     {alert.detail}
                     <span className="result-alert-level">
-                      {ALERT_LEVEL_LABEL[alert.level]}{alert.answer_changed && " · 답 바뀜"}
+                      {ALERT_LEVEL_LABEL[alert.level]}{alert.answer_changed && ", 답 바뀜"}
                     </span>
                     {/* 확인 처리(4-2): 누가 · 언제 확인했는지, 아직이면 확인하기 */}
                     <span className="result-alert-ack">
                       {alert.acknowledged_at !== null
-                        ? `${alert.acknowledged_by_name ?? "상담사"} 확인 · ${dateText(alert.acknowledged_at, detail.started_at)} ${clockText(alert.acknowledged_at)}`
+                        ? `${alert.acknowledged_by_name ?? "상담사"} 확인, ${dateText(alert.acknowledged_at, detail.started_at)} ${clockText(alert.acknowledged_at)}`
                         : <>미확인 <button type="button" className="line-button ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인하기</button></>}
                     </span>
                   </span>
@@ -266,7 +266,7 @@ function RunResultPage() {
               )}
               {/* 바뀌기 전 답들 — 종이의 '지운 흔적' (2-4 ②-b) */}
               {item.history.length > 0 && (
-                <p className="result-history">바꾼 기록 · {item.history.map(pastText).join(" → ")} → 지금 답</p>
+                <p className="result-history">바꾼 기록: {item.history.map(pastText).join(" → ")} → 지금 답</p>
               )}
             </li>
           ))}

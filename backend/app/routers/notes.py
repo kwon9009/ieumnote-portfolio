@@ -103,7 +103,7 @@ def create_student_note(
     케이스를 만들지 않고 저장하고, 나중에 접수하면 그 케이스의 '접수 전 기록'으로 붙는다(cases.open_case). 진행 중 케이스가 있으면 409 — 일지는 케이스 화면에 쓴다.
     담당 없는 학생이면 적는 내가 담당이 된다(결정 17 — 접수 · 검사 · 일정과 같은 첫 행동). 칸 검사(상담구분 짝 · 길이)는 케이스 일지와 같다(new_note)."""
     if any(case.status != "closed" for case in student.cases):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="진행 중인 케이스가 있습니다 — 일지는 케이스 화면에서 씁니다.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="상담이 진행 중인 학생입니다. 상담일지는 그 학생의 상담 화면에서 씁니다.")
     note = new_note(note_in, student, counselor, case_id=None)   # 422는 담당이 되기 전에
     claim_student(db, student, counselor)
     db.add(note)

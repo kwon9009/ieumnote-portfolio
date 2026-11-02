@@ -133,7 +133,7 @@ function StudentRegisterPage() {
       <form className="note-form register-csv" onSubmit={uploadCsv}>
         <h3>일괄 등록 (CSV)</h3>
         {/* 상담사가 미리 알아야 할 한 줄만: 칸 이름과 저장 방법. 나머지 규칙(순서 무관 · 모르는 칸 무시 · 틀린 줄이 있으면 안 넣음)은 서버 문구가 그때그때 말한다 */}
-        <p id="csv-hint" className="muted">첫 줄이 학년 · 반 · 번호 · 이름인 파일(학년도 열은 선택 — 없으면 위에서 고른 학년도) — 엑셀에서 'CSV UTF-8'로 저장합니다. 생년월일 · 연락처 같은 다른 열은 읽지 않습니다(학생 정보 창에서 적습니다).</p>
+        <p id="csv-hint" className="muted">첫 줄이 학년, 반, 번호, 이름인 CSV 파일을 올립니다. 학년도 열이 없으면 위에서 고른 학년도로 들어갑니다. 생년월일이나 연락처 같은 다른 열은 읽지 않습니다.</p>
         <label>
           명단 파일 (CSV)
           {/* 고를 때마다 입력과 상태를 비운다 — Chromium은 같은 이름의 파일을 다시 고르면 change를 내지 않아, 고친 파일을 다시 올릴 길이 없어진다 */}
@@ -151,14 +151,14 @@ function StudentRegisterPage() {
         <div role="status">
           {preview && (
             <div className="csv-preview">
-              <p><b>{preview.added}</b>명 추가 · <b>{preview.skipped}</b>명 이미 있음 · <b>{preview.conflicts.length}</b>건 겹침 — {preview.school_year}학년도</p>
+              <p>{preview.school_year}학년도: <b>{preview.added}</b>명 추가, <b>{preview.skipped}</b>명 이미 있음, <b>{preview.conflicts.length}</b>건 겹침</p>
               <CsvConflicts conflicts={preview.conflicts} />
             </div>
           )}
           {done && (
             // 올린 학생은 담당 없음이라 '학생 목록'은 '담당 없음' 보기로 연다 (F4-2-b)
             <div className="csv-done">
-              <p><b>{done.added}</b>명 추가했습니다 · {done.skipped}명 이미 있음 · {done.conflicts.length}건 겹침 — <Link to="/students?unassigned=1">학생 목록</Link></p>
+              <p><b>{done.added}</b>명 추가했습니다. {done.skipped}명 이미 있음, {done.conflicts.length}건 겹침. <Link to="/students?unassigned=1">학생 목록</Link></p>
               <CsvConflicts conflicts={done.conflicts} />
             </div>
           )}
@@ -192,7 +192,7 @@ function CsvConflicts({ conflicts }: { conflicts: CsvResult["conflicts"] }) {
     <>
       <ul className="csv-conflicts" ref={list}>
         {(all ? conflicts : conflicts.slice(0, CONFLICTS_SHOWN)).map((one) => (
-          <li key={one.line} tabIndex={-1}>{one.line}줄 {one.display_code} {one.name} — 그 자리에 이미 있는 학생: {one.existing_name} (넣지 않습니다)</li>
+          <li key={one.line} tabIndex={-1}>{one.line}줄 {one.display_code} {one.name}: 그 자리에 이미 {one.existing_name} 학생이 있어 넣지 않습니다</li>
         ))}
       </ul>
       {!all && conflicts.length > CONFLICTS_SHOWN && (

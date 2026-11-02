@@ -151,7 +151,7 @@ try {
   await go(`${BASE}/runs/${crisisRun.id}`); await waitFor("!!document.querySelector('.result-flag')")
   const result = await evaluate(`({ flag: document.querySelector('.result-flag')?.textContent, levels: [...document.querySelectorAll('.result-alerts li')].map((li) => [li.dataset.level, li.querySelector('.result-alert-level')?.textContent ?? '', li.querySelector('.result-alert-ack')?.textContent ?? '']) })`)
   check("결과 화면: 머리 표시 · 알림 카드의 단계 글자, 미확인 줄엔 '미확인'", result.flag === LEVEL.crisis && result.levels.length > 0
-    && result.levels.every(([level, text, ack]) => text.startsWith(LEVEL[level]) && (ack.includes("확인하기") ? ack.startsWith("미확인") : ack.includes("확인 ·"))), result)
+    && result.levels.every(([level, text, ack]) => text.startsWith(LEVEL[level]) && (ack.includes("확인하기") ? ack.startsWith("미확인") : ack.includes("확인,"))), result)
   await go(`${BASE}/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.history-title') && !!document.querySelector('.trend-chart')")
   const history = await evaluate(`({ notes: [...document.querySelectorAll('.history-note [data-level]')].map((note) => [note.dataset.level, note.textContent]),
     dots: document.querySelectorAll('.trend-point[data-crisis="true"]').length, rings: document.querySelectorAll('.trend-point[data-crisis="true"] .trend-ring').length, allRings: document.querySelectorAll('.trend-ring').length })`)

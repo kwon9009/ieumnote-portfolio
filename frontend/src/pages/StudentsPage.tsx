@@ -63,7 +63,7 @@ function StudentsPage() {
   // 기록 한 줄을 저장한 뒤 (F9-a2-①b): 창을 닫고 목록을 다시 받는다 — 담당 없던 학생은 내 담당 표로 옮겨 온다. 초점은 알림 문구로(연 자리의 버튼이 사라질 수 있다)
   function recordSaved(target: RecordTarget) {
     setRecording(null)
-    setSaved(`${studentLabel(target)} · 기록 한 줄 저장${target.mine ? "" : " · 담당 학생이 되었습니다"}`)
+    setSaved(`${studentLabel(target)} 빠른 상담일지 저장${target.mine ? "" : ", 담당 학생이 되었습니다"}`)
     setFree(null) // '담당 없음' 목록은 열려 있으면 바로, 아니면 다음에 열 때 다시 받는다
     setReloadCount((count) => count + 1)
   }
@@ -179,8 +179,8 @@ function StudentsPage() {
         <h2>학생 목록</h2>
         {/* 보이는 목록을 말한다 — '담당 없음' 보기에선 표가 숨으니 그 목록의 수와 순서 */}
         <span className="muted">
-          {onlyFree && counts !== null ? `담당 없음 ${counts.total}명 · 관심군 먼저` : `담당 학생 ${students.length}명 · 위험도순`}
-          {roster !== null && ` · 전교생 ${everyone.length}명`}
+          {onlyFree && counts !== null ? `담당 없음 ${counts.total}명` : `담당 학생 ${students.length}명`}
+          {roster !== null && `, 전교생 ${everyone.length}명`}
         </span>
         <Link className="fill-button students-register" to="/students/new">학생 등록</Link>
         {(students.length > 0 || everyone.length > 0) && (
@@ -188,8 +188,8 @@ function StudentsPage() {
             ref={searchBox}
             type="search"
             className="student-search"
-            placeholder="이름 · 학년-반으로 찾기"
-            aria-label="이름 · 학년-반으로 찾기"
+            placeholder="이름이나 학년-반으로 찾기"
+            aria-label="이름이나 학년-반으로 찾기"
             value={query}
             onChange={(e) => setQuery(e.target.value)} // 찾는 글자가 바뀌면 두 목록 모두 첫 쪽부터(조건이 바뀌어 저절로). 주소의 쪽은 그대로 — 찾기를 비우면 보던 쪽으로
           />
@@ -200,7 +200,7 @@ function StudentsPage() {
       {grades.length > 0 && (
         <div className="seat-filter">
           {/* 학년 칩 + 반 고르기 (F4-2) — 반은 학년마다 스무 개 남짓이라 칩 대신 고르기 칸 */}
-          <div className="seat-group" role="group" aria-label="학년 · 반">
+          <div className="seat-group" role="group" aria-label="학년과 반">
             <button type="button" className="chip seat-chip" aria-pressed={grade === null} onClick={() => setView(null, null)}>전체</button>
             {grades.map((one) => (
               <button type="button" key={one} className="chip seat-chip" aria-pressed={grade === one} onClick={() => setView(one, null)}>{one}학년</button>
@@ -222,13 +222,13 @@ function StudentsPage() {
               onClick={() => (onlyFree ? setView(grade, classNo, 0, false) : setView(null, null, 0, true))}
             >
               담당 없음 {counts.total}
-              {counts.concern > 0 && ` · 관심군 ${counts.concern}`}
-              {counts.suicide > 0 && <span className="free-urgent"> · 자살위험 {counts.suicide}</span>}
+              {counts.concern > 0 && `, 관심군 ${counts.concern}`}
+              {counts.suicide > 0 && <span className="free-urgent">, 자살위험 {counts.suicide}</span>}
             </button>
           )}
           {filtering && !(onlyFree && !searching && !Array.isArray(free)) && (
             <span className="muted seat-found">
-              {searching ? `담당 ${matches.length}명${found.length > 0 ? ` · 그 밖에 ${found.length}명` : ""}` : onlyFree ? `${freeRows.length}명` : `담당 ${matches.length}명`}
+              {searching ? `담당 ${matches.length}명${found.length > 0 ? `, 그 밖에 ${found.length}명` : ""}` : onlyFree ? `${freeRows.length}명` : `담당 ${matches.length}명`}
             </span>
           )}
         </div>
@@ -257,11 +257,11 @@ function StudentsPage() {
                   <li key={one.id}>
                     {one.counselor_name === null
                       ? <>
-                          <Link to={`/students/${one.id}`}>{studentLabel(one)}</Link><span className="muted"> · 담당 없음</span>
+                          <Link to={`/students/${one.id}`}>{studentLabel(one)}</Link><span className="muted"> (담당 없음)</span>
                           {/* 열어서 접수 · 검사를 시작하거나 기록 한 줄을 적으면 내 학생 */}
                           <RecordButton student={one} onClick={() => setRecording({ id: one.id, name: one.name, display_code: one.display_code, mine: false })} />
                         </>
-                      : <><span className="roster-other">{studentLabel(one)}</span><span className="muted"> · {one.counselor_name} 선생님</span></>}
+                      : <><span className="roster-other">{studentLabel(one)}</span><span className="muted"> ({one.counselor_name} 선생님)</span></>}
                   </li>
                 ))
               // '담당 없음' 보기: 다 담당 없음이라 꼬리 없이 관심군 뱃지만
@@ -313,7 +313,7 @@ function RiskLine({ students }: { students: StudentListItem[] }) {
       <span>
         진행 중 케이스 없는{" "}
         {suicide > 0 && <>자살위험 <b data-count="outside-suicide">{suicide}</b></>}
-        {suicide > 0 && priority > 0 && " · "}
+        {suicide > 0 && priority > 0 && ", "}
         {priority > 0 && <>우선관리군 <b data-count="outside-priority">{priority}</b></>}
       </span>
     </p>

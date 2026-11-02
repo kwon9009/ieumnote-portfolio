@@ -14,7 +14,7 @@ export function RunTable({ runs, soon = false }: { runs: RunSummary[]; soon?: bo
   return (
     <section className="history">
       <div className="history-title">
-        <h3>검사 이력 · {runs.length}건</h3>
+        <h3>검사 이력 {runs.length}건</h3>
         {soon && <SoonTag name="external_results" />}  {/* 외부 검사 결과(⑨) — 이 목록 옆에 붙을 자리 (F1, 결정 27) */}
       </div>
       <TrendChart runs={runs} />
@@ -29,7 +29,7 @@ export function RunTable({ runs, soon = false }: { runs: RunSummary[]; soon?: bo
             <Link key={run.id} to={`/runs/${run.id}`} className="history-row">
               <span>{dateText(run.started_at, todayISO())}</span>
               <span>{run.assessment.name}</span>
-              <span><b className="history-score">{run.total_score ?? "—"}</b> · {bandText(run)}</span>
+              <span><b className="history-score">{run.total_score ?? "—"}</b> {bandText(run)}</span>
               <span className="history-note"><RunNote run={run} /></span>
             </Link>
           ))}
@@ -49,12 +49,12 @@ function bandText(run: RunSummary): string {
 
 // '비고' 칸: 알림의 지금 상태(문항 번호와 함께) · 환산 · 제출 전이면 어디까지 했는지
 function RunNote({ run }: { run: RunSummary }) {
-  const items = run.alert_items.map((no) => `${no}번`).join(" · ") // 예: "9번"
+  const items = run.alert_items.map((no) => `${no}번`).join(", ") // 예: "9번"
   return (
     <>
       {run.alert_level !== null && <span data-level={run.alert_level}>{items} {ALERT_LEVEL_LABEL[run.alert_level]}</span>}
       {run.total_prorated && <span>무응답 보정</span>}
-      {run.finished_at === null && <span>{MODE_SHORT_LABEL[run.mode]} · {run.seen_count} / {run.item_count}문항</span>}
+      {run.finished_at === null && <span>{MODE_SHORT_LABEL[run.mode]}, {run.seen_count} / {run.item_count}문항</span>}
     </>
   )
 }

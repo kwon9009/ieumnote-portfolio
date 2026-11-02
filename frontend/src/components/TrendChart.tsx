@@ -56,11 +56,11 @@ function OneChart({ series }: { series: Series }) {
   return (
     <figure className="trend-chart">
       <figcaption className="trend-head">
-        <span className="trend-title">점수 추이 · {assessment.name}</span>
-        <span className="trend-span">{dateText(runs[0].started_at, today)} – {dateText(last.started_at, today)} · {n}회</span>
+        <span className="trend-title">{assessment.name} 점수 추이</span>
+        <span className="trend-span">{dateText(runs[0].started_at, today)}부터 {dateText(last.started_at, today)}까지 {n}회</span>
       </figcaption>
       {/* role="group" + aria-label : 낭독기엔 그래프 이름 한 문장 + 점마다 링크(제목이 이름). 값은 아래 검사 이력 표에 다 있다 */}
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="group" aria-label={`${assessment.name} 점수 추이 ${n}회 — 자세한 값은 검사 이력 표`}>
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="group" aria-label={`${assessment.name} 점수 추이 ${n}회. 자세한 값은 검사 이력 표에`}>
         <line className="trend-axis" x1={AXIS.left} y1={PLOT.bottom} x2={AXIS.right} y2={PLOT.bottom} />
         <line className="trend-grid" x1={AXIS.left} y1={PLOT.top} x2={AXIS.right} y2={PLOT.top} />
         <text className="trend-tick" x={34} y={PLOT.bottom + 4} textAnchor="end">0</text>
@@ -77,7 +77,7 @@ function OneChart({ series }: { series: Series }) {
         {runs.map((run, i) => {
           const score = run.total_score ?? 0
           const title = [dateText(run.started_at, today), `${score}점`, run.band_label, run.total_prorated && "무응답 보정", run.crisis_flag && ALERT_LEVEL_LABEL.crisis]
-            .filter(Boolean).join(" · ")
+            .filter(Boolean).join(", ")
           return (
             // SVG 안의 링크: 점을 누르면 그 결과 화면으로. <title> : 마우스를 올리면 뜨는 설명. data-prorated : 무응답 보정 점은 점선 테두리
             <Link key={run.id} to={`/runs/${run.id}`} className="trend-point" data-crisis={run.crisis_flag} data-last={i === n - 1} data-prorated={run.total_prorated}>

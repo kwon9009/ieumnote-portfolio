@@ -193,7 +193,7 @@ function SchedulePage() {
                 data-weekend={index % 7 >= 5}
                 aria-current={day === today ? "date" : undefined}
                 aria-haspopup="dialog"
-                aria-label={`${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일 ${weekdayText(day)}${list.length > 0 ? ` · 일정 ${list.length}건` : ""}${late > 0 ? ` · 지난 일정 ${late}건` : ""}`}
+                aria-label={`${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일 ${weekdayText(day)}${list.length > 0 ? `, 일정 ${list.length}건` : ""}${late > 0 ? `, 지난 일정 ${late}건` : ""}`}
                 onClick={() => openDayWindow(day)}
               >
                 <span className="calendar-date">{Number(day.slice(8, 10))}</span>

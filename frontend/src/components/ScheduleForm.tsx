@@ -102,12 +102,12 @@ function ScheduleForm({ students = [], fixedStudent, initialStartsAt, onSaved, o
         </label>
       </div>
       {fixedStudent ? (
-        <p className="schedule-form-student">학생 · <b>{studentLabel(fixedStudent)}</b></p>
+        <p className="schedule-form-student">학생 <b>{studentLabel(fixedStudent)}</b></p>
       ) : (
         <label>
           학생
           <select className="schedule-student" value={studentId} required={needsStudent} onChange={(e) => setStudentId(e.target.value)}>
-            <option value="">— 없음 —</option>
+            <option value="">없음</option>
             {options.map((s) => <option key={s.id} value={s.id}>{studentLabel(s)}</option>)}
           </select>
         </label>
@@ -122,7 +122,7 @@ function ScheduleForm({ students = [], fixedStudent, initialStartsAt, onSaved, o
         <label>
           검사 (선택)
           <select className="schedule-assessment" value={assessmentId} onChange={(e) => setAssessmentId(e.target.value)}>
-            <option value="">— 없음 —</option>
+            <option value="">없음</option>
             {(assessments ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </label>

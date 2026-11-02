@@ -125,7 +125,7 @@ def run(bulk: int = 0) -> None:
          "가족 이야기는 아직 조심스러워한다.",
          "수면 일지 확인, 개학 첫 주 체크인 검사"),
         ("2026-07-22 15:00",
-         "방학 중 생활 리듬이 많이 무너졌다. 좋아하는 그림 이야기를 할 때는 표정이 밝아진다 — "
+         "방학 중 생활 리듬이 많이 무너졌다. 좋아하는 그림 이야기를 할 때는 표정이 밝아진다. "
          "강점 자원으로 활용할 수 있겠다.",
          "생활 리듬 계획표 함께 작성"),
         ("2026-06-30 14:00",
@@ -135,7 +135,7 @@ def run(bulk: int = 0) -> None:
         ("2026-05-28 15:00",
          "라포 형성 단계. 학교생활 전반과 교우 관계 이야기. 아직 표면적인 대화에 머무르지만 "
          "약속한 시간에 스스로 찾아왔다.",
-         "다음 회기에 수면·식사 등 생활 습관 확인"),
+         "다음 회기에 수면, 식사 등 생활 습관 확인"),
         ("2026-05-12 14:00",
          "첫 상담. 담임 의뢰로 시작. 최근 지각이 잦아지고 수업 중 엎드려 있는 일이 늘었다고 한다. "
          "본인은 '그냥 피곤해서'라고 말한다.",
@@ -151,7 +151,7 @@ def run(bulk: int = 0) -> None:
                            school_year=s_a07.school_year, grade=s_a07.grade, class_no=s_a07.class_no))
     # 지운 일지(폐기 대기) 예시 — 같은 회기를 두 번 올렸다가 지운 것. 케이스 아래 '지운 일지 1건 보기'에 남는다 (P5-5)
     db.add(SessionNote(case_id=c_a07.id, student_id=s_a07.id, counselor_id=seoyeon.id, held_at=datetime.fromisoformat("2026-06-30 14:00"),
-                       content="(중복 입력) 6/30 회기 — 위 일지와 같은 내용을 한 번 더 올림", next_plan=None, minutes=50, neis_type="학업",
+                       content="(중복 입력) 6/30 회기. 위 일지와 같은 내용을 한 번 더 올림", next_plan=None, minutes=50, neis_type="학업",
                        school_year=s_a07.school_year, grade=s_a07.grade, class_no=s_a07.class_no,
                        discarded_at=datetime.fromisoformat("2026-07-01 09:10")))
 
@@ -169,14 +169,14 @@ def run(bulk: int = 0) -> None:
 
     # 시안의 WHO-5는 아직 기본 제공 검사가 아니라 GAD-7로 대신한다
     schedule(seoyeon, "counseling", -2, 10, 30, student=s_b12)  # 지났는데 아직 '예정' — 일지를 안 쓴 상담. 홈 '지난 일정'에 보인다 (4-7)
-    schedule(seoyeon, "other", -2, 13, title="1학년 정서 예방교육", note="1-4반 · 학급 단위 · 5교시", status="done")
+    schedule(seoyeon, "other", -2, 13, title="1학년 정서 예방교육", note="1-4반, 학급 단위, 5교시", status="done")
     schedule(seoyeon, "counseling", -1, 14, student=s_c04)  # 지난 일정 둘째 (어제)
-    schedule(seoyeon, "other", -1, 14, 30, title="또래관계 향상 프로그램", note="2 / 6회기 · 8명 · 6교시", status="done")
+    schedule(seoyeon, "other", -1, 14, 30, title="또래관계 향상 프로그램", note="2/6회기, 8명, 6교시", status="done")
     schedule(seoyeon, "admin", -1, 16, title="교직원 상담 연수", note="시청각실", status="done",   # 완료할 때 적은 나이스 한 줄 (F9-a2-①a, 결정 40)
              neis_group="연수", neis_type="교직원 상담연수", minutes=60, headcount=24, neis_line="학생 정서 위기 신호와 의뢰 절차 연수")
-    schedule(seoyeon, "counseling", 0, 14, student=s_a07, note="검사 먼저 — PHQ-A 재검사")  # 오늘
+    schedule(seoyeon, "counseling", 0, 14, student=s_a07, note="검사 먼저, PHQ-A 재검사")  # 오늘
     schedule(seoyeon, "guardian", 0, 16, student=s_a15, note="전화")
-    schedule(seoyeon, "class_test", 1, 11, title="2-3반 학급 검사", assessment_id="gad_7", note="4교시 컴퓨터실 · 세션 코드 발급 예정")  # 내일
+    schedule(seoyeon, "class_test", 1, 11, title="2-3반 학급 검사", assessment_id="gad_7", note="4교시 컴퓨터실, 세션 코드 발급 예정")  # 내일
     schedule(seoyeon, "retest", 2, 13, student=s_b09, assessment_id="gad_7", note="검사 결과로 자동 등록됨", source="retest_rule")
     schedule(seoyeon, "meeting", 2, 15, 30, title="Wee센터 연계 회의", note="3-1-15 윤새봄 의뢰 건")
     schedule(seoyeon, "retest", 7, 13, student=s_d19, assessment_id="phq_a", note="경미 → 4주 후", source="retest_rule")
@@ -184,7 +184,7 @@ def run(bulk: int = 0) -> None:
     schedule(jihun, "counseling", 0, 15, student=s_a02)  # 박지훈의 일정 — 김서연 대시보드에 보이면 안 된다
 
     # ── 메모 (대시보드 체크 목록 시안) ──
-    for content in ("3-1-15 윤새봄 보호자 연락처 바뀜 — 다시 확인하기", "9월 첫 주 전 학년 WHO-5 체크인 일정 잡기", "상담실 검사지 A4 재고 확인"):
+    for content in ("3-1-15 윤새봄 보호자 연락처 바뀜, 다시 확인하기", "9월 첫 주 전 학년 WHO-5 체크인 일정 잡기", "상담실 검사지 A4 재고 확인"):
         db.add(Memo(counselor_id=seoyeon.id, content=content))
     db.add(Memo(counselor_id=seoyeon.id, content="개학 첫 주 체크인 검사 명단 정리", done_at=at(-1, 17)))  # 끝낸 메모 하나
     db.add(Memo(counselor_id=jihun.id, content="1-1-02 문소율 담임 면담 요청"))  # 박지훈의 메모
@@ -215,7 +215,7 @@ def run(bulk: int = 0) -> None:
             label = next(option["label"] for option in definition["scale"] if option["value"] == value)
             when = entered + timedelta(minutes=no + 1)
             db.add(RiskAlert(student_id=student.id, run_id=r.id, item_no=no, source="assessment_item",
-                             detail=f"{definition['name']} {no}번 문항 · {label} ({value}점){administered_suffix(r)}", created_at=when,
+                             detail=f"{definition['name']} {no}번 문항 {label}({value}점){administered_suffix(r)}", created_at=when,
                              acknowledged_by=seoyeon.id if acked else None,
                              acknowledged_at=when + timedelta(minutes=19) if acked else None))
         return r
@@ -325,12 +325,12 @@ def add_bulk_school(db: Session, owner: Counselor, other: Counselor, total: int,
         test = tests[r.assessment_id]
         if skip:
             db.add(RiskAlert(student_id=r.student_id, run_id=r.id, item_no=9, source="crisis_item_skipped",
-                             detail=f"{test.name} 9번 문항 · 무응답{administered_suffix(r)}", created_at=r.finished_at))
+                             detail=f"{test.name} 9번 문항 무응답{administered_suffix(r)}", created_at=r.finished_at))
         for no in result.crisis_items:
             value = r.responses[no - 1]["value"]
             label = next(option["label"] for option in test.definition["scale"] if option["value"] == value)
             db.add(RiskAlert(student_id=r.student_id, run_id=r.id, item_no=no, source="assessment_item",
-                             detail=f"{test.name} {no}번 문항 · {label} ({value}점){administered_suffix(r)}", created_at=r.finished_at,
+                             detail=f"{test.name} {no}번 문항 {label}({value}점){administered_suffix(r)}", created_at=r.finished_at,
                              acknowledged_by=owner.id, acknowledged_at=r.finished_at + timedelta(minutes=30)))
 
     # 6) 다음 상담 — 진행 중 케이스의 40%, 모레부터 20일 안의 평일

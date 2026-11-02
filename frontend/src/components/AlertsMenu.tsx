@@ -69,7 +69,7 @@ function AlertsMenu({ pending, onChanged, open, onOpen }: {
         className="line-button alerts-button"
         aria-expanded={open}
         aria-controls="alerts-panel"
-        aria-label={unacked > 0 ? `알림, 미확인 ${unacked}건${crisis > 0 ? ` · ${ALERT_LEVEL_LABEL.crisis} ${crisis}건` : ""}` : "알림"}
+        aria-label={unacked > 0 ? `알림, 미확인 ${unacked}건${crisis > 0 ? `, ${ALERT_LEVEL_LABEL.crisis} ${crisis}건` : ""}` : "알림"}
         data-crisis={crisis > 0}
         onClick={() => onOpen(!open)}
       >

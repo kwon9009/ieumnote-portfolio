@@ -16,10 +16,10 @@ function AlertRow({ alert, today, busy, onAck }: {
     // data-acked : 확인한 알림은 흐리게, 미확인 위기 알림의 시각 줄은 점토색 (시안)
     <li className="alert-item" data-level={alert.level} data-acked={alert.acknowledged_at !== null}>
       {alert.run_id !== null
-        ? <Link to={`/runs/${alert.run_id}`}><b>{studentLabel(alert)}</b> · {alert.detail}</Link>
-        : <span><b>{studentLabel(alert)}</b> · {alert.detail}</span>}
+        ? <Link to={`/runs/${alert.run_id}`}><b>{studentLabel(alert)}</b> {alert.detail}</Link>
+        : <span><b>{studentLabel(alert)}</b> {alert.detail}</span>}
       <span className="alert-when">
-        {ALERT_LEVEL_LABEL[alert.level]}{alert.answer_changed && " · 답 바뀜"} · {dayText(alert.created_at, today)} {clockText(alert.created_at)} ·{" "}
+        {ALERT_LEVEL_LABEL[alert.level]}{alert.answer_changed && ", 답 바뀜"}, {dayText(alert.created_at, today)} {clockText(alert.created_at)},{" "}
         {alert.acknowledged_at === null ? "미확인" : `${alert.acknowledged_by_name ?? "상담사"} 확인`}
       </span>
       {alert.acknowledged_at === null && (

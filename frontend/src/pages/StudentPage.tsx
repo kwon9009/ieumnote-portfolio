@@ -107,8 +107,8 @@ function StudentPage() {
       {/* 기록 한 줄 (F9-a2-①b, 결정 53): 케이스를 열지 않고 적어 둔 기록 — 담임 상의 · 보호자 전화 · 복도에서 잠깐. 나이스 줄엔 들어가고, 접수하면 그 케이스의 '접수 전 기록'이 된다 */}
       <div className="quick-notes">
         <div className="quick-notes-head">
-          <h3>기록 · {notes?.length ?? 0}건</h3>
-          <button type="button" className="line-button" aria-expanded={recording} onClick={() => setRecording((open) => !open)}>기록 한 줄</button>
+          <h3>상담일지 {notes?.length ?? 0}건</h3>
+          <button type="button" className="line-button" aria-expanded={recording} onClick={() => setRecording((open) => !open)}>빠른 상담일지</button>
         </div>
         {recording && (
           <QuickNoteForm
@@ -176,7 +176,7 @@ function QuickNoteItem({ note, student, onSaved, onDiscarded }: {
 
   return (
     <li className="note" data-kind={note.kind}>
-      <div className="note-when">{dateText(note.held_at, todayISO())} {timeText(note.held_at)} · {NOTE_KIND_LABEL[note.kind]}</div>
+      <div className="note-when">{dateText(note.held_at, todayISO())} {timeText(note.held_at)}, {NOTE_KIND_LABEL[note.kind]}</div>
       <p className="note-content">{note.content}</p>
       <p className="note-neis">{quickNoteSummary(note)}</p>
       <div className="note-actions">
