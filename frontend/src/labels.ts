@@ -1,6 +1,6 @@
 // 서버가 보내는 값(영어) -> 화면에 보일 문구(한국어). 학생 목록 · 케이스 · 검사 결과 화면이 같이 쓴다
 // Record<A, B> : A의 모든 값마다 B가 하나씩 - 하나라도 빠지면 TypeScript가 빨간 줄로 알려 준다
-import type { AlertLevel, CaseStatus, ConcernGroup, ConsentBy, NoteKind, RiskLevel, RunMode, ScheduleKind } from "./types"
+import type { AlertLevel, CaseStatus, ConcernGroup, ConsentBy, NoteKind, NoteMethod, RiskLevel, RunMode, ScheduleKind } from "./types"
 
 export const RISK_LABEL: Record<RiskLevel, string> = {
     crisis: "위기",
@@ -36,10 +36,27 @@ export const ALERT_LEVEL_LABEL: Record<AlertLevel, string> = {
     check: "확인 권장",
 }
 
-// 일지 구분 (models.py SessionNote.kind, 4-10) — 일지 칸의 고르기와 목록의 머리줄
+// 누구와 (models.py SessionNote.kind, 4-10 · F9-a) — 일지 칸의 고르기. 학생만 회기를 센다
 export const NOTE_KIND_LABEL: Record<NoteKind, string> = {
+    student: "학생",
+    guardian: "보호자",
+    teacher: "담임/교사",
+    other: "기타",
+}
+
+// 일지 목록 머리줄의 이름 — 학생은 'N회기'로 대신하고, 그 밖은 이 글(나이스 중분류와 같은 말 — 월말에 나이스에서 찾을 때 헷갈리지 않게)
+export const NOTE_HEAD_LABEL: Record<NoteKind, string> = {
     student: "학생 회기",
     guardian: "보호자 상담",
+    teacher: "교원 자문",
+    other: "기타 기록",
+}
+
+// 방법 (models.py SessionNote.method, F9-a) — 나이스 상담매체의 화면 말. 나이스에 나가는 값(면담 · 전화상담 · 사이버상담)은 data/neis_types.json
+export const NOTE_METHOD_LABEL: Record<NoteMethod, string> = {
+    in_person: "대면",
+    phone: "전화",
+    online: "온라인",
 }
 
 // 일정 종류 (models.py ScheduleItem.kind) — 대시보드 '오늘 일정'

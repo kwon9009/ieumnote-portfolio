@@ -48,8 +48,16 @@ export type StudentListItem = {
 }
 
 // 상담일지 한 건 (schemas/note.py의 NoteOut)
-// 일지 구분 (4-10, 결정 18): 학생 회기 · 보호자 상담 — 보호자 통화도 일지로 남기되 회기로 세지 않는다
-export type NoteKind = "student" | "guardian"
+// 누구와 (4-10 · F9-a, 결정 18 · 38): 학생 · 보호자 · 담임/교사 · 기타 — 회기 번호는 학생만 센다. 나이스 중분류(개인상담 · 학부모상담 · 교원 자문)가 여기서 정해진다
+export type NoteKind = "student" | "guardian" | "teacher" | "other"
+// 방법 — 나이스 상담매체: 대면 · 전화 · 온라인 (F9-a)
+export type NoteMethod = "in_person" | "phone" | "online"
+
+// GET /api/notes/neis-types — 서버의 data/neis_types.json 그대로: 방법의 나이스 이름, '누구와'마다 대분류 · 중분류 · 상담구분 목록 (F9-a)
+export type NeisTypes = {
+    methods: Record<NoteMethod, string>
+    kinds: Record<NoteKind, { category: string | null; group: string | null; types: string[] }>
+}
 
 export type NoteOut = {
     id: number
@@ -57,6 +65,10 @@ export type NoteOut = {
     kind: NoteKind
     content: string
     next_plan: string | null
+    method: NoteMethod          // 방법 (F9-a)
+    minutes: number | null      // 걸린 시간(분) — null = 아직 안 채움
+    neis_type: string | null    // 나이스 상담구분 — '누구와'의 목록에서. null = 아직 안 고름
+    neis_line: string | null    // 나이스 한 줄(이름 없이) — null = 내보낼 때 자동 문장
     discarded_at: string | null  // 지운 시각 — 살아 있는 일지는 null, 케이스의 지운 일지 목록에서만 값이 있다 (P5-5)
 }
 
@@ -112,6 +124,10 @@ export type NoteCreate = {
     kind: NoteKind
     content: string
     next_plan: string | null
+    method: NoteMethod
+    minutes: number | null
+    neis_type: string | null    // 목록에 없는 값 · 다른 '누구와'의 값은 서버가 422
+    neis_line: string | null
 }
 
 // GET /api/assessments의 한 줄 (schemas/assessment.py의 AssessmentListItem) — 검사 시작 화면에서 고르는 검사
@@ -250,6 +266,10 @@ export type NoteUpdate = {
     kind?: NoteKind
     content?: string
     next_plan?: string | null
+    method?: NoteMethod
+    minutes?: number | null     // null이면 그대로(한 번 적은 시간은 고치기만)
+    neis_type?: string | null   // ""를 보내면 비워진다, null이면 그대로
+    neis_line?: string | null   // ""를 보내면 비워진다, null이면 그대로
 }
 
 // ── 대시보드: GET /api/dashboard (schemas/dashboard.py) — 로그인하면 오늘 먼저 볼 것 한 묶음 ──

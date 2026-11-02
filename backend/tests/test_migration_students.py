@@ -13,7 +13,7 @@ import pytest
 BACKEND = Path(__file__).resolve().parents[1]
 BEFORE = "c1f3a2d4e5b6"  # 실명 · 자리 이행 바로 앞
 THIS = "d4e5f6a7b8c9"  # 실명 · 자리 이행 (4-9-a)
-HEAD = "e1f2a3b4c5d6"  # 맨 위: 학생 기록 칸 암호화 (F5-1b) — 그 아래 일정 완료 시각(d0e1f2a3b4c5, F1) · 상담 동의(c9d0e1f2a3b4, P5-6) · 일지 폐기 대기(b8c9d0e1f2a3, P5-5)
+HEAD = "f2a3b4c5d6e7"   # 코드의 head(F9-a 나이스 칸) — 새 이행을 더하면 여기도 바꾼다
 PLAIN_HEAD = "d0e1f2a3b4c5"  # 칸 암호화 바로 앞 — 평문 값을 원문 SQL로 읽어 확인하는 곳
 
 

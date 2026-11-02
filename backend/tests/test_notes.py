@@ -1,3 +1,8 @@
+import sqlite3
+
+import pytest
+
+
 def case_id_of(client, headers, code):
     """그 상담사의 학생 목록에서, 학생 코드로 가장 최근 케이스 번호를 찾는다."""
     rows = client.get("/api/students", headers=headers).json()
@@ -187,4 +192,121 @@ def test_note_kind_can_be_changed_and_bad_values_are_rejected(client, login_as):
     changed = client.patch(f"/api/notes/{note_id}", json={"kind": "guardian"}, headers=me)
 
     assert (changed.status_code, changed.json()["kind"], changed.json()["content"]) == (200, "guardian", NEW_NOTE["content"])  # 다른 칸은 그대로
-    assert client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "kind": "teacher"}, headers=me).status_code == 422
+    assert client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "kind": "friend"}, headers=me).status_code == 422   # 담임/교사(teacher)는 F9-a부터 된다
+
+
+# ── 나이스 묶음 (F9-a, 결정 37 · 38) ──────────────────────────
+def raw(path, sql, *params):
+    with sqlite3.connect(path) as con:
+        return con.execute(sql, params).fetchall()
+
+
+def test_note_defaults_fill_the_neis_fields_and_the_seat_of_the_day(client, login_as, tmp_path):
+    """나이스 칸을 안 보내면: 방법 대면 · 시간 · 상담구분 · 한 줄은 비어 있다(저장을 막지 않는다). 그날의 자리는 학생 자리에서 채우고,
+    학생이 반을 옮겨도 일지의 자리는 그대로(진급해도 지난 대장 · 나이스 줄이 바뀌지 않게)"""
+    me = login_as("test@school.kr")
+    case_id = case_id_of(client, me, "2-1-07")
+    created = client.post(f"/api/cases/{case_id}/notes", json=NEW_NOTE, headers=me).json()
+    assert (created["method"], created["minutes"], created["neis_type"], created["neis_line"]) == ("in_person", None, None, None)
+    student_id = next(r for r in client.get("/api/students", headers=me).json() if r["display_code"] == "2-1-07")["id"]
+    assert raw(tmp_path / "test.db", "SELECT school_year, grade, class_no FROM session_notes WHERE id = ?", created["id"]) == [(raw(tmp_path / "test.db", "SELECT school_year FROM students WHERE id = ?", student_id)[0][0], 2, 1)]
+    assert client.patch(f"/api/students/{student_id}", json={"class_no": 4}, headers=me).status_code == 200
+    assert raw(tmp_path / "test.db", "SELECT grade, class_no FROM session_notes WHERE id = ?", created["id"]) == [(2, 1)]   # 그날의 자리 그대로
+    late = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "held_at": "2026-02-20T14:00:00"}, headers=me).json()   # 2월 = 지난 학년도(2025)
+    assert raw(tmp_path / "test.db", "SELECT school_year, grade, class_no FROM session_notes WHERE id = ?", late["id"]) == [(2025, None, None)]   # 학년도는 일시에서, 학년 · 반은 모른다
+    assert client.patch(f"/api/notes/{late['id']}", json={"held_at": "2026-09-03T14:00:00"}, headers=me).status_code == 200   # 일시를 올해로 옮기면 자리도 다시
+    assert raw(tmp_path / "test.db", "SELECT school_year, grade, class_no FROM session_notes WHERE id = ?", late["id"]) == [(2026, 2, 4)]
+    blank = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "held_at": "2026-09-02T14:00:00", "neis_line": "   "}, headers=me).json()
+    assert blank["neis_line"] is None   # 공백만 적은 한 줄은 비움 — 자유 글 칸은 NULL 그대로(내보낼 때 자동 문장)
+    empty_type = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "held_at": "2026-09-04T14:00:00", "neis_type": ""}, headers=me)
+    assert empty_type.status_code == 201 and empty_type.json()["neis_type"] is None   # 만들기의 ""도 비움(고치기와 같은 뜻)
+    assert raw(tmp_path / "test.db", "SELECT neis_line FROM session_notes WHERE id = ?", blank["id"]) == [(None,)]
+
+
+def test_neis_fields_round_trip_and_are_stored_encrypted(client, login_as, tmp_path):
+    """보호자 · 전화 · 20분 · 상담구분 '학생관련상담' · 한 줄 — 그대로 돌아오고, 상담구분 · 한 줄은 DB에 암호문(결정 32), 방법 · 시간은 평문 칸"""
+    me = login_as("test@school.kr")
+    case_id = case_id_of(client, me, "2-1-07")
+    body = {**NEW_NOTE, "kind": "guardian", "method": "phone", "minutes": 20, "neis_type": "학생관련상담", "neis_line": " 보호자와 통화 — 수면 패턴 공유 "}
+    created = client.post(f"/api/cases/{case_id}/notes", json=body, headers=me)
+    assert created.status_code == 201, created.text
+    note = created.json()
+    assert (note["kind"], note["method"], note["minutes"], note["neis_type"], note["neis_line"]) == ("guardian", "phone", 20, "학생관련상담", "보호자와 통화 — 수면 패턴 공유")
+    [(stored_type, stored_line, method, minutes)] = raw(tmp_path / "test.db", "SELECT neis_type, neis_line, method, minutes FROM session_notes WHERE id = ?", note["id"])
+    assert stored_type.startswith("enc:v1:") and stored_line.startswith("enc:v1:") and (method, minutes) == ("phone", 20)
+    shown = next(n for n in client.get(f"/api/cases/{case_id}", headers=me).json()["notes"] if n["id"] == note["id"])
+    assert shown["neis_type"] == "학생관련상담" and shown["neis_line"] == "보호자와 통화 — 수면 패턴 공유"
+
+
+def test_neis_type_must_belong_to_the_who(client, login_as):
+    """상담구분은 '누구와'의 나이스 목록에서만 — 보호자 목록의 값을 학생 일지에, 아무 값이나 '기타'에 쓰면 422(어느 목록인지 말한다). 담임/교사는 교원 자문 목록"""
+    me = login_as("test@school.kr")
+    case_id = case_id_of(client, me, "2-1-07")
+    wrong = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "neis_type": "학생관련상담"}, headers=me)
+    assert wrong.status_code == 422 and "'학생' 일지의 나이스 상담구분 목록에 없습니다" in wrong.json()["detail"]
+    other = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "kind": "other", "neis_type": "기타"}, headers=me)
+    assert other.status_code == 422 and "'기타' 일지에는 나이스 상담구분을 두지 않습니다" in other.json()["detail"]
+    teacher = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "kind": "teacher", "neis_type": "정서발달", "content": "담임과 상의"}, headers=me)
+    assert (teacher.status_code, teacher.json()["neis_type"]) == (201, "정서발달")
+    row = next(r for r in client.get("/api/students", headers=me).json() if r["display_code"] == "2-1-07")
+    assert row["last_note_at"] != NEW_NOTE["held_at"]   # 담임 상의는 '최근 상담'(학생 회기)이 아니다
+
+
+def test_update_checks_the_pair_and_clears_with_empty_strings(client, login_as):
+    """고치기: '누구와'만 바꾸면 남은 상담구분이 새 목록에 없어 422(아무것도 안 바뀜) · 짝으로 보내면 200 · ""는 비우기 · 시간 0 · 한 줄 201자는 422"""
+    me = login_as("test@school.kr")
+    case_id = case_id_of(client, me, "2-1-07")
+    note_id = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "neis_type": "대인관계", "minutes": 45}, headers=me).json()["id"]
+    refused = client.patch(f"/api/notes/{note_id}", json={"kind": "guardian"}, headers=me)
+    assert refused.status_code == 422 and "'보호자' 일지의 나이스 상담구분 목록에 없습니다" in refused.json()["detail"]
+    unchanged = next(n for n in client.get(f"/api/cases/{case_id}", headers=me).json()["notes"] if n["id"] == note_id)
+    assert (unchanged["kind"], unchanged["neis_type"]) == ("student", "대인관계")
+    changed = client.patch(f"/api/notes/{note_id}", json={"kind": "guardian", "neis_type": "학습", "method": "phone"}, headers=me).json()
+    assert (changed["kind"], changed["neis_type"], changed["method"], changed["minutes"]) == ("guardian", "학습", "phone", 45)
+    cleared = client.patch(f"/api/notes/{note_id}", json={"neis_type": "", "neis_line": ""}, headers=me).json()
+    assert cleared["neis_type"] is None and cleared["neis_line"] is None
+    assert client.patch(f"/api/notes/{note_id}", json={"minutes": 0}, headers=me).status_code == 422
+    assert client.patch(f"/api/notes/{note_id}", json={"neis_line": "가" * 201}, headers=me).status_code == 422
+    assert client.patch(f"/api/notes/{note_id}", json={"method": "letter"}, headers=me).status_code == 422
+
+
+def test_old_type_outside_a_changed_list_does_not_block_editing(client, login_as, monkeypatch):
+    """해가 바뀌어 목록에서 빠진 상담구분이 든 일지: 상담구분을 그대로 둔 채 내용만 고치면 200(옛 값은 내보내기의 '채울 줄'이 본다), 바꾸면 그때 목록을 본다"""
+    from app.services import neis
+    me = login_as("test@school.kr")
+    case_id = case_id_of(client, me, "2-1-07")
+    note_id = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "neis_type": "학업"}, headers=me).json()["id"]
+    monkeypatch.setattr(neis, "types_for", lambda kind: ["진로"] if kind == "student" else [])   # 다음 해의 목록엔 '학업'이 없다고 치고
+    kept = client.patch(f"/api/notes/{note_id}", json={"content": "고친 내용", "neis_type": "학업"}, headers=me)   # 화면은 늘 상담구분을 함께 보낸다
+    assert (kept.status_code, kept.json()["neis_type"], kept.json()["content"]) == (200, "학업", "고친 내용")
+    assert client.patch(f"/api/notes/{note_id}", json={"neis_type": "성격"}, headers=me).status_code == 422
+    assert client.patch(f"/api/notes/{note_id}", json={"neis_type": "진로"}, headers=me).status_code == 200
+
+
+def test_every_listed_type_fits_the_encrypted_block(tmp_path, monkeypatch):
+    """목록의 상담구분은 모두 암호 칸의 채움 크기(64바이트)에 든다 — 넘는 값을 더하면 그 값을 고른 저장이 깨지므로 파일을 읽을 때 멈춘다"""
+    import json
+    from app.core import crypto
+    from app.services import neis
+    for kind in neis.neis_types()["kinds"].values():
+        for value in kind["types"]:
+            crypto.pack(value, neis.NEIS_TYPE_BLOCK)
+    too_long = tmp_path / "neis_types.json"
+    too_long.write_text(json.dumps({"methods": {}, "kinds": {"student": {"types": ["가" * 22]}}}, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(neis, "NEIS_FILE", too_long)
+    neis.neis_types.cache_clear()
+    try:
+        with pytest.raises(RuntimeError, match="너무 깁니다"):
+            neis.neis_types()
+    finally:
+        neis.neis_types.cache_clear()
+
+
+def test_neis_types_come_from_the_data_file(client, login_as):
+    """GET /api/notes/neis-types: 로그인한 상담사에게 data/neis_types.json 그대로(학생 14 · 보호자 4 · 담임/교사 6 · 기타 0, 방법 셋) — 설명 칸은 빼고"""
+    assert client.get("/api/notes/neis-types").status_code == 401
+    types = client.get("/api/notes/neis-types", headers=login_as("test@school.kr")).json()
+    kinds = types["kinds"]
+    assert [len(kinds[k]["types"]) for k in ("student", "guardian", "teacher", "other")] == [14, 4, 6, 0]
+    assert "자해 및 자살" in kinds["student"]["types"] and kinds["teacher"]["group"] == "교원 자문" and kinds["other"]["group"] is None
+    assert set(types["methods"]) == {"in_person", "phone", "online"} and not any(key.startswith("_") for key in types)

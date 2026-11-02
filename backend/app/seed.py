@@ -135,13 +135,18 @@ def run(bulk: int = 0) -> None:
          "본인은 '그냥 피곤해서'라고 말한다.",
          "정기 상담 일정 합의, 기초 선별검사 안내"),
     ]
-    for held, content, plan in notes:
+    # 나이스 묶음(F9-a): 방법 · 걸린 시간 · 상담구분 — 시연에서 접힌 한 줄이 채워져 보이게. 그날의 자리는 학생 자리 그대로(모두 올해 상담)
+    neis = [("in_person", 45, "학업"), ("in_person", 45, "정신건강"), ("in_person", 50, "학업"), ("in_person", 45, "대인관계"), ("in_person", 45, "학업")]
+    for (held, content, plan), (method, minutes, neis_type) in zip(notes, neis):
         db.add(SessionNote(case_id=c_a07.id, counselor_id=seoyeon.id,
                            held_at=datetime.fromisoformat(held),
-                           content=content, next_plan=plan))
+                           content=content, next_plan=plan,
+                           method=method, minutes=minutes, neis_type=neis_type,
+                           school_year=s_a07.school_year, grade=s_a07.grade, class_no=s_a07.class_no))
     # 지운 일지(폐기 대기) 예시 — 같은 회기를 두 번 올렸다가 지운 것. 케이스 아래 '지운 일지 1건 보기'에 남는다 (P5-5)
     db.add(SessionNote(case_id=c_a07.id, counselor_id=seoyeon.id, held_at=datetime.fromisoformat("2026-06-30 14:00"),
-                       content="(중복 입력) 6/30 회기 — 위 일지와 같은 내용을 한 번 더 올림", next_plan=None,
+                       content="(중복 입력) 6/30 회기 — 위 일지와 같은 내용을 한 번 더 올림", next_plan=None, minutes=50, neis_type="학업",
+                       school_year=s_a07.school_year, grade=s_a07.grade, class_no=s_a07.class_no,
                        discarded_at=datetime.fromisoformat("2026-07-01 09:10")))
 
     # ── 일정 (대시보드 '오늘 일정' · ⑪ 주간 일정 시안) — 시연이 언제든 '오늘'에 걸리도록 오늘(한국 시간) 기준으로 잡는다 ──
@@ -274,7 +279,7 @@ def add_bulk_school(db: Session, owner: Counselor, other: Counselor, total: int,
             held = c.opened_at + timedelta(days=7 * k, hours=5)
             if held >= (c.closed_at or midnight):
                 break
-            db.add(SessionNote(case_id=c.id, counselor_id=owner.id, held_at=held, content=f"측정용 가상 회기 기록 {k + 1}"))
+            db.add(SessionNote(case_id=c.id, counselor_id=owner.id, held_at=held, content=f"측정용 가상 회기 기록 {k + 1}", minutes=45, neis_type="학업"))
 
     # 4) 검사 — 담당이 있는 학생마다 1회 화면 실시(PHQ-A 60% · GAD-7), 사흘~180일 전 10시. 응답 값은 위험도 범위에서, 총점은 채점 엔진이.
     #    PHQ-A 9번(위기 문항)은 위기 케이스 학생만 1점 이상. 위기 아닌 담당 학생 BULK_SKIPPED명은 사흘 전 실시에서 9번을 건너뛰었다

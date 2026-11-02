@@ -3,6 +3,7 @@ r"""암호 칸 점검 (F5-1b) — 서버 시작 검사(app/main.py)와 진단 �
 진단(서버를 켠 채로 돌려도 된다 — 읽기만):  backend 폴더에서  .\.venv\Scripts\python.exe -m app.check_encryption
   칸마다 비어 있음 · 풀림 · 안 풀림 · 암호화 안 됨의 수와 문제 줄의 번호(20개까지)를 보여 준다. 문제가 없으면 0으로 끝난다.
 """
+from pathlib import Path
 import os
 import sys
 
@@ -49,12 +50,15 @@ def startup_check(connection) -> None:
     칸마다 '암호화 안 된 줄 수'를 세고(글자 비교라 빠르다) 암호문 하나를 풀어 본다. 줄마다 다 풀지는 않는다 — 그건 진단 명령(scan).
     문장마다 대상 DB 경로를 싣는다 — 다른 창에 남은 DATABASE_URL로 엉뚱한 DB를 보고 있을 때 알아보게."""
     tables = set(inspect(connection).get_table_names())
+    columns_of = {table: {column["name"] for column in inspect(connection).get_columns(table)} for table in tables}
     version = _version(connection, tables)
     where = f"대상 DB: {_db_path(connection)}"
     plain, sealed, sampled, broken = [], 0, [], []
     for table, column, column_type in encrypted_columns():
         if table not in tables:
             continue   # 새 DB(표를 만들기 전) — 이행 · seed가 만든다
+        if column not in columns_of[table]:
+            continue   # 아직 없는 칸(그 칸을 더한 이행 전) — 아래 이행 단계 검사가 알린다
         width = len(PREFIX)
         rows_plain = connection.execute(text(f"SELECT COUNT(*) FROM {table} WHERE {column} IS NOT NULL AND substr({column}, 1, {width}) <> :p"),
                                         {"p": PREFIX}).scalar()
@@ -85,7 +89,29 @@ def startup_check(connection) -> None:
                            f"서버를 끈 채 진단 결과를 그대로 알려 주세요. {steps('app.check_encryption')}")
     if broken:
         raise RuntimeError(f"DATA_KEY는 맞지만 일부 칸의 값을 풀 수 없습니다({_join(broken)}) — DB가 손상됐거나 다른 키로 쓴 값이 섞였습니다. {where}\n"
-                           f"DB를 지우지 말고 진단 결과를 알려 주세요. {steps('app.check_encryption')}")
+                           f"DB를 지우지 말고 진단 결과를 알려 주세요. {steps('app.check_encryption')}\n"
+                           "칸을 더한 이행(f2a3b4c5d6e7 — session_notes.neis_type)을 다른 키로 돌린 것이면: 서버를 끈 채 맞는 키로 "
+                           f"{steps('alembic downgrade e1f2a3b4c5d6', 'alembic upgrade head')}")
+    head, known = migration_head()   # 이행을 빼먹고 새 코드로 켜면(없는 칸을 읽다 멈춤) 문장으로 알린다 (F9-a)
+    if version is not None and head is not None and version != head:
+        if version in known:
+            raise RuntimeError(f"이 DB의 이행 단계({version})가 지금 코드({head})보다 낮습니다. {where}\n"
+                               f"서버를 끈 채 이행을 먼저 돌리세요. {steps('alembic upgrade head')}{_restart_hint()}")
+        raise RuntimeError(f"지금 코드가 모르는 이행 단계({version})의 DB입니다(더 새 코드가 만든 DB). {where}\n"
+                           "코드를 그 판 이상으로 받은 뒤 다시 켜세요.")
+
+
+def migration_head() -> tuple[str | None, set[str]]:
+    """코드의 이행 목록 — (head, 아는 단계 전부). 이행 파일을 읽지 못하면 (None, 빈 집합) — 그때는 단계를 견주지 않는다"""
+    try:
+        from alembic.config import Config
+        from alembic.script import ScriptDirectory
+
+        script = ScriptDirectory.from_config(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")))
+        heads = script.get_heads()
+        return (heads[0] if len(heads) == 1 else None), {revision.revision for revision in script.walk_revisions()}
+    except Exception:   # 이행 폴더가 없는 설치본 등 — 시작을 막지 않는다
+        return None, set()
 
 
 def scan(connection) -> list[dict]:
@@ -95,6 +121,8 @@ def scan(connection) -> list[dict]:
     for table, column, column_type in encrypted_columns():
         if table not in tables:
             continue
+        if column not in {found["name"] for found in inspect(connection).get_columns(table)}:
+            continue   # 아직 없는 칸(그 칸을 더한 이행 전)
         counts = {"null": 0, "ok": 0, "unreadable": 0, "plain": 0}
         bad_ids = []
         for row_id, value in connection.execute(text(f"SELECT id, {column} FROM {table} ORDER BY id")):

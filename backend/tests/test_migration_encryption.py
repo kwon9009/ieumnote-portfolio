@@ -35,10 +35,13 @@ def rows(db_path: Path, sql: str, *params) -> list:
         return con.execute(sql, params).fetchall()
 
 
+LATER = {"session_notes.neis_type", "session_notes.neis_line"}   # 칸 암호화 뒤의 이행(f2a3b4c5d6e7, F9-a)이 더한 암호 칸 — 이 시험은 칸 암호화 이행만 본다
+
+
 def snapshot(db_path: Path) -> dict:
     """16칸의 DB 그대로의 값(타입까지) — 칸마다 (id, 값) 목록"""
     return {f"{table}.{column}": rows(db_path, f"SELECT id, {column} FROM {table} ORDER BY id")
-            for table, column, _type in check_encryption.encrypted_columns()}
+            for table, column, _type in check_encryption.encrypted_columns() if f"{table}.{column}" not in LATER}
 
 
 def plain_db(tmp_path: Path, name: str = "plain.db") -> Path:
@@ -86,7 +89,7 @@ def test_upgrade_encrypts_every_column_and_downgrade_restores_the_same_bytes(tmp
     sequence = rows(db, "SELECT name, seq FROM sqlite_sequence ORDER BY name")
     assert b"FREE-MARK" in db.read_bytes() and b"RESP-MARK" in db.read_bytes()   # 대조: 시험이 옛 조각 · JSON 칸의 평문을 볼 수 있다
 
-    done = alembic(db, "upgrade", "head")
+    done = alembic(db, "upgrade", THIS)   # 칸 암호화 이행까지만 — 그 뒤 이행(나이스 칸)은 맨 끝에서 head로
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert str(db.resolve()) in done.stdout and "암호화한 값 29개 (칸 16개)" in done.stdout   # 학생 6 · 케이스 3 · 일지 3 · 검사 11 · 알림 1 · 메모 1 · 일정 2 · 외부 검사 2
@@ -115,25 +118,24 @@ def test_upgrade_encrypts_every_column_and_downgrade_restores_the_same_bytes(tmp
     assert rows(db, "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_autoindex%' ORDER BY name") == schema   # 표 · 색인 · 선언 그대로(선택 B)
     assert rows(db, "SELECT name, seq FROM sqlite_sequence ORDER BY name") == sequence and rows(db, "PRAGMA foreign_key_check") == []
 
-    checked = alembic(db, "check")
-    assert checked.returncode == 0 and "No new upgrade operations detected" in checked.stdout + checked.stderr   # env.py가 암호 칸의 타입 비교를 뺀다
-
     with sqlite3.connect(db) as con:   # 마지막 정리 직전에 끊긴 것처럼: 값은 암호문, 이행 단계는 앞 — 다시 돌려도 두 번 암호화하지 않는다
         con.execute("UPDATE alembic_version SET version_num = ?", (PLAIN_HEAD,))
-    again = alembic(db, "upgrade", "head")
+    again = alembic(db, "upgrade", THIS)
     assert again.returncode == 0 and "암호화한 값 0개" in again.stdout and snapshot(db) == after
 
     back = alembic(db, "downgrade", PLAIN_HEAD, cp949=True)
     assert back.returncode == 0, back.stdout + back.stderr
     assert snapshot(db) == before   # 바이트 · 타입까지 이행 전과 같다(JSON 글자 · 0/1 정수 · NULL)
-    redirected = alembic(db, "upgrade", "head", cp949=True)
+    redirected = alembic(db, "upgrade", "head", cp949=True)   # 이번엔 head까지 — 그 뒤 이행(나이스 칸)도 cp949 창에서 돈다
     assert redirected.returncode == 0 and "암호화한 값 29개" in redirected.stdout, redirected.stderr
+    checked = alembic(db, "check")
+    assert checked.returncode == 0 and "No new upgrade operations detected" in checked.stdout + checked.stderr   # env.py가 암호 칸의 타입 비교를 뺀다
 
 
 def test_wrong_key_bad_values_or_no_key_change_nothing(tmp_path):
     """틀린 키로 되돌리기 · 읽을 수 없는 값 · 빈 키 — 멈추고 아무것도 바꾸지 않는다. 오류 문장엔 표.칸 · 행 번호만"""
     db = plain_db(tmp_path)
-    assert alembic(db, "upgrade", "head").returncode == 0
+    assert alembic(db, "upgrade", THIS).returncode == 0   # 칸 암호화 이행까지만 — 되돌리기가 이 이행 하나만 건드리게
     sealed = snapshot(db)
     refused = alembic(db, "downgrade", PLAIN_HEAD, data_key=secrets.token_urlsafe(32))
     assert refused.returncode != 0 and "풀 수 없는 암호문" in refused.stderr and "아무것도 바꾸지 않았습니다" in refused.stderr

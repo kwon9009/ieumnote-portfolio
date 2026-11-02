@@ -1,4 +1,4 @@
-"""F5-1b: 학생 기록 칸 16개의 암호화 — 칸 목록 · 왕복 · 비어 있음 규칙 · 길이 맞춤(결정 32) · SQL 비교 막기 · 시작 검사 · 진단 · DB 파일에 평문 없음.
+"""F5-1b: 학생 기록 칸 16개(+ F9-a 나이스 칸 2개)의 암호화 — 칸 목록 · 왕복 · 비어 있음 규칙 · 길이 맞춤(결정 32) · SQL 비교 막기 · 시작 검사 · 진단 · DB 파일에 평문 없음.
 
 키는 conftest의 무작위 DATA_KEY. 시험 DB(create_all)는 암호 칸을 TEXT로 만든다 — 이행한 DB와 선언만 다르고 담기는 값 · 동작은 같다.
 """
@@ -52,7 +52,10 @@ EXPECTED = {
     "students.suicide_risk": ("value", bool, 16, False, False),
     "external_results.summary": ("text",),
     "external_results.scores": ("json", 256),
+    "session_notes.neis_type": ("value", str, 64, True, False),   # F9-a — 이행 f2a3b4c5d6e7이 더한 칸(칸 암호화 이행 e1f2a3b4c5d6의 목록엔 없다)
+    "session_notes.neis_line": ("text",),
 }
+LATER = {"session_notes.neis_type", "session_notes.neis_line"}   # 칸 암호화 이행 뒤에 생긴 암호 칸 — 그 이행의 목록과 견줄 때 뺀다
 
 
 def spec_of(column_type: EncryptedType) -> tuple:
@@ -85,10 +88,10 @@ def load_migration():
     return module
 
 
-def test_encrypted_columns_are_the_fixed_sixteen():
-    """모델의 암호 칸 = 고정 목록(꼴 · 채움 크기까지). 이름표는 지금은 실제 '표.칸'과 같다 — 칸 이름을 바꾸면 이 줄만 고친다"""
+def test_encrypted_columns_are_the_fixed_list():
+    """모델의 암호 칸 = 고정 목록(꼴 · 채움 크기까지, 16 + F9-a 2). 이름표는 지금은 실제 '표.칸'과 같다 — 칸 이름을 바꾸면 이 줄만 고친다"""
     columns = check_encryption.encrypted_columns()
-    assert len(columns) == len(EXPECTED) == 16
+    assert len(columns) == len(EXPECTED) == 18
     assert {column_type.aad: spec_of(column_type) for _table, _column, column_type in columns} == EXPECTED
     assert all(column_type.aad == f"{table}.{column}" for table, column, column_type in columns)
 
@@ -100,7 +103,7 @@ def test_migration_list_matches_the_model():
     for table, column, kind in migration.COLUMNS:
         listed[f"{table}.{column}"] = (("text",) if kind == migration.TEXT else ("json", migration.JSON_BLOCK) if kind == migration.JSON
                                        else ("value", *kind))
-    assert len(migration.COLUMNS) == len(listed) and listed == EXPECTED
+    assert len(migration.COLUMNS) == len(listed) and listed == {aad: spec for aad, spec in EXPECTED.items() if aad not in LATER}
     assert migration.JSON_BLOCK == JSON_BLOCK
 
 
@@ -113,7 +116,8 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
     case = db.get(Case, 1)
     student.concern_group, student.suicide_risk = "priority", True
     case.summary = "요약 " + SECRET
-    note = SessionNote(case_id=case.id, counselor_id=me.id, held_at=datetime(2026, 10, 29, 10), content="내용 " + SECRET, next_plan="계획 " + SECRET)
+    note = SessionNote(case_id=case.id, counselor_id=me.id, held_at=datetime(2026, 10, 29, 10), content="내용 " + SECRET, next_plan="계획 " + SECRET,
+                       neis_type="자해 및 자살", neis_line="나이스 한 줄 " + SECRET)
     responses = [{"no": 1, "value": 2, "at": "2026-10-29T10:00:00", "note": "덧붙인 말 " + SECRET}, {"no": 9, "skipped": True, "at": "2026-10-29T10:01:00"}]
     run = AssessmentRun(student_id=student.id, assessment_id="phq_a", mode="onscreen", started_at=datetime(2026, 10, 29, 10),
                         responses=responses, total_score=27, band_label="다소 심한 수준", crisis_flag=True)
@@ -134,6 +138,7 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
         "students.concern_group": db.get(Student, ids["student"]).concern_group, "students.suicide_risk": db.get(Student, ids["student"]).suicide_risk,
         "cases.risk_level": db.get(Case, 1).risk_level, "cases.summary": db.get(Case, 1).summary,
         "session_notes.content": db.get(SessionNote, ids["note"]).content, "session_notes.next_plan": db.get(SessionNote, ids["note"]).next_plan,
+        "session_notes.neis_type": db.get(SessionNote, ids["note"]).neis_type, "session_notes.neis_line": db.get(SessionNote, ids["note"]).neis_line,
         "assessment_runs.responses": db.get(AssessmentRun, ids["run"]).responses, "assessment_runs.total_score": db.get(AssessmentRun, ids["run"]).total_score,
         "assessment_runs.band_label": db.get(AssessmentRun, ids["run"]).band_label, "assessment_runs.crisis_flag": db.get(AssessmentRun, ids["run"]).crisis_flag,
         "risk_alerts.detail": db.get(RiskAlert, ids["alert"]).detail, "memos.content": db.get(Memo, ids["memo"]).content,
@@ -143,6 +148,7 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
     wanted = {
         "students.concern_group": "priority", "students.suicide_risk": True, "cases.risk_level": "crisis", "cases.summary": "요약 " + SECRET,
         "session_notes.content": "내용 " + SECRET, "session_notes.next_plan": "계획 " + SECRET, "assessment_runs.responses": responses,
+        "session_notes.neis_type": "자해 및 자살", "session_notes.neis_line": "나이스 한 줄 " + SECRET,
         "assessment_runs.total_score": 27, "assessment_runs.band_label": "다소 심한 수준", "assessment_runs.crisis_flag": True,
         "risk_alerts.detail": "PHQ-A 9번 문항 · 1주일 이상 (2점)", "memos.content": "메모 " + SECRET,
         "schedule_items.title": "Wee센터 연계 회의 — 2-1-07 강하루", "schedule_items.note": "일정 메모 " + SECRET,
@@ -256,7 +262,7 @@ def test_app_code_never_puts_encrypted_columns_into_sql():
         for prop in mapper.column_attrs:
             if isinstance(prop.columns[0].type, EncryptedType):
                 attributes.setdefault(mapper.class_.__name__, []).append(prop.key)
-    assert sum(len(keys) for keys in attributes.values()) == 16
+    assert sum(len(keys) for keys in attributes.values()) == 18
     found = []
     for path in sorted((BACKEND / "app").rglob("*.py")):
         if path.name == "models.py":
@@ -465,6 +471,27 @@ def test_startup_check_reads_the_migration_step(tmp_path, monkeypatch):
     assert "    cd /opt/ieumnote/backend && runuser -u ieumnote -- env HOME=/var/lib/ieumnote .venv/bin/python -m alembic upgrade head" in demo.splitlines()
     assert "Ctrl+C" not in demo
     for engine in engines.values():
+        engine.dispose()
+
+
+def test_startup_check_asks_for_the_missing_migration(tmp_path, monkeypatch):
+    """이행을 빼먹고 새 코드로 켜면(값은 모두 암호문인데 단계가 코드보다 낮음) '없는 칸' traceback이 아니라 upgrade 문장 — 코드가 모르는 단계는 '코드를 받으라'(F9-a)"""
+    monkeypatch.setattr(check_encryption, "APP_ENV", "dev")
+    head, known = check_encryption.migration_head()
+    assert head == "f2a3b4c5d6e7" and "e1f2a3b4c5d6" in known
+    for name, step, said in (("old", "e1f2a3b4c5d6", "이행 단계(e1f2a3b4c5d6)가 지금 코드(f2a3b4c5d6e7)보다 낮습니다"), ("now", head, None),
+                             ("newer", "f0e9d8c7b6a5", "모르는 이행 단계(f0e9d8c7b6a5)")):
+        engine = make_db(tmp_path, f"{name}.db")
+        mark_step(engine, step)
+        with engine.begin() as connection:   # 암호문 한 줄 — 평문 문제는 없다
+            connection.execute(text("INSERT INTO counselors (id, email, password_hash, name, role) VALUES (1, 'a@b.kr', 'x', 'n', 'counselor')"))
+            connection.execute(text("INSERT INTO memos (counselor_id, content) VALUES (1, :c)"), {"c": crypto.encrypt(b"x", "memos.content")})
+        message = startup_error(engine)
+        if said is None:
+            assert message is None
+        else:
+            assert said in message and f"대상 DB: {tmp_path / (name + '.db')}" in message, message
+            assert ("alembic upgrade head" in message) == (name == "old")
         engine.dispose()
 
 

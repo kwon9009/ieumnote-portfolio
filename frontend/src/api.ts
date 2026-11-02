@@ -1,7 +1,7 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
 import type {
-    AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NoteCreate,
+    AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NeisTypes, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
 } from "./types"
@@ -109,6 +109,11 @@ const FIELD_MESSAGE: Record<string, string> = {
     school_year: "학년도는 네 자리 연도로 적어 주세요. (예: 2026)",
     birth_date: "생년월일은 2013-04-02 처럼 적어 주세요.",
     file: "CSV 파일을 골라 주세요.",
+    // 일지의 나이스 묶음 (F9-a) — 접힌 채 저장해도 어느 칸인지 알게(NoteForm이 이 문장을 보고 묶음을 펼친다)
+    minutes: "걸린 시간은 1~600분 사이로 적어 주세요.",
+    neis_line: "나이스 한 줄은 200자까지 쓸 수 있습니다.",
+    neis_type: "상담구분을 목록에서 골라 주세요.",
+    method: "방법을 골라 주세요.",
 }
 
 // 실패한 응답에서 화면에 보여 줄 문구를 꺼낸다
@@ -421,6 +426,19 @@ export function discardNote(noteId: number): Promise<void> {
 // 지운 일지 되살리기 (P5-5) — 종결한 케이스 · 살아 있는 일지는 서버가 409
 export function restoreNote(noteId: number): Promise<NoteOut> {
     return apiFetch<NoteOut>(`/api/notes/${noteId}/restore`, { method: "POST" })
+}
+
+// 나이스 분류 목록 (F9-a): 서버의 data/neis_types.json — 일지 칸의 상담구분 고르기. 한 번 받으면 기억한다(서버가 도는 동안 바뀌지 않는다), 실패하면 다음에 다시
+let neisTypesCache: Promise<NeisTypes> | null = null
+
+export function getNeisTypes(): Promise<NeisTypes> {
+    if (neisTypesCache === null) {
+        neisTypesCache = apiFetch<NeisTypes>("/api/notes/neis-types").catch((err) => {
+            neisTypesCache = null
+            throw err
+        })
+    }
+    return neisTypesCache
 }
 
 // 대시보드(①): 띠 · 숫자 · 담당 학생 · 알림 내역 · 오늘 일정 · 메모를 한 번에. 열 때마다 열람 기록이 남는다

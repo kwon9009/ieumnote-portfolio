@@ -113,9 +113,18 @@ class SessionNote(Base):
     case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"))
     counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))
     held_at: Mapped[datetime] = mapped_column(DateTime)  # 상담한 날짜·시각
-    kind: Mapped[str] = mapped_column(String(10), default="student", server_default=text("'student'"))  # student(학생 회기) · guardian(보호자 상담 — 회기로 세지 않는다, 4-10)
+    kind: Mapped[str] = mapped_column(String(10), default="student", server_default=text("'student'"))  # 누구와: student(학생 — 회기를 센다) · guardian(보호자) · teacher(담임/교사) · other(기타) (4-10 · F9-a, 결정 18 · 38). 나이스 중분류가 여기서 정해진다
     content: Mapped[str] = mapped_column(EncryptedText("session_notes.content"))  # 회기 내용 — 민감정보, 암호화(F5-1b)
     next_plan: Mapped[str | None] = mapped_column(EncryptedText("session_notes.next_plan"))
+    # 나이스 묶음 (F9-a, 결정 37 · 38) — 글 칸 아래 접힌 한 줄: 방법 · 걸린 시간 · 상담구분 · 한 줄. 내보내기(F9-b)가 이 칸으로 나이스 줄 · 상담관리대장을 만든다
+    method: Mapped[str] = mapped_column(String(12), default="in_person", server_default=text("'in_person'"))  # in_person(대면) · phone(전화) · online(온라인) — 나이스 상담매체
+    minutes: Mapped[int | None] = mapped_column(Integer)  # 걸린 시간(분) — 나이스 상담시간. 비어 있으면 아직 안 채움(저장은 막지 않는다 — 내보내기의 '채울 줄')
+    neis_type: Mapped[str | None] = mapped_column(EncryptedValue("session_notes.neis_type", str, block=64), default=_none)  # 나이스 상담구분('자해 및 자살' 같은 값 — 암호화, 결정 32). '누구와'의 목록(data/neis_types.json)에서. 비어 있음도 암호문
+    neis_line: Mapped[str | None] = mapped_column(EncryptedText("session_notes.neis_line"))  # 나이스 상담내용 한 줄(이름 없이) — 암호화. 비우면 내보낼 때 '대인관계 관련 개인상담'처럼 자동(F9-b)
+    # 그날의 자리 — 쓸 때 학생의 학년도 · 학년 · 반을 적어 둔다: 진급해도 지난 대장 · 나이스 줄이 바뀌지 않게. 이행 전 일지는 같은 학년도일 때만 채웠다(f2a3b4c5d6e7)
+    school_year: Mapped[int | None] = mapped_column(Integer)
+    grade: Mapped[int | None] = mapped_column(Integer)
+    class_no: Mapped[int | None] = mapped_column(Integer)
     discarded_at: Mapped[datetime | None] = mapped_column(DateTime)  # 지운 시각 = 폐기 대기 (P5-5). 비어 있으면 살아 있는 일지. 진짜 지우는 주소는 없다(공공기록물법 제27조 — 폐기는 학교 기록물 절차)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

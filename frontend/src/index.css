@@ -2310,7 +2310,7 @@ a.history-row:hover {
   color: var(--clay);
 }
 
-/* 일지 구분 (4-10): 학생 회기 · 보호자 상담 — 일지 칸의 라디오 한 줄, 목록에선 머리줄의 글자만 다르다 */
+/* 누구와 (4-10 · F9-a): 학생 · 보호자 · 담임/교사 · 기타 — 일지 칸의 라디오 한 줄, 목록에선 머리줄의 글자만 다르다 */
 .note-kind {
   display: flex;
   gap: 16px;
@@ -2337,6 +2337,79 @@ a.history-row:hover {
 
 .note[data-kind="guardian"] .note-when {
   color: var(--risk-elevated);
+}
+
+.note[data-kind="teacher"] .note-when,
+.note[data-kind="other"] .note-when {
+  color: var(--ink-soft);
+}
+
+/* 나이스 묶음 (F9-a, 결정 37): 일지 칸에선 접힌 한 줄 요약 + '바꾸기'(펼치면 방법 · 걸린 시간 · 상담구분 · 한 줄), 카드에선 흐린 한 줄 */
+.note-neis-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.note-neis-label {
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.note-neis-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.note-minutes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  font-size: 14px;
+}
+
+.note-minutes legend {
+  padding: 0;
+  margin-bottom: 4px;
+  color: var(--ink-muted);
+}
+
+.note-minutes-own {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.note-form .note-minutes-own input {
+  width: 80px;
+}
+
+.note-neis-warn {
+  margin: 0;
+  font-size: 13px;
+  color: var(--risk-elevated);
+}
+
+.note-neis-none {
+  margin: 0;
+  font-size: 13px;
+}
+
+.note-neis {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--ink-muted);
 }
 
 /* 월간 일정 (4-11): 월요일 시작 7칸 격자 + 아래 날짜 패널(홈과 같은 줄). 오늘 칸은 시안(⑪)대로 옅은 바탕 + 이끼색 숫자 */
@@ -2866,6 +2939,10 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   .app-main {
     padding: 0;
     border: 0;
+  }
+
+  .note-neis[data-empty="true"] {
+    display: none;  /* 아직 안 채운 나이스 줄은 파일철 인쇄에 찍지 않는다(채운 줄은 남긴다) */
   }
 
   .risk-select,

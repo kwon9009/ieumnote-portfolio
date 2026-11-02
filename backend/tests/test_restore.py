@@ -440,6 +440,15 @@ def test_every_column_change_is_listed(made, capsys):
     assert "없음(" not in out
 
 
+def test_seat_of_the_day_is_not_a_hand_edit(made, capsys):
+    """일지의 그날의 자리(학년도 · 학년 · 반, F9-a)는 앱이 쓸 때 채우는 칸 — 백업 뒤 이행 · 자리 변경으로 달라져도 '고친 일지'로 세지 않는다"""
+    db_file, backup, _ = made
+    with closing(sqlite3.connect(db_file)) as con, con:
+        con.execute("UPDATE session_notes SET school_year = 2026, grade = 2, class_no = 4 WHERE id = 1")
+    code, out = run(capsys, backup, db_file=db_file)
+    assert code == 0 and "4 복구하면 바뀌는 것: 없음" in out and "고친 일지" not in out
+
+
 def test_preview_of_an_old_step_backup_leaves_no_plain_copy(made, old_db, tmp_path, capsys):
     """옛 이행 단계의 백업도 미리 보기는 임시 사본으로 올려 보고 지운다 — DB 폴더에 평문 사본이 남지 않는다"""
     db_file, _backup, before = made

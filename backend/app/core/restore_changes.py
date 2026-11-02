@@ -261,7 +261,7 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
                 revived[whose] += 1
             elif note["discarded_at"] is None and old["discarded_at"] is not None:
                 hidden_again[whose] += 1
-            if _differs(note, old, ("discarded_at",)):
+            if _differs(note, old, ("discarded_at", "school_year", "grade", "class_no")):   # 그날의 자리는 앱이 쓸 때만 채운다 — 손으로 고친 것이 아니다
                 edited[whose] += 1
         for whose, days in added.items():
             found[whose].append((f"일지 {len(days)}({_days(days)})", False))
