@@ -61,7 +61,7 @@ def session_started_at(payload: dict) -> datetime:
 def decode_access_token(token: str) -> int | None:  # token: str : 로그인 토큰 문자열, 반환값 : 상담사 번호(int) 또는 None
     """토큰의 도장과 만료를 확인하고 상담사 번호를 꺼낸다. 위조,만료,형식 오류면 None을 반환"""
     payload = decode_access_token_payload(token)
-    if payload is None:
+    if payload is None or payload.get("scope") is not None:  # 학생 기기의 실시 토큰(scope take, F6)은 상담사 토큰이 아니다
         return None
     try:
         return int(payload["sub"])  # 상담사 번호를 꺼내서 반환. str → int로 변환
@@ -70,3 +70,22 @@ def decode_access_token(token: str) -> int | None:  # token: str : 로그인 토
 
 # 없는 이메일로 로그인할 때도 같은 시간이 걸리게, 비교용으로 쓰는 가짜 해시 (로그인 API에서 사용)
 DUMMY_HASH = hash_password("dummy-password-for-timing")
+
+
+# ── 학생 기기의 실시 토큰 (F6) ──
+
+def create_take_token(run_id: int, key: str, expires_at: datetime) -> str:
+    """코드를 연 학생 기기에 주는 토큰: 실시 하나(sub) · 코드 줄의 무작위 값(key) · 만료. scope가 take라 상담사 주소에선 통하지 않는다."""
+    payload = {"sub": str(run_id), "scope": "take", "key": key, "iat": datetime.now(timezone.utc), "exp": expires_at}
+    return jwt.encode(payload, JWT_SECRET, algorithm=ALGORITHM)
+
+
+def decode_take_token(token: str) -> tuple[int, str] | None:
+    """실시 토큰에서 (실시 번호, 코드 줄의 무작위 값). 상담사 토큰 · 위조 · 만료면 None."""
+    payload = decode_access_token_payload(token)
+    if payload is None or payload.get("scope") != "take":
+        return None
+    try:
+        return int(payload["sub"]), str(payload["key"])
+    except (KeyError, TypeError, ValueError):
+        return None

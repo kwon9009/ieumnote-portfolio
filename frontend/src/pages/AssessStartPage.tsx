@@ -1,17 +1,21 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 
-import { ApiError, getAssessments, getRoster, getStudents, startRun } from "../api"
+import { ApiError, createRunCode, getAssessments, getRoster, getStudents, startRun } from "../api"
 import { studentLabel, studentMatches, todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
 import type { AssessmentListItem, RunMode } from "../types"
 import SoonTag from "../components/SoonTag"
 
 // 실시 방식 (DEV_FLOW 결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C)은 고르는 줄이 아니라 '준비 중' 글 한 줄 (F1, 결정 27 — 4-2-d를 뒤집음)
-// 설명 글은 두지 않는다 — 제목이 할 일을 말하고, 상담사가 미리 알아야 할 한 가지(비밀번호)만 note로
-const MODES: { mode: RunMode; title: string; note?: string }[] = [
+// '다른 기기에서 실시'(F6, 결정 72)는 화면 실시(onscreen)를 학생 기기에서 여는 것 — 서버의 방식은 onscreen이고, 코드 화면으로 간다
+// 설명 글은 두지 않는다 — 제목이 할 일을 말하고, 상담사가 미리 알아야 할 한 가지(비밀번호 · 코드)만 note로
+type StartMode = RunMode | "remote"
+
+const MODES: { mode: StartMode; title: string; note?: string }[] = [
   { mode: "paper", title: "종이 실시 (회수한 응답을 입력)" },
   { mode: "onscreen", title: "화면 실시 (학생이 이 화면에서 답함)", note: "끝낼 때 상담사 비밀번호가 필요합니다" },
+  { mode: "remote", title: "다른 기기에서 실시 (태블릿 · 휴대폰 · 옆 PC)", note: "6자리 코드를 학생 기기에서 칩니다" },
 ]
 
 // 고르기 목록의 한 줄: 내 담당 학생(위험도)과 담당 없는 학생('담당 없음' — 검사를 시작하면 내 학생이 된다, 결정 17). 다른 선생님의 학생은 목록에 없다(서버가 404)
@@ -33,7 +37,7 @@ function AssessStartPage() {
   const [picking, setPicking] = useState(false) // 학생 고르기 목록을 펼쳤는가
   const [query, setQuery] = useState("") // 이름 · 학년-반 찾기 칸
   const [assessmentId, setAssessmentId] = useState("") // 고른 검사. "" = 아직 안 고름
-  const [mode, setMode] = useState<RunMode>("onscreen")
+  const [mode, setMode] = useState<StartMode>("onscreen")
   const [administeredOn, setAdministeredOn] = useState(todayISO()) // 종이 입력만: 학생이 답한 날 (기본 오늘, 오늘 이후 불가)
   const [loadError, setLoadError] = useState("") // 화면을 못 불러왔을 때
   const [error, setError] = useState("") // 시작을 못 했을 때
@@ -90,7 +94,12 @@ function AssessStartPage() {
     setError("")
     setStarting(true)
     try {
-      const run = await startRun(studentId, assessmentId, mode, administeredOn) // 학생 · 검사 · 방식 (+ 종이면 실시일). 시작 시각은 서버가
+      const run = await startRun(studentId, assessmentId, mode === "remote" ? "onscreen" : mode, administeredOn) // 학생 · 검사 · 방식 (+ 종이면 실시일). 시작 시각은 서버가
+      if (mode === "remote") {
+        await createRunCode(String(run.id)) // 코드를 만들고 코드 화면으로 (F6)
+        navigate(`/runs/${run.id}/code`, { replace: location.key !== "default" })
+        return
+      }
       // 종이(A)면 상담사의 응답 입력 화면(2-6)으로, 화면(B)이면 학생 검사 화면(⑦)으로.
       // replace : 시작 화면은 거쳐 가는 단계 — 다음 화면의 '← 돌아가기'와 '이 실시 지우기'(4-2-c) 뒤의 이동이 케이스 · 학생 화면으로 바로 가게.
       // 주소를 직접 쳐서 연 첫 페이지면(앞 항목이 없으면) 그대로 둔다
@@ -241,7 +250,7 @@ function AssessStartPage() {
       <div className="assess-start-actions">
         {/* 단추 위 안내 · '취소' · 바닥글은 두지 않는다 — 제목과 단추가 할 일을 말한다 (4-2-d) */}
         <button type="submit" className="fill-button" disabled={student === null || assessmentId === "" || starting || (mode === "paper" && administeredOn === "")}>
-          {starting ? "시작하는 중…" : mode === "paper" ? "응답 입력 시작" : "검사 모드로 시작"}
+          {starting ? "시작하는 중…" : mode === "paper" ? "응답 입력 시작" : mode === "remote" ? "코드 만들기" : "검사 모드로 시작"}
         </button>
       </div>
       {error && <p className="form-error">{error}</p>}

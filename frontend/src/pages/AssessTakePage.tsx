@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react"
 import { useNavigate, useParams } from "react-router"
 
-import { ApiError, getMe, getRunForm, getSavedEmail, login, saveAnswer, submitRun } from "../api"
+import { ApiError, clearTakeToken, getMe, getRunForm, getSavedEmail, login, saveAnswer, submitRun, takeAnswer, takeForm, takeSubmit } from "../api"
 import { endTestMode, startTestMode } from "../testMode"
 import type { AnswerIn, RunForm } from "../types"
 
@@ -14,8 +14,10 @@ const EMPTY_DRAFT: Draft = { value: null, note: "" }
 // 상담사 틀(AppLayout) 밖이라 메뉴가 없다. 위기 응답에도 화면은 똑같이 넘어간다 — 서버가 점수 · 위기 여부를 보내지 않으므로
 // 문항을 받으면 이 탭은 검사 모드(testMode.ts) — 뒤로 가기 · 새로고침을 해도 이 화면으로 돌아와 저장된 답부터 이어서 연다
 // 앱 밖으로 나가려 하면 브라우저가 한 번 묻는다(beforeunload)
-function AssessTakePage() {
-  const { runId = "" } = useParams() // 주소 /runs/:runId/take의 값 (글자)
+// device (F6): 학생 기기에서 코드로 연 검사 — 주소는 /take, 요청은 실시 토큰으로(takeForm · takeAnswer · takeSubmit), 검사 모드 잠금 · 선생님 확인은 없다(기기가 다르니까).
+// 마치면 토큰을 지우고 '기기를 선생님께 돌려주세요'
+function AssessTakePage({ device = false }: { device?: boolean }) {
+  const { runId = "" } = useParams() // 주소 /runs/:runId/take의 값 (글자). 학생 기기(/take)에선 비어 있다 — 토큰이 실시를 가리킨다
   const [form, setForm] = useState<RunForm | null>(null) // null = 아직 불러오는 중
   const [loadError, setLoadError] = useState("")
   const [step, setStep] = useState<"intro" | "items" | "done">("intro") // 첫 안내 → 문항들 → 마침
@@ -30,8 +32,10 @@ function AssessTakePage() {
   useEffect(() => {
     async function load() {
       try {
-        const loaded = await getRunForm(runId)
-        startTestMode(runId) // 이제 이 탭은 검사 모드 — 상담사 화면으로 가려면 비밀번호가 필요하다
+        const loaded = device ? await takeForm() : await getRunForm(runId)
+        if (!device) {
+          startTestMode(runId) // 이제 이 탭은 검사 모드 — 상담사 화면으로 가려면 비밀번호가 필요하다
+        }
         // 이어서 하기: 저장된 답을 화면의 '고른 것'으로 되살리고, 아직 저장하지 않은 첫 문항부터 연다
         const restored: Record<number, Draft> = {}
         for (const saved of loaded.answers) {
@@ -54,7 +58,7 @@ function AssessTakePage() {
       }
     }
     load()
-  }, [runId])
+  }, [runId, device])
 
   // 검사 중에 이 페이지를 떠나려 하면(뒤로 가기로 앱 밖까지 · 창 닫기 · 새로고침) 브라우저가 한 번 묻는다
   // 앱 안의 이동은 문지기가 검사 화면으로 돌려보내지만, 앱 밖으로 나가는 것은 브라우저가 정하는 일이라 '묻기'까지만 할 수 있다
@@ -70,7 +74,7 @@ function AssessTakePage() {
     return () => window.removeEventListener("beforeunload", warn) // 화면을 떠나거나 다 마치면 떼어 낸다
   }, [answering])
 
-  const openExit = () => setExiting(true)
+  const openExit = device ? undefined : () => setExiting(true) // 학생 기기엔 '종료는 선생님만'이 없다 — 상담사 PC가 따로 있다
 
   if (ended) {
     return <TestModeEnded runId={runId} />
@@ -95,7 +99,7 @@ function AssessTakePage() {
       <TakeFrame progress={1} onExit={openExit}>
         <div className="take-body">
           <p className="take-question">다 마쳤어요. 끝까지 해 줘서 고마워요.</p>
-          <p className="take-text">선생님께 다 했다고 알려 주세요.</p>
+          <p className="take-text">{device ? "기기를 선생님께 돌려주세요." : "선생님께 다 했다고 알려 주세요."}</p>
         </div>
       </TakeFrame>
     )
@@ -136,9 +140,18 @@ function AssessTakePage() {
     setError("")
     setSaving(true)
     try {
-      await saveAnswer(runId, item.no, answer)
+      if (device) {
+        await takeAnswer(item.no, answer)
+      } else {
+        await saveAnswer(runId, item.no, answer)
+      }
       if (last) {
-        await submitRun(runId) // 돌아오는 것은 '받았음'(204)뿐 — 점수 · 위기 여부는 오지 않는다
+        if (device) {
+          await takeSubmit()
+          clearTakeToken() // 이 기기에 남는 것은 없다
+        } else {
+          await submitRun(runId) // 돌아오는 것은 '받았음'(204)뿐 — 점수 · 위기 여부는 오지 않는다
+        }
         setStep("done")
       } else {
         setIndex(index + 1)

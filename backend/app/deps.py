@@ -6,9 +6,9 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import or_
 from sqlalchemy.orm import Query, Session
 
-from .core.security import decode_access_token
+from .core.security import decode_access_token, decode_take_token
 from .database import get_db
-from .models import Assessment, AssessmentRun, AuditLog, Case, Counselor, Memo, RiskAlert, SessionNote, Student
+from .models import Assessment, AssessmentRun, AuditLog, Case, Counselor, Memo, RiskAlert, SessionNote, Student, RunCode
 
 # 요청 머리말(Authorization: Bearer <로그인 토큰>)에서 토큰을 꺼내는 도구
 # 토큰이 아예 없으면 401. tokenUrl은 /docs의 Authorize 버튼이 로그인할 주소
@@ -181,6 +181,26 @@ def get_open_run(run: Annotated[AssessmentRun, Depends(get_my_run)]) -> Assessme
     if run.finished_at is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 제출한 검사입니다.")
     return run
+
+def get_take_run(
+        token: Annotated[str, Depends(oauth2_scheme)],
+        db: Annotated[Session, Depends(get_db)],
+) -> AssessmentRun:
+    """학생 기기의 실시 토큰(F6)으로 그 실시를 돌려준다. 코드를 다시 만들었거나(옛 코드 줄이 없다) 시간이 지났으면 401 — 학생 말투로."""
+    claims = decode_take_token(token)
+    code = db.query(RunCode).filter(RunCode.run_id == claims[0]).first() if claims is not None else None
+    if code is None or code.key != claims[1]:  # 코드를 다시 만들면 key가 바뀐다 — 옛 토큰은 여기서 걸린다
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="코드의 시간이 지났어요. 선생님께 새 코드를 받아 주세요.",
+                            headers={"WWW-Authenticate": "Bearer"})
+    return code.run
+
+
+def get_take_open_run(run: Annotated[AssessmentRun, Depends(get_take_run)]) -> AssessmentRun:
+    """학생 기기의 실시가 아직 제출 전이면 돌려준다. 제출했으면 409 — 학생 화면은 '다 마쳤어요'를 보여 준다."""
+    if run.finished_at is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 제출한 검사입니다.")
+    return run
+
 
 def usable_assessments(db: Session, counselor: Counselor) -> Query:
     """이 상담사가 지금 쓸 수 있는 검사: 사용 중(active)이고, 기본 제공이거나 자기가 등록한 것.

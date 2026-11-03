@@ -4,7 +4,7 @@ import type {
     AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NeisTypes, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
-    LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn,
+    LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn, RunCodeOut, GoOut,
 } from "./types"
 import { getTestRun } from "./testMode"
 
@@ -578,4 +578,65 @@ export function getBackupStatus(): Promise<BackupStatus> {
 // 지금 백업 (F5-2b): 끝나면 새 상태. 실패 까닭은 서버가 한 줄(detail)로 — 접속기록에 누른 상담사 한 줄
 export function backupNow(): Promise<BackupStatus> {
     return apiFetch<BackupStatus>("/api/backup", { method: "POST" })
+}
+
+// ── 다른 기기에서 실시 (F6, 결정 72) ──
+
+// 상담사 쪽: 실시에 1회용 코드를 만든다(있으면 새것으로). 상태는 3초마다 background로 — 401이어도 만료 창을 띄우지 않는다
+export function createRunCode(runId: string): Promise<RunCodeOut> {
+    return apiFetch<RunCodeOut>(`/api/runs/${runId}/code`, { method: "POST" })
+}
+
+export function getRunCode(runId: string): Promise<RunCodeOut> {
+    return apiFetch<RunCodeOut>(`/api/runs/${runId}/code`, {}, { background: true })
+}
+
+// 학생 기기 쪽: 토큰은 이 탭에만(sessionStorage) — 상담사 토큰(localStorage)과 다른 칸이고, 탭을 닫으면 사라진다
+export const TAKE_KEY = "ieumnote.take"
+
+export function getTakeToken(): string | null {
+    return sessionStorage.getItem(TAKE_KEY)
+}
+
+export function clearTakeToken(): void {
+    sessionStorage.removeItem(TAKE_KEY)
+}
+
+// 코드를 열어 실시 토큰을 받는다. 틀리면 404 · 이미 열렸으면 409 · 여러 번 틀리면 429 — 문구는 서버의 것 그대로
+export async function openCode(code: string): Promise<void> {
+    const res = await fetch("/api/go", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) })
+    if (!res.ok) {
+        throw new ApiError(res.status, await errorMessage(res))
+    }
+    const body = (await res.json()) as GoOut
+    sessionStorage.setItem(TAKE_KEY, body.access_token)
+}
+
+// 학생 기기의 요청: 실시 토큰만 붙인다. 상담사용 apiFetch를 거치지 않는다 — 401이 와도 상담사 만료 창이 아니라 그 자리의 문구로
+async function takeFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const headers = new Headers(init.headers)
+    const token = getTakeToken()
+    if (token) {
+        headers.set("Authorization", `Bearer ${token}`)
+    }
+    const res = await fetch(path, { ...init, headers })
+    if (!res.ok) {
+        throw new ApiError(res.status, await errorMessage(res))
+    }
+    if (res.status === 204) {
+        return undefined as T
+    }
+    return res.json()
+}
+
+export function takeForm(): Promise<RunForm> {
+    return takeFetch<RunForm>("/api/take/form")
+}
+
+export function takeAnswer(no: number, body: AnswerIn): Promise<void> {
+    return takeFetch<void>(`/api/take/answers/${no}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+}
+
+export function takeSubmit(): Promise<void> {
+    return takeFetch<void>("/api/take/submit", { method: "POST" })
 }

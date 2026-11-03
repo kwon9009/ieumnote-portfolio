@@ -613,3 +613,18 @@ export type CsvResult = {
     skipped: number                 // 같은 자리 · 같은 이름 — 이미 있는 학생
     conflicts: CsvConflict[]
 }
+
+// ── 다른 기기에서 실시 (F6, schemas/remote.py) ──
+
+// GET · POST /api/runs/{id}/code — 코드와 진행 상태 (상담사 화면이 3초마다 받는다)
+export type RunCodeOut = {
+    code: string            // 6자리
+    expires_at: string      // 한국 시간. 지나면 못 연다
+    opened_at: string | null    // 학생 기기가 연 시각
+    finished_at: string | null  // 제출했으면 그 시각
+    seen_count: number
+    item_count: number
+}
+
+// POST /api/go — 학생 기기의 실시 토큰
+export type GoOut = { access_token: string; token_type: string; expires_at: string }

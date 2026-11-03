@@ -7,9 +7,11 @@ import AssessStartPage from "./pages/AssessStartPage"
 import AssessTakePage from "./pages/AssessTakePage"
 import CasePage from "./pages/CasePage"
 import DashboardPage from "./pages/DashboardPage"
+import GoPage from "./pages/GoPage"
 import LoginPage from "./pages/LoginPage"
 import PaperEntryPage from "./pages/PaperEntryPage"
 import PlannedPage from "./pages/PlannedPage"
+import RunCodePage from "./pages/RunCodePage"
 import RunResultPage from "./pages/RunResultPage"
 import StudentPage from "./pages/StudentPage"
 import StudentsPage from "./pages/StudentsPage"
@@ -22,6 +24,9 @@ function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      {/* 학생 기기의 입구와 검사 화면 (F6): 로그인 없이 — 코드로 받은 실시 토큰만 쓴다 */}
+      <Route path="/go" element={<GoPage />} />
+      <Route path="/take" element={<AssessTakePage device />} />
 
       {/* path 없는 Route: 주소를 차지하지 않고, 안쪽 화면들을 바깥에서 감싸기만 한다 */}
       <Route element={<RequireLogin />}>
@@ -39,6 +44,7 @@ function App() {
             <Route path="/assess" element={<AssessStartPage />} />
             <Route path="/assess/sheet/:assessmentId" element={<SheetPrintPage />} />  {/* 인쇄용 검사지 (F8) */}
             <Route path="/runs/:runId" element={<RunResultPage />} />
+            <Route path="/runs/:runId/code" element={<RunCodePage />} />  {/* 다른 기기에서 실시: 코드 화면 (F6) */}
             <Route path="/runs/:runId/paper" element={<PaperEntryPage />} />
             <Route path="/planned" element={<PlannedPage />} />  {/* 준비 중인 기능 (F1, 결정 27) — 메뉴가 아니라 머리말 이름 옆 링크 */}
             <Route path="*" element={<p>없는 주소입니다. <Link to="/">← 홈으로</Link></p>} />

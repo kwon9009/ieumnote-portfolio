@@ -215,6 +215,24 @@ class AssessmentRun(Base):
     student: Mapped["Student"] = relationship()  # 누구의 검사인가 — '내 학생의 검사인가' 확인에 쓴다
     assessment: Mapped["Assessment"] = relationship()  # 무슨 검사인가 — 문항 · 채점 규칙을 여기서 읽는다
 
+
+class RunCode(Base):
+    """다른 기기에서 실시 (F6, 결정 72): 한 실시에 1회용 6자리 코드. 학생 기기는 이 코드로만 들어온다 — 상담사 토큰은 가지 않는다.
+    2시간 뒤 만료, 한 번 열리면(opened_at) 다른 기기는 거절. 코드를 다시 만들면 이 줄을 지우고 새로 넣는다(옛 토큰도 무효)."""
+    __tablename__ = "run_codes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("assessment_runs.id"), unique=True)
+    code: Mapped[str] = mapped_column(String(6), index=True)
+    key: Mapped[str] = mapped_column(String(32))  # 토큰에 품는 무작위 값 — 코드를 다시 만들면 바뀌어 옛 토큰이 안 맞는다
+    expires_at: Mapped[datetime] = mapped_column(DateTime)  # 한국 시간
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime)  # 학생 기기가 연 시각
+    created_by: Mapped[int] = mapped_column(ForeignKey("counselors.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    run: Mapped["AssessmentRun"] = relationship()
+
+
 class RiskAlert(Base):
     """위기 알림. "알림이 갔는가"(created_at)와 "사람이 확인했는가(acknowledged_*)를 따로 남긴다 - 확인 처리는 P4 4-2."""
     __tablename__ = "risk_alerts"
