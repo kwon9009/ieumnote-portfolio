@@ -626,5 +626,47 @@ export type RunCodeOut = {
     item_count: number
 }
 
-// POST /api/go — 학생 기기의 실시 토큰
-export type GoOut = { access_token: string; token_type: string; expires_at: string }
+// POST /api/go — run: 학생 기기의 실시 토큰 / class: 학급 세션(F7) — 번호를 고른 뒤 토큰을 받는다
+export type GoOut = {
+    kind: "run" | "class"
+    access_token: string | null
+    token_type: string
+    expires_at: string | null
+    class_label: string | null      // "2학년 1반"
+    assessment_name: string | null
+    numbers: { number: number; status: "none" | "joined" | "done" | "other" }[] | null  // 출석번호와 상태 — 이름은 없다
+}
+
+// ── 학급 실시 (F7, schemas/classroom.py) ──
+
+export type SessionCreate = { assessment_id: string; grade: number; class_no: number }
+
+export type SessionRow = {
+    number: number
+    name: string
+    student_id: number
+    run_id: number | null
+    status: "none" | "joined" | "done" | "other"   // 안 함 · 답하는 중 · 제출 · 다른 선생님 담당
+    seen_count: number
+    total_score: number | null
+    band_label: string | null
+}
+
+export type SessionOut = {
+    id: number
+    code: string
+    assessment_id: string
+    assessment_name: string
+    school_year: number
+    grade: number
+    class_no: number
+    label: string
+    expires_at: string
+    closed_at: string | null
+    item_count: number
+    rows: SessionRow[]
+    joined: number
+    done: number
+}
+
+export type SessionBrief = { id: number; label: string; assessment_name: string; code: string; done: number; total: number }

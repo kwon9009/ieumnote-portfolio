@@ -22,7 +22,7 @@ function check(name, ok, detail = "") { total++; if (ok) passed++; console.log(`
 // ── 정적 검사 ① 소스의 <button>마다 className에 계층 클래스가 있는가 — 조건에 따라서만 그려지는 단추까지 본다.
 // TypeScript 파서로 읽으므로 주석 · 문자열 속 따옴표나 '<button'에 흔들리지 않는다. className을 낱말로 나눠 이름이 꼭 맞아야 한다('period-chip'은 'chip'이 아니다).
 // 예외: 달력 칸(calendar-cell)과 학생 검사 화면 단추(take-*)는 자기 모양, 로그인 · 잠금 창의 제출 단추(type="submit")는 '.login form button' 모양
-const TIERS = new Set(["fill-button", "line-button", "link-button", "chip", "calendar-cell", "take-primary", "take-skip", "take-exit"])
+const TIERS = new Set(["fill-button", "line-button", "link-button", "chip", "calendar-cell", "take-primary", "take-skip", "take-exit", "go-number"])  // go-number: 학생 PC의 출석번호 버튼(F7) — 손가락 크기의 고르기 칸
 const SUBMIT_EXEMPT = ["pages/LoginPage.tsx", "components/SessionExpired.tsx"]
 function tsxFiles(dir) {
   return readdirSync(dir).flatMap((name) => {

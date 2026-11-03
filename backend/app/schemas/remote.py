@@ -1,5 +1,6 @@
 """다른 기기에서 실시 스키마 (F6): 상담사 쪽 코드 상태 · 학생 기기의 코드 입력"""
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -19,8 +20,18 @@ class GoIn(BaseModel):
     code: str = Field(min_length=6, max_length=7)
 
 
+class NumberOut(BaseModel):
+    """학급 실시(F7)의 출석번호 하나와 상태 — 이름은 없다."""
+    number: int
+    status: Literal["none", "joined", "done", "other"]
+
+
 class GoOut(BaseModel):
-    """학생 기기의 실시 토큰 — 문항 받기 · 답 저장 · 제출만 된다. 상담사 정보는 없다."""
-    access_token: str
+    """코드를 연 결과. run: 실시 토큰(문항 받기 · 답 저장 · 제출만, 상담사 정보 없음). class: 학급 세션 — 번호를 고른 뒤 토큰을 받는다(F7)."""
+    kind: Literal["run", "class"]
+    access_token: str | None = None
     token_type: str = "bearer"
-    expires_at: datetime
+    expires_at: datetime | None = None
+    class_label: str | None = None  # "2학년 1반"
+    assessment_name: str | None = None
+    numbers: list[NumberOut] | None = None

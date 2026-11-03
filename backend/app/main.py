@@ -21,7 +21,7 @@ from .core import backups, restore_mark, restores, server_lock
 from .core.config import DOCS_ENABLED, FRONTEND_DIST
 from .core.crypto import DecryptError
 from .database import engine
-from .routers import alerts, assessments, auth, backup, cases, dashboard, external, health, memos, notes, paper, remote, runs, schedule, students
+from .routers import alerts, assessments, auth, backup, cases, classroom, dashboard, external, health, memos, notes, paper, remote, runs, schedule, students
 from .core.request_context import ClientIPMiddleware
 
 log = logging.getLogger("uvicorn.error")  # uvicorn이 터미널(시연 서버는 journald)에 찍는 기록
@@ -134,6 +134,7 @@ app.include_router(backup.router, prefix="/api")     # /api/backup (백업 상�
 app.include_router(paper.router, prefix="/api")      # /api/assessments/{id}/sheet (인쇄 배치표) · /api/runs/{id}/scan (찍은 검사지 읽기, F8)
 app.include_router(external.router, prefix="/api")   # /api/students/{id}/external-results (적기) · /api/external-results/{id} (고치기 · 지우기, F10)
 app.include_router(remote.router, prefix="/api")     # /api/runs/{id}/code (다른 기기 코드) · /api/go (학생 기기 코드 열기) · /api/take/* (학생 기기 문항 · 저장 · 제출, F6)
+app.include_router(classroom.router, prefix="/api")  # /api/class-sessions (학급 세션 열기 · 현황 · 닫기) · /api/class/{code}/join (학생 PC 출석번호, F7)
 
 
 mimetypes.add_type("font/woff2", ".woff2")  # 윈도우의 mimetypes 표엔 woff2가 없어 글꼴이 octet-stream으로 나간다 — 브라우저는 받지만 바로잡아 둔다

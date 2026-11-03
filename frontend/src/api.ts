@@ -4,7 +4,7 @@ import type {
     AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NeisTypes, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
-    LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn, RunCodeOut, GoOut,
+    LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, SessionBrief, SessionCreate, SessionOut,
 } from "./types"
 import { getTestRun } from "./testMode"
 
@@ -602,14 +602,46 @@ export function clearTakeToken(): void {
     sessionStorage.removeItem(TAKE_KEY)
 }
 
-// 코드를 열어 실시 토큰을 받는다. 틀리면 404 · 이미 열렸으면 409 · 여러 번 틀리면 429 — 문구는 서버의 것 그대로
-export async function openCode(code: string): Promise<void> {
+// 코드를 연다. 실시 코드면 토큰을 받아 두고(run), 학급 세션 코드면 번호 목록을 돌려준다(class, F7). 틀리면 404 · 이미 열렸으면 409 · 여러 번 틀리면 429 — 문구는 서버의 것 그대로
+export async function openCode(code: string): Promise<GoOut> {
     const res = await fetch("/api/go", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) })
     if (!res.ok) {
         throw new ApiError(res.status, await errorMessage(res))
     }
     const body = (await res.json()) as GoOut
-    sessionStorage.setItem(TAKE_KEY, body.access_token)
+    if (body.kind === "run" && body.access_token !== null) {
+        sessionStorage.setItem(TAKE_KEY, body.access_token)
+    }
+    return body
+}
+
+// 학급 실시(F7): 출석번호를 고르면 그 학생의 실시 토큰 — 이미 제출한 번호 · 다른 선생님 학생이면 409, 명단에 없으면 404
+export async function joinClass(code: string, number: number): Promise<void> {
+    const res = await fetch(`/api/class/${code}/join`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ number }) })
+    if (!res.ok) {
+        throw new ApiError(res.status, await errorMessage(res))
+    }
+    const body = (await res.json()) as GoOut
+    if (body.access_token !== null) {
+        sessionStorage.setItem(TAKE_KEY, body.access_token)
+    }
+}
+
+// 상담사 쪽 학급 세션 (F7): 열기 · 열린 것 목록 · 현황(5초마다 background) · 닫기
+export function createClassSession(body: SessionCreate): Promise<SessionOut> {
+    return apiFetch<SessionOut>("/api/class-sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+}
+
+export function getClassSessions(): Promise<SessionBrief[]> {
+    return apiFetch<SessionBrief[]>("/api/class-sessions")
+}
+
+export function getClassSession(sessionId: string): Promise<SessionOut> {
+    return apiFetch<SessionOut>(`/api/class-sessions/${sessionId}`, {}, { background: true })
+}
+
+export function closeClassSession(sessionId: string): Promise<SessionOut> {
+    return apiFetch<SessionOut>(`/api/class-sessions/${sessionId}/close`, { method: "POST" })
 }
 
 // 학생 기기의 요청: 실시 토큰만 붙인다. 상담사용 apiFetch를 거치지 않는다 — 401이 와도 상담사 만료 창이 아니라 그 자리의 문구로

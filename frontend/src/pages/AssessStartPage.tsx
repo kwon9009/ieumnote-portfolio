@@ -5,9 +5,8 @@ import { ApiError, createRunCode, getAssessments, getRoster, getStudents, startR
 import { studentLabel, studentMatches, todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
 import type { AssessmentListItem, RunMode } from "../types"
-import SoonTag from "../components/SoonTag"
 
-// 실시 방식 (DEV_FLOW 결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C)은 고르는 줄이 아니라 '준비 중' 글 한 줄 (F1, 결정 27 — 4-2-d를 뒤집음)
+// 실시 방식 (DEV_FLOW 결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C, F7)은 반을 고르는 다른 화면(/assess/class)으로 가는 링크 한 줄
 // '다른 기기에서 실시'(F6, 결정 72)는 화면 실시(onscreen)를 학생 기기에서 여는 것 — 서버의 방식은 onscreen이고, 코드 화면으로 간다
 // 설명 글은 두지 않는다 — 제목이 할 일을 말하고, 상담사가 미리 알아야 할 한 가지(비밀번호 · 코드)만 note로
 type StartMode = RunMode | "remote"
@@ -242,8 +241,8 @@ function AssessStartPage() {
               <p className="muted assess-sheet">{chosen.name}는 아직 인쇄용 검사지가 없습니다. 학교에서 쓰던 종이로 실시하고 응답을 입력하세요.</p>
             )
           )}
-          {/* 학급 실시(방식 C): 고르는 줄이 아니라 글 한 줄 — 비활성 단추 · 막다른 클릭 없이 (결정 27) */}
-          <p className="mode-soon"><SoonTag name="class_mode" /></p>
+          {/* 학급 실시(방식 C, F7): 학생이 아니라 반을 고르므로 다른 화면 — 여기선 가는 길만 */}
+          <p className="mode-class"><Link to="/assess/class">학급 실시 (컴퓨터실에서 반 전체) →</Link></p>
         </fieldset>
       </div>
 

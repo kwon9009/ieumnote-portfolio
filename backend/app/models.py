@@ -211,6 +211,7 @@ class AssessmentRun(Base):
     crisis_flag: Mapped[bool] = mapped_column(EncryptedValue("assessment_runs.crisis_flag", bool, nullable=False), default=False)   # 위기 규칙이 걸렸는가 — 넷 다 암호화(결정 32)
     started_at: Mapped[datetime] = mapped_column(DateTime)  # 한국 시간 - 주소(API)에서 채운다
     finished_at: Mapped[datetime | None] = mapped_column(DateTime)  # 비어 있으면 아직 제출 전
+    session_id: Mapped[int | None] = mapped_column(Integer)  # 학급 실시(F7)에서 만든 실시면 그 세션 번호(class_sessions.id). 혼자 한 실시는 비어 있다
 
     student: Mapped["Student"] = relationship()  # 누구의 검사인가 — '내 학생의 검사인가' 확인에 쓴다
     assessment: Mapped["Assessment"] = relationship()  # 무슨 검사인가 — 문항 · 채점 규칙을 여기서 읽는다
@@ -231,6 +232,25 @@ class RunCode(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     run: Mapped["AssessmentRun"] = relationship()
+
+
+class ClassSession(Base):
+    """학급 실시 (F7, 결정 73): 한 반에 세션 코드 하나. 컴퓨터실 PC마다 코드를 치고 출석번호를 고르면 그 학생의 실시(assessment_runs.session_id)가 생긴다.
+    3시간 뒤 만료, '세션 닫기'로 끝낸다. 참여한 학생은 세션을 연 상담사의 담당이 된다(결정 17)."""
+    __tablename__ = "class_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))
+    assessment_id: Mapped[str] = mapped_column(ForeignKey("assessments.id"))
+    school_year: Mapped[int] = mapped_column(Integer)
+    grade: Mapped[int] = mapped_column(Integer)
+    class_no: Mapped[int] = mapped_column(Integer)
+    code: Mapped[str] = mapped_column(String(6), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)  # 한국 시간
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    assessment: Mapped["Assessment"] = relationship()
 
 
 class RiskAlert(Base):

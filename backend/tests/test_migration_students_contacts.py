@@ -53,4 +53,4 @@ def test_contact_columns_come_and_go_but_not_over_written_contacts(tmp_path):
     assert alembic(db, "upgrade", "head").returncode == 0
     assert COLUMNS <= columns_of(db)
     with sqlite3.connect(db) as con:
-        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [("a9b8c7d6e5f4",)]   # head는 F6 이행(run_codes)
+        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [("b8c7d6e5f4a3",)]   # head는 F7 이행(class_sessions)

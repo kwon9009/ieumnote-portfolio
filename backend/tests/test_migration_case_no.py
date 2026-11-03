@@ -9,7 +9,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "e8f9a0b1c2d3"
 PREVIOUS = "d7e8f9a0b1c2"
-HEAD = "a9b8c7d6e5f4"   # 코드의 head(F6 run_codes) — 새 이행을 더하면 여기도 바꾼다
+HEAD = "b8c7d6e5f4a3"   # 코드의 head(F7 class_sessions) — 새 이행을 더하면 여기도 바꾼다
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
@@ -54,4 +54,4 @@ def test_case_numbers_are_assigned_by_start_time_within_each_school_year(tmp_pat
     assert "case_no" not in columns_of(db, "cases") and "gender" not in columns_of(db, "students")
     assert alembic(db, "upgrade", "head").returncode == 0
     with sqlite3.connect(db) as con:
-        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(HEAD,)]   # head는 F6 이행(run_codes)
+        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(HEAD,)]   # head는 F7 이행(class_sessions)

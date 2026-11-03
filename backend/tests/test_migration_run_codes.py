@@ -9,6 +9,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "a9b8c7d6e5f4"
 PREVIOUS = "e8f9a0b1c2d3"
+HEAD = "b8c7d6e5f4a3"   # 코드의 head(F7 class_sessions) — 새 이행을 더하면 여기도 바꾼다
 COLUMNS = {"id", "run_id", "code", "key", "expires_at", "opened_at", "created_by", "created_at"}
 
 
@@ -46,4 +47,4 @@ def test_run_codes_table_comes_and_goes(tmp_path):
     assert alembic(db, "upgrade", "head").returncode == 0
     assert "run_codes" in tables_of(db)
     with sqlite3.connect(db) as con:
-        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(THIS,)]  # head는 이 이행
+        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(HEAD,)]  # head는 F7 이행(class_sessions)

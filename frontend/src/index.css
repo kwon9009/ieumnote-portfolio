@@ -3597,6 +3597,115 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   font-variant-numeric: tabular-nums;
 }
 
+/* ── 학급 실시 (F7, 결정 73) ── */
+
+/* 검사 시작의 학급 실시 링크 한 줄 — 고르는 줄과 섞이지 않게 */
+.mode-class {
+  margin: 12px 0 0;
+  padding: 0 8px;
+  font-size: 14px;
+}
+
+.class-pick {
+  display: flex;
+  gap: 14px;
+}
+
+.class-pick label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.class-pick select {
+  min-width: 120px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-mid);
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
+.class-open {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.class-open h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.class-open ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* 진행 현황: 번호 · 이름 · 진행 · 점수 */
+.class-rows {
+  margin-top: 12px;
+}
+
+.class-row {
+  display: grid;
+  grid-template-columns: 52px 110px 1fr 150px;
+  gap: 0 12px;
+  align-items: baseline;
+  padding: 6px 6px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 13.5px;
+}
+
+.class-row-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.class-row[data-status="done"] {
+  background: var(--paper);
+}
+
+.class-row[data-status="other"] {
+  color: var(--ink-faint);
+}
+
+/* 학생 PC의 출석번호 고르기: 손가락으로 누르기 좋게 큼직하게 */
+.go-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.go-number {
+  padding: 14px 0;
+  border: 1px solid var(--line-mid);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 22px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.go-number:hover:not(:disabled) {
+  border-color: var(--moss);
+}
+
+.go-number:disabled {
+  color: var(--ink-faint);
+  background: var(--paper-deep);
+  cursor: default;
+}
+
 /* ── 종이 검사지 (F8, 결정 29 · 70) ── */
 
 /* 찍은 검사지로 채우기: 버튼 한 줄 + 읽은 결과 요약 */

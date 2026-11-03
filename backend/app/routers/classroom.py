@@ -1,0 +1,205 @@
+"""학급 실시 (F7, 결정 73): 상담사가 반과 검사를 골라 세션을 열면 6자리 세션 코드. 컴퓨터실 PC마다 /go 에 코드를 치고 출석번호를 고르면 그 학생의 실시가 생긴다.
+
+다른 기기 실시(F6)와 같은 토대 — 학생 PC는 실시 토큰(scope take)으로 문항 · 저장 · 제출만 한다. 참여한 학생은 세션을 연 상담사의 담당이 된다(결정 17 —
+위기 알림이 담당 상담사에게 가므로). 다른 선생님 담당 학생은 참여하지 못한다(그 선생님이 열어야 한다). 세션은 3시간, '세션 닫기'로 끝낸다.
+"""
+import secrets
+from datetime import datetime, timedelta, timezone
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from ..core.clock import current_school_year, now_kst
+from ..core.security import create_take_token
+from ..database import get_db
+from ..deps import claim_student, get_current_counselor, usable_assessments
+from ..models import Assessment, AssessmentRun, AuditLog, ClassSession, Counselor, RunCode, Student
+from ..schemas.classroom import JoinIn, SessionBrief, SessionCreate, SessionOut
+from ..schemas.remote import GoOut
+from .remote import fresh_code
+
+router = APIRouter()
+
+SESSION_LIFETIME = timedelta(hours=3)  # 한 반이 컴퓨터실에서 끝내기에 넉넉한 시간
+
+
+def class_label(session: ClassSession) -> str:
+    return f"{session.grade}학년 {session.class_no}반"
+
+
+def _students_of(db: Session, session: ClassSession) -> list[Student]:
+    return (
+        db.query(Student)
+        .filter(Student.school_year == session.school_year, Student.grade == session.grade, Student.class_no == session.class_no)
+        .order_by(Student.number)
+        .all()
+    )
+
+
+def _runs_of(db: Session, session: ClassSession) -> dict[int, AssessmentRun]:
+    return {run.student_id: run for run in db.query(AssessmentRun).filter(AssessmentRun.session_id == session.id).all()}
+
+
+def _is_open(session: ClassSession, now: datetime) -> bool:
+    return session.closed_at is None and session.expires_at > now
+
+
+def session_out(db: Session, session: ClassSession) -> dict:
+    """상담사 화면용: 반 명단 순서로 출석번호마다 진행. 점수는 제출한 줄만(상담사 화면이라 보여도 된다)."""
+    runs = _runs_of(db, session)
+    rows = []
+    for student in _students_of(db, session):
+        run = runs.get(student.id)
+        if run is None:
+            row_status = "other" if student.counselor_id not in (None, session.counselor_id) else "none"
+        else:
+            row_status = "done" if run.finished_at is not None else "joined"
+        rows.append({
+            "number": student.number, "name": student.name, "student_id": student.id, "run_id": run.id if run else None, "status": row_status,
+            "seen_count": len(run.responses or []) if run else 0,
+            "total_score": run.total_score if run is not None and run.finished_at is not None else None,
+            "band_label": run.band_label if run is not None and run.finished_at is not None else None,
+        })
+    return {
+        "id": session.id, "code": session.code, "assessment_id": session.assessment_id, "assessment_name": session.assessment.name,
+        "school_year": session.school_year, "grade": session.grade, "class_no": session.class_no, "label": class_label(session),
+        "expires_at": session.expires_at, "closed_at": session.closed_at, "item_count": len(session.assessment.definition["items"]),
+        "rows": rows, "joined": sum(1 for row in rows if row["status"] in ("joined", "done")), "done": sum(1 for row in rows if row["status"] == "done"),
+    }
+
+
+def get_my_session(
+    session_id: int,
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+) -> ClassSession:
+    session = db.query(ClassSession).filter(ClassSession.id == session_id, ClassSession.counselor_id == counselor.id).first()
+    if session is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="학급 실시를 찾을 수 없습니다.")
+    return session
+
+
+@router.post("/class-sessions", status_code=status.HTTP_201_CREATED, response_model=SessionOut)
+def create_session(
+    body: SessionCreate,
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """세션을 연다. 그 반의 명단이 없으면 409 — 학생 목록에서 명단(CSV)을 먼저 올린다."""
+    assessment = usable_assessments(db, counselor).filter(Assessment.id == body.assessment_id).first()
+    if assessment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="사용할 수 있는 검사가 아닙니다.")
+    year = current_school_year()
+    if db.query(Student).filter(Student.school_year == year, Student.grade == body.grade, Student.class_no == body.class_no).count() == 0:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{body.grade}학년 {body.class_no}반의 명단이 없습니다. 학생 목록에서 명단(CSV)을 먼저 올려 주세요.")
+    session = ClassSession(counselor_id=counselor.id, assessment_id=assessment.id, school_year=year, grade=body.grade, class_no=body.class_no,
+                           code=fresh_code(db), expires_at=now_kst() + SESSION_LIFETIME)
+    db.add(session)
+    db.flush()
+    db.add(AuditLog(counselor_id=counselor.id, action="create_session", target_type="session", target_id=session.id))
+    db.commit()
+    db.refresh(session)
+    return session_out(db, session)
+
+
+@router.get("/class-sessions", response_model=list[SessionBrief])
+def list_open_sessions(
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """내가 연 세션 중 아직 열린 것(닫지 않았고 시간 안) — 검사 시작 화면의 한 줄."""
+    now = now_kst()
+    sessions = (
+        db.query(ClassSession)
+        .filter(ClassSession.counselor_id == counselor.id, ClassSession.closed_at.is_(None), ClassSession.expires_at > now)
+        .order_by(ClassSession.id.desc())
+        .all()
+    )
+    briefs = []
+    for session in sessions:
+        out = session_out(db, session)
+        briefs.append({"id": session.id, "label": out["label"], "assessment_name": out["assessment_name"], "code": session.code, "done": out["done"], "total": len(out["rows"])})
+    return briefs
+
+
+@router.get("/class-sessions/{session_id}", response_model=SessionOut)
+def read_session(session: Annotated[ClassSession, Depends(get_my_session)], db: Annotated[Session, Depends(get_db)]):
+    """진행 현황 — 상담사 화면이 5초마다 받는다."""
+    return session_out(db, session)
+
+
+@router.post("/class-sessions/{session_id}/close", response_model=SessionOut)
+def close_session(
+    session: Annotated[ClassSession, Depends(get_my_session)],
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """세션 닫기: 더는 참여하지 못한다. 답하던 학생은 제출까지는 된다(실시 토큰은 세션 만료까지)."""
+    if session.closed_at is None:
+        session.closed_at = now_kst()
+        db.add(AuditLog(counselor_id=counselor.id, action="close_session", target_type="session", target_id=session.id))
+        db.commit()
+    return session_out(db, session)
+
+
+def open_session_by_code(db: Session, digits: str) -> ClassSession | None:
+    """학생 PC가 친 코드가 열린 세션의 것인가 (remote.open_code가 먼저 묻는다)."""
+    now = now_kst()
+    session = db.query(ClassSession).filter(ClassSession.code == digits).order_by(ClassSession.id.desc()).first()
+    return session if session is not None and _is_open(session, now) else None
+
+
+def session_numbers(db: Session, session: ClassSession) -> list[dict]:
+    """학생 PC의 번호 고르기: 번호와 상태만 — 이름은 보이지 않는다."""
+    runs = _runs_of(db, session)
+    numbers = []
+    for student in _students_of(db, session):
+        run = runs.get(student.id)
+        if student.counselor_id not in (None, session.counselor_id):
+            number_status = "other"
+        elif run is None:
+            number_status = "none"
+        else:
+            number_status = "done" if run.finished_at is not None else "joined"
+        numbers.append({"number": student.number, "status": number_status})
+    return numbers
+
+
+@router.post("/class/{code}/join", response_model=GoOut)
+def join_session(code: str, body: JoinIn, db: Annotated[Session, Depends(get_db)]):
+    """학생 PC: 출석번호를 고르면 그 학생의 실시(없으면 새로)와 실시 토큰. 같은 번호를 다시 고르면(새로고침 · PC 바꿈) 옛 탭은 끊긴다."""
+    digits = "".join(ch for ch in code if ch.isdigit())
+    session = open_session_by_code(db, digits)
+    if session is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="세션 코드가 맞지 않거나 끝났어요. 선생님께 확인해 주세요.")
+    student = (
+        db.query(Student)
+        .filter(Student.school_year == session.school_year, Student.grade == session.grade, Student.class_no == session.class_no, Student.number == body.number)
+        .first()
+    )
+    if student is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="그 번호의 학생이 명단에 없어요. 선생님께 말해 주세요.")
+    if student.counselor_id not in (None, session.counselor_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="다른 선생님 담당 학생이에요. 선생님께 말해 주세요.")
+    run = db.query(AssessmentRun).filter(AssessmentRun.session_id == session.id, AssessmentRun.student_id == student.id).first()
+    if run is not None and run.finished_at is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 제출한 번호예요. 선생님께 말해 주세요.")
+    now = now_kst()
+    counselor = db.get(Counselor, session.counselor_id)
+    if run is None:
+        claim_student(db, student, counselor)  # 담당 없는 학생이면 세션을 연 상담사의 학생이 된다 — 위기 알림이 그 상담사에게 간다
+        run = AssessmentRun(student_id=student.id, assessment_id=session.assessment_id, mode="class", started_at=now, session_id=session.id)
+        db.add(run)
+        db.flush()
+    code_row = db.query(RunCode).filter(RunCode.run_id == run.id).first()
+    if code_row is None:
+        code_row = RunCode(run_id=run.id, code="", key=secrets.token_hex(16), expires_at=session.expires_at, opened_at=now, created_by=session.counselor_id)  # code는 비운다 — /go 로 열지 않는다
+        db.add(code_row)
+    else:
+        code_row.key = secrets.token_hex(16)
+        code_row.opened_at = now
+    db.add(AuditLog(counselor_id=session.counselor_id, action="join_session", target_type="run", target_id=run.id, detail=f"{session.grade}-{session.class_no} {body.number}번"))
+    db.commit()
+    expires_utc = datetime.now(timezone.utc) + (session.expires_at - now)
+    return {"kind": "run", "access_token": create_take_token(run.id, code_row.key, expires_utc), "expires_at": session.expires_at}

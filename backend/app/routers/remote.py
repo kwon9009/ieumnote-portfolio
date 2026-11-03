@@ -17,7 +17,7 @@ from ..core.request_context import current_client_ip
 from ..core.security import create_take_token
 from ..database import get_db
 from ..deps import get_current_counselor, get_my_run, get_take_open_run, get_take_run
-from ..models import AssessmentRun, AuditLog, Counselor, RunCode
+from ..models import AssessmentRun, AuditLog, ClassSession, Counselor, RunCode
 from ..schemas.remote import GoIn, GoOut, RunCodeOut
 from ..schemas.run import AnswerIn, RunForm
 from . import runs
@@ -39,13 +39,14 @@ def _code_out(code: RunCode) -> dict:
     }
 
 
-def _fresh_code(db: Session) -> str:
-    """아직 살아 있는 코드와 겹치지 않는 6자리 (100000~999999 — 앞에 0이 오지 않게)."""
+def fresh_code(db: Session) -> str:
+    """아직 살아 있는 코드(실시 코드 · 학급 세션 코드)와 겹치지 않는 6자리 (100000~999999 — 앞에 0이 오지 않게)."""
     now = now_kst()
     while True:
         candidate = str(secrets.randbelow(900000) + 100000)
         taken = db.query(RunCode).filter(RunCode.code == candidate, RunCode.expires_at > now).first()
-        if taken is None:
+        session = db.query(ClassSession).filter(ClassSession.code == candidate, ClassSession.expires_at > now).first()
+        if taken is None and session is None:
             return candidate
 
 
@@ -64,7 +65,7 @@ def create_run_code(
     if old is not None:
         db.delete(old)
         db.flush()
-    code = RunCode(run_id=run.id, code=_fresh_code(db), key=secrets.token_hex(16), expires_at=now_kst() + CODE_LIFETIME, created_by=counselor.id)
+    code = RunCode(run_id=run.id, code=fresh_code(db), key=secrets.token_hex(16), expires_at=now_kst() + CODE_LIFETIME, created_by=counselor.id)
     db.add(code)
     db.add(AuditLog(counselor_id=counselor.id, action="create_code", target_type="run", target_id=run.id))
     db.commit()
@@ -96,6 +97,12 @@ def open_code(body: GoIn, request: Request, db: Annotated[Session, Depends(get_d
     digits = "".join(ch for ch in body.code if ch.isdigit())
     now = now_kst()
     code = db.query(RunCode).filter(RunCode.code == digits, RunCode.expires_at > now).first() if len(digits) == 6 else None
+    if code is None and len(digits) == 6:
+        from .classroom import class_label, open_session_by_code, session_numbers  # 학급 세션 코드인가 (F7) — 순환 import를 피해 여기서
+        session = open_session_by_code(db, digits)
+        if session is not None:
+            login_guard.clear(guard_key)
+            return {"kind": "class", "class_label": class_label(session), "assessment_name": session.assessment.name, "numbers": session_numbers(db, session)}
     if code is None:
         login_guard.record_failure(guard_key)
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="코드가 맞지 않거나 시간이 지났어요. 선생님께 확인해 주세요.")
@@ -108,7 +115,7 @@ def open_code(body: GoIn, request: Request, db: Annotated[Session, Depends(get_d
     db.add(AuditLog(counselor_id=code.created_by, action="open_code", target_type="run", target_id=code.run_id))  # 학생 기기가 열었다 — 접속지는 자동
     db.commit()
     expires_utc = datetime.now(timezone.utc) + (code.expires_at - now)  # 토큰 만료 = 코드 만료
-    return {"access_token": create_take_token(code.run_id, code.key, expires_utc), "expires_at": code.expires_at}
+    return {"kind": "run", "access_token": create_take_token(code.run_id, code.key, expires_utc), "expires_at": code.expires_at}
 
 
 @router.get("/take/form", response_model=RunForm)

@@ -6,6 +6,8 @@ import TestModeGuard from "./components/TestModeGuard"
 import AssessStartPage from "./pages/AssessStartPage"
 import AssessTakePage from "./pages/AssessTakePage"
 import CasePage from "./pages/CasePage"
+import ClassSessionPage from "./pages/ClassSessionPage"
+import ClassStartPage from "./pages/ClassStartPage"
 import DashboardPage from "./pages/DashboardPage"
 import GoPage from "./pages/GoPage"
 import LoginPage from "./pages/LoginPage"
@@ -43,6 +45,8 @@ function App() {
             <Route path="/cases/:caseId" element={<CasePage />} />
             <Route path="/assess" element={<AssessStartPage />} />
             <Route path="/assess/sheet/:assessmentId" element={<SheetPrintPage />} />  {/* 인쇄용 검사지 (F8) */}
+            <Route path="/assess/class" element={<ClassStartPage />} />  {/* 학급 실시 열기 (F7) */}
+            <Route path="/class/:sessionId" element={<ClassSessionPage />} />  {/* 학급 실시 진행 현황 (F7) */}
             <Route path="/runs/:runId" element={<RunResultPage />} />
             <Route path="/runs/:runId/code" element={<RunCodePage />} />  {/* 다른 기기에서 실시: 코드 화면 (F6) */}
             <Route path="/runs/:runId/paper" element={<PaperEntryPage />} />
