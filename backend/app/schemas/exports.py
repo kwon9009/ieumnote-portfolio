@@ -1,6 +1,6 @@
-"""실적 내보내기 스키마 (F9-b): 나이스 업로드 파일의 줄 · 선택 값 · '올렸음' 표시, 상담관리대장 · 위기 학생 명단(F9-b-②)"""
+"""실적 내보내기 스키마 (F9-b): 나이스 업로드 파일의 줄 · 선택 값 · '올렸음' 표시, 상담관리대장(F9-b-②)"""
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -41,10 +41,10 @@ class NeisListOut(BaseModel):
 
 
 class NeisValues(BaseModel):
-    """처음 한 번 고르는 값 셋 — 학교마다 달라 화면이 기억한다(F14 학교 프로필로 옮긴다). 기본값은 다른 상담 도구 · 가이드 예시"""
-    category: Value = "Wee클래스"
-    wee: Value = "Y"
-    affiliation: Value = "전문상담교사"
+    """처음 한 번 고르는 값 셋 — 학교마다 달라 화면이 기억한다(F14 학교 프로필로 옮긴다). 보기와 기본값은 가이드 p.78 · p.129 · p.135의 값(결정 75)"""
+    category: Literal["전문상담", "순회상담"] = "전문상담"
+    wee: Literal["Wee클래스", "Wee센터"] = "Wee클래스"
+    affiliation: Value = "전문상담교사"   # 가이드 예시: 전문상담교사 · 전문상담사 · 임상심리사 — 그 밖은 직접
 
 
 class NeisFileIn(BaseModel):
@@ -72,9 +72,8 @@ class LedgerRowOut(BaseModel):
     student_id: int
     case_id: int | None
     case_no: str | None
-    student_code: str             # 그날의 자리 '2-1-07'
+    seat: str                     # 그날의 학년-반 '2-1'
     student_name: str
-    who: str
     group: str | None
     neis_type: str | None
     opinion: str | None           # 상담의견 — 나이스 한 줄 또는 자동 문장
@@ -99,26 +98,3 @@ class LedgerSubmitIn(BaseModel):
 
 class LedgerSubmitOut(BaseModel):
     ledger_until: date | None
-
-
-# ── 위기 학생 명단 (F9-b-②) ──
-class CrisisRowOut(BaseModel):
-    student_id: int
-    case_id: int | None
-    case_no: str | None
-    display_code: str
-    name: str
-    gender: str | None
-    concern: str | None           # 일반관리군 · 우선관리군
-    suicide_risk: bool
-    risk: str | None              # 진행 중 케이스의 위험도 글자(위기 · 주의 · 관찰 · 일반) — 케이스가 없거나 종결이면 null
-    status: str | None            # 상담 진행중 · 종결 · null(케이스 없음)
-    phone: str | None
-    guardians: str                # '어머니 강보라 010-… / 아버지 010-…'
-    agencies: str                 # 'Wee센터 ○○ Wee센터 (2026-06-30) / …'
-    last_note_at: datetime | None
-
-
-class CrisisOut(BaseModel):
-    rows: list[CrisisRowOut]
-    made_at: datetime             # 기준 시각 — 명단 제목에

@@ -9,7 +9,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "c9d8e7f6a5b4"
 PREVIOUS = "b8c7d6e5f4a3"
-HEAD = "c9d8e7f6a5b4"   # 코드의 head — 새 이행을 더하면 여기도 바꾼다
+HEAD = "d0e9f8a7b6c5"   # 코드의 head — 새 이행을 더하면 여기도 바꾼다
 ADDED = {"session_notes": {"neis_title", "neis_uploaded_at"}, "schedule_items": {"neis_title", "neis_uploaded_at"}, "counselors": {"ledger_until"}}
 
 

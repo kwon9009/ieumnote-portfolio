@@ -6,10 +6,10 @@ from ..models import ScheduleItem
 
 
 def program_default_group(item: ScheduleItem) -> str | None:
-    """프로그램별 일정의 기본 나이스 중분류 (결정 64): 검사가 붙어 있으면 심리검사(학급 검사), 아니면 프로그램운영. 다른 유형은 없음"""
+    """프로그램별 일정의 기본 나이스 중분류 (결정 64): 검사가 붙어 있으면 심리검사(학급 검사), 아니면 프로그램 운영. 다른 유형은 없음"""
     if item.kind != "program":
         return None
-    return "심리검사" if item.assessment_id else "프로그램운영"
+    return "심리검사" if item.assessment_id else "프로그램 운영"
 
 
 def schedule_out(item: ScheduleItem) -> dict:

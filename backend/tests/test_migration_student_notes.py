@@ -10,7 +10,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "b5c6d7e8f9a0"
 PREVIOUS = "a4b5c6d7e8f9"
-HEAD = "c9d8e7f6a5b4"   # 코드의 head(F7 class_sessions) — 새 이행을 더하면 여기도 바꾼다
+HEAD = "d0e9f8a7b6c5"   # 코드의 head(F7 class_sessions) — 새 이행을 더하면 여기도 바꾼다
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:

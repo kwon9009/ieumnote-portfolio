@@ -709,9 +709,8 @@ export type LedgerRow = {
     student_id: number
     case_id: number | null
     case_no: string | null
-    student_code: string          // 그날의 자리 '2-1-07'
+    seat: string                  // 그날의 학년-반 '2-1' — 서식의 '(학교)-학년-반'
     student_name: string
-    who: string
     group: string | null
     neis_type: string | null
     opinion: string | null        // 상담의견 — 나이스 한 줄 또는 자동 문장
@@ -719,21 +718,3 @@ export type LedgerRow = {
 }
 export type LedgerOut = { rows: LedgerRow[]; title: string; ledger_until: string | null }
 
-// 위기 학생 명단 (F9-b-②)
-export type CrisisRow = {
-    student_id: number
-    case_id: number | null
-    case_no: string | null
-    display_code: string
-    name: string
-    gender: string | null
-    concern: string | null        // 일반관리군 · 우선관리군
-    suicide_risk: boolean
-    risk: string | null           // 진행 중 케이스의 위험도 글자
-    status: string | null         // 상담 진행중 · 종결 · null
-    phone: string | null
-    guardians: string
-    agencies: string
-    last_note_at: string | null
-}
-export type CrisisOut = { rows: CrisisRow[]; made_at: string }

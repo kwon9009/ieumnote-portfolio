@@ -82,7 +82,7 @@ def test_fill_rows_name_their_missing_pieces_and_names(client, login_as):
     assert got[f"note:{seat['id']}"]["issues"] == ["한 줄에 이름"]
     assert got[f"note:{other_name['id']}"]["issues"] == ["한 줄에 이름"]
     assert got[f"note:{clean['id']}"]["issues"] == [] and got[f"note:{clean['id']}"]["auto"] is False
-    assert got[f"schedule:{group_less['id']}"]["issues"] == ["중분류", "상담구분", "걸린 시간"]   # 프로그램운영은 완료 때 중분류가 없으면 인원도 묻지 않는다(중분류부터)
+    assert got[f"schedule:{group_less['id']}"]["issues"] == ["중분류", "상담구분", "걸린 시간"]   # 프로그램 운영은 완료 때 중분류가 없으면 인원도 묻지 않는다(중분류부터)
 
 
 def test_auto_line_and_name_rules():
@@ -96,23 +96,23 @@ def test_auto_line_and_name_rules():
 
 
 # ── 파일과 상담제목 ──────────────────────────────────────
-def test_file_has_18_columns_assigns_titles_once_and_skips_fill_rows(client, login_as, db):
-    """엑셀은 열 18개 · 올릴 줄만. 상담제목은 '날짜_번호'로 매겨 저장되고 다시 받아도 같다. 같은 날 새 줄은 다음 번호. 접속기록 export_neis"""
+def test_file_has_16_official_columns_assigns_titles_once_and_skips_fill_rows(client, login_as, db):
+    """엑셀은 가이드 p.129의 열 16개 · 올릴 줄만. 값도 예시 그대로(상담일자 숫자 8자리 · 학년 '2학년'). 상담제목은 '날짜_번호'로 매겨 저장되고 다시 받아도 같다. 같은 날 새 줄은 다음 번호. 접속기록 export_neis"""
     me = login_as("test@school.kr")
     case_id = case_of(client, me, "2-1-07")["latest_case"]["id"]
     first = note(client, me, case_id, "2026-09-01T14:00:00")
     second = note(client, me, case_id, "2026-09-01T16:00:00", kind="guardian", method="phone", minutes=20, neis_type="학생관련상담", neis_line="보호자와 통화")
     broken = note(client, me, case_id, "2026-09-02T14:00:00", minutes=None)
 
-    response = client.post("/api/exports/neis/file", json={"start": "2026-09-01", "end": "2026-09-30", "values": {"category": "Wee클래스", "wee": "Y", "affiliation": "전문상담사"}}, headers=me)
+    response = client.post("/api/exports/neis/file", json={"start": "2026-09-01", "end": "2026-09-30", "values": {"category": "순회상담", "wee": "Wee센터", "affiliation": "전문상담사"}}, headers=me)
 
     assert response.status_code == 200, response.text
     assert response.headers["content-type"].startswith("application/vnd.openxmlformats") and 'filename="neis_2026-09-01_2026-09-30.xlsx"' in response.headers["content-disposition"]
     sheet = load_workbook(BytesIO(response.content)).active
     lines = [[cell.value for cell in row] for row in sheet.iter_rows()]
     assert lines[0] == NEIS_COLUMNS and len(lines) == 3   # 머리 + 올릴 줄 2 (시간 없는 줄은 빠진다)
-    assert lines[1] == ["Wee클래스", "Y", "상담", "개인상담", "학업", 1, 2026, "2026-09-01", 2, None, "20260901_1", "학업 관련 개인상담", 0, 45, "전문상담사", "면담", "14:00", "14:45"]
-    assert lines[2] == ["Wee클래스", "Y", "상담", "학부모상담", "학생관련상담", 1, 2026, "2026-09-01", 2, None, "20260901_2", "보호자와 통화", 0, 20, "전문상담사", "전화상담", "16:00", "16:20"]
+    assert lines[1] == ["순회상담", "Wee센터", "상담", "개인상담", "학업", 1, 2026, 20260901, "2학년", None, "20260901_1", "학업 관련 개인상담", 0, 45, "전문상담사", "면담"]
+    assert lines[2] == ["순회상담", "Wee센터", "상담", "학부모상담", "학생관련상담", 1, 2026, 20260901, "2학년", None, "20260901_2", "보호자와 통화", 0, 20, "전문상담사", "전화상담"]
     got = by_key(rows(client, me, start="2026-09-01", end="2026-09-30"))
     assert (got[f"note:{first['id']}"]["title"], got[f"note:{second['id']}"]["title"], got[f"note:{broken['id']}"]["title"]) == ("20260901_1", "20260901_2", None)
     again = load_workbook(BytesIO(client.post("/api/exports/neis/file", json={"start": "2026-09-01", "end": "2026-09-30"}, headers=me).content)).active
@@ -132,7 +132,8 @@ def test_file_with_nothing_ready_is_404_and_values_default(client, login_as):
     note(client, me, case_id, "2026-09-01T14:00:00")
     sheet = load_workbook(BytesIO(client.post("/api/exports/neis/file", json={"pending": True}, headers=me).content)).active
     first = [cell.value for cell in sheet[2]]
-    assert (first[0], first[1], first[14]) == ("Wee클래스", "Y", "전문상담교사")   # 값 셋의 기본
+    assert (first[0], first[1], first[14]) == ("전문상담", "Wee클래스", "전문상담교사")   # 값 셋의 기본 — 가이드 p.129 예시
+    assert client.post("/api/exports/neis/file", json={"values": {"category": "Wee클래스"}}, headers=me).status_code == 422   # 보기 밖의 값
     assert client.post("/api/exports/neis/file", json={"start": "2026-09-30", "end": "2026-09-01"}, headers=me).status_code == 422
 
 
@@ -165,12 +166,12 @@ def test_mark_uploaded_hides_rows_from_pending_and_can_be_undone(client, login_a
 
 
 def test_schedule_headcount_rules(client, login_as):
-    """집단 · 연수는 인원이 없으면 채울 줄(시간도), 자기계발 같은 것은 인원 1"""
+    """집단 · 연수는 인원이 없으면 채울 줄(시간도), 자기 계발 같은 것은 인원 1"""
     me = login_as("test@school.kr")
     long = client.post("/api/schedule", json={"kind": "admin", "starts_at": "2026-09-05T16:00:00", "title": "연수"}, headers=me).json()
     client.patch(f"/api/schedule/{long['id']}", json={"status": "done", "neis_group": "연수", "neis_type": "교직원 상담연수"}, headers=me)
     own = client.post("/api/schedule", json={"kind": "admin", "starts_at": "2026-09-06T16:00:00", "title": "연수 참석"}, headers=me).json()
-    client.patch(f"/api/schedule/{own['id']}", json={"status": "done", "neis_group": "자기계발", "neis_type": "상담연수참석", "minutes": 120}, headers=me)
+    client.patch(f"/api/schedule/{own['id']}", json={"status": "done", "neis_group": "자기 계발", "neis_type": "상담연수참석", "minutes": 120}, headers=me)
 
     got = by_key(rows(client, me, start="2026-09-01", end="2026-09-30"))
 

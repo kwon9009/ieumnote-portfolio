@@ -265,14 +265,14 @@ def test_admin_kind_and_neis_line_on_done(client, login_as, db):
     admin = create(client, me, kind="admin", starts_at=at(0, 15).isoformat(), title="교직원 상담 연수")
     assert admin.status_code == 201 and admin.json()["neis_group"] is None and admin.json()["neis_line"] is None
     test = create(client, me, kind="program", starts_at=at(0, 10).isoformat(), title="2-3반 검사", assessment_id="gad_7").json()   # 검사가 붙은 프로그램 = 학급 검사 → 중분류 기본 심리검사   # 검사가 붙은 프로그램 = 학급 검사 → 중분류 기본 심리검사   # 검사가 붙은 프로그램 = 학급 검사 → 중분류 기본 심리검사
-    done = client.patch(f"/api/schedule/{test['id']}", json={"status": "done", "neis_type": "집단심리검사", "minutes": 45, "headcount": 28, "neis_line": "2-3반 GAD-7 집단검사 실시"}, headers=me)
+    done = client.patch(f"/api/schedule/{test['id']}", json={"status": "done", "neis_type": "집단 심리검사", "minutes": 45, "headcount": 28, "neis_line": "2-3반 GAD-7 집단검사 실시"}, headers=me)
     assert done.status_code == 200, done.text
     body = done.json()
-    assert (body["status"], body["neis_group"], body["neis_type"], body["minutes"], body["headcount"], body["neis_line"]) == ("done", "심리검사", "집단심리검사", 45, 28, "2-3반 GAD-7 집단검사 실시")
+    assert (body["status"], body["neis_group"], body["neis_type"], body["minutes"], body["headcount"], body["neis_line"]) == ("done", "심리검사", "집단 심리검사", 45, 28, "2-3반 GAD-7 집단검사 실시")
     raw = db.execute(text("SELECT neis_group, neis_type, minutes, neis_line FROM schedule_items WHERE id = :id"), {"id": test["id"]}).one()
-    assert raw[0] == "심리검사" and raw[1] == "집단심리검사" and raw[2] == 45 and raw[3].startswith("enc:v1:")   # 한 줄만 암호문
+    assert raw[0] == "심리검사" and raw[1] == "집단 심리검사" and raw[2] == 45 and raw[3].startswith("enc:v1:")   # 한 줄만 암호문
     undone = client.patch(f"/api/schedule/{test['id']}", json={"status": "planned"}, headers=me).json()
-    assert undone["status"] == "planned" and undone["neis_type"] == "집단심리검사" and undone["minutes"] == 45   # 되돌려도 적은 것은 남는다
+    assert undone["status"] == "planned" and undone["neis_type"] == "집단 심리검사" and undone["minutes"] == 45   # 되돌려도 적은 것은 남는다
     cleared = client.patch(f"/api/schedule/{test['id']}", json={"neis_type": "", "neis_line": ""}, headers=me).json()
     assert cleared["neis_type"] is None and cleared["neis_line"] is None and cleared["neis_group"] == "심리검사"   # ""는 비우기, 중분류는 남는다
 
@@ -283,21 +283,21 @@ def test_admin_picks_a_group_and_the_pair_must_match(client, login_as):
     admin = create(client, me, kind="admin", starts_at=at(0, 15).isoformat(), title="연수").json()
     no_group = client.patch(f"/api/schedule/{admin['id']}", json={"neis_type": "교직원 상담연수"}, headers=me)
     assert no_group.status_code == 422 and "중분류를 골라야" in no_group.json()["detail"]
-    wrong_pair = client.patch(f"/api/schedule/{admin['id']}", json={"neis_group": "연수", "neis_type": "집단심리검사"}, headers=me)
+    wrong_pair = client.patch(f"/api/schedule/{admin['id']}", json={"neis_group": "연수", "neis_type": "집단 심리검사"}, headers=me)
     assert wrong_pair.status_code == 422 and "'연수'의 상담구분 목록에 없습니다" in wrong_pair.json()["detail"]
     student_group = client.patch(f"/api/schedule/{admin['id']}", json={"neis_group": "개인상담", "neis_type": "학업"}, headers=me)
     assert student_group.status_code == 422 and "중분류 목록에 없습니다" in student_group.json()["detail"]   # 개인상담은 일지의 묶음 — 행정 업무로는 못 고른다
     program = create(client, me, kind="program", starts_at=at(0, 13).isoformat(), title="또래 프로그램").json()
     plain = client.patch(f"/api/schedule/{program['id']}", json={"status": "done", "minutes": 50, "headcount": 8}, headers=me).json()
-    assert plain["neis_group"] == "프로그램운영"   # 검사 없는 프로그램의 기본 중분류
+    assert plain["neis_group"] == "프로그램 운영"   # 검사 없는 프로그램의 기본 중분류
     assert client.patch(f"/api/schedule/{program['id']}", json={"neis_group": "집단상담", "neis_type": "또래상담"}, headers=me).status_code in (200, 422)   # 집단상담도 고를 수 있다(목록에 있는 값이면 200)
     program = create(client, me, kind="program", starts_at=at(0, 13).isoformat(), title="또래 프로그램").json()
     plain = client.patch(f"/api/schedule/{program['id']}", json={"status": "done", "minutes": 50, "headcount": 8}, headers=me).json()
-    assert plain["neis_group"] == "프로그램운영"   # 검사 없는 프로그램의 기본 중분류
+    assert plain["neis_group"] == "프로그램 운영"   # 검사 없는 프로그램의 기본 중분류
     assert client.patch(f"/api/schedule/{program['id']}", json={"neis_group": "집단상담", "neis_type": "또래상담"}, headers=me).status_code in (200, 422)   # 집단상담도 고를 수 있다(목록에 있는 값이면 200)
     program = create(client, me, kind="program", starts_at=at(0, 13).isoformat(), title="또래 프로그램").json()
     plain = client.patch(f"/api/schedule/{program['id']}", json={"status": "done", "minutes": 50, "headcount": 8}, headers=me).json()
-    assert plain["neis_group"] == "프로그램운영"   # 검사 없는 프로그램의 기본 중분류
+    assert plain["neis_group"] == "프로그램 운영"   # 검사 없는 프로그램의 기본 중분류
     assert client.patch(f"/api/schedule/{program['id']}", json={"neis_group": "집단상담", "neis_type": "또래상담"}, headers=me).status_code in (200, 422)   # 집단상담도 고를 수 있다(목록에 있는 값이면 200)
     ok = client.patch(f"/api/schedule/{admin['id']}", json={"status": "done", "neis_group": "연수", "neis_type": "교직원 상담연수", "minutes": 60, "headcount": 24}, headers=me)
     assert ok.status_code == 200 and ok.json()["neis_group"] == "연수"

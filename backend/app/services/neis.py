@@ -64,7 +64,7 @@ def schedule_groups_for(kind: str) -> list[str]:
 
 
 def schedule_default_type(kind: str) -> str | None:
-    """종류의 기본 상담구분(학급 검사 '집단심리검사' · 연계 회의 '외부전문가에게 상담의뢰') — 화면이 미리 채운다"""
+    """종류의 기본 상담구분(학급 검사 '집단 심리검사' · 연계 회의 '외부 전문가 상담의뢰') — 화면이 미리 채운다"""
     return neis_types().get("schedule_kinds", {}).get(kind, {}).get("default")
 
 
@@ -89,7 +89,7 @@ def check_schedule_neis(kind: str, group: str | None, neis_type: str | None, *, 
                             detail=f"'{label}' 일정은 나이스에 올리지 않습니다. 올릴 일이면 종류를 학급 검사, 연계 회의, 행정 업무 가운데 하나로 바꿔 주세요.")
     if group is None and len(groups) == 1:
         group = groups[0]
-    if group is None and default_group in groups:   # 프로그램별: 검사가 있으면 심리검사, 없으면 프로그램운영 (라우터가 정해 준다)
+    if group is None and default_group in groups:   # 프로그램별: 검사가 있으면 심리검사, 없으면 프로그램 운영 (라우터가 정해 준다)
         group = default_group
     if group not in groups:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

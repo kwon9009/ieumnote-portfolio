@@ -6,8 +6,6 @@ POST /exports/neis/uploaded   '나이스에 올렸음' 표시 · 취소 — 접�
 GET  /exports/ledger          상담관리대장 줄(기간) — 접속기록 view_ledger (F9-b-②)
 POST /exports/ledger/file     대장 엑셀 — 접속기록 export_ledger
 POST /exports/ledger/submitted '결재 올림' 표시(기간 끝) — 접속기록 mark_ledger
-GET  /exports/crisis          위기 학생 명단 — 접속기록 view_crisis
-POST /exports/crisis/file     명단 엑셀 — 접속기록 export_crisis
 
 파일을 내려받았다고 올린 것은 아니다(업로드가 실패할 수 있다) — 올렸음은 상담사가 누른다. 파일엔 이름이 없고, 화면의 이름은 이 상담사의 학생뿐이다.
 """
@@ -21,8 +19,8 @@ from ..core.clock import now_kst
 from ..database import get_db
 from ..deps import get_current_counselor
 from ..models import AuditLog, Counselor, ScheduleItem, SessionNote
-from ..schemas.exports import CrisisOut, LedgerFileIn, LedgerOut, LedgerSubmitIn, LedgerSubmitOut, NeisFileIn, NeisListOut, UploadedIn, UploadedOut
-from ..services.exports import assign_titles, crisis_rows, crisis_workbook, ledger_rows, ledger_workbook, neis_rows, neis_workbook, period_label
+from ..schemas.exports import LedgerFileIn, LedgerOut, LedgerSubmitIn, LedgerSubmitOut, NeisFileIn, NeisListOut, UploadedIn, UploadedOut
+from ..services.exports import assign_titles, ledger_rows, ledger_workbook, neis_rows, neis_workbook, period_label
 
 router = APIRouter(prefix="/exports", tags=["exports"])
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -148,28 +146,3 @@ def ledger_submitted(
     db.add(AuditLog(counselor_id=counselor.id, action="mark_ledger", target_type="counselor", target_id=counselor.id, detail=f"{body.until or '지움'}"))
     db.commit()
     return {"ledger_until": counselor.ledger_until}
-
-
-# ── 위기 학생 명단 (F9-b-②) ──
-@router.get("/crisis", response_model=CrisisOut)
-def read_crisis(
-    counselor: Annotated[Counselor, Depends(get_current_counselor)],
-    db: Annotated[Session, Depends(get_db)],
-):
-    """관심군 · 자살위험 · 주의 이상 케이스의 내 학생 — 연락처까지 한 화면이라 열람 기록(view_crisis)"""
-    rows = crisis_rows(db, counselor)
-    db.add(AuditLog(counselor_id=counselor.id, action="view_crisis", target_type="counselor", target_id=counselor.id, detail=f"{len(rows)}명"))
-    db.commit()
-    return {"rows": rows, "made_at": now_kst()}
-
-
-@router.post("/crisis/file")
-def crisis_file(
-    counselor: Annotated[Counselor, Depends(get_current_counselor)],
-    db: Annotated[Session, Depends(get_db)],
-):
-    rows = crisis_rows(db, counselor)
-    made = now_kst()
-    db.add(AuditLog(counselor_id=counselor.id, action="export_crisis", target_type="counselor", target_id=counselor.id, detail=f"{len(rows)}명"))
-    db.commit()
-    return _xlsx(crisis_workbook(rows, f"위기 학생 명단 ({made:%Y-%m-%d} 기준, {counselor.name})"), f"crisis_{made:%Y-%m-%d}")

@@ -5,9 +5,10 @@ import { ApiError, downloadLedgerFile, getLedger, submitLedger } from "../api"
 import { clockText, dateText, schoolYearOf, todayISO } from "../format"
 import type { LedgerOut, LedgerRow } from "../types"
 
-// 상담관리대장 (F9-b-②, 결정 41 · 56): 한국청소년정책연구원 양식 — 연번 · 상담 일시 · NEIS 상담제목 · 내담자 · 상담주제 · 상담의견 · 조치계획.
+// 상담관리대장 (F9-b-②, 결정 41 · 56 · 75): 「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.80 서식(예시) 그대로 —
+// 연번 · 상담 일시 · NEIS 상담현황 상담제목 · 내담자((학교)-학년-반 · 성명) · 상담주제(중분류 · 상담구분) · 상담의견 · 조치계획. 대분류 '상담'(개인상담 · 학부모상담)만.
 // 월 단위 결재 붙임이라 기간 버튼은 지난 달이 기본. 화면의 표가 곧 인쇄되는 장이고(가로 A4), 엑셀도 같은 줄. '이름 가리기'는 다른 사람에게 보여 줄 때만.
-// '결재 올림'은 이 기간의 끝 날짜를 표시해 두는 것 — 다음 대장이 어디서 시작하는지 잊지 않게
+// '결재 올림'은 이 기간의 끝 날짜를 표시해 두는 것 — 다음 대장이 어디서 시작하는지 잊지 않게. 학교 이름은 F14 프로필 뒤
 type Period = "last" | "this" | "first" | "second" | "custom"
 const PERIODS: [Period, string][] = [["last", "지난 달"], ["this", "이번 달"], ["first", "1학기"], ["second", "2학기"], ["custom", "직접"]]
 const WEEKDAY = "일월화수목금토"
@@ -31,7 +32,7 @@ function rangeOf(period: Period, today: string, custom: { start: string; end: st
   return custom
 }
 
-// '2026.10.29.(목) 14:00~14:45' — 서버의 when_text와 같은 꼴
+// '2026.10.29.(목) 14:00~14:45' — 서버의 when_text와 같은 꼴(가이드 예시 '2025.3.10.(월) 9:00~10:00')
 export function whenText(heldAt: string, minutes: number | null): string {
   const date = heldAt.slice(0, 10)
   const start = `${date.replace(/-/g, ".")}.(${WEEKDAY[new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))).getDay()]}) ${clockText(heldAt)}`
@@ -123,26 +124,34 @@ function LedgerExport() {
             <table className="form-table ledger-table">
               <thead>
                 <tr>
-                  <th>연번</th>
-                  <th>상담 일시</th>
-                  <th>NEIS 상담제목</th>
-                  <th>내담자</th>
-                  <th>상담주제</th>
-                  <th>상담의견</th>
-                  <th>조치계획</th>
+                  <th rowSpan={2}>연번</th>
+                  <th rowSpan={2}>상담 일시</th>
+                  <th rowSpan={2}>NEIS 상담현황 상담제목</th>
+                  <th colSpan={2}>내담자</th>
+                  <th colSpan={2}>상담주제</th>
+                  <th rowSpan={2}>상담의견</th>
+                  <th rowSpan={2}>조치계획</th>
+                </tr>
+                <tr>
+                  <th>(학교)-학년-반</th>
+                  <th>성명</th>
+                  <th>중분류</th>
+                  <th>상담구분</th>
                 </tr>
               </thead>
               <tbody>
                 {data.rows.length === 0 && (
-                  <tr><td colSpan={7} className="muted">이 기간에 상담이 없습니다.</td></tr>
+                  <tr><td colSpan={9} className="muted">이 기간에 상담이 없습니다.</td></tr>
                 )}
                 {data.rows.map((row) => (
                   <tr key={row.no}>
                     <td className="num">{row.no}</td>
                     <td className="nowrap">{whenText(row.held_at, row.minutes)}</td>
                     <td className="nowrap">{row.title ?? ""}</td>
-                    <td className="nowrap">{hideNames ? row.student_code : <Link to={clientLink(row)}>{row.student_code} {row.student_name}</Link>}{row.who !== "학생 본인" && <span className="muted"> ({row.who})</span>}</td>
-                    <td>{[row.group, row.neis_type].filter(Boolean).join(" › ")}</td>
+                    <td className="nowrap">{row.seat}</td>
+                    <td className="nowrap">{hideNames ? "" : <Link to={clientLink(row)}>{row.student_name}</Link>}</td>
+                    <td className="nowrap">{row.group ?? ""}</td>
+                    <td>{row.neis_type ?? ""}</td>
                     <td>{row.opinion ?? ""}</td>
                     <td>{row.plan ?? ""}</td>
                   </tr>

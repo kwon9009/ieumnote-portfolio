@@ -5,7 +5,7 @@ import type {
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
     LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, SessionBrief, SessionCreate, SessionOut,
-    NeisList, NeisQuery, NeisValues, LedgerOut, CrisisOut,
+    NeisList, NeisQuery, NeisValues, LedgerOut,
 } from "./types"
 import { getTestRun } from "./testMode"
 
@@ -716,15 +716,6 @@ export function downloadLedgerFile(start: string, end: string, hideNames: boolea
 
 export function submitLedger(until: string | null): Promise<{ ledger_until: string | null }> {
     return apiFetch<{ ledger_until: string | null }>("/api/exports/ledger/submitted", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ until }) })
-}
-
-// 위기 학생 명단 (F9-b-②): 연락처가 실려 열람 기록이 남는다
-export function getCrisisList(): Promise<CrisisOut> {
-    return apiFetch<CrisisOut>("/api/exports/crisis")
-}
-
-export function downloadCrisisFile(): Promise<void> {
-    return apiDownload("/api/exports/crisis/file", { method: "POST" })
 }
 
 // 학생 기기의 요청: 실시 토큰만 붙인다. 상담사용 apiFetch를 거치지 않는다 — 401이 와도 상담사 만료 창이 아니라 그 자리의 문구로

@@ -168,7 +168,7 @@ class AuditLog(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     counselor_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))  # 누가 — 없는 이메일로 로그인에 실패했을 땐 비어 있다(이메일은 detail에)
-    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | list_unassigned(담당 없는 학생 — 관심군이 실린다, F4-2-b) | view_alerts(헤더 알림 창, F2) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) | backup · check_backup(백업 · 백업 풀어 보기, F5-2 — 누구가 비면 자동 · 명령) | restore_check · restore_db · reindex_db(복구 미리 보기 · 복구 · 색인 다시 만들기, F5-2c — 명령이라 누구 비움) | export_neis · mark_neis(나이스 업로드 파일 · '나이스에 올렸음' 표시, F9-b) | view_ledger · export_ledger · mark_ledger(상담관리대장 보기 · 엑셀 · '결재 올림') · view_crisis · export_crisis(위기 학생 명단 보기 · 엑셀, F9-b-②)
+    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | list_unassigned(담당 없는 학생 — 관심군이 실린다, F4-2-b) | view_alerts(헤더 알림 창, F2) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) | backup · check_backup(백업 · 백업 풀어 보기, F5-2 — 누구가 비면 자동 · 명령) | restore_check · restore_db · reindex_db(복구 미리 보기 · 복구 · 색인 다시 만들기, F5-2c — 명령이라 누구 비움) | export_neis · mark_neis(나이스 업로드 파일 · '나이스에 올렸음' 표시, F9-b) | view_ledger · export_ledger · mark_ledger(상담관리대장 보기 · 엑셀 · '결재 올림', F9-b-②)
     target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case | run | student | note(일지 지우기 · 되살리기) | counselor(대시보드 · 로그인) | db(DB 통째 — 백업, F5-2)
     target_id: Mapped[int | None] = mapped_column(Integer)  # 어느 것에: 케이스 번호 · 검사 실시 번호 — 없는 이메일의 로그인 실패는 비어 있다
     ip: Mapped[str | None] = mapped_column(String(45), default=current_client_ip)  # 어디서 — 요청의 접속지(core/request_context, IPv6까지 45자). 요청 밖(seed · 명령)은 비어 있다
@@ -308,7 +308,7 @@ class ScheduleItem(Base):
     done_at: Mapped[datetime | None] = mapped_column(DateTime)  # 완료한 시각 (F1) — 홈 '지난 일정'에 오늘 완료한 것을 흐리게 남기려고. 다시 예정 · 취소면 비운다
     # 학생 없는 일정의 나이스 한 줄 (F9-a2-①a, 결정 40 · 52 · 55): 학급 검사 · 연계 회의 · 행정 업무를 '완료'할 때 적는다 — 한 일정 = 나이스 줄 하나.
     # 중분류 · 상담구분 · 시간 · 인원은 평문(학생 한 명의 기록이 아니라 모둠 · 교사 · 기관 일의 분류와 수 — 통계가 SQL로 센다), 한 줄만 암호(자유 글 — note · title과 같은 까닭)
-    neis_group: Mapped[str | None] = mapped_column(String(20))  # 나이스 중분류 — 학급 검사 '심리검사' · 연계 회의 '교내외의뢰'로 정해지고, 행정 업무는 data/neis_types.json schedule_kinds의 묶음에서 고른다
+    neis_group: Mapped[str | None] = mapped_column(String(20))  # 나이스 중분류 — 학급 검사 '심리검사' · 연계 회의 '교내외 의뢰'로 정해지고, 행정 업무는 data/neis_types.json schedule_kinds의 묶음에서 고른다
     neis_type: Mapped[str | None] = mapped_column(String(64))   # 나이스 상담구분 — 그 중분류의 목록에서(services/neis.check_schedule_neis). 비면 내보내기의 '채울 줄'
     minutes: Mapped[int | None] = mapped_column(Integer)        # 걸린 시간(분) — 나이스 상담시간
     headcount: Mapped[int | None] = mapped_column(Integer)      # 상담인원(명) — 집단 · 연수의 참여 수

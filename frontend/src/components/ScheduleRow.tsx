@@ -52,7 +52,7 @@ export function byDay(items: ScheduleItemOut[]): [string, ScheduleItemOut[]][] {
   return groups
 }
 
-// 완료한 학생 없는 일정의 나이스 한 줄 요약 — "나이스 · 심리검사 · 집단심리검사 · 45분 · 28명 · …". 아무것도 안 적었으면 '아직 안 채움'(내보내기의 '채울 줄')
+// 완료한 학생 없는 일정의 나이스 한 줄 요약 — "나이스 · 심리검사 · 집단 심리검사 · 45분 · 28명 · …". 아무것도 안 적었으면 '아직 안 채움'(내보내기의 '채울 줄')
 export function scheduleNeisSummary(item: ScheduleItemOut): string {
   if (item.neis_group === null && item.neis_type === null && item.minutes === null && item.headcount === null && !item.neis_line) {
     return "나이스 칸 비어 있음"
@@ -126,9 +126,9 @@ function ScheduleRow({ item, links, onStatus, onMove, onDone }: {
       .then((data) => {
         setNeis(data)
         const kindGroups = data.schedule_kinds[item.kind]?.groups ?? []
-        const programGroup = item.kind === "program" ? (item.assessment_id ? "심리검사" : "프로그램운영") : ""   // 프로그램별 기본 중분류 (결정 64): 검사가 붙은 학급 검사면 심리검사
+        const programGroup = item.kind === "program" ? (item.assessment_id ? "심리검사" : "프로그램 운영") : ""   // 프로그램별 기본 중분류 (결정 64): 검사가 붙은 학급 검사면 심리검사
         setGroup((current) => current || (kindGroups.length === 1 ? kindGroups[0] : programGroup))
-        setNeisType((current) => current || (data.schedule_kinds[item.kind]?.default ?? (programGroup === "심리검사" ? "집단심리검사" : "")))
+        setNeisType((current) => current || (data.schedule_kinds[item.kind]?.default ?? (programGroup === "심리검사" ? "집단 심리검사" : "")))
       })
       .catch(() => setNeisError("나이스 분류 목록을 받지 못했습니다. 잠시 뒤 다시 눌러 주세요."))
   }

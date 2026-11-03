@@ -319,7 +319,7 @@ def test_neis_tree_matches_the_note_lists():
     for kind in data["kinds"].values():
         if kind["group"] is not None:
             assert data["tree"][kind["category"]][kind["group"]] == kind["types"]
-    assert schedule_groups_for("program") == ["프로그램운영", "집단상담", "심리검사"] and types_in_group("심리검사") == ["개인심리검사", "집단심리검사", "기타"]
+    assert schedule_groups_for("program") == ["프로그램 운영", "집단상담", "심리검사"] and types_in_group("심리검사") == ["개인 심리검사", "집단 심리검사", "기타"]
     assert "개인상담" not in schedule_groups_for("admin") and schedule_groups_for("student") == [] and schedule_groups_for("other") == []
 
 

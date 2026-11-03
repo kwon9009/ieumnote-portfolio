@@ -137,7 +137,7 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
     alert = RiskAlert(student_id=student.id, run_id=run.id, item_no=9, source="assessment_item", detail="PHQ-A 9번 문항 1주일 이상(2점)")
     memo = Memo(counselor_id=me.id, content="메모 " + SECRET)
     item = ScheduleItem(counselor_id=me.id, kind="meeting", title="Wee센터 연계 회의 — 2-1-07 강하루", note="일정 메모 " + SECRET,
-                        starts_at=datetime(2026, 11, 2, 10), neis_group="교내외의뢰", neis_type="외부전문가에게 상담의뢰", neis_line="의뢰 한 줄 " + SECRET)   # F9-a2-①a
+                        starts_at=datetime(2026, 11, 2, 10), neis_group="교내외 의뢰", neis_type="외부 전문가 상담의뢰", neis_line="의뢰 한 줄 " + SECRET)   # F9-a2-①a
     outside = ExternalResult(student_id=student.id, test_name="MMPI-A", administered_at=datetime(2026, 9, 1), scores=[{"scale": "D", "t": 71}],
                              summary="해석 " + SECRET, recorded_by=me.id)
     db.add_all([alert, memo, item, outside])
@@ -496,8 +496,8 @@ def test_startup_check_asks_for_the_missing_migration(tmp_path, monkeypatch):
     """이행을 빼먹고 새 코드로 켜면(값은 모두 암호문인데 단계가 코드보다 낮음) '없는 칸' traceback이 아니라 upgrade 문장 — 코드가 모르는 단계는 '코드를 받으라'(F9-a)"""
     monkeypatch.setattr(check_encryption, "APP_ENV", "dev")
     head, known = check_encryption.migration_head()
-    assert head == "c9d8e7f6a5b4" and "e1f2a3b4c5d6" in known and "f2a3b4c5d6e7" in known and "b5c6d7e8f9a0" in known
-    for name, step, said in (("old", "e1f2a3b4c5d6", "이행 단계(e1f2a3b4c5d6)가 지금 코드(c9d8e7f6a5b4)보다 낮습니다"), ("now", head, None),
+    assert head == "d0e9f8a7b6c5" and "e1f2a3b4c5d6" in known and "f2a3b4c5d6e7" in known and "b5c6d7e8f9a0" in known
+    for name, step, said in (("old", "e1f2a3b4c5d6", "이행 단계(e1f2a3b4c5d6)가 지금 코드(d0e9f8a7b6c5)보다 낮습니다"), ("now", head, None),
                              ("newer", "f0e9d8c7b6a5", "모르는 이행 단계(f0e9d8c7b6a5)")):
         engine = make_db(tmp_path, f"{name}.db")
         mark_step(engine, step)
