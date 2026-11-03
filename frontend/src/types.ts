@@ -670,3 +670,32 @@ export type SessionOut = {
 }
 
 export type SessionBrief = { id: number; label: string; assessment_name: string; code: string; done: number; total: number }
+
+// 실적 내보내기 (F9-b, 결정 56): 나이스 업로드 파일의 줄 — schemas/exports.py
+export type NeisRow = {
+    key: string                    // "note:12" · "schedule:7"
+    held_at: string
+    who: string                    // 학생 본인 · 보호자 · 교사 · 프로그램 · 행정 업무
+    student_label: string | null   // '2-1-07 강하루' 또는 일정 제목 — 상담사 화면에만, 파일엔 없다
+    category: string | null
+    group: string | null
+    neis_type: string | null
+    headcount: number | null
+    school_year: number
+    grade: number | null
+    gender: string | null
+    title: string | null           // '20261029_1' — 파일을 한 번 만들면 고정
+    line: string | null            // 적은 한 줄 또는 자동 문장
+    auto: boolean
+    minutes: number | null
+    method: string
+    uploaded_at: string | null
+    issues: string[]               // 비어 있으면 올릴 줄, 아니면 채울 까닭(상담구분 · 걸린 시간 · 중분류 · 상담인원 · 한 줄에 이름)
+    case_id: number | null
+    student_id: number | null
+    note_id: number | null
+    schedule_id: number | null
+}
+export type NeisList = { rows: NeisRow[]; ready: number; fill: number; uploaded: number }
+export type NeisValues = { category: string; wee: string; affiliation: string }   // 처음 한 번 고르는 값 셋 — 이 브라우저가 기억한다(F14 학교 프로필로)
+export type NeisQuery = { start?: string; end?: string; pending: boolean }

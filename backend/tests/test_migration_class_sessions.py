@@ -9,6 +9,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "b8c7d6e5f4a3"
 PREVIOUS = "a9b8c7d6e5f4"
+HEAD = "c9d8e7f6a5b4"   # 코드의 head(F9-b neis_marks) — 새 이행을 더하면 여기도 바꾼다
 COLUMNS = {"id", "counselor_id", "assessment_id", "school_year", "grade", "class_no", "code", "expires_at", "closed_at", "created_at"}
 
 
@@ -52,4 +53,4 @@ def test_class_sessions_table_and_runs_column_come_and_go(tmp_path):
     assert alembic(db, "upgrade", "head").returncode == 0
     assert "class_sessions" in tables_of(db) and "session_id" in columns_of(db, "assessment_runs")
     with sqlite3.connect(db) as con:
-        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(THIS,)]  # head는 이 이행
+        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(HEAD,)]

@@ -7,6 +7,7 @@ import AssessStartPage from "./pages/AssessStartPage"
 import AssessTakePage from "./pages/AssessTakePage"
 import CasePage from "./pages/CasePage"
 import ClassSessionPage from "./pages/ClassSessionPage"
+import ExportsPage from "./pages/ExportsPage"
 import ClassStartPage from "./pages/ClassStartPage"
 import DashboardPage from "./pages/DashboardPage"
 import GoPage from "./pages/GoPage"
@@ -50,6 +51,7 @@ function App() {
             <Route path="/runs/:runId" element={<RunResultPage />} />
             <Route path="/runs/:runId/code" element={<RunCodePage />} />  {/* 다른 기기에서 실시: 코드 화면 (F6) */}
             <Route path="/runs/:runId/paper" element={<PaperEntryPage />} />
+            <Route path="/exports" element={<ExportsPage />} />  {/* 실적 내보내기 (F9-b) — '관리' 창의 링크 */}
             <Route path="/planned" element={<PlannedPage />} />  {/* 준비 중인 기능 (F1, 결정 27) — 메뉴가 아니라 머리말 이름 옆 링크 */}
             <Route path="*" element={<p>없는 주소입니다. <Link to="/">← 홈으로</Link></p>} />
           </Route>

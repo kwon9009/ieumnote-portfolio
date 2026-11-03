@@ -3149,6 +3149,12 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   font-size: 13.5px;
 }
 
+.manage-exports {  /* '실적 내보내기' 링크 (F9-b) — 준비 중 링크 위에 한 줄 */
+  display: block;
+  margin-top: 14px;
+  font-size: 14px;
+}
+
 .manage-now {
   margin-top: 12px;
 }
@@ -3916,6 +3922,154 @@ p.assess-sheet {
 @page sheet {
   size: A4 portrait;
   margin: 0;
+}
+
+/* ── 실적 내보내기 (F9-b, 결정 56): '관리' 창에서 여는 화면. 나이스 업로드 파일 — 기간 선택 버튼 · 값 셋(접힘) · 줄 표 · 내려받기 · 올렸음 ── */
+.exports {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.exports-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.exports-head h2 {
+  margin: 0;
+}
+
+.exports h3 {
+  margin: 22px 0 10px;
+  font-size: 16px;
+}
+
+.export-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.export-period .export-custom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+}
+
+.export-period input[type="date"] {
+  font: inherit;
+  font-size: 13.5px;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.export-values {
+  margin: 8px 0 14px;
+  font-size: 13.5px;
+}
+
+.export-values summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+
+.export-values .export-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin-top: 8px;
+}
+
+.export-values label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.export-values input {
+  width: 150px;
+  font: inherit;
+  font-size: 14px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 14px 0;
+}
+
+.export-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.export-table th {
+  text-align: left;
+  font-weight: normal;
+  font-size: 13px;
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.export-table th,
+.export-table td {
+  padding: 6px 8px;
+  vertical-align: top;
+}
+
+.export-table td {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.export-table .export-when {
+  white-space: nowrap;
+}
+
+.export-table tr[data-fill="true"] td {
+  background: var(--clay-soft);
+}
+
+.export-table tr[data-uploaded="true"] td {
+  color: var(--ink-muted);
+}
+
+.export-line[data-auto="true"] {
+  color: var(--ink-soft);
+}
+
+.export-issue {
+  color: var(--clay);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.export-mark {
+  white-space: nowrap;
+}
+
+@media screen and (max-width: 900px) {
+  .export-table .export-title,
+  .export-table .export-minutes {
+    display: none;  /* 태블릿 폭: 제목 · 시간 열은 접는다 — 날짜 · 대상 · 분류 · 한 줄 · 상태만 */
+  }
 }
 
 @media print {

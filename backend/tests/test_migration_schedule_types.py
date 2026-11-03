@@ -61,4 +61,4 @@ def test_kinds_fold_into_four_types_and_logs_find_their_schedule(tmp_path):
         assert kinds == {1: "counseling", 2: "guardian", 3: "retest", 4: "class_test", 5: "meeting", 6: "admin", 7: "other", 8: "counseling", 9: "counseling"}
     assert alembic(db, "upgrade", "head").returncode == 0
     with sqlite3.connect(db) as con:
-        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [("b8c7d6e5f4a3",)]   # head는 F7 이행(class_sessions)
+        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [("c9d8e7f6a5b4",)]   # head는 F7 이행(class_sessions)

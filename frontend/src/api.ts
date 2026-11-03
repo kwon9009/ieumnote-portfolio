@@ -5,6 +5,7 @@ import type {
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
     LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, SessionBrief, SessionCreate, SessionOut,
+    NeisList, NeisQuery, NeisValues,
 } from "./types"
 import { getTestRun } from "./testMode"
 
@@ -642,6 +643,66 @@ export function getClassSession(sessionId: string): Promise<SessionOut> {
 
 export function closeClassSession(sessionId: string): Promise<SessionOut> {
     return apiFetch<SessionOut>(`/api/class-sessions/${sessionId}/close`, { method: "POST" })
+}
+
+// ── 실적 내보내기 (F9-b) ──
+function neisParams(query: NeisQuery): string {
+    const params = new URLSearchParams({ pending: query.pending ? "true" : "false" })
+    if (query.start) params.set("start", query.start)
+    if (query.end) params.set("end", query.end)
+    return params.toString()
+}
+
+export function getNeisRows(query: NeisQuery): Promise<NeisList> {
+    return apiFetch<NeisList>(`/api/exports/neis?${neisParams(query)}`)
+}
+
+// 파일 내려받기: apiFetch와 같은 문(토큰 · 만료 · 복구 표시)을 지나되 JSON이 아니라 파일(blob)을 받아 브라우저가 저장하게 한다. 파일 이름은 서버의 Content-Disposition에서
+async function apiDownload(path: string, init: RequestInit): Promise<void> {
+    const headers = new Headers(init.headers)
+    const token = getToken()
+    if (token) {
+        headers.set("Authorization", `Bearer ${token}`)
+    }
+    if (screenMark !== null) {
+        headers.set(RESTORED_HEADER, screenMark)
+    }
+    const res = await fetch(path, { ...init, headers })
+    if (checkRestored(res)) {
+        throw new ApiError(409, "이음노트를 백업 때로 되돌렸습니다. 헤더의 '처음 화면으로'를 눌러 다시 여세요.")
+    }
+    if (res.status === 401) {
+        if (getToken() === token) {
+            window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+        }
+        throw new ApiError(401, "로그인이 만료되었습니다. 로그인한 뒤 한 번 더 눌러 주세요.")
+    }
+    if (!res.ok) {
+        throw new ApiError(res.status, await errorMessage(res))
+    }
+    if (token) {
+        maybeRefresh(token)
+    }
+    const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "download"
+    const url = URL.createObjectURL(await res.blob())
+    const link = document.createElement("a")
+    link.href = url
+    link.download = name
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+}
+
+export function downloadNeisFile(query: NeisQuery, values: NeisValues): Promise<void> {
+    return apiDownload("/api/exports/neis/file", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ start: query.start || null, end: query.end || null, pending: query.pending, values }),
+    })
+}
+
+export function markNeisUploaded(keys: string[], uploaded: boolean): Promise<{ updated: number }> {
+    return apiFetch<{ updated: number }>("/api/exports/neis/uploaded", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keys, uploaded }) })
 }
 
 // 학생 기기의 요청: 실시 토큰만 붙인다. 상담사용 apiFetch를 거치지 않는다 — 401이 와도 상담사 만료 창이 아니라 그 자리의 문구로

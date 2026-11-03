@@ -165,6 +165,8 @@ function ManagePanel({ panelRef, onClose, onChanged }: {
       <button ref={nowButton} type="button" className="line-button manage-now" disabled={busy} onClick={backUp}>
         {busy ? "백업 중…" : "지금 백업"}
       </button>
+      {/* 실적 내보내기 (F9-b): 나이스 업로드 파일 · 대장 · 서식 — 메뉴 4개 상한이라 관리 창에서 연다 */}
+      <Link to="/exports" className="manage-exports" onClick={onClose}>실적 내보내기</Link>
       {/* 준비 중인 기능 목록 (결정 63: 헤더에서 이리로 — 헤더는 태블릿 폭에서도 한 줄) */}
       <Link to="/planned" className="manage-planned" onClick={onClose}>준비 중인 기능</Link>
     </div>

@@ -33,6 +33,7 @@ class Counselor(Base):
     password_hash: Mapped[str] = mapped_column(String(255))  # 비밀번호 원문은 어디에도 저장하지 않는다
     name: Mapped[str] = mapped_column(String(50))
     role: Mapped[str] = mapped_column(String(20), default="counselor")  # counselor | admin
+    ledger_until: Mapped[date | None] = mapped_column(Date)  # 상담관리대장을 '결재 올림'한 기간의 끝(F9-b) — 다음 대장은 그 다음 날부터. 비어 있으면 아직 없음
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     students: Mapped[list["Student"]] = relationship(back_populates="counselor")
@@ -136,6 +137,8 @@ class SessionNote(Base):
     minutes: Mapped[int | None] = mapped_column(Integer)  # 걸린 시간(분) — 나이스 상담시간. 비어 있으면 아직 안 채움(저장은 막지 않는다 — 내보내기의 '채울 줄')
     neis_type: Mapped[str | None] = mapped_column(EncryptedValue("session_notes.neis_type", str, block=64), default=_none)  # 나이스 상담구분('자해 및 자살' 같은 값 — 암호화, 결정 32). '누구와'의 목록(data/neis_types.json)에서. 비어 있음도 암호문
     neis_line: Mapped[str | None] = mapped_column(EncryptedText("session_notes.neis_line"))  # 나이스 상담내용 한 줄(이름 없이) — 암호화. 비우면 내보낼 때 '대인관계 관련 개인상담'처럼 자동(F9-b)
+    neis_title: Mapped[str | None] = mapped_column(String(12))  # 나이스 상담제목 '20261029_1'(결정 39) — 업로드 파일을 만들 때 한 번 매기고 고정(F9-b). 평문(번호뿐)
+    neis_uploaded_at: Mapped[datetime | None] = mapped_column(DateTime)  # '나이스에 올렸음'을 누른 시각 — 비어 있으면 아직 안 올린 줄(내보내기 기본 범위). 내려받기만으로는 찍지 않는다
     # 그날의 자리 — 쓸 때 학생의 학년도 · 학년 · 반을 적어 둔다: 진급해도 지난 대장 · 나이스 줄이 바뀌지 않게. 이행 전 일지는 같은 학년도일 때만 채웠다(f2a3b4c5d6e7)
     school_year: Mapped[int | None] = mapped_column(Integer)
     grade: Mapped[int | None] = mapped_column(Integer)
@@ -165,7 +168,7 @@ class AuditLog(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     counselor_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))  # 누가 — 없는 이메일로 로그인에 실패했을 땐 비어 있다(이메일은 detail에)
-    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | list_unassigned(담당 없는 학생 — 관심군이 실린다, F4-2-b) | view_alerts(헤더 알림 창, F2) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) | backup · check_backup(백업 · 백업 풀어 보기, F5-2 — 누구가 비면 자동 · 명령) | restore_check · restore_db · reindex_db(복구 미리 보기 · 복구 · 색인 다시 만들기, F5-2c — 명령이라 누구 비움) — 나중에 export 등
+    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | list_unassigned(담당 없는 학생 — 관심군이 실린다, F4-2-b) | view_alerts(헤더 알림 창, F2) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) | backup · check_backup(백업 · 백업 풀어 보기, F5-2 — 누구가 비면 자동 · 명령) | restore_check · restore_db · reindex_db(복구 미리 보기 · 복구 · 색인 다시 만들기, F5-2c — 명령이라 누구 비움) | export_neis · mark_neis(나이스 업로드 파일 · '나이스에 올렸음' 표시, F9-b)
     target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case | run | student | note(일지 지우기 · 되살리기) | counselor(대시보드 · 로그인) | db(DB 통째 — 백업, F5-2)
     target_id: Mapped[int | None] = mapped_column(Integer)  # 어느 것에: 케이스 번호 · 검사 실시 번호 — 없는 이메일의 로그인 실패는 비어 있다
     ip: Mapped[str | None] = mapped_column(String(45), default=current_client_ip)  # 어디서 — 요청의 접속지(core/request_context, IPv6까지 45자). 요청 밖(seed · 명령)은 비어 있다
@@ -310,6 +313,8 @@ class ScheduleItem(Base):
     minutes: Mapped[int | None] = mapped_column(Integer)        # 걸린 시간(분) — 나이스 상담시간
     headcount: Mapped[int | None] = mapped_column(Integer)      # 상담인원(명) — 집단 · 연수의 참여 수
     neis_line: Mapped[str | None] = mapped_column(EncryptedText("schedule_items.neis_line"))  # 나이스 상담내용 한 줄(이름 없이) — 암호화
+    neis_title: Mapped[str | None] = mapped_column(String(12))  # 나이스 상담제목 — 일지와 같은 규칙(F9-b)
+    neis_uploaded_at: Mapped[datetime | None] = mapped_column(DateTime)  # '나이스에 올렸음' 시각 — 일지와 같다
     source: Mapped[str] = mapped_column(String(20), default="manual")  # manual(직접 등록) | retest_rule(검사 결과 수준에 따라 자동 등록 — 날짜는 바꿀 수 있다, ⑪)
     source_run_id: Mapped[int | None] = mapped_column(ForeignKey("assessment_runs.id"))  # 자동 등록이면 어느 검사 결과에서 나왔나
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
