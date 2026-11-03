@@ -74,6 +74,7 @@ export type NoteOut = {
     pre_intake: boolean         // 케이스 없이 적은 '기록 한 줄'인가 (F9-a2-①b, 결정 53) — 접수 뒤 케이스에 붙어도 '접수 전 기록'으로 보이고 회기를 세지 않는다
     discarded_at: string | null  // 지운 시각 — 살아 있는 일지는 null, 케이스의 지운 일지 목록에서만 값이 있다 (P5-5)
     schedule_id?: number | null     // 짝이 되는 일정 (결정 64) — 이행 전 일지는 비어 있을 수 있다
+    case_id?: number | null         // 어느 상담에 붙었나 — 비어 있으면 접수 전 기록 (결정 65)
 }
 
 // 다른 모양 안에 함께 살리는 학생 기본 정보 (schemas/student.py의 StudentBrief)
@@ -119,6 +120,8 @@ export type StudentUpdate = {
     phone?: string | null        // 연락처 묶음 (F9-a2-②): ""·null = 비우기. 목록은 보낸 그대로 저장(빈 목록 = 비우기)
     guardians?: Guardian[]
     agencies?: Agency[]
+    gender?: "M" | "F" | null
+    memo?: string | null
 }
 
 // GET /api/cases/{id}의 응답 (schemas/case.py의 CaseDetail)
@@ -127,6 +130,20 @@ export type CaseUpdate = {
     risk_level?: RiskLevel
     status?: CaseStatus
     summary?: string
+    formulation?: Formulation   // 사례개념화 — 보낸 묶음을 통째로 (결정 65)
+}
+
+// 사례개념화 아홉 칸 (결정 65, 다른 상담 도구와 같다). 비운 칸은 null
+export type Formulation = {
+    personal: string | null
+    route: string | null
+    presenting: string | null
+    prior: string | null
+    family: string | null
+    impression: string | null
+    tests: string | null
+    strengths: string | null
+    goals: string | null
 }
 
 export type CaseDetail = {
@@ -136,6 +153,8 @@ export type CaseDetail = {
     opened_at: string
     closed_at: string | null    // 아직 종결 안 했으면 null
     summary: string | null
+    case_no: string | null      // 고유번호 '2026-001' (결정 65)
+    formulation: Formulation | null
     student: StudentBrief
     notes: NoteOut[]    // 최신순 (서버가 정렬해서 준다) — 살아 있는 일지만
     discarded_notes: NoteOut[]  // 지운 일지(폐기 대기) — 최근에 지운 것이 위, 되살릴 수 있다 (P5-5)
@@ -523,6 +542,8 @@ export type StudentDetail = StudentBrief & {
     phone: string | null                // 연락처 묶음 (F9-a2-②) — 비어 있으면 null · 빈 목록
     guardians: Guardian[]
     agencies: Agency[]
+    gender: "M" | "F" | null     // 성별 (결정 65)
+    memo: string | null             // 학생 메모
 }
 
 // CSV 일괄 등록 결과 (schemas/student.py의 CsvResult). conflicts = 같은 자리에 다른 이름이 있어 넣지 않은 줄

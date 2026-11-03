@@ -90,7 +90,7 @@ def get_my_case(
         .first()
     )
     if case is None:  # 없는 케이스든 남의 케이스든 똑같이 — 존재 여부를 알려 주지 않는다
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="케이스를 찾을 수 없습니다.")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="상담을 찾을 수 없습니다.")
     return case
 
 def get_my_note(
@@ -155,7 +155,7 @@ def get_my_alert(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="알림을 찾을 수 없습니다.")
     return alert
 
-CASE_CLOSED = "종결한 케이스입니다. 다시 온 학생은 새로 접수하세요."
+CASE_CLOSED = "종결한 상담입니다. 새 상담일지를 쓰면 새 상담이 시작됩니다."
 NOTE_DISCARDED = "지운 일지입니다. 되살린 뒤 고칠 수 있습니다."  # 폐기 대기 중인 일지의 고치기 · 지우기 (P5-5)
 
 

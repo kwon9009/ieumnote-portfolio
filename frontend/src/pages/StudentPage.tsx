@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react"
-import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router"
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 
 import { ApiError, discardNote, getStudentNotes, getStudentRuns } from "../api"
 import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
-import IntakeForm from "../components/IntakeForm"
 import LogForm from "../components/LogForm"
 import QuickNoteForm, { quickNoteSummary } from "../components/QuickNoteForm"
 import { RunTable } from "../components/RunHistory"
 import StudentInfo from "../components/StudentInfo"
-import { dateText, studentLabel, timeText, todayISO } from "../format"
+import { dateText, nowISO, studentLabel, timeText, todayISO } from "../format"
 import { NOTE_KIND_LABEL } from "../labels"
 import type { NoteOut, StudentBrief, StudentRuns } from "../types"
 
@@ -30,6 +29,11 @@ function StudentPage() {
   const [notes, setNotes] = useState<NoteOut[] | null>(null) // 케이스 없이 적은 기록(최근 먼저). null = 아직
   const [notesError, setNotesError] = useState("")
   const [recording, setRecording] = useState(false) // 빠른 상담일지 양식을 열었는가
+  const [searchParams, setSearchParams] = useSearchParams()
+  const scheduleId = searchParams.get("schedule") // 홈 · 일정 화면의 '상담일지 작성'에서 왔으면 그 일정 번호 (4-7)
+  const scheduleAt = searchParams.get("at")
+  const kindParam = searchParams.get("kind")
+  const noteKind = kindParam === "guardian" || kindParam === "teacher" || kindParam === "other" ? kindParam : undefined
   const [notesVersion, setNotesVersion] = useState(0) // 저장할 때마다 1씩 — 기록 목록을 다시 받는다 (결정 64: 일지는 일정 주소로 저장된다)
 
   useEffect(() => {
@@ -55,6 +59,22 @@ function StudentPage() {
       stale = true
     }
   }, [caseless, studentId, notesVersion])
+
+  // 일지를 저장한 뒤 (결정 65): 학생 본인 일지였으면 상담이 시작됐으니 그 화면으로(홈의 ?schedule= 는 쓰였으니 지운다), 아니면 기록 목록만 다시
+  async function afterLog() {
+    try {
+      const fresh = await getStudentRuns(studentId)
+      if (fresh.student.case_id !== null) {
+        navigate(`/cases/${fresh.student.case_id}`, { replace: location.key !== "default" })
+        return
+      }
+      setData(fresh)
+    } catch {
+      // 아래에서 기록만 다시 받는다
+    }
+    setSearchParams({}, { replace: true })
+    setNotesVersion((count) => count + 1)
+  }
 
   // 돌아가기: 들어온 곳으로(홈 · 학생 목록 · 결과 화면). 주소를 직접 쳐서 연 첫 페이지면 학생 목록으로 — 다른 화면의 '← 돌아가기'와 같은 규칙
   function goBack() {
@@ -98,14 +118,12 @@ function StudentPage() {
           onClose={() => setEditingStudent(false)}
         />
       )}
-      {/* 접수: 상담을 시작하는 학생은 케이스를 연다 — 그때부터 상담일지 · 위험도가 케이스에 붙는다.
-          접수한 뒤의 학생 화면은 거쳐 가는 단계라 방문 기록에서 치운다(replace) — 케이스 화면의 '← 돌아가기'가 들어온 곳(학생 목록 · 홈)으로 가게.
-          주소를 직접 쳐서 연 첫 페이지면 그대로 둔다 (검사 시작 화면과 같은 규칙) */}
-      <IntakeForm
-        studentId={studentId}
-        title="접수"
-        onOpened={(caseId) => navigate(`/cases/${caseId}${location.search}`, { replace: location.key !== "default" })} // 홈 일정의 ?schedule=&at= 는 새 케이스로 따라간다 (4-7)
-      />
+      {/* 홈 · 일정 화면의 '상담일지 작성'으로 왔으면(?schedule=) 그 일정에 붙는 양식 (결정 64 · 65): 학생 본인 일지면 그 순간 상담이 시작되어 새 상담 화면으로 */}
+      {scheduleId !== null && (
+        <LogForm key={scheduleId} fixedStudent={data.student}
+          schedule={{ id: Number(scheduleId), starts_at: scheduleAt ?? nowISO(), relation: noteKind ?? "student" }}
+          onSaved={afterLog} />
+      )}
       {/* 기록 한 줄 (F9-a2-①b, 결정 53): 케이스를 열지 않고 적어 둔 기록 — 담임 상의 · 보호자 전화 · 복도에서 잠깐. 나이스 줄엔 들어가고, 접수하면 그 케이스의 '접수 전 기록'이 된다 */}
       <div className="quick-notes">
         <div className="quick-notes-head">
@@ -116,7 +134,7 @@ function StudentPage() {
           <LogForm
             fixedStudent={data.student}
             quick
-            onSaved={() => { setRecording(false); setNotesVersion((count) => count + 1) }}
+            onSaved={() => { setRecording(false); afterLog() }}
             onCancel={() => setRecording(false)}
           />
         )}

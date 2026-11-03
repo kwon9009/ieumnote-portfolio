@@ -75,8 +75,8 @@ def test_restore_is_blocked_for_others_and_closed_cases(client, login_as):
     assert client.post(f"/api/notes/{note['id']}/restore", headers=login_as("test@school.kr")).status_code == 404
     assert client.patch(f"/api/cases/{others_case}", json={"status": "closed"}, headers=other).status_code == 200
     closed = client.post(f"/api/notes/{note['id']}/restore", headers=other)
-    assert closed.status_code == 409 and closed.json()["detail"].startswith("종결한 케이스입니다")
-    assert client.post(f"/api/notes/{live['id']}/restore", headers=other).json()["detail"].startswith("종결한 케이스입니다")  # 종결이 먼저 — '지운 일지가 아닙니다'보다
+    assert closed.status_code == 409 and closed.json()["detail"].startswith("종결한 상담입니다")
+    assert client.post(f"/api/notes/{live['id']}/restore", headers=other).json()["detail"].startswith("종결한 상담입니다")  # 종결이 먼저 — '지운 일지가 아닙니다'보다
     assert [n["id"] for n in detail(client, other, others_case)["discarded_notes"]] == [note["id"]]
 
 

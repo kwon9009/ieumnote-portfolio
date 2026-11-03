@@ -93,7 +93,7 @@ const FIELD_MESSAGE: Record<string, string> = {
     held_at: "상담 일시를 확인해 주세요.",
     content: "상담 내용을 입력해 주세요.",
     next_plan: "다음 계획을 확인해 주세요.",
-    case_id: "케이스 주소가 올바르지 않습니다.",
+    case_id: "상담 주소가 올바르지 않습니다.",
     assessment_id: "검사를 골라 주세요.",
     mode: "실시 방식을 골라 주세요.",
     summary: "요약은 500자까지 쓸 수 있습니다.",

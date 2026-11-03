@@ -1,6 +1,6 @@
 // 서버가 보내는 값(영어) -> 화면에 보일 문구(한국어). 학생 목록 · 케이스 · 검사 결과 화면이 같이 쓴다
 // Record<A, B> : A의 모든 값마다 B가 하나씩 - 하나라도 빠지면 TypeScript가 빨간 줄로 알려 준다
-import type { AgencyKind, AlertLevel, CaseStatus, ConcernGroup, ConsentBy, NoteKind, NoteMethod, RiskLevel, RunMode, ScheduleKind, ScheduleRelation } from "./types"
+import type { AgencyKind, AlertLevel, CaseStatus, Formulation, ConcernGroup, ConsentBy, NoteKind, NoteMethod, RiskLevel, RunMode, ScheduleKind, ScheduleRelation } from "./types"
 
 // 연계기관 종류 (schemas/student.py AgencyKind, F9-a2-② 결정 54) — 학생 정보 창의 연계기관 이력 고르기. 의뢰서 · 정행특 대장(F9-b)에 같은 이름으로
 export const AGENCY_KIND_LABEL: Record<AgencyKind, string> = {
@@ -23,10 +23,18 @@ export const RISK_LABEL: Record<RiskLevel, string> = {
 }
 
 export const STATUS_LABEL: Record<CaseStatus, string> = {
-    open: "진행 중",
-    monitoring: "모니터링",
+    open: "상담 진행중",      // 결정 65: 다른 상담 도구처럼 진행중과 종결 둘뿐 — 모니터링 값은 옛 자료에만 남아 있고 화면은 진행중으로 보인다
+    monitoring: "상담 진행중",
     closed: "종결",
 }
+
+export const GENDER_LABEL = { M: "남", F: "여" } as const
+
+// 사례개념화 아홉 칸의 순서와 이름 (결정 65, 다른 상담 도구와 같다)
+export const FORMULATION_FIELDS: [keyof Formulation, string][] = [
+    ["personal", "인적사항"], ["route", "상담 신청경위"], ["presenting", "주 호소 문제"], ["prior", "이전 상담 경험"], ["family", "가족관계"],
+    ["impression", "인상 및 행동특성"], ["tests", "심리검사 주요해석"], ["strengths", "내담자 강점 및 자원"], ["goals", "상담목표와 전략"],
+]
 
 // 검사 실시 방식 (결정 5) — 결과 화면의 한 줄 설명에 쓴다
 export const MODE_LABEL: Record<RunMode, string> = {

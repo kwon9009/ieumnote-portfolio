@@ -101,8 +101,12 @@ def run(bulk: int = 0) -> None:
     db.flush()
 
     # ── 케이스 ─────────────────────────────────────────────
+    numbers: dict[int, int] = {}   # 고유번호 (결정 65): 학년도-순번, 넣는 순서대로
+
     def case(s: Student, risk: str, status: str = "open", opened: str = "2026-05-12", closed: str | None = None) -> Case:
-        c = Case(student_id=s.id, risk_level=risk, status=status,
+        year = datetime.fromisoformat(opened).year if datetime.fromisoformat(opened).month >= 3 else datetime.fromisoformat(opened).year - 1
+        numbers[year] = numbers.get(year, 0) + 1
+        c = Case(student_id=s.id, risk_level=risk, status=status, case_no=f"{year}-{numbers[year]:03d}",
                  opened_at=datetime.fromisoformat(opened),
                  closed_at=datetime.fromisoformat(closed) if closed else None)  # 종결한 케이스는 종결 시각도 (4-5: 종결 주소가 찍는 것과 같은 모양)
         db.add(c)

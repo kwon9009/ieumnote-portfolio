@@ -101,7 +101,7 @@ def test_open_case_refused_while_one_is_active(client, login_as):
     me = login_as("test@school.kr")
     for code in ("2-1-07", "1-2-09"):
         response = client.post(f"/api/students/{student_id_of(client, me, code)}/cases", json={}, headers=me)
-        assert (response.status_code, response.json()["detail"]) == (409, "진행 중인 케이스가 있습니다.")
+        assert (response.status_code, response.json()["detail"]) == (409, "이미 상담이 진행 중입니다.")
 
 
 def test_returning_student_gets_a_new_case(client, login_as):
@@ -164,7 +164,7 @@ def test_close_case_sets_closed_at_and_locks_it(client, login_as, db):
     assert body["closed_at"] is not None and body["closed_at"][:10] == str(now_kst().date())
     assert db.query(AuditLog).filter_by(action="close_case", target_id=case_id).count() == 1
     locked = client.patch(f"/api/cases/{case_id}", json={"risk_level": "none"}, headers=me)
-    assert (locked.status_code, locked.json()["detail"]) == (409, "종결한 케이스는 고칠 수 없습니다. 다시 온 학생은 새로 접수하세요.")
+    assert (locked.status_code, locked.json()["detail"]) == (409, "종결한 상담은 고칠 수 없습니다. 새 상담일지를 쓰면 새 상담이 시작됩니다.")
     rows = client.get("/api/students", headers=me).json()
     assert next(r for r in rows if r["display_code"] == "2-1-07")["latest_case"]["status"] == "closed"
     # 종결한 케이스는 진행 중 전부의 아래, 케이스 없는 학생의 위 — 종결한 위기가 맨 위에 '위기'로 남지 않는다

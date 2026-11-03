@@ -157,7 +157,7 @@ def test_notes_are_blocked_on_closed_case(client, login_as):
     me = login_as("test@school.kr")
     closed_case_id = case_id_of(client, me, "3-3-21")  # 종결한 케이스
     refused = client.post(f"/api/cases/{closed_case_id}/notes", json=NEW_NOTE, headers=me)
-    assert (refused.status_code, refused.json()["detail"]) == (409, "종결한 케이스입니다. 다시 온 학생은 새로 접수하세요.")
+    assert (refused.status_code, refused.json()["detail"]) == (409, "종결한 상담입니다. 새 상담일지를 쓰면 새 상담이 시작됩니다.")
 
     open_case_id = case_id_of(client, me, "2-1-07")  # 일지 3건이 있는 진행 중 케이스를 종결한 뒤
     note_id = client.get(f"/api/cases/{open_case_id}", headers=me).json()["notes"][0]["id"]

@@ -87,9 +87,9 @@ try {
   const opened = await waitFor("!!document.getElementById('discarded-notes')", 5000)
   const screenGrid = await evaluate("getComputedStyle(document.querySelector('.case-columns')).display")
   await printing(true)
-  const caseShown = await count([".case-head h2", ".risk-select", ".status-select", ".case-meta", ".case-next", ".note-list > li.note", "a.history-row", ".trend-chart svg"])
+  const caseShown = await count([".case-head h2", ".risk-select", ".case-status", ".case-meta", ".case-next", ".note-list > li.note", "a.history-row", ".trend-chart svg"])
   const caseState = await evaluate(`({ grid: getComputedStyle(document.querySelector('.case-columns')).display, meta: document.querySelector('.case-meta').innerText.trim(),
-    selects: [...document.querySelectorAll('.risk-select, .status-select')].map((s) => getComputedStyle(s).appearance) })`)
+    selects: [...document.querySelectorAll('.risk-select')].map((s) => getComputedStyle(s).appearance) })`)
   const caseControls = await evaluate(CONTROLS)
   check(`케이스 인쇄: 1단(화면은 ${screenGrid === "grid" ? "2단" : screenGrid})`, screenGrid === "grid" && caseState.grid !== "grid", caseState.grid)
   check("케이스 인쇄: 이름 줄 · 위험도 · 상태 표시줄 · 다음 일정 · 일지 · 검사 이력 · 그래프가 남음", Object.values(caseShown).every((n) => n > 0), caseShown)

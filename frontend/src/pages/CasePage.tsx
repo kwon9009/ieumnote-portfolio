@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react"
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 
-import { ApiError, discardNote, getCase, getStudentSchedule, restoreNote, updateCase, updateSchedule } from "../api"
+import { ApiError, discardNote, getCase, getStudentRuns, getStudentSchedule, restoreNote, updateCase, updateSchedule } from "../api"
 import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
-import IntakeForm from "../components/IntakeForm"
+import Formulation from "../components/Formulation"
 import NoteForm from "../components/NoteForm"
 import NoteGap from "../components/NoteGap"
 import LogForm from "../components/LogForm"
@@ -12,7 +12,7 @@ import StudentInfo from "../components/StudentInfo"
 import { clockText, dateText, nowISO, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
 import { NOTE_HEAD_LABEL, NOTE_KIND_LABEL, NOTE_METHOD_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL } from "../labels"
-import type { CaseDetail, CaseStatus, CaseUpdate, NoteOut, RiskLevel, ScheduleItemOut, ScheduleStatus } from "../types"
+import type { CaseDetail, CaseUpdate, NoteOut, RiskLevel, ScheduleItemOut, ScheduleStatus } from "../types"
 
 const NOTES_SHOWN = 5 // 상담일지는 최근 5건부터 — 회기 전에 다시 읽는 것은 지난 몇 번. 그 전 것은 '이전 일지 N건 보기' (F4-2)
 
@@ -40,7 +40,6 @@ function CaseView({ caseId }: { caseId: string }) {
   const [saveError, setSaveError] = useState("") // 위험도 · 상태 · 종결이 실패한 이유
   const [busy, setBusy] = useState(false) // 저장하는 동안 고르기 · 단추를 잠근다
   const [closing, setClosing] = useState(false) // 종결 칸을 열었는가
-  const [reopening, setReopening] = useState(false) // 종결한 케이스에서 '다시 접수' 칸을 열었는가
   const [noteDraft, setNoteDraft] = useState(false) // 새 상담일지 칸에 적던 글이 있는가 — 종결하기 전에 한 번 묻는다
   const [upcoming, setUpcoming] = useState<ScheduleItemOut[] | null>(null) // 이 학생의 앞으로 잡힌 일정 (가까운 순). null = 아직
   const [scheduleCount, setScheduleCount] = useState(0) // 일정을 잡거나 취소할 때마다 1씩 — 다음 일정을 다시 받는다
@@ -100,6 +99,21 @@ function CaseView({ caseId }: { caseId: string }) {
   // 고치거나 되살린 일지: 다시 불러오고, 그 일지가 여섯째 뒤면 모두 펼친다
   function noteChanged(noteId: number) {
     setRevealId(noteId)
+    reload()
+  }
+
+  // 종결한 상담에서 새 일지를 저장한 뒤 (결정 65): 학생 본인 일지였으면 새 상담이 열렸으니 그 화면으로, 아니면(보호자 · 교사) 그대로
+  async function restarted() {
+    try {
+      const runs = await getStudentRuns(detail?.student.id ?? "")
+      if (runs.student.case_id !== null && runs.student.case_id !== detail?.id) {
+        navigate(`/cases/${runs.student.case_id}`, { replace: true })
+        return
+      }
+    } catch {
+      // 못 받아 와도 아래에서 다시 불러온다
+    }
+    setSearchParams({}, { replace: true })
     reload()
   }
 
@@ -175,6 +189,7 @@ function CaseView({ caseId }: { caseId: string }) {
       <div className="case-head">
         <h2>{detail.student.name}</h2>
         <span className="muted student-seat">{detail.student.display_code}</span>
+        {detail.case_no && <span className="muted case-no">{detail.case_no}</span>}  {/* 고유번호 (결정 65) — 나이스 상담제목 · 서식에 쓴다 */}
         <ConcernTag student={detail.student} />
         <NoteGap student={detail.student} lastNoteAt={lastSessionAt} today={todayISO()} full />
         <ConsentTag student={detail.student} />
@@ -210,29 +225,20 @@ function CaseView({ caseId }: { caseId: string }) {
             />
           )}
           <p className="muted case-meta">
+            {/* 상태는 진행중과 종결뿐 (결정 65, 다른 상담 도구와 같다). 종결은 되돌릴 수 없어서 칸을 열어 한 번 더 묻는다 */}
             {closed ? (
               <>
-                {STATUS_LABEL.closed}, {dateText(detail.opened_at, todayISO())} 접수
+                {STATUS_LABEL.closed}, {dateText(detail.opened_at, todayISO())} 시작
                 {detail.closed_at && <>, {dateText(detail.closed_at, todayISO())} 종결</>}
               </>
             ) : (
               <>
-                {/* 상태: 진행 중 ↔ 모니터링. 종결은 따로 — 되돌릴 수 없어서 칸을 열어 한 번 더 묻는다 */}
-                <select
-                  className="status-select"
-                  value={detail.status}
-                  aria-label="상태"
-                  disabled={busy}
-                  onChange={(e) => change({ status: e.target.value as CaseStatus })}
-                >
-                  <option value="open">{STATUS_LABEL.open}</option>
-                  <option value="monitoring">{STATUS_LABEL.monitoring}</option>
-                </select>
-                {" "}{dateText(detail.opened_at, todayISO())} 접수
+                <span><b className="case-status">{STATUS_LABEL.open}</b>, {dateText(detail.opened_at, todayISO())} 시작</span>
                 <span className="case-meta-action"><button type="button" className="line-button" onClick={() => setClosing(true)} disabled={busy || closing}>종결하기</button></span>  {/* 인쇄할 땐 버튼을 뺀다 */}
               </>
             )}
           </p>
+          <Formulation caseId={detail.id} value={detail.formulation} readOnly={closed} onSaved={(saved) => setDetail((current) => (current === null ? current : { ...current, formulation: saved.formulation }))} />
           {detail.summary && <p className="muted case-summary">{detail.summary}</p>}
           {!closed && (upcoming !== null || upcomingError !== "") && (
             // 다음 일정(앞으로 잡힌 것 전부, 가까운 순) + 줄마다 취소 + '일정 추가' (4-6)
@@ -281,19 +287,10 @@ function CaseView({ caseId }: { caseId: string }) {
           )}
 
           {closed ? (
-            // 종결한 케이스엔 일지를 더 쓰지 않는다. 다시 온 학생은 새 케이스로 — 접수 사유를 적을 수 있게 같은 접수 칸을 연다
-            reopening ? (
-              <IntakeForm
-                studentId={detail.student.id}
-                title="다시 접수"
-                onOpened={(newCaseId) => navigate(`/cases/${newCaseId}${location.search}`, { replace: true })} // replace : 뒤로 가기가 종결 화면으로 돌아오지 않게. ?schedule=&at= 는 새 케이스로 (4-7)
-                onCancel={() => setReopening(false)}
-              />
-            ) : (
-              <div className="case-closed-actions">
-                <button type="button" className="line-button" onClick={() => setReopening(true)}>다시 접수</button>
-              </div>
-            )
+            // 종결한 상담엔 일지를 더 쓰지 않는다. 다시 온 학생은 새 상담일지를 쓰면 새 상담이 시작된다 (결정 65) — 저장하면 새 상담 화면으로
+            <LogForm key="restart" fixedStudent={detail.student}
+              schedule={scheduleId === null ? undefined : { id: Number(scheduleId), starts_at: scheduleAt ?? nowISO(), relation: noteKind ?? "student" }}
+              onSaved={restarted} />
           ) : (
             // 상담일지가 먼저 — 회기 전엔 지난 일지 · 다음 계획을 읽고 쓴다. 검사는 오른쪽 열(좁으면 아래) (4-2-d 검토 · F4-4-b)
             // 상담일지 추가 (결정 64): 일정과 일지를 한 양식으로 — 앞날 일시에 '일지 함께 작성'을 끄면 일정만 잡힌다. 홈 · 일정 화면의 '상담일지 작성'으로 왔으면 그 일정에 붙인다
@@ -353,10 +350,10 @@ function CloseForm({ initial, busy, onCancel, onClose }: {
     <form className="note-form case-close" onSubmit={handleSubmit}>
       <h3>종결</h3>
       <label>
-        케이스 요약 (선택)
+        종결 요약
         <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={3} maxLength={500} />
       </label>
-      <p className="muted">종결하면 이 케이스는 읽기만 할 수 있습니다. 다시 온 학생은 새로 접수합니다.</p>
+      <p className="muted">종결하면 읽기만 할 수 있습니다. 다시 온 학생은 새 상담일지를 쓰면 새 상담이 시작됩니다.</p>
       <div className="note-form-buttons">
         <button type="submit" className="fill-button" disabled={busy}>{busy ? "저장 중…" : "종결하기"}</button>
         <button type="button" className="line-button" onClick={onCancel} disabled={busy}>취소</button>

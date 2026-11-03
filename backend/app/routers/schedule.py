@@ -11,6 +11,8 @@ from ..deps import claim_student, get_current_counselor, get_my_student, mine_or
 from ..models import Assessment, Case, Counselor, ScheduleItem, SessionNote, Student
 from ..schemas.note import NoteCreate, NoteOut
 from ..schemas.schedule import LogCreate, ScheduleCreate, ScheduleItemOut, ScheduleUpdate
+from ..models import AuditLog
+from ..services.cases import start_case
 from ..services.neis import check_schedule_neis
 from ..services.schedules import program_default_group, schedule_out
 from .notes import new_note
@@ -121,6 +123,10 @@ def attach_log(db: Session, item: ScheduleItem, log: LogCreate, counselor: Couns
     note = new_note(note_in, item.student, counselor, case_id=case.id if case else None)
     note.schedule = item
     claim_student(db, item.student, counselor)
+    if case is None and note.kind == "student":   # 학생과 한 첫 상담이 곧 상담 시작 (결정 65)
+        case = start_case(db, item.student, item.starts_at)
+        note.case_id, note.pre_intake = case.id, False
+        db.add(AuditLog(counselor_id=counselor.id, action="open_case", target_type="case", target_id=case.id))
     db.add(note)
     item.status = "done"
     item.done_at = now_kst()

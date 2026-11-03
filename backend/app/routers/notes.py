@@ -14,6 +14,7 @@ from datetime import timedelta
 
 from ..models import AuditLog, Case, Counselor, ScheduleItem, SessionNote, Student
 from ..schemas.note import NoteCreate, NoteOut, NoteUpdate  # 상담일지 스키마
+from ..services.cases import start_case
 from ..services.neis import check_neis_type, neis_types
 
 router = APIRouter()
@@ -116,6 +117,10 @@ def create_student_note(
     note = new_note(note_in, student, counselor, case_id=None)   # 422는 담당이 되기 전에
     note.schedule = schedule_for(note, counselor)
     claim_student(db, student, counselor)
+    if note.kind == "student":   # 학생과 한 첫 상담이 곧 상담 시작 (결정 65, 접수 단계 없음) — 보호자 · 교사 · 기타 기록은 접수 전 기록으로 남는다
+        case = start_case(db, student, note.held_at)
+        note.case_id, note.pre_intake = case.id, False
+        db.add(AuditLog(counselor_id=counselor.id, action="open_case", target_type="case", target_id=case.id))
     db.add(note)
     db.commit()
     db.refresh(note)

@@ -69,6 +69,8 @@ class Student(Base):
     phone: Mapped[str | None] = mapped_column(EncryptedText("students.phone"))            # 학생 연락처
     guardians: Mapped[list | None] = mapped_column(EncryptedJSON("students.guardians"))   # 보호자 여러 명: [{"relation": "어머니", "name": "…" | null, "phone": "…" | null}]
     agencies: Mapped[list | None] = mapped_column(EncryptedJSON("students.agencies"))     # 연계기관 이력: [{"kind": "wee_center", "name": "…", "contact", "phone", "referred_on": "2026-10-01", "note"}]
+    gender: Mapped[str | None] = mapped_column(String(1))  # 성별 M | F — 상담관리대장 · 서식의 칸 (결정 65). 평문
+    memo: Mapped[str | None] = mapped_column(EncryptedText("students.memo"))  # 학생 메모 — 자유 글, 암호 (결정 65)
     counselor_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))       # 비어 있으면 "담당 없음"
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     counselor: Mapped["Counselor | None"] = relationship(back_populates="students")
@@ -99,6 +101,10 @@ class Case(Base):
     status: Mapped[str] = mapped_column(String(20), default="open")  # open | monitoring | closed
     risk_level: Mapped[str] = mapped_column(EncryptedValue("cases.risk_level", str, nullable=False), default="none")  # none | watch | elevated | crisis — 암호화(결정 32)
     summary: Mapped[str | None] = mapped_column(EncryptedText("cases.summary"))
+    case_no: Mapped[str | None] = mapped_column(String(12), unique=True)  # 고유번호 '2026-001'(학년도-순번) — 상담을 시작할 때 자동 (결정 65, 다른 상담 도구와 같다). 나이스 상담제목 · 서식에 쓴다
+    formulation: Mapped[dict | None] = mapped_column(EncryptedJSON("cases.formulation"))  # 사례개념화 아홉 칸 {personal, route, presenting, prior, family, impression, tests, strengths, goals} — 암호 JSON (결정 65)
+    case_no: Mapped[str | None] = mapped_column(String(12), unique=True)  # 고유번호 '2026-001'(학년도-순번) — 상담을 시작할 때 자동 (결정 65, 다른 상담 도구와 같다). 나이스 상담제목 · 서식에 쓴다
+    formulation: Mapped[dict | None] = mapped_column(EncryptedJSON("cases.formulation"))  # 사례개념화 아홉 칸 {personal, route, presenting, prior, family, impression, tests, strengths, goals} — 암호 JSON (결정 65)
 
     student: Mapped["Student"] = relationship(back_populates="cases")
     notes: Mapped[list["SessionNote"]] = relationship(

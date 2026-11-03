@@ -85,13 +85,13 @@ def test_log_on_a_planned_schedule_completes_it_once(client, login_as):
 
 
 def test_a_log_for_a_student_without_a_case_is_pre_intake_and_claims_the_student(client, login_as, db):
-    """케이스 없는 학생(담당 없음)의 일정에 일지를 쓰면 접수 전 기록이 되고 적는 내가 담당이 된다."""
+    """케이스 없는 학생(담당 없음)의 일정에 학생 본인 일지를 쓰면 그 순간 상담이 시작되고(결정 65) 적는 내가 담당이 된다."""
     me = login_as(ME)
     free = add_unassigned(db, "홍길동", 1, 1, 9)
     item = client.post("/api/schedule", json={"kind": "student", "starts_at": at(0, 8).isoformat(), "student_id": free["id"],
                                               "log": {"content": "복도에서 잠깐 이야기"}}, headers=me).json()
     note = db.get(SessionNote, item["note_id"])
-    assert note.pre_intake is True and note.case_id is None and note.schedule_id == item["id"]
+    assert note.pre_intake is False and note.case_id is not None and note.schedule_id == item["id"]   # 첫 학생 회기 = 상담 시작
     assert rows(client, me)[free["display_code"]]["id"] == free["id"]   # 이제 내 학생 표에 있다
 
 

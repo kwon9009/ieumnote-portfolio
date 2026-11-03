@@ -2483,6 +2483,59 @@ a.history-row:hover {
   color: var(--ink-muted);
 }
 
+.case-no {  /* 고유번호 (결정 65) */
+  font-variant-numeric: tabular-nums;
+}
+
+.case-status {
+  color: var(--moss);
+  font-weight: 600;
+}
+
+.formulation {  /* 사례개념화 (결정 65) — 접힌 제목 한 줄, 적은 칸만 목록으로 */
+  margin: 10px 0 4px;
+}
+
+.formulation-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.formulation-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.formulation-list {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+
+.formulation-list div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 4px 12px;
+  padding: 3px 0;
+}
+
+.formulation-list dt {
+  color: var(--ink-muted);
+}
+
+.formulation-list dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.formulation-form {
+  margin-top: 8px;
+}
+
+.student-memo textarea {
+  width: 100%;
+}
+
 .case-meta-action {
   margin-left: 8px;
 }

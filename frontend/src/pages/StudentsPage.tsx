@@ -167,7 +167,7 @@ function StudentsPage() {
     }
   } else if (students.length === 0) {
     empty = counts !== null && counts.total > 0
-      ? "담당 학생이 없습니다. '담당 없음'에서 학생을 열어 접수하면 담당이 됩니다."
+      ? "담당 학생이 없습니다. '담당 없음'에서 학생을 열어 상담일지를 쓰면 담당이 됩니다."
       : everyone.length > 0 ? "담당 학생이 없습니다." : "담당 학생이 없습니다. 학생 등록으로 명단을 넣어 주세요."
   } else if (matches.length === 0) {
     empty = `${seatLabel}에 담당 학생이 없습니다.`
@@ -310,7 +310,7 @@ function RiskLine({ students }: { students: StudentListItem[] }) {
   return (
     <p className="risk-counts">
       <span>
-        진행 중 케이스 없는{" "}
+        상담 진행 중이 아닌{" "}
         {suicide > 0 && <>자살위험 <b data-count="outside-suicide">{suicide}</b></>}
         {suicide > 0 && priority > 0 && ", "}
         {priority > 0 && <>우선관리군 <b data-count="outside-priority">{priority}</b></>}

@@ -115,7 +115,7 @@ def student_detail(student: Student, counselor_id: int) -> dict:
     return {**student_brief(student), "school_year": student.school_year, "class_no": student.class_no, "number": student.number,
             "birth_date": student.birth_date, "consent_by": student.consent_by, "counselor_name": student.counselor.name if student.counselor else None,
             "is_mine": student.counselor_id == counselor_id,
-            "phone": student.phone, "guardians": student.guardians or [], "agencies": student.agencies or []}  # 연락처 묶음 (F9-a2-②) — 비어 있으면 빈 목록
+            "phone": student.phone, "guardians": student.guardians or [], "agencies": student.agencies or [], "gender": student.gender, "memo": student.memo}  # 연락처 묶음 (F9-a2-②) — 비어 있으면 빈 목록
 
 
 def roster_item(student: Student, counselor_id: int) -> dict:

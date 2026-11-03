@@ -34,6 +34,8 @@ function StudentInfo({ studentId, onSaved, onClose }: {
   const [classNo, setClassNo] = useState("")
   const [number, setNumber] = useState("")
   const [birthDate, setBirthDate] = useState("")
+  const [gender, setGender] = useState("") // 성별 (결정 65) — "" = 비움
+  const [memo, setMemo] = useState("")
   const [concern, setConcern] = useState<ConcernChoice>("none")
   const [consentBy, setConsentBy] = useState<ConsentChoice>("none") // 상담 동의자 — 확인 전이면 동의일 칸을 숨긴다
   const [consentAt, setConsentAt] = useState("")
@@ -53,6 +55,8 @@ function StudentInfo({ studentId, onSaved, onClose }: {
         setClassNo(String(student.class_no))
         setNumber(String(student.number))
         setBirthDate(student.birth_date ?? "")
+        setGender(student.gender ?? "")
+        setMemo(student.memo ?? "")
         setConcern(concernChoice(student))
         setConsentBy(student.consent_by ?? "none")
         setConsentAt(student.consent_at ?? "")
@@ -85,6 +89,8 @@ function StudentInfo({ studentId, onSaved, onClose }: {
         class_no: Number(classNo),
         number: Number(number),
         birth_date: birthDate || null,
+        gender: gender === "" ? null : (gender as "M" | "F"),
+        memo: memo.trim(),
         concern_group: concern === "none" ? null : concern === "suicide" ? "priority" : concern, // 자살위험은 우선관리군 안의 표시
         suicide_risk: concern === "suicide",
         consent_at: consentBy === "none" ? null : consentAt, // 둘 다 null = 확인 전. 만 14세 미만의 '학생 본인'은 서버가 422로 — 문구가 아래에
@@ -154,6 +160,14 @@ function StudentInfo({ studentId, onSaved, onClose }: {
           <input name="birth_date" type="date" min="1990-01-01" max={todayISO()} value={birthDate} onChange={(e) => chooseBirth(e.target.value)} />
         </label>
         <label>
+          성별
+          <select name="gender" value={gender} onChange={(e) => setGender(e.target.value)}>
+            <option value="">없음</option>
+            <option value="M">남</option>
+            <option value="F">여</option>
+          </select>
+        </label>
+        <label>
           정서행동특성검사
           <select name="concern" value={concern} onChange={(e) => setConcern(e.target.value as ConcernChoice)}>
             {(Object.keys(CONCERN_CHOICE_LABEL) as ConcernChoice[]).map((value) => (
@@ -177,6 +191,10 @@ function StudentInfo({ studentId, onSaved, onClose }: {
           </label>
         )}
       </div>
+      <label className="student-memo">
+        메모
+        <textarea name="memo" value={memo} rows={2} maxLength={1000} onChange={(e) => setMemo(e.target.value)} />
+      </label>
       {/* 연락처 묶음 (F9-a2-②, 결정 54): 학생 연락처 · 보호자 여러 명 · 연계기관 이력 — 줄을 더하고 빼며 적는다. 비운 줄은 저장하지 않는다 */}
       <fieldset className="contact-group">
         <legend>연락처</legend>

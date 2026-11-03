@@ -102,6 +102,10 @@ class StudentDetail(StudentBrief):
     phone: str | None = None  # 연락처 묶음 (F9-a2-②): 학생 연락처
     guardians: list[Guardian] = []  # 보호자 여러 명 — 비어 있으면 빈 목록
     agencies: list[Agency] = []  # 연계기관 이력
+    gender: Literal["M", "F"] | None = None  # 성별 (결정 65)
+    memo: str | None = None  # 학생 메모
+    gender: Literal["M", "F"] | None = None  # 성별 (결정 65)
+    memo: str | None = None  # 학생 메모
 
 
 class RosterItem(BaseModel):
@@ -175,6 +179,10 @@ class StudentUpdate(BaseModel):
     phone: Phone | None = None
     guardians: list[Guardian] | None = Field(default=None, max_length=MAX_GUARDIANS)
     agencies: list[Agency] | None = Field(default=None, max_length=MAX_AGENCIES)
+    gender: Literal["M", "F"] | None = None  # 성별 — null은 비우기 (결정 65)
+    memo: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None  # ""는 비우기
+    gender: Literal["M", "F"] | None = None  # 성별 — null은 비우기 (결정 65)
+    memo: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None  # ""는 비우기
 
     @field_validator("phone")
     @classmethod

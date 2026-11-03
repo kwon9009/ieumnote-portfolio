@@ -139,6 +139,14 @@ def update_student(
         student.guardians = [one.model_dump(mode="json") for one in body.guardians or []] or None
     if "agencies" in changes:
         student.agencies = [one.model_dump(mode="json") for one in body.agencies or []] or None
+    if "gender" in changes:  # 결정 65
+        student.gender = changes["gender"]
+    if "memo" in changes:
+        student.memo = body.memo or None
+    if "gender" in changes:  # 결정 65
+        student.gender = changes["gender"]
+    if "memo" in changes:
+        student.memo = body.memo or None
     if {"birth_date", "consent_at", "consent_by"} & changes.keys():  # 상담 동의 (P5-6) — 안 보낸 쪽은 지금 값으로 채워 둘을 함께 본다. 생년월일만 고쳐도 적힌 동의를 바뀐 생년월일로 다시 본다(검토)
         consent_at = changes.get("consent_at", student.consent_at)
         consent_by = changes.get("consent_by", student.consent_by)
