@@ -3924,6 +3924,11 @@ p.assess-sheet {
   margin: 0;
 }
 
+@page wide {  /* 상담관리대장 · 위기 학생 명단 (F9-b-②): 가로 A4 */
+  size: A4 landscape;
+  margin: 12mm;
+}
+
 /* ── 실적 내보내기 (F9-b, 결정 56): '관리' 창에서 여는 화면. 나이스 업로드 파일 — 기간 선택 버튼 · 값 셋(접힘) · 줄 표 · 내려받기 · 올렸음 ── */
 .exports {
   max-width: 1100px;
@@ -4065,6 +4070,75 @@ p.assess-sheet {
   white-space: nowrap;
 }
 
+/* 탭 줄 (F9-b-②): 나이스 업로드 파일 · 상담관리대장 · 위기 학생 명단 — 고른 탭만 아래에 */
+.export-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.export-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 8px 0;
+  font-size: 13.5px;
+}
+
+.export-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 인쇄되는 장(대장 · 명단): 화면에서도 같은 표 — 제목 줄 · 테두리 있는 양식 표 */
+.ledger-sheet,
+.crisis-sheet {
+  margin-top: 12px;
+  overflow-x: auto;  /* 열이 많은 표(명단 12열)는 장 안에서만 가로로 — 페이지는 흔들리지 않게(태블릿) */
+}
+
+.sheet-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.sheet-note {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.form-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.form-table th,
+.form-table td {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  vertical-align: top;
+  text-align: left;
+}
+
+.form-table th {
+  font-weight: 600;
+  background: var(--paper-deep);
+  white-space: nowrap;
+}
+
+.form-table .nowrap {
+  white-space: nowrap;
+}
+
+.form-table .num {
+  text-align: right;
+}
+
 @media screen and (max-width: 900px) {
   .export-table .export-title,
   .export-table .export-minutes {
@@ -4079,7 +4153,7 @@ p.assess-sheet {
     --ink-faint: var(--ink-muted);  /* 흐린 글자(2.1:1)는 종이에서 더 흐리다 */
   }
 
-  :where(.app-main) > :not(.case, .result, .app-notices, .sheet-page),
+  :where(.app-main) > :not(.case, .result, .app-notices, .sheet-page, .exports),
   :where(.app-main) :is(.fill-button, .line-button, .link-button:not(.notes-more), .chip, .pager, .soon-item, .discarded-notes, .case-meta-action, form),
   .app-header,
   .app-notices > :not(.server-status[data-status="demo"]) {
@@ -4137,5 +4211,42 @@ p.assess-sheet {
     page: sheet;
     margin: 0;
     box-shadow: none;
+  }
+
+  /* 실적 내보내기 (F9-b-②): 대장 · 명단 장만 가로 A4로 — 머리 · 탭 · 기간 · 버튼 · 나이스 표는 뺀다 */
+  .exports > :not(.ledger-sheet, .crisis-sheet),
+  .export-table {
+    display: none !important;
+  }
+
+  .exports {
+    max-width: none;
+  }
+
+  .ledger-sheet,
+  .crisis-sheet {
+    page: wide;
+    margin: 0;
+    overflow: visible;
+  }
+
+  .form-table {
+    font-size: 10.5pt;
+  }
+
+  .form-table th,
+  .form-table td {
+    border-color: #000;
+    color: #000;
+    background: none;
+  }
+
+  .form-table a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .form-table tr {
+    break-inside: avoid;
   }
 }

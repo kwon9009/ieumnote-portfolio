@@ -699,3 +699,41 @@ export type NeisRow = {
 export type NeisList = { rows: NeisRow[]; ready: number; fill: number; uploaded: number }
 export type NeisValues = { category: string; wee: string; affiliation: string }   // 처음 한 번 고르는 값 셋 — 이 브라우저가 기억한다(F14 학교 프로필로)
 export type NeisQuery = { start?: string; end?: string; pending: boolean }
+
+// 상담관리대장 (F9-b-②, 결정 41 · 56): 한국청소년정책연구원 양식의 줄 — schemas/exports.py LedgerRowOut
+export type LedgerRow = {
+    no: number
+    held_at: string
+    minutes: number | null
+    title: string | null          // NEIS 상담제목 — 나이스 파일을 만들기 전엔 null
+    student_id: number
+    case_id: number | null
+    case_no: string | null
+    student_code: string          // 그날의 자리 '2-1-07'
+    student_name: string
+    who: string
+    group: string | null
+    neis_type: string | null
+    opinion: string | null        // 상담의견 — 나이스 한 줄 또는 자동 문장
+    plan: string | null           // 조치계획 — 다음 계획
+}
+export type LedgerOut = { rows: LedgerRow[]; title: string; ledger_until: string | null }
+
+// 위기 학생 명단 (F9-b-②)
+export type CrisisRow = {
+    student_id: number
+    case_id: number | null
+    case_no: string | null
+    display_code: string
+    name: string
+    gender: string | null
+    concern: string | null        // 일반관리군 · 우선관리군
+    suicide_risk: boolean
+    risk: string | null           // 진행 중 케이스의 위험도 글자
+    status: string | null         // 상담 진행중 · 종결 · null
+    phone: string | null
+    guardians: string
+    agencies: string
+    last_note_at: string | null
+}
+export type CrisisOut = { rows: CrisisRow[]; made_at: string }

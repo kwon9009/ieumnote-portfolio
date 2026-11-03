@@ -1,4 +1,5 @@
-"""실적 내보내기 (F9-b, 결정 56): 나이스 업로드 파일 — 이름 없는 줄 18열(다른 상담 도구 열 순서로 시작, 실제 업로드 양식으로 확인).
+"""실적 내보내기 (F9-b, 결정 56): 나이스 업로드 파일 — 이름 없는 줄 18열(다른 상담 도구 열 순서로 시작, 실제 업로드 양식으로 확인),
+상담관리대장(이름 있는 결재 붙임, 한국청소년정책연구원 양식), 위기 학생 명단(F9-b-②).
 
 줄의 원천 둘: 상담일지(살아 있는 것 — '기타'는 나이스 분류가 없어 뺀다, 접수 전 기록은 들어간다)와
 학생 없는 일정(프로그램별 · 행정 업무 가운데 완료한 것 — 한 일정 = 나이스 줄 하나, 결정 40).
@@ -15,11 +16,13 @@ from io import BytesIO
 
 from openpyxl import Workbook
 from openpyxl.styles import Font
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import func
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..core.clock import school_year_of
-from ..models import Counselor, ScheduleItem, SessionNote, Student
+from ..models import Case, Counselor, ScheduleItem, SessionNote, Student
 from . import neis as neis_service
+from .student_rows import RISK_ORDER, latest_case_of
 
 NEIS_COLUMNS = ["상담분류", "Wee설치여부", "대분류", "중분류", "상담구분", "상담인원", "학년도", "상담일자", "학년", "성별",
                 "상담제목", "상담내용", "상담시간(시)", "상담시간(분)", "상담사소속", "상담매체구분", "상담시작시각", "상담종료시각"]
@@ -223,3 +226,161 @@ def neis_workbook(rows: list[NeisRow], category: str, wee: str, affiliation: str
     buffer = BytesIO()
     book.save(buffer)
     return buffer.getvalue()
+
+
+# ── 상담관리대장 (F9-b-②, 결정 41 · 56): 한국청소년정책연구원 양식(「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.80) ──
+# 연번 · 상담 일시 · NEIS 상담제목 · 내담자(학년-반-번호, 성명) · 상담주제(중분류 › 상담구분) · 상담의견 · 조치계획. 월 단위 '0000년 OO월 상담관리대장', 학교장 내부결재 붙임.
+# 줄은 내담자 상담일지만(학생 · 보호자 · 교사 — '기타'는 나이스 분류가 없다, 접수 전 기록은 들어간다). 학생 없는 일정(집단 · 연수)은 내담자가 없어 대장에 없다.
+# 상담의견은 나이스 한 줄(비우면 자동 문장), 조치계획은 다음 계획 — 상세 일지는 결재 문서에 넣지 않는다(최소 정보, 결정 41). 위기 조치 칸은 앱에 아직 없어 조치계획에 섞지 않는다.
+LEDGER_COLUMNS = ["연번", "상담 일시", "NEIS 상담제목", "내담자", "상담주제", "상담의견", "조치계획"]
+LEDGER_WIDTHS = [6, 26, 14, 16, 22, 40, 30]
+WEEKDAY = "월화수목금토일"
+
+
+@dataclass
+class LedgerRow:
+    no: int
+    held_at: datetime
+    minutes: int | None
+    title: str | None             # NEIS 상담제목 — 나이스 파일을 만들기 전엔 비어 있다
+    student_id: int
+    case_id: int | None
+    case_no: str | None           # 고유번호 '2026-001'
+    student_code: str             # 그날의 자리 '2-1-07'
+    student_name: str
+    who: str                      # 학생 본인 · 보호자 · 교사
+    group: str | None
+    neis_type: str | None
+    opinion: str | None           # 상담의견 — 나이스 한 줄 또는 자동 문장
+    plan: str | None              # 조치계획 — 다음 계획
+
+    def out(self) -> dict:
+        return dict(self.__dict__)
+
+
+def when_text(held_at: datetime, minutes: int | None) -> str:
+    """'2026.10.29.(목) 14:00~14:45' — 가이드 예시 '2025.3.10.(월) 9:00~10:00'의 꼴. 시간을 안 적었으면 시작 시각만"""
+    start = f"{held_at.year}.{held_at.month:02d}.{held_at.day:02d}.({WEEKDAY[held_at.weekday()]}) {held_at:%H:%M}"
+    return start if minutes is None else f"{start}~{held_at + timedelta(minutes=minutes):%H:%M}"
+
+
+def period_label(start: date, end: date) -> str:
+    """대장 제목: 한 달이면 '2026년 10월 상담관리대장', 아니면 '2026.10.01~2026.11.03 상담관리대장'"""
+    if start.day == 1 and end == (date(start.year + start.month // 12, start.month % 12 + 1, 1) - timedelta(days=1)):
+        return f"{start.year}년 {start.month}월 상담관리대장"
+    return f"{start:%Y.%m.%d}~{end:%Y.%m.%d} 상담관리대장"
+
+
+def ledger_rows(db: Session, counselor: Counselor, start: date, end: date) -> list[LedgerRow]:
+    """기간(날짜 포함) 안의 내 상담일지 — 일시순, 연번은 1부터"""
+    notes = (db.query(SessionNote).options(joinedload(SessionNote.student), joinedload(SessionNote.case))
+             .filter(SessionNote.counselor_id == counselor.id, SessionNote.discarded_at.is_(None), SessionNote.kind != "other",
+                     SessionNote.held_at >= datetime.combine(start, time.min), SessionNote.held_at < datetime.combine(end + timedelta(days=1), time.min))
+             .order_by(SessionNote.held_at, SessionNote.id).all())
+    rows = []
+    for no, note in enumerate(notes, start=1):
+        kind = neis_service.neis_types()["kinds"][note.kind]
+        student = note.student
+        grade = note.grade if note.grade is not None else student.grade
+        class_no = note.class_no if note.class_no is not None else student.class_no
+        opinion = note.neis_line
+        if opinion is None and note.neis_type is not None:
+            opinion = auto_line(kind["group"], note.neis_type)
+        rows.append(LedgerRow(
+            no=no, held_at=note.held_at, minutes=note.minutes, title=note.neis_title, student_id=student.id, case_id=note.case_id,
+            case_no=note.case.case_no if note.case is not None else None, student_code=f"{grade}-{class_no}-{student.number:02d}", student_name=student.name,
+            who=neis_service.KIND_LABEL[note.kind], group=kind["group"], neis_type=note.neis_type, opinion=opinion, plan=note.next_plan,
+        ))
+    return rows
+
+
+def _sheet(title: str, columns: list[str], widths: list[int]):
+    """제목 줄(굵게) · 빈 줄 · 열 이름 줄(굵게)로 시작하는 시트 — 대장 · 명단이 같은 꼴"""
+    book = Workbook()
+    sheet = book.active
+    sheet.title = title[:31]   # 엑셀 시트 이름은 31자까지
+    sheet.append([title])
+    sheet["A1"].font = Font(bold=True, size=13)
+    sheet.append([])
+    sheet.append(columns)
+    for cell in sheet[3]:
+        cell.font = Font(bold=True)
+    for index, width in enumerate(widths, start=1):
+        sheet.column_dimensions[sheet.cell(row=3, column=index).column_letter].width = width
+    return book, sheet
+
+
+def _bytes(book) -> bytes:
+    buffer = BytesIO()
+    book.save(buffer)
+    return buffer.getvalue()
+
+
+def ledger_workbook(rows: list[LedgerRow], title: str, hide_names: bool) -> bytes:
+    """대장 엑셀 — 결재 붙임용. hide_names면 내담자 칸에 자리만(다른 사람에게 보여 줄 때)"""
+    book, sheet = _sheet(title, LEDGER_COLUMNS, LEDGER_WIDTHS)
+    for row in rows:
+        client = row.student_code if hide_names else f"{row.student_code} {row.student_name}"
+        topic = " › ".join(part for part in (row.group, row.neis_type) if part)
+        sheet.append([row.no, when_text(row.held_at, row.minutes), row.title, client, topic, row.opinion, row.plan])
+    return _bytes(book)
+
+
+# ── 위기 학생 명단 (F9-b-②, 결정 56): 내 담당 학생 가운데 정서행동 관심군 · 자살위험 · 진행 중 케이스 주의 이상 — 연락처와 함께 한 장 ──
+CRISIS_COLUMNS = ["고유번호", "학년-반-번호", "이름", "성별", "정서행동특성검사", "자살위험", "위험도", "상담", "학생 연락처", "보호자", "연계기관", "마지막 상담"]
+CRISIS_WIDTHS = [10, 12, 10, 6, 14, 8, 8, 10, 15, 34, 34, 12]
+CONCERN_LABEL = {"general": "일반관리군", "priority": "우선관리군"}
+RISK_LABEL = {"crisis": "위기", "elevated": "주의", "watch": "관찰", "none": "일반"}   # labels.ts RISK_LABEL과 같은 글
+AGENCY_LABEL = {"wee_center": "Wee센터", "mental_health": "정신건강복지센터", "youth_center": "청소년상담복지센터", "hospital": "병원, 의원", "protection": "경찰, 아동보호기관", "other": "기타"}
+
+
+def guardians_text(guardians: list | None) -> str:
+    return " / ".join(" ".join(part for part in (one.get("relation"), one.get("name"), one.get("phone")) if part) for one in (guardians or []))
+
+
+def agencies_text(agencies: list | None) -> str:
+    parts = []
+    for one in agencies or []:
+        label = f"{AGENCY_LABEL.get(one.get('kind', ''), one.get('kind', ''))} {one.get('name', '')}".strip()
+        if one.get("referred_on"):
+            label += f" ({one['referred_on']})"
+        parts.append(label)
+    return " / ".join(parts)
+
+
+def crisis_rows(db: Session, counselor: Counselor) -> list[dict]:
+    """내 담당 학생 가운데 관심군 · 자살위험 · 진행 중 케이스가 주의 이상인 학생 — 암호 칸이라 읽은 뒤 파이썬에서 고른다. 위기부터, 같으면 자리순"""
+    students = (db.query(Student).filter(Student.counselor_id == counselor.id).options(selectinload(Student.cases))
+                .order_by(Student.grade, Student.class_no, Student.number, Student.id).all())
+    last_note = dict(db.query(SessionNote.student_id, func.max(SessionNote.held_at))
+                     .filter(SessionNote.student_id.in_([s.id for s in students]), SessionNote.kind == "student", SessionNote.discarded_at.is_(None))
+                     .group_by(SessionNote.student_id).all())
+    rows = []
+    for student in students:
+        case = latest_case_of(student)
+        open_case = case if case is not None and case.status != "closed" else None
+        risk = open_case.risk_level if open_case is not None else None
+        if not (student.concern_group or student.suicide_risk or risk in ("elevated", "crisis")):
+            continue
+        rows.append({
+            "student_id": student.id, "case_id": case.id if case is not None else None, "case_no": case.case_no if case is not None else None,
+            "display_code": student.display_code, "name": student.name, "gender": GENDER_LABEL.get(student.gender or ""),
+            "concern": CONCERN_LABEL.get(student.concern_group or ""), "suicide_risk": student.suicide_risk,
+            "risk": RISK_LABEL[risk] if risk is not None else None, "status": "상담 진행중" if open_case is not None else ("종결" if case is not None else None),
+            "phone": student.phone, "guardians": guardians_text(student.guardians), "agencies": agencies_text(student.agencies),
+            "last_note_at": last_note.get(student.id),
+            "_order": (RISK_ORDER.get(risk, 9) if risk in ("elevated", "crisis") else 9, 0 if student.suicide_risk else 1, 0 if student.concern_group == "priority" else 1),
+        })
+    rows.sort(key=lambda row: row["_order"])
+    for row in rows:
+        del row["_order"]
+    return rows
+
+
+def crisis_workbook(rows: list[dict], title: str) -> bytes:
+    book, sheet = _sheet(title, CRISIS_COLUMNS, CRISIS_WIDTHS)
+    for row in rows:
+        sheet.append([row["case_no"], row["display_code"], row["name"], row["gender"], row["concern"], "예" if row["suicide_risk"] else None,
+                      row["risk"], row["status"], row["phone"], row["guardians"] or None, row["agencies"] or None,
+                      row["last_note_at"].strftime("%Y-%m-%d") if row["last_note_at"] is not None else None])
+    return _bytes(book)
