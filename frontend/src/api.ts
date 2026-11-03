@@ -4,7 +4,7 @@ import type {
     AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NeisTypes, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
-    LogCreate, ScanResult, SheetLayout,
+    LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn,
 } from "./types"
 import { getTestRun } from "./testMode"
 
@@ -403,6 +403,27 @@ export function getAssessments(): Promise<AssessmentListItem[]> {
 }
 
 // 검사 시작: 학생 · 검사 · 실시 방식을 보낸다(201). 시작 시각과 상담사는 서버가 정한다
+// 외부 검사 결과 (F10): 적기(201) · 고치기 · 지우기(204). 내 학생 또는 담당 없는 학생만(적으면 내 학생이 된다). 목록은 getStudentRuns의 external_results
+export function createExternalResult(studentId: number, body: ExternalResultIn): Promise<ExternalResult> {
+    return apiFetch<ExternalResult>(`/api/students/${studentId}/external-results`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    })
+}
+
+export function updateExternalResult(resultId: number, body: ExternalResultIn): Promise<ExternalResult> {
+    return apiFetch<ExternalResult>(`/api/external-results/${resultId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    })
+}
+
+export function deleteExternalResult(resultId: number): Promise<void> {
+    return apiFetch<void>(`/api/external-results/${resultId}`, { method: "DELETE" })
+}
+
 // 인쇄용 검사지 배치표 (F8): 인쇄 화면이 이대로 그린다. 인쇄용이 없는 검사면 서버가 404
 export function getSheet(assessmentId: string): Promise<SheetLayout> {
     return apiFetch<SheetLayout>(`/api/assessments/${assessmentId}/sheet`)

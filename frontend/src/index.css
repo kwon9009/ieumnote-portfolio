@@ -1702,7 +1702,7 @@ a.result-student:focus-visible {
 
 .history-row {
   display: grid;
-  grid-template-columns: 76px 64px 1fr 150px;  /* 실시일 · 검사 · 점수(수준) · 비고 */
+  grid-template-columns: 76px minmax(64px, max-content) 1fr 150px;  /* 실시일 · 검사(외부 검사 이름이 길면 넓어진다) · 점수(수준) · 비고 */
   gap: 0 12px;
   align-items: baseline;
   padding: var(--row-pad) 6px;
@@ -1712,8 +1712,46 @@ a.result-student:focus-visible {
   text-decoration: none;  /* 줄 전체가 링크지만 밑줄은 긋지 않는다 */
 }
 
-a.history-row:hover {
+a.history-row:hover,
+.history-external:hover {
   background: var(--paper-deep);
+}
+
+/* 외부 검사 결과의 줄 (F10): 링크가 아니라 누르면 고치기 창 */
+.history-external {
+  cursor: pointer;
+}
+
+.history-external:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: -2px;
+}
+
+.history-external > span:nth-child(2) {
+  max-width: 180px;
+  overflow-wrap: anywhere;
+}
+
+.history-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--paper-deep);
+  font-size: 11px;
+  color: var(--ink-muted);
+  vertical-align: 1px;
+}
+
+/* 외부 검사 결과 양식: 검사명 · 실시일 · 기관은 한 줄에(좁으면 세로) */
+.external-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0 14px;
+}
+
+.external-delete {
+  margin-left: auto;
 }
 
 .history-head {

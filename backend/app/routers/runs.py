@@ -8,11 +8,12 @@ from sqlalchemy.orm import Session
 from ..core.clock import now_kst
 from ..database import get_db
 from ..deps import claim_student, get_current_counselor, get_my_run, get_my_student, get_open_run, mine_or_unassigned, usable_assessments  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
-from ..models import Assessment, AssessmentRun, AuditLog, Counselor, RiskAlert, Student
+from ..models import Assessment, AssessmentRun, AuditLog, Counselor, ExternalResult, RiskAlert, Student
 from ..schemas.run import AnswerIn, RunCreate, RunDetail, RunForm, RunOut, StudentRuns
 from ..services.run_summary import (acknowledger_names, administered_suffix, alert_out, newest_first, saved_answer,
                                     total_prorated)  # 결과 · 이력 · 대시보드가 같이 쓰는 요약 계산
 from ..services.student_rows import latest_case_of, student_brief
+from .external import result_out  # 외부 검사 결과 한 건을 화면용으로 (F10)
 from ..services.scoring import (InvalidResponses, check_answer, check_item, is_crisis_answer, is_crisis_item, item_score,
                                 score)
 
@@ -328,10 +329,14 @@ def list_student_runs(
             "seen_count": len(run.responses or []),
             "item_count": len(definition["items"]),
         })
-    db.add(AuditLog(counselor_id=counselor.id, action="list_runs", target_type="student", target_id=student.id))  # 열람 기록
+    # 밖에서 실시한 검사의 결과(F10)도 같은 응답에 — 최근 실시일 먼저. 기록한 상담사 이름은 한 번에 찾는다
+    outside = db.query(ExternalResult).filter(ExternalResult.student_id == student.id).order_by(ExternalResult.administered_at.desc(), ExternalResult.id.desc()).all()
+    names = {row.id: row.name for row in db.query(Counselor).filter(Counselor.id.in_({one.recorded_by for one in outside})).all()} if outside else {}
+    db.add(AuditLog(counselor_id=counselor.id, action="list_runs", target_type="student", target_id=student.id))  # 열람 기록 — 외부 검사 결과도 이 한 번에
     db.commit()
     latest = latest_case_of(student)  # 있으면 학생 화면이 케이스 화면으로 보낸다 (4-5)
-    return {"student": {**student_brief(student), "case_id": latest.id if latest else None}, "runs": rows}
+    return {"student": {**student_brief(student), "case_id": latest.id if latest else None}, "runs": rows,
+            "external_results": [result_out(one, names.get(one.recorded_by)) for one in outside]}
 
 
 @router.delete("/runs/{run_id}", status_code=status.HTTP_204_NO_CONTENT)

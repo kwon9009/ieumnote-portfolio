@@ -77,6 +77,15 @@ function StudentPage() {
     setNotesVersion((count) => count + 1)
   }
 
+  // 외부 검사 결과를 적거나 고치거나 지운 뒤 (F10): 이력을 다시 받는다
+  async function reloadRuns() {
+    try {
+      setData(await getStudentRuns(studentId))
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    }
+  }
+
   // 돌아가기: 들어온 곳으로(홈 · 학생 목록 · 결과 화면). 주소를 직접 쳐서 연 첫 페이지면 학생 목록으로 — 다른 화면의 '← 돌아가기'와 같은 규칙
   function goBack() {
     if (location.key === "default") {
@@ -163,7 +172,7 @@ function StudentPage() {
           </ul>
         )}
       </div>
-      <RunTable runs={data.runs} />
+      <RunTable runs={data.runs} external={data.external_results} studentId={data.student.id} onChanged={reloadRuns} />
     </section>
   )
 }

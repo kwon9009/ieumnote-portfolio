@@ -1,42 +1,98 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
 import { Link } from "react-router"
 
 import { ApiError, getStudentRuns } from "../api"
 import { dateText, todayISO } from "../format"
 import { ALERT_LEVEL_LABEL, MODE_SHORT_LABEL } from "../labels"
-import type { RunSummary } from "../types"
+import type { ExternalResult, RunSummary, StudentRuns } from "../types"
+import ExternalResultForm from "./ExternalResultForm"
+import Modal from "./Modal"
 import TrendChart from "./TrendChart"
-import SoonTag from "./SoonTag"
 
-// 점수 추이(4-3) + 검사 이력 표 (design/CaseDetail.dc.html) — 표의 한 줄 전체가 그 검사의 결과 화면(④)으로 가는 링크
-// 칸은 넷: 실시일 · 검사 · 점수(수준과 한 칸) · 비고. 실시 방식은 결과 화면에서 (4-2-d 검토: 표는 훑어 읽는 것)
-export function RunTable({ runs, soon = false }: { runs: RunSummary[]; soon?: boolean }) {  // soon: '외부 검사 결과 · 준비 중'을 그린다 — 케이스 화면에서만(제자리 표시 5개, 결정 27)
+// 점수 추이(4-3) + 검사 이력 표 (design/CaseDetail.dc.html) — 이음노트에서 실시한 검사와 밖에서 실시한 검사(외부 검사 결과, F10)를 실시일 순 한 표로.
+// 실시한 검사의 줄은 그 결과 화면(④)으로 가는 링크, 외부 검사의 줄은 누르면 고치기 창. 칸은 넷: 실시일 · 검사 · 점수(수준) · 비고
+type Row = { key: string; date: string; run?: RunSummary; external?: ExternalResult }
+
+export function RunTable({ runs, external = [], studentId, onChanged }: {
+  runs: RunSummary[]
+  external?: ExternalResult[]
+  studentId: number
+  onChanged?: () => void // 외부 검사 결과를 적거나 고치거나 지운 뒤 — 부모가 이력을 다시 받는다
+}) {
+  const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<ExternalResult | null>(null)
+  const rows = useMemo<Row[]>(() => [
+    ...runs.map((run) => ({ key: `run-${run.id}`, date: run.started_at.slice(0, 10), run })),
+    ...external.map((one) => ({ key: `ext-${one.id}`, date: one.administered_on, external: one })),
+  ].sort((a, b) => b.date.localeCompare(a.date)), [runs, external])
+
+  function close() {
+    setAdding(false)
+    setEditing(null)
+  }
+
+  function openOnKey(event: KeyboardEvent<HTMLDivElement>, one: ExternalResult) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault()
+      setEditing(one)
+    }
+  }
+
   return (
     <section className="history">
       <div className="history-title">
-        <h3>검사 이력 {runs.length}건</h3>
-        {soon && <SoonTag name="external_results" />}  {/* 외부 검사 결과(⑨) — 이 목록 옆에 붙을 자리 (F1, 결정 27) */}
+        <h3>검사 이력 {rows.length}건</h3>
+        <button type="button" className="line-button" onClick={() => setAdding(true)}>외부 검사 결과 기록</button>
       </div>
       <TrendChart runs={runs} />
-      {runs.length === 0 ? (
+      {rows.length === 0 ? (
         <p className="muted">아직 실시한 검사가 없습니다.</p>
       ) : (
         <div>
           <div className="history-row history-head">
             <span>실시일</span><span>검사</span><span>점수</span><span>비고</span>
           </div>
-          {runs.map((run) => (
-            <Link key={run.id} to={`/runs/${run.id}`} className="history-row">
-              <span>{dateText(run.started_at, todayISO())}</span>
-              <span>{run.assessment.name}</span>
-              <span><b className="history-score">{run.total_score ?? "—"}</b> {bandText(run)}</span>
-              <span className="history-note"><RunNote run={run} /></span>
+          {rows.map((row) => row.run ? (
+            <Link key={row.key} to={`/runs/${row.run.id}`} className="history-row">
+              <span>{dateText(row.run.started_at, todayISO())}</span>
+              <span>{row.run.assessment.name}</span>
+              <span><b className="history-score">{row.run.total_score ?? "—"}</b> {bandText(row.run)}</span>
+              <span className="history-note"><RunNote run={row.run} /></span>
             </Link>
-          ))}
+          ) : row.external ? (
+            // 외부 검사의 줄: 링크가 아니라 고치기 창을 여는 줄 — 인쇄엔 글만 남는다
+            <div key={row.key} role="button" tabIndex={0} className="history-row history-external" onClick={() => setEditing(row.external ?? null)} onKeyDown={(event) => openOnKey(event, row.external as ExternalResult)}>
+              <span>{dateText(row.external.administered_on, todayISO())}</span>
+              <span>{row.external.test_name} <span className="history-tag">외부</span></span>
+              <span>{scorePreview(row.external)}</span>
+              <span className="history-note">{row.external.agency && <span>{row.external.agency}</span>}</span>
+            </div>
+          ) : null)}
         </div>
+      )}
+      {(adding || editing !== null) && (
+        <Modal labelledBy="external-result-title" onClose={close} className="form-modal">
+          <ExternalResultForm
+            titleId="external-result-title"
+            studentId={studentId}
+            initial={editing ?? undefined}
+            onSaved={() => { close(); onChanged?.() }}
+            onDeleted={() => { close(); onChanged?.() }}
+            onCancel={close}
+          />
+        </Modal>
       )}
     </section>
   )
+}
+
+// 외부 검사의 점수 칸: 척도 셋까지 "D(우울) 71, Pt(강박) 68", 더 있으면 "외 N"
+function scorePreview(one: ExternalResult): string {
+  if (one.scores.length === 0) {
+    return "—"
+  }
+  const shown = one.scores.slice(0, 3).map((score) => `${score.scale} ${score.value}`.trim()).join(", ")
+  return one.scores.length > 3 ? `${shown} 외 ${one.scores.length - 3}` : shown
 }
 
 // 점수 옆의 수준: 구간 이름. 없으면 왜 없는지 — 아직 실시 중이거나, 무응답이 많아 총점 없음
@@ -59,30 +115,31 @@ function RunNote({ run }: { run: RunSummary }) {
   )
 }
 
-// 케이스 화면용: 그 학생의 검사 이력을 불러와 표로 그린다 (학생 화면은 같은 주소를 직접 불러 RunTable만 쓴다)
-// 케이스 화면이 일지를 저장해 다시 그려져도, studentId가 그대로면 다시 불러오지 않는다
+// 케이스 화면용: 그 학생의 검사 이력(실시한 검사 + 외부 검사 결과)을 불러와 표로 그린다 (학생 화면은 같은 주소를 직접 불러 RunTable만 쓴다)
+// 케이스 화면이 일지를 저장해 다시 그려져도, studentId가 그대로면 다시 불러오지 않는다. 외부 검사 결과를 적으면 다시 받는다
 function RunHistory({ studentId }: { studentId: number }) {
-  const [runs, setRuns] = useState<RunSummary[] | null>(null) // null = 아직 불러오는 중
+  const [data, setData] = useState<StudentRuns | null>(null) // null = 아직 불러오는 중
   const [error, setError] = useState("")
+  const [version, setVersion] = useState(0)
 
   useEffect(() => {
     async function load() {
       try {
-        setRuns((await getStudentRuns(studentId)).runs)
+        setData(await getStudentRuns(studentId))
       } catch (err) {
         setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
       }
     }
     load()
-  }, [studentId])
+  }, [studentId, version])
 
   if (error) {
     return <p className="form-error">{error}</p>
   }
-  if (runs === null) {
+  if (data === null) {
     return <p className="muted">불러오는 중…</p>
   }
-  return <RunTable runs={runs} soon />
+  return <RunTable runs={data.runs} external={data.external_results} studentId={studentId} onChanged={() => setVersion((count) => count + 1)} />
 }
 
 export default RunHistory

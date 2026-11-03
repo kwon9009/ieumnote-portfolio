@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, StrictBool, StrictInt, model_validator
 
+from .external import ExternalResultOut
 from .student import StudentBrief, StudentWithCase
 
 
@@ -167,3 +168,4 @@ class StudentRuns(BaseModel):
     student.case_id: 가장 최근 케이스(종결 포함) — 있으면 학생 화면이 케이스 화면으로 보낸다 (4-5)."""
     student: StudentWithCase
     runs: list[RunSummary]
+    external_results: list[ExternalResultOut]  # 밖에서 실시한 검사의 결과 (F10) — 같은 표에 실시일 순으로 섞어 보인다

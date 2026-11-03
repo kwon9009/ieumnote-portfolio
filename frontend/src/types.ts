@@ -324,9 +324,34 @@ export type RunSummary = {
     item_count: number
 }
 
+// 외부 검사 결과 (F10, schemas/external.py) — 밖에서 실시한 검사의 결과만. 점수는 척도와 값(글자)의 목록
+export type ScaleScore = { scale: string; value: string }
+
+export type ExternalResult = {
+    id: number
+    student_id: number
+    test_name: string       // 예: "MMPI-A"
+    administered_on: string // 실시일 "2026-09-01"
+    agency: string | null   // 실시 기관
+    scores: ScaleScore[]
+    summary: string | null  // 해석 요약
+    recorded_by_name: string | null
+    created_at: string
+}
+
+// 새로 적기 · 고치기에 보내는 내용 (ExternalResultIn)
+export type ExternalResultIn = {
+    test_name: string
+    administered_on: string
+    agency: string | null
+    scores: ScaleScore[]
+    summary: string | null
+}
+
 export type StudentRuns = {
     student: StudentBrief & { case_id: number | null }  // 가장 최근 케이스(종결 포함) — 있으면 학생 화면이 케이스 화면으로 보낸다 (4-5)
     runs: RunSummary[]          // 최근에 시작한 것부터
+    external_results: ExternalResult[]  // 밖에서 실시한 검사의 결과 (F10), 최근 실시일 먼저
 }
 
 // PUT /api/runs/{id}/answers/{no}로 보내는 모양 (schemas/run.py의 AnswerIn)
