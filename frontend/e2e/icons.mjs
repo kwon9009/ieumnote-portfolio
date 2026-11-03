@@ -17,7 +17,7 @@ function check(name, ok, detail = "") { total++; if (ok) passed++; console.log(`
 // ── 정적 검사 (TypeScript 파서로 — 주석은 보지 않는다)
 const LEVEL_WORDS = ["위기 응답", "확인 권장"]
 const KIND_EMOJI = ["👤", "👪", "📋", "👥"] // 일정 종류 이모지 — index.css의 .kind-emoji[data-kind] 한 곳에서만 정한다(소스엔 없다)
-const SVG_FILES = ["components/Icon.tsx", "components/TrendChart.tsx", "pages/AssessTakePage.tsx"] // 위험도 게이지 · 그래프 · 검사 모드 자물쇠
+const SVG_FILES = ["components/Icon.tsx", "components/TrendChart.tsx", "pages/AssessTakePage.tsx", "pages/SheetPrintPage.tsx", "pages/PaperEntryPage.tsx"] // 위험도 게이지 · 그래프 · 검사 모드 자물쇠 · 검사지 귀퉁이 표식 격자 · 사진 위 읽은 표시 테(F8 — 아이콘이 아니라 그림)
 function sourceFiles(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)

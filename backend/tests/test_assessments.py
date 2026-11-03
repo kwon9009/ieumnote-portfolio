@@ -30,7 +30,8 @@ def test_builtin_assessments_are_listed_with_what_the_start_screen_needs(client,
     assert {key: by_id["phq_a"][key] for key in ("name", "topic", "item_count", "minutes", "has_crisis_item", "builtin")} == {
         "name": "PHQ-A", "topic": "우울", "item_count": 9, "minutes": 5, "has_crisis_item": True, "builtin": True}
     assert (by_id["gad_7"]["item_count"], by_id["gad_7"]["has_crisis_item"]) == (7, False)
-    assert set(by_id["phq_a"]) == {"id", "name", "full_name", "topic", "item_count", "minutes", "has_crisis_item", "builtin"}
+    assert set(by_id["phq_a"]) == {"id", "name", "full_name", "topic", "item_count", "minutes", "has_crisis_item", "builtin", "printable"}
+    assert (by_id["gad_7"]["printable"], by_id["phq_a"]["printable"]) == (True, False)  # 인쇄용 검사지(F8): GAD-7만 — PHQ-A는 한국어판 확정 전
 
 
 def test_only_usable_assessments_are_listed(client, login_as, db):

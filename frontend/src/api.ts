@@ -4,7 +4,7 @@ import type {
     AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NeisTypes, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
-    LogCreate,
+    LogCreate, ScanResult, SheetLayout,
 } from "./types"
 import { getTestRun } from "./testMode"
 
@@ -403,6 +403,18 @@ export function getAssessments(): Promise<AssessmentListItem[]> {
 }
 
 // 검사 시작: 학생 · 검사 · 실시 방식을 보낸다(201). 시작 시각과 상담사는 서버가 정한다
+// 인쇄용 검사지 배치표 (F8): 인쇄 화면이 이대로 그린다. 인쇄용이 없는 검사면 서버가 404
+export function getSheet(assessmentId: string): Promise<SheetLayout> {
+    return apiFetch<SheetLayout>(`/api/assessments/${assessmentId}/sheet`)
+}
+
+// 찍은 검사지 읽기 (F8): 사진을 보내면 읽은 답을 돌려준다. 서버는 아무것도 저장하지 않는다 — 채점하기를 눌러야 평소처럼 저장된다. 못 읽으면 422(이유)
+export function scanSheet(runId: string, file: File): Promise<ScanResult> {
+    const form = new FormData()
+    form.append("file", file)
+    return apiFetch<ScanResult>(`/api/runs/${runId}/scan`, { method: "POST", body: form })
+}
+
 // 종이 입력(paper)만 실시일(학생이 답한 날, "2026-10-20")을 같이 보낸다 — 화면 실시에 보내면 서버가 422
 export function startRun(studentId: number, assessmentId: string, mode: RunMode, administeredOn?: string): Promise<RunOut> {
     return apiFetch<RunOut>("/api/runs", {

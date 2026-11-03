@@ -3501,6 +3501,218 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   font-size: 13px;
 }
 
+/* ── 종이 검사지 (F8, 결정 29 · 70) ── */
+
+/* 찍은 검사지로 채우기: 버튼 한 줄 + 읽은 결과 요약 */
+.paper-scan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 14px;
+}
+
+.paper-scan-summary {
+  font-size: 13.5px;
+}
+
+/* 사진을 읽은 뒤: 입력 칸 왼쪽, 편 사진 오른쪽(1100px부터). 좁으면 사진이 아래 */
+.paper-columns {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.paper:has(.paper-photo) {
+  max-width: 1400px;
+}
+
+@media screen and (min-width: 1100px) {
+  .paper-columns:has(.paper-photo) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    align-items: start;
+  }
+
+  .paper-photo {
+    position: sticky;
+    top: 12px;
+  }
+}
+
+.paper-entry {
+  min-width: 0;
+}
+
+.paper-photo {
+  position: relative;
+  margin: 0;
+}
+
+.paper-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.paper-photo svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 210 / 297;  /* 편 사진은 늘 A4 비율 */
+}
+
+.paper-photo circle {
+  fill: none;
+  stroke: var(--moss);
+  stroke-width: 4;
+}
+
+.paper-photo circle[data-status="blank"],
+.paper-photo circle[data-status="unclear"] {
+  stroke: var(--clay);
+  stroke-dasharray: 6 4;
+}
+
+.paper-photo figcaption {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+/* 사진에서 못 읽은 줄: 점토색 띠 + 짧은 표시 */
+.paper-row[data-scan="blank"],
+.paper-row[data-scan="unclear"] {
+  box-shadow: inset 3px 0 0 var(--clay);
+}
+
+.paper-flag {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--clay);
+  white-space: nowrap;
+}
+
+/* 검사 시작: 종이 실시를 고르면 인쇄 링크 */
+.assess-sheet {
+  display: inline-flex;
+  margin-top: 10px;
+  text-decoration: none;
+}
+
+p.assess-sheet {
+  display: block;
+  margin: 10px 0 0;
+}
+
+/* 인쇄용 검사지 화면: A4 한 장을 실제 크기(mm)로. 좁은 화면에선 가로로 넘겨 본다 */
+.sheet-page {
+  overflow: auto;
+}
+
+.sheet-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+
+.sheet-tools .fill-button {
+  margin-left: auto;
+}
+
+.sheet {
+  position: relative;
+  box-sizing: border-box;
+  margin: 0 auto;
+  background: #fff;
+  color: #000;
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 15%);
+}
+
+.sheet > * {
+  position: absolute;
+  margin: 0;
+}
+
+.sheet-marker {
+  fill: #000;
+}
+
+.sheet-title {
+  top: 14mm;
+  left: 30mm;
+  width: 150mm;
+  font-size: 17pt;
+  font-weight: 700;
+  text-align: center;
+}
+
+.sheet-who {
+  top: 29mm;
+  left: 30mm;
+  width: 150mm;
+  font-size: 11pt;
+  text-align: center;
+}
+
+.sheet-instruction {
+  top: 41mm;
+  left: 14mm;
+  width: 182mm;
+  font-size: 11pt;
+  line-height: 1.45;
+}
+
+.sheet-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 17mm;
+  font-size: 8.5pt;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.sheet-option b {
+  font-size: 10pt;
+}
+
+.sheet-item {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding-right: 2mm;
+  font-size: 10.5pt;
+  line-height: 1.35;
+  border-bottom: 0.2mm solid #999;
+}
+
+.sheet-bubble {
+  box-sizing: border-box;
+  border: 0.35mm solid #000;
+  border-radius: 50%;
+}
+
+.sheet-footer {
+  bottom: 8mm;
+  left: 30mm;
+  width: 150mm;
+  font-size: 7.5pt;
+  color: #333;
+  text-align: center;
+}
+
+@page sheet {
+  size: A4 portrait;
+  margin: 0;
+}
+
 @media print {
   :root {
     --paper: #fff;
@@ -3508,7 +3720,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
     --ink-faint: var(--ink-muted);  /* 흐린 글자(2.1:1)는 종이에서 더 흐리다 */
   }
 
-  :where(.app-main) > :not(.case, .result, .app-notices),
+  :where(.app-main) > :not(.case, .result, .app-notices, .sheet-page),
   :where(.app-main) :is(.fill-button, .line-button, .link-button:not(.notes-more), .chip, .pager, .soon-item, .discarded-notes, .case-meta-action, form),
   .app-header,
   .app-notices > :not(.server-status[data-status="demo"]) {
@@ -3551,5 +3763,20 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   .result-card,
   .trend-chart {
     break-inside: avoid;  /* 일지 · 이력 줄 · 문항 · 카드 · 그래프가 페이지 사이에서 잘리지 않게 */
+  }
+
+  /* 인쇄용 검사지 (F8): 화면 줄은 빼고 검사지만, A4 이름 페이지(@page sheet)로 */
+  .sheet-page {
+    overflow: visible;
+  }
+
+  .sheet-tools {
+    display: none !important;
+  }
+
+  .sheet {
+    page: sheet;
+    margin: 0;
+    box-shadow: none;
   }
 }

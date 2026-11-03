@@ -8,6 +8,7 @@ from ..database import get_db
 from ..deps import get_current_counselor, usable_assessments  # usable_assessments: '지금 쓸 수 있는 검사' 조건 (검사 시작과 같은 조건)
 from ..models import Assessment, Counselor
 from ..schemas.assessment import AssessmentListItem
+from ..services.paper import is_printable
 from ..services.scoring import is_crisis_item
 
 router = APIRouter()
@@ -34,6 +35,7 @@ def list_assessments(
             "minutes": assessment.definition.get("minutes"),
             "has_crisis_item": any(is_crisis_item(assessment.definition, item["no"]) for item in assessment.definition["items"]),
             "builtin": assessment.owner_id is None,
+            "printable": is_printable(assessment.definition),  # 인쇄용 검사지가 있는가 (F8) — 종이 실시 줄의 '검사지 인쇄'
         }
         for assessment in assessments
     ]

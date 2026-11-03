@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 
-import { ApiError, deleteRun, getRun, getRunForm, saveAnswer, submitRun } from "../api"
+import { ApiError, deleteRun, getRun, getRunForm, saveAnswer, scanSheet, submitRun } from "../api"
 import { dateText, studentLabel } from "../format"
-import type { RunDetail, RunForm } from "../types"
-import SoonTag from "../components/SoonTag"
+import type { RunDetail, RunForm, ScanAnswer, ScanResult } from "../types"
 
 // 한 문항의 입력: 고른 보기 번호, 또는 "skip"(빈칸 — 학생이 답하지 않음). 아직 입력하지 않은 문항은 칸 자체가 없다
 type Entry = number | "skip"
@@ -27,6 +26,10 @@ function PaperEntryPage() {
   const [savedCount, setSavedCount] = useState(0) // 채점하기 도중 서버에 저장된 답 수 — 중간에 실패하면 0이 아니다
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]) // 문항 줄들 — 숫자 키를 누르면 다음 줄로 초점을 옮기려고
   const submitRef = useRef<HTMLButtonElement | null>(null) // 마지막 문항 다음은 '채점하기'
+  const [scan, setScan] = useState<ScanResult | null>(null) // 찍은 검사지를 읽은 결과 — 편 사진과 읽은 답 (F8)
+  const [scanning, setScanning] = useState(false)
+  const [scanError, setScanError] = useState("")
+  const fileRef = useRef<HTMLInputElement | null>(null) // 숨긴 파일 칸 — 버튼이 대신 연다 (태블릿에선 바로 카메라)
 
   // 처음 그려진 뒤: 실시 정보(누구의 무슨 검사인가)를 먼저 보고, 종이 실시이고 아직 채점 전이면 문항을 불러온다
   useEffect(() => {
@@ -88,6 +91,9 @@ function PaperEntryPage() {
   const firstEmpty = form.items.findIndex((item) => entries[item.no] === undefined) // 처음 열 때 초점을 둘 줄
   const columns = `minmax(0, 1fr) repeat(${form.options.length + 1}, 72px)` // 문항 글 + 보기마다 한 칸 + 빈칸
   const stored = Math.max(form.answers.length, savedCount) // 서버에 이미 저장된 답 — 하나라도 있으면 지울 수 없다(서버가 409). 열 때 복원한 답 + 이번에 저장된 답
+  const scanStatus: Record<number, ScanAnswer["status"]> = Object.fromEntries((scan?.answers ?? []).map((answer) => [answer.no, answer.status])) // 문항 → 사진에서 어떻게 읽혔나
+  const readCount = (scan?.answers ?? []).filter((answer) => answer.status === "read").length
+  const checkCount = (scan?.answers.length ?? 0) - readCount // 상담사가 볼 문항 (표시 없음 · 둘 이상)
 
   // 한 문항의 입력을 바꾼다. setEntries((current) => …) : 바로 앞의 값을 받아 새 값을 만든다 —
   // 키를 빠르게 연달아 눌러서 앞의 변경이 아직 화면에 반영되기 전이어도 잃어버리지 않게
@@ -122,6 +128,37 @@ function PaperEntryPage() {
     } else if (event.key === "ArrowUp") {
       event.preventDefault()
       focusRow(index - 1)
+    }
+  }
+
+  // 찍은 검사지로 채우기 (F8): 서버가 사진을 읽어 답을 돌려주면 입력 칸에 미리 채운다. 서버는 사진도 답도 저장하지 않는다 — '채점하기'를 눌러야 평소처럼 저장.
+  // 못 읽은 문항(표시 없음 · 둘 이상)은 비워 둔다 — 그 줄에 표시가 붙고, 상담사가 종이를 보고 넣는다
+  async function handlePhoto(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = "" // 같은 파일을 다시 골라도 onChange가 불리게
+    if (!file) {
+      return
+    }
+    setScanError("")
+    setScanning(true)
+    try {
+      const result = await scanSheet(runId, file)
+      setScan(result)
+      setEntries((current) => {
+        const next = { ...current }
+        for (const answer of result.answers) {
+          if (answer.value !== null) {
+            next[answer.no] = answer.value
+          } else {
+            delete next[answer.no]
+          }
+        }
+        return next
+      })
+    } catch (err) {
+      setScanError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    } finally {
+      setScanning(false)
     }
   }
 
@@ -182,11 +219,26 @@ function PaperEntryPage() {
         </h2>
         {/* 실시일(학생이 종이에 답한 날, 4-2-b)은 본문 크기로 — 몰아서 입력할 때 날짜가 잘못 들어간 걸 여기서 알아채게 */}
         <span className="paper-date">실시일 {dateText(run.started_at)}</span>
-        <SoonTag name="sheet_scan" />  {/* 답안지 사진 인식 — 이 화면에 미리 채워 대조 (F1, 결정 27 · 피드백 ⑤) */}
       </div>
       {/* 학생용 안내문 · 긴 설명은 두지 않는다 — 머리글 줄에 키와 보기 이름이 같이 있다 (4-2-d) */}
       <p className="paper-hint">숫자 키로 입력하면 다음 문항으로 넘어갑니다. 무응답은 − 키, 문항 이동은 ↑ ↓ 키</p>
 
+      {/* 찍은 검사지로 채우기 (F8): 이음노트가 인쇄한 검사지를 찍어 올리면 읽은 답이 아래 칸에 들어간다. 사진은 저장되지 않는다 */}
+      <div className="paper-scan">
+        <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={handlePhoto} />
+        <button type="button" className="line-button" onClick={() => fileRef.current?.click()} disabled={scanning || saving}>
+          {scanning ? "읽는 중…" : scan ? "다른 사진으로 다시 읽기" : "찍은 검사지로 채우기"}
+        </button>
+        {scan && (
+          <span className="paper-scan-summary" role="status">
+            사진에서 {readCount}문항을 읽었습니다{checkCount > 0 && <>, <b>확인할 문항 {checkCount}</b></>}. 종이와 맞는지 보고 채점하기를 누르세요
+          </span>
+        )}
+        {scanError && <span className="form-error">{scanError}</span>}
+      </div>
+
+      <div className="paper-columns">
+      <div className="paper-entry">
       {/* 머리글: 위 줄은 누를 키(이끼색), 아래 줄은 보기 이름 */}
       <div className="paper-row paper-row-head" style={{ gridTemplateColumns: columns }}>
         <span>문항</span>
@@ -204,11 +256,16 @@ function PaperEntryPage() {
             role="radiogroup"
             aria-labelledby={`paper-item-${item.no}`}
             className="paper-row"
+            data-scan={scanStatus[item.no]}
             style={{ gridTemplateColumns: columns }}
             ref={(element) => { rowRefs.current[index] = element }}
             onKeyDown={(event) => handleKey(event, index, item.no)}
           >
-            <span id={`paper-item-${item.no}`} className="paper-text">{item.no}. {item.text}</span>
+            <span id={`paper-item-${item.no}`} className="paper-text">
+              {item.no}. {item.text}
+              {scanStatus[item.no] === "blank" && <span className="paper-flag">사진에 표시 없음</span>}
+              {scanStatus[item.no] === "unclear" && <span className="paper-flag">둘 이상 표시</span>}
+            </span>
             {form.options.map((option, optionIndex) => (
               <label key={option.value} className="paper-cell" data-selected={entry === option.value}>
                 <input
@@ -233,6 +290,25 @@ function PaperEntryPage() {
           </div>
         )
       })}
+      </div>
+      {scan && (
+        // 편 사진 위에 읽은 표시: 읽은 문항은 고른 동그라미에 이끼색 테, 확인할 문항은 그 줄 동그라미 모두에 점토색 테
+        <figure className="paper-photo">
+          <img src={`data:image/jpeg;base64,${scan.image}`} alt="평면으로 편 검사지 사진" width={scan.width} height={scan.height} />
+          <svg viewBox={`0 0 ${scan.width} ${scan.height}`} aria-hidden="true">
+            {scan.marks.map((mark) => {
+              const status = scanStatus[mark.no]
+              const chosen = scan.answers.find((answer) => answer.no === mark.no)?.value
+              if (status === "read" && mark.value !== chosen) {
+                return null
+              }
+              return <circle key={`${mark.no}-${mark.value}`} cx={mark.x} cy={mark.y} r={mark.r + 3} data-status={status} />
+            })}
+          </svg>
+          <figcaption className="muted">사진은 저장되지 않습니다</figcaption>
+        </figure>
+      )}
+      </div>
 
       <div className="paper-actions">
         <span className="muted">{form.items.length - missing.length} / {form.items.length}문항 입력</span>

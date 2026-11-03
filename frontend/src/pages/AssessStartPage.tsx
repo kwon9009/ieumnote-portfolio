@@ -114,6 +114,7 @@ function AssessStartPage() {
   }
 
   const student = students.find((one) => one.id === studentId) ?? null // ?? : 왼쪽이 없으면(undefined) 오른쪽
+  const chosen = assessments.find((one) => one.id === assessmentId) ?? null // 고른 검사 — 종이 실시면 인쇄용 검사지가 있는지 본다 (F8)
   const matches = students.filter((one) => studentMatches(one, query)) // 이름 또는 자리('2-1' = 2학년 1반)
 
   return (
@@ -223,6 +224,14 @@ function AssessStartPage() {
               <span id="administered-on-hint" className="muted">학생이 답한 날입니다. 시작한 뒤에는 바꿀 수 없습니다</span>
               {administeredOn === "" && <span className="form-error">실시일을 입력해 주세요</span>}
             </div>
+          )}
+          {mode === "paper" && chosen !== null && (
+            // 인쇄용 검사지 (F8, 결정 29): 이음노트가 인쇄한 검사지만 사진으로 읽는다. 새 탭에서 열어 인쇄해도 이 화면에서 고른 것은 남는다
+            chosen.printable ? (
+              <Link to={`/assess/sheet/${chosen.id}`} target="_blank" className="line-button assess-sheet">{chosen.name} 검사지 인쇄</Link>
+            ) : (
+              <p className="muted assess-sheet">{chosen.name}는 아직 인쇄용 검사지가 없습니다. 학교에서 쓰던 종이로 실시하고 응답을 입력하세요.</p>
+            )
           )}
           {/* 학급 실시(방식 C): 고르는 줄이 아니라 글 한 줄 — 비활성 단추 · 막다른 클릭 없이 (결정 27) */}
           <p className="mode-soon"><SoonTag name="class_mode" /></p>

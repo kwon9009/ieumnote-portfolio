@@ -21,7 +21,7 @@ from .core import backups, restore_mark, restores, server_lock
 from .core.config import DOCS_ENABLED, FRONTEND_DIST
 from .core.crypto import DecryptError
 from .database import engine
-from .routers import alerts, assessments, auth, backup, cases, dashboard, health, memos, notes, runs, schedule, students
+from .routers import alerts, assessments, auth, backup, cases, dashboard, health, memos, notes, paper, runs, schedule, students
 from .core.request_context import ClientIPMiddleware
 
 log = logging.getLogger("uvicorn.error")  # uvicorn이 터미널(시연 서버는 journald)에 찍는 기록
@@ -131,6 +131,7 @@ app.include_router(memos.router, prefix="/api")      # /api/memos (대시보드 
 app.include_router(alerts.router, prefix="/api")     # /api/alerts/{id}/ack (확인 처리) · /api/alerts/pending (새 알림 폴링, P4 4-2) · /api/alerts (머리말 알림 창, F2)
 app.include_router(schedule.router, prefix="/api")   # /api/schedule (잡기 · 완료 · 취소) · /api/students/{id}/schedule (다음 일정, 4-6)
 app.include_router(backup.router, prefix="/api")     # /api/backup (백업 상태 · 지금 백업, F5-2a)
+app.include_router(paper.router, prefix="/api")      # /api/assessments/{id}/sheet (인쇄 배치표) · /api/runs/{id}/scan (찍은 검사지 읽기, F8)
 
 
 mimetypes.add_type("font/woff2", ".woff2")  # 윈도우의 mimetypes 표엔 woff2가 없어 글꼴이 octet-stream으로 나간다 — 브라우저는 받지만 바로잡아 둔다

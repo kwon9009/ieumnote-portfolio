@@ -12,3 +12,4 @@ class AssessmentListItem(BaseModel):
     minutes: int | None  # 대략 걸리는 시간(분)
     has_crisis_item: bool  # 위기 문항이 있는가 — 상담사가 미리 알고 시작하도록 ('위기 문항 포함')
     builtin: bool  # 기본 제공 검사인가 (아니면 내가 등록한 검사)
+    printable: bool  # 인쇄용 검사지를 만들 수 있는가 (F8, 결정 29 — 정의 파일의 print_allowed)

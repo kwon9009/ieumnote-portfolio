@@ -10,3 +10,5 @@ starlette==1.6.0    # FastAPI의 뼈대. import는 안하지만 FastAPI가 내�
 python-dotenv==1.2.3    # .env 파일을 읽어서 환경변수로 올려주는 라이브러리
 alembic==1.20.0    # DB 구조 변경 이력(마이그레이션) 도구
 cryptography==50.0.2   # 학생 기록 칸 암호화(AES-256-GCM) — F5-1. cffi는 argon2 때문에 이미 있다
+opencv-python-headless==5.0.0.93   # 찍은 검사지 읽기(F8) — 귀퉁이 표식(ArUco) 찾기 · 평면으로 펴기 · 동그라미 읽기. headless = 창 없는 서버용
+numpy==2.5.4   # opencv가 사진을 다루는 배열. opencv가 버전을 열어 둬서 고정

@@ -153,13 +153,12 @@ export const CONSENT_CHOICE_LABEL: Record<ConsentChoice, string> = {
 
 // 준비 중인 기능 (F1, 결정 27 — 피드백 ⑧): 아직 없는 기능도 '있다'고 보이게. 화면 제자리의 '준비 중' 뱃지(SoonTag)와 '준비 중인 기능' 화면이 같은 이름을 쓴다.
 // soon = 준비 중(11월 계획, 결정 28), next = 다음 단계(모델 학습이 필요한 것). 기능이 생기면 여기서 빼고 그 자리의 뱃지도 지운다
-export type PlannedKey = "class_mode" | "other_device" | "sheet_scan" | "registry" | "external_results" | "export" | "transcript" | "ai_draft" | "profiles" | "guided_test" | "crisis_text"
+export type PlannedKey = "class_mode" | "other_device" | "registry" | "external_results" | "export" | "transcript" | "ai_draft" | "profiles" | "guided_test" | "crisis_text"
 export type PlannedStage = "soon" | "next"
 
 export const PLANNED: { key: PlannedKey; name: string; line: string; stage: PlannedStage }[] = [
     { key: "class_mode", name: "학급 실시", line: "세션 코드로 컴퓨터실 PC 여러 대에서 동시에 검사", stage: "soon" },
     { key: "other_device", name: "다른 기기에서 실시", line: "태블릿이나 휴대폰에서 1회용 코드로 검사 화면만 열기", stage: "soon" },
-    { key: "sheet_scan", name: "검사지 인쇄와 스캔", line: "인쇄한 검사지를 찍으면 응답을 미리 채워 대조합니다", stage: "soon" },
     { key: "registry", name: "검사 등록과 가져오기", line: "사용권이 있는 검사를 직접 등록하거나 엑셀로 문항을 가져옵니다", stage: "soon" },
     { key: "external_results", name: "외부 검사 결과", line: "MMPI처럼 전산 등록이 안 되는 검사의 점수와 해석 요약을 기록합니다", stage: "soon" },
     { key: "export", name: "실적 내보내기", line: "나이스 입력용 엑셀, 상담관리대장, 검사 결과 파일", stage: "soon" },

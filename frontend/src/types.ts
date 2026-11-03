@@ -182,6 +182,40 @@ export type AssessmentListItem = {
     minutes: number | null  // 대략 걸리는 시간(분)
     has_crisis_item: boolean    // 위기 문항이 있는가
     builtin: boolean        // 기본 제공 검사인가 (아니면 내가 등록한 검사)
+    printable: boolean      // 인쇄용 검사지가 있는가 (F8) — 종이 실시를 고르면 '검사지 인쇄'
+}
+
+// ── 종이 검사지 (F8, schemas/paper.py) ──
+
+// GET /api/assessments/{id}/sheet — 인쇄 배치표. 숫자는 모두 mm. 화면은 이대로 그리고, 서버는 찍은 사진을 이대로 읽는다
+export type SheetLayout = {
+    assessment_id: string
+    name: string
+    title: string
+    instruction: string
+    footer: string          // 출처 + 검사지 버전
+    page_width: number
+    page_height: number
+    markers: { id: number; x: number; y: number; size: number; bits: number[][] }[]  // 귀퉁이 표식 넷 (6×6, 1 = 검정)
+    options: { value: number; label: string; x: number }[]  // 보기와 그 동그라미 열의 가운데 x
+    bubble_radius: number
+    text_x: number
+    text_width: number
+    row_height: number
+    items: { no: number; text: string; y: number }[]  // 문항과 그 줄의 가운데 y
+    template_version: number
+}
+
+// POST /api/runs/{id}/scan — 찍은 검사지를 읽은 결과. read = 하나만 표시 / blank = 표시 없음 / unclear = 둘 이상 (뒤의 둘은 값 없음, 상담사가 본다)
+export type ScanAnswer = { no: number; value: number | null; status: "read" | "blank" | "unclear"; fills: number[] }
+
+export type ScanResult = {
+    assessment_id: string
+    answers: ScanAnswer[]
+    image: string           // 평면으로 편 검사지 JPEG(base64) — 읽은 답 옆에 나란히
+    width: number
+    height: number
+    marks: { no: number; value: number; x: number; y: number; r: number }[]  // 편 사진 위 동그라미 자리(픽셀)
 }
 
 // 실시 방식 (schemas/run.py의 RunCreate.mode): A 종이 후 입력 · B 1:1 화면 · C 학급 (DEV_FLOW 결정 5)
