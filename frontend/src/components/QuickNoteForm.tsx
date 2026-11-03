@@ -6,6 +6,7 @@ import { ApiError, createStudentNote, getNeisTypes, updateNote } from "../api"
 import { nowISO } from "../format"
 import { NOTE_KIND_LABEL, NOTE_METHOD_LABEL } from "../labels"
 import type { NeisTypes, NoteKind, NoteMethod, NoteOut } from "../types"
+import { confirmLeave, useDraft } from "../draft"
 import { namesInLine } from "./NoteForm"
 
 const QUICK_MINUTES = 10 // 기본 걸린 시간 — 복도 · 교무실에서 잠깐(담임 상의 · 보호자 전화). 회기(45분)는 케이스에서 쓴다
@@ -54,6 +55,7 @@ function QuickNoteForm({ studentId, studentName, studentLabel, titleId, note, on
   const [listError, setListError] = useState("")
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false) // 보내는 중이면 버튼을 잠근다 (두 번 저장 방지)
+  useDraft(content !== initial.content || neisLine !== initial.neisLine) // 적던 글이 있으면 닫을 때 묻는다 (결정 69)
 
   useEffect(() => {
     getNeisTypes().then(setNeisTypes).catch(() => setListError("상담구분 목록을 받지 못했습니다. 비운 채 저장할 수 있습니다."))
@@ -149,7 +151,7 @@ function QuickNoteForm({ studentId, studentName, studentLabel, titleId, note, on
       {error && <p className="form-error">{error}</p>}
       <div className="note-form-buttons">
         <button type="submit" className="fill-button" disabled={saving || blocked}>{saving ? "저장 중…" : "저장"}</button>
-        <button type="button" className="line-button" onClick={onCancel} disabled={saving}>취소</button>
+        <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={saving}>취소</button>
       </div>
     </form>
   )

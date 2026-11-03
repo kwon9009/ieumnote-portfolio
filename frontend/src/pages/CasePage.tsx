@@ -7,7 +7,9 @@ import ConsentTag from "../components/ConsentTag"
 import Formulation from "../components/Formulation"
 import NoteForm from "../components/NoteForm"
 import NoteGap from "../components/NoteGap"
-import LogForm from "../components/LogForm"
+import LogForm, { type LogTarget } from "../components/LogForm"
+import Modal from "../components/Modal"
+import { confirmLeave, useDraft } from "../draft"
 import StudentInfo from "../components/StudentInfo"
 import { clockText, dateText, nowISO, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
@@ -39,8 +41,8 @@ function CaseView({ caseId }: { caseId: string }) {
   const [reloadCount, setReloadCount] = useState(0) // 일지를 저장할 때마다 1씩 늘려서, 아래 효과가 다시 케이스를 불러오게 한다
   const [saveError, setSaveError] = useState("") // 위험도 · 상태 · 종결이 실패한 이유
   const [busy, setBusy] = useState(false) // 저장하는 동안 고르기 · 단추를 잠근다
-  const [closing, setClosing] = useState(false) // 종결 칸을 열었는가
-  const [noteDraft, setNoteDraft] = useState(false) // 새 상담일지 칸에 적던 글이 있는가 — 종결하기 전에 한 번 묻는다
+  const [closing, setClosing] = useState(false) // 종결 창을 열었는가
+  const [logOpen, setLogOpen] = useState(false) // '상담일지 추가' 창을 열었는가 (결정 69 — 양식은 창으로, 화면이 길어지지 않게)
   const [upcoming, setUpcoming] = useState<ScheduleItemOut[] | null>(null) // 이 학생의 앞으로 잡힌 일정 (가까운 순). null = 아직
   const [scheduleCount, setScheduleCount] = useState(0) // 일정을 잡거나 취소할 때마다 1씩 — 다음 일정을 다시 받는다
   const [upcomingError, setUpcomingError] = useState("") // 다음 일정을 못 받아 왔거나 취소가 실패한 이유 — '없음'으로 보이면 겹쳐 잡을 수 있어 따로 보인다
@@ -131,6 +133,14 @@ function CaseView({ caseId }: { caseId: string }) {
     setScheduleCount((count) => count + 1)
   }
 
+  // 상담일지 창 닫기 (결정 69): 적던 글은 창(Modal)과 취소 버튼이 먼저 묻는다(draft.ts). 홈의 ?schedule= 로 열렸으면 주소도 비운다
+  function closeLog() {
+    setLogOpen(false)
+    if (scheduleId !== null) {
+      setSearchParams({}, { replace: true })
+    }
+  }
+
   // 새 일지를 저장한 뒤: 홈의 일정에서 '일지 쓰기'로 왔으면 그 일정을 완료로 — 홈 '지난 일정'에서 빠진다. 주소의 ?schedule= 은 한 번만 쓴다 (4-7)
   async function noteSaved(saved: NoteOut) {
     noteChanged(saved.id)
@@ -181,6 +191,7 @@ function CaseView({ caseId }: { caseId: string }) {
   const sessions = detail.notes.filter((note) => note.kind === "student" && !note.pre_intake) // 회기 번호는 학생 회기만 센다 (4-10) — 접수 전 기록(F9-a2-①b)은 회기가 아니다. 목록은 최신순
   const lastSessionAt = detail.notes.find((note) => note.kind === "student")?.held_at ?? null // 마지막으로 학생과 상담한 일시(접수 전 기록도 학생과 했으면) — 관심군의 'N일 전' (F9-a2-②)
   const notesOpen = allNotes || (revealId !== null && detail.notes.findIndex((note) => note.id === revealId) >= NOTES_SHOWN) // 이전 일지까지 보이는가
+  const target: LogTarget | undefined = scheduleId === null ? undefined : { id: Number(scheduleId), starts_at: scheduleAt ?? nowISO(), relation: noteKind ?? "student" } // 홈 · 일정 화면의 '상담일지 작성'에서 왔으면 그 일정
 
   return (
     <section className="case case-wide">
@@ -213,17 +224,20 @@ function CaseView({ caseId }: { caseId: string }) {
         )}
         <Link className="fill-button start-assessment" to={`/assess?student=${detail.student.id}`}>검사 시작</Link>
       </div>
+      {editingStudent && (
+        // 학생 정보 (4-9-d): 이름 · 자리 · 생년월일 · 관심군 — 학생의 것이라 종결한 상담에서도 고칠 수 있다. 창으로 연다 (결정 69)
+        <Modal labelledBy="student-info-title" onClose={() => setEditingStudent(false)} className="form-modal">
+          <StudentInfo
+            titleId="student-info-title"
+            studentId={detail.student.id}
+            onSaved={(saved) => { setDetail((current) => (current === null ? current : { ...current, student: { ...current.student, ...saved } })); setEditingStudent(false) }}
+            onClose={() => setEditingStudent(false)}
+          />
+        </Modal>
+      )}
       {/* 이름 줄 아래: 화면 폭 1200px 이상이면 2단(index.css .case-columns). 좁으면 감싸는 div가 없는 것과 같다(1단) */}
       <div className="case-columns">
         <div className="case-main">
-          {editingStudent && (
-            // 학생 정보 (4-9-d): 이름 · 자리 · 생년월일 · 관심군 — 학생의 것이라 종결한 케이스에서도 고칠 수 있다
-            <StudentInfo
-              studentId={detail.student.id}
-              onSaved={(saved) => { setDetail((current) => (current === null ? current : { ...current, student: { ...current.student, ...saved } })); setEditingStudent(false) }}
-              onClose={() => setEditingStudent(false)}
-            />
-          )}
           <p className="muted case-meta">
             {/* 상태는 진행중과 종결뿐 (결정 65, 다른 상담 도구와 같다). 종결은 되돌릴 수 없어서 칸을 열어 한 번 더 묻는다 */}
             {closed ? (
@@ -270,35 +284,37 @@ function CaseView({ caseId }: { caseId: string }) {
           {saveError && <p className="form-error">{saveError}</p>}
 
           {closing && (
-            <CloseForm
-              initial={detail.summary ?? ""}
-              busy={busy}
-              onCancel={() => setClosing(false)}
-              onClose={async (summary) => {
-                // 새 상담일지 칸에 적던 글은 종결하면 사라진다(칸이 닫힌다) — 저장하지 않은 글이 있으면 한 번 묻는다
-                if (noteDraft && !window.confirm("적던 상담일지가 있습니다. 저장하지 않고 종결할까요?")) {
-                  return
-                }
-                if (await change({ status: "closed", summary })) {
-                  setClosing(false)
-                }
-              }}
-            />
+            // 종결은 창에서 (결정 69) — 되돌릴 수 없어서 한 번 더 묻는 셈
+            <Modal labelledBy="case-close-title" onClose={() => setClosing(false)} className="form-modal">
+              <CloseForm
+                initial={detail.summary ?? ""}
+                busy={busy}
+                onCancel={() => setClosing(false)}
+                onClose={async (summary) => {
+                  if (await change({ status: "closed", summary })) {
+                    setClosing(false)
+                  }
+                }}
+              />
+            </Modal>
           )}
 
-          {closed ? (
-            // 종결한 상담엔 일지를 더 쓰지 않는다. 다시 온 학생은 새 상담일지를 쓰면 새 상담이 시작된다 (결정 65) — 저장하면 새 상담 화면으로
-            <LogForm key="restart" fixedStudent={detail.student}
-              schedule={scheduleId === null ? undefined : { id: Number(scheduleId), starts_at: scheduleAt ?? nowISO(), relation: noteKind ?? "student" }}
-              onSaved={restarted} />
-          ) : (
-            // 상담일지가 먼저 — 회기 전엔 지난 일지 · 다음 계획을 읽고 쓴다. 검사는 오른쪽 열(좁으면 아래) (4-2-d 검토 · F4-4-b)
-            // 상담일지 추가 (결정 64): 일정과 일지를 한 양식으로 — 앞날 일시에 '일지 함께 작성'을 끄면 일정만 잡힌다. 홈 · 일정 화면의 '상담일지 작성'으로 왔으면 그 일정에 붙인다
-            <LogForm key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`} fixedStudent={detail.student} history={detail.notes}
-              schedule={scheduleId === null ? undefined : { id: Number(scheduleId), starts_at: scheduleAt ?? nowISO(), relation: noteKind ?? "student" }}
-              onSaved={logSaved} onDirtyChange={setNoteDraft} />
+          <div className="notes-head">
+            <h3>상담일지 {detail.notes.length}건</h3>
+            <button type="button" className="line-button" onClick={() => setLogOpen(true)}>상담일지 추가</button>
+          </div>
+          {(logOpen || scheduleId !== null) && (
+            // 상담일지 추가 (결정 64): 일정과 일지를 한 양식으로 — 앞날 일시에 '일지 함께 작성'을 끄면 일정만 잡힌다. 창으로 연다 (결정 69 — 화면이 길어지지 않게).
+            // 홈 · 일정 화면의 '상담일지 작성'으로 왔으면(?schedule=) 바로 열려 그 일정에 붙인다. 종결한 상담에선 학생 본인 일지를 저장하면 새 상담이 시작된다 (결정 65) — 저장하면 새 상담 화면으로
+            <Modal labelledBy="log-form-title" onClose={closeLog} className="form-modal">
+              {closed ? (
+                <LogForm key="restart" titleId="log-form-title" fixedStudent={detail.student} schedule={target} onSaved={() => { setLogOpen(false); restarted() }} onCancel={closeLog} />
+              ) : (
+                <LogForm key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`} titleId="log-form-title" fixedStudent={detail.student} history={detail.notes}
+                  schedule={target} onSaved={(result) => { setLogOpen(false); logSaved(result) }} onCancel={closeLog} />
+              )}
+            </Modal>
           )}
-          <h3>상담일지 {detail.notes.length}건</h3>
           {detail.notes.length === 0 ? (
             <p className="muted">상담일지가 없습니다.</p>
           ) : (
@@ -340,6 +356,7 @@ function CloseForm({ initial, busy, onCancel, onClose }: {
   onClose: (summary: string) => void
 }) {
   const [summary, setSummary] = useState(initial)
+  useDraft(summary !== initial) // 적다 만 요약이 있으면 닫을 때 묻는다 (결정 69)
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -348,15 +365,15 @@ function CloseForm({ initial, busy, onCancel, onClose }: {
 
   return (
     <form className="note-form case-close" onSubmit={handleSubmit}>
-      <h3>종결</h3>
+      <h3 id="case-close-title">종결</h3>
       <label>
         종결 요약
-        <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={3} maxLength={500} />
+        <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={3} maxLength={500} placeholder="예: 8회기 진행. 수면이 안정되고 결석이 줄어 종결. 보호자와 통화로 확인" />
       </label>
       <p className="muted">종결하면 읽기만 할 수 있습니다. 다시 온 학생은 새 상담일지를 쓰면 새 상담이 시작됩니다.</p>
       <div className="note-form-buttons">
         <button type="submit" className="fill-button" disabled={busy}>{busy ? "저장 중…" : "종결하기"}</button>
-        <button type="button" className="line-button" onClick={onCancel} disabled={busy}>취소</button>
+        <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={busy}>취소</button>
       </div>
     </form>
   )
@@ -419,27 +436,10 @@ function NoteItem({ caseId, note, session, studentName, readOnly, hidden, onSave
   }
 
   if (hidden && !(editing && !readOnly)) {
-    return null
+    return null // 접힌 일지 — 고치는 중이면 창이 떠 있어야 하니 그린다
   }
 
-  // tabIndex -1 : '이전 일지 N건 보기'를 누른 뒤 초점을 받을 수 있게 (Tab 순서엔 안 들어감)
-  if (editing && !readOnly) {
-    return (
-      <li className="note" tabIndex={-1}>
-        <NoteForm
-          caseId={caseId}
-          note={note}
-          studentName={studentName}
-          onSaved={(saved) => {
-            setEditing(false)
-            onSaved(saved.id)
-          }}
-          onCancel={() => setEditing(false)}
-        />
-      </li>
-    )
-  }
-
+  // tabIndex -1 : '이전 일지 N건 보기'를 누른 뒤 초점을 받을 수 있게 (Tab 순서엔 안 들어감). 고치기는 창으로 — 목록은 그대로 두고 위에 뜬다 (결정 69)
   return (
     <li className="note" data-kind={note.kind} data-pre-intake={note.pre_intake || undefined} tabIndex={-1}>
       <div className="note-when">
@@ -455,6 +455,20 @@ function NoteItem({ caseId, note, session, studentName, readOnly, hidden, onSave
         </div>
       )}
       {error && <p className="form-error">{error}</p>}
+      {editing && !readOnly && (
+        <Modal labelledBy="note-edit-title" onClose={() => setEditing(false)} className="form-modal">
+          <NoteForm
+            caseId={caseId}
+            note={note}
+            studentName={studentName}
+            onSaved={(saved) => {
+              setEditing(false)
+              onSaved(saved.id)
+            }}
+            onCancel={() => setEditing(false)}
+          />
+        </Modal>
+      )}
     </li>
   )
 }

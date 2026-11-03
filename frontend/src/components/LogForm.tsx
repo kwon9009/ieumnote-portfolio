@@ -4,6 +4,7 @@ import { ApiError, createSchedule, getAssessments, getNeisTypes, updateSchedule,
 import { nowISO, scheduleRange, studentLabel, todayISO } from "../format"
 import { NOTE_KIND_LABEL, NOTE_METHOD_LABEL, SCHEDULE_KIND_LABEL } from "../labels"
 import type { AssessmentListItem, LogCreate, NeisTypes, NoteKind, NoteMethod, NoteOut, ScheduleItemOut, ScheduleKind } from "../types"
+import { confirmLeave, useDraft } from "../draft"
 import { namesInLine } from "./NoteForm"
 
 // 상담일지 추가 (결정 64, 다른 상담 도구와 같은 한 양식): 일정과 일지를 한 번에 적는다.
@@ -16,6 +17,8 @@ const MINUTE_CHOICES = [10, 20, 30, 45, 50, 60] // 상담 시간 선택 버튼 �
 const DEFAULT_MINUTES: Record<NoteKind, number> = { student: 60, guardian: 20, teacher: 20, other: 20 } // 다른 상담 도구 기본 60분, 전화 상담은 20분
 const QUICK_MINUTES = 10 // 빠른 상담일지: 복도 · 교무실에서 잠깐
 const PERIODS: [string, string][] = [["1교시", "09:00"], ["2교시", "09:55"], ["3교시", "10:50"], ["4교시", "11:45"], ["5교시", "13:30"], ["6교시", "14:25"], ["7교시", "15:20"]]
+export const LOG_EXAMPLE = "예: 담임 의뢰로 첫 만남. 요즘 잠을 잘 못 자고 친구와 멀어졌다고 함. 다음 주까지 잠든 시각을 적어 오기로 함" // 상세 일지 칸의 예시 (결정 69)
+export const PLAN_EXAMPLE = "예: 다음 주 같은 시간, 수면 기록 확인"
 const NEIS_FIELD_WORDS = ["상담 시간", "간결 일지", "상담구분", "방법을"] // 서버 422 문장이 이 칸을 가리키면 접힌 묶음을 펼쳐 보여 준다
 
 export type FixedStudent = { id: number; display_code: string; name: string }
@@ -43,7 +46,7 @@ function lastNeisType(history: NoteOut[], relation: NoteKind): string {
   return history.find((note) => note.kind === relation && !note.pre_intake && note.neis_type !== null)?.neis_type ?? ""
 }
 
-function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, schedule, quick = false, titleId, onSaved, onCancel, onDirtyChange }: {
+function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, schedule, quick = false, titleId, onSaved, onCancel }: {
   students?: FixedStudent[] // 고를 수 있는 내 학생 (홈 · 일정 화면)
   fixedStudent?: FixedStudent // 케이스 · 학생 화면 · 빠른 상담일지: 이 학생, 유형은 내담자별
   history?: NoteOut[] // 이 학생의 살아 있는 일지(최신순) — 상담 시간 · 상담구분 기본값을 같은 관계의 지난 일지에서
@@ -53,7 +56,6 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
   titleId?: string // 모달 제목 id
   onSaved: (result: { item: ScheduleItemOut | null; note: NoteOut | null }) => void
   onCancel?: () => void
-  onDirtyChange?: (dirty: boolean) => void
 }) {
   const fixedKind = fixedStudent !== undefined || schedule !== undefined
   const firstRelation: NoteKind = schedule?.relation ?? "student"
@@ -103,11 +105,7 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
     }
   }, [neisOpen, neisTypes])
 
-  const dirty = content.trim() !== "" || nextPlan.trim() !== "" || neisLine.trim() !== "" || title.trim() !== "" || memo.trim() !== ""
-  useEffect(() => {
-    onDirtyChange?.(dirty)
-  }, [dirty, onDirtyChange])
-  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
+  useDraft(true) // 새 상담일지 창은 글을 안 적었어도 닫을 때 묻는다 (결정 69, 사용자 리뷰 3차) — 날짜 · 학생 · 종류처럼 고른 값도 적던 것이라. 고치기 창들은 바꾼 게 있을 때만
 
   function changeRelation(value: NoteKind) {
     if (!methodTouched) {
@@ -231,7 +229,7 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
       {!isStudent && (
         <label>
           일정명
-          <input className="schedule-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} required />
+          <input className="schedule-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} required placeholder="예: 1학년 정서행동검사 실시" />
         </label>
       )}
       <div className="schedule-when-block">
@@ -270,7 +268,7 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
       {!schedule && (
         <label>
           메모
-          <input className="schedule-note-input" value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={200} />
+          <input className="schedule-note-input" value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={200} placeholder="예: 검사 먼저, PHQ-A 재검사" />
         </label>
       )}
       {isStudent && !schedule && !quick && (
@@ -283,11 +281,11 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
         <>
           <label>
             상세 일지 <span className="field-note">나이스 엑셀 파일에는 기록되지 않습니다</span>
-            <textarea ref={contentRef} value={content} onChange={(e) => setContent(e.target.value)} rows={5} required />
+            <textarea ref={contentRef} value={content} onChange={(e) => setContent(e.target.value)} rows={5} required placeholder={LOG_EXAMPLE} />
           </label>
           <label>
             다음 계획
-            <input value={nextPlan} onChange={(e) => setNextPlan(e.target.value)} />
+            <input value={nextPlan} onChange={(e) => setNextPlan(e.target.value)} placeholder={PLAN_EXAMPLE} />
           </label>
           <div className="note-neis-row">
             <span className="note-neis-label">나이스</span>
@@ -328,7 +326,7 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
       {error && <p className="form-error">{error}</p>}
       <div className="note-form-buttons">
         <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
-        {onCancel && <button type="button" className="line-button" onClick={onCancel} disabled={saving}>취소</button>}
+        {onCancel && <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={saving}>취소</button>}
       </div>
     </form>
   )

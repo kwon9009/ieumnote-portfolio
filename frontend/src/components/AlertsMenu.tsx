@@ -6,7 +6,7 @@ import { ALERT_LEVEL_LABEL } from "../labels"
 import type { AlertRowOut, PendingAlerts } from "../types"
 import AlertRow from "./AlertRow"
 
-// 머리말 '알림' 단추 + 알림 창 (F2, 피드백 ① — 머리말에서, 많아도 전부 확인). 수는 머리말의 폴링(AppLayout)이 준다 — 어느 화면에서든 보인다.
+// 사이드바 '알림' 단추 + 알림 창 (F2, 피드백 ① — 많아도 전부 확인; 결정 69 — 머리말에서 사이드바로). 수는 사이드바의 폴링(AppLayout)이 준다 — 어느 화면에서든 보인다.
 // 창은 단추 아래로 펼쳐지는 목록이다(모달이 아님 — 뒤 화면을 어둡게 가리지 않고, 날짜 창 위에서도 열린다). 미확인은 전부, 확인한 알림은 20건씩 '더 보기'.
 // 열 때마다 서버에 열람 기록 한 줄(학생 이름 · 위기 내용이 나오므로). Esc · 바깥 누르기 · '닫기' · 다른 화면으로 가면 닫힌다(Esc · '닫기'는 초점을 버튼으로 — 날짜 창이 떠 있으면 그 창으로 — 돌려준다).
 // 헤더 창(알림 · 관리)은 한 번에 하나라 열림은 AppLayout이 정한다(F5-2b)
@@ -71,9 +71,11 @@ function AlertsMenu({ pending, onChanged, open, onOpen }: {
         aria-controls="alerts-panel"
         aria-label={unacked > 0 ? `알림, 미확인 ${unacked}건${crisis > 0 ? `, ${ALERT_LEVEL_LABEL.crisis} ${crisis}건` : ""}` : "알림"}
         data-crisis={crisis > 0}
+        data-nav="alerts"
+        title="알림"
         onClick={() => onOpen(!open)}
       >
-        알림{unacked > 0 && <span className="alerts-count">{unacked}</span>}
+        <span className="nav-label">알림</span>{unacked > 0 && <span className="alerts-count">{unacked}</span>}
       </button>
       {open && <AlertsPanel panelRef={panel} onClose={() => onOpen(false)} onDismiss={dismiss} onChanged={onChanged} />}
     </>

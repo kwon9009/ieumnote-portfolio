@@ -1,10 +1,12 @@
 import { useEffect, useRef, type ReactNode } from "react"
 
+import { confirmLeave } from "../draft"
+
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])"
 
 // 화면 위에 뜨는 창 (F1 — 월간 일정의 날짜 창, 피드백 ④). 잠금 · 만료 창(SessionExpired, z-index 50)보다 아래(40)에 그려 잠그면 이 창도 같이 가려진다 —
 // 네이티브 <dialog>.showModal()은 맨 위 층(top layer)에 올라가 잠금 창까지 덮으므로 쓰지 않는다. 잠금 · 만료 창이 떠 있는 동안엔 키를 받지 않는다.
-// Esc · 바깥 누르기 · '닫기'로 닫히고, 열린 동안 Tab은 창 안에서만 돈다(지운 줄의 단추처럼 초점이 빈 곳으로 떨어져도 다시 창 안으로). 닫으면 연 자리로 초점을 돌려준다
+// Esc · 바깥 누르기 · '닫기'로 닫히고(안의 양식에 적던 글이 있으면 Esc · 바깥 누르기는 먼저 묻는다 — draft.ts), 열린 동안 Tab은 창 안에서만 돈다(지운 줄의 단추처럼 초점이 빈 곳으로 떨어져도 다시 창 안으로). 닫으면 연 자리로 초점을 돌려준다
 function Modal({ labelledBy, onClose, onEscape, className, children }: {
   labelledBy: string // 창 제목의 id — 낭독기가 창 이름으로 읽는다
   onClose: () => void
@@ -44,7 +46,9 @@ function Modal({ labelledBy, onClose, onEscape, className, children }: {
       if (event.key === "Escape") {
         if (inside || active === document.body) {
           event.preventDefault()
-          escape.current()
+          if (confirmLeave()) {
+            escape.current() // 적던 글이 있으면 먼저 묻는다 (결정 69, draft.ts)
+          }
         }
       } else if (event.key === "Tab") {
         const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)]
@@ -79,7 +83,7 @@ function Modal({ labelledBy, onClose, onEscape, className, children }: {
 
   return (
     // 바깥(어두운 바탕)을 누르면 닫힌다 — 창 안에서 누르기 시작해 바깥에서 뗀 것은 닫지 않게 mousedown의 대상을 본다
-    <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && confirmLeave()) onClose() }}>
       <div ref={panel} className={className ? `modal ${className}` : "modal"} role="dialog" aria-modal="true" aria-labelledby={labelledBy} tabIndex={-1}>
         {children}
       </div>

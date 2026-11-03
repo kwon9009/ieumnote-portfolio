@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router"
 
 import { ApiError, getSchedule, getStudents, updateSchedule } from "../api"
 import { KindIcon } from "../components/Icon"
+import { confirmLeave } from "../draft"
 import Modal from "../components/Modal"
 import Pager from "../components/Pager"
 import LogForm from "../components/LogForm"
@@ -12,13 +13,13 @@ import { STUDENT_KINDS } from "../labels"
 import { pageCount, pageSlice } from "../paging"
 import type { ScheduleItemOut, ScheduleNeisFields, ScheduleStatus, StudentListItem } from "../types"
 
-const CELL_LINES = 3 // 날짜 칸에 보이는 줄 수 — 넘치면 '+n', 전체는 날짜 창에서
+const CELL_LINES = 4 // 날짜 칸에 보이는 줄 수(결정 69: 달력을 키우며 3에서 4로) — 넘치면 '+n', 전체는 날짜 창에서
 const OVERDUE_DAYS = 14 // 지난 일정을 거슬러 보는 날 수 — 홈 대시보드의 '지난 일정'(서버 2주)과 같은 범위
 const OVERDUE_PAGE = 5 // 지난 일정 칸 한 페이지 (F4-2)
 
 // 월간 일정 화면 (4-11, 결정 20): 한 달을 한눈에 — 월요일 시작 7칸. 날짜를 누르면 그 날의 일정이 창으로 뜬다(F1, 피드백 ④ — 구글 캘린더처럼; 전엔 격자 아래 패널).
 // 창 안에서 완료 · 취소 · 일지 쓰기 · 검사 시작 · 시각 옮기기, 그리고 그 날짜로 채워진 일정 추가(지난 날짜도 — 결정 30). 홈은 '오늘'만(결정 60), 여기는 앞뒤를 훑어보고 잡는 곳.
-// 맨 위 '지난 일정 N건' 칸(결정 60 — 전엔 홈에): 지났는데 아직 예정인 학생 일정 = 일지 안 쓴 상담(4-7). '일지 쓰기' · 완료 · 취소를 여기서, 오늘 완료한 것은 흐리게 남는다(되돌리기, F1 ⑪). 있을 때만 칸이 생긴다
+// 오른쪽(좁으면 위) '지난 일정 N건' 칸(결정 60 — 전엔 홈에, 결정 69 — 달력 옆): 지났는데 아직 예정인 학생 일정 = 일지 안 쓴 상담(4-7). '일지 쓰기' · 완료 · 취소를 여기서, 오늘 완료한 것은 흐리게 남는다(되돌리기, F1 ⑪). 있을 때만 칸이 생긴다
 // 주소에 ?month=2026-11 — 케이스에서 돌아오거나 새로 고쳐도 그 달
 function SchedulePage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -152,22 +153,9 @@ function SchedulePage() {
 
   return (
     <section className="calendar">
-      {overdueList.length > 0 && (
-        // 지났는데 아직 '예정'인 학생 일정 — 상담이면 '일지 쓰기', 아니면 완료 · 취소. 제목의 수는 남은 것만(점토색) — 아래 날짜 칸 이름의 '지난 일정 N건'과 같은 말
-        <div className="dash-block schedule-overdue">
-          <div className="dash-label">
-            <h3 className={overdueLeft > 0 ? "schedule-day-overdue" : undefined}>{overdueLeft > 0 ? `지난 일정 ${overdueLeft}건` : "지난 일정"}</h3>
-          </div>
-          {error && !activeDay && <p className="form-error">{error}</p>}
-          {byDay(pageSlice(overdueList, overdueNow, OVERDUE_PAGE)).map(([day, dayItems]) => (
-            <Fragment key={day}>
-              <p className="schedule-day">{dayHeading(day, today)}</p>
-              <ul className="schedule-list">{dayItems.map((item) => <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} />)}</ul>
-            </Fragment>
-          ))}
-          <Pager page={overdueNow} count={overdueCount} onPage={setOverduePage} label="지난 일정 쪽" />
-        </div>
-      )}
+      {/* 달력과 지난 일정을 좌우로 (결정 69): 넓은 화면은 달력 왼쪽, 지난 일정 오른쪽. 좁으면 지난 일정이 위(할 일이 먼저) */}
+      <div className="calendar-columns">
+      <div className="calendar-main">
       <div className="calendar-head">
         <button type="button" className="link-button calendar-arrow" aria-label="지난달" onClick={() => goMonth(shiftMonth(month, -1))}>‹</button>
         <h2>{monthText(month)}</h2>
@@ -209,12 +197,37 @@ function SchedulePage() {
         </div>
       </div>
       {!ready && !loadError && <p className="muted">불러오는 중…</p>}
+      </div>
+      <aside className="calendar-side">
+      {overdueList.length > 0 ? (
+        // 지났는데 아직 '예정'인 학생 일정 — 상담이면 '일지 쓰기', 아니면 완료 · 취소. 제목의 수는 남은 것만(점토색) — 아래 날짜 칸 이름의 '지난 일정 N건'과 같은 말
+        <div className="dash-block schedule-overdue">
+          <div className="dash-label">
+            <h3 className={overdueLeft > 0 ? "schedule-day-overdue" : undefined}>{overdueLeft > 0 ? `지난 일정 ${overdueLeft}건` : "지난 일정"}</h3>
+          </div>
+          {error && !activeDay && <p className="form-error">{error}</p>}
+          {byDay(pageSlice(overdueList, overdueNow, OVERDUE_PAGE)).map(([day, dayItems]) => (
+            <Fragment key={day}>
+              <p className="schedule-day">{dayHeading(day, today)}</p>
+              <ul className="schedule-list">{dayItems.map((item) => <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} />)}</ul>
+            </Fragment>
+          ))}
+          <Pager page={overdueNow} count={overdueCount} onPage={setOverduePage} label="지난 일정 쪽" />
+        </div>
+      ) : (
+        <div className="dash-block">
+          <div className="dash-label"><h3>지난 일정</h3></div>
+          <p className="muted">{overdue === null ? "불러오는 중…" : "없습니다."}</p>
+        </div>
+      )}
+      </aside>
+      </div>
       {ready && activeDay && (
         <Modal labelledBy="calendar-day-title" onClose={closeDay} onEscape={adding ? () => setAddingDay(null) : closeDay} className="calendar-day">
           <div className="dash-label modal-head">
             <h3 id="calendar-day-title">{dayHeading(activeDay, today)}</h3>
             {canAdd && !adding && <button type="button" className="line-button" onClick={() => { setAddingDay(activeDay); setMoved(null) }}>상담일지 추가</button>}
-            <button type="button" className="line-button modal-close" onClick={closeDay}>닫기</button>
+            <button type="button" className="line-button modal-close" onClick={() => { if (confirmLeave()) closeDay() }}>닫기</button>
           </div>
           {adding && (
             <LogForm

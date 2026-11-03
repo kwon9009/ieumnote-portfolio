@@ -5,6 +5,7 @@ import { ackAlert, ApiError, createMemo, deleteMemo, getDashboard, updateMemo, u
 import type { AlertsContext } from "../components/AppLayout"
 import Pager from "../components/Pager"
 import LogForm from "../components/LogForm"
+import Modal from "../components/Modal"
 import ScheduleRow, { scheduleLinks } from "../components/ScheduleRow"
 import { clockText, dateText, dayHeading, dayText, nowISO, shiftDate, studentLabel, timeText, weekdayText, weekEndOf } from "../format"
 import { pageCount, pageSlice } from "../paging"
@@ -330,19 +331,23 @@ function TodayBlock({ items, later, todays, today, students, onChanged }: {
     <div className="dash-block">
       <div className="dash-label">
         <h3>오늘 일정</h3>
-        {!adding && <button type="button" className="line-button" onClick={() => { setAdding(true); setSaved(null) }}>상담일지 추가</button>}
+        <button type="button" className="line-button" onClick={() => { setAdding(true); setSaved(null) }}>상담일지 추가</button>
         <Link to="/schedule">이번 달</Link>  {/* 월간 일정 화면 (4-11) — 맨 뒤라야 오른쪽 끝 */}
       </div>
       {adding && (
-        <LogForm
-          students={students}
-          onSaved={({ item }) => {
-            setAdding(false)
-            setSaved(item === null || item.starts_at.slice(0, 10) === today ? null : item) // 오늘 것은 줄이 바로 생긴다
-            onChanged()
-          }}
-          onCancel={() => setAdding(false)}
-        />
+        // 창으로 연다 (결정 69) — 오늘 일정 칸이 길어지지 않게
+        <Modal labelledBy="log-form-title" onClose={() => setAdding(false)} className="form-modal">
+          <LogForm
+            students={students}
+            titleId="log-form-title"
+            onSaved={({ item }) => {
+              setAdding(false)
+              setSaved(item === null || item.starts_at.slice(0, 10) === today ? null : item) // 오늘 것은 줄이 바로 생긴다
+              onChanged()
+            }}
+            onCancel={() => setAdding(false)}
+          />
+        </Modal>
       )}
       <div role="status">  {/* 늘 있는 알림 자리 — 글이 생기면 스크린 리더가 읽는다 (줄이 생기지 않는 저장이라 이것이 유일한 확인) */}
         {saved && <p className="schedule-saved">{dayHeading(saved.starts_at.slice(0, 10), today)} {clockText(saved.starts_at)} 일정을 잡았습니다.</p>}

@@ -125,7 +125,7 @@ try {
   const alerts = await api("/api/alerts/pending")
   const button = await evaluate(`(() => { const btn = document.querySelector('.alerts-button'), count = btn?.querySelector('.alerts-count')
     const probe = document.createElement('span'); probe.style.background = 'var(--clay)'; document.body.append(probe); const clay = getComputedStyle(probe).backgroundColor; probe.remove()
-    return { label: btn?.getAttribute('aria-label') ?? '', crisis: btn?.dataset.crisis ?? null, clayCount: !!count && getComputedStyle(count).backgroundColor === clay, badges: btn ? btn.querySelectorAll('span').length - (count ? 1 : 0) : -1 } })()`)
+    return { label: btn?.getAttribute('aria-label') ?? '', crisis: btn?.dataset.crisis ?? null, clayCount: !!count && getComputedStyle(count).backgroundColor === clay, badges: btn ? btn.querySelectorAll('span:not(.nav-label)').length - (count ? 1 : 0) : -1 } })()`)
   check(`머리말 '알림' 단추: 미확인 위기 응답 ${alerts.crisis_unacked}건 → 수 배지 점토색 · 이름에 수, 글자 뱃지 없음`, button.badges === 0 && (alerts.crisis_unacked > 0
     ? button.crisis === "true" && button.clayCount && button.label.includes(`${LEVEL.crisis} ${alerts.crisis_unacked}건`)
     : button.crisis === "false" && !button.clayCount && !button.label.includes(LEVEL.crisis)), button)

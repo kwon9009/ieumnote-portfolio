@@ -1,4 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from "react"
+import { confirmLeave, useDraft } from "../draft"
 
 import { ApiError, getStudent, updateStudent } from "../api"
 import { ageOn, todayISO } from "../format"
@@ -23,8 +24,9 @@ function agencyDraft(one?: Agency): AgencyDraft {
 // 연락처 묶음: 학생 연락처 · 보호자(관계 · 이름 · 연락처, 여러 명) · 연계기관 이력(종류 · 기관명 · 담당자 · 연락처 · 의뢰일 · 메모) — 상담확인서 · 의뢰서 · 위기 명단 · 정행특 대장(F9-b)이 여기서 나온다. 서버엔 전부 암호 칸
 // 케이스 · 학생 머리의 '학생 정보'를 누르면 열린다. 저장은 고치기 주소(PATCH) 하나 — 자리를 옮길 때 그 자리에 누가 있으면 서버의 409 문구가 그대로.
 // 관심군을 머리의 고르기로 두지 않는 이유: 위험도(이 케이스를 보는 상담사의 판단) 옆에 나란히 서면 같은 것의 두 버전처럼 읽힌다 (사용자 피드백 2026-10-26)
-function StudentInfo({ studentId, onSaved, onClose }: {
+function StudentInfo({ studentId, titleId, onSaved, onClose }: {
   studentId: number
+  titleId?: string // 창 제목의 id (결정 69 — 창으로 연다)
   onSaved: (saved: StudentDetail) => void // 서버가 돌려준 학생 — 부모가 머리의 이름 · 코드 · 관심군을 바꾼다
   onClose: () => void
 }) {
@@ -36,6 +38,8 @@ function StudentInfo({ studentId, onSaved, onClose }: {
   const [birthDate, setBirthDate] = useState("")
   const [gender, setGender] = useState("") // 성별 (결정 65) — "" = 비움
   const [memo, setMemo] = useState("")
+  const [touched, setTouched] = useState(false) // 칸을 하나라도 바꿨는가 — 닫을 때 묻는다 (결정 69)
+  useDraft(touched)
   const [concern, setConcern] = useState<ConcernChoice>("none")
   const [consentBy, setConsentBy] = useState<ConsentChoice>("none") // 상담 동의자 — 확인 전이면 동의일 칸을 숨긴다
   const [consentAt, setConsentAt] = useState("")
@@ -136,8 +140,8 @@ function StudentInfo({ studentId, onSaved, onClose }: {
   }
 
   return (
-    <form className="note-form student-info" onSubmit={handleSubmit}>
-      <h3>학생 정보</h3>
+    <form className="note-form student-info" onSubmit={handleSubmit} onChange={() => setTouched(true)}>
+      <h3 id={titleId}>학생 정보</h3>
       <div className="schedule-form-row">
         <label>
           이름
@@ -193,7 +197,7 @@ function StudentInfo({ studentId, onSaved, onClose }: {
       </div>
       <label className="student-memo">
         메모
-        <textarea name="memo" value={memo} rows={2} maxLength={1000} onChange={(e) => setMemo(e.target.value)} />
+        <textarea name="memo" value={memo} rows={2} maxLength={1000} onChange={(e) => setMemo(e.target.value)} placeholder="예: 보호자 연락은 저녁 6시 이후" />
       </label>
       {/* 연락처 묶음 (F9-a2-②, 결정 54): 학생 연락처 · 보호자 여러 명 · 연계기관 이력 — 줄을 더하고 빼며 적는다. 비운 줄은 저장하지 않는다 */}
       <fieldset className="contact-group">
@@ -271,7 +275,7 @@ function StudentInfo({ studentId, onSaved, onClose }: {
       {error && <p className="form-error">{error}</p>}
       <div className="note-form-buttons">
         <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
-        <button type="button" className="line-button" onClick={onClose} disabled={saving}>취소</button>
+        <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onClose() }} disabled={saving}>취소</button>
       </div>
     </form>
   )

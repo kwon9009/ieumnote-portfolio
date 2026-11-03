@@ -46,6 +46,7 @@ try {
   await waitFor("!!document.querySelector('.dash-columns')")
   dump("home (header + dashboard)", await evaluate("document.body.innerText.replace(/\\n{2,}/g, '\\n').trim()"))
   await shot("42d-home.png", WIDTH, 1000)
+  await evaluate("document.querySelector('.alerts-button')?.click()"); await waitFor("!!document.querySelector('.alerts-panel .alert-item, .alerts-panel .muted')"); await shot("42d-home-alerts.png", WIDTH, 1000); await evaluate("document.querySelector('.alerts-panel .modal-close')?.click()")
 
   await go(`${BASE}/students`); await waitFor("!!document.querySelector('.student-table')")
   dump("students", await text()); await shot("42d-students.png", WIDTH, 600)
@@ -63,6 +64,8 @@ try {
   await waitFor("/^\\/cases\\/\\d+$/.test(location.pathname) && !!document.querySelector('.note-list, .note-form')")
   await waitFor("!!document.querySelector('.history') && !!document.querySelector('.case-next')") // 다음 일정 · 검사 이력은 케이스를 받은 뒤 따로 받는다 — 둘 다 온 뒤에 글을 받는다 (F4-3 검토)
   dump("case", await text()); await shot("42d-case.png", WIDTH, 1100)
+  await evaluate("[...document.querySelectorAll('.notes-head button')].find((b) => b.textContent.trim() === '상담일지 추가')?.click()"); await waitFor("!!document.querySelector('.modal form.log-form')"); await shot("42d-case-log.png", WIDTH, 1000)
+  await evaluate("document.querySelector('.nav-toggle').click()"); await sleep(200); await shot("42d-case-nav-closed.png", WIDTH, 1000); await evaluate("document.querySelector('.nav-toggle').click()")
   if (c11) { await go(`${BASE}/students/${c11.id}`); await waitFor("!!document.querySelector('.history')"); dump("student (no case)", await text()); await shot("42d-student.png", WIDTH, 500) }
 
   await go(`${BASE}/assess?student=${a07.id}`); await waitFor("!!document.querySelector('.picked-student')")

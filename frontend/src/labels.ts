@@ -36,6 +36,19 @@ export const FORMULATION_FIELDS: [keyof Formulation, string][] = [
     ["impression", "인상 및 행동특성"], ["tests", "심리검사 주요해석"], ["strengths", "내담자 강점 및 자원"], ["goals", "상담목표와 전략"],
 ]
 
+// 사례개념화 칸의 예시 (결정 69): 빈칸만 두지 않고 어떤 글을 적는지 흐리게 보인다. 적기 시작하면 사라진다
+export const FORMULATION_EXAMPLE: Record<keyof Formulation, string> = {
+    personal: "예: 2학년 남학생, 담임 의뢰",
+    route: "예: 담임이 수업 중 엎드려 자는 날이 잦다며 의뢰",
+    presenting: "예: 밤에 잠이 안 오고 아침에 일어나기 힘듦. 친구와 멀어졌다고 느낌",
+    prior: "예: 없음. 또는 작년 Wee센터 3회",
+    family: "예: 부모, 여동생과 함께 삶. 아버지는 주말에만 집에 옴",
+    impression: "예: 말수가 적고 시선을 피하지만 질문에는 성실히 답함",
+    tests: "예: PHQ-A 14점 중간 수준, 9번 문항 0점",
+    strengths: "예: 그림을 좋아하고 미술 선생님과 가까움",
+    goals: "예: 수면 습관 회복. 주 1회 6회기, 보호자 면담 1회",
+}
+
 // 검사 실시 방식 (결정 5) — 결과 화면의 한 줄 설명에 쓴다
 export const MODE_LABEL: Record<RunMode, string> = {
     paper: "종이 실시",

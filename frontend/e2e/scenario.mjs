@@ -63,7 +63,9 @@ try {
   await click(byText(".app-nav a", "학생 목록"), "메뉴 학생 목록")
   await waitFor("location.pathname === '/students' && document.querySelectorAll('.students .student-table tbody tr').length > 0")
   await click(byText(".students td.code a", "2-1-07 강하루"), "표의 학생 코드")
-  await waitFor("/^\\/cases\\/\\d+$/.test(location.pathname) && !!document.querySelector('.note-form')")
+  await waitFor("/^\\/cases\\/\\d+$/.test(location.pathname) && !!document.querySelector('.notes-head button')")
+  await click("[...document.querySelectorAll('.notes-head button')].find((b) => b.textContent.trim() === '상담일지 추가')", "상담일지 추가 창") // 결정 69: 양식은 창으로
+  await waitFor("!!document.querySelector('.note-form textarea')")
   step("케이스 열기", { path: await evaluate("location.pathname"), head: await evaluate("document.querySelector('.case-head h2')?.textContent") })
 
   // 4. 상담일지 작성 (일시는 기본값)

@@ -5,6 +5,8 @@ import { useEffect, useId, useRef, useState, type SubmitEvent, type ReactNode } 
 import { ApiError, createNote, getNeisTypes, updateNote, updateSchedule, writeScheduleLog } from "../api"
 import { nowISO } from "../format"
 import { NOTE_KIND_LABEL, NOTE_METHOD_LABEL } from "../labels"
+import { confirmLeave, useDraft } from "../draft"
+import { LOG_EXAMPLE, PLAN_EXAMPLE } from "./LogForm"
 import type { NeisTypes, NoteKind, NoteMethod, NoteOut } from "../types"
 
 const MINUTE_CHOICES = [10, 20, 30, 45, 50, 60] // 걸린 시간 선택 버튼(담임 상의 10분 · 보호자 전화 20분 · 회기 45~60분) — 그 밖은 '직접'
@@ -52,12 +54,11 @@ export function namesInLine(line: string, studentName: string | undefined): bool
 
 // 상담 기록 폼. note가 있으면 그 일지를 고치는 폼, 없으면 새 일지를 쓰는 폼
 // 저장에 성공하면 onSaved(저장된 일지)로 부모에게 알린다. onCancel을 주면 "취소" 버튼이 생긴다
-// onDirtyChange를 주면 '저장하지 않은 글이 있는가'를 알린다 — 케이스를 종결하기 전에 부모가 한 번 묻는 데 쓴다 (4-5)
 // initialHeldAt을 주면(홈의 일정에서 '일지 쓰기'로 왔을 때 그 일정의 시각) 상담 일시를 그 값으로 채우고 내용 칸에 바로 커서를 둔다 (4-7)
 // initialKind를 주면(보호자 상담 일정에서 왔을 때) '누구와'를 그 값으로 — 회기는 학생만 센다 (4-10, 결정 18)
 // 나이스 묶음 (F9-a, 결정 37): 글 칸 아래 접힌 한 줄 — 방법 · 걸린 시간 · 상담구분 · 나이스 한 줄. 기본값이 미리 채워져 확인만 하고 저장한다('바꾸기'로 펼친다).
 // 비워도 저장은 막지 않는다 — 내보내기(F9-b)가 '채울 줄'로 보여 준다
-function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, initialKind, scheduleId, aside, onSaved, onCancel, onDirtyChange }: {
+function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, initialKind, scheduleId, aside, onSaved, onCancel }: {
   caseId: string
   scheduleId?: number // 예정 일정에서 '상담일지 작성'으로 왔으면 그 일정 번호 — 일지를 그 일정에 붙인다(일정은 완료가 된다, 결정 64)
   note?: NoteOut // ?: 는 "안 줘도 됨" — 새로 쓸 때는 주지 않는다
@@ -68,7 +69,6 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
   aside?: ReactNode // 제목 줄 오른쪽 — 케이스 화면이 '준비 중' 표시(AI 초안 · 축어록)를 둔다 (F1)
   onSaved: (saved: NoteOut) => void // 케이스 화면이 그 일지가 '이전 일지' 뒤로 숨는지 본다 (F4-2)
   onCancel?: () => void
-  onDirtyChange?: (dirty: boolean) => void
 }) {
   // 처음 칸에 넣을 값: 고치기면 그 일지의 값, 새로 쓰기면 (일정의 시각 또는) 지금 시각과 빈칸 + 같은 '누구와'의 지난 회기 나이스 값
   const firstKind: NoteKind = note ? note.kind : initialKind ?? "student"
@@ -123,10 +123,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
     ? content !== note.content || nextPlan !== (note.next_plan || "") || heldAt !== note.held_at.slice(0, 16) || kind !== note.kind
       || method !== note.method || minutes !== note.minutes || neisType !== (note.neis_type ?? "") || neisLine !== (note.neis_line ?? "")
     : content.trim() !== "" || nextPlan.trim() !== "" || neisLine.trim() !== ""
-  useEffect(() => {
-    onDirtyChange?.(dirty)
-  }, [dirty, onDirtyChange])
-  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]) // 폼이 사라지면(저장 뒤 · 종결 뒤) '없음'으로 되돌린다
+  useDraft(dirty) // 창을 닫거나 다른 화면으로 갈 때 묻는다 (결정 69)
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -181,7 +178,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
     return (
     <form className="note-form" onSubmit={handleSubmit}>
       <div className="note-form-head">
-        <h3>{note ? "상담일지 수정" : "상담일지 추가"}</h3>
+        <h3 id="note-edit-title">{note ? "상담일지 수정" : "상담일지 추가"}</h3>
         {aside}
       </div>
       <label>
@@ -211,11 +208,12 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
           onChange={(e) => setContent(e.target.value)}
           rows={5}
           required
+          placeholder={LOG_EXAMPLE}
         />
       </label>
       <label>
         다음 계획
-        <input value={nextPlan} onChange={(e) => setNextPlan(e.target.value)} />
+        <input value={nextPlan} onChange={(e) => setNextPlan(e.target.value)} placeholder={PLAN_EXAMPLE} />
       </label>
       {/* 나이스 묶음: 접힌 한 줄 — 확인만 하고 저장, 다를 때만 '바꾸기' */}
       <div className="note-neis-row">
@@ -269,7 +267,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
           {saving ? "저장 중…" : "저장"}
         </button>
         {onCancel && (
-          <button type="button" className="line-button" onClick={onCancel}>
+          <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel?.() }}>
             취소
           </button>
         )}

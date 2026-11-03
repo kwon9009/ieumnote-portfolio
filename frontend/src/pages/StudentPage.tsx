@@ -5,6 +5,7 @@ import { ApiError, discardNote, getStudentNotes, getStudentRuns } from "../api"
 import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
 import LogForm from "../components/LogForm"
+import Modal from "../components/Modal"
 import QuickNoteForm, { quickNoteSummary } from "../components/QuickNoteForm"
 import { RunTable } from "../components/RunHistory"
 import StudentInfo from "../components/StudentInfo"
@@ -112,17 +113,22 @@ function StudentPage() {
         <Link className="fill-button start-assessment" to={`/assess?student=${data.student.id}`}>검사 시작</Link>
       </div>
       {editingStudent && (
-        <StudentInfo
-          studentId={data.student.id}
-          onSaved={(saved) => { setData((current) => (current === null ? current : { ...current, student: { ...current.student, ...saved } })); setEditingStudent(false) }}
-          onClose={() => setEditingStudent(false)}
-        />
+        <Modal labelledBy="student-info-title" onClose={() => setEditingStudent(false)} className="form-modal">
+          <StudentInfo
+            titleId="student-info-title"
+            studentId={data.student.id}
+            onSaved={(saved) => { setData((current) => (current === null ? current : { ...current, student: { ...current.student, ...saved } })); setEditingStudent(false) }}
+            onClose={() => setEditingStudent(false)}
+          />
+        </Modal>
       )}
       {/* 홈 · 일정 화면의 '상담일지 작성'으로 왔으면(?schedule=) 그 일정에 붙는 양식 (결정 64 · 65): 학생 본인 일지면 그 순간 상담이 시작되어 새 상담 화면으로 */}
       {scheduleId !== null && (
-        <LogForm key={scheduleId} fixedStudent={data.student}
-          schedule={{ id: Number(scheduleId), starts_at: scheduleAt ?? nowISO(), relation: noteKind ?? "student" }}
-          onSaved={afterLog} />
+        <Modal labelledBy="log-form-title" onClose={() => setSearchParams({}, { replace: true })} className="form-modal">
+          <LogForm key={scheduleId} titleId="log-form-title" fixedStudent={data.student}
+            schedule={{ id: Number(scheduleId), starts_at: scheduleAt ?? nowISO(), relation: noteKind ?? "student" }}
+            onSaved={afterLog} onCancel={() => setSearchParams({}, { replace: true })} />
+        </Modal>
       )}
       {/* 기록 한 줄 (F9-a2-①b, 결정 53): 케이스를 열지 않고 적어 둔 기록 — 담임 상의 · 보호자 전화 · 복도에서 잠깐. 나이스 줄엔 들어가고, 접수하면 그 케이스의 '접수 전 기록'이 된다 */}
       <div className="quick-notes">
@@ -131,12 +137,15 @@ function StudentPage() {
           <button type="button" className="line-button" aria-expanded={recording} onClick={() => setRecording((open) => !open)}>빠른 상담일지</button>
         </div>
         {recording && (
-          <LogForm
-            fixedStudent={data.student}
-            quick
-            onSaved={() => { setRecording(false); afterLog() }}
-            onCancel={() => setRecording(false)}
-          />
+          <Modal labelledBy="quick-note-title" onClose={() => setRecording(false)} className="form-modal">
+            <LogForm
+              fixedStudent={data.student}
+              quick
+              titleId="quick-note-title"
+              onSaved={() => { setRecording(false); afterLog() }}
+              onCancel={() => setRecording(false)}
+            />
+          </Modal>
         )}
         {notesError && <p className="form-error">{notesError}</p>}
         {notes !== null && notes.length === 0 && !recording && <p className="muted">기록이 없습니다.</p>}
@@ -159,7 +168,7 @@ function StudentPage() {
   )
 }
 
-// 기록 한 줄 한 건 — '고치기'는 그 자리가 같은 작은 양식으로, '지우기'는 묻지 않는다(폐기 대기 — 접수하면 그 케이스의 '지운 일지'에서 되살릴 수 있다, P5-5)
+// 기록 한 줄 한 건 — '고치기'는 같은 작은 양식을 창으로 열고(결정 69), '지우기'는 묻지 않는다(폐기 대기 — 접수하면 그 케이스의 '지운 일지'에서 되살릴 수 있다, P5-5)
 function QuickNoteItem({ note, student, onSaved, onDiscarded }: {
   note: NoteOut
   student: StudentBrief
@@ -178,21 +187,6 @@ function QuickNoteItem({ note, student, onSaved, onDiscarded }: {
     }
   }
 
-  if (editing) {
-    return (
-      <li className="note">
-        <QuickNoteForm
-          studentId={student.id}
-          studentName={student.name}
-          studentLabel={studentLabel(student)}
-          note={note}
-          onSaved={(saved) => { setEditing(false); onSaved(saved) }}
-          onCancel={() => setEditing(false)}
-        />
-      </li>
-    )
-  }
-
   return (
     <li className="note" data-kind={note.kind}>
       <div className="note-when">{dateText(note.held_at, todayISO())} {timeText(note.held_at)}, {NOTE_KIND_LABEL[note.kind]}</div>
@@ -203,6 +197,20 @@ function QuickNoteItem({ note, student, onSaved, onDiscarded }: {
         <button type="button" className="line-button" onClick={handleDelete}>지우기</button>
       </div>
       {error && <p className="form-error">{error}</p>}
+      {editing && (
+        // 고치기는 창으로 (결정 69)
+        <Modal labelledBy="quick-note-edit-title" onClose={() => setEditing(false)} className="form-modal">
+          <QuickNoteForm
+            studentId={student.id}
+            studentName={student.name}
+            studentLabel={studentLabel(student)}
+            note={note}
+            titleId="quick-note-edit-title"
+            onSaved={(saved) => { setEditing(false); onSaved(saved) }}
+            onCancel={() => setEditing(false)}
+          />
+        </Modal>
+      )}
     </li>
   )
 }

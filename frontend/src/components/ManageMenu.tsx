@@ -69,9 +69,11 @@ function ManageMenu({ name, attention, open, onOpen, onChanged }: {
         aria-controls="manage-panel"
         aria-label={mark ? `${name} 선생님, 관리, ${mark}` : `${name} 선생님, 관리`}
         data-attention={attention !== null}
+        data-nav="manage"
+        title="관리"
         onClick={() => onOpen(!open)}
       >
-        {name} 선생님
+        <span className="nav-label">{name} 선생님</span>
       </button>
       {open && <ManagePanel panelRef={panel} onClose={dismiss} onChanged={onChanged} />}
     </>

@@ -196,7 +196,7 @@ try {
   await go(`${BASE}/students/new`)
   await audit("학생 등록", "!!document.querySelector('input[name=file]')")
 
-  // 케이스(2-1-07): 학생 정보 · 일정 추가 · 종결 칸 · 일지 고치기 · 지운 일지 — 칸을 하나씩 열며
+  // 케이스(2-1-07): 학생 정보 · 상담일지 추가 · 종결 · 일지 고치기(결정 69: 창으로) · 지운 일지 — 하나씩 열며
   const rows = (await api("GET", "/api/students")).body
   const haru = rows.find((row) => row.display_code === "2-1-07")
   await go(`${BASE}/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.case-head')")
@@ -207,8 +207,9 @@ try {
   await audit("케이스 '학생 정보' 칸", "!!document.querySelector('.student-info')", await click(".student-info-button"))
   await layout("케이스 '학생 정보' 칸")
   await click(".student-info-button"); await waitFor("!document.querySelector('.student-info')")
-  await audit("케이스 '상담일지 추가' 칸", "!!document.querySelector('.case .schedule-form')")  // 결정 64: 양식이 늘 열려 있다
-  await layout("케이스 '상담일지 추가' 칸")
+  await audit("케이스 '상담일지 추가' 창", "!!document.querySelector('.case .schedule-form')", await clickText(".notes-head button", "상담일지 추가"))  // 결정 69: 창으로 연다
+  await layout("케이스 '상담일지 추가' 창")
+  await clickText(".modal .note-form-buttons button", "취소"); await waitFor("!document.querySelector('.modal')", 3000)
   await audit("케이스 '종결하기' 칸", "!!document.querySelector('.case-close')", await clickText(".case-meta button", "종결하기"))
   await layout("케이스 '종결하기' 칸")
   await go(`${BASE}/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.note-actions')")
