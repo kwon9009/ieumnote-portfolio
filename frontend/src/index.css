@@ -409,6 +409,17 @@ a {
   color: var(--clay);
 }
 
+/* 칸 아래의 거절 문장(검사 등록기) — 브라우저의 칸별 안내처럼 그 칸 바로 아래에, 칸 테두리는 점토색 */
+.field-error {
+  display: block;
+  font-size: 13px;
+  color: var(--clay);
+}
+
+.registry-form [aria-invalid="true"] {
+  border-color: var(--clay);
+}
+
 /* 흐린 보조 글자: 개수 · 불러오는 중 · 케이스 없음 */
 .muted {
   color: var(--ink-muted);
@@ -4183,6 +4194,12 @@ p.assess-sheet {
   font-size: 13.5px;
 }
 
+.registry-rule {  /* 등록할 수 있는 검사의 범위 한 줄(결정 80) — 검사 관리 맨 위 · 등록기 사용권 칸 */
+  margin: 8px 0 12px;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+
 .registry-form {
   margin-top: 8px;
 }
@@ -4335,6 +4352,15 @@ p.assess-sheet {
   font-size: 14px;
 }
 
+.registry-missing .field-error,
+.registry-source .field-error {
+  flex-basis: 100%;
+}
+
+.registry-block > .field-error {  /* 버튼 바로 아래 오는 문장(문항 · 확인) */
+  margin-top: 6px;
+}
+
 .registry-missing label,
 .registry-visibility label,
 .registry-confirm {
@@ -4396,6 +4422,26 @@ p.assess-sheet {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+/* 검사 결과 · 실적 집계 (F9-c): 검사 결과는 대장처럼 가로 장(.ledger-sheet), 집계는 세로 장(.doc-sheet) 하나 */
+.results-table tr[data-crisis] td:last-child {
+  color: var(--clay);
+  font-weight: 600;
+}
+
+.summary-sheet .summary-table + .summary-table {
+  margin-top: 16px;
+}
+
+.summary-sheet .summary-counts th {
+  width: 60%;
+  text-align: left;
+  font-weight: 400;
+}
+
+.summary-total td {
+  font-weight: 600;
 }
 
 /* 인쇄되는 장(대장): 화면에서도 같은 표 — 제목 줄 · 테두리 있는 양식 표(가이드 p.80 서식) */

@@ -707,11 +707,12 @@ export type RegistryOption = { value: number; label: string }
 export type RegistryItemIn = { text: string; reverse: boolean; crisis_min: number | null }   // crisis_min: 위기 문항이면 알림을 내는 최소 응답 값, 아니면 null
 export type RegistryBand = { min: number; max: number; label: string; guidance: string }
 export type RegistryStatus = "draft" | "active" | "retired"
+export type LicenseSource = "own" | "public" | "permitted"   // 학교 자체 제작 · 공개 척도 · 저자 · 출판사 서면 허락 — 등록할 수 있는 검사는 이 셋뿐(결정 80)
 export type RegistryIn = {
     name: string; full_name: string | null; topic: string | null; target: string | null; minutes: number | null; instruction: string
     scale: RegistryOption[]; items: RegistryItemIn[]; bands: RegistryBand[]; cutoff: number | null; cutoff_note: string | null
     missing: { method: "none" | "prorate"; max_missing: number | null; source: string }
-    license: { qualification: string; basis: string; confirmed: boolean }
+    license: { source: LicenseSource | null; basis: string; confirmed: boolean }   // 출처 종류(결정 80) · 근거 · 확인
     visibility: "private" | "shared"; status: RegistryStatus
 }
 export type RegistryOut = Omit<RegistryIn, "items" | "visibility" | "status"> & {
@@ -744,6 +745,18 @@ export type LedgerRow = {
     method: string                // 대면 · 비대면(전화) · 비대면(온라인)
 }
 export type LedgerOut = { rows: LedgerRow[]; title: string; ledger_until: string | null }
+
+// 검사 결과 파일 · 실적 집계 (F9-c, 결정 81)
+export type ResultRow = {
+    no: number; run_id: number; administered_on: string; student_id: number; seat: string; student_name: string; assessment_name: string
+    mode: string; total_score: number | null; prorated: boolean; band_label: string | null; crisis: boolean
+}
+export type ResultsOut = { rows: ResultRow[]; title: string; unfinished: number }
+export type SummaryLine = { category: string | null; group: string | null; neis_type: string | null; count: number; headcount: number; minutes: number }
+export type SummaryOut = {
+    title: string; lines: SummaryLine[]; total: SummaryLine; student_sessions: number; guardian_sessions: number; students: number; uploaded: number; fill: number
+    assessments: { name: string; count: number; crisis: number }[]; external: number
+}
 
 // 학생별 상담기록 · 상담 사실 확인서 (F9-b-③, 결정 76) — schemas/exports.py
 export type RecordStudent = {

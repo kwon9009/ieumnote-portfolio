@@ -8,7 +8,8 @@ DELETE /assessments/registry/{id}     삭제 — 등록자의 초안만(그 밖�
 GET    /assessments/import/template   엑셀 양식(검사 · 보기 · 문항 시트)
 POST   /assessments/import            채운 엑셀 → 양식 값(저장하지 않는다). 틀린 줄은 422 한 줄
 
-사용권 확인 책임은 등록자에게 있다(화면의 확인 문장). 기본 제공 검사는 여기서 고칠 수 없다(data/assessments 파일이 기준).
+사용권 확인 책임은 등록자에게 있다(화면의 확인 문장). 등록할 수 있는 검사는 학교 자체 제작 · 사용 조건을 확인한 공개 척도 · 서면 허락을 받은 척도뿐이고(결정 80),
+출판사가 파는 검사(MMPI · TCI 등)는 외부 검사 결과 기록(F10)으로 간다. 기본 제공 검사는 여기서 고칠 수 없다(data/assessments 파일이 기준).
 """
 from typing import Annotated
 
@@ -20,7 +21,7 @@ from ..deps import get_current_counselor
 from ..models import Assessment, AssessmentRun, AuditLog, Counselor
 from ..schemas.registry import ImportOut, RegistryIn, RegistryListOut, RegistryOut
 from ..services.paper import is_printable
-from ..services.registry import (MAX_BYTES, WorkbookError, build_definition, check_registration, new_id, parse_workbook, registry_out, run_count,
+from ..services.registry import (MAX_BYTES, RegistrationError, WorkbookError, build_definition, check_registration, new_id, parse_workbook, registry_out, run_count,
                                  structure, template_workbook)
 from ..services.scoring import is_crisis_item
 
@@ -56,8 +57,9 @@ def _apply(db: Session, assessment: Assessment, body: RegistryIn, counselor: Cou
     if body.status == "active":
         try:
             check_registration(definition, body.license.confirmed)
-        except ValueError as error:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
+        except RegistrationError as error:   # detail은 한 줄 + 칸별 목록 — 화면이 칸 아래에 하나씩 띄운다
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                detail={"message": str(error), "problems": [{"field": field, "message": message} for field, message in error.problems]}) from error
     assessment.name = definition["name"] or "(이름 없음)"
     assessment.definition = definition
     assessment.version = definition["version"]

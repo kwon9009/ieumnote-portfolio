@@ -201,3 +201,64 @@ class FormOut(BaseModel):
     updated_by: str | None        # 마지막으로 고친 상담사 이름
     sources: dict[str, FormSourceOut]
     text_labels: dict[str, str]
+
+
+# ── 검사 결과 파일 · 실적 집계 (F9-c, 결정 81) ──
+class ResultRowOut(BaseModel):
+    no: int
+    run_id: int
+    administered_on: date
+    student_id: int
+    seat: str                     # '2-1-07'
+    student_name: str
+    assessment_name: str
+    mode: str                     # 종이 · 화면 · 학급
+    total_score: int | None
+    prorated: bool
+    band_label: str | None
+    crisis: bool
+
+
+class ResultsOut(BaseModel):
+    rows: list[ResultRowOut]
+    title: str                    # '2026년 10월 검사 결과'
+    unfinished: int               # 아직 답하는 중인 실시 — 파일엔 없다
+
+
+class ResultsFileIn(BaseModel):
+    start: date
+    end: date
+    hide_names: bool = False
+
+
+class SummaryLineOut(BaseModel):
+    category: str | None          # 셋 다 None이면 분류 없는 줄, '합계'면 합계
+    group: str | None
+    neis_type: str | None
+    count: int
+    headcount: int
+    minutes: int
+
+
+class SummaryAssessmentOut(BaseModel):
+    name: str
+    count: int
+    crisis: int
+
+
+class SummaryOut(BaseModel):
+    title: str
+    lines: list[SummaryLineOut]
+    total: SummaryLineOut
+    student_sessions: int         # 학생 회기(일지) 수
+    guardian_sessions: int        # 보호자 상담 수
+    students: int                 # 일지가 있는 학생 수
+    uploaded: int                 # 나이스에 올린 줄
+    fill: int                     # 채울 줄
+    assessments: list[SummaryAssessmentOut]
+    external: int                 # 외부 검사 결과 수
+
+
+class SummaryFileIn(BaseModel):
+    start: date
+    end: date

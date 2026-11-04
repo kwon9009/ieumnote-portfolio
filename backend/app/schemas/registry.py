@@ -36,9 +36,11 @@ class MissingIn(BaseModel):
 
 
 class LicenseIn(BaseModel):
-    qualification: Name = ""           # 등록자 자격 (예: 전문상담교사 · 상담심리사 2급)
-    basis: Text = ""                   # 사용권 근거 (예: 출판사에서 구매 · 연구용 허가)
-    confirmed: bool = False            # '이 검사를 등록 · 사용할 권한이 나에게 있음을 확인합니다'
+    """사용권(결정 80): 등록할 수 있는 검사는 셋뿐 — 학교 자체 제작(own) · 사용 조건을 확인한 공개 척도(public) · 저자 · 출판사의 서면 허락(permitted).
+    출판사가 파는 검사(MMPI · TCI 등)는 문항을 전산 등록할 수 없다 — 결과만 외부 검사 결과 기록(F10)에. '등록자 자격' 칸은 없다(자격은 구매 · 실시 자격이지 복제 허락이 아니다)"""
+    source: Literal["own", "public", "permitted"] | None = None   # 출처 종류 — 등록(사용 시작)엔 꼭
+    basis: Text = ""                   # 출처 · 사용 조건(공개 척도) 또는 허락 근거(서면 허락) — 그 둘엔 꼭, 자체 제작은 선택
+    confirmed: bool = False            # 확인 문장 체크(화면 CONFIRM_TEXT)
 
 
 class RegistryIn(BaseModel):

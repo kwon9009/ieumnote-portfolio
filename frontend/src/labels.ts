@@ -1,6 +1,6 @@
 // 서버가 보내는 값(영어) -> 화면에 보일 문구(한국어). 학생 목록 · 케이스 · 검사 결과 화면이 같이 쓴다
 // Record<A, B> : A의 모든 값마다 B가 하나씩 - 하나라도 빠지면 TypeScript가 빨간 줄로 알려 준다
-import type { AgencyKind, AlertLevel, CaseStatus, Formulation, ConcernGroup, ConsentBy, NoteKind, NoteMethod, RiskLevel, RunMode, ScheduleKind, ScheduleRelation } from "./types"
+import type { AgencyKind, AlertLevel, CaseStatus, Formulation, ConcernGroup, ConsentBy, LicenseSource, NoteKind, NoteMethod, RiskLevel, RunMode, ScheduleKind, ScheduleRelation } from "./types"
 
 // 연계기관 종류 (schemas/student.py AgencyKind, F9-a2-② 결정 54) — 학생 정보 창의 연계기관 이력 고르기. 의뢰서 · 정행특 대장(F9-b)에 같은 이름으로
 export const AGENCY_KIND_LABEL: Record<AgencyKind, string> = {
@@ -168,6 +168,14 @@ export const PLANNED: { key: PlannedKey; name: string; line: string; stage: Plan
 // 검사 등록기 (F11): 등록 검사의 상태 · 공개 범위
 export const REGISTRY_STATUS_LABEL: Record<string, string> = { draft: "초안", active: "사용 중", retired: "사용 중지" }
 export const REGISTRY_VISIBILITY_LABEL: Record<string, string> = { private: "본인만", shared: "우리 학교" }
+// 등록 검사의 출처 종류(결정 80) — 등록할 수 있는 검사는 이 셋뿐. 출판사 검사(MMPI · TCI 등)는 외부 검사 결과 기록으로
+export const LICENSE_SOURCE_LABEL: Record<LicenseSource, string> = { own: "학교 자체 제작", public: "공개 척도", permitted: "저자 · 출판사 서면 허락" }
+export const LICENSE_BASIS_LABEL: Record<LicenseSource, string> = { own: "메모 (선택)", public: "출처 · 사용 조건", permitted: "허락 근거" }
+export const LICENSE_BASIS_HINT: Record<LicenseSource, string> = {
+    own: "예: 2026학년도 학급 정서 체크",
+    public: "예: PHQ-9 · Pfizer 공개 · 허락 없이 사용 가능",
+    permitted: "예: ○○○ 교수 2026-10-01 메일 허락 · 교내 사용",
+}
 
 export const PLANNED_STAGE_LABEL: Record<PlannedStage, string> = {
     soon: "준비 중",

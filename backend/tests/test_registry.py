@@ -15,7 +15,7 @@ ITEMS = [{"text": "요즘 잠을 잘 잤다", "reverse": True, "crisis_min": Non
 BANDS = [{"min": 0, "max": 4, "label": "낮음", "guidance": "관찰"}, {"min": 5, "max": 9, "label": "높음", "guidance": "상담 개입 검토"}]
 FULL = {"name": "우리 학교 마음 체크", "topic": "정서", "target": "중학생", "minutes": 2, "instruction": "지난 한 주를 떠올리며 고르세요.",
         "scale": SCALE, "items": ITEMS, "bands": BANDS, "cutoff": 5, "cutoff_note": "학교 자체 기준",
-        "missing": {"method": "none"}, "license": {"qualification": "전문상담교사", "basis": "학교 자체 제작 설문", "confirmed": True},
+        "missing": {"method": "none"}, "license": {"source": "own", "basis": "학교 자체 제작 설문", "confirmed": True},
         "visibility": "private", "status": "active"}
 
 
@@ -58,22 +58,31 @@ def test_draft_can_be_empty_and_is_listed_but_not_usable(client, login_as, db):
 
 
 def test_registering_checks_the_definition_and_the_license(client, login_as):
-    """등록(active)은 빈 칸 · 사용권 미확인 · 구간 빈틈 · 보기 밖의 위기 기준을 422 문장으로 거절한다"""
+    """등록(active)은 빈 칸 · 사용권 미확인 · 출처 종류 없음 · 공개 척도 · 서면 허락의 빈 근거 · 구간 빈틈 · 보기 밖의 위기 기준을 422로 거절한다(결정 80).
+    detail은 한 줄(message)과 칸별 목록(problems — 화면이 칸 아래에 띄운다). 자체 제작(own)은 근거가 비어도 된다"""
     me = login_as("test@school.kr")
     cases = [
-        ({**FULL, "license": {**FULL["license"], "confirmed": False}}, "사용권 확인에 표시"),
-        ({**FULL, "instruction": ""}, "안내문을 적어"),
-        ({**FULL, "items": []}, "문항이 하나는"),
-        ({**FULL, "bands": [{"min": 0, "max": 3, "label": "낮음", "guidance": ""}, {"min": 5, "max": 9, "label": "높음", "guidance": ""}]}, "구간이 끊기거나 겹침"),
-        ({**FULL, "bands": [{"min": 0, "max": 9, "label": "", "guidance": ""}]}, "구간 이름이 비어"),
-        ({**FULL, "items": [{**ITEMS[2], "crisis_min": 7}]}, "기준 값이 보기에 없음"),
-        ({**FULL, "cutoff": 30}, "절단점이 점수 범위 밖"),
-        ({**FULL, "missing": {"method": "prorate", "max_missing": 1, "source": ""}}, "무응답 규칙의 근거"),
-        ({**FULL, "scale": [SCALE[0]]}, "보기는 둘 이상"),
+        ({**FULL, "license": {**FULL["license"], "confirmed": False}}, "사용권 확인에 표시", "confirmed"),
+        ({**FULL, "license": {"source": None, "basis": "", "confirmed": True}}, "출처 종류를 골라", "source"),
+        ({**FULL, "license": {"source": "public", "basis": "", "confirmed": True}}, "출처 또는 허락 근거를", "basis"),
+        ({**FULL, "license": {"source": "permitted", "basis": " ", "confirmed": True}}, "출처 또는 허락 근거를", "basis"),
+        ({**FULL, "instruction": ""}, "안내문을 적어", "instruction"),
+        ({**FULL, "items": []}, "문항이 하나는", "items"),
+        ({**FULL, "bands": [{"min": 0, "max": 3, "label": "낮음", "guidance": ""}, {"min": 5, "max": 9, "label": "높음", "guidance": ""}]}, "구간이 끊기거나 겹침", "bands"),
+        ({**FULL, "bands": [{"min": 0, "max": 9, "label": "", "guidance": ""}]}, "구간 이름이 비어", "bands"),
+        ({**FULL, "items": [{**ITEMS[2], "crisis_min": 7}]}, "기준 값이 보기에 없음", "items"),
+        ({**FULL, "cutoff": 30}, "절단점이 점수 범위 밖", "cutoff"),
+        ({**FULL, "missing": {"method": "prorate", "max_missing": 1, "source": ""}}, "무응답 규칙의 근거", "missing_source"),
+        ({**FULL, "scale": [SCALE[0]]}, "보기는 둘 이상", "scale"),
     ]
-    for body, words in cases:
+    for body, words, field in cases:
         response = post(client, me, body)
-        assert response.status_code == 422 and words in response.json()["detail"], (words, response.text)
+        detail = response.json()["detail"]
+        assert response.status_code == 422 and words in detail["message"], (words, response.text)
+        assert any(problem["field"] == field and words in problem["message"] for problem in detail["problems"]), (field, detail)
+    several = post(client, me, {**FULL, "name": "", "instruction": "", "license": {"source": None, "basis": "", "confirmed": False}}).json()["detail"]
+    assert [problem["field"] for problem in several["problems"]] == ["name", "instruction", "source", "confirmed"]   # 칸 순서대로, 한 칸에 하나씩
+    assert several["message"] == "검사명을 적어 주세요. / 안내문을 적어 주세요. / 출처 종류를 골라 주세요. / 사용권 확인에 표시해 주세요."
     assert client.get("/api/assessments/registry", headers=me).json()["registered"] == []   # 거절된 것은 저장되지 않았다
     assert post(client, me, {**FULL, "scale": SCALE * 3}).status_code == 422   # 보기 10개 초과(모양)
 
@@ -82,7 +91,8 @@ def test_registered_assessment_is_usable_by_visibility(client, login_as):
     """등록하면 내 검사 시작 목록에('등록 검사', 위기 문항 포함, 인쇄 불가). 본인만이면 다른 상담사에겐 없고, 우리 학교 공유로 바꾸면 보인다. 다른 상담사는 고칠 수 없다(403)"""
     me, other = login_as("test@school.kr"), login_as("other@school.kr")
     body = post(client, me, FULL).json()
-    assert body["status"] == "active" and body["license"]["confirmed"] is True
+    assert body["status"] == "active" and body["license"] == {"source": "own", "basis": "학교 자체 제작 설문", "confirmed": True}
+    assert post(client, me, {**FULL, "name": "근거 없는 자체 설문", "license": {"source": "own", "basis": "", "confirmed": True}}).status_code == 201
     mine = next(row for row in client.get("/api/assessments", headers=me).json() if row["id"] == body["id"])
     assert (mine["name"], mine["item_count"], mine["has_crisis_item"], mine["builtin"], mine["printable"], mine["topic"]) == ("우리 학교 마음 체크", 3, True, False, False, "정서")
     assert body["id"] not in usable_ids(client, other)

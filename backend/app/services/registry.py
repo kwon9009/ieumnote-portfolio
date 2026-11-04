@@ -1,7 +1,8 @@
-"""검사 등록기 (F11, 결정 79): 자격 · 사용권을 가진 상담사가 검사를 직접 등록한다 — 검사 2계층의 '등록' 쪽(owner_id 있음). 엑셀 양식으로 문항 · 보기를 채울 수 있다.
+"""검사 등록기 (F11, 결정 79 · 80): 사용권이 확인된 검사(학교 자체 제작 · 공개 척도 · 서면 허락)를 상담사가 직접 등록한다 — 검사 2계층의 '등록' 쪽(owner_id 있음). 엑셀 양식으로 문항 · 보기를 채울 수 있다.
 
 - 정의 JSON은 기본 제공 검사(data/assessments/*.json)와 같은 모양이라 채점 엔진(services/scoring.py) 하나가 둘 다 채점한다.
-  더한 것: 문항의 reverse(역채점 — 보기 최소+최대−응답), license(등록자 자격 · 사용권 근거). 하위척도는 아직 없다.
+  더한 것: 문항의 reverse(역채점 — 보기 최소+최대−응답), license(출처 종류 · 근거). 하위척도는 아직 없다.
+- 출판사가 파는 검사(MMPI · TCI 등)는 등록 대상이 아니다 — 문항은 어문저작물이라 다른 프로그램에 옮기는 것이 복제 · 전송이고, 구매 자격은 복제 허락이 아니다(결정 80). 결과는 외부 검사 결과 기록(F10).
 - 초안(draft)은 비어 있어도 저장된다. 등록(active)은 check_definition(구간 빈틈 · 위기 규칙 · 점수 범위)과 사용권 확인을 통과해야 한다.
 - 한 번이라도 실시한 검사는 문항 · 보기 · 채점을 바꿀 수 없다(이미 나온 결과가 그 정의로 읽힌다) — 이름 · 설명 · 사용권 · 공개 범위 · 상태만. 바꾸려면 사용 중지하고 새로 등록한다.
 - 가져오기(엑셀)는 입력 보조일 뿐이다 — 파일을 읽어 양식 칸을 채워 줄 뿐 저장하지 않고, 사용권 확인은 그대로 받는다. 원본 파일은 남기지 않는다.
@@ -24,6 +25,15 @@ ID_PREFIX = "reg_"
 YES = {"o", "○", "예", "y", "yes", "1", "true", "역채점"}
 ITEM_HEADERS = ("번호", "문항", "역채점", "위기")   # 문항 시트 머리글의 앞 글자 — 열 순서는 이 차례
 INFO_KEYS = {"검사명": "name", "긴 이름": "full_name", "측정 영역": "topic", "대상": "target", "대략 시간(분)": "minutes", "안내문": "instruction"}
+
+
+class RegistrationError(ValueError):
+    """등록(사용 시작)을 거절하는 까닭 — (칸, 문장) 목록. 화면이 칸마다 아래에 띄우고(브라우저의 칸별 안내처럼), str()은 한 줄(기록 · 시험용).
+    칸: name · instruction · scale · items · bands · cutoff · missing_source · source · basis · confirmed, 어느 칸도 아니면 definition"""
+
+    def __init__(self, problems: list[tuple[str, str]]):
+        super().__init__(" / ".join(message for _, message in problems))
+        self.problems = problems
 
 
 class WorkbookError(Exception):
@@ -65,43 +75,64 @@ def build_definition(assessment_id: str, body: dict[str, Any]) -> dict[str, Any]
         "id": assessment_id, "name": body["name"].strip(), "full_name": body["full_name"], "topic": body["topic"], "target": body["target"],
         "minutes": body["minutes"], "instruction": body["instruction"].strip(), "version": "1",
         "scale": scale, "items": items, "scoring": scoring, "crisis_rule": crisis or None,
-        "license": {"qualification": body["license"]["qualification"].strip(), "basis": body["license"]["basis"].strip()},
+        "license": {"source": body["license"]["source"], "basis": body["license"]["basis"].strip()},
         "print_allowed": False, "registered": True,
     }
 
 
+def _definition_field(message: str) -> str:
+    """check_definition의 문장이 어느 칸 이야기인지 — 구간 · 절단점 · 위기 규칙은 칸이 있고, 나머지는 definition(양식 맨 아래)"""
+    if "구간" in message:
+        return "bands"
+    if "절단점" in message:
+        return "cutoff"
+    if "위기" in message:
+        return "items"
+    if "무응답" in message:
+        return "missing_source"
+    return "definition"
+
+
 def check_registration(definition: dict[str, Any], license_confirmed: bool) -> None:
-    """등록(사용 시작)에 필요한 것 — 비어 있으면 안 되는 칸과 정의의 앞뒤(check_definition). 문제를 모아 ValueError 한 줄로"""
-    problems: list[str] = []
+    """등록(사용 시작)에 필요한 것 — 비어 있으면 안 되는 칸과 정의의 앞뒤(check_definition). 문제를 (칸, 문장)으로 모아 RegistrationError"""
+    problems: list[tuple[str, str]] = []
     if not definition["name"]:
-        problems.append("검사명을 적어 주세요.")
+        problems.append(("name", "검사명을 적어 주세요."))
     if not definition["instruction"]:
-        problems.append("안내문을 적어 주세요.")
+        problems.append(("instruction", "안내문을 적어 주세요."))
     if len(definition["scale"]) < 2:
-        problems.append("보기는 둘 이상이어야 합니다.")
+        problems.append(("scale", "보기는 둘 이상이어야 합니다."))
     if any(not option["label"] for option in definition["scale"]):
-        problems.append("보기 이름이 비어 있습니다.")
+        problems.append(("scale", "보기 이름이 비어 있습니다."))
     if not definition["items"]:
-        problems.append("문항이 하나는 있어야 합니다.")
+        problems.append(("items", "문항이 하나는 있어야 합니다."))
     if any(not item["text"] for item in definition["items"]):
-        problems.append("비어 있는 문항이 있습니다.")
+        problems.append(("items", "비어 있는 문항이 있습니다."))
     if not definition["scoring"]["bands"]:
-        problems.append("점수 구간을 하나는 정해 주세요.")
+        problems.append(("bands", "점수 구간을 하나는 정해 주세요."))
     if any(not band["label"] for band in definition["scoring"]["bands"]):
-        problems.append("구간 이름이 비어 있습니다.")
+        problems.append(("bands", "구간 이름이 비어 있습니다."))
     rule = definition["scoring"].get("missing_rule")
     if rule is not None and not rule["source"]:
-        problems.append("무응답 규칙의 근거를 적어 주세요.")
+        problems.append(("missing_source", "무응답 규칙의 근거를 적어 주세요."))
+    license = definition.get("license", {})
+    if license.get("source") is None:
+        problems.append(("source", "출처 종류를 골라 주세요."))
+    elif license["source"] != "own" and not license.get("basis"):
+        problems.append(("basis", "출처 또는 허락 근거를 적어 주세요."))
     if not license_confirmed:
-        problems.append("사용권 확인에 표시해 주세요.")
+        problems.append(("confirmed", "사용권 확인에 표시해 주세요."))
     if not problems:
         try:
             check_definition(definition)
         except DefinitionError as error:
             message = str(error)
-            problems.append(message.split(": ", 1)[1] if message.startswith(definition["id"] + ": ") else message)
+            if message.startswith(definition["id"] + ": "):
+                message = message.split(": ", 1)[1]
+            for part in message.split(" / "):   # check_definition은 문제를 ' / '로 이은 한 줄로 낸다 — 칸마다 나눠 붙인다
+                problems.append((_definition_field(part), part))
     if problems:
-        raise ValueError(" / ".join(problems))
+        raise RegistrationError(problems)
 
 
 def structure(definition: dict[str, Any]) -> tuple:
@@ -132,7 +163,7 @@ def registry_out(assessment: Assessment, owner_name: str | None, runs: int, mine
         "bands": [{"min": band["min"], "max": band["max"], "label": band["label"], "guidance": band.get("guidance", "")} for band in scoring.get("bands", [])],
         "cutoff": scoring.get("cutoff"), "cutoff_note": scoring.get("cutoff_note"),
         "missing": {"method": "prorate", "max_missing": rule["max_missing"], "source": rule.get("source", "")} if rule else {"method": "none", "max_missing": None, "source": ""},
-        "license": {"qualification": definition.get("license", {}).get("qualification", ""), "basis": definition.get("license", {}).get("basis", ""), "confirmed": assessment.license_confirmed},
+        "license": {"source": definition.get("license", {}).get("source"), "basis": definition.get("license", {}).get("basis", ""), "confirmed": assessment.license_confirmed},
         "visibility": assessment.visibility, "status": assessment.status, "version": assessment.version,
         "owner_name": owner_name, "mine": mine, "run_count": runs, "locked": runs > 0, "created_at": assessment.created_at,
     }

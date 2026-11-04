@@ -6,6 +6,10 @@ POST /exports/neis/uploaded   '나이스에 올렸음' 표시 · 취소 — 접�
 GET  /exports/ledger          상담관리대장 줄(기간) — 접속기록 view_ledger (F9-b-②)
 POST /exports/ledger/file     대장 엑셀 — 접속기록 export_ledger
 POST /exports/ledger/submitted '결재 올림' 표시(기간 끝) — 접속기록 mark_ledger
+GET  /exports/results         검사 결과 줄(기간, 내 담당 학생의 마친 실시) — 접속기록 view_results (F9-c)
+POST /exports/results/file    검사 결과 엑셀 — 접속기록 export_results
+GET  /exports/summary         실적 집계(기간) — 수만이라 접속기록 없음 (F9-c)
+POST /exports/summary/file    실적 집계 엑셀 — 접속기록 export_summary
 GET  /exports/record/{student_id}       학생별 상담기록(서식 4 칸) — 접속기록 export_record (F9-b-③)
 GET  /exports/certificate/{student_id}  상담 사실 확인서 재료(기간) — 접속기록 export_certificate
 GET  /exports/forms/{kind}    문서 양식(대장 · 기록 · 확인서) — 고친 것 또는 공식 기본 양식 (F9-b-④)
@@ -25,8 +29,9 @@ from ..database import get_db
 from ..deps import get_current_counselor, get_my_student
 from ..models import AuditLog, Counselor, ScheduleItem, SessionNote, Student
 from ..schemas.exports import (CertificateOut, FormOut, FormSpecIn, LedgerFileIn, LedgerOut, LedgerSubmitIn, LedgerSubmitOut, NeisFileIn, NeisListOut, RecordOut,
-                               UploadedIn, UploadedOut)
-from ..services.exports import assign_titles, certificate, ledger_rows, ledger_workbook, neis_rows, neis_workbook, period_label, student_record
+                               ResultsFileIn, ResultsOut, SummaryFileIn, SummaryOut, UploadedIn, UploadedOut)
+from ..services.exports import (assign_titles, certificate, ledger_rows, ledger_workbook, neis_rows, neis_workbook, period_label, result_rows, results_workbook,
+                                student_record, summary, summary_workbook)
 from ..services.forms import KINDS, check_spec, form_out, load_spec, reset_spec, save_spec
 from ..services.settings import my_values, school_values   # 나이스 파일의 상담분류 · 상담사소속(내 값) · Wee설치여부(학교 설정), F14-a
 
@@ -156,6 +161,63 @@ def ledger_submitted(
     db.add(AuditLog(counselor_id=counselor.id, action="mark_ledger", target_type="counselor", target_id=counselor.id, detail=f"{body.until or '지움'}"))
     db.commit()
     return {"ledger_until": counselor.ledger_until}
+
+
+# ── 검사 결과 파일 · 실적 집계 (F9-c, 결정 81) ──
+@router.get("/results", response_model=ResultsOut)
+def read_results(
+    start: date,
+    end: date,
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """기간의 검사 결과 줄 — 이름 · 점수 · 위기가 한 화면에 실리므로 열람 기록 한 줄(view_results)"""
+    _check_period(start, end)
+    rows, unfinished = result_rows(db, counselor, start, end)
+    db.add(AuditLog(counselor_id=counselor.id, action="view_results", target_type="counselor", target_id=counselor.id, detail=f"{start}~{end} {len(rows)}줄"))
+    db.commit()
+    return {"rows": [row.out() for row in rows], "title": period_label(start, end, "검사 결과"), "unfinished": unfinished}
+
+
+@router.post("/results/file")
+def results_file(
+    body: ResultsFileIn,
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """검사 결과 엑셀 — 줄이 없어도 빈 표를 준다"""
+    _check_period(body.start, body.end)
+    rows, _ = result_rows(db, counselor, body.start, body.end)
+    db.add(AuditLog(counselor_id=counselor.id, action="export_results", target_type="counselor", target_id=counselor.id,
+                    detail=f"{body.start}~{body.end} {len(rows)}줄" + (" 이름 가림" if body.hide_names else "")))
+    db.commit()
+    return _xlsx(results_workbook(rows, period_label(body.start, body.end, "검사 결과"), body.hide_names), f"results_{body.start}_{body.end}")
+
+
+@router.get("/summary", response_model=SummaryOut)
+def read_summary(
+    start: date,
+    end: date,
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """기간의 실적 집계 — 수만 보이므로 열람 기록은 없다"""
+    _check_period(start, end)
+    return summary(db, counselor, start, end)
+
+
+@router.post("/summary/file")
+def summary_file(
+    body: SummaryFileIn,
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """실적 집계 엑셀"""
+    _check_period(body.start, body.end)
+    data = summary(db, counselor, body.start, body.end)
+    db.add(AuditLog(counselor_id=counselor.id, action="export_summary", target_type="counselor", target_id=counselor.id, detail=f"{body.start}~{body.end}"))
+    db.commit()
+    return _xlsx(summary_workbook(data), f"summary_{body.start}_{body.end}")
 
 
 # ── 학생별 상담기록 · 상담 사실 확인서 (F9-b-③) ──

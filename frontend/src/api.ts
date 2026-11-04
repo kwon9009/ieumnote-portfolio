@@ -5,7 +5,7 @@ import type {
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
     LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, SessionBrief, SessionCreate, SessionOut,
-    NeisList, NeisQuery, LedgerOut, RecordOut, CertificateOut, FormKind, FormOut, FormSpec, SettingsOut, SchoolSettings, MySettings,
+    NeisList, NeisQuery, LedgerOut, ResultsOut, SummaryOut, RecordOut, CertificateOut, FormKind, FormOut, FormSpec, SettingsOut, SchoolSettings, MySettings,
     RegistryIn, RegistryOut, RegistryList, ImportResult,
 } from "./types"
 import { getTestRun } from "./testMode"
@@ -82,10 +82,12 @@ export function clearSavedEmail() {
 // 서버가 실패로 답했을 때 던지는 오류. 상태 번호(401, 404, 422 ...)를 같이 들고 다닌다
 export class ApiError extends Error {
     status: number  // 상태 번호(401, 404, 422 ...)를 들고 다니는 속성
+    fields?: Record<string, string>  // 칸별 문장(검사 등록기의 422처럼 서버가 칸 이름과 함께 준 것) — 화면이 칸 아래에 띄운다. 없으면 message 한 줄
 
-    constructor(status: number, message: string) {  // 생성자: 객체를 만들 때 호출되는 함수
+    constructor(status: number, message: string, fields?: Record<string, string>) {  // 생성자: 객체를 만들 때 호출되는 함수
         super(message)
         this.status = status
+        this.fields = fields
     }
 }
 
@@ -119,29 +121,36 @@ const FIELD_MESSAGE: Record<string, string> = {
     method: "방법을 골라 주세요.",
 }
 
-// 실패한 응답에서 화면에 보여 줄 문구를 꺼낸다
-async function errorMessage(res: Response): Promise<string> {
+// 실패한 응답에서 화면에 보여 줄 문구를 꺼낸다 — 칸별 문장이 함께 오면(검사 등록기의 422) fields에
+async function failure(res: Response): Promise<ApiError> {
     if (res.status === 502) {
-        return "서버에 연결할 수 없습니다." // 백엔드가 꺼져 있으면 Vite가 502로 대신 답한다
+        return new ApiError(res.status, "서버에 연결할 수 없습니다.") // 백엔드가 꺼져 있으면 Vite가 502로 대신 답한다
     }
     try {
         const body = await res.json() // await : 비동기 함수가 끝날 때까지 기다린다 / res.json() : 응답 본문을 JSON으로 파싱
         if (typeof body.detail === "string") {      // detail : 서버가 정한 실패 이유 문구가 있으면 그대로 화면에 표시
-            return body.detail // 우리 서버가 정한 한국어 문구 (예: "이메일 또는 비밀번호가 올바르지 않습니다.")
+            return new ApiError(res.status, body.detail) // 우리 서버가 정한 한국어 문구 (예: "이메일 또는 비밀번호가 올바르지 않습니다.")
+        }
+        if (body.detail && typeof body.detail.message === "string" && Array.isArray(body.detail.problems)) {   // 한 줄 + 칸별 목록
+            const fields: Record<string, string> = {}
+            for (const problem of body.detail.problems) {   // 한 칸에 문장이 둘이면 이어 붙인다 (예: 보기 둘 이상 + 보기 이름)
+                fields[problem.field] = fields[problem.field] ? `${fields[problem.field]} ${problem.message}` : problem.message
+            }
+            return new ApiError(res.status, body.detail.message, fields)
         }
         if (Array.isArray(body.detail) && body.detail.length > 0) { // 422: 이유가 목록으로 온다
             const msg = body.detail[0].msg
             if (typeof msg === "string" && msg.startsWith("Value error, ")) {
-                return msg.slice("Value error, ".length) // 서버의 규칙 검사가 한국어로 적어 준 이유 (예: 일정의 '학생이나 제목 중 하나')
+                return new ApiError(res.status, msg.slice("Value error, ".length)) // 서버의 규칙 검사가 한국어로 적어 준 이유 (예: 일정의 '학생이나 제목 중 하나')
             }
             const loc = body.detail[0].loc // 예: ["body", "content"]
             const field = loc[loc.length - 1] // 맨 끝이 칸 이름: "content"
-            return FIELD_MESSAGE[field] || "입력한 값을 확인해 주세요."
+            return new ApiError(res.status, FIELD_MESSAGE[field] || "입력한 값을 확인해 주세요.")
         }
     } catch {
         // 본문이 JSON이 아니면 아래 기본 문구
     }
-    return `요청을 처리하지 못했습니다. (${res.status})`
+    return new ApiError(res.status, `요청을 처리하지 못했습니다. (${res.status})`)
 }
 
 
@@ -152,7 +161,7 @@ export async function login(email: string, password: string): Promise<void> {
         body: new URLSearchParams({ username: email, password }), // 폼 형식. 이메일은 username 칸에
     })
     if (!res.ok) {
-        throw new ApiError(res.status, await errorMessage(res)) // 실패하면 화면에 보여 줄 문구를 담아 던진다
+        throw await failure(res) // 실패하면 화면에 보여 줄 문구를 담아 던진다
     }
     checkRestored(res) // 복구 전에 연 화면에서 다시 로그인했으면(잠금 풀기) 알린다 — 이 화면에선 여전히 저장할 수 없다
     const data: TokenOut = await res.json() // 성공하면 JSON을 파싱하고
@@ -264,7 +273,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, options:
         throw new ApiError(401, getTestRun() !== null ? "선생님 확인이 끝나면 한 번 더 눌러 주세요." : "로그인이 만료되었습니다. 로그인한 뒤 한 번 더 눌러 주세요.")
     }
     if (!res.ok) {
-        throw new ApiError(res.status, await errorMessage(res)) // 실패하면 화면에 보여 줄 문구를 담아 던진다
+        throw await failure(res) // 실패하면 화면에 보여 줄 문구를 담아 던진다
     }
     if (token && !options.background) {
         maybeRefresh(token) // 성공한 김에: 토큰 수명의 절반이 지났으면 새 토큰을 받아 둔다 (기다리지 않는다). 폴링은 세션을 늘리지 않는다
@@ -608,7 +617,7 @@ export function clearTakeToken(): void {
 export async function openCode(code: string): Promise<GoOut> {
     const res = await fetch("/api/go", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) })
     if (!res.ok) {
-        throw new ApiError(res.status, await errorMessage(res))
+        throw await failure(res)
     }
     const body = (await res.json()) as GoOut
     if (body.kind === "run" && body.access_token !== null) {
@@ -621,7 +630,7 @@ export async function openCode(code: string): Promise<GoOut> {
 export async function joinClass(code: string, number: number): Promise<void> {
     const res = await fetch(`/api/class/${code}/join`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ number }) })
     if (!res.ok) {
-        throw new ApiError(res.status, await errorMessage(res))
+        throw await failure(res)
     }
     const body = (await res.json()) as GoOut
     if (body.access_token !== null) {
@@ -679,7 +688,7 @@ async function apiDownload(path: string, init: RequestInit): Promise<void> {
         throw new ApiError(401, "로그인이 만료되었습니다. 로그인한 뒤 한 번 더 눌러 주세요.")
     }
     if (!res.ok) {
-        throw new ApiError(res.status, await errorMessage(res))
+        throw await failure(res)
     }
     if (token) {
         maybeRefresh(token)
@@ -717,6 +726,23 @@ export function downloadLedgerFile(start: string, end: string, hideNames: boolea
 
 export function submitLedger(until: string | null): Promise<{ ledger_until: string | null }> {
     return apiFetch<{ ledger_until: string | null }>("/api/exports/ledger/submitted", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ until }) })
+}
+
+// 검사 결과 파일 · 실적 집계 (F9-c)
+export function getResults(start: string, end: string): Promise<ResultsOut> {
+    return apiFetch<ResultsOut>(`/api/exports/results?${new URLSearchParams({ start, end })}`)
+}
+
+export function downloadResultsFile(start: string, end: string, hideNames: boolean): Promise<void> {
+    return apiDownload("/api/exports/results/file", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ start, end, hide_names: hideNames }) })
+}
+
+export function getSummary(start: string, end: string): Promise<SummaryOut> {
+    return apiFetch<SummaryOut>(`/api/exports/summary?${new URLSearchParams({ start, end })}`)
+}
+
+export function downloadSummaryFile(start: string, end: string): Promise<void> {
+    return apiDownload("/api/exports/summary/file", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ start, end }) })
 }
 
 // 학생별 상담기록 · 상담 사실 확인서 (F9-b-③): 상세 일지 · 외부 제출 문서라 열람 기록이 남는다
@@ -798,7 +824,7 @@ async function takeFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
     const res = await fetch(path, { ...init, headers })
     if (!res.ok) {
-        throw new ApiError(res.status, await errorMessage(res))
+        throw await failure(res)
     }
     if (res.status === 204) {
         return undefined as T

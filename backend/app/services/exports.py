@@ -1,5 +1,5 @@
 """실적 내보내기 (F9-b, 결정 56 · 75): 나이스 업로드 파일 — 「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.129 [서식 3]의 16열 · 값 그대로(이름 없음),
-상담관리대장(이름 있는 결재 붙임, 같은 가이드 p.80 서식), 학생별 상담기록(같은 가이드 p.130 [서식 4] 상담 일지 칸 배치) · 상담 사실 확인서(17개 시도교육청
+상담관리대장(이름 있는 결재 붙임, 같은 가이드 p.80 서식), 검사 결과 파일 · 실적 집계(F9-c — 공식 양식이 아닌 자료 파일 · 대조용 집계, 결정 81), 학생별 상담기록(같은 가이드 p.130 [서식 4] 상담 일지 칸 배치) · 상담 사실 확인서(17개 시도교육청
 「가정형 위(Wee)센터 매뉴얼」 자료 24-12 [2-Ⅱ-8], F9-b-③ 결정 76). 나이스 화면의 콤보 글자(성별 · 매체 · 소속)는 실물 양식으로 확인 전.
 
 줄의 원천 둘: 상담일지(살아 있는 것 — '기타'는 나이스 분류가 없어 뺀다, 접수 전 기록은 들어간다)와
@@ -20,9 +20,10 @@ from openpyxl.styles import Font
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..core.clock import school_year_of
-from ..models import Counselor, ScheduleItem, SessionNote, Student
+from ..models import AssessmentRun, Counselor, ExternalResult, ScheduleItem, SessionNote, Student
 from . import neis as neis_service
 from .forms import default_spec
+from .run_summary import total_prorated
 from .settings import school_values   # 대장의 학교 이름 (F14-a)
 
 NEIS_COLUMNS = ["상담분류", "Wee설치여부", "대분류", "중분류", "상담구분", "상담인원", "학년도", "상담일자", "학년", "성별",
@@ -404,3 +405,144 @@ def certificate(db: Session, student: Student, start: date, end: date) -> dict:
         if row["kind"] == "student" and row["neis_type"] and row["neis_type"] not in types:
             types.append(row["neis_type"])
     return {"student": record["student"], "sessions": sessions, "counts": counts, "types": types, "start": start, "end": end}
+
+
+# ── 검사 결과 파일 · 실적 집계 (F9-c, 결정 81) ──
+# 검사 결과 파일: 내 담당 학생의 마친 실시를 실시일순 한 줄씩 — 실시일은 started_at의 날짜(종이 입력은 적은 실시일 00:00, 화면 · 학급은 시작한 날, 4-2-b).
+#   공식 양식이 아닌 자료 파일이라 열은 저장된 값 그대로(연번 · 실시일 · 학년 · 반 · 번호 · 이름 · 검사 · 방식 · 총점 · 수준 · 위기 응답) — 새 분류 · 해석은 넣지 않는다(결정 75).
+# 실적 집계: 공식 통계는 나이스가 [상담관리]-[상담현황]에서 자동으로 만든다(가이드 p.81). 여기 집계는 나이스에 올린 줄과 대조하고
+#   다면평가 '학생 또는 학부모 상담실적'(교육공무원 승진규정 별지 제4호의2)의 수를 셀 때 쓰는 보조 — 나이스 분류(data/neis_types.json 순서)별 건수 · 인원 · 시간(분),
+#   학생 · 보호자 상담 횟수, 상담한 학생 수, 올린 줄 · 채울 줄, 검사별 실시 수 · 위기 응답 수, 외부 검사 결과 수. 그래프 · 공시 화면은 만들지 않는다(조사 7-5).
+# 점수 · 수준 · 위기는 암호 칸이라 기간 · 담당만 SQL로 거르고 나머지는 읽은 뒤 파이썬에서 센다(encryption-backup.md 3-1).
+RESULT_MODE = {"paper": "종이", "onscreen": "화면", "class": "학급"}   # labels.ts MODE_SHORT_LABEL과 같은 글자
+RESULT_COLUMNS = ["연번", "실시일", "학년", "반", "번호", "이름", "검사", "방식", "총점", "수준", "위기 응답"]
+RESULT_WIDTHS = [6, 12, 6, 6, 6, 10, 24, 7, 10, 14, 10]
+SUMMARY_COLUMNS = ["대분류", "중분류", "상담구분", "건수", "인원", "시간(분)"]
+SUMMARY_WIDTHS = [12, 14, 22, 8, 8, 10]
+
+
+@dataclass
+class ResultRow:
+    """검사 결과 파일의 한 줄 — 화면(ResultsExport)과 엑셀이 같은 값을 본다"""
+    no: int
+    run_id: int
+    administered_on: date
+    student_id: int
+    seat: str                 # '2-1-07' (지금 자리)
+    student_name: str
+    assessment_name: str
+    mode: str                 # 종이 · 화면 · 학급
+    total_score: int | None   # 답을 다 하지 않아 총점이 없으면 비어 있다
+    prorated: bool            # 비례 환산한 총점인가
+    band_label: str | None
+    crisis: bool
+
+    def out(self) -> dict:
+        return dict(self.__dict__)
+
+
+@dataclass
+class SummaryLine:
+    """집계 한 줄 — 분류 셋이 다 None이면 '분류 없음'(채울 줄), category가 '합계'면 합계"""
+    category: str | None
+    group: str | None
+    neis_type: str | None
+    count: int = 0
+    headcount: int = 0
+    minutes: int = 0
+
+    def add(self, row: NeisRow) -> None:
+        self.count += 1
+        self.headcount += row.headcount or 0
+        self.minutes += row.minutes or 0
+
+
+def _my_runs(db: Session, counselor: Counselor, start: date, end: date) -> list[AssessmentRun]:
+    """기간(실시일, 날짜 포함) 안 내 담당 학생의 실시 전부 — 실시일순"""
+    return (db.query(AssessmentRun).options(joinedload(AssessmentRun.student), joinedload(AssessmentRun.assessment))
+            .join(Student, AssessmentRun.student_id == Student.id)
+            .filter(Student.counselor_id == counselor.id,
+                    AssessmentRun.started_at >= datetime.combine(start, time.min), AssessmentRun.started_at < datetime.combine(end + timedelta(days=1), time.min))
+            .order_by(AssessmentRun.started_at, AssessmentRun.id).all())
+
+
+def result_rows(db: Session, counselor: Counselor, start: date, end: date) -> tuple[list[ResultRow], int]:
+    """마친 실시는 줄로, 아직 답하는 중인 실시(finished_at 없음)는 수만 — 파일에 넣지 않는다"""
+    rows: list[ResultRow] = []
+    unfinished = 0
+    for run in _my_runs(db, counselor, start, end):
+        if run.finished_at is None:
+            unfinished += 1
+            continue
+        student = run.student
+        rows.append(ResultRow(no=len(rows) + 1, run_id=run.id, administered_on=run.started_at.date(), student_id=student.id, seat=student.display_code,
+                              student_name=student.name, assessment_name=run.assessment.name, mode=RESULT_MODE.get(run.mode, run.mode),
+                              total_score=run.total_score, prorated=total_prorated(run), band_label=run.band_label, crisis=bool(run.crisis_flag)))
+    return rows, unfinished
+
+
+def results_workbook(rows: list[ResultRow], title: str, hide_names: bool) -> bytes:
+    """검사 결과 엑셀 — 화면 표와 같은 값, 학년 · 반 · 번호는 따로(정렬하기 쉽게). hide_names면 이름 칸을 비운다. 환산 총점은 '12 (환산)'"""
+    book, sheet = _sheet(title, RESULT_COLUMNS, RESULT_WIDTHS)
+    for row in rows:
+        grade, class_no, number = (int(part) for part in row.seat.split("-"))
+        total: object = f"{row.total_score} (환산)" if row.prorated else row.total_score
+        sheet.append([row.no, row.administered_on.isoformat(), grade, class_no, number, None if hide_names else row.student_name, row.assessment_name, row.mode,
+                      total, row.band_label, "있음" if row.crisis else None])
+    return _bytes(book)
+
+
+def summary(db: Session, counselor: Counselor, start: date, end: date) -> dict:
+    """기간의 실적 집계 — 나이스 줄(일지 · 완료 일정)을 분류 파일 순서대로 세고, 분류가 빈 줄은 끝에 한 줄로. 검사 · 외부 검사는 내 담당 학생 기준"""
+    rows = neis_rows(db, counselor, start, end, pending=False)
+    lines: dict[tuple, SummaryLine] = {}
+    for category, groups in neis_service.neis_types()["tree"].items():
+        for group, types in groups.items():
+            for neis_type in types:
+                lines[(category, group, neis_type)] = SummaryLine(category, group, neis_type)
+    blank = SummaryLine(None, None, None)
+    total = SummaryLine("합계", None, None)
+    for row in rows:
+        lines.get((row.category, row.group, row.neis_type), blank).add(row)
+        total.add(row)
+    kinds = [row.source.kind for row in rows if row.note_id is not None]
+    tests: dict[str, list[int]] = {}
+    for run in _my_runs(db, counselor, start, end):
+        if run.finished_at is None:
+            continue
+        counts = tests.setdefault(run.assessment.name, [0, 0])
+        counts[0] += 1
+        counts[1] += int(bool(run.crisis_flag))
+    external = (db.query(ExternalResult).join(Student, ExternalResult.student_id == Student.id)
+                .filter(Student.counselor_id == counselor.id,
+                        ExternalResult.administered_at >= datetime.combine(start, time.min), ExternalResult.administered_at < datetime.combine(end + timedelta(days=1), time.min))
+                .count())
+    return {
+        "title": period_label(start, end, "실적 집계"),
+        "lines": [line.__dict__ for line in lines.values() if line.count > 0] + ([blank.__dict__] if blank.count > 0 else []),
+        "total": total.__dict__,
+        "student_sessions": kinds.count("student"), "guardian_sessions": kinds.count("guardian"),
+        "students": len({row.student_id for row in rows if row.student_id is not None}),
+        "uploaded": sum(row.uploaded_at is not None for row in rows), "fill": sum(not row.ready for row in rows),
+        "assessments": [{"name": name, "count": count, "crisis": crisis} for name, (count, crisis) in sorted(tests.items())],
+        "external": external,
+    }
+
+
+def summary_workbook(data: dict) -> bytes:
+    """실적 집계 엑셀 — 분류별 표 · 합계, 상담 횟수 줄, 검사별 표. 화면과 같은 수"""
+    book, sheet = _sheet(data["title"], SUMMARY_COLUMNS, SUMMARY_WIDTHS)
+    for line in data["lines"]:
+        sheet.append([line["category"] or "분류 없음", line["group"], line["neis_type"], line["count"], line["headcount"], line["minutes"]])
+    sheet.append(["합계", None, None, data["total"]["count"], data["total"]["headcount"], data["total"]["minutes"]])
+    sheet.append([])
+    sheet.append(["학생 상담", data["student_sessions"], "회"])
+    sheet.append(["보호자 상담", data["guardian_sessions"], "회"])
+    sheet.append(["상담한 학생", data["students"], "명"])
+    sheet.append(["나이스에 올린 줄", data["uploaded"], "채울 줄", data["fill"]])
+    sheet.append([])
+    sheet.append(["검사", "실시", "위기 응답"])
+    for test in data["assessments"]:
+        sheet.append([test["name"], test["count"], test["crisis"]])
+    sheet.append(["외부 검사 결과", data["external"], "건"])
+    return _bytes(book)

@@ -1,18 +1,24 @@
-import { useEffect, useState, type SubmitEvent } from "react"
+import { useEffect, useRef, useState, type SubmitEvent } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 
 import { ApiError, createRegistry, deleteRegistry, downloadAssessmentTemplate, getRegistryItem, importAssessmentFile, updateRegistry } from "../api"
 import { useDraft } from "../draft"
-import { REGISTRY_STATUS_LABEL } from "../labels"
-import type { RegistryBand, RegistryIn, RegistryItemIn, RegistryOption, RegistryOut, RegistryStatus } from "../types"
+import { LICENSE_BASIS_HINT, LICENSE_BASIS_LABEL, LICENSE_SOURCE_LABEL, REGISTRY_STATUS_LABEL } from "../labels"
+import type { LicenseSource, RegistryBand, RegistryIn, RegistryItemIn, RegistryOption, RegistryOut, RegistryStatus } from "../types"
 
 // 검사 등록기 (F11, 결정 79 — 시안 ⑥ 등록기 · ⑧ 가져오기): 기본 정보 → 보기 → 문항 → 채점 → 사용권 → 공개 범위. 엑셀 양식으로 보기 · 문항을 채울 수 있다(가져오기는 입력 보조).
 // 초안은 비어 있어도 저장되고, '등록'은 정의 · 사용권 검사를 지나야 검사 시작 목록에 든다. 실시 기록이 생기면 문항 · 보기 · 채점은 잠긴다(이미 나온 결과가 그 정의로 읽힌다).
 // 남이 등록한 검사는 보기만. 기본 제공 검사는 이 화면에 없다(data/assessments 파일이 기준)
+// 등록을 거절하는 문장은 서버가 칸 이름과 함께 주고(ApiError.fields), 브라우저의 칸별 안내처럼 그 칸 아래에 하나씩 띄운다 — 고치기 시작하면 그 칸의 문장은 지워진다.
+// 어느 칸도 아닌 문장(definition)만 버튼 아래 한 줄
+// 사용권(결정 80): 등록할 수 있는 검사는 학교 자체 제작 · 사용 조건을 확인한 공개 척도 · 저자 · 출판사의 서면 허락을 받은 척도뿐 — 출처 종류를 고르고 근거를 적는다.
+// 출판사가 파는 검사(MMPI · TCI 등)는 문항을 전산 등록할 수 없어 안내 한 줄로 막는다(결과는 학생 화면 검사 이력의 '외부 검사 결과 기록'). '등록자 자격' 칸은 두지 않는다(자격 ≠ 복제 허락)
 const MAX_OPTIONS = 10
 const MAX_ITEMS = 100
 const MAX_BANDS = 12
-const CONFIRM_TEXT = "이 검사를 등록 · 사용할 권한(저작권 또는 사용 허가)이 나에게 있음을 확인합니다. 상업 검사의 무단 등록은 저작권 침해가 될 수 있으며, 책임은 등록자에게 있습니다."
+const CONFIRM_TEXT = "이 검사는 우리 학교에서 만든 설문이거나, 사용 조건을 확인한 공개 척도이거나, 저자 · 출판사의 서면 허락을 받은 척도입니다. 문항의 저작권 책임은 등록자에게 있습니다."
+const PUBLISHER_NOTE = "출판사에서 판매하는 검사(MMPI, TCI 등)는 문항을 전산 등록할 수 없습니다. 그런 검사의 결과는 학생 화면의 검사 이력에서 '외부 검사 결과 기록'으로 적습니다."
+const SOURCES: LicenseSource[] = ["own", "public", "permitted"]
 
 const EMPTY_OPTIONS: RegistryOption[] = [{ value: 0, label: "" }, { value: 1, label: "" }, { value: 2, label: "" }, { value: 3, label: "" }]
 
@@ -51,7 +57,7 @@ function AssessmentEditPage() {
   const [missingMethod, setMissingMethod] = useState<"none" | "prorate">("none")
   const [maxMissing, setMaxMissing] = useState("1")
   const [missingSource, setMissingSource] = useState("")
-  const [qualification, setQualification] = useState("")
+  const [source, setSource] = useState<LicenseSource | null>(null)
   const [basis, setBasis] = useState("")
   const [confirmed, setConfirmed] = useState(false)
   const [visibility, setVisibility] = useState<"private" | "shared">("private")
@@ -60,7 +66,10 @@ function AssessmentEditPage() {
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState("")
   const [error, setError] = useState("")
+  const [problems, setProblems] = useState<Record<string, string>>({})   // 칸 이름 → 등록을 거절한 문장
+  const [rejected, setRejected] = useState(0)   // 서버가 거절한 횟수 — 그때만 첫 문장으로 스크롤(칸을 고쳐 문장이 지워질 때는 움직이지 않는다)
   const [importNote, setImportNote] = useState("")
+  const formRef = useRef<HTMLFormElement>(null)
   useDraft(dirty)
 
   const locked = detail?.locked ?? false
@@ -85,7 +94,7 @@ function AssessmentEditPage() {
     setMissingMethod(one.missing.method)
     setMaxMissing(one.missing.max_missing === null ? "1" : String(one.missing.max_missing))
     setMissingSource(one.missing.source)
-    setQualification(one.license.qualification)
+    setSource(one.license.source)
     setBasis(one.license.basis)
     setConfirmed(one.license.confirmed)
     setVisibility(one.visibility === "shared" ? "shared" : "private")
@@ -103,9 +112,25 @@ function AssessmentEditPage() {
     return () => { stale = true }
   }, [assessmentId, isNew])
 
-  function touch() {
+  // 값을 바꿨다 — 초안 표시를 켜고, 그 칸에 붙어 있던 거절 문장은 지운다
+  function touch(field?: string) {
     setDirty(true)
     setSaved("")
+    if (field !== undefined && problems[field] !== undefined) {
+      setProblems(Object.fromEntries(Object.entries(problems).filter(([key]) => key !== field)))
+    }
+  }
+
+  // 거절 문장이 붙으면 첫 칸이 보이게 — 버튼은 맨 아래라 위쪽 칸의 문장을 못 볼 수 있다
+  useEffect(() => {
+    const first = formRef.current?.querySelector(".field-error")
+    if (first !== null && first !== undefined) {
+      first.scrollIntoView({ block: "center" })
+    }
+  }, [rejected])
+
+  function problem(field: string) {
+    return problems[field] !== undefined ? <span className="field-error" role="alert" data-field={field}>{problems[field]}</span> : null
   }
 
   function body(nextStatus: RegistryStatus): RegistryIn {
@@ -113,7 +138,7 @@ function AssessmentEditPage() {
       name, full_name: fullName || null, topic: topic || null, target: target || null, minutes: minutes === "" ? null : Number(minutes), instruction,
       scale, items, bands: shownBands, cutoff: cutoff === "" ? null : Number(cutoff), cutoff_note: cutoffNote || null,
       missing: { method: missingMethod, max_missing: missingMethod === "prorate" ? Number(maxMissing) : null, source: missingMethod === "prorate" ? missingSource : "" },
-      license: { qualification, basis, confirmed }, visibility, status: nextStatus,
+      license: { source, basis, confirmed }, visibility, status: nextStatus,
     }
   }
 
@@ -124,6 +149,7 @@ function AssessmentEditPage() {
     setBusy(true)
     setError("")
     setSaved("")
+    setProblems({})
     try {
       const result = detail === null ? await createRegistry(body(nextStatus)) : await updateRegistry(detail.id, body(nextStatus))
       fill(result)
@@ -132,7 +158,14 @@ function AssessmentEditPage() {
         navigate(`/assessments/${result.id}`, { replace: true })
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      if (err instanceof ApiError && err.fields !== undefined) {
+        const { definition, ...byField } = err.fields
+        setProblems(byField)
+        setRejected(rejected + 1)
+        setError(definition ?? "")
+      } else {
+        setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      }
     } finally {
       setBusy(false)
     }
@@ -184,17 +217,17 @@ function AssessmentEditPage() {
 
   function changeOption(index: number, patch: Partial<RegistryOption>) {
     setScale(scale.map((option, i) => (i === index ? { ...option, ...patch } : option)))
-    touch()
+    touch("scale")
   }
 
   function changeItem(index: number, patch: Partial<RegistryItemIn>) {
     setItems(items.map((item, i) => (i === index ? { ...item, ...patch } : item)))
-    touch()
+    touch("items")
   }
 
   function changeBand(index: number, patch: Partial<RegistryBand>) {
     setBands(bands.map((band, i) => (i === index ? { ...band, ...patch } : band)))
-    touch()
+    touch("bands")
   }
 
   const frozen = locked || readOnly   // 문항 · 보기 · 채점을 바꿀 수 없는 상태
@@ -214,17 +247,17 @@ function AssessmentEditPage() {
       {readOnly && detail !== null && <p className="muted registry-notice">{detail.owner_name} 선생님이 등록한 검사입니다. 등록한 상담사만 고칠 수 있습니다.</p>}
       {locked && !readOnly && detail !== null && <p className="muted registry-notice">실시 기록이 {detail.run_count}건 있어 문항 · 보기 · 채점은 바꿀 수 없습니다. 바꾸려면 사용 중지하고 새 검사로 등록하세요.</p>}
 
-      <form className="registry-form" onSubmit={onSubmit}>
+      <form className="registry-form" onSubmit={onSubmit} ref={formRef}>
         <fieldset className="registry-block" disabled={readOnly}>
           <legend>기본 정보</legend>
           <div className="settings-fields">
-            <label>검사명<input className="registry-name" value={name} maxLength={100} required onChange={(e) => { setName(e.target.value); touch() }} /></label>
+            <label>검사명<input className="registry-name" value={name} maxLength={100} required aria-invalid={problems.name !== undefined || undefined} onChange={(e) => { setName(e.target.value); touch("name") }} />{problem("name")}</label>
             <label>긴 이름<input value={fullName} maxLength={200} onChange={(e) => { setFullName(e.target.value); touch() }} /></label>
             <label>측정 영역<input className="registry-topic" value={topic} maxLength={40} placeholder="예: 학교 적응" onChange={(e) => { setTopic(e.target.value); touch() }} /></label>
             <label>대상<input value={target} maxLength={40} placeholder="예: 중학생" onChange={(e) => { setTarget(e.target.value); touch() }} /></label>
             <label>대략 시간(분)<input type="number" min={1} max={180} value={minutes} onChange={(e) => { setMinutes(e.target.value); touch() }} /></label>
           </div>
-          <label className="registry-wide">안내문<textarea className="registry-instruction" value={instruction} rows={2} maxLength={300} placeholder="예: 지난 2주 동안 얼마나 자주 그랬는지 고르세요." onChange={(e) => { setInstruction(e.target.value); touch() }} /></label>
+          <label className="registry-wide">안내문<textarea className="registry-instruction" value={instruction} rows={2} maxLength={300} placeholder="예: 지난 2주 동안 얼마나 자주 그랬는지 고르세요." aria-invalid={problems.instruction !== undefined || undefined} onChange={(e) => { setInstruction(e.target.value); touch("instruction") }} />{problem("instruction")}</label>
         </fieldset>
 
         {!frozen && (
@@ -245,10 +278,11 @@ function AssessmentEditPage() {
               <div key={index} className="registry-option">
                 <input type="number" className="registry-option-value" aria-label={`보기 ${index + 1} 값`} value={option.value} min={-100} max={100} onChange={(e) => changeOption(index, { value: Number(e.target.value) })} />
                 <input className="registry-option-label" aria-label={`보기 ${index + 1} 이름`} value={option.label} maxLength={40} placeholder="예: 전혀 아니다" onChange={(e) => changeOption(index, { label: e.target.value })} />
-                <button type="button" className="link-button" disabled={scale.length <= 1} onClick={() => { setScale(scale.filter((_, i) => i !== index)); touch() }}>삭제</button>
+                <button type="button" className="link-button" disabled={scale.length <= 1} onClick={() => { setScale(scale.filter((_, i) => i !== index)); touch("scale") }}>삭제</button>
               </div>
             ))}
-            <button type="button" className="line-button" disabled={scale.length >= MAX_OPTIONS} onClick={() => { setScale([...scale, { value: (values.length ? Math.max(...values) : -1) + 1, label: "" }]); touch() }}>보기 추가</button>
+            <button type="button" className="line-button" disabled={scale.length >= MAX_OPTIONS} onClick={() => { setScale([...scale, { value: (values.length ? Math.max(...values) : -1) + 1, label: "" }]); touch("scale") }}>보기 추가</button>
+            {problem("scale")}
           </div>
         </fieldset>
 
@@ -273,13 +307,14 @@ function AssessmentEditPage() {
                         </select>
                       )}
                     </td>
-                    <td><button type="button" className="link-button" onClick={() => { setItems(items.filter((_, i) => i !== index)); touch() }}>삭제</button></td>
+                    <td><button type="button" className="link-button" onClick={() => { setItems(items.filter((_, i) => i !== index)); touch("items") }}>삭제</button></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-          <button type="button" className="line-button" disabled={items.length >= MAX_ITEMS} onClick={() => { setItems([...items, { text: "", reverse: false, crisis_min: null }]); touch() }}>문항 추가</button>
+          <button type="button" className="line-button" disabled={items.length >= MAX_ITEMS} onClick={() => { setItems([...items, { text: "", reverse: false, crisis_min: null }]); touch("items") }}>문항 추가</button>
+          {problem("items")}
         </fieldset>
 
         <fieldset className="registry-block" disabled={frozen}>
@@ -292,13 +327,14 @@ function AssessmentEditPage() {
                 <input type="number" className="registry-band-max" aria-label={`구간 ${index + 1} 끝`} value={band.max} min={lowest} max={highest} onChange={(e) => changeBand(index, { max: Number(e.target.value) })} />
                 <input className="registry-band-label" aria-label={`구간 ${index + 1} 이름`} value={band.label} maxLength={40} placeholder="예: 낮음" onChange={(e) => changeBand(index, { label: e.target.value })} />
                 <input className="registry-band-guidance" aria-label={`구간 ${index + 1} 안내`} value={band.guidance} maxLength={120} placeholder="상담사 안내 (예: 경과 관찰)" onChange={(e) => changeBand(index, { guidance: e.target.value })} />
-                <button type="button" className="link-button" onClick={() => { setBands(bands.filter((_, i) => i !== index)); touch() }}>삭제</button>
+                <button type="button" className="link-button" onClick={() => { setBands(bands.filter((_, i) => i !== index)); touch("bands") }}>삭제</button>
               </div>
             ))}
-            <button type="button" className="line-button" disabled={bands.length >= MAX_BANDS} onClick={() => { setBands([...bands, { min: 0, max: highest, label: "", guidance: "" }]); touch() }}>구간 추가</button>
+            <button type="button" className="line-button" disabled={bands.length >= MAX_BANDS} onClick={() => { setBands([...bands, { min: 0, max: highest, label: "", guidance: "" }]); touch("bands") }}>구간 추가</button>
+            {problem("bands")}
           </div>
           <div className="settings-fields">
-            <label>절단점<input type="number" className="registry-cutoff" value={cutoff} min={lowest} max={highest} onChange={(e) => { setCutoff(e.target.value); touch() }} /></label>
+            <label>절단점<input type="number" className="registry-cutoff" value={cutoff} min={lowest} max={highest} aria-invalid={problems.cutoff !== undefined || undefined} onChange={(e) => { setCutoff(e.target.value); touch("cutoff") }} />{problem("cutoff")}</label>
             <label>절단점 근거<input value={cutoffNote} maxLength={200} placeholder="예: 원 논문 기준" onChange={(e) => { setCutoffNote(e.target.value); touch() }} /></label>
           </div>
           <div className="registry-missing" role="group" aria-label="무응답 규칙">
@@ -307,19 +343,27 @@ function AssessmentEditPage() {
             {missingMethod === "prorate" && (
               <span className="registry-prorate">
                 <label>최대 <input type="number" min={1} max={Math.max(1, items.length - 1)} value={maxMissing} onChange={(e) => { setMaxMissing(e.target.value); touch() }} /> 문항까지</label>
-                <label>근거<input value={missingSource} maxLength={200} placeholder="예: 원판 지침서" onChange={(e) => { setMissingSource(e.target.value); touch() }} /></label>
+                <label>근거<input value={missingSource} maxLength={200} placeholder="예: 원판 지침서" aria-invalid={problems.missing_source !== undefined || undefined} onChange={(e) => { setMissingSource(e.target.value); touch("missing_source") }} /></label>
               </span>
             )}
+            {problem("missing_source")}
           </div>
         </fieldset>
 
         <fieldset className="registry-block" disabled={readOnly}>
           <legend>사용권</legend>
-          <div className="settings-fields">
-            <label>등록자 자격<input className="registry-qualification" value={qualification} maxLength={100} placeholder="예: 전문상담교사 · 상담심리사 2급" onChange={(e) => { setQualification(e.target.value); touch() }} /></label>
-            <label>사용권 근거<input className="registry-basis" value={basis} maxLength={300} placeholder="예: 출판사에서 구매 · 연구용 허가 · 학교 자체 제작" onChange={(e) => { setBasis(e.target.value); touch() }} /></label>
+          <p className="registry-rule">{PUBLISHER_NOTE}</p>
+          <div className="registry-visibility registry-source" role="group" aria-label="출처 종류">
+            {SOURCES.map((key) => (
+              <label key={key}><input type="radio" name="source" value={key} checked={source === key} onChange={() => { setSource(key); touch("source") }} /> {LICENSE_SOURCE_LABEL[key]}</label>
+            ))}
+            {problem("source")}
           </div>
-          <label className="registry-confirm"><input type="checkbox" checked={confirmed} onChange={(e) => { setConfirmed(e.target.checked); touch() }} /> {CONFIRM_TEXT}</label>
+          <div className="settings-fields">
+            <label>{source === null ? "출처 · 허락 근거" : LICENSE_BASIS_LABEL[source]}<input className="registry-basis" value={basis} maxLength={300} placeholder={source === null ? "출처 종류를 먼저 고르세요" : LICENSE_BASIS_HINT[source]} aria-invalid={problems.basis !== undefined || undefined} onChange={(e) => { setBasis(e.target.value); touch("basis") }} />{problem("basis")}</label>
+          </div>
+          <label className="registry-confirm"><input type="checkbox" checked={confirmed} onChange={(e) => { setConfirmed(e.target.checked); touch("confirmed") }} /> {CONFIRM_TEXT}</label>
+          {problem("confirmed")}
           <div className="registry-visibility" role="group" aria-label="공개 범위">
             <label><input type="radio" name="visibility" checked={visibility === "private"} onChange={() => { setVisibility("private"); touch() }} /> 본인만 사용</label>
             <label><input type="radio" name="visibility" checked={visibility === "shared"} onChange={() => { setVisibility("shared"); touch() }} /> 우리 학교 상담사 모두 <span className="muted">(각자 사용권이 있어야 합니다)</span></label>

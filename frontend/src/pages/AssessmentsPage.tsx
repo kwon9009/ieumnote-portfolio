@@ -6,7 +6,8 @@ import { REGISTRY_STATUS_LABEL, REGISTRY_VISIBILITY_LABEL } from "../labels"
 import type { RegistryList } from "../types"
 
 // 검사 관리 (F11, 결정 79 — 시안 ⑤ 검사 라이브러리): '관리' 창의 '검사 관리' → 이 화면. 위는 기본 제공 검사(data/assessments — 여기서 고칠 수 없다),
-// 아래는 우리 학교에서 등록한 검사(초안 · 사용 중지 포함, 등록자 · 공개 범위 · 상태 · 실시 수). 줄을 누르면 등록기(남의 검사는 보기만). '검사 등록'은 새 양식
+// 아래는 우리 학교에서 등록한 검사(초안 · 사용 중지 포함, 등록자 · 공개 범위 · 상태 · 실시 수). 줄을 누르면 등록기(남의 검사는 보기만). '검사 등록'은 새 양식.
+// 맨 위 한 줄(결정 80): 등록할 수 있는 검사 셋(자체 제작 · 공개 척도 · 서면 허락)과 출판사 검사는 등록 불가 — 교육청 심사 · 저작권 때문에 화면에서 선을 긋는다
 function AssessmentsPage() {
   const navigate = useNavigate()
   const [list, setList] = useState<RegistryList | null>(null)
@@ -22,6 +23,7 @@ function AssessmentsPage() {
         <h2>검사 관리</h2>
         <button type="button" className="fill-button" onClick={() => navigate("/assessments/new")}>검사 등록</button>
       </div>
+      <p className="registry-rule">등록할 수 있는 검사는 학교 자체 설문, 사용 조건을 확인한 공개 척도, 저자 · 출판사의 서면 허락을 받은 척도입니다. 출판사에서 판매하는 검사(MMPI, TCI 등)는 문항을 등록할 수 없고, 결과는 학생 화면의 검사 이력에 '외부 검사 결과 기록'으로 적습니다.</p>
       {error && <p className="form-error">{error}</p>}
       {list === null && !error && <p className="muted">불러오는 중…</p>}
       {list !== null && (
@@ -67,7 +69,6 @@ function AssessmentsPage() {
               </tbody>
             </table>
           )}
-          <p className="muted registry-note">등록 검사의 사용권 확인 책임은 등록자에게 있습니다. 일부 상업 검사는 문항의 전산 등록이 금지되어 있으니 출판사 약관을 확인하세요.</p>
         </>
       )}
     </section>
