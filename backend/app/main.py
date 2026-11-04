@@ -21,7 +21,7 @@ from .core import backups, restore_mark, restores, server_lock
 from .core.config import DOCS_ENABLED, FRONTEND_DIST
 from .core.crypto import DecryptError
 from .database import engine
-from .routers import alerts, assessments, auth, backup, cases, classroom, dashboard, exports, external, health, memos, notes, paper, remote, runs, schedule, settings, students
+from .routers import alerts, assessments, auth, backup, cases, classroom, dashboard, exports, external, health, memos, notes, paper, registry, remote, runs, schedule, settings, students
 from .core.request_context import ClientIPMiddleware
 
 log = logging.getLogger("uvicorn.error")  # uvicorn이 터미널(시연 서버는 journald)에 찍는 기록
@@ -137,6 +137,7 @@ app.include_router(remote.router, prefix="/api")     # /api/runs/{id}/code (다�
 app.include_router(classroom.router, prefix="/api")  # /api/class-sessions (학급 세션 열기 · 현황 · 닫기) · /api/class/{code}/join (학생 PC 출석번호, F7)
 app.include_router(exports.router, prefix="/api")    # /api/exports/neis (나이스 줄) · /neis/file (엑셀) · /neis/uploaded ('나이스에 올렸음', F9-b)
 app.include_router(settings.router, prefix="/api")   # /api/settings (학교 설정 · 내 나이스 값, F14-a)
+app.include_router(registry.router, prefix="/api")   # /api/assessments/registry (검사 등록기) · /api/assessments/import (엑셀 가져오기, F11)
 
 
 mimetypes.add_type("font/woff2", ".woff2")  # 윈도우의 mimetypes 표엔 woff2가 없어 글꼴이 octet-stream으로 나간다 — 브라우저는 받지만 바로잡아 둔다

@@ -4,6 +4,8 @@ import AppLayout from "./components/AppLayout"
 import RequireLogin from "./components/RequireLogin"
 import TestModeGuard from "./components/TestModeGuard"
 import AssessStartPage from "./pages/AssessStartPage"
+import AssessmentEditPage from "./pages/AssessmentEditPage"
+import AssessmentsPage from "./pages/AssessmentsPage"
 import AssessTakePage from "./pages/AssessTakePage"
 import CasePage from "./pages/CasePage"
 import ClassSessionPage from "./pages/ClassSessionPage"
@@ -52,6 +54,9 @@ function App() {
             <Route path="/runs/:runId/paper" element={<PaperEntryPage />} />
             <Route path="/exports" element={<ExportsPage />} />  {/* 실적 내보내기 (F9-b) — '관리' 창의 링크 */}
             <Route path="/settings" element={<SettingsPage />} />  {/* 학교 설정 (F14-a) — '관리' 창의 링크 */}
+            <Route path="/assessments" element={<AssessmentsPage />} />  {/* 검사 관리 (F11) — '관리' 창의 링크 */}
+            <Route path="/assessments/new" element={<AssessmentEditPage />} />  {/* 검사 등록기: 새 검사 — :assessmentId 보다 먼저 */}
+            <Route path="/assessments/:assessmentId" element={<AssessmentEditPage />} />
             <Route path="/planned" element={<PlannedPage />} />  {/* 준비 중인 기능 (F1, 결정 27) — 메뉴가 아니라 머리말 이름 옆 링크 */}
             <Route path="*" element={<p>없는 주소입니다. <Link to="/">← 홈으로</Link></p>} />
           </Route>

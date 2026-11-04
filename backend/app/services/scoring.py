@@ -85,6 +85,9 @@ def check_definition(definition: dict[str, Any]) -> None:
         if cutoff is not None and (not _is_int(cutoff) or not lowest <= cutoff <= highest):
             problems.append(f"절단점이 점수 범위 밖: {cutoff} ({lowest}~{highest})")
 
+    for item in definition.get("items", []):
+        if "reverse" in item and not isinstance(item["reverse"], bool):
+            problems.append(f"{item.get('no')}번 문항의 역채점 표시는 참 · 거짓이어야 함: {item['reverse']!r}")
     flagged = {item.get("no") for item in definition.get("items", []) if item.get("crisis_flag")}
     ruled = set()
     for rule in _crisis_rules(definition):
@@ -137,8 +140,13 @@ def is_crisis_item(definition: dict[str, Any], no: int) -> bool:
 
 
 def item_score(definition: dict[str, Any], no: int, value: int) -> int:
-    """문항 하나의 점수. 지금 두 검사는 응답 값 그대로 — 역채점 · 하위척도가 있는 검사를 받게 되면 여기서 바꾼다.
-    채점(score)과 상담사용 결과(2-4 ③)가 이 함수를 같이 쓴다 — 문항 점수 매기는 곳이 한 군데이도록."""
+    """문항 하나의 점수. 역채점 문항(item.reverse, 등록 검사 F11)은 보기의 최소+최대−응답, 아니면 응답 값 그대로 — 하위척도는 아직 없다.
+    채점(score)과 상담사용 결과(2-4 ③)가 이 함수를 같이 쓴다 — 문항 점수 매기는 곳이 한 군데이도록.
+    위기 규칙은 역채점과 상관없이 학생이 고른 값 그대로 본다(is_crisis_answer)."""
+    item = next((item for item in definition["items"] if item["no"] == no), None)
+    if item is not None and item.get("reverse") is True:
+        values = [option["value"] for option in definition["scale"]]
+        return min(values) + max(values) - value
     return value
 
 

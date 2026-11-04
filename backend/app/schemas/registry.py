@@ -1,0 +1,132 @@
+"""검사 등록기 스키마 (F11, 결정 79): 등록 검사의 양식 값(기본 정보 · 보기 · 문항 · 채점 · 사용권 · 공개 범위 · 상태)과 목록, 엑셀 가져오기 결과.
+모양(글자 수 · 개수 · 보기 값)은 여기서, 뜻(구간 빈틈 · 위기 규칙 · 빈 칸)은 등록할 때 services/registry.check_registration이 본다"""
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, StringConstraints
+
+Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
+Line = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
+
+
+class OptionIn(BaseModel):
+    value: Annotated[int, Field(ge=-100, le=100)]
+    label: Short = ""
+
+
+class ItemIn(BaseModel):
+    text: Text = ""
+    reverse: bool = False              # 역채점 — 보기 최소+최대−응답
+    crisis_min: int | None = None      # 위기 문항이면 알림을 내는 최소 응답 값(보기의 값), 아니면 비움
+
+
+class BandIn(BaseModel):
+    min: int
+    max: int
+    label: Short = ""
+    guidance: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+
+
+class MissingIn(BaseModel):
+    method: Literal["none", "prorate"] = "none"
+    max_missing: Annotated[int, Field(ge=1, le=99)] | None = None
+    source: Line = ""                  # 왜 그렇게 환산하는지 — 등록(사용 시작)엔 꼭
+
+
+class LicenseIn(BaseModel):
+    qualification: Name = ""           # 등록자 자격 (예: 전문상담교사 · 상담심리사 2급)
+    basis: Text = ""                   # 사용권 근거 (예: 출판사에서 구매 · 연구용 허가)
+    confirmed: bool = False            # '이 검사를 등록 · 사용할 권한이 나에게 있음을 확인합니다'
+
+
+class RegistryIn(BaseModel):
+    name: Name = ""
+    full_name: Line | None = None
+    topic: Short | None = None
+    target: Short | None = None
+    minutes: Annotated[int, Field(ge=1, le=180)] | None = None
+    instruction: Text = ""
+    scale: Annotated[list[OptionIn], Field(max_length=10)] = []
+    items: Annotated[list[ItemIn], Field(max_length=100)] = []
+    bands: Annotated[list[BandIn], Field(max_length=12)] = []
+    cutoff: int | None = None
+    cutoff_note: Line | None = None
+    missing: MissingIn = Field(default_factory=MissingIn)
+    license: LicenseIn = Field(default_factory=LicenseIn)
+    visibility: Literal["private", "shared"] = "private"
+    status: Literal["draft", "active", "retired"] = "draft"
+
+
+class ItemOut(ItemIn):
+    no: int
+
+
+class RegistryOut(BaseModel):
+    id: str
+    name: str
+    full_name: str | None
+    topic: str | None
+    target: str | None
+    minutes: int | None
+    instruction: str
+    scale: list[OptionIn]
+    items: list[ItemOut]
+    bands: list[BandIn]
+    cutoff: int | None
+    cutoff_note: str | None
+    missing: MissingIn
+    license: LicenseIn
+    visibility: str
+    status: str
+    version: str
+    owner_name: str | None
+    mine: bool                         # 내가 등록한 검사인가 — 아니면 보기만
+    run_count: int
+    locked: bool                       # 실시 기록이 있어 문항 · 보기 · 채점을 바꿀 수 없다
+    created_at: datetime
+
+
+class RegistryListItem(BaseModel):
+    id: str
+    name: str
+    topic: str | None
+    item_count: int
+    has_crisis_item: bool
+    owner_name: str | None
+    mine: bool
+    visibility: str
+    status: str
+    run_count: int
+    created_at: datetime
+
+
+class BuiltinListItem(BaseModel):
+    id: str
+    name: str
+    full_name: str | None
+    topic: str | None
+    target: str | None
+    item_count: int
+    has_crisis_item: bool
+    printable: bool
+    status: str
+
+
+class RegistryListOut(BaseModel):
+    builtin: list[BuiltinListItem]
+    registered: list[RegistryListItem]
+
+
+class ImportOut(BaseModel):
+    """엑셀에서 읽은 양식 값 — 저장하지 않는다. 비어 있는 칸은 None · 빈 목록"""
+    name: str | None
+    full_name: str | None
+    topic: str | None
+    target: str | None
+    minutes: int | None
+    instruction: str | None
+    scale: list[OptionIn]
+    items: list[ItemIn]
+    notes: list[str]

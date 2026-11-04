@@ -203,10 +203,10 @@ def get_take_open_run(run: Annotated[AssessmentRun, Depends(get_take_run)]) -> A
 
 
 def usable_assessments(db: Session, counselor: Counselor) -> Query:
-    """이 상담사가 지금 쓸 수 있는 검사: 사용 중(active)이고, 기본 제공이거나 자기가 등록한 것.
+    """이 상담사가 지금 쓸 수 있는 검사: 사용 중(active)이고, 기본 제공이거나 자기가 등록한 것이거나 우리 학교 공유(shared, F11)인 것.
     검사 목록(2-5 ①)과 검사 시작(2-4 ①)이 이 조건 하나를 같이 쓴다 — 목록엔 보이는데 시작은 안 되는 일이 없게."""
     return (
         db.query(Assessment)
         .filter(Assessment.status == "active")  # 사용 중지(retired) · 작성 중(draft)인 검사는 쓸 수 없다
-        .filter(or_(Assessment.owner_id.is_(None), Assessment.owner_id == counselor.id))  # 남이 등록한 검사는 쓸 수 없다
+        .filter(or_(Assessment.owner_id.is_(None), Assessment.owner_id == counselor.id, Assessment.visibility == "shared"))  # 남이 '본인만'으로 등록한 검사는 쓸 수 없다
     )

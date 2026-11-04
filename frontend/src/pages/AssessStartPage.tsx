@@ -211,7 +211,7 @@ function AssessStartPage() {
               <span className="choice-name">{assessment.name}</span>
               <span className="choice-meta">
                 {/* 예: "우울 · 9문항 · 약 5분" — 없는 칸은 빼고 잇는다 */}
-                {[assessment.topic, `${assessment.item_count}문항`, assessment.minutes && `약 ${assessment.minutes}분`]
+                {[assessment.topic, `${assessment.item_count}문항`, assessment.minutes && `약 ${assessment.minutes}분`, !assessment.builtin && "등록 검사"]
                   .filter(Boolean).join(", ")}
               </span>
               {assessment.has_crisis_item && <span className="badge-crisis">위기 문항 포함</span>}

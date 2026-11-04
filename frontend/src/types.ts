@@ -701,6 +701,28 @@ export type NeisList = { rows: NeisRow[]; ready: number; fill: number; uploaded:
 export type SchoolSettings = { name: string; wee: string; second_term_from: string; periods: string[]; updated_at: string | null; updated_by: string | null }
 export type MySettings = { neis_category: string; neis_affiliation: string }
 export type SettingsOut = { school: SchoolSettings; me: MySettings; options: { category: string[]; wee: string[]; affiliation: string[] } }
+
+// 검사 등록기 (F11, 결정 79) — schemas/registry.py. 양식 값(기본 정보 · 보기 · 문항 · 채점 · 사용권 · 공개 범위 · 상태)과 목록, 엑셀 가져오기 결과
+export type RegistryOption = { value: number; label: string }
+export type RegistryItemIn = { text: string; reverse: boolean; crisis_min: number | null }   // crisis_min: 위기 문항이면 알림을 내는 최소 응답 값, 아니면 null
+export type RegistryBand = { min: number; max: number; label: string; guidance: string }
+export type RegistryStatus = "draft" | "active" | "retired"
+export type RegistryIn = {
+    name: string; full_name: string | null; topic: string | null; target: string | null; minutes: number | null; instruction: string
+    scale: RegistryOption[]; items: RegistryItemIn[]; bands: RegistryBand[]; cutoff: number | null; cutoff_note: string | null
+    missing: { method: "none" | "prorate"; max_missing: number | null; source: string }
+    license: { qualification: string; basis: string; confirmed: boolean }
+    visibility: "private" | "shared"; status: RegistryStatus
+}
+export type RegistryOut = Omit<RegistryIn, "items" | "visibility" | "status"> & {
+    id: string; items: (RegistryItemIn & { no: number })[]; visibility: string; status: RegistryStatus; version: string
+    owner_name: string | null; mine: boolean; run_count: number; locked: boolean; created_at: string
+}
+export type RegistryList = {
+    builtin: { id: string; name: string; full_name: string | null; topic: string | null; target: string | null; item_count: number; has_crisis_item: boolean; printable: boolean; status: string }[]
+    registered: { id: string; name: string; topic: string | null; item_count: number; has_crisis_item: boolean; owner_name: string | null; mine: boolean; visibility: string; status: RegistryStatus; run_count: number; created_at: string }[]
+}
+export type ImportResult = { name: string | null; full_name: string | null; topic: string | null; target: string | null; minutes: number | null; instruction: string | null; scale: RegistryOption[]; items: RegistryItemIn[]; notes: string[] }
 export type NeisQuery = { start?: string; end?: string; pending: boolean }
 
 // 상담관리대장 (F9-b-②, 결정 41 · 56): 한국청소년정책연구원 양식의 줄 — schemas/exports.py LedgerRowOut

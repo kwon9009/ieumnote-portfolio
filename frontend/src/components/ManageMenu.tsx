@@ -167,6 +167,8 @@ function ManagePanel({ panelRef, onClose, onChanged }: {
       </button>
       {/* 학교 설정 (F14-a): 학교 이름 · Wee 설치 · 2학기 시작일 · 교시 · 내 나이스 값 */}
       <Link to="/settings" className="manage-settings" onClick={onClose}>학교 설정</Link>
+      {/* 검사 관리 (F11): 기본 제공 검사 · 등록 검사 · 검사 등록기 */}
+      <Link to="/assessments" className="manage-assessments" onClick={onClose}>검사 관리</Link>
       {/* 실적 내보내기 (F9-b): 나이스 업로드 파일 · 대장 · 서식 — 메뉴 4개 상한이라 관리 창에서 연다 */}
       <Link to="/exports" className="manage-exports" onClick={onClose}>실적 내보내기</Link>
       {/* 준비 중인 기능 목록 (결정 63: 헤더에서 이리로 — 헤더는 태블릿 폭에서도 한 줄) */}

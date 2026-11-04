@@ -6,6 +6,7 @@ import type {
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
     LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, SessionBrief, SessionCreate, SessionOut,
     NeisList, NeisQuery, LedgerOut, RecordOut, CertificateOut, FormKind, FormOut, FormSpec, SettingsOut, SchoolSettings, MySettings,
+    RegistryIn, RegistryOut, RegistryList, ImportResult,
 } from "./types"
 import { getTestRun } from "./testMode"
 
@@ -755,6 +756,37 @@ export function saveSchoolSettings(body: Omit<SchoolSettings, "updated_at" | "up
 
 export function saveMySettings(body: MySettings): Promise<SettingsOut> {
     return apiFetch<SettingsOut>("/api/settings/me", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+}
+
+// 검사 등록기 (F11): 검사 관리 목록 · 등록 검사 하나 · 새로 · 고치기 · 초안 삭제(204) · 엑셀 양식 · 엑셀 가져오기(저장 없음)
+export function getRegistry(): Promise<RegistryList> {
+    return apiFetch<RegistryList>("/api/assessments/registry")
+}
+
+export function getRegistryItem(assessmentId: string): Promise<RegistryOut> {
+    return apiFetch<RegistryOut>(`/api/assessments/registry/${assessmentId}`)
+}
+
+export function createRegistry(body: RegistryIn): Promise<RegistryOut> {
+    return apiFetch<RegistryOut>("/api/assessments/registry", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+}
+
+export function updateRegistry(assessmentId: string, body: RegistryIn): Promise<RegistryOut> {
+    return apiFetch<RegistryOut>(`/api/assessments/registry/${assessmentId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+}
+
+export function deleteRegistry(assessmentId: string): Promise<void> {
+    return apiFetch<void>(`/api/assessments/registry/${assessmentId}`, { method: "DELETE" })
+}
+
+export function downloadAssessmentTemplate(): Promise<void> {
+    return apiDownload("/api/assessments/import/template", { method: "GET" })
+}
+
+export function importAssessmentFile(file: File): Promise<ImportResult> {
+    const form = new FormData()
+    form.append("file", file)
+    return apiFetch<ImportResult>("/api/assessments/import", { method: "POST", body: form })
 }
 
 // 학생 기기의 요청: 실시 토큰만 붙인다. 상담사용 apiFetch를 거치지 않는다 — 401이 와도 상담사 만료 창이 아니라 그 자리의 문구로
