@@ -1,5 +1,6 @@
 """실적 내보내기 (F9-b, 결정 56 · 75): 나이스 업로드 파일 — 「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.129 [서식 3]의 16열 · 값 그대로(이름 없음),
-상담관리대장(이름 있는 결재 붙임, 같은 가이드 p.80 서식). 나이스 화면의 콤보 글자(성별 · 매체 · 소속)는 실물 양식으로 확인 전.
+상담관리대장(이름 있는 결재 붙임, 같은 가이드 p.80 서식), 학생별 상담기록(같은 가이드 p.130 [서식 4] 상담 일지 칸 배치) · 상담 사실 확인서(17개 시도교육청
+「가정형 위(Wee)센터 매뉴얼」 자료 24-12 [2-Ⅱ-8], F9-b-③ 결정 76). 나이스 화면의 콤보 글자(성별 · 매체 · 소속)는 실물 양식으로 확인 전.
 
 줄의 원천 둘: 상담일지(살아 있는 것 — '기타'는 나이스 분류가 없어 뺀다, 접수 전 기록은 들어간다)와
 학생 없는 일정(프로그램별 · 행정 업무 가운데 완료한 것 — 한 일정 = 나이스 줄 하나, 결정 40).
@@ -16,7 +17,7 @@ from io import BytesIO
 
 from openpyxl import Workbook
 from openpyxl.styles import Font
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..core.clock import school_year_of
 from ..models import Counselor, ScheduleItem, SessionNote, Student
@@ -319,3 +320,71 @@ def ledger_workbook(rows: list[LedgerRow], title: str, hide_names: bool) -> byte
     for row in rows:
         sheet.append([row.no, when_text(row.held_at, row.minutes), row.title, row.seat, None if hide_names else row.student_name, row.group, row.neis_type, row.opinion, row.plan])
     return _bytes(book)
+
+
+# ── 학생별 상담기록 · 상담 사실 확인서 (F9-b-③, 결정 76) ──
+# 학생별 상담기록: 한 학생의 상담(케이스) · 사례개념화 · 상담일지 전부를 시간순으로 — 보관 · 인수인계용 인쇄(비전자문서). 회기마다 가이드 [서식 4] 상담 일지(예시)의 칸 배치
+# (상담회기 · 상담일시 · 상담방법 · 상담대상 · 상담유형 · 상담영역 · 상담주제 · 상담내용 · 향후계획). 서식 4의 '상담영역' 9칸은 나이스 상담구분과 체계가 달라 바꿔 적지 않고
+# 나이스 상담구분을 그대로 적는다(결정 75 — 내 판단으로 매핑하지 않는다). 상담 사실 확인서: 공통 매뉴얼 [2-Ⅱ-8]의 칸 — 인적 사항(성명 · 성별 · 학교 · 학년/반) ·
+# 상담 확인 내용(요청 기관 및 문서 번호 · 상담 일시 · 상담기관 및 상담장소 · 주요상담내용 · 참고사항) · 확인 문구 · 날짜 · 확인자 서명 · 학교장. 외부 제출용이라 상세 일지는 싣지 않는다.
+FORM4_TARGET = {"student": "본인", "guardian": "보호자", "teacher": "담임교사", "other": "기타"}   # 서식 4 '상담대상'의 네 칸
+METHOD_LABEL = {"in_person": "대면", "phone": "비대면(전화)", "online": "비대면(온라인)"}            # 서식 4 '상담방법' — 대면 / 비대면(방법)
+
+
+def student_record(db: Session, student: Student, start: date | None = None, end: date | None = None) -> dict:
+    """학생 하나의 기록 — 케이스(사례개념화 포함) 시작순, 살아 있는 일지 시간순(작성자 누구든). 회기 번호는 케이스마다 학생 회기(접수 전 기록 제외)만 센다(4-10)"""
+    notes = (db.query(SessionNote).options(joinedload(SessionNote.counselor))
+             .filter(SessionNote.student_id == student.id, SessionNote.discarded_at.is_(None)))
+    if start is not None:
+        notes = notes.filter(SessionNote.held_at >= datetime.combine(start, time.min))
+    if end is not None:
+        notes = notes.filter(SessionNote.held_at < datetime.combine(end + timedelta(days=1), time.min))
+    notes = notes.order_by(SessionNote.held_at, SessionNote.id).all()
+    numbered = _session_numbers(db, student.id)
+    rows = []
+    for note in notes:
+        kind = neis_service.neis_types()["kinds"][note.kind]
+        topic = note.neis_line
+        if topic is None and kind["group"] is not None and note.neis_type is not None:
+            topic = auto_line(kind["group"], note.neis_type)
+        rows.append({
+            "id": note.id, "case_id": note.case_id, "session_no": numbered.get(note.id), "held_at": note.held_at, "minutes": note.minutes,
+            "kind": note.kind, "target": FORM4_TARGET[note.kind], "method": METHOD_LABEL[note.method], "group": kind["group"], "neis_type": note.neis_type,
+            "topic": topic, "content": note.content, "next_plan": note.next_plan, "pre_intake": note.pre_intake,
+            "author": note.counselor.name if note.counselor is not None else None,
+        })
+    cases = [{"id": case.id, "case_no": case.case_no, "status": case.status, "opened_at": case.opened_at, "closed_at": case.closed_at,
+              "summary": case.summary, "formulation": case.formulation}
+             for case in sorted(student.cases, key=lambda c: (c.opened_at, c.id))]
+    return {"student": _record_student(student), "cases": cases, "notes": rows, "start": start, "end": end}
+
+
+def _record_student(student: Student) -> dict:
+    return {"id": student.id, "name": student.name, "display_code": student.display_code, "seat": f"{student.grade}-{student.class_no}",
+            "school_year": student.school_year, "gender": GENDER_LABEL.get(student.gender or ""), "birth_date": student.birth_date,
+            "counselor_name": student.counselor.name if student.counselor is not None else None}
+
+
+def _session_numbers(db: Session, student_id: int) -> dict[int, int]:
+    """일지 번호 → 회기 번호(케이스마다 1부터, 학생 회기 · 접수 전 기록 제외 · 시간순). 기간을 잘라 보여 줘도 번호는 전체에서 센다"""
+    numbers: dict[int, int] = {}
+    counters: dict[int, int] = {}
+    for note in (db.query(SessionNote).filter(SessionNote.student_id == student_id, SessionNote.discarded_at.is_(None), SessionNote.kind == "student",
+                                                SessionNote.pre_intake.is_(False), SessionNote.case_id.isnot(None))
+                 .order_by(SessionNote.held_at, SessionNote.id)):
+        counters[note.case_id] = counters.get(note.case_id, 0) + 1
+        numbers[note.id] = counters[note.case_id]
+    return numbers
+
+
+def certificate(db: Session, student: Student, start: date, end: date) -> dict:
+    """상담 사실 확인서의 재료 — 기간의 회기 일시(학생 · 보호자 · 교사 구분)와 상담구분 묶음. 상세 내용은 싣지 않는다(외부 제출용)"""
+    record = student_record(db, student, start, end)
+    sessions = [{"held_at": row["held_at"], "minutes": row["minutes"], "kind": row["kind"], "target": row["target"], "neis_type": row["neis_type"]}
+                for row in record["notes"] if row["kind"] != "other"]
+    counts = {kind: sum(1 for row in sessions if row["kind"] == kind) for kind in ("student", "guardian", "teacher")}
+    types = []
+    for row in sessions:
+        if row["kind"] == "student" and row["neis_type"] and row["neis_type"] not in types:
+            types.append(row["neis_type"])
+    return {"student": record["student"], "sessions": sessions, "counts": counts, "types": types, "start": start, "end": end}

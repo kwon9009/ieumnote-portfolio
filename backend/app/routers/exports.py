@@ -6,6 +6,8 @@ POST /exports/neis/uploaded   '나이스에 올렸음' 표시 · 취소 — 접�
 GET  /exports/ledger          상담관리대장 줄(기간) — 접속기록 view_ledger (F9-b-②)
 POST /exports/ledger/file     대장 엑셀 — 접속기록 export_ledger
 POST /exports/ledger/submitted '결재 올림' 표시(기간 끝) — 접속기록 mark_ledger
+GET  /exports/record/{student_id}       학생별 상담기록(서식 4 칸) — 접속기록 export_record (F9-b-③)
+GET  /exports/certificate/{student_id}  상담 사실 확인서 재료(기간) — 접속기록 export_certificate
 
 파일을 내려받았다고 올린 것은 아니다(업로드가 실패할 수 있다) — 올렸음은 상담사가 누른다. 파일엔 이름이 없고, 화면의 이름은 이 상담사의 학생뿐이다.
 """
@@ -17,10 +19,10 @@ from sqlalchemy.orm import Session
 
 from ..core.clock import now_kst
 from ..database import get_db
-from ..deps import get_current_counselor
-from ..models import AuditLog, Counselor, ScheduleItem, SessionNote
-from ..schemas.exports import LedgerFileIn, LedgerOut, LedgerSubmitIn, LedgerSubmitOut, NeisFileIn, NeisListOut, UploadedIn, UploadedOut
-from ..services.exports import assign_titles, ledger_rows, ledger_workbook, neis_rows, neis_workbook, period_label
+from ..deps import get_current_counselor, get_my_student
+from ..models import AuditLog, Counselor, ScheduleItem, SessionNote, Student
+from ..schemas.exports import CertificateOut, LedgerFileIn, LedgerOut, LedgerSubmitIn, LedgerSubmitOut, NeisFileIn, NeisListOut, RecordOut, UploadedIn, UploadedOut
+from ..services.exports import assign_titles, certificate, ledger_rows, ledger_workbook, neis_rows, neis_workbook, period_label, student_record
 
 router = APIRouter(prefix="/exports", tags=["exports"])
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -146,3 +148,36 @@ def ledger_submitted(
     db.add(AuditLog(counselor_id=counselor.id, action="mark_ledger", target_type="counselor", target_id=counselor.id, detail=f"{body.until or '지움'}"))
     db.commit()
     return {"ledger_until": counselor.ledger_until}
+
+
+# ── 학생별 상담기록 · 상담 사실 확인서 (F9-b-③) ──
+@router.get("/record/{student_id}", response_model=RecordOut)
+def read_record(
+    student: Annotated[Student, Depends(get_my_student)],
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+    start: date | None = None,
+    end: date | None = None,
+):
+    """한 학생의 상담 기록 전부(기간을 주면 그 안의 일지만) — 상세 일지가 다 실리므로 열람 기록 한 줄(export_record)"""
+    _check_period(start, end)
+    body = student_record(db, student, start, end)
+    db.add(AuditLog(counselor_id=counselor.id, action="export_record", target_type="student", target_id=student.id, detail=f"{len(body['notes'])}건"))
+    db.commit()
+    return body
+
+
+@router.get("/certificate/{student_id}", response_model=CertificateOut)
+def read_certificate(
+    student: Annotated[Student, Depends(get_my_student)],
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+    start: date,
+    end: date,
+):
+    """상담 사실 확인서의 재료 — 회기 일시와 상담구분뿐. 외부 제출 문서라 접속기록(export_certificate)"""
+    _check_period(start, end)
+    body = certificate(db, student, start, end)
+    db.add(AuditLog(counselor_id=counselor.id, action="export_certificate", target_type="student", target_id=student.id, detail=f"{start}~{end} {len(body['sessions'])}회"))
+    db.commit()
+    return body

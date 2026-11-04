@@ -1,12 +1,14 @@
 import { useSearchParams } from "react-router"
 
+import CertificateExport from "../components/CertificateExport"
 import LedgerExport from "../components/LedgerExport"
 import NeisExport from "../components/NeisExport"
+import RecordExport from "../components/RecordExport"
 
-// 실적 내보내기 (F9-b, 결정 56): '관리' 창에서 연다. 탭 둘 — 나이스 업로드 파일(①) · 상담관리대장(②). 학생별 상담기록 · 상담확인서는 ③.
+// 실적 내보내기 (F9-b, 결정 56): '관리' 창에서 연다. 탭 넷 — 나이스 업로드 파일(①) · 상담관리대장(②) · 학생별 상담기록 · 상담 사실 확인서(③).
 // 위기 학생 명단은 공식 양식이 없어 뺐다(결정 75) — 정서행동특성검사 관리 매뉴얼의 관심군 관리 양식을 구한 뒤 다시.
-// 탭은 주소(?tab=ledger)에 — 뒤로 가기 · 새로고침에 남는다. 인쇄는 대장 · 명단 장만 찍힌다(index.css @media print)
-const TABS = [["neis", "나이스 업로드 파일"], ["ledger", "상담관리대장"]] as const
+// 탭은 주소(?tab=ledger)에 — 뒤로 가기 · 새로고침에 남는다. 인쇄는 장(대장 · 기록 · 확인서)만 찍힌다(index.css @media print)
+const TABS = [["neis", "나이스 업로드 파일"], ["ledger", "상담관리대장"], ["record", "학생별 상담기록"], ["certificate", "상담 사실 확인서"]] as const
 type Tab = (typeof TABS)[number][0]
 
 function ExportsPage() {
@@ -26,6 +28,8 @@ function ExportsPage() {
       </div>
       {tab === "neis" && <NeisExport />}
       {tab === "ledger" && <LedgerExport />}
+      {tab === "record" && <RecordExport />}
+      {tab === "certificate" && <CertificateExport />}
     </section>
   )
 }

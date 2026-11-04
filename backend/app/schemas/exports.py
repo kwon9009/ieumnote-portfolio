@@ -1,4 +1,4 @@
-"""실적 내보내기 스키마 (F9-b): 나이스 업로드 파일의 줄 · 선택 값 · '올렸음' 표시, 상담관리대장(F9-b-②)"""
+"""실적 내보내기 스키마 (F9-b): 나이스 업로드 파일의 줄 · 선택 값 · '올렸음' 표시, 상담관리대장(F9-b-②), 학생별 상담기록 · 상담 사실 확인서(F9-b-③)"""
 from datetime import date, datetime
 from typing import Annotated, Literal
 
@@ -98,3 +98,69 @@ class LedgerSubmitIn(BaseModel):
 
 class LedgerSubmitOut(BaseModel):
     ledger_until: date | None
+
+
+# ── 학생별 상담기록 · 상담 사실 확인서 (F9-b-③) ──
+class RecordStudent(BaseModel):
+    id: int
+    name: str
+    display_code: str
+    seat: str                     # '2-1' — 학교 이름은 F14 프로필 뒤
+    school_year: int
+    gender: str | None
+    birth_date: date | None
+    counselor_name: str | None    # 담당 상담사
+
+
+class RecordCase(BaseModel):
+    id: int
+    case_no: str | None
+    status: str
+    opened_at: datetime
+    closed_at: datetime | None
+    summary: str | None
+    formulation: dict | None      # 사례개념화 아홉 칸 (결정 65)
+
+
+class RecordNote(BaseModel):
+    """회기 하나 — 가이드 [서식 4]의 칸으로 찍는다"""
+    id: int
+    case_id: int | None
+    session_no: int | None        # 학생 회기만(접수 전 기록 제외), 케이스마다 1부터
+    held_at: datetime
+    minutes: int | None
+    kind: str
+    target: str                   # 서식 4 상담대상: 본인 · 보호자 · 담임교사 · 기타
+    method: str                   # 서식 4 상담방법: 대면 · 비대면(전화) · 비대면(온라인)
+    group: str | None             # 나이스 중분류
+    neis_type: str | None         # 나이스 상담구분 — 서식 4 '상담영역' 자리에 그대로 적는다(매핑하지 않음)
+    topic: str | None             # 상담주제: 나이스 한 줄 또는 자동 문장
+    content: str                  # 상담내용(상세 일지)
+    next_plan: str | None         # 향후계획
+    pre_intake: bool
+    author: str | None            # 작성자
+
+
+class RecordOut(BaseModel):
+    student: RecordStudent
+    cases: list[RecordCase]
+    notes: list[RecordNote]
+    start: date | None
+    end: date | None
+
+
+class CertificateSession(BaseModel):
+    held_at: datetime
+    minutes: int | None
+    kind: str
+    target: str
+    neis_type: str | None
+
+
+class CertificateOut(BaseModel):
+    student: RecordStudent
+    sessions: list[CertificateSession]
+    counts: dict[str, int]        # student · guardian · teacher 회기 수
+    types: list[str]              # 학생 회기의 상담구분(중복 없이, 처음 나온 순서) — 주요상담내용의 기본 글
+    start: date
+    end: date

@@ -718,3 +718,44 @@ export type LedgerRow = {
 }
 export type LedgerOut = { rows: LedgerRow[]; title: string; ledger_until: string | null }
 
+// 학생별 상담기록 · 상담 사실 확인서 (F9-b-③, 결정 76) — schemas/exports.py
+export type RecordStudent = {
+    id: number
+    name: string
+    display_code: string
+    seat: string                  // '2-1'
+    school_year: number
+    gender: string | null
+    birth_date: string | null
+    counselor_name: string | null
+}
+export type RecordCase = {
+    id: number
+    case_no: string | null
+    status: string
+    opened_at: string
+    closed_at: string | null
+    summary: string | null
+    formulation: Formulation | null
+}
+export type RecordNote = {
+    id: number
+    case_id: number | null
+    session_no: number | null     // 학생 회기만, 케이스마다 1부터
+    held_at: string
+    minutes: number | null
+    kind: NoteKind
+    target: string                // 서식 4 상담대상: 본인 · 보호자 · 담임교사 · 기타
+    method: string                // 서식 4 상담방법: 대면 · 비대면(전화) · 비대면(온라인)
+    group: string | null
+    neis_type: string | null      // 서식 4 '상담영역' 자리에 그대로(매핑하지 않음)
+    topic: string | null
+    content: string
+    next_plan: string | null
+    pre_intake: boolean
+    author: string | null
+}
+export type RecordOut = { student: RecordStudent; cases: RecordCase[]; notes: RecordNote[]; start: string | null; end: string | null }
+export type CertificateSession = { held_at: string; minutes: number | null; kind: NoteKind; target: string; neis_type: string | null }
+export type CertificateOut = { student: RecordStudent; sessions: CertificateSession[]; counts: Record<string, number>; types: string[]; start: string; end: string }
+
