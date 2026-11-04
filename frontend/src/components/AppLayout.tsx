@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router"
 
 import { ApiError, RESTORED_EVENT, getMe, getPendingAlerts, lockScreen, logout, screenBeforeRestore } from "../api"
 import { confirmLeave, hasDraft } from "../draft"
+import { loadSettings } from "../settings"
 import type { CounselorOut, PendingAlerts } from "../types"
 import AlertsMenu from "./AlertsMenu"
 import ManageMenu from "./ManageMenu"
@@ -65,6 +66,7 @@ function AppLayout() {
         async function loadMe() {
             try {
                 setMe(await getMe()) // 성공하면 로그인한 사람 정보를 상태에 넣는다
+                loadSettings(true) // 학교 설정 · 내 나이스 값(F14-a) — 틀마다 한 번, 다른 계정으로 바뀌어도 새로
             } catch {
                 // 401이면 apiFetch가 만료 창(SessionExpired)을 띄웠고, 서버가 꺼졌으면 맨 위 서버 상태가 알려 준다.
             }

@@ -3149,7 +3149,8 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   font-size: 13.5px;
 }
 
-.manage-exports {  /* '실적 내보내기' 링크 (F9-b) — 준비 중 링크 위에 한 줄 */
+.manage-exports,
+.manage-settings {  /* '학교 설정'(F14-a) · '실적 내보내기'(F9-b) 링크 — 준비 중 링크 위에 한 줄씩 */
   display: block;
   margin-top: 14px;
   font-size: 14px;
@@ -3970,40 +3971,11 @@ p.assess-sheet {
   background: #fff;
 }
 
-.export-values {
+.export-values,
+.export-note {  /* 나이스 파일의 값 줄 · 확인서의 '학교 이름이 비어 있습니다' — 학교 설정으로 가는 링크 한 줄 (F14-a) */
   margin: 8px 0 14px;
   font-size: 13.5px;
-}
-
-.export-values summary {
-  cursor: pointer;
   color: var(--ink-soft);
-}
-
-.export-values .export-fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 18px;
-  margin-top: 8px;
-}
-
-.export-values label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--ink-soft);
-}
-
-.export-values input,
-.export-values select {
-  width: 150px;
-  font: inherit;
-  font-size: 14px;
-  padding: 4px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #fff;
 }
 
 .export-actions {
@@ -4071,6 +4043,85 @@ p.assess-sheet {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
+}
+
+/* 학교 설정 (F14-a): 학교 공용 칸(이름 · Wee 설치 · 2학기 시작일 · 교시)과 내 나이스 값 — 칸마다 저장. 머리는 실적 내보내기와 같은 .exports-head */
+.settings {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.settings-block {
+  padding: 2px 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-block h3 {
+  margin: 22px 0 10px;
+  font-size: 16px;
+}
+
+.settings-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px 18px;
+}
+
+.settings-fields label,
+.period-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.settings-fields input,
+.settings-fields select,
+.period-item input {
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.settings-term {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.period-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+}
+
+.period-item input {
+  width: 120px;
+}
+
+.period-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+
+.settings-actions [role="status"]:empty {
+  display: none;
 }
 
 .export-options {

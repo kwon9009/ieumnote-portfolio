@@ -3,32 +3,14 @@ import { Link } from "react-router"
 
 import { ApiError, downloadNeisFile, getNeisRows, markNeisUploaded } from "../api"
 import { clockText, dateText, todayISO } from "../format"
-import type { NeisList, NeisQuery, NeisRow, NeisValues } from "../types"
+import { useSettings } from "../settings"
+import type { NeisList, NeisQuery, NeisRow } from "../types"
 
 // 실적 내보내기의 '나이스 업로드 파일' 탭 (F9-b-①, 결정 56 · 74 · 75): 「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.129 [서식 3]의 16열 · 값 그대로.
 // 나이스 줄 = 상담일지('기타' 빼고)와 완료한 프로그램 · 행정 일정. 기본은 '아직 안 올린 줄'. 채울 줄(상담구분 · 시간 · 중분류 · 인원이 비거나 한 줄에 이름)은
-// 파일에 들어가지 않고 표에서 까닭과 함께 보인다 — 그 줄의 일지 · 일정으로 가서 채운다. 파일을 내려받은 뒤 '나이스에 올렸음'을 눌러야 올린 줄이 된다(결정 39).
-const VALUES_KEY = "ieumnote.neis-values" // 처음 한 번 고르는 값 셋 — 이 브라우저가 기억한다(F14 학교 프로필로 옮긴다)
-// 값 셋의 보기 — 가이드 p.78 · p.129 · p.135(결정 75): 상담분류 전문상담 · 순회상담, Wee설치여부 Wee클래스 · Wee센터, 상담사소속은 예시 셋 + 직접
-const CATEGORIES = ["전문상담", "순회상담"] as const
-const WEE = ["Wee클래스", "Wee센터"] as const
-const AFFILIATIONS = ["전문상담교사", "전문상담사", "임상심리사"]
-const DEFAULT_VALUES: NeisValues = { category: "전문상담", wee: "Wee클래스", affiliation: "전문상담교사" }
+// 파일에 들어가지 않고 표에서 까닭과 함께 보인다 — 그 줄의 일지 · 일정으로 가서 채운다. 파일을 내려받은 뒤 '나이스에 올렸음'을 눌러야 올린 줄이 된다(결정 39). 값 셋은 학교 설정 · 내 나이스 값(F14-a).
+// 파일의 값 셋(상담분류 · Wee설치여부 · 상담사소속)은 학교 설정 · 내 나이스 값(F14-a) — 서버가 넣는다. 여기선 보여 주고 설정으로 보낸다
 type Period = "pending" | "last" | "this" | "custom"
-
-function loadValues(): NeisValues {
-  try {
-    const saved = JSON.parse(localStorage.getItem(VALUES_KEY) ?? "null")
-    const merged = saved && typeof saved === "object" ? { ...DEFAULT_VALUES, ...saved } : DEFAULT_VALUES
-    return {   // 보기 밖의 값(옛 기본값 등)은 기본으로 — 서버가 422로 거절한다
-      category: (CATEGORIES as readonly string[]).includes(merged.category) ? merged.category : DEFAULT_VALUES.category,
-      wee: (WEE as readonly string[]).includes(merged.wee) ? merged.wee : DEFAULT_VALUES.wee,
-      affiliation: typeof merged.affiliation === "string" && merged.affiliation.trim() ? merged.affiliation : DEFAULT_VALUES.affiliation,
-    }
-  } catch {
-    return DEFAULT_VALUES
-  }
-}
 
 function monthRange(today: string, back: number): { start: string; end: string } {
   const year = Number(today.slice(0, 4))
@@ -58,7 +40,7 @@ function NeisExport() {
   const today = todayISO()
   const [period, setPeriod] = useState<Period>("pending")
   const [custom, setCustom] = useState({ start: monthRange(today, 0).start, end: today })
-  const [values, setValues] = useState<NeisValues>(loadValues)
+  const settings = useSettings()
   const [list, setList] = useState<NeisList | null>(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
@@ -80,15 +62,6 @@ function NeisExport() {
     load()
   }, [load])
 
-  function saveValues(next: NeisValues) {
-    setValues(next)
-    try {
-      localStorage.setItem(VALUES_KEY, JSON.stringify(next))
-    } catch {
-      // 저장소를 못 쓰는 브라우저 — 이번 화면에서만 기억
-    }
-  }
-
   async function download() {
     if (list === null || busy) {
       return
@@ -96,7 +69,7 @@ function NeisExport() {
     setBusy(true)
     setError("")
     try {
-      await downloadNeisFile(query, values)
+      await downloadNeisFile(query)
       setDownloaded(list.rows.filter((row) => row.issues.length === 0 && row.uploaded_at === null).map((row) => row.key))
       load() // 제목이 매겨졌다
     } catch (err) {
@@ -142,25 +115,9 @@ function NeisExport() {
           </span>
         )}
       </div>
-      <details className="export-values">
-        <summary>파일에 들어갈 값 (처음 한 번): {values.category}, {values.wee}, {values.affiliation}</summary>
-        <div className="export-fields">
-          <label>상담분류
-            <select value={values.category} onChange={(e) => saveValues({ ...values, category: e.target.value })}>
-              {CATEGORIES.map((one) => <option key={one} value={one}>{one}</option>)}
-            </select>
-          </label>
-          <label>Wee설치여부
-            <select value={values.wee} onChange={(e) => saveValues({ ...values, wee: e.target.value })}>
-              {WEE.map((one) => <option key={one} value={one}>{one}</option>)}
-            </select>
-          </label>
-          <label>상담사소속
-            <input list="neis-affiliations" value={values.affiliation} maxLength={30} onChange={(e) => saveValues({ ...values, affiliation: e.target.value })} />
-            <datalist id="neis-affiliations">{AFFILIATIONS.map((one) => <option key={one} value={one} />)}</datalist>
-          </label>
-        </div>
-      </details>
+      {settings !== null && (
+        <p className="export-values">파일 값: {settings.me.neis_category}, {settings.school.wee}, {settings.me.neis_affiliation} <Link to="/settings">학교 설정</Link></p>
+      )}
 
       {error && <p className="form-error">{error}</p>}
       {list === null && !error && <p className="muted">불러오는 중…</p>}

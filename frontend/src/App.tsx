@@ -20,6 +20,7 @@ import StudentPage from "./pages/StudentPage"
 import StudentsPage from "./pages/StudentsPage"
 import StudentRegisterPage from "./pages/StudentRegisterPage"
 import SchedulePage from "./pages/SchedulePage"
+import SettingsPage from "./pages/SettingsPage"
 
 // 주소 ↔ 화면 표. 로그인 화면은 누구나, 나머지는 문지기(RequireLogin)를 지나야 들어간다
 function App() {
@@ -50,6 +51,7 @@ function App() {
             <Route path="/runs/:runId/code" element={<RunCodePage />} />  {/* 다른 기기에서 실시: 코드 화면 (F6) */}
             <Route path="/runs/:runId/paper" element={<PaperEntryPage />} />
             <Route path="/exports" element={<ExportsPage />} />  {/* 실적 내보내기 (F9-b) — '관리' 창의 링크 */}
+            <Route path="/settings" element={<SettingsPage />} />  {/* 학교 설정 (F14-a) — '관리' 창의 링크 */}
             <Route path="/planned" element={<PlannedPage />} />  {/* 준비 중인 기능 (F1, 결정 27) — 메뉴가 아니라 머리말 이름 옆 링크 */}
             <Route path="*" element={<p>없는 주소입니다. <Link to="/">← 홈으로</Link></p>} />
           </Route>

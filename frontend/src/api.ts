@@ -5,7 +5,7 @@ import type {
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
     LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, SessionBrief, SessionCreate, SessionOut,
-    NeisList, NeisQuery, NeisValues, LedgerOut, RecordOut, CertificateOut, FormKind, FormOut, FormSpec,
+    NeisList, NeisQuery, LedgerOut, RecordOut, CertificateOut, FormKind, FormOut, FormSpec, SettingsOut, SchoolSettings, MySettings,
 } from "./types"
 import { getTestRun } from "./testMode"
 
@@ -694,10 +694,10 @@ async function apiDownload(path: string, init: RequestInit): Promise<void> {
     URL.revokeObjectURL(url)
 }
 
-export function downloadNeisFile(query: NeisQuery, values: NeisValues): Promise<void> {
+export function downloadNeisFile(query: NeisQuery): Promise<void> {   // 값 셋(상담분류 · Wee설치여부 · 상담사소속)은 서버가 학교 설정 · 내 나이스 값에서 (F14-a)
     return apiDownload("/api/exports/neis/file", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ start: query.start || null, end: query.end || null, pending: query.pending, values }),
+        body: JSON.stringify({ start: query.start || null, end: query.end || null, pending: query.pending }),
     })
 }
 
@@ -742,6 +742,19 @@ export function saveForm(kind: FormKind, spec: FormSpec): Promise<FormOut> {
 
 export function resetForm(kind: FormKind): Promise<FormOut> {
     return apiFetch<FormOut>(`/api/exports/forms/${kind}`, { method: "DELETE" })
+}
+
+// 학교 설정 (F14-a): 학교 공용 설정(이름 · Wee 설치 · 2학기 시작일 · 교시)과 내 나이스 값 — 저장은 각각, 응답은 둘 다
+export function getSettings(): Promise<SettingsOut> {
+    return apiFetch<SettingsOut>("/api/settings")
+}
+
+export function saveSchoolSettings(body: Omit<SchoolSettings, "updated_at" | "updated_by">): Promise<SettingsOut> {
+    return apiFetch<SettingsOut>("/api/settings/school", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+}
+
+export function saveMySettings(body: MySettings): Promise<SettingsOut> {
+    return apiFetch<SettingsOut>("/api/settings/me", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
 }
 
 // 학생 기기의 요청: 실시 토큰만 붙인다. 상담사용 apiFetch를 거치지 않는다 — 401이 와도 상담사 만료 창이 아니라 그 자리의 문구로

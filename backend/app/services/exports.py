@@ -23,6 +23,7 @@ from ..core.clock import school_year_of
 from ..models import Counselor, ScheduleItem, SessionNote, Student
 from . import neis as neis_service
 from .forms import default_spec
+from .settings import school_values   # 대장의 학교 이름 (F14-a)
 
 NEIS_COLUMNS = ["상담분류", "Wee설치여부", "대분류", "중분류", "상담구분", "상담인원", "학년도", "상담일자", "학년", "성별",
                 "상담제목", "상담내용", "상담시간(시)", "상담시간(분)", "상담사소속", "상담매체구분"]   # 가이드 p.129 순서 — 왼쪽부터 순서대로여야 나이스 콤보가 맞는다
@@ -247,7 +248,7 @@ class LedgerRow:
     student_id: int
     case_id: int | None
     case_no: str | None           # 고유번호 '2026-001'
-    seat: str                     # 그날의 학년-반 '2-1' — 서식의 '(학교)-학년-반'(학교 이름은 F14 프로필 뒤)
+    seat: str                     # 그날의 학년-반 '2-1' — 서식의 '(학교)-학년-반', 학교 설정에 이름이 있으면 '이음중학교-2-1'(F14-a)
     student_name: str
     group: str | None
     neis_type: str | None
@@ -279,6 +280,7 @@ def ledger_rows(db: Session, counselor: Counselor, start: date, end: date) -> li
                      .filter(SessionNote.counselor_id == counselor.id, SessionNote.discarded_at.is_(None), SessionNote.kind.in_(("student", "guardian")),
                      SessionNote.held_at >= datetime.combine(start, time.min), SessionNote.held_at < datetime.combine(end + timedelta(days=1), time.min))
              .order_by(SessionNote.held_at, SessionNote.id).all())
+    school = school_values(db)["name"]   # 서식의 '(학교)-학년-반' — 학교 이름이 있으면 앞에 붙인다(F14-a)
     rows = []
     for no, note in enumerate(notes, start=1):
         kind = neis_service.neis_types()["kinds"][note.kind]
@@ -290,7 +292,7 @@ def ledger_rows(db: Session, counselor: Counselor, start: date, end: date) -> li
             opinion = auto_line(kind["group"], note.neis_type)
         rows.append(LedgerRow(
             no=no, held_at=note.held_at, minutes=note.minutes, title=note.neis_title, student_id=student.id, case_id=note.case_id,
-            case_no=note.case.case_no if note.case is not None else None, seat=f"{grade}-{class_no}", student_name=student.name,
+            case_no=note.case.case_no if note.case is not None else None, seat=f"{school}-{grade}-{class_no}" if school else f"{grade}-{class_no}", student_name=student.name,
             group=kind["group"], neis_type=note.neis_type, opinion=opinion, plan=note.next_plan,
             target="학생" if note.kind == "student" else "보호자", method=METHOD_LABEL[note.method],
         ))

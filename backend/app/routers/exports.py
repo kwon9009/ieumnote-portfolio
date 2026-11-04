@@ -1,7 +1,7 @@
 """실적 내보내기 (F9-b, 결정 56): 나이스 업로드 파일.
 
 GET  /exports/neis            내 나이스 줄(기간 · 아직 안 올린 줄) — 올릴 줄 · 채울 줄
-POST /exports/neis/file       엑셀(18열) — 올릴 줄만, 상담제목을 매기고 고정, 접속기록 export_neis
+POST /exports/neis/file       엑셀(16열) — 올릴 줄만, 상담제목을 매기고 고정, 값 셋은 학교 설정 · 내 나이스 값(F14-a), 접속기록 export_neis
 POST /exports/neis/uploaded   '나이스에 올렸음' 표시 · 취소 — 접속기록 mark_neis
 GET  /exports/ledger          상담관리대장 줄(기간) — 접속기록 view_ledger (F9-b-②)
 POST /exports/ledger/file     대장 엑셀 — 접속기록 export_ledger
@@ -28,6 +28,7 @@ from ..schemas.exports import (CertificateOut, FormOut, FormSpecIn, LedgerFileIn
                                UploadedIn, UploadedOut)
 from ..services.exports import assign_titles, certificate, ledger_rows, ledger_workbook, neis_rows, neis_workbook, period_label, student_record
 from ..services.forms import KINDS, check_spec, form_out, load_spec, reset_spec, save_spec
+from ..services.settings import my_values, school_values   # 나이스 파일의 상담분류 · 상담사소속(내 값) · Wee설치여부(학교 설정), F14-a
 
 router = APIRouter(prefix="/exports", tags=["exports"])
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -78,7 +79,8 @@ def neis_file(
     db.add(AuditLog(counselor_id=counselor.id, action="export_neis", target_type="counselor", target_id=counselor.id,
                     detail=f"{label} {len(ready)}줄" + (" 안 올린 줄만" if body.pending else "")))
     db.commit()
-    data = neis_workbook(ready, body.values.category, body.values.wee, body.values.affiliation)
+    mine = my_values(counselor)   # 값 셋은 학교 설정 · 내 나이스 값에서(F14-a) — 화면이 보내던 값은 더 받지 않는다
+    data = neis_workbook(ready, mine["neis_category"], school_values(db)["wee"], mine["neis_affiliation"])
     return _xlsx(data, f"neis_{label}")
 
 

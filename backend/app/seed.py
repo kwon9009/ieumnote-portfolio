@@ -6,6 +6,7 @@
 
 """
 import argparse
+import json
 import os
 import random
 from datetime import date, datetime, time, timedelta
@@ -16,9 +17,10 @@ from .core.clock import current_school_year, now_kst
 from .core.config import APP_ENV, DEMO_PASSWORD  # 데모 계정 비밀번호는 설정에서 (시연 서버는 .env에 다른 값)
 from .core.security import hash_password
 from .database import Base, SessionLocal
-from .models import Assessment, AssessmentRun, Case, Counselor, Memo, RiskAlert, ScheduleItem, SessionNote, Student
+from .models import Assessment, AssessmentRun, Case, Counselor, Memo, RiskAlert, ScheduleItem, SchoolSetting, SessionNote, Student
 from .services.builtin_assessments import sync_builtin_assessments
 from .services.run_summary import administered_suffix
+from .services.settings import DEFAULT_PERIODS
 from .services.scoring import score
 
 # 전교생 규모 측정용 가상 학생 (F4 — --bulk N, add_bulk_school)
@@ -63,6 +65,9 @@ def run(bulk: int = 0) -> None:
     )
     db.add_all([seoyeon, jihun])
     db.flush()  # 여기까지를 DB에 반영해서 id를 발급받는다 (아래에서 FK로 써야 하므로)
+
+    # ── 학교 설정 한 줄 (F14-a) — 가상 학교 이름, 나머지는 기본값. 확인서 · 대장에 학교 이름이 보이게 ──
+    db.add(SchoolSetting(id=1, name="이음중학교", wee="Wee클래스", second_term_from="09-01", periods=json.dumps(DEFAULT_PERIODS), updated_by=seoyeon.id, updated_at=now_kst()))
 
     # ── 학생 10명 — 자리(학년-반-번호)와 가상 이름. 코드 '2-1-07'은 저장하지 않고 자리에서 계산된다 (4-9) ──
     #    이름은 전부 지어낸 것(시연 뱃지 '가상 데이터'). 실제 학생 명단은 정식으로 쓰기 전까지 어디에도 넣지 않는다

@@ -1,4 +1,4 @@
-"""실적 내보내기 스키마 (F9-b): 나이스 업로드 파일의 줄 · 선택 값 · '올렸음' 표시, 상담관리대장(F9-b-②), 학생별 상담기록 · 상담 사실 확인서(F9-b-③), 문서 양식(F9-b-④)"""
+"""실적 내보내기 스키마 (F9-b): 나이스 업로드 파일의 줄 · '올렸음' 표시, 상담관리대장(F9-b-②), 학생별 상담기록 · 상담 사실 확인서(F9-b-③), 문서 양식(F9-b-④)"""
 from datetime import date, datetime
 from typing import Annotated, Literal
 
@@ -40,18 +40,11 @@ class NeisListOut(BaseModel):
     uploaded: int                 # 이미 올린 줄(기간 보기에서)
 
 
-class NeisValues(BaseModel):
-    """처음 한 번 고르는 값 셋 — 학교마다 달라 화면이 기억한다(F14 학교 프로필로 옮긴다). 보기와 기본값은 가이드 p.78 · p.129 · p.135의 값(결정 75)"""
-    category: Literal["전문상담", "순회상담"] = "전문상담"
-    wee: Literal["Wee클래스", "Wee센터"] = "Wee클래스"
-    affiliation: Value = "전문상담교사"   # 가이드 예시: 전문상담교사 · 전문상담사 · 임상심리사 — 그 밖은 직접
-
-
 class NeisFileIn(BaseModel):
+    """값 셋(상담분류 · Wee설치여부 · 상담사소속)은 보내지 않는다 — 학교 설정 · 내 나이스 값에서 읽는다(F14-a, schemas/settings.py)"""
     start: date | None = None
     end: date | None = None
     pending: bool = True          # 아직 안 올린 줄만
-    values: NeisValues = Field(default_factory=NeisValues)
 
 
 class UploadedIn(BaseModel):

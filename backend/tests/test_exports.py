@@ -104,7 +104,9 @@ def test_file_has_16_official_columns_assigns_titles_once_and_skips_fill_rows(cl
     second = note(client, me, case_id, "2026-09-01T16:00:00", kind="guardian", method="phone", minutes=20, neis_type="학생관련상담", neis_line="보호자와 통화")
     broken = note(client, me, case_id, "2026-09-02T14:00:00", minutes=None)
 
-    response = client.post("/api/exports/neis/file", json={"start": "2026-09-01", "end": "2026-09-30", "values": {"category": "순회상담", "wee": "Wee센터", "affiliation": "전문상담사"}}, headers=me)
+    assert client.put("/api/settings/me", json={"neis_category": "순회상담", "neis_affiliation": "전문상담사"}, headers=me).status_code == 200   # 값 셋은 설정에서 (F14-a)
+    assert client.put("/api/settings/school", json={"wee": "Wee센터", "periods": ["09:00"]}, headers=me).status_code == 200
+    response = client.post("/api/exports/neis/file", json={"start": "2026-09-01", "end": "2026-09-30"}, headers=me)
 
     assert response.status_code == 200, response.text
     assert response.headers["content-type"].startswith("application/vnd.openxmlformats") and 'filename="neis_2026-09-01_2026-09-30.xlsx"' in response.headers["content-disposition"]
@@ -126,6 +128,7 @@ def test_file_has_16_official_columns_assigns_titles_once_and_skips_fill_rows(cl
 
 
 def test_file_with_nothing_ready_is_404_and_values_default(client, login_as):
+    """값 셋을 저장한 적 없으면 가이드 p.129 예시의 기본값(F14-a: 설정에서 읽는다)"""
     me = login_as("test@school.kr")
     assert client.post("/api/exports/neis/file", json={"start": "2030-01-01", "end": "2030-01-31"}, headers=me).status_code == 404
     case_id = case_of(client, me, "2-1-07")["latest_case"]["id"]
@@ -133,7 +136,6 @@ def test_file_with_nothing_ready_is_404_and_values_default(client, login_as):
     sheet = load_workbook(BytesIO(client.post("/api/exports/neis/file", json={"pending": True}, headers=me).content)).active
     first = [cell.value for cell in sheet[2]]
     assert (first[0], first[1], first[14]) == ("전문상담", "Wee클래스", "전문상담교사")   # 값 셋의 기본 — 가이드 p.129 예시
-    assert client.post("/api/exports/neis/file", json={"values": {"category": "Wee클래스"}}, headers=me).status_code == 422   # 보기 밖의 값
     assert client.post("/api/exports/neis/file", json={"start": "2026-09-30", "end": "2026-09-01"}, headers=me).status_code == 422
 
 

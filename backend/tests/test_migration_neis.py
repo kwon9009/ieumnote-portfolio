@@ -15,7 +15,7 @@ from app.core import crypto
 BACKEND = Path(__file__).resolve().parents[1]
 BEFORE = "e1f2a3b4c5d6"   # 칸 암호화 (F5-1b)
 THIS = "f2a3b4c5d6e7"     # 나이스 칸 (F9-a)
-HEAD = "e1f0a9b8c7d6"     # 코드의 head(F7 class_sessions) — 서버 시작 검사의 문구가 가리키는 단계
+HEAD = "f2a1b0c9d8e7"     # 코드의 head(F7 class_sessions) — 서버 시작 검사의 문구가 가리키는 단계
 
 
 def alembic(db_path: Path, *args: str, data_key: str | None = None) -> subprocess.CompletedProcess:

@@ -1,29 +1,22 @@
 import { Fragment, useCallback, useEffect, useState } from "react"
 import type { ReactNode } from "react"
+import { Link } from "react-router"
 
 import FormEditor from "./FormEditor"
 import StudentPick from "./StudentPick"
 import { whenText } from "./LedgerExport"
 import { ApiError, getCertificate, getForm, getMe } from "../api"
 import { schoolYearOf, todayISO } from "../format"
+import { useSettings } from "../settings"
 import type { CertificateOut, FormField, FormGroup, FormOut, StudentListItem } from "../types"
 
 // 상담 사실 확인서 (F9-b-③, 결정 76): 17개 시도교육청 공동 「가정형 위(Wee)센터 매뉴얼」(자료 24-12) [2-Ⅱ-8] 상담 사실 확인서(예시)의 칸 그대로 —
 // 1. 인적 사항(성명 · 성별 · 학교 · 학년/반) 2. 상담 확인 내용(상담 확인서 요청 관련 기관 및 문서 번호 · 상담 일시 · 상담기관 및 상담장소 · 주요상담내용 · 참고사항)
 // "위와 같이 상담하였음을 확인합니다." · 날짜 · 확인자 서명 · 학교장. 외부 제출용이라 상세 일지는 싣지 않는다 — 상담 일시는 기록에서 자동, 나머지 칸은 상담사가 적는다.
-// 학교 이름은 이 브라우저가 기억한다(F14 학교 프로필로 옮긴다). 대전광역시교육청 양식은 웹에 없어 공통 양식을 쓴다(2026-11-04).
+// 학교 이름은 학교 설정(F14-a)에서 — 비어 있으면 설정으로 가는 링크 한 줄. 대전광역시교육청 양식은 웹에 없어 공통 양식을 쓴다(2026-11-04).
 // 칸 · 문구는 양식(F9-b-④, FormEditor)을 따른다 — 적는 칸(요청 기관 · 장소 · 주요상담내용 · 참고사항)과 더한 빈 칸은 종이에 찍히지 않는 칸에서 적는다
-const SCHOOL_KEY = "ieumnote.school"
 const TYPED = new Set(["request", "place", "summary", "note"])   // 상담사가 적는 자료 칸
 type Period = "this" | "last" | "custom"
-
-function loadSchool(): string {
-  try {
-    return localStorage.getItem(SCHOOL_KEY) ?? ""
-  } catch {
-    return ""
-  }
-}
 
 function rangeOf(period: Period, today: string, custom: { start: string; end: string }): { start: string; end: string } {
   const year = schoolYearOf(today)
@@ -73,7 +66,9 @@ function CertificateExport() {
   const [form, setForm] = useState<FormOut | null>(null)
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState("")
-  const [school, setSchool] = useState(loadSchool)
+  const settings = useSettings()
+  const school = settings?.school.name ?? ""
+  const wee = settings?.school.wee ?? "Wee클래스"   // 상담기관 및 상담장소의 기본 — 학교 설정의 Wee 설치 구분 (F14-a)
   const [values, setValues] = useState<Record<string, string>>({})
   const [date, setDate] = useState(today)
   const [confirmer, setConfirmer] = useState("")
@@ -113,20 +108,11 @@ function CertificateExport() {
     return () => { stale = true }
   }, [student, rangeKey])
 
-  function saveSchool(value: string) {
-    setSchool(value)
-    try {
-      localStorage.setItem(SCHOOL_KEY, value)
-    } catch {
-      // 저장소를 못 쓰는 브라우저 — 이번 화면에서만
-    }
-  }
-
   function setValue(key: string, value: string) {
     setValues((current) => ({ ...current, [key]: value }))
   }
 
-  const place = values.place || (school ? `${school} Wee클래스` : "Wee클래스")
+  const place = values.place || (school ? `${school} ${wee}` : wee)
 
   // 자료 키 → 종이에 찍히는 값
   function cellOf(key: string, source: string | null): ReactNode {
@@ -151,7 +137,7 @@ function CertificateExport() {
   const person = groups[0]
   const content = groups[1]
   const texts = form?.spec.texts ?? {}
-  // 적는 칸의 차례: 학교 → 적는 자료 칸(양식 차례) → 더한 빈 칸 → 날짜 · 확인자
+  // 적는 칸의 차례: 적는 자료 칸(양식 차례) → 더한 빈 칸 → 날짜 · 확인자. 학교는 설정에서
   const typed = groups.flatMap((group) => group.fields.map((field, index) => ({ group, index, field })))
     .filter(({ field }) => field.show && field.source !== null && TYPED.has(field.source))
   const extra = groups.flatMap((group) => group.fields.map((field, index) => ({ group, index, field }))).filter(({ field }) => field.show && field.source === null)
@@ -174,8 +160,8 @@ function CertificateExport() {
               </span>
             )}
           </div>
+          {school === "" && <p className="muted export-note">학교 이름이 비어 있습니다. <Link to="/settings">학교 설정</Link></p>}
           <div className="doc-fields">
-            <label>학교<input value={school} maxLength={40} placeholder="예: 대전○○중학교" onChange={(e) => saveSchool(e.target.value)} /></label>
             {typed.map(({ group, index, field }) => {
               const key = valueKey(group, index, field)
               if (field.source === "summary") {

@@ -5,6 +5,7 @@ import { nowISO, scheduleRange, studentLabel, todayISO } from "../format"
 import { NOTE_KIND_LABEL, NOTE_METHOD_LABEL, SCHEDULE_KIND_LABEL } from "../labels"
 import type { AssessmentListItem, LogCreate, NeisTypes, NoteKind, NoteMethod, NoteOut, ScheduleItemOut, ScheduleKind } from "../types"
 import { confirmLeave, useDraft } from "../draft"
+import { periodsOf, useSettings } from "../settings"
 import { namesInLine } from "./NoteForm"
 
 // 상담일지 추가 (결정 64, 다른 상담 도구와 같은 한 양식): 일정과 일지를 한 번에 적는다.
@@ -16,7 +17,6 @@ const RELATIONS: NoteKind[] = ["student", "guardian", "teacher", "other"]
 const MINUTE_CHOICES = [10, 20, 30, 45, 50, 60] // 상담 시간 선택 버튼 — 그 밖은 '직접'
 const DEFAULT_MINUTES: Record<NoteKind, number> = { student: 60, guardian: 20, teacher: 20, other: 20 } // 다른 상담 도구 기본 60분, 전화 상담은 20분
 const QUICK_MINUTES = 10 // 빠른 상담일지: 복도 · 교무실에서 잠깐
-const PERIODS: [string, string][] = [["1교시", "09:00"], ["2교시", "09:55"], ["3교시", "10:50"], ["4교시", "11:45"], ["5교시", "13:30"], ["6교시", "14:25"], ["7교시", "15:20"]]
 export const LOG_EXAMPLE = "예: 담임 의뢰로 첫 만남. 요즘 잠을 잘 못 자고 친구와 멀어졌다고 함. 다음 주까지 잠든 시각을 적어 오기로 함" // 상세 일지 칸의 예시 (결정 69)
 export const PLAN_EXAMPLE = "예: 다음 주 같은 시간, 수면 기록 확인"
 const NEIS_FIELD_WORDS = ["상담 시간", "간결 일지", "상담구분", "방법을"] // 서버 422 문장이 이 칸을 가리키면 접힌 묶음을 펼쳐 보여 준다
@@ -58,6 +58,7 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
   onCancel?: () => void
 }) {
   const fixedKind = fixedStudent !== undefined || schedule !== undefined
+  const periods = periodsOf(useSettings()) // 교시 시각은 학교 설정 (F14-a)
   const firstRelation: NoteKind = schedule?.relation ?? "student"
   const firstStartsAt = schedule ? schedule.starts_at.slice(0, 16) : initialStartsAt ? initialStartsAt.slice(0, 16) : fixedKind || quick ? nowISO() : defaultStartsAt()
   const [kind, setKind] = useState<ScheduleKind>("student")
@@ -238,10 +239,10 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
           <input className="schedule-when" type="datetime-local" value={startsAt} min={range.min} max={range.max} onChange={(e) => changeStartsAt(e.target.value)} required />
         </label>
         <div className="period-chips" role="group" aria-label="교시">
-          {PERIODS.map(([label, clock]) => (
-            <button type="button" key={label} className="chip period-chip" aria-pressed={startsAt.slice(11, 16) === clock}
+          {periods.map((clock, index) => (
+            <button type="button" key={index} className="chip period-chip" aria-pressed={startsAt.slice(11, 16) === clock}
               onClick={() => changeStartsAt(`${(startsAt.length >= 10 ? startsAt : defaultStartsAt()).slice(0, 10)}T${clock}`)}>
-              {label}
+              {index + 1}교시
             </button>
           ))}
         </div>

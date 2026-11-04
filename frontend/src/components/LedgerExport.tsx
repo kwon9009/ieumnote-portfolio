@@ -4,12 +4,13 @@ import { Link } from "react-router"
 import FormEditor from "./FormEditor"
 import { ApiError, downloadLedgerFile, getForm, getLedger, submitLedger } from "../api"
 import { clockText, dateText, schoolYearOf, todayISO } from "../format"
+import { DEFAULT_TERM, termRange, useSettings } from "../settings"
 import type { FormField, FormOut, LedgerOut, LedgerRow } from "../types"
 
 // 상담관리대장 (F9-b-②, 결정 41 · 56 · 75): 「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.80 서식(예시) 그대로 —
 // 연번 · 상담 일시 · NEIS 상담현황 상담제목 · 내담자((학교)-학년-반 · 성명) · 상담주제(중분류 · 상담구분) · 상담의견 · 조치계획. 대분류 '상담'(개인상담 · 학부모상담)만.
 // 월 단위 결재 붙임이라 기간 버튼은 지난 달이 기본. 화면의 표가 곧 인쇄되는 장이고(가로 A4), 엑셀도 같은 줄. '이름 가리기'는 다른 사람에게 보여 줄 때만.
-// '결재 올림'은 이 기간의 끝 날짜를 표시해 두는 것 — 다음 대장이 어디서 시작하는지 잊지 않게. 학교 이름은 F14 프로필 뒤.
+// '결재 올림'은 이 기간의 끝 날짜를 표시해 두는 것 — 다음 대장이 어디서 시작하는지 잊지 않게. 학교 이름은 학교 설정(F14-a) — 서버가 '(학교)-학년-반'에 붙인다. 학기 기간도 설정의 2학기 시작일.
 // 칸은 양식(F9-b-④, FormEditor)을 따른다 — 이름 · 순서 · 보임 · 빈 칸 · 윗줄 묶음. 엑셀도 같은 양식(서버)
 type Period = "last" | "this" | "first" | "second" | "custom"
 const PERIODS: [Period, string][] = [["last", "지난 달"], ["this", "이번 달"], ["first", "1학기"], ["second", "2학기"], ["custom", "직접"]]
@@ -26,12 +27,11 @@ function monthRange(today: string, back: number): { start: string; end: string }
   return { start: iso(new Date(year, month, 1)), end: iso(new Date(year, month + 1, 0)) }
 }
 
-function rangeOf(period: Period, today: string, custom: { start: string; end: string }): { start: string; end: string } {
+function rangeOf(period: Period, today: string, custom: { start: string; end: string }, secondFrom: string): { start: string; end: string } {
   const year = schoolYearOf(today)
   if (period === "last") return monthRange(today, 1)
   if (period === "this") return monthRange(today, 0)
-  if (period === "first") return { start: `${year}-03-01`, end: `${year}-08-31` }
-  if (period === "second") return { start: `${year}-09-01`, end: iso(new Date(year + 1, 2, 0)) } // 2월 말일
+  if (period === "first" || period === "second") return termRange(year, period, secondFrom) // 학교 설정의 2학기 시작일 (F14-a)
   return custom
 }
 
@@ -96,7 +96,8 @@ function LedgerExport() {
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
 
-  const range = rangeOf(period, today, custom)
+  const settings = useSettings()
+  const range = rangeOf(period, today, custom, settings?.school.second_term_from ?? DEFAULT_TERM)
   const rangeKey = `${range.start}|${range.end}`
 
   useEffect(() => {

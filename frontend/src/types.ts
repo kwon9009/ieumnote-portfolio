@@ -697,7 +697,10 @@ export type NeisRow = {
     schedule_id: number | null
 }
 export type NeisList = { rows: NeisRow[]; ready: number; fill: number; uploaded: number }
-export type NeisValues = { category: string; wee: string; affiliation: string }   // 처음 한 번 고르는 값 셋 — 이 브라우저가 기억한다(F14 학교 프로필로)
+// 학교 설정 (F14-a, 결정 78) — schemas/settings.py. 학교 공용(이름 · Wee 설치 · 2학기 시작일 'MM-DD' · 교시 시각) + 내 나이스 값(상담분류 · 상담사소속) + 보기(가이드 p.129)
+export type SchoolSettings = { name: string; wee: string; second_term_from: string; periods: string[]; updated_at: string | null; updated_by: string | null }
+export type MySettings = { neis_category: string; neis_affiliation: string }
+export type SettingsOut = { school: SchoolSettings; me: MySettings; options: { category: string[]; wee: string[]; affiliation: string[] } }
 export type NeisQuery = { start?: string; end?: string; pending: boolean }
 
 // 상담관리대장 (F9-b-②, 결정 41 · 56): 한국청소년정책연구원 양식의 줄 — schemas/exports.py LedgerRowOut
