@@ -50,7 +50,7 @@ function StudentPick({ onPick }: { onPick: (student: StudentListItem | null) => 
     return (
       <div className="pick-chosen">
         <span className="pick-name">{studentLabel(picked)}</span>
-        <button type="button" className="link-button" onClick={() => choose(null)}>바꾸기</button>
+        <button type="button" className="link-button" onClick={() => choose(null)}>변경</button>
       </div>
     )
   }

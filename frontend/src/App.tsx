@@ -20,7 +20,6 @@ import StudentPage from "./pages/StudentPage"
 import StudentsPage from "./pages/StudentsPage"
 import StudentRegisterPage from "./pages/StudentRegisterPage"
 import SchedulePage from "./pages/SchedulePage"
-import SheetPrintPage from "./pages/SheetPrintPage"
 
 // 주소 ↔ 화면 표. 로그인 화면은 누구나, 나머지는 문지기(RequireLogin)를 지나야 들어간다
 function App() {
@@ -45,7 +44,6 @@ function App() {
             <Route path="/students/:studentId" element={<StudentPage />} />
             <Route path="/cases/:caseId" element={<CasePage />} />
             <Route path="/assess" element={<AssessStartPage />} />
-            <Route path="/assess/sheet/:assessmentId" element={<SheetPrintPage />} />  {/* 인쇄용 검사지 (F8) */}
             <Route path="/assess/class" element={<ClassStartPage />} />  {/* 학급 실시 열기 (F7) */}
             <Route path="/class/:sessionId" element={<ClassSessionPage />} />  {/* 학급 실시 진행 현황 (F7) */}
             <Route path="/runs/:runId" element={<RunResultPage />} />

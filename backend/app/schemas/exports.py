@@ -1,4 +1,4 @@
-"""실적 내보내기 스키마 (F9-b): 나이스 업로드 파일의 줄 · 선택 값 · '올렸음' 표시, 상담관리대장(F9-b-②), 학생별 상담기록 · 상담 사실 확인서(F9-b-③)"""
+"""실적 내보내기 스키마 (F9-b): 나이스 업로드 파일의 줄 · 선택 값 · '올렸음' 표시, 상담관리대장(F9-b-②), 학생별 상담기록 · 상담 사실 확인서(F9-b-③), 문서 양식(F9-b-④)"""
 from datetime import date, datetime
 from typing import Annotated, Literal
 
@@ -78,6 +78,8 @@ class LedgerRowOut(BaseModel):
     neis_type: str | None
     opinion: str | None           # 상담의견 — 나이스 한 줄 또는 자동 문장
     plan: str | None              # 조치계획 — 다음 계획
+    target: str                   # 학생 · 보호자 — 양식의 '더 보일 수 있는 칸'(F9-b-④)
+    method: str                   # 대면 · 비대면(전화) · 비대면(온라인)
 
 
 class LedgerOut(BaseModel):
@@ -164,3 +166,45 @@ class CertificateOut(BaseModel):
     types: list[str]              # 학생 회기의 상담구분(중복 없이, 처음 나온 순서) — 주요상담내용의 기본 글
     start: date
     end: date
+
+
+# ── 문서 양식 (F9-b-④, 결정 77) — services/forms.py의 spec 모양. 길이 · 빈칸은 여기서, 문서에 맞는지는 check_spec이 본다 ──
+FieldLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]
+
+
+class FormFieldIn(BaseModel):
+    source: Annotated[str, StringConstraints(max_length=30)] | None = None   # 자료 키 — null이면 직접 적는 빈 칸
+    label: FieldLabel
+    show: bool = True
+    over: Short | None = None     # 대장의 윗줄 묶음 이름(내담자 · 상담주제)
+
+
+class FormGroupIn(BaseModel):
+    key: Annotated[str, StringConstraints(max_length=30)]
+    label: Short | None = None    # 묶음 제목 — 확인서의 '1. 인적 사항'
+    fields: list[FormFieldIn] = Field(max_length=24)
+
+
+class FormSpecIn(BaseModel):
+    title: Short
+    groups: list[FormGroupIn] = Field(max_length=4)
+    texts: dict[str, Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]] = {}
+
+
+class FormSourceOut(BaseModel):
+    """편집 화면의 자료 항목"""
+    label: str                    # 공식 양식의 이름
+    group: str
+    wide: bool
+
+
+class FormOut(BaseModel):
+    kind: str
+    spec: FormSpecIn
+    is_default: bool              # 고친 줄이 없다 = 공식 양식 그대로
+    basis: str                    # 공식 근거
+    updated_at: datetime | None
+    updated_by: str | None        # 마지막으로 고친 상담사 이름
+    sources: dict[str, FormSourceOut]
+    text_labels: dict[str, str]

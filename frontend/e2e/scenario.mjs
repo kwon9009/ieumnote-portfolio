@@ -50,7 +50,7 @@ try {
 
   // 2. 띠의 미확인 위기 알림 확인
   const bandText = await evaluate("document.querySelector('.crisis-band-text')?.innerText.replace(/\\s+/g, ' ')")
-  await click("document.querySelector('.crisis-band .ack-button')", "띠 확인하기")
+  await click("document.querySelector('.crisis-band .ack-button')", "띠 확인")
   await waitFor("!document.querySelector('.crisis-band')", 6000)
   // 확인한 알림은 헤더 '알림' 창에 남는다(홈엔 알림 내역이 없다 — 결정 60): 창을 열어 그 줄을 읽고 닫는다
   await click("document.querySelector('.alerts-button')", "헤더 알림")
@@ -86,7 +86,7 @@ try {
   await waitFor("/^\\/runs\\/\\d+\\/paper$/.test(location.pathname) && !!document.querySelector('.paper-row[role=radiogroup]')")
   await sleep(300)
   for (const key of ["1", "1", "0", "2", "1", "0", "1", "1", "0"]) await press(key)
-  await click("document.querySelector('.paper-submit')", "채점하기")
+  await click("document.querySelector('.paper-submit')", "채점")
   await waitFor("/^\\/runs\\/\\d+$/.test(location.pathname) && !!document.querySelector('.result-summary')")
   step("다른 학생 PHQ-A 종이 실시 · 채점", { path: await evaluate("location.pathname"), total: await evaluate("document.querySelector('.result-total')?.innerText.replace(/\\s+/g, ' ')") })
 

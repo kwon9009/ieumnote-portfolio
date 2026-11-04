@@ -715,6 +715,8 @@ export type LedgerRow = {
     neis_type: string | null
     opinion: string | null        // 상담의견 — 나이스 한 줄 또는 자동 문장
     plan: string | null           // 조치계획 — 다음 계획
+    target: string                // 학생 · 보호자 — 양식의 '더 보일 수 있는 칸'(F9-b-④)
+    method: string                // 대면 · 비대면(전화) · 비대면(온라인)
 }
 export type LedgerOut = { rows: LedgerRow[]; title: string; ledger_until: string | null }
 
@@ -759,3 +761,20 @@ export type RecordOut = { student: RecordStudent; cases: RecordCase[]; notes: Re
 export type CertificateSession = { held_at: string; minutes: number | null; kind: NoteKind; target: string; neis_type: string | null }
 export type CertificateOut = { student: RecordStudent; sessions: CertificateSession[]; counts: Record<string, number>; types: string[]; start: string; end: string }
 
+
+// 문서 양식 (F9-b-④, 결정 77) — services/forms.py의 spec 모양. 대장 · 기록 · 확인서의 칸 이름 · 순서 · 보임 · 빈 칸 · 문구. 나이스 파일은 양식이 없다
+export type FormKind = "ledger" | "record" | "certificate"
+export type FormField = { source: string | null; label: string; show: boolean; over: string | null }   // source null = 직접 적는 빈 칸, over = 대장의 윗줄 묶음
+export type FormGroup = { key: string; label: string | null; fields: FormField[] }                    // label null = 묶음 제목을 찍지 않는다
+export type FormSpec = { title: string; groups: FormGroup[]; texts: Record<string, string> }
+export type FormSource = { label: string; about: string; group: string; wide: boolean }                // 자료 칸 설명 — 편집 화면
+export type FormOut = {
+    kind: FormKind
+    spec: FormSpec
+    is_default: boolean           // 고친 줄이 없다 = 공식 양식 그대로
+    basis: string                 // 공식 근거
+    updated_at: string | null
+    updated_by: string | null     // 마지막으로 고친 상담사
+    sources: Record<string, FormSource>
+    text_labels: Record<string, string>
+}

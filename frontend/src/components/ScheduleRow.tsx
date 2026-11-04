@@ -212,14 +212,14 @@ function ScheduleRow({ item, links, onStatus, onMove, onDone }: {
             {links.assess && <Link to={links.assess}>검사 시작</Link>}
             <button type="button" className="line-button" ref={doneButton} onClick={() => { if (withNeis) { openFinish() } else { focusAfter.current = "done"; onStatus(item, "done") } }}>완료</button>
             <button type="button" className="line-button" onClick={() => onStatus(item, "cancelled")}>취소</button>
-            {onMove && !moving && <button type="button" className="line-button" onClick={() => setMoving(true)}>시각 옮기기</button>}
+            {onMove && !moving && <button type="button" className="line-button" onClick={() => setMoving(true)}>시각 변경</button>}
           </span>
         )}
         {item.status === "done" && (
           // 흐린 글자만으로 알리지 않는다 — '완료' 글자를 같이 (F1, 피드백 ⑨ · ⑪)
           <span className="schedule-actions">
             <span className="schedule-state">완료</span>
-            <button type="button" className="line-button" ref={undoButton} onClick={() => { focusAfter.current = "planned"; onStatus(item, "planned") }}>되돌리기</button>
+            <button type="button" className="line-button" ref={undoButton} onClick={() => { focusAfter.current = "planned"; onStatus(item, "planned") }}>완료 취소</button>
           </span>
         )}
         {item.status === "done" && NEIS_SCHEDULE_KINDS.includes(item.kind) && (
@@ -244,7 +244,7 @@ function ScheduleRow({ item, links, onStatus, onMove, onDone }: {
             <span className="schedule-done-unit">분</span>
             <input type="number" min={1} max={2000} value={headcount} placeholder="인원" aria-label="상담인원(명)" onChange={(e) => setHeadcount(e.target.value)} />
             <span className="schedule-done-unit">명</span>
-            <input type="text" className="schedule-done-line" value={line} maxLength={200} placeholder="나이스용 간결 일지 (비우면 자동으로 채웁니다)" aria-label="나이스용 간결 일지" onChange={(e) => setLine(e.target.value)} />
+            <input type="text" className="schedule-done-line" value={line} maxLength={200} placeholder="나이스 한 줄 (비우면 자동 입력)" aria-label="나이스용 간결 일지" onChange={(e) => setLine(e.target.value)} />
             <button type="button" className="line-button" disabled={busy || neis === null} onClick={saveFinish}>저장</button>
             <button type="button" className="line-button" disabled={busy} onClick={cancelFinish}>취소</button>
           </span>

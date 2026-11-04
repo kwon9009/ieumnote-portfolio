@@ -83,7 +83,7 @@ function ExternalResultForm({ titleId, studentId, initial, onSaved, onDeleted, o
 
   return (
     <form className="note-form external-form" onSubmit={handleSubmit} onChange={() => setTouched(true)}>
-      <h3 id={titleId}>{initial ? "외부 검사 결과 고치기" : "외부 검사 결과 기록"}</h3>
+      <h3 id={titleId}>{initial ? "외부 검사 결과 수정" : "외부 검사 결과 기록"}</h3>
       <div className="external-grid">
         <label>
           검사명
@@ -116,7 +116,7 @@ function ExternalResultForm({ titleId, studentId, initial, onSaved, onDeleted, o
       <div className="note-form-buttons">
         <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
         <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={saving}>취소</button>
-        {initial && <button type="button" className="line-button external-delete" onClick={handleDelete} disabled={saving}>지우기</button>}
+        {initial && <button type="button" className="line-button external-delete" onClick={handleDelete} disabled={saving}>삭제</button>}
       </div>
     </form>
   )

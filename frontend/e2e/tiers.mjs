@@ -118,7 +118,7 @@ async function audit(state, shown, clicked = "clicked") {
 }
 
 // 케이스 배치 (F4-4-b): 화면 순서 = 코드 순서 — 케이스 안 어디에도 order · 뒤집기(*-reverse) · dense가 없고, 두 열은 grid 위치를 지정하지 않는다.
-// aside(따로 읽는 영역)도 없다. 가로 스크롤이 없고 열 안의 펼친 입력창 · 그래프(학생 정보 · 일정 추가 · 종결 · 일지 고치기)가 열 폭을 넘지 않는다.
+// aside(따로 읽는 영역)도 없다. 가로 스크롤이 없고 열 안의 펼친 입력창 · 그래프(학생 정보 · 일정 추가 · 종결 · 일지 수정)가 열 폭을 넘지 않는다.
 // 오른쪽 열엔 검사 이력이 있고, 2단이면 두 열의 첫 내용(상태 표시줄 · '검사 이력' 제목)이 같은 높이에서 시작한다 — 열 상자 자체는 grid라 늘 같은 높이라서 첫 내용끼리 본다
 const LAYOUT = `(() => {
   const root = document.querySelector('.app-main .case')
@@ -196,7 +196,7 @@ try {
   await go(`${BASE}/students/new`)
   await audit("학생 등록", "!!document.querySelector('input[name=file]')")
 
-  // 케이스(2-1-07): 학생 정보 · 상담일지 추가 · 종결 · 일지 고치기(결정 69: 창으로) · 지운 일지 — 하나씩 열며
+  // 케이스(2-1-07): 학생 정보 · 상담일지 추가 · 종결 · 일지 수정(결정 69: 창으로) · 지운 일지 — 하나씩 열며
   const rows = (await api("GET", "/api/students")).body
   const haru = rows.find((row) => row.display_code === "2-1-07")
   await go(`${BASE}/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.case-head')")
@@ -210,15 +210,15 @@ try {
   await audit("케이스 '상담일지 추가' 창", "!!document.querySelector('.case .schedule-form')", await clickText(".notes-head button", "상담일지 추가"))  // 결정 69: 창으로 연다
   await layout("케이스 '상담일지 추가' 창")
   await clickText(".modal .note-form-buttons button", "취소"); await waitFor("!document.querySelector('.modal')", 3000)
-  await audit("케이스 '종결하기' 칸", "!!document.querySelector('.case-close')", await clickText(".case-meta button", "종결하기"))
-  await layout("케이스 '종결하기' 칸")
+  await audit("케이스 '종결' 칸", "!!document.querySelector('.case-close')", await clickText(".case-meta button", "종결"))
+  await layout("케이스 '종결' 칸")
   await go(`${BASE}/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.note-actions')")
-  await audit("케이스 일지 '고치기'", "!!document.querySelector('li.note .note-form')", await clickText(".note-actions button", "고치기"))
-  await layout("케이스 일지 '고치기'")
+  await audit("케이스 일지 '수정'", "!!document.querySelector('li.note .note-form')", await clickText(".note-actions button", "수정"))
+  await layout("케이스 일지 '수정'")
   await audit("케이스 지운 일지 펼침", "!!document.getElementById('discarded-notes')", await click(".discarded-notes > button"))
   await layout("케이스 지운 일지 펼침")
 
-  // 케이스 없는 학생 · 검사 시작 · 월간 일정 — 날짜 창은 시드 일정이 있는 오늘 칸을 열어 일정 줄의 단추와 '시각 옮기기' 칸까지 본다
+  // 케이스 없는 학생 · 검사 시작 · 월간 일정 — 날짜 창은 시드 일정이 있는 오늘 칸을 열어 일정 줄의 단추와 '시각 변경' 칸까지 본다
   const noCase = rows.find((row) => row.latest_case === null)
   if (!noCase) {
     check("학생 화면 '학생 정보' 칸: 케이스 없는 담당 학생이 없음(시드)", false)
@@ -232,7 +232,7 @@ try {
   await go(`${BASE}/schedule`)
   await audit("월간 일정", "!!document.querySelector('.calendar-cell')")
   await audit("월간 날짜 창(오늘)", "!!document.querySelector('.modal .schedule-list')", await click(".calendar-cell[aria-current=date]"))
-  await audit("월간 날짜 창 '시각 옮기기'", "!!document.querySelector('.modal .schedule-move')", await clickText(".modal .schedule-actions button", "시각 옮기기"))
+  await audit("월간 날짜 창 '시각 변경'", "!!document.querySelector('.modal .schedule-move')", await clickText(".modal .schedule-actions button", "시각 변경"))
   await clickText(".modal .schedule-move button", "취소"); await waitFor("!document.querySelector('.modal .schedule-move')")
   await audit("월간 날짜 창 '상담일지 추가'", "!!document.querySelector('.modal .schedule-form')", await clickText(".modal-head button", "상담일지 추가"))
 

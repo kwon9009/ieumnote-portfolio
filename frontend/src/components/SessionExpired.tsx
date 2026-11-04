@@ -210,7 +210,7 @@ function SessionExpired() {
         ) : (
           <>
             <h2 id="relogin-title">{reason === "locked" ? "잠겼습니다" : "로그인이 만료되었습니다"}</h2>
-            <p className="muted">{reason === "locked" ? "쓰던 내용은 그대로 있습니다. 비밀번호를 입력하면 이어서 할 수 있습니다." : "쓰던 내용은 그대로 있습니다. 비밀번호를 다시 입력하면 이어서 할 수 있습니다."}</p>
+            <p className="muted">작성 중인 내용은 그대로 유지됩니다.</p>
           </>
         )}
         <form onSubmit={handleSubmit}>
@@ -235,7 +235,7 @@ function SessionExpired() {
           </label>
           {error && <p className="form-error">{error}</p>}
           <button type="submit" disabled={submitting}>
-            {submitting ? "확인 중…" : testMode ? "확인" : reason === "locked" ? "잠금 풀기" : "다시 로그인"}
+            {submitting ? "확인 중…" : testMode ? "확인" : reason === "locked" ? "잠금 해제" : "다시 로그인"}
           </button>
         </form>
         {!testMode && (

@@ -16,6 +16,15 @@ function ExportsPage() {
   const wanted = searchParams.get("tab")
   const tab: Tab = TABS.some(([key]) => key === wanted) ? (wanted as Tab) : "neis"
 
+  // 탭을 바꿔도 고른 학생(?student=)은 기록 · 확인서 사이에서 그대로 — 나이스 · 대장 탭엔 학생이 없으니 뗀다 (F9-b-④에서 고침)
+  function open(key: Tab) {
+    const next = new URLSearchParams(searchParams)
+    if (key === "neis") next.delete("tab")
+    else next.set("tab", key)
+    if (key !== "record" && key !== "certificate") next.delete("student")
+    setSearchParams(next)
+  }
+
   return (
     <section className="exports" data-tab={tab}>
       <div className="exports-head">
@@ -23,7 +32,7 @@ function ExportsPage() {
       </div>
       <div className="export-tabs">
         {TABS.map(([key, label]) => (
-          <button key={key} type="button" className="chip" aria-pressed={tab === key} onClick={() => setSearchParams(key === "neis" ? {} : { tab: key })}>{label}</button>
+          <button key={key} type="button" className="chip" aria-pressed={tab === key} onClick={() => open(key)}>{label}</button>
         ))}
       </div>
       {tab === "neis" && <NeisExport />}

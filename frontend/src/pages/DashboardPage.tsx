@@ -142,7 +142,7 @@ function CrisisBand({ banner, today, busy, onAck }: { banner: CrisisBanner; toda
       {more > 0 && <span className="crisis-band-more">외 {more}건 미확인</span>}
       <span className="crisis-band-actions">
         {alert.run_id !== null && <Link className="crisis-band-link" to={`/runs/${alert.run_id}`}>결과 보기</Link>}
-        <button type="button" className="line-button ack-button" disabled={busy} onClick={() => onAck(alert.id)}>확인하기</button>
+        <button type="button" className="line-button ack-button" disabled={busy} onClick={() => onAck(alert.id)}>확인</button>
       </span>
     </div>
   )

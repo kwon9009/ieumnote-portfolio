@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from ..core.clock import school_year_of
 from ..models import Counselor, ScheduleItem, SessionNote, Student
 from . import neis as neis_service
+from .forms import default_spec
 
 NEIS_COLUMNS = ["상담분류", "Wee설치여부", "대분류", "중분류", "상담구분", "상담인원", "학년도", "상담일자", "학년", "성별",
                 "상담제목", "상담내용", "상담시간(시)", "상담시간(분)", "상담사소속", "상담매체구분"]   # 가이드 p.129 순서 — 왼쪽부터 순서대로여야 나이스 콤보가 맞는다
@@ -231,8 +232,9 @@ def neis_workbook(rows: list[NeisRow], category: str, wee: str, affiliation: str
 # 줄은 대분류 '상담'의 상담일지만(학생 본인 → 개인상담, 보호자 → 학부모상담 — p.80 각주 '대분류 상담에 해당'; 교원 자문 · '기타'는 안 든다, 접수 전 기록은 든다).
 # 학생 없는 일정(집단상담 · 연수)은 참여 학생 이름을 두지 않아 대장에 없다(가이드 서식 3 팁은 집단의 이름을 뒤에 덧붙인다 — 다음에).
 # 상담의견은 나이스 한 줄(비우면 자동 문장), 조치계획은 다음 계획 — 상세 일지는 결재 문서에 넣지 않는다(최소 정보, 결정 41). 위기 조치 칸은 앱에 아직 없어 조치계획에 섞지 않는다.
-LEDGER_COLUMNS = ["연번", "상담 일시", "NEIS 상담현황 상담제목", "(학교)-학년-반", "성명", "중분류", "상담구분", "상담의견", "조치계획"]   # p.80 서식 — 내담자 · 상담주제는 두 칸씩
-LEDGER_WIDTHS = [6, 26, 18, 14, 10, 12, 16, 40, 30]
+# 대장의 열은 양식(services/forms.py, F9-b-④)을 따른다 — 기본은 p.80 서식 9칸(내담자 · 상담주제는 두 칸씩). 엑셀 열 너비는 자료 키마다, 직접 적는 빈 칸은 14
+LEDGER_COLUMNS = [field["label"] for field in default_spec("ledger")["groups"][0]["fields"] if field["show"]]
+LEDGER_WIDTHS = {"no": 6, "when": 26, "title": 18, "seat": 14, "name": 10, "group": 12, "neis_type": 16, "opinion": 40, "plan": 30, "target": 10, "method": 16, "minutes": 10, "case_no": 12}
 WEEKDAY = "월화수목금토일"
 
 
@@ -251,6 +253,8 @@ class LedgerRow:
     neis_type: str | None
     opinion: str | None           # 상담의견 — 나이스 한 줄 또는 자동 문장
     plan: str | None              # 조치계획 — 다음 계획
+    target: str                   # 학생 · 보호자 — 양식의 '더 보일 수 있는 칸'(F9-b-④)
+    method: str                   # 대면 · 비대면(전화) · 비대면(온라인)
 
     def out(self) -> dict:
         return dict(self.__dict__)
@@ -262,11 +266,11 @@ def when_text(held_at: datetime, minutes: int | None) -> str:
     return start if minutes is None else f"{start}~{held_at + timedelta(minutes=minutes):%H:%M}"
 
 
-def period_label(start: date, end: date) -> str:
-    """대장 제목: 한 달이면 '2026년 10월 상담관리대장', 아니면 '2026.10.01~2026.11.03 상담관리대장'"""
+def period_label(start: date, end: date, title: str = "상담관리대장") -> str:
+    """대장 제목: 한 달이면 '2026년 10월 상담관리대장', 아니면 '2026.10.01~2026.11.03 상담관리대장' — 문서 이름은 양식의 제목(F9-b-④)"""
     if start.day == 1 and end == (date(start.year + start.month // 12, start.month % 12 + 1, 1) - timedelta(days=1)):
-        return f"{start.year}년 {start.month}월 상담관리대장"
-    return f"{start:%Y.%m.%d}~{end:%Y.%m.%d} 상담관리대장"
+        return f"{start.year}년 {start.month}월 {title}"
+    return f"{start:%Y.%m.%d}~{end:%Y.%m.%d} {title}"
 
 
 def ledger_rows(db: Session, counselor: Counselor, start: date, end: date) -> list[LedgerRow]:
@@ -288,6 +292,7 @@ def ledger_rows(db: Session, counselor: Counselor, start: date, end: date) -> li
             no=no, held_at=note.held_at, minutes=note.minutes, title=note.neis_title, student_id=student.id, case_id=note.case_id,
             case_no=note.case.case_no if note.case is not None else None, seat=f"{grade}-{class_no}", student_name=student.name,
             group=kind["group"], neis_type=note.neis_type, opinion=opinion, plan=note.next_plan,
+            target="학생" if note.kind == "student" else "보호자", method=METHOD_LABEL[note.method],
         ))
     return rows
 
@@ -314,11 +319,20 @@ def _bytes(book) -> bytes:
     return buffer.getvalue()
 
 
-def ledger_workbook(rows: list[LedgerRow], title: str, hide_names: bool) -> bytes:
-    """대장 엑셀 — 결재 붙임용. hide_names면 성명 칸을 비운다(다른 사람에게 보여 줄 때)"""
-    book, sheet = _sheet(title, LEDGER_COLUMNS, LEDGER_WIDTHS)
+def ledger_cells(row: LedgerRow, hide_names: bool) -> dict[str, object]:
+    """대장 한 줄의 값을 자료 키마다 — 화면(LedgerExport)과 엑셀이 같은 키를 본다"""
+    return {"no": row.no, "when": when_text(row.held_at, row.minutes), "title": row.title, "seat": row.seat, "name": None if hide_names else row.student_name,
+            "group": row.group, "neis_type": row.neis_type, "opinion": row.opinion, "plan": row.plan, "target": row.target, "method": row.method,
+            "minutes": row.minutes, "case_no": row.case_no}
+
+
+def ledger_workbook(rows: list[LedgerRow], title: str, hide_names: bool, spec: dict | None = None) -> bytes:
+    """대장 엑셀 — 결재 붙임용. 열은 양식(F9-b-④)의 보이는 칸 차례로, 직접 적는 빈 칸은 비운다. hide_names면 성명 칸을 비운다(다른 사람에게 보여 줄 때)"""
+    fields = [field for field in (spec or default_spec("ledger"))["groups"][0]["fields"] if field["show"]]
+    book, sheet = _sheet(title, [field["label"] for field in fields], [LEDGER_WIDTHS.get(field["source"] or "", 14) for field in fields])
     for row in rows:
-        sheet.append([row.no, when_text(row.held_at, row.minutes), row.title, row.seat, None if hide_names else row.student_name, row.group, row.neis_type, row.opinion, row.plan])
+        cells = ledger_cells(row, hide_names)
+        sheet.append([cells.get(field["source"]) if field["source"] is not None else None for field in fields])
     return _bytes(book)
 
 

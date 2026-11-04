@@ -169,8 +169,8 @@ class AuditLog(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     counselor_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))  # 누가 — 없는 이메일로 로그인에 실패했을 땐 비어 있다(이메일은 detail에)
-    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | list_unassigned(담당 없는 학생 — 관심군이 실린다, F4-2-b) | view_alerts(헤더 알림 창, F2) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) | backup · check_backup(백업 · 백업 풀어 보기, F5-2 — 누구가 비면 자동 · 명령) | restore_check · restore_db · reindex_db(복구 미리 보기 · 복구 · 색인 다시 만들기, F5-2c — 명령이라 누구 비움) | export_neis · mark_neis(나이스 업로드 파일 · '나이스에 올렸음' 표시, F9-b) | view_ledger · export_ledger · mark_ledger(상담관리대장 보기 · 엑셀 · '결재 올림', F9-b-②) | export_record · export_certificate(학생별 상담기록 · 상담 사실 확인서, F9-b-③)
-    target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case | run | student | note(일지 지우기 · 되살리기) | counselor(대시보드 · 로그인) | db(DB 통째 — 백업, F5-2)
+    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | list_unassigned(담당 없는 학생 — 관심군이 실린다, F4-2-b) | view_alerts(헤더 알림 창, F2) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) | backup · check_backup(백업 · 백업 풀어 보기, F5-2 — 누구가 비면 자동 · 명령) | restore_check · restore_db · reindex_db(복구 미리 보기 · 복구 · 색인 다시 만들기, F5-2c — 명령이라 누구 비움) | export_neis · mark_neis(나이스 업로드 파일 · '나이스에 올렸음' 표시, F9-b) | view_ledger · export_ledger · mark_ledger(상담관리대장 보기 · 엑셀 · '결재 올림', F9-b-②) | export_record · export_certificate(학생별 상담기록 · 상담 사실 확인서, F9-b-③) | edit_form(문서 양식 고치기 · 기본 양식으로, F9-b-④)
+    target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case | run | student | note(일지 지우기 · 되살리기) | counselor(대시보드 · 로그인) | db(DB 통째 — 백업, F5-2) | form(문서 양식, F9-b-④ — 어느 것은 비움)
     target_id: Mapped[int | None] = mapped_column(Integer)  # 어느 것에: 케이스 번호 · 검사 실시 번호 — 없는 이메일의 로그인 실패는 비어 있다
     ip: Mapped[str | None] = mapped_column(String(45), default=current_client_ip)  # 어디서 — 요청의 접속지(core/request_context, IPv6까지 45자). 요청 밖(seed · 명령)은 비어 있다
     detail: Mapped[str | None] = mapped_column(String(200))  # 덧붙임: 로그인 실패 때 시도한 이메일 · 로그아웃 까닭(idle = 자리 비움 잠금 · lock = 머리말 '잠금' 단추) · 복구로 옮겨 붙인 줄은 '복구 전 기록'으로 시작(F5-2c)
@@ -323,6 +323,20 @@ class ScheduleItem(Base):
     student: Mapped["Student | None"] = relationship()  # 화면에 학생 코드를 보여 주려고
     assessment: Mapped["Assessment | None"] = relationship()  # 검사 이름
     log: Mapped["SessionNote | None"] = relationship(back_populates="schedule", uselist=False)  # 짝이 되는 상담일지 (결정 64: 일정 = 일지 한 벌) — 없으면 아직 안 쓴 일정
+
+
+class FormTemplate(Base):
+    """문서 양식 (F9-b-④, 결정 77): 상담사가 화면에서 고친 양식 — 문서(kind)마다 한 줄, 학교 공용. 줄이 없으면 공식 기본 양식(services/forms.py).
+    칸 이름 · 문구뿐이라 암호화하지 않는다. 누가 언제 바꿨는지는 여기와 접속기록(edit_form)에."""
+    __tablename__ = "form_templates"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), unique=True)   # ledger(상담관리대장) | record(학생별 상담기록) | certificate(상담 사실 확인서)
+    spec: Mapped[str] = mapped_column(Text)                        # 양식 JSON — 제목 · 묶음 · 칸(자료 키 · 이름 · 보임 · 윗줄 묶음) · 문구
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime)         # 한국 시간(now_kst)
+
+    editor: Mapped["Counselor | None"] = relationship()
 
 
 class Memo(Base):

@@ -5,7 +5,7 @@ import type {
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
     LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, SessionBrief, SessionCreate, SessionOut,
-    NeisList, NeisQuery, NeisValues, LedgerOut, RecordOut, CertificateOut,
+    NeisList, NeisQuery, NeisValues, LedgerOut, RecordOut, CertificateOut, FormKind, FormOut, FormSpec,
 } from "./types"
 import { getTestRun } from "./testMode"
 
@@ -729,6 +729,19 @@ export function getRecord(studentId: number, start?: string, end?: string): Prom
 
 export function getCertificate(studentId: number, start: string, end: string): Promise<CertificateOut> {
     return apiFetch<CertificateOut>(`/api/exports/certificate/${studentId}?${new URLSearchParams({ start, end })}`)
+}
+
+// 문서 양식 (F9-b-④): 고친 양식은 학교 공용 한 줄 — 저장 · 기본 양식으로
+export function getForm(kind: FormKind): Promise<FormOut> {
+    return apiFetch<FormOut>(`/api/exports/forms/${kind}`)
+}
+
+export function saveForm(kind: FormKind, spec: FormSpec): Promise<FormOut> {
+    return apiFetch<FormOut>(`/api/exports/forms/${kind}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(spec) })
+}
+
+export function resetForm(kind: FormKind): Promise<FormOut> {
+    return apiFetch<FormOut>(`/api/exports/forms/${kind}`, { method: "DELETE" })
 }
 
 // 학생 기기의 요청: 실시 토큰만 붙인다. 상담사용 apiFetch를 거치지 않는다 — 401이 와도 상담사 만료 창이 아니라 그 자리의 문구로

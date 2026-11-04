@@ -106,7 +106,7 @@ try {
   await printing(false)
   await evaluate("document.querySelector('.manage-button')?.click()")
 
-  // 결과 화면(위기 응답 실시): '위기 응답' 표시 · 알림 카드 · 문항 · '진단이 아닙니다'가 남고 '확인하기' · '← 돌아가기'는 빠진다 — 미확인 카드는 '미확인' 글자가 말한다
+  // 결과 화면(위기 응답 실시): '위기 응답' 표시 · 알림 카드 · 문항 · '진단이 아닙니다'가 남고 '확인' · '← 돌아가기'는 빠진다 — 미확인 카드는 '미확인' 글자가 말한다
   const runs = (await api("GET", `/api/students/${haru.id}/runs`)).body.runs
   const crisisRun = runs.find((run) => run.alert_level === "crisis")
   await go(`${BASE}/runs/${crisisRun.id}`); await waitFor("!!document.querySelector('.result-flag') && !!document.querySelector('.result-items')")

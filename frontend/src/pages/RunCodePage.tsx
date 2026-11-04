@@ -95,10 +95,10 @@ function RunCodePage() {
             : `답하는 중, ${code.seen_count} / ${code.item_count}문항. 제출하면 결과로 넘어갑니다`}
       </p>
       <div className="code-actions">
-        <button type="button" className="line-button" onClick={regenerate} disabled={busy}>{busy ? "만드는 중…" : "코드 다시 만들기"}</button>
-        <button type="button" className="line-button" onClick={() => navigate(`/runs/${runId}/take`)}>이 PC에서 대신 하기</button>
+        <button type="button" className="line-button" onClick={regenerate} disabled={busy}>{busy ? "만드는 중…" : "코드 재발급"}</button>
+        <button type="button" className="line-button" onClick={() => navigate(`/runs/${runId}/take`)}>이 PC에서 실시</button>
       </div>
-      <p className="muted">코드는 2시간 동안, 한 기기에서 한 번만 열립니다. 학생 기기엔 선생님 로그인 정보가 가지 않습니다.</p>
+      <p className="muted">코드는 2시간 동안 한 번만 유효합니다.</p>
       {error && <p className="form-error">{error}</p>}
     </section>
   )

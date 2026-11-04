@@ -17,7 +17,7 @@ function check(name, ok, detail = "") { total++; if (ok) passed++; console.log(`
 // ── 정적 검사 (TypeScript 파서로 — 주석은 보지 않는다)
 const LEVEL_WORDS = ["위기 응답", "확인 권장"]
 const KIND_EMOJI = ["👤", "👪", "📋", "👥"] // 일정 종류 이모지 — index.css의 .kind-emoji[data-kind] 한 곳에서만 정한다(소스엔 없다)
-const SVG_FILES = ["components/Icon.tsx", "components/TrendChart.tsx", "pages/AssessTakePage.tsx", "pages/SheetPrintPage.tsx", "pages/PaperEntryPage.tsx"] // 위험도 게이지 · 그래프 · 검사 모드 자물쇠 · 검사지 귀퉁이 표식 격자 · 사진 위 읽은 표시 테(F8 — 아이콘이 아니라 그림)
+const SVG_FILES = ["components/AssessmentSheet.tsx", "components/Icon.tsx", "components/TrendChart.tsx", "pages/AssessTakePage.tsx", "pages/PaperEntryPage.tsx"] // 위험도 게이지 · 그래프 · 검사 모드 자물쇠 · 검사지 귀퉁이 표식 격자 · 사진 위 읽은 표시 테(F8 — 아이콘이 아니라 그림)
 function sourceFiles(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)
@@ -151,7 +151,7 @@ try {
   await go(`${BASE}/runs/${crisisRun.id}`); await waitFor("!!document.querySelector('.result-flag')")
   const result = await evaluate(`({ flag: document.querySelector('.result-flag')?.textContent, levels: [...document.querySelectorAll('.result-alerts li')].map((li) => [li.dataset.level, li.querySelector('.result-alert-level')?.textContent ?? '', li.querySelector('.result-alert-ack')?.textContent ?? '']) })`)
   check("결과 화면: 머리 표시 · 알림 카드의 단계 글자, 미확인 줄엔 '미확인'", result.flag === LEVEL.crisis && result.levels.length > 0
-    && result.levels.every(([level, text, ack]) => text.startsWith(LEVEL[level]) && (ack.includes("확인하기") ? ack.startsWith("미확인") : ack.includes("확인,"))), result)
+    && result.levels.every(([level, text, ack]) => text.startsWith(LEVEL[level]) && (ack.startsWith("미확인") ? ack.endsWith("확인") : ack.includes("확인,"))), result)
   await go(`${BASE}/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.history-title') && !!document.querySelector('.trend-chart')")
   const history = await evaluate(`({ notes: [...document.querySelectorAll('.history-note [data-level]')].map((note) => [note.dataset.level, note.textContent]),
     dots: document.querySelectorAll('.trend-point[data-crisis="true"]').length, rings: document.querySelectorAll('.trend-point[data-crisis="true"] .trend-ring').length, allRings: document.querySelectorAll('.trend-ring').length })`)

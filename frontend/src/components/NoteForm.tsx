@@ -101,7 +101,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
 
   useEffect(() => {
     if (neisOpen && neisTypes === null) {
-      getNeisTypes().then(setNeisTypes).catch(() => setNeisError("상담구분 목록을 받지 못했습니다. 잠시 뒤 '바꾸기'를 다시 눌러 주세요."))
+      getNeisTypes().then(setNeisTypes).catch(() => setNeisError("상담구분 목록을 받지 못했습니다. 잠시 뒤 '변경'을 다시 눌러 주세요."))
     }
   }, [neisOpen, neisTypes])
 
@@ -220,7 +220,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
         <span className="note-neis-label">나이스</span>
         <span className="note-neis-summary">{summary}</span>
         <button type="button" className="link-button" aria-expanded={neisOpen} aria-controls={fieldsId} onClick={() => setNeisOpen(!neisOpen)}>
-          {neisOpen ? "접기" : "바꾸기"}
+          {neisOpen ? "접기" : "변경"}
         </button>
       </div>
       {neisOpen && (
@@ -255,7 +255,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
           )}
           <label>
             나이스용 간결 일지
-            <input value={neisLine} maxLength={200} onChange={(e) => setNeisLine(e.target.value)} placeholder="비우면 자동으로 채웁니다" />
+            <input value={neisLine} maxLength={200} onChange={(e) => setNeisLine(e.target.value)} placeholder="비우면 자동 입력" />
           </label>
           {neisError && <p className="form-error">{neisError}</p>}
         </div>

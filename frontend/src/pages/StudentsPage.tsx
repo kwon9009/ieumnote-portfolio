@@ -156,7 +156,7 @@ function StudentsPage() {
         : <>
             {seatLabel}에서 찾는 학생이 없습니다.{" "}
             {/* 누르면 이 단추가 사라지므로 초점은 찾기 칸으로 — 이어서 고쳐 칠 수 있게 */}
-            <button type="button" className="link-button" onClick={() => { setView(null, null); searchBox.current?.focus() }}>전체 학년에서 찾기</button>
+            <button type="button" className="link-button" onClick={() => { setView(null, null); searchBox.current?.focus() }}>전체 학년에서 검색</button>
           </>
     }
   } else if (onlyFree) {
@@ -188,8 +188,8 @@ function StudentsPage() {
             ref={searchBox}
             type="search"
             className="student-search"
-            placeholder="이름이나 학년-반으로 찾기"
-            aria-label="이름이나 학년-반으로 찾기"
+            placeholder="이름 또는 학년-반 검색"
+            aria-label="이름 또는 학년-반 검색"
             value={query}
             onChange={(e) => setQuery(e.target.value)} // 찾는 글자가 바뀌면 두 목록 모두 첫 쪽부터(조건이 바뀌어 저절로). 주소의 쪽은 그대로 — 찾기를 비우면 보던 쪽으로
           />

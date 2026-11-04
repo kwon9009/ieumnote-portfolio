@@ -75,7 +75,7 @@ function ClassStartPage() {
         <Link to="/assess" className="link-button">← 검사 시작으로</Link>
         <h2>학급 실시</h2>
       </div>
-      <p className="muted">컴퓨터실에서 반 전체가 같은 검사를 합니다. PC마다 <b>{window.location.origin}/go</b> 에 세션 코드를 치고, 학생은 자기 출석번호를 고릅니다.</p>
+      <p className="muted">PC마다 <b>{window.location.origin}/go</b> 에 세션 코드를 입력하고, 학생은 출석번호를 선택합니다.</p>
       {sessions.length > 0 && (
         <div className="class-open">
           <h3>진행 중인 학급 실시</h3>
@@ -94,14 +94,14 @@ function ClassStartPage() {
             <label>
               학년
               <select value={grade ?? ""} onChange={(e) => { setGrade(e.target.value === "" ? null : Number(e.target.value)); setClassNo(null) }}>
-                <option value="">고르기</option>
+                <option value="">선택</option>
                 {grades.map((one) => <option key={one} value={one}>{one}학년</option>)}
               </select>
             </label>
             <label>
               반
               <select value={classNo ?? ""} disabled={grade === null} onChange={(e) => setClassNo(e.target.value === "" ? null : Number(e.target.value))}>
-                <option value="">고르기</option>
+                <option value="">선택</option>
                 {classes.map(([no, count]) => <option key={no} value={no}>{no}반 ({count}명)</option>)}
               </select>
             </label>

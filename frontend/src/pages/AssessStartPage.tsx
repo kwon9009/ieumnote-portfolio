@@ -1,10 +1,11 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 
-import { ApiError, createRunCode, getAssessments, getRoster, getStudents, startRun } from "../api"
-import { studentLabel, studentMatches, todayISO } from "../format"
+import AssessmentSheet from "../components/AssessmentSheet"
+import { ApiError, createRunCode, getAssessments, getRoster, getSheet, getStudents, startRun } from "../api"
+import { seatOf, studentLabel, studentMatches, todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
-import type { AssessmentListItem, RunMode } from "../types"
+import type { AssessmentListItem, RunMode, SheetLayout } from "../types"
 
 // 실시 방식 (DEV_FLOW 결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C, F7)은 반을 고르는 다른 화면(/assess/class)으로 가는 링크 한 줄
 // '다른 기기에서 실시'(F6, 결정 72)는 화면 실시(onscreen)를 학생 기기에서 여는 것 — 서버의 방식은 onscreen이고, 코드 화면으로 간다
@@ -19,6 +20,12 @@ const MODES: { mode: StartMode; title: string; note?: string }[] = [
 
 // 고르기 목록의 한 줄: 내 담당 학생(위험도)과 담당 없는 학생('담당 없음' — 검사를 시작하면 내 학생이 된다, 결정 17). 다른 선생님의 학생은 목록에 없다(서버가 404)
 type Candidate = { id: number; display_code: string; name: string; meta: string }
+
+// 검사지 머리글의 학년/반: '2-1-07' → '2-1 (7번)'
+function seatText(code: string): string {
+  const [grade, classNo, number] = seatOf(code)
+  return `${grade}-${classNo} (${number}번)`
+}
 
 // 검사 시작 화면(⑩): 학생 · 검사 · 실시 방식을 고르고 시작한다 (design/AssessStart.dc.html)
 // 두 길로 들어온다 — 케이스 · 학생 목록에서(/assess?student=12: 학생이 정해진 채로) / 위쪽 메뉴의 '검사 시작'(/assess: 학생부터 고른다)
@@ -41,6 +48,8 @@ function AssessStartPage() {
   const [loadError, setLoadError] = useState("") // 화면을 못 불러왔을 때
   const [error, setError] = useState("") // 시작을 못 했을 때
   const [starting, setStarting] = useState(false) // 보내는 중이면 버튼을 잠근다 (같은 검사를 두 번 시작하지 않게)
+  const [sheet, setSheet] = useState<SheetLayout | null>(null) // 종이 실시의 인쇄용 검사지(배치표) — 고른 검사의 것일 때만 쓴다
+  const [sheetError, setSheetError] = useState("")
 
   // 처음 그려진 뒤(그리고 ?student= 가 바뀌면): 내 학생 목록과 검사 목록을 함께 불러온다
   useEffect(() => {
@@ -75,6 +84,20 @@ function AssessStartPage() {
     }
     load()
   }, [preselected, preAssessment])
+
+  // 종이 실시에서 인쇄용 검사지가 있는 검사를 고르면 배치표를 받아 둔다 — '검사지 인쇄'가 이 화면에서 바로 인쇄 창을 연다(2026-11-04 리뷰: 새 탭 없이)
+  const printableId = mode === "paper" && assessments?.find((one) => one.id === assessmentId)?.printable ? assessmentId : ""
+  useEffect(() => {
+    if (printableId === "") {
+      return
+    }
+    let stale = false
+    setSheetError("")
+    getSheet(printableId)
+      .then((layout) => { if (!stale) setSheet(layout) })
+      .catch((err) => { if (!stale) setSheetError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") })
+    return () => { stale = true }
+  }, [printableId])
 
   // 돌아가기: 들어온 곳으로. 주소를 직접 쳐서 들어왔으면(앞 페이지가 없으면) 학생 목록으로
   function goBack() {
@@ -138,15 +161,15 @@ function AssessStartPage() {
         {student !== null && !picking ? (
           <div className="picked-student">
             <span className="choice-name">{studentLabel(student)}</span>
-            <button type="button" className="line-button" onClick={() => setPicking(true)}>다른 학생 고르기</button>
+            <button type="button" className="line-button" onClick={() => setPicking(true)}>다른 학생 선택</button>
           </div>
         ) : (
           <>
             <input
               type="search"
               className="student-search"
-              placeholder="이름이나 학년-반으로 찾기"
-              aria-label="이름이나 학년-반으로 찾기"
+              placeholder="이름 또는 학년-반 검색"
+              aria-label="이름 또는 학년-반 검색"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -229,14 +252,17 @@ function AssessStartPage() {
                 aria-describedby="administered-on-hint"
                 onChange={(e) => setAdministeredOn(e.target.value)}
               />
-              <span id="administered-on-hint" className="muted">학생이 답한 날입니다. 시작한 뒤에는 바꿀 수 없습니다</span>
+              <span id="administered-on-hint" className="muted">시작 후에는 바꿀 수 없습니다</span>
               {administeredOn === "" && <span className="form-error">실시일을 입력해 주세요</span>}
             </div>
           )}
           {mode === "paper" && chosen !== null && (
-            // 인쇄용 검사지 (F8, 결정 29): 이음노트가 인쇄한 검사지만 사진으로 읽는다. 새 탭에서 열어 인쇄해도 이 화면에서 고른 것은 남는다
+            // 인쇄용 검사지 (F8, 결정 29): 이음노트가 인쇄한 검사지만 사진으로 읽는다. 이 화면에서 바로 인쇄 창을 연다 — 고른 학생 · 실시일이 검사지에 채워지고, 학생이 없으면 빈 양식
             chosen.printable ? (
-              <Link to={`/assess/sheet/${chosen.id}`} target="_blank" className="line-button assess-sheet">{chosen.name} 검사지 인쇄</Link>
+              <>
+                <button type="button" className="line-button assess-sheet" disabled={sheet === null || sheet.assessment_id !== chosen.id} onClick={() => window.print()}>{chosen.name} 검사지 인쇄</button>
+                {sheetError && <span className="form-error">{sheetError}</span>}
+              </>
             ) : (
               <p className="muted assess-sheet">{chosen.name}는 아직 인쇄용 검사지가 없습니다. 학교에서 쓰던 종이로 실시하고 응답을 입력하세요.</p>
             )
@@ -249,10 +275,16 @@ function AssessStartPage() {
       <div className="assess-start-actions">
         {/* 단추 위 안내 · '취소' · 바닥글은 두지 않는다 — 제목과 단추가 할 일을 말한다 (4-2-d) */}
         <button type="submit" className="fill-button" disabled={student === null || assessmentId === "" || starting || (mode === "paper" && administeredOn === "")}>
-          {starting ? "시작하는 중…" : mode === "paper" ? "응답 입력 시작" : mode === "remote" ? "코드 만들기" : "검사 모드로 시작"}
+          {starting ? "시작하는 중…" : mode === "paper" ? "응답 입력 시작" : mode === "remote" ? "코드 발급" : "검사 모드로 시작"}
         </button>
       </div>
       {error && <p className="form-error">{error}</p>}
+      {/* 인쇄에만 찍히는 검사지 — 화면에선 숨긴다(index.css .assess-sheet-print). 학생을 골랐으면 이름 · 학년/반 · 실시일을 채워서 */}
+      {mode === "paper" && chosen?.printable && sheet !== null && sheet.assessment_id === chosen.id && (
+        <div className="assess-sheet-print" aria-hidden="true">
+          <AssessmentSheet layout={sheet} who={student === null ? null : { name: student.name, seat: seatText(student.display_code), date: administeredOn }} />
+        </div>
+      )}
     </form>
   )
 }

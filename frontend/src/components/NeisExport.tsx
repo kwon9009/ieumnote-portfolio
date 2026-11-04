@@ -167,7 +167,7 @@ function NeisExport() {
       {list !== null && (
         <>
           <div className="export-actions">
-            <button type="button" className="fill-button" disabled={busy || list.ready === 0} onClick={download}>엑셀 내려받기 ({list.ready}줄)</button>
+            <button type="button" className="fill-button" disabled={busy || list.ready === 0} onClick={download}>엑셀 다운로드 ({list.ready}줄)</button>
             {toMark.length > 0 && (
               <button type="button" className="line-button" disabled={busy} onClick={() => mark(toMark, true)}>나이스에 올렸음 ({toMark.length}줄)</button>
             )}
@@ -200,7 +200,7 @@ function NeisExport() {
                     <td className="export-title">{row.title ?? ""}</td>
                     <td className="export-mark">
                       {row.issues.length > 0 ? (
-                        <><span className="export-issue">{row.issues.join(", ")}</span> <Link to={fillLink(row)}>채우기</Link></>
+                        <><span className="export-issue">{row.issues.join(", ")}</span> <Link to={fillLink(row)}>입력</Link></>
                       ) : row.uploaded_at !== null ? (
                         <>올림 {dateText(row.uploaded_at, today)} <button type="button" className="link-button" disabled={busy} onClick={() => mark([row.key], false)}>취소</button></>
                       ) : null}

@@ -23,8 +23,8 @@ function AlertRow({ alert, today, busy, onAck }: {
         {alert.acknowledged_at === null ? "미확인" : `${alert.acknowledged_by_name ?? "상담사"} 확인`}
       </span>
       {alert.acknowledged_at === null && (
-        <button type="button" className="line-button ack-button" disabled={busy} onClick={() => onAck(alert.id)} aria-label={`확인하기: ${studentLabel(alert)} ${alert.detail}`}>
-          확인하기
+        <button type="button" className="line-button ack-button" disabled={busy} onClick={() => onAck(alert.id)} aria-label={`확인: ${studentLabel(alert)} ${alert.detail}`}>
+          확인
         </button>
       )}
     </li>

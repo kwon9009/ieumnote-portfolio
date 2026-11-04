@@ -173,7 +173,7 @@ function RunResultPage() {
           {/* 답이 하나도 없으면 잘못 시작한 실시일 수 있다 — 지울 수 있게 (4-2-c) */}
           {seenCount === 0 && (
             <button type="button" className="line-button" disabled={deleting} onClick={remove}>
-              {deleting ? "지우는 중…" : "이 검사 지우기"}
+              {deleting ? "지우는 중…" : "이 검사 삭제"}
             </button>
           )}
           {deleteError && <p className="form-error result-small">{deleteError}</p>}
@@ -222,7 +222,7 @@ function RunResultPage() {
                     <span className="result-alert-ack">
                       {alert.acknowledged_at !== null
                         ? `${alert.acknowledged_by_name ?? "상담사"} 확인, ${dateText(alert.acknowledged_at, detail.started_at)} ${clockText(alert.acknowledged_at)}`
-                        : <>미확인 <button type="button" className="line-button ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인하기</button></>}
+                        : <>미확인 <button type="button" className="line-button ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인</button></>}
                     </span>
                   </span>
                 </li>

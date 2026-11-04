@@ -227,11 +227,11 @@ function PaperEntryPage() {
       <div className="paper-scan">
         <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={handlePhoto} />
         <button type="button" className="line-button" onClick={() => fileRef.current?.click()} disabled={scanning || saving}>
-          {scanning ? "읽는 중…" : scan ? "다른 사진으로 다시 읽기" : "찍은 검사지로 채우기"}
+          {scanning ? "읽는 중…" : scan ? "다른 사진으로 다시 인식" : "사진으로 자동 입력"}
         </button>
         {scan && (
           <span className="paper-scan-summary" role="status">
-            사진에서 {readCount}문항을 읽었습니다{checkCount > 0 && <>, <b>확인할 문항 {checkCount}</b></>}. 종이와 맞는지 보고 채점하기를 누르세요
+            사진에서 {readCount}문항을 읽었습니다{checkCount > 0 && <>, <b>확인할 문항 {checkCount}</b></>}. 종이와 맞는지 확인한 뒤 채점을 누르세요
           </span>
         )}
         {scanError && <span className="form-error">{scanError}</span>}
@@ -313,16 +313,16 @@ function PaperEntryPage() {
       <div className="paper-actions">
         <span className="muted">{form.items.length - missing.length} / {form.items.length}문항 입력</span>
         <button ref={submitRef} type="button" className="fill-button paper-submit" onClick={handleSubmit} disabled={saving || deleting}>
-          {saving ? "채점하는 중…" : "채점하기"}
+          {saving ? "채점하는 중…" : "채점"}
         </button>
         {/* 지우기(4-2-c)는 DOM에서 채점하기 뒤에 — Tab 순서가 마지막 문항 → 채점하기 → 지우기가 되게. 화면에선 CSS order로 채점하기 앞에 놓인다.
             서버에 저장된 답이 있으면(채점하기 도중 끊긴 경우) 서버가 409로 막으니 버튼 대신 그 이유를 보여 준다 */}
         {saving ? null : stored === 0 ? (
           <button type="button" className="line-button" onClick={handleDelete} disabled={saving || deleting}>
-            {deleting ? "지우는 중…" : "이 검사 지우기"}
+            {deleting ? "지우는 중…" : "이 검사 삭제"}
           </button>
         ) : (
-          <span className="muted">채점이 중간에 끊겼습니다. 채점하기를 다시 누르세요</span>
+          <span className="muted">채점이 끊겼습니다. 다시 채점해 주세요</span>
         )}
       </div>
       {error && <p className="form-error">{error}</p>}

@@ -202,8 +202,8 @@ function QuickNoteItem({ note, student, onSaved, onDiscarded }: {
       <p className="note-content">{note.content}</p>
       <p className="note-neis">{quickNoteSummary(note)}</p>
       <div className="note-actions">
-        <button type="button" className="line-button" onClick={() => setEditing(true)}>고치기</button>
-        <button type="button" className="line-button" onClick={handleDelete}>지우기</button>
+        <button type="button" className="line-button" onClick={() => setEditing(true)}>수정</button>
+        <button type="button" className="line-button" onClick={handleDelete}>삭제</button>
       </div>
       {error && <p className="form-error">{error}</p>}
       {editing && (

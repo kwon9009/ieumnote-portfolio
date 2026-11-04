@@ -139,14 +139,14 @@ function QuickNoteForm({ studentId, studentName, studentLabel, titleId, note, on
       </div>
       <label>
         나이스용 간결 일지
-        <input value={neisLine} maxLength={200} onChange={(e) => setNeisLine(e.target.value)} placeholder="비우면 자동으로 채웁니다" />
+        <input value={neisLine} maxLength={200} onChange={(e) => setNeisLine(e.target.value)} placeholder="비우면 자동 입력" />
       </label>
       <label>
         메모 <span className="field-note">나이스 엑셀 파일에는 기록되지 않습니다</span>
-        <input value={content} onChange={(e) => setContent(e.target.value)} required placeholder="무슨 일이었는지 한 줄" />
+        <input value={content} onChange={(e) => setContent(e.target.value)} required placeholder="내용 한 줄" />
       </label>
       {lineWarning && <p className="note-neis-warn" role="status">{lineWarning}</p>}
-      {blocked && <p className="muted">시간을 비울 수 없습니다. 고칠 값을 적어 주세요</p>}
+      {blocked && <p className="muted">시간을 입력해 주세요</p>}
       {listError && <p className="form-error">{listError}</p>}
       {error && <p className="form-error">{error}</p>}
       <div className="note-form-buttons">

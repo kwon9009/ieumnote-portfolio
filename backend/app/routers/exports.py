@@ -8,6 +8,9 @@ POST /exports/ledger/file     대장 엑셀 — 접속기록 export_ledger
 POST /exports/ledger/submitted '결재 올림' 표시(기간 끝) — 접속기록 mark_ledger
 GET  /exports/record/{student_id}       학생별 상담기록(서식 4 칸) — 접속기록 export_record (F9-b-③)
 GET  /exports/certificate/{student_id}  상담 사실 확인서 재료(기간) — 접속기록 export_certificate
+GET  /exports/forms/{kind}    문서 양식(대장 · 기록 · 확인서) — 고친 것 또는 공식 기본 양식 (F9-b-④)
+PUT  /exports/forms/{kind}    양식 저장(학교 공용) — 접속기록 edit_form
+DELETE /exports/forms/{kind}  기본 양식으로 — 접속기록 edit_form
 
 파일을 내려받았다고 올린 것은 아니다(업로드가 실패할 수 있다) — 올렸음은 상담사가 누른다. 파일엔 이름이 없고, 화면의 이름은 이 상담사의 학생뿐이다.
 """
@@ -21,8 +24,10 @@ from ..core.clock import now_kst
 from ..database import get_db
 from ..deps import get_current_counselor, get_my_student
 from ..models import AuditLog, Counselor, ScheduleItem, SessionNote, Student
-from ..schemas.exports import CertificateOut, LedgerFileIn, LedgerOut, LedgerSubmitIn, LedgerSubmitOut, NeisFileIn, NeisListOut, RecordOut, UploadedIn, UploadedOut
+from ..schemas.exports import (CertificateOut, FormOut, FormSpecIn, LedgerFileIn, LedgerOut, LedgerSubmitIn, LedgerSubmitOut, NeisFileIn, NeisListOut, RecordOut,
+                               UploadedIn, UploadedOut)
 from ..services.exports import assign_titles, certificate, ledger_rows, ledger_workbook, neis_rows, neis_workbook, period_label, student_record
+from ..services.forms import KINDS, check_spec, form_out, load_spec, reset_spec, save_spec
 
 router = APIRouter(prefix="/exports", tags=["exports"])
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -119,7 +124,7 @@ def read_ledger(
     rows = ledger_rows(db, counselor, start, end)
     db.add(AuditLog(counselor_id=counselor.id, action="view_ledger", target_type="counselor", target_id=counselor.id, detail=f"{start}~{end} {len(rows)}줄"))
     db.commit()
-    return {"rows": [row.out() for row in rows], "title": period_label(start, end), "ledger_until": counselor.ledger_until}
+    return {"rows": [row.out() for row in rows], "title": period_label(start, end, load_spec(db, "ledger")[0]["title"]), "ledger_until": counselor.ledger_until}
 
 
 @router.post("/ledger/file")
@@ -128,13 +133,14 @@ def ledger_file(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """대장 엑셀 — 결재 붙임. 줄이 없어도 빈 대장을 준다(그 달에 상담이 없었다는 문서)"""
+    """대장 엑셀 — 결재 붙임. 줄이 없어도 빈 대장을 준다(그 달에 상담이 없었다는 문서). 열은 양식(F9-b-④)대로"""
     _check_period(body.start, body.end)
     rows = ledger_rows(db, counselor, body.start, body.end)
+    spec = load_spec(db, "ledger")[0]
     db.add(AuditLog(counselor_id=counselor.id, action="export_ledger", target_type="counselor", target_id=counselor.id,
                     detail=f"{body.start}~{body.end} {len(rows)}줄" + (" 이름 가림" if body.hide_names else "")))
     db.commit()
-    return _xlsx(ledger_workbook(rows, period_label(body.start, body.end), body.hide_names), f"ledger_{body.start}_{body.end}")
+    return _xlsx(ledger_workbook(rows, period_label(body.start, body.end, spec["title"]), body.hide_names, spec), f"ledger_{body.start}_{body.end}")
 
 
 @router.post("/ledger/submitted", response_model=LedgerSubmitOut)
@@ -181,3 +187,53 @@ def read_certificate(
     db.add(AuditLog(counselor_id=counselor.id, action="export_certificate", target_type="student", target_id=student.id, detail=f"{start}~{end} {len(body['sessions'])}회"))
     db.commit()
     return body
+
+
+# ── 문서 양식 (F9-b-④, 결정 77) — 대장 · 기록 · 확인서의 칸을 화면에서 고친다. 학교 공용 한 줄, 기본은 공식 양식 ──
+def _kind(kind: str) -> str:
+    if kind not in KINDS:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="없는 양식입니다.")
+    return kind
+
+
+@router.get("/forms/{kind}", response_model=FormOut)
+def read_form(
+    kind: str,
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """문서의 양식 — 고친 것이 있으면 그것, 없으면 공식 기본 양식. 편집 화면이 쓸 자료 칸 설명도 같이"""
+    return form_out(db, _kind(kind))
+
+
+@router.put("/forms/{kind}", response_model=FormOut)
+def write_form(
+    kind: str,
+    body: FormSpecIn,
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """양식 저장 — 학교 공용 한 줄(기본 양식과 같으면 줄을 지운다). 문서에 맞지 않으면 422. 접속기록 edit_form"""
+    kind = _kind(kind)
+    try:
+        spec = check_spec(kind, body.model_dump())
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
+    save_spec(db, kind, spec, counselor)
+    db.add(AuditLog(counselor_id=counselor.id, action="edit_form", target_type="form", target_id=None, detail=f"{kind} 양식 고침"))
+    db.commit()
+    return form_out(db, kind)
+
+
+@router.delete("/forms/{kind}", response_model=FormOut)
+def reset_form(
+    kind: str,
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """기본(공식) 양식으로 — 고친 줄을 지운다. 접속기록 edit_form"""
+    kind = _kind(kind)
+    reset_spec(db, kind)
+    db.add(AuditLog(counselor_id=counselor.id, action="edit_form", target_type="form", target_id=None, detail=f"{kind} 기본 양식으로"))
+    db.commit()
+    return form_out(db, kind)

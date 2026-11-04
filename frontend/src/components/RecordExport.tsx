@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from "react"
 
+import FormEditor from "./FormEditor"
 import StudentPick from "./StudentPick"
-import { ApiError, getRecord } from "../api"
+import { ApiError, getForm, getRecord } from "../api"
 import { clockText, todayISO } from "../format"
 import { FORMULATION_FIELDS, STATUS_LABEL } from "../labels"
-import type { CaseStatus, Formulation, RecordNote, RecordOut, StudentListItem } from "../types"
+import type { CaseStatus, FormField, FormOut, FormSource, Formulation, RecordNote, RecordOut, StudentListItem } from "../types"
 
 // 학생별 상담기록 (F9-b-③, 결정 76): 한 학생의 상담 · 사례개념화 · 일지 전부를 시간순으로 한 문서에 — 보관 · 인수인계용 인쇄(세로 A4).
 // 회기마다 「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.130 [서식 4] 상담 일지(예시)의 칸 배치(상담회기 · 상담일시 · 상담방법 · 상담대상 · 상담유형 · 상담영역 ·
 // 상담주제 · 상담내용 · 향후계획). 학생명 · 학년/반 · 작성자는 서식마다 있는 칸이지만 한 문서라 학생은 머리에 한 번, 작성자는 회기마다.
-// 서식 4의 '상담영역' 아홉 칸은 나이스 분류와 체계가 달라 바꿔 적지 않고 나이스 상담구분을 그대로 적는다(결정 75)
+// 서식 4의 '상담영역' 아홉 칸은 나이스 분류와 체계가 달라 바꿔 적지 않고 나이스 상담구분을 그대로 적는다(결정 75).
+// 회기 표의 칸은 양식(F9-b-④, FormEditor)을 따른다 — 짧은 칸은 둘씩 한 줄, 긴 칸(주제 · 내용 · 계획 · 작성자)과 빈 칸은 한 줄을 다 쓴다
 const WEEKDAY = "일월화수목금토"
+const TEXT = new Set(["content", "next_plan"])
 
 export function form4When(heldAt: string, minutes: number | null): string {
   const date = heldAt.slice(0, 10)
@@ -27,12 +30,59 @@ function sessionLabel(note: RecordNote): string {
   return note.target === "본인" ? "—" : `${note.target} 상담`
 }
 
+// 자료 키 → 회기의 값. 직접 적는 빈 칸은 비워 둔다(손으로 적는다)
+function cellOf(note: RecordNote, source: string | null): string {
+  switch (source) {
+    case "session_no": return sessionLabel(note)
+    case "held_at": return form4When(note.held_at, note.minutes)
+    case "method": return note.method
+    case "target": return note.target
+    case "group": return note.group ?? "—"
+    case "neis_type": return note.neis_type ?? ""
+    case "topic": return note.topic ?? ""
+    case "content": return note.content
+    case "next_plan": return note.next_plan ?? ""
+    case "author": return note.author ?? ""
+    case "minutes": return note.minutes === null ? "" : String(note.minutes)
+    default: return ""
+  }
+}
+
+// 회기 표의 줄 나누기: 짧은 칸은 둘씩, 긴 칸과 빈 칸은 혼자 한 줄
+export function layoutRows(fields: FormField[], sources: Record<string, FormSource>): FormField[][] {
+  const rows: FormField[][] = []
+  let pending: FormField | null = null
+  for (const field of fields) {
+    const wide = field.source === null || (sources[field.source]?.wide ?? true)
+    if (wide) {
+      if (pending !== null) {
+        rows.push([pending])
+        pending = null
+      }
+      rows.push([field])
+    } else if (pending !== null) {
+      rows.push([pending, field])
+      pending = null
+    } else {
+      pending = field
+    }
+  }
+  if (pending !== null) rows.push([pending])
+  return rows
+}
+
 function RecordExport() {
   const today = todayISO()
   const [student, setStudent] = useState<StudentListItem | null>(null)
   const [data, setData] = useState<RecordOut | null>(null)
+  const [form, setForm] = useState<FormOut | null>(null)
+  const [editing, setEditing] = useState(false)
   const [error, setError] = useState("")
   const onPick = useCallback((one: StudentListItem | null) => setStudent(one), [])
+
+  useEffect(() => {
+    getForm("record").then(setForm).catch((err) => setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."))
+  }, [])
 
   useEffect(() => {
     if (student === null) {
@@ -48,20 +98,26 @@ function RecordExport() {
     return () => { stale = true }
   }, [student])
 
+  const fields = form?.spec.groups[0]?.fields.filter((field) => field.show) ?? []
+  const rows = form === null ? [] : layoutRows(fields, form.sources)
+
   return (
     <>
       <h3>학생별 상담기록</h3>
       <StudentPick onPick={onPick} />
       {error && <p className="form-error">{error}</p>}
-      {student !== null && data === null && !error && <p className="muted">불러오는 중…</p>}
-      {data !== null && (
+      {student !== null && (data === null || form === null) && !error && <p className="muted">불러오는 중…</p>}
+      {data !== null && form !== null && (
         <>
           <div className="export-actions">
             <button type="button" className="fill-button" onClick={() => window.print()}>인쇄</button>
+            <button type="button" className="line-button" aria-expanded={editing} onClick={() => setEditing(!editing)}>양식 수정</button>
             <span className="muted">상담 {data.cases.length}건, 일지 {data.notes.length}건</span>
+            {!form.is_default && !editing && <span className="muted">수정된 양식</span>}
           </div>
+          {editing && <FormEditor form={form} onChange={setForm} onClose={() => setEditing(false)} />}
           <div className="doc-sheet record-sheet">
-            <h4 className="sheet-title">학생 상담 기록</h4>
+            <h4 className="sheet-title">{form.spec.title}</h4>
             <table className="form-table doc-table">
               <tbody>
                 <tr><th>학생명</th><td>{data.student.name}</td><th>학년/반</th><td>{data.student.seat}</td></tr>
@@ -92,13 +148,21 @@ function RecordExport() {
             {data.notes.map((note) => (
               <table key={note.id} className="form-table doc-table session-table">
                 <tbody>
-                  <tr><th>상담회기</th><td>{sessionLabel(note)}</td><th>상담일시</th><td>{form4When(note.held_at, note.minutes)}</td></tr>
-                  <tr><th>상담방법</th><td>{note.method}</td><th>상담대상</th><td>{note.target}</td></tr>
-                  <tr><th>상담유형</th><td>{note.group ?? "—"}</td><th>상담영역 <span className="muted">(나이스 상담구분)</span></th><td>{note.neis_type ?? ""}</td></tr>
-                  <tr><th>상담주제</th><td colSpan={3}>{note.topic ?? ""}</td></tr>
-                  <tr><th>상담내용</th><td colSpan={3} className="doc-text">{note.content}</td></tr>
-                  <tr><th>향후계획</th><td colSpan={3} className="doc-text">{note.next_plan ?? ""}</td></tr>
-                  <tr><th>작성자</th><td colSpan={3}>{note.author ?? ""}</td></tr>
+                  {rows.map((line, r) => (
+                    <tr key={r}>
+                      {line.length === 2 ? (
+                        <>
+                          <th>{line[0].label}</th><td>{cellOf(note, line[0].source)}</td>
+                          <th>{line[1].label}</th><td>{cellOf(note, line[1].source)}</td>
+                        </>
+                      ) : (
+                        <>
+                          <th>{line[0].label}</th>
+                          <td colSpan={3} className={line[0].source !== null && TEXT.has(line[0].source) ? "doc-text" : undefined}>{cellOf(note, line[0].source)}</td>
+                        </>
+                      )}
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             ))}

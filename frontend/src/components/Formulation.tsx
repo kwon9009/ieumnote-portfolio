@@ -50,7 +50,7 @@ function Formulation({ caseId, value, readOnly, onSaved }: {
     <div className="formulation">
       <div className="formulation-head">
         <h3>사례개념화{filled.length > 0 && <span className="muted"> {filled.length}칸</span>}</h3>
-        {!readOnly && <button type="button" className="line-button" onClick={openForm}>{filled.length > 0 ? "고치기" : "적기"}</button>}
+        {!readOnly && <button type="button" className="line-button" onClick={openForm}>{filled.length > 0 ? "수정" : "입력"}</button>}
       </div>
       {filled.length > 0 && (
         <dl className="formulation-list">

@@ -227,7 +227,7 @@ function StudentInfo({ studentId, titleId, onSaved, onClose }: {
                 연락처
                 <input name={`guardian_phone_${index}`} value={one.phone} maxLength={30} inputMode="tel" onChange={(e) => changeGuardian(index, { phone: e.target.value })} placeholder="010-0000-0000" />
               </label>
-              <button type="button" className="line-button contact-remove" aria-label={`보호자 ${index + 1} 빼기`} onClick={() => setGuardians(guardians.filter((_, i) => i !== index))}>빼기</button>
+              <button type="button" className="line-button contact-remove" aria-label={`보호자 ${index + 1} 삭제`} onClick={() => setGuardians(guardians.filter((_, i) => i !== index))}>삭제</button>
             </div>
           ))}
           <datalist id="guardian-relations">
@@ -267,7 +267,7 @@ function StudentInfo({ studentId, titleId, onSaved, onClose }: {
                 메모 (선택)
                 <input name={`agency_note_${index}`} value={one.note} maxLength={200} onChange={(e) => changeAgency(index, { note: e.target.value })} />
               </label>
-              <button type="button" className="line-button contact-remove" aria-label={`연계기관 ${index + 1} 빼기`} onClick={() => setAgencies(agencies.filter((_, i) => i !== index))}>빼기</button>
+              <button type="button" className="line-button contact-remove" aria-label={`연계기관 ${index + 1} 삭제`} onClick={() => setAgencies(agencies.filter((_, i) => i !== index))}>삭제</button>
             </div>
           ))}
         </div>

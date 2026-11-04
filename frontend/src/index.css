@@ -3820,20 +3820,9 @@ p.assess-sheet {
 }
 
 /* 인쇄용 검사지 화면: A4 한 장을 실제 크기(mm)로. 좁은 화면에선 가로로 넘겨 본다 */
-.sheet-page {
-  overflow: auto;
-}
-
-.sheet-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin-bottom: 14px;
-}
-
-.sheet-tools .fill-button {
-  margin-left: auto;
+/* 인쇄용 검사지 (F8): 검사 시작 화면이 품고 있다가 인쇄에만 찍는다(2026-11-04 리뷰 — 새 탭 없이 바로 인쇄) */
+.assess-sheet-print {
+  display: none;
 }
 
 .sheet {
@@ -4284,6 +4273,141 @@ p.assess-sheet {
   font-weight: 600;
 }
 
+/* 양식 고치기 (F9-b-④): 칸마다 한 줄 — 보임 · 이름 · 무엇이 채워지는지 · (대장) 윗줄 묶음 · 위/아래/지우기. 인쇄엔 찍히지 않는다(.exports > :not(...)) */
+.form-editor {
+  box-sizing: border-box;
+  max-width: 880px;
+  margin: 12px 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.form-editor h4 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.form-editor > .muted {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+
+.form-editor input:not([type]) {
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 14px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.editor-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.editor-line input {
+  flex: 1 1 220px;
+  max-width: 440px;
+}
+
+.editor-group {
+  margin: 10px 0 14px;
+}
+
+.editor-fields {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.editor-field {
+  display: grid;
+  grid-template-columns: auto minmax(160px, 1fr) minmax(0, 1.2fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+.form-editor[data-over="true"] .editor-field {
+  grid-template-columns: auto minmax(160px, 1fr) minmax(0, 1.2fr) 110px auto;
+}
+
+.editor-field[data-hidden="true"] .editor-label {
+  color: var(--ink-soft);
+  background: var(--paper-deep);
+}
+
+.editor-field .editor-about {
+  font-size: 12px;
+}
+
+.editor-move {
+  display: flex;
+  gap: 4px;
+}
+
+.editor-move .chip {
+  min-height: 26px;
+  padding: 1px 9px;
+}
+
+.editor-move .chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.editor-texts {
+  margin: 6px 0;
+}
+
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 12px;
+}
+
+@media screen and (max-width: 820px) {  /* 태블릿: 첫 줄에 보임 · 이름 · 위/아래, 설명과 윗줄 묶음은 그 아래 줄에 */
+  .editor-field,
+  .form-editor[data-over="true"] .editor-field {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .editor-field > input[type="checkbox"],
+  .editor-field .editor-label,
+  .editor-field .editor-move {
+    grid-row: 1;
+  }
+
+  .editor-field .editor-move {
+    grid-column: 3;
+  }
+
+  .editor-field .editor-about {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .editor-field .editor-over {
+    grid-column: 2 / -1;
+    grid-row: 3;
+    width: 160px;
+  }
+}
+
 @media screen and (max-width: 900px) {
   .export-table .export-title,
   .export-table .export-minutes {
@@ -4298,8 +4422,8 @@ p.assess-sheet {
     --ink-faint: var(--ink-muted);  /* 흐린 글자(2.1:1)는 종이에서 더 흐리다 */
   }
 
-  :where(.app-main) > :not(.case, .result, .app-notices, .sheet-page, .exports),
-  :where(.app-main) :is(.fill-button, .line-button, .link-button:not(.notes-more), .chip, .pager, .soon-item, .discarded-notes, .case-meta-action, form),
+  :where(.app-main) > :not(.case, .result, .app-notices, .assess-start, .exports),
+  :where(.app-main) :is(.fill-button, .line-button, .link-button:not(.notes-more), .chip, .pager, .soon-item, .discarded-notes, .case-meta-action, form:not(.assess-start)),
   .app-header,
   .app-notices > :not(.server-status[data-status="demo"]) {
     display: none !important;
@@ -4343,13 +4467,13 @@ p.assess-sheet {
     break-inside: avoid;  /* 일지 · 이력 줄 · 문항 · 카드 · 그래프가 페이지 사이에서 잘리지 않게 */
   }
 
-  /* 인쇄용 검사지 (F8): 화면 줄은 빼고 검사지만, A4 이름 페이지(@page sheet)로 */
-  .sheet-page {
-    overflow: visible;
+  /* 인쇄용 검사지 (F8): 검사 시작 화면에서 바로 — 고른 것은 빼고 검사지만, A4 이름 페이지(@page sheet)로 */
+  .assess-start > :not(.assess-sheet-print) {
+    display: none !important;
   }
 
-  .sheet-tools {
-    display: none !important;
+  .assess-sheet-print {
+    display: block;
   }
 
   .sheet {
