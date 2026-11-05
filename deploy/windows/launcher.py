@@ -7,9 +7,11 @@ DPAPI는 PC · 윈도 계정이 바뀌면 못 푼다 → 복구 코드(= DATA_KE
 '교내망에서 열기'를 켜면 0.0.0.0에 묶어 같은 교내망의 태블릿 · 컴퓨터실 PC가 /go(다른 기기 실시 · 학급 실시)에 닿는다 — HTTP(교내망 HTTPS는 결정 84, 정식 배포 뒤).
 음성 인식 모델은 프로필과 상관없이 %LOCALAPPDATA%\\ieumnote\\models 에 하나.
 
-배포 묶음(build_release.ps1)의 맨 위 폴더에 놓인다: backend\\(.venv는 install.ps1이 만든다) · frontend\\dist · launcher.py · 이음노트.bat.
+배포 묶음(build_release.ps1)의 맨 위 폴더에 놓인다: backend\\ · frontend\\dist · python\\(내장 파이썬 + 패키지 + tkinter, F16) · launcher.py · ieumnote.bat. 설치 파일(setup.iss)이 이 폴더를 그대로 깐다.
+처음 켜면 '우리 학교'를 만들어 바로 켜고 첫 등록 화면(/setup)을 연다 — 거기서 첫 상담사와 학교 이름을 적고 복구 코드를 본다.
+화면은 브라우저 탭이 아니라 Edge 앱 창(--app, 주소창 · 탭 없음)으로 연다. Edge가 없으면 기본 브라우저. 켜져 있을 때 '시작'은 창만 다시 연다.
 저장소 안(deploy/windows/)에서 그대로 실행해도 된다(backend는 두 단계 위).
-명령줄: launcher.py list | new --name 학교 --email … --counselor 이름 --password-env 변수 | start 폴더이름 [--lan] [--no-browser] | recovery 폴더이름 | import --name 학교 --code-env 변수 --db 파일 | 창(인자 없음)."""
+명령줄: launcher.py list | new --name 학교 | start 폴더이름 [--lan] [--no-browser] | recovery 폴더이름 | import --name 학교 --code-env 변수 --db 파일 | 창(인자 없음)."""
 import argparse
 import ctypes
 import ctypes.wintypes
@@ -50,10 +52,22 @@ def backend_dir() -> Path:
 
 
 def python_exe() -> Path:
+    """배포 묶음의 내장 파이썬(python\\python.exe, F16) → 없으면 backend\\.venv → IEUMNOTE_PYTHON이 있으면 그것"""
     forced = os.environ.get("IEUMNOTE_PYTHON")
     if forced:
         return Path(forced)
+    embedded = root_dir() / "python" / ("python.exe" if IS_WINDOWS else "bin/python")
+    if embedded.is_file():
+        return embedded
     return backend_dir() / ".venv" / ("Scripts/python.exe" if IS_WINDOWS else "bin/python")
+
+
+def prepare_embedded() -> None:
+    """내장 파이썬으로 이 실행기가 돌 때 tkinter가 tcl 폴더를 찾게(F16 — 묶음의 python\\tcl)"""
+    tcl = root_dir() / "python" / "tcl"
+    if tcl.is_dir():
+        os.environ.setdefault("TCL_LIBRARY", str(tcl / "tcl8.6"))
+        os.environ.setdefault("TK_LIBRARY", str(tcl / "tk8.6"))
 
 
 def dist_dir() -> Path:
@@ -232,19 +246,13 @@ def import_profile(name: str, code: str, db_file: Path) -> Profile:
     return profile
 
 
-def create_profile(name: str, email: str, counselor_name: str, password: str) -> Profile:
-    """새 학교: 폴더 · 비밀키(DPAPI) · 표(alembic upgrade head) · 첫 상담사 계정"""
-    if len(password) < 8:
-        raise ValueError("비밀번호는 8자 이상이어야 합니다.")
+def create_profile(name: str) -> Profile:
+    """새 학교: 폴더 · 비밀키(DPAPI) · 표(alembic upgrade head). 첫 상담사는 브라우저의 첫 등록 화면(/setup)에서 — 그때 복구 코드도 보여 준다(F16)"""
     profile = new_folder(name, {"JWT_SECRET": secrets.token_urlsafe(48), "DATA_KEY": secrets.token_urlsafe(32)})
     env = profile.env()
     done = run_backend(["-m", "alembic", "upgrade", "head"], env)
     if done.returncode != 0:
         raise RuntimeError("표를 만들지 못했습니다(alembic): " + (done.stderr or done.stdout)[-800:])
-    env["IEUMNOTE_PASSWORD"] = password
-    done = run_backend(["-m", "app.counselor", "add", "--email", email, "--name", counselor_name, "--password-env", "IEUMNOTE_PASSWORD"], env)
-    if done.returncode != 0:
-        raise RuntimeError("첫 계정을 만들지 못했습니다: " + (done.stderr or done.stdout)[-800:])
     return profile
 
 
@@ -269,6 +277,44 @@ def lan_ip() -> str | None:
             return probe.getsockname()[0]
     except OSError:
         return None
+
+
+def edge_path() -> Path | None:
+    """Edge 실행 파일 — 앱 창(주소창 · 탭 없는 창, F16)으로 열기 위해. 레지스트리 App Paths → 흔한 두 폴더"""
+    if not IS_WINDOWS:
+        return None
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe") as key:
+            found = Path(winreg.QueryValue(key, None))
+            if found.is_file():
+                return found
+    except OSError:
+        pass
+    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles")):
+        if base and (Path(base) / "Microsoft/Edge/Application/msedge.exe").is_file():
+            return Path(base) / "Microsoft/Edge/Application/msedge.exe"
+    return None
+
+
+def app_window_command(url: str) -> list[str] | None:
+    """다른 상담 도구처럼 제 창으로(F16): Edge 앱 모드(--app — 주소창 · 탭 없이 제목 표시줄만). 프로필은 %LOCALAPPDATA%\\ieumnote\\window —
+    상담사가 쓰는 Edge와 섞이지 않는다. Edge가 없으면 None(기본 브라우저로)"""
+    edge = edge_path()
+    if edge is None:
+        return None
+    return [str(edge), f"--app={url}", f"--user-data-dir={home_dir() / 'window'}", "--window-size=1280,900", "--no-first-run", "--no-default-browser-check"]
+
+
+def open_window(url: str) -> None:
+    command = app_window_command(url)
+    if command is None:
+        webbrowser.open(url)
+        return
+    try:
+        subprocess.Popen(command, close_fds=True)
+    except OSError:
+        webbrowser.open(url)
 
 
 def start_server(profile: Profile, *, lan: bool = False) -> subprocess.Popen:
@@ -306,15 +352,23 @@ def stop_server(process: subprocess.Popen) -> None:
 
 # ── 창 ──
 def gui() -> int:
+    prepare_embedded()
     import tkinter as tk
     window = tk.Tk()
-    build_gui(window)
+    icon = Path(__file__).resolve().parent / "ieumnote.ico"   # 저장소에선 deploy/windows, 묶음에선 맨 위 폴더
+    if icon.is_file():
+        try:
+            window.iconbitmap(str(icon))
+        except Exception:
+            pass
+    build_gui(window, auto_first_run=True)
     window.mainloop()
     return 0
 
 
-def build_gui(window) -> dict:
-    """창의 부품을 만든다(mainloop는 밖에서) — 시험이 창을 만들어만 본다. 돌려주는 dict엔 상태(process · profile)와 refresh가 있다."""
+def build_gui(window, *, auto_first_run: bool = False) -> dict:
+    """창의 부품을 만든다(mainloop는 밖에서) — 시험이 창을 만들어만 본다. 돌려주는 dict엔 상태(process · profile)와 refresh가 있다.
+    auto_first_run: 학교가 하나도 없으면 '우리 학교'를 만들어 바로 켜고 브라우저를 연다(설치 직후 — 첫 등록 화면으로, F16)."""
     import tkinter as tk
     from tkinter import messagebox, simpledialog, ttk
 
@@ -348,7 +402,7 @@ def build_gui(window) -> dict:
 
     def start() -> None:
         if state["process"] is not None:
-            messagebox.showinfo("이음노트", f"{state['profile'].name} 서버가 켜져 있습니다. 먼저 '중지'를 누르세요.")
+            open_window(f"http://127.0.0.1:{state['profile'].port}/")   # 켜져 있으면 창만 다시 연다(닫았을 때)
             return
         profile = chosen()
         if profile is None:
@@ -369,7 +423,7 @@ def build_gui(window) -> dict:
             if ip:
                 line += f"\n학생 기기: http://{ip}:{profile.port}/go"
         status.config(text=line)
-        webbrowser.open(url)
+        open_window(url)
 
     def stop() -> None:
         if state["process"] is None:
@@ -438,26 +492,34 @@ def build_gui(window) -> dict:
         name = simpledialog.askstring("새 학교", "학교 이름", parent=window)
         if not name:
             return
-        email = simpledialog.askstring("새 학교", "첫 상담사 이메일(로그인 아이디)", parent=window)
-        counselor = simpledialog.askstring("새 학교", "상담사 이름", parent=window)
-        password = simpledialog.askstring("새 학교", "비밀번호(8자 이상)", parent=window, show="*")
-        again = simpledialog.askstring("새 학교", "비밀번호 확인", parent=window, show="*")
-        if not (email and counselor and password):
-            return
-        if password != again:
-            messagebox.showerror("이음노트", "두 비밀번호가 다릅니다.")
-            return
         status.config(text=f"{name} 만드는 중…")
         window.update_idletasks()
         try:
-            profile = create_profile(name, email, counselor, password)
+            create_profile(name)
         except Exception as error:
             status.config(text="")
             messagebox.showerror("이음노트", str(error))
             return
         refresh()
-        status.config(text=f"{name}을(를) 만들었습니다. 복구 코드를 적어 둔 뒤 골라서 '시작'을 누르세요.")
-        show_recovery(profile, first=True)
+        listbox.selection_clear(0, "end")
+        listbox.selection_set("end")
+        status.config(text=f"{name}을(를) 만들었습니다. '시작'을 누르면 브라우저에서 첫 상담사를 등록합니다.")
+
+    def first_run() -> None:
+        """설치 직후: 학교가 없으면 '우리 학교'를 만들고 바로 켠다 — 브라우저가 첫 등록 화면을 연다"""
+        if list_profiles():
+            return
+        status.config(text="처음 켰습니다. '우리 학교'를 만드는 중…")
+        window.update_idletasks()
+        try:
+            create_profile("우리 학교")
+        except Exception as error:
+            status.config(text="")
+            messagebox.showerror("이음노트", str(error))
+            return
+        refresh()
+        listbox.selection_set(0)
+        start()
 
     def open_folder() -> None:
         profile = chosen()
@@ -478,6 +540,8 @@ def build_gui(window) -> dict:
     if not list_profiles():
         status.config(text="아직 학교가 없습니다. '새 학교'로 시작하세요.")
     state["refresh"], state["listbox"], state["status"], state["show_recovery"] = refresh, listbox, status, show_recovery
+    if auto_first_run and not list_profiles():
+        window.after(300, first_run)
     return state
 
 
@@ -488,9 +552,6 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("list")
     creating = commands.add_parser("new")
     creating.add_argument("--name", required=True)
-    creating.add_argument("--email", required=True)
-    creating.add_argument("--counselor", required=True)
-    creating.add_argument("--password-env", required=True)
     starting = commands.add_parser("start")
     starting.add_argument("slug")
     starting.add_argument("--lan", action="store_true")
@@ -508,9 +569,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{profile.slug}\t{profile.name}\t포트 {profile.port}")
         return 0
     if args.command == "new":
-        password = os.environ.get(args.password_env, "")
-        profile = create_profile(args.name, args.email, args.counselor, password)
-        print(f"만들었습니다: {profile.slug} (포트 {profile.port}) — {profile.folder}")
+        profile = create_profile(args.name)
+        print(f"만들었습니다: {profile.slug} (포트 {profile.port}) — {profile.folder}. 켜면 브라우저에서 첫 상담사를 등록합니다.")
         return 0
     if args.command == "import":
         profile = import_profile(args.name, os.environ.get(args.code_env, ""), Path(args.db))
@@ -529,7 +589,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.lan:
         print("학생 기기:", f"http://{lan_ip()}:{profile.port}/go", flush=True)
     if not args.no_browser:
-        webbrowser.open(url)
+        open_window(url)
     try:
         process.wait()
     except KeyboardInterrupt:

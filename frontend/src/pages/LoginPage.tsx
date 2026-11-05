@@ -1,7 +1,7 @@
-import { useState, type SubmitEvent } from "react"
+import { useEffect, useState, type SubmitEvent } from "react"
 import { useNavigate } from "react-router"
 
-import { ApiError, getSavedEmail, login } from "../api"
+import { ApiError, getSavedEmail, getSetupState, login } from "../api"
 import ServerCheck from "../components/ServerCheck"
 import { getTestRun } from "../testMode"
 
@@ -13,6 +13,12 @@ function LoginPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState("") // 화면에 보여 줄 실패 이유 (없으면 빈 글자)
   const [submitting, setSubmitting] = useState(false) // 보내는 중이면 버튼을 잠근다 (두 번 누르기 방지)
+
+  // 설치 직후(상담사가 하나도 없음)면 첫 등록 화면으로 (F16). 학생 검사 모드 탭은 그대로 둔다
+  useEffect(() => {
+    if (getTestRun() !== null) return
+    getSetupState().then((state) => { if (state.needed) navigate("/setup", { replace: true }) }).catch(() => undefined)
+  }, [navigate])
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault() // 폼의 기본 동작(페이지 전체 새로고침)을 막는다

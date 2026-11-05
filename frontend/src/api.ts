@@ -1,6 +1,6 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
-import type { AiSummaryOut, AssistantStatus, DraftIn, DraftOut,
+import type { CounselorCreateIn, CounselorRow, SetupIn, SetupOut, SetupState, AiSummaryOut, AssistantStatus, DraftIn, DraftOut,
     AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NeisTypes, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
@@ -905,4 +905,33 @@ export function draftNote(body: DraftIn): Promise<DraftOut> {
 
 export function summarizeTranscript(transcriptId: number): Promise<AiSummaryOut> {
     return apiFetch<AiSummaryOut>(`/api/transcripts/${transcriptId}/summary`, { method: "POST" })
+}
+
+// 첫 등록 · 상담사 계정 (F16): 상담사가 하나도 없으면 /setup — 한 번만 열린다. 그 뒤 계정은 관리자가 학교 설정에서
+export function getSetupState(): Promise<SetupState> {
+    return fetch("/api/setup").then((res) => { if (!res.ok) throw new ApiError(res.status, "서버에 연결할 수 없습니다."); return res.json() })
+}
+
+export async function runSetup(body: SetupIn): Promise<SetupOut> {
+    const res = await fetch("/api/setup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    if (!res.ok) {
+        throw await failure(res)
+    }
+    return res.json()
+}
+
+export function listCounselors(): Promise<CounselorRow[]> {
+    return apiFetch<CounselorRow[]>("/api/counselors")
+}
+
+export function addCounselor(body: CounselorCreateIn): Promise<CounselorRow> {
+    return apiFetch<CounselorRow>("/api/counselors", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+}
+
+export function resetCounselorPassword(counselorId: number, password: string): Promise<void> {
+    return apiFetch<void>(`/api/counselors/${counselorId}/password`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) })
+}
+
+export function changeMyPassword(current: string, password: string): Promise<void> {
+    return apiFetch<void>("/api/counselors/me/password", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current, password }) })
 }

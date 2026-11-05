@@ -42,28 +42,30 @@ def login(
     # Depends(get_db) : FastAPI에서 제공하는 의존성 주입. get_db()를 호출해서 DB 세션을 만들어서 db에 넣어줌
     db: Annotated[Session, Depends(get_db)],
 ):
-    """이메일(username 칸)과 비밀번호가 맞으면 로그인 토큰을 돌려준다. 같은 이메일로 너무 많이 틀리면 잠시 막는다(429, P5 점검 2)."""
-    if login_guard.is_locked(form.username):
-        seconds = login_guard.retry_after(form.username)
+    """이메일(username 칸)과 비밀번호가 맞으면 로그인 토큰을 돌려준다. 같은 이메일로 너무 많이 틀리면 잠시 막는다(429, P5 점검 2).
+    이메일은 저장할 때(첫 등록 · 계정 추가 · app.counselor)처럼 앞뒤 공백을 떼고 소문자로 본다 — 'Seo@School.kr'로 등록한 상담사가 그대로 쳐도 들어온다(F16)."""
+    email = form.username.strip().lower()
+    if login_guard.is_locked(email):
+        seconds = login_guard.retry_after(email)
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                             detail=f"로그인 시도가 너무 많습니다. {max(1, -(-seconds // 60))}분 뒤에 다시 시도하세요.",
                             headers={"Retry-After": str(seconds)})
-    counselor = db.query(Counselor).filter(Counselor.email == form.username).first()  # 이메일로 상담사 찾기
+    counselor = db.query(Counselor).filter(Counselor.email == email).first()  # 이메일로 상담사 찾기
 
     # 없는 이메일이어도 가짜 해시로 한 번 확인한다 -> 응답 시간이 같아져서 가입 여부가 새지 않는다
     password_ok = verify_password(form.password, counselor.password_hash if counselor else DUMMY_HASH)
 
     if counselor is None or not password_ok:  # 이메일이 없거나, 비밀번호가 틀리면
-        login_guard.record_failure(form.username)
+        login_guard.record_failure(email)
         if login_guard.may_record_failure(current_client_ip()):  # 접속지마다 잠금 시간 안에 50줄까지 — 잠긴 뒤(429)와 함께, 홍수가 표를 키우지 못하게
-            record(db, "login_failed", counselor, detail=None if counselor else tried_email(form.username))  # 상담사가 있으면 번호로 충분
+            record(db, "login_failed", counselor, detail=None if counselor else tried_email(email))  # 상담사가 있으면 번호로 충분
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="이메일 또는 비밀번호가 올바르지 않습니다.", # 둘 중 무엇이 틀렸는지 알려주면 가입 여부가 새므로, 그냥 "둘 중 하나가 틀렸다"라고만 알려준다
             headers={"WWW-Authenticate": "Bearer"}, # 
         )
 
-    login_guard.clear(form.username)
+    login_guard.clear(email)
     token = create_access_token(counselor.id)  # record()의 commit 뒤에 읽으면 상담사를 다시 조회하므로 먼저 만든다
     record(db, "login", counselor)
     return {"access_token": token, "token_type": "bearer"}  # 로그인 토큰을 만들어서 돌려준다

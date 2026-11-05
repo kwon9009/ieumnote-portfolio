@@ -24,12 +24,14 @@ import StudentRegisterPage from "./pages/StudentRegisterPage"
 import TranscriptPage from "./pages/TranscriptPage"
 import SchedulePage from "./pages/SchedulePage"
 import SettingsPage from "./pages/SettingsPage"
+import SetupPage from "./pages/SetupPage"
 
 // 주소 ↔ 화면 표. 로그인 화면은 누구나, 나머지는 문지기(RequireLogin)를 지나야 들어간다
 function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/setup" element={<SetupPage />} />  {/* 첫 등록 (F16): 상담사가 하나도 없을 때만 — 로그인 화면이 보낸다 */}
       {/* 학생 기기의 입구와 검사 화면 (F6): 로그인 없이 — 코드로 받은 실시 토큰만 쓴다 */}
       <Route path="/go" element={<GoPage />} />
       <Route path="/take" element={<AssessTakePage device />} />

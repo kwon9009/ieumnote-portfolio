@@ -4968,6 +4968,51 @@ p.assess-sheet {
   color: var(--ink-soft);
 }
 
+.setup .muted {  /* 첫 등록 안내 한 줄 (F16) */
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.setup-code {  /* 복구 코드 — 고를 수 있게, 또렷하게 */
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  word-break: break-all;
+  user-select: all;
+  background: var(--paper-deep);
+}
+
+.login .setup-keep {  /* .login label은 세로 쌓기 — 체크박스 줄은 가로로 */
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 14px;
+  color: var(--ink);
+}
+
+.login.setup-done .fill-button {  /* '시작하기'는 양식의 제출 버튼처럼 폭을 채운다 (.login과 .setup-done은 같은 section — 띄어 쓰면 안 맞는다) */
+  width: 100%;
+  min-height: 40px;
+}
+
+.settings-accounts table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.settings-accounts th,
+.settings-accounts td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
 @media screen and (max-width: 640px) {  /* 좁은 화면: 발화자 칸을 글 위로 */
   .utterance {
     grid-template-columns: 1fr;

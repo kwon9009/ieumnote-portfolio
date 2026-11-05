@@ -22,7 +22,7 @@ from .core import backups, restore_mark, restores, server_lock
 from .core.config import DOCS_ENABLED, FRONTEND_DIST
 from .core.crypto import DecryptError
 from .database import engine
-from .routers import alerts, assessments, assistant, auth, backup, cases, classroom, dashboard, exports, external, health, memos, notes, paper, registry, remote, runs, schedule, settings, students, transcripts
+from .routers import accounts, alerts, assessments, assistant, auth, backup, cases, classroom, dashboard, exports, external, health, memos, notes, paper, registry, remote, runs, schedule, settings, students, transcripts
 from .core.request_context import ClientIPMiddleware
 from .services import stt   # 축어록 변환 작업 스레드 (F12)
 
@@ -145,6 +145,7 @@ app.include_router(settings.router, prefix="/api")   # /api/settings (학교 설
 app.include_router(transcripts.router, prefix="/api")  # /api/notes/{id}/transcript (축어록 올리기 · 화면) · /api/transcripts/{id} (검수 · 확정 · 음성, F12)
 app.include_router(registry.router, prefix="/api")   # /api/assessments/registry (검사 등록기) · /api/assessments/import (엑셀 가져오기, F11)
 app.include_router(assistant.router, prefix="/api")  # /api/assistant/status · /api/cases/{id}/draft (일지 초안) · /api/transcripts/{id}/summary (축어록 요약, F13)
+app.include_router(accounts.router, prefix="/api")   # /api/setup (첫 등록) · /api/counselors (계정 — 관리자, F16)
 
 
 mimetypes.add_type("font/woff2", ".woff2")  # 윈도우의 mimetypes 표엔 woff2가 없어 글꼴이 octet-stream으로 나간다 — 브라우저는 받지만 바로잡아 둔다

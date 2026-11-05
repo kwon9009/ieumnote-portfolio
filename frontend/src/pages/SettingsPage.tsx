@@ -1,9 +1,9 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 
-import { ApiError, getAssistantStatus, saveMySettings, saveSchoolSettings } from "../api"
+import { ApiError, addCounselor, changeMyPassword, getAssistantStatus, getMe, listCounselors, resetCounselorPassword, saveMySettings, saveSchoolSettings } from "../api"
 import { clockText, dayText, todayISO } from "../format"
 import { loadSettings, setSettings, useSettings } from "../settings"
-import type { AssistantStatus, SettingsOut } from "../types"
+import type { AssistantStatus, CounselorRow, SettingsOut } from "../types"
 
 // 학교 설정 (F14-a, 결정 78): '관리' 창의 '학교 설정' → 이 화면. 위 칸은 학교 공용(학교 이름 · Wee 설치 · 2학기 시작일 · 교시 시각 — 다른 상담사에게도 같다),
 // 아래 칸은 내 나이스 값(상담분류 · 상담사소속 — 내 나이스 파일에만). 칸마다 따로 저장한다. 보기 값은 서버가 준다(가이드 p.129, 결정 75).
@@ -40,6 +40,69 @@ function SettingsPage() {
     useEffect(() => {
         getAssistantStatus().then(setAi).catch(() => setAi({ available: false, model: "", reason: "AI 도우미 상태를 받지 못했습니다." }))
     }, [])
+    // 상담사 계정 (F16): 관리자(첫 등록한 상담사)만 목록 · 추가 · 비밀번호 바꾸기. 모두 자기 비밀번호는 바꿀 수 있다
+    const [isAdmin, setIsAdmin] = useState(false)
+    const [rows, setRows] = useState<CounselorRow[]>([])
+    const [newEmail, setNewEmail] = useState("")
+    const [newName, setNewName] = useState("")
+    const [newRole, setNewRole] = useState<"counselor" | "admin">("counselor")
+    const [newPassword, setNewPassword] = useState("")
+    const [accountDone, setAccountDone] = useState("")
+    const [accountError, setAccountError] = useState("")
+    const [current, setCurrent] = useState("")
+    const [mine, setMine] = useState("")
+    const [mineAgain, setMineAgain] = useState("")
+    const [mineDone, setMineDone] = useState("")
+    const [mineError, setMineError] = useState("")
+    useEffect(() => {
+        getMe().then((me) => {
+            setIsAdmin(me.role === "admin")
+            if (me.role === "admin") listCounselors().then(setRows).catch(() => undefined)
+        }).catch(() => undefined)
+    }, [])
+
+    async function addAccount(event: SubmitEvent<HTMLFormElement>) {
+        event.preventDefault()
+        setAccountError("")
+        setAccountDone("")
+        try {
+            const row = await addCounselor({ email: newEmail, name: newName, role: newRole, password: newPassword })
+            setRows([...rows, row])
+            setNewEmail(""); setNewName(""); setNewPassword(""); setNewRole("counselor")
+            setAccountDone(`${row.name} 계정을 만들었습니다. 비밀번호는 본인에게 직접 전하세요.`)
+        } catch (err) {
+            setAccountError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+        }
+    }
+
+    async function resetPassword(row: CounselorRow) {
+        const password = window.prompt(`${row.name}(${row.email})의 새 비밀번호(8자 이상)`)
+        if (!password) return
+        setAccountError("")
+        try {
+            await resetCounselorPassword(row.id, password)
+            setAccountDone(`${row.name}의 비밀번호를 바꿨습니다.`)
+        } catch (err) {
+            setAccountError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+        }
+    }
+
+    async function changeMine(event: SubmitEvent<HTMLFormElement>) {
+        event.preventDefault()
+        setMineError("")
+        setMineDone("")
+        if (mine !== mineAgain) {
+            setMineError("두 비밀번호가 다릅니다.")
+            return
+        }
+        try {
+            await changeMyPassword(current, mine)
+            setCurrent(""); setMine(""); setMineAgain("")
+            setMineDone("비밀번호를 바꿨습니다.")
+        } catch (err) {
+            setMineError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+        }
+    }
 
     useEffect(() => {
         loadSettings(true) // 열 때 새로 받는다 — 다른 PC · 다른 상담사가 고친 값
@@ -195,6 +258,46 @@ function SettingsPage() {
                             {ai === null ? "확인 중…" : ai.available ? `연결됨 (${ai.model}). 일지 초안과 축어록 요약을 이 PC 안에서 만듭니다. 학생 이름은 보내지 않습니다.` : ai.reason}
                         </p>
                     </div>
+                    {isAdmin && (
+                        <div className="settings-block settings-accounts">
+                            <h3>상담사 계정</h3>
+                            <table>
+                                <thead><tr><th>이메일</th><th>이름</th><th>역할</th><th></th></tr></thead>
+                                <tbody>
+                                    {rows.map((row) => (
+                                        <tr key={row.id}>
+                                            <td>{row.email}</td><td>{row.name}</td><td>{row.role === "admin" ? "관리자" : "상담사"}</td>
+                                            <td><button type="button" className="link-button" onClick={() => resetPassword(row)}>비밀번호 바꾸기</button></td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                            <form className="settings-fields settings-add" onSubmit={addAccount}>
+                                <label>이메일<input type="email" value={newEmail} required onChange={(e) => setNewEmail(e.target.value)} /></label>
+                                <label>이름<input value={newName} maxLength={50} required onChange={(e) => setNewName(e.target.value)} /></label>
+                                <label>역할<select value={newRole} onChange={(e) => setNewRole(e.target.value as "counselor" | "admin")}><option value="counselor">상담사</option><option value="admin">관리자</option></select></label>
+                                <label>처음 비밀번호<input type="password" value={newPassword} minLength={8} autoComplete="new-password" required onChange={(e) => setNewPassword(e.target.value)} /></label>
+                                <div className="settings-actions">
+                                    <button type="submit" className="fill-button">계정 추가</button>
+                                    <span className="muted" role="status">{accountDone}</span>
+                                </div>
+                            </form>
+                            {accountError && <p className="form-error">{accountError}</p>}
+                        </div>
+                    )}
+                    <form className="settings-block settings-password" onSubmit={changeMine}>
+                        <h3>내 비밀번호</h3>
+                        <div className="settings-fields">
+                            <label>지금 비밀번호<input type="password" value={current} autoComplete="current-password" required onChange={(e) => setCurrent(e.target.value)} /></label>
+                            <label>새 비밀번호 (8자 이상)<input type="password" value={mine} minLength={8} autoComplete="new-password" required onChange={(e) => setMine(e.target.value)} /></label>
+                            <label>새 비밀번호 확인<input type="password" value={mineAgain} minLength={8} autoComplete="new-password" required onChange={(e) => setMineAgain(e.target.value)} /></label>
+                        </div>
+                        <div className="settings-actions">
+                            <button type="submit" className="fill-button">바꾸기</button>
+                            <span className="muted" role="status">{mineDone}</span>
+                        </div>
+                        {mineError && <p className="form-error">{mineError}</p>}
+                    </form>
                 </>
             )}
         </section>

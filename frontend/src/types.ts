@@ -864,3 +864,10 @@ export type FormOut = {
     sources: Record<string, FormSource>
     text_labels: Record<string, string>
 }
+
+// 첫 등록 · 상담사 계정 (F16, 결정 85 — schemas/accounts.py)
+export type SetupState = { needed: boolean; school: string }
+export type SetupIn = { school_name: string; email: string; name: string; password: string }
+export type SetupOut = { ok: boolean; recovery_code: string | null }
+export type CounselorRow = { id: number; email: string; name: string; role: string; created_at: string | null }
+export type CounselorCreateIn = { email: string; name: string; role: "counselor" | "admin"; password: string }

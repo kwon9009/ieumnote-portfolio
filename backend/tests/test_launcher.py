@@ -41,7 +41,7 @@ def test_dpapi_round_trip():
 
 @windows_only
 def test_new_school_then_start_and_stop(home):
-    profile = launcher.create_profile("대전 시험중학교", "Seo@School.kr", "김서연", "launch-pass-1234")
+    profile = launcher.create_profile("대전 시험중학교")
     assert profile.slug == "대전-시험중학교" and profile.folder == home / "profiles" / "대전-시험중학교" and profile.db_path.is_file()
     raw = (profile.folder / "secret.bin").read_bytes()
     keys = profile.secrets()
@@ -50,7 +50,7 @@ def test_new_school_then_start_and_stop(home):
     assert env["DATABASE_URL"] == "sqlite:///" + profile.db_path.resolve().as_posix() and env["APP_ENV"] == "prod" and env["DATA_KEY"] == keys["DATA_KEY"]
     assert Path(env["BACKUP_DIR"]).is_dir() and Path(env["AUDIO_DIR"]).is_dir() and Path(env["STT_MODEL_DIR"]) == home / "models"
     assert [p.slug for p in launcher.list_profiles()] == ["대전-시험중학교"]
-    second = launcher.create_profile("대전 시험중학교", "b@school.kr", "박지훈", "launch-pass-1234")   # 같은 이름이면 -2, 포트는 다르다
+    second = launcher.create_profile("대전 시험중학교")   # 같은 이름이면 -2, 포트는 다르다
     assert second.slug == "대전-시험중학교-2" and second.port != profile.port
 
     process = launcher.start_server(profile)
@@ -58,10 +58,16 @@ def test_new_school_then_start_and_stop(home):
         assert launcher.is_up(profile.port)
         with urllib.request.urlopen(f"http://127.0.0.1:{profile.port}/api/health", timeout=5) as response:
             assert json.loads(response.read())["env"] == "prod"
+        with urllib.request.urlopen(f"http://127.0.0.1:{profile.port}/api/setup", timeout=5) as response:
+            assert json.loads(response.read()) == {"needed": True, "school": ""}   # 설치 직후 — 첫 등록 화면
+        setup = urllib.request.Request(f"http://127.0.0.1:{profile.port}/api/setup", data=json.dumps({"school_name": "대전 시험중학교", "email": "Seo@School.kr", "name": "김서연", "password": "launch-pass-1234"}).encode(),
+                                       headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(setup, timeout=5) as response:
+            assert json.loads(response.read())["recovery_code"] == keys["DATA_KEY"]   # 첫 등록 응답의 복구 코드 = DPAPI에서 푼 DATA_KEY
         body = "username=seo%40school.kr&password=launch-pass-1234"
         request = urllib.request.Request(f"http://127.0.0.1:{profile.port}/api/auth/login", data=body.encode(), headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
         with urllib.request.urlopen(request, timeout=5) as response:
-            token = json.loads(response.read())["access_token"]   # 실행기가 만든 첫 계정으로 로그인된다
+            token = json.loads(response.read())["access_token"]   # 첫 등록한 계정으로 로그인된다
         student = urllib.request.Request(f"http://127.0.0.1:{profile.port}/api/students", data=json.dumps({"name": "가나다", "grade": 2, "class_no": 1, "number": 7}).encode(),
                                          headers={"Content-Type": "application/json", "Authorization": "Bearer " + token}, method="POST")
         with urllib.request.urlopen(student, timeout=5) as response:
@@ -98,6 +104,22 @@ def test_new_school_then_start_and_stop(home):
     assert not empty.verified and empty.db_path.is_file()
 
 
+def test_app_window_command(home, monkeypatch):
+    """앱 창(F16): Edge가 있으면 --app 명령(프로필은 ieumnote\\window), 없으면 None → 기본 브라우저"""
+    monkeypatch.setattr(launcher, "edge_path", lambda: launcher.Path("C:/fake/Edge/msedge.exe"))
+    command = launcher.app_window_command("http://127.0.0.1:8100/")
+    assert command[0].endswith("msedge.exe") and "--app=http://127.0.0.1:8100/" in command
+    assert any(arg.startswith("--user-data-dir=") and arg.endswith("window") and "home" in arg for arg in command)
+    monkeypatch.setattr(launcher, "edge_path", lambda: None)
+    assert launcher.app_window_command("http://127.0.0.1:8100/") is None
+
+
+@windows_only
+def test_edge_path_is_a_file_or_none():
+    found = launcher.edge_path()
+    assert found is None or found.is_file()
+
+
 @windows_only
 def test_gui_builds_without_mainloop(home):
     import tkinter as tk
@@ -107,7 +129,7 @@ def test_gui_builds_without_mainloop(home):
         state = launcher.build_gui(window)
         window.update()
         assert state["process"] is None and state["listbox"].size() == 0 and "새 학교" in state["status"].cget("text")
-        launcher.create_profile("창 시험학교", "gui@school.kr", "창", "launch-pass-1234")
+        launcher.create_profile("창 시험학교")
         state["refresh"]()
         assert state["listbox"].size() == 1 and "창 시험학교" in state["listbox"].get(0)
         state["show_recovery"](launcher.list_profiles()[0], first=True)   # 복구 코드 창이 떠서 그려진다
