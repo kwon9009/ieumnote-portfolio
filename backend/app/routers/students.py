@@ -143,10 +143,10 @@ def update_student(
         student.gender = changes["gender"]
     if "memo" in changes:
         student.memo = body.memo or None
-    if "gender" in changes:  # 결정 65
-        student.gender = changes["gender"]
-    if "memo" in changes:
-        student.memo = body.memo or None
+    if "recording_consent_at" in changes:  # 녹음 동의 (F12, 가이드 p.18) — 보호자 동의일, null이면 '확인 전'. 축어록 음성 올리기가 이 칸을 본다
+        student.recording_consent_at = changes["recording_consent_at"]
+    if "recording_consent_note" in changes:
+        student.recording_consent_note = body.recording_consent_note or None
     if {"birth_date", "consent_at", "consent_by"} & changes.keys():  # 상담 동의 (P5-6) — 안 보낸 쪽은 지금 값으로 채워 둘을 함께 본다. 생년월일만 고쳐도 적힌 동의를 바뀐 생년월일로 다시 본다(검토)
         consent_at = changes.get("consent_at", student.consent_at)
         consent_by = changes.get("consent_by", student.consent_by)

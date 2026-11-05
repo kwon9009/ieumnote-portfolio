@@ -75,6 +75,44 @@ export type NoteOut = {
     discarded_at: string | null  // 지운 시각 — 살아 있는 일지는 null, 케이스의 지운 일지 목록에서만 값이 있다 (P5-5)
     schedule_id?: number | null     // 짝이 되는 일정 (결정 64) — 이행 전 일지는 비어 있을 수 있다
     case_id?: number | null         // 어느 상담에 붙었나 — 비어 있으면 접수 전 기록 (결정 65)
+    transcript_status?: TranscriptStatus | null   // 회기의 축어록 상태 (F12) — null = 없음. 케이스 화면의 '축어록' 링크 글자
+}
+
+// 축어록 (F12, 결정 23 — schemas/transcript.py): 회기마다 하나. 음성 파일 → 이 PC 안에서 글 → 검수 → 확정(음성 삭제). 직접 입력도 된다
+export type TranscriptStatus = "queued" | "running" | "done" | "failed" | "confirmed"
+export type Speaker = "counselor" | "student" | "other"
+export type Segment = {
+    no: number
+    start: number | null        // 초 — 직접 입력은 null
+    end: number | null
+    speaker: Speaker | null     // 검수 때 상담사가 붙인다
+    text: string
+    flag: boolean               // '확인 필요' — 엔진의 확신이 낮은 구간
+    done: boolean               // 확인했음 — flag인 구간이 다 done이어야 확정
+}
+export type TranscriptOut = {
+    id: number
+    source: "audio" | "typed"
+    status: TranscriptStatus
+    progress: number
+    error: string | null
+    file_name: string | null
+    audio_available: boolean    // 음성이 아직 있어 들을 수 있는가
+    audio_seconds: number | null
+    audio_deleted_at: string | null
+    segments: Segment[]
+    flags_left: number
+    model_name: string | null
+    transcribed_at: string | null
+    confirmed_at: string | null
+}
+export type TranscriptPage = {
+    note: { id: number; held_at: string; kind: NoteKind; case_id: number | null; pre_intake: boolean }
+    session: number | null      // N회기 (학생 회기만)
+    student: StudentBrief
+    recording_consent_at: string | null   // 보호자 녹음 동의일 — 없으면 올릴 수 없다
+    engine: { available: boolean; model: string; reason: string | null }
+    transcript: TranscriptOut | null
 }
 
 // 다른 모양 안에 함께 살리는 학생 기본 정보 (schemas/student.py의 StudentBrief)
@@ -122,6 +160,8 @@ export type StudentUpdate = {
     agencies?: Agency[]
     gender?: "M" | "F" | null
     memo?: string | null
+    recording_consent_at?: string | null   // 보호자 녹음 동의일 (F12) — null = 확인 전
+    recording_consent_note?: string | null // 목적 · 활용 범위 · 보관 기간 한 줄
 }
 
 // GET /api/cases/{id}의 응답 (schemas/case.py의 CaseDetail)
@@ -603,6 +643,8 @@ export type StudentDetail = StudentBrief & {
     agencies: Agency[]
     gender: "M" | "F" | null     // 성별 (결정 65)
     memo: string | null             // 학생 메모
+    recording_consent_at: string | null    // 보호자 녹음 동의일 (F12, 가이드 p.18) — null = 확인 전
+    recording_consent_note: string | null
 }
 
 // CSV 일괄 등록 결과 (schemas/student.py의 CsvResult). conflicts = 같은 자리에 다른 이름이 있어 넣지 않은 줄

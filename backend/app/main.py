@@ -14,6 +14,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import ResponseValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy.orm import Session
 
 from .backup import running_as_root
 from .check_encryption import startup_check
@@ -21,8 +22,9 @@ from .core import backups, restore_mark, restores, server_lock
 from .core.config import DOCS_ENABLED, FRONTEND_DIST
 from .core.crypto import DecryptError
 from .database import engine
-from .routers import alerts, assessments, auth, backup, cases, classroom, dashboard, exports, external, health, memos, notes, paper, registry, remote, runs, schedule, settings, students
+from .routers import alerts, assessments, auth, backup, cases, classroom, dashboard, exports, external, health, memos, notes, paper, registry, remote, runs, schedule, settings, students, transcripts
 from .core.request_context import ClientIPMiddleware
+from .services import stt   # 축어록 변환 작업 스레드 (F12)
 
 log = logging.getLogger("uvicorn.error")  # uvicorn이 터미널(시연 서버는 journald)에 찍는 기록
 
@@ -47,6 +49,9 @@ async def lifespan(_app: FastAPI):
                 raise RuntimeError(f"서버가 연 DB({db_file})가 잠근 DB({planned})와 다릅니다. 이음노트 담당자에게 알려 주세요.")
             startup_check(connection)
             restore_mark.load(connection)
+            stt.start_worker()   # 축어록 변환은 뒤에서 하나씩 (F12) — 서버가 꺼져 멈췄던 변환은 다시 줄에(음성이 남아 있을 때만)
+            with Session(bind=connection) as session:   # 시작 검사와 같은 연결로 — 모듈 세션(SessionLocal)은 시험이 바꿔 끼운 엔진을 모른다(개발 DB로 간다)
+                stt.requeue_pending(session)
     except BaseException:
         server_lock.release(lock)
         raise
@@ -137,6 +142,7 @@ app.include_router(remote.router, prefix="/api")     # /api/runs/{id}/code (다�
 app.include_router(classroom.router, prefix="/api")  # /api/class-sessions (학급 세션 열기 · 현황 · 닫기) · /api/class/{code}/join (학생 PC 출석번호, F7)
 app.include_router(exports.router, prefix="/api")    # /api/exports/neis (나이스 줄) · /neis/file (엑셀) · /neis/uploaded ('나이스에 올렸음', F9-b)
 app.include_router(settings.router, prefix="/api")   # /api/settings (학교 설정 · 내 나이스 값, F14-a)
+app.include_router(transcripts.router, prefix="/api")  # /api/notes/{id}/transcript (축어록 올리기 · 화면) · /api/transcripts/{id} (검수 · 확정 · 음성, F12)
 app.include_router(registry.router, prefix="/api")   # /api/assessments/registry (검사 등록기) · /api/assessments/import (엑셀 가져오기, F11)
 
 

@@ -3,6 +3,7 @@
 import base64   # DATA_KEY 글자(base64url)를 키 바이트로 바꾸는 도구
 import os   # 환경변수를 읽는 도구
 import re   # DATA_KEY 모양 검사
+from pathlib import Path   # 모델 · 음성 폴더 (F12)
 from dotenv import load_dotenv  # .env 파일을 읽어서 환경변수로 올려 줌
 
 load_dotenv()   # 부르면 config.py가 있는 곳부터 위로 올라가며 .env를 찾음 -> backend/.env를 찾아냄
@@ -63,3 +64,18 @@ FRONTEND_DIST = os.getenv("FRONTEND_DIST", "")
 BACKUP_DIR = os.getenv("BACKUP_DIR", "")
 if any(ord(letter) < 32 for letter in BACKUP_DIR):
     raise RuntimeError("BACKUP_DIR에 보이지 않는 글자가 섞였습니다 — .env에서 따옴표를 빼고 적으세요(예: BACKUP_DIR=E:\\이음노트백업).")
+
+# ── F12 축어록: 음성 인식(faster-whisper, 이 PC의 CPU) ──
+# STT_MODEL: 모델 이름(turbo · small · medium …) 또는 모델 폴더의 절대 경로. 기본 turbo(large-v3-turbo, 약 1.6GB) — 한국어 오인식이 small보다 뚜렷이 적고
+# 40분 녹음을 4스레드로 16분쯤(small은 0.5GB · 7분쯤이지만 '개학'을 '계약'으로 듣는 식의 오류가 잦다 — 2026-11-05 실측). 모델은 STT_MODEL_DIR 아래 이름 폴더에:
+#   .venv\Scripts\python.exe -m app.stt_download   (인터넷이 없는 PC는 받은 폴더를 복사)
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
+STT_MODEL = os.getenv("STT_MODEL") or "turbo"
+STT_MODEL_DIR = Path(os.getenv("STT_MODEL_DIR") or (_BACKEND_DIR / "models"))
+STT_THREADS = int(os.getenv("STT_THREADS", 4))   # 변환에 쓰는 CPU 스레드 — 상담실 PC가 멈추지 않게 4(코어가 더 있어도)
+# 올린 음성(암호문)을 확정할 때까지 두는 폴더와 파일 크기 상한(MB). 45분 m4a는 40MB쯤, wav는 그 10배라 긴 wav는 m4a · mp3로
+AUDIO_DIR = Path(os.getenv("AUDIO_DIR") or (_BACKEND_DIR / "audio"))
+MAX_AUDIO_MB = int(os.getenv("MAX_AUDIO_MB", 200))
+for _name, _value in (("STT_MODEL", STT_MODEL), ("STT_MODEL_DIR", str(STT_MODEL_DIR)), ("AUDIO_DIR", str(AUDIO_DIR))):
+    if any(ord(letter) < 32 for letter in _value):
+        raise RuntimeError(f"{_name}에 보이지 않는 글자가 섞였습니다 — .env에서 따옴표를 빼고 적으세요.")

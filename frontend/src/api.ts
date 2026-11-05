@@ -4,6 +4,7 @@ import type {
     AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NeisTypes, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
+    TranscriptOut, TranscriptPage,
     LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, SessionBrief, SessionCreate, SessionOut,
     NeisList, NeisQuery, LedgerOut, ResultsOut, SummaryOut, RecordOut, CertificateOut, FormKind, FormOut, FormSpec, SettingsOut, SchoolSettings, MySettings,
     RegistryIn, RegistryOut, RegistryList, ImportResult,
@@ -842,4 +843,53 @@ export function takeAnswer(no: number, body: AnswerIn): Promise<void> {
 
 export function takeSubmit(): Promise<void> {
     return takeFetch<void>("/api/take/submit", { method: "POST" })
+}
+
+// ── 축어록 (F12, 결정 23) ──
+// 화면 한 번에: 회기 · 학생 · 녹음 동의 · 엔진 상태 · 축어록(없으면 null). 변환 중엔 3초마다 다시 부른다
+export function getTranscriptPage(noteId: number | string): Promise<TranscriptPage> {
+    return apiFetch<TranscriptPage>(`/api/notes/${noteId}/transcript`)
+}
+
+// 음성 파일 올리기 → 202 queued(서버가 뒤에서 변환). 동의 없으면 422, 엔진 없으면 503
+export function uploadTranscriptAudio(noteId: number | string, file: File): Promise<TranscriptOut> {
+    const form = new FormData()
+    form.append("file", file)
+    return apiFetch<TranscriptOut>(`/api/notes/${noteId}/transcript`, { method: "POST", body: form })
+}
+
+// 직접 입력 — 줄마다 발화 하나('상담사:' · '학생:' 머리는 발화자로)
+export function createTypedTranscript(noteId: number | string, text: string): Promise<TranscriptOut> {
+    return apiFetch<TranscriptOut>(`/api/notes/${noteId}/transcript/typed`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) })
+}
+
+// 검수 저장 — 발화 수는 그대로, 글 · 발화자 · 확인 표시만
+export function saveTranscript(transcriptId: number, segments: { text: string; speaker: string | null; done: boolean }[]): Promise<TranscriptOut> {
+    return apiFetch<TranscriptOut>(`/api/transcripts/${transcriptId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ segments }) })
+}
+
+export function confirmTranscript(transcriptId: number): Promise<TranscriptOut> {
+    return apiFetch<TranscriptOut>(`/api/transcripts/${transcriptId}/confirm`, { method: "POST" })
+}
+
+export function retryTranscript(transcriptId: number): Promise<TranscriptOut> {
+    return apiFetch<TranscriptOut>(`/api/transcripts/${transcriptId}/retry`, { method: "POST" })
+}
+
+export function deleteTranscriptAudio(transcriptId: number): Promise<void> {
+    return apiFetch<void>(`/api/transcripts/${transcriptId}/audio`, { method: "DELETE" })
+}
+
+export function deleteTranscript(transcriptId: number): Promise<void> {
+    return apiFetch<void>(`/api/transcripts/${transcriptId}`, { method: "DELETE" })
+}
+
+// 음성 듣기: <audio>는 토큰 헤더를 못 보내므로 받아서 브라우저 안 주소(blob)로 — 쓰고 나면 URL.revokeObjectURL. 서버는 play_audio를 기록한다
+export async function fetchTranscriptAudio(transcriptId: number): Promise<string> {
+    const token = getToken()
+    const res = await fetch(`/api/transcripts/${transcriptId}/audio`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    if (!res.ok) {
+        throw await failure(res)
+    }
+    return URL.createObjectURL(await res.blob())
 }

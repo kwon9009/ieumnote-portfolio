@@ -16,6 +16,9 @@ backend/backups/
 *.inbak.*.tmp
 # 서버 잠금 (F5-2c) -- 같은 DB로 켠 서버는 하나만. 잠근 쪽이 무엇 · PID · 시각을 적어 둔다. 지우지 않는다(켤 때마다 다시 잠근다)
 *.server-lock
+# 축어록 (F12): 음성 인식 모델(0.5~1.6GB, python -m app.stt_download로 받는다)과 올린 음성(암호문 — 확정하면 지운다)
+backend/models/
+backend/audio/
 # 비밀키 (0-5에서 만듦)
 .env
 

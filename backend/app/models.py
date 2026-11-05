@@ -74,6 +74,10 @@ class Student(Base):
     agencies: Mapped[list | None] = mapped_column(EncryptedJSON("students.agencies"))     # 연계기관 이력: [{"kind": "wee_center", "name": "…", "contact", "phone", "referred_on": "2026-10-01", "note"}]
     gender: Mapped[str | None] = mapped_column(String(1))  # 성별 M | F — 상담관리대장 · 서식의 칸 (결정 65). 평문
     memo: Mapped[str | None] = mapped_column(EncryptedText("students.memo"))  # 학생 메모 — 자유 글, 암호 (결정 65)
+    # 녹음 동의 (F12, 결정 23 · 가이드 p.18 "상담 내용을 녹음 · 녹화하는 경우 상담 목적 · 정보 활용 범위 · 보관 기간 등에 대한 보호자 동의"): 동의일이 있어야 축어록 음성을 올릴 수 있다.
+    # 상담 동의(consent_at)와 다른 동의 — 녹음은 따로 받는다. 서식은 공식 문서에 없어 앱은 받은 사실만 적는다
+    recording_consent_at: Mapped[date | None] = mapped_column(Date)   # 보호자 녹음 동의일 — 비어 있으면 '확인 전'
+    recording_consent_note: Mapped[str | None] = mapped_column(EncryptedText("students.recording_consent_note"))   # 목적 · 활용 범위 · 보관 기간 한 줄 — 암호
     counselor_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))       # 비어 있으면 "담당 없음"
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     counselor: Mapped["Counselor | None"] = relationship(back_populates="students")
@@ -153,6 +157,12 @@ class SessionNote(Base):
     student: Mapped["Student"] = relationship()  # 케이스 없는 기록도 학생은 안다 (F9-a2-①b)
     counselor: Mapped["Counselor"] = relationship()  # 작성자 — 학생별 상담기록의 작성자 칸 (F9-b-③)
     schedule: Mapped["ScheduleItem | None"] = relationship(back_populates="log")
+    transcript: Mapped["Transcript | None"] = relationship(back_populates="note", uselist=False, lazy="selectin")   # 회기의 축어록 (F12) — 하나뿐
+
+    @property
+    def transcript_status(self) -> str | None:
+        """케이스 화면의 '축어록' 링크 글자 — 없음(None) · queued · running · done · failed · confirmed (schemas/note.NoteOut)"""
+        return self.transcript.status if self.transcript is not None else None
 
 
 @event.listens_for(SessionNote, "before_insert")
@@ -161,6 +171,34 @@ def _fill_student_from_case(_mapper, connection, note: SessionNote) -> None:
     앱의 주소는 둘 다 직접 준다(routers/notes.new_note)."""
     if note.student_id is None and note.case_id is not None:
         note.student_id = connection.execute(select(Case.student_id).where(Case.id == note.case_id)).scalar_one()
+
+class Transcript(Base):
+    """축어록 (F12, 결정 23): 한 회기(상담일지)에 하나. 음성 파일을 올리면 이 PC 안에서 글로 옮기고(services/stt), 상담사가 검수해 확정한다.
+    발화 목록(segments)은 회기 대화 전문이라 암호 칸(결정 25). 음성 파일은 표 밖(AUDIO_DIR, 통째 암호화 — core/audio_store)에 확정할 때까지만 두고 경로만 적는다.
+    상태: queued(줄에) → running(변환 중, progress) → done(검수 대기) → confirmed(확정 · 음성 삭제) / failed(까닭 error). 직접 입력(typed)은 바로 done."""
+    __tablename__ = "transcripts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    note_id: Mapped[int] = mapped_column(ForeignKey("session_notes.id"), unique=True)
+    counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))   # 올린 사람
+    source: Mapped[str] = mapped_column(String(8))   # audio(음성 파일) | typed(직접 입력)
+    status: Mapped[str] = mapped_column(String(10))
+    file_name: Mapped[str | None] = mapped_column(EncryptedText("transcripts.file_name"))   # 올린 파일 이름 — 학생 이름이 섞이기 쉬워 암호
+    audio_path: Mapped[str | None] = mapped_column(String(255))   # 암호화한 음성 파일 자리(AUDIO_DIR/번호.enc) — 지우면 그대로 두고 audio_deleted_at에 시각
+    audio_seconds: Mapped[int | None] = mapped_column(Integer)   # 음성 길이(초) — 엔진이 잰 값
+    audio_deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    progress: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))   # 0~100
+    error: Mapped[str | None] = mapped_column(String(200))   # failed의 까닭 한 줄(음성 · 글 조각 없음)
+    segments: Mapped[list | None] = mapped_column(EncryptedJSON("transcripts.segments"))   # [{no, start, end, speaker, text, flag, done}] — 암호
+    language: Mapped[str] = mapped_column(String(8), default="ko", server_default=text("'ko'"))
+    model_name: Mapped[str | None] = mapped_column(String(60))   # 어느 모델로 옮겼나(기록용)
+    transcribed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    confirmed_by: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    note: Mapped["SessionNote"] = relationship(back_populates="transcript")
+
 
 class AuditLog(Base):
     """접속기록 - 누가, 언제, 어디서(IP), 무엇을 했는가 (backend/db-schema.sql의 audit_logs 테이블; 안전성 확보조치 기준 제2조 · 제8조, P5-4)
@@ -171,7 +209,7 @@ class AuditLog(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     counselor_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))  # 누가 — 없는 이메일로 로그인에 실패했을 땐 비어 있다(이메일은 detail에)
-    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | list_unassigned(담당 없는 학생 — 관심군이 실린다, F4-2-b) | view_alerts(헤더 알림 창, F2) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) | backup · check_backup(백업 · 백업 풀어 보기, F5-2 — 누구가 비면 자동 · 명령) | restore_check · restore_db · reindex_db(복구 미리 보기 · 복구 · 색인 다시 만들기, F5-2c — 명령이라 누구 비움) | export_neis · mark_neis(나이스 업로드 파일 · '나이스에 올렸음' 표시, F9-b) | view_ledger · export_ledger · mark_ledger(상담관리대장 보기 · 엑셀 · '결재 올림', F9-b-②) | export_record · export_certificate(학생별 상담기록 · 상담 사실 확인서, F9-b-③) | view_results(검사 결과 파일 화면, F9-c) | export_results(검사 결과 엑셀) | export_summary(실적 집계 엑셀) | edit_form(문서 양식 고치기 · 기본 양식으로, F9-b-④) | edit_settings(학교 설정 · 내 나이스 값, F14-a) | edit_assessment(검사 등록 · 고치기 · 사용 중지 · 초안 삭제, F11)
+    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | list_unassigned(담당 없는 학생 — 관심군이 실린다, F4-2-b) | view_alerts(헤더 알림 창, F2) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) | backup · check_backup(백업 · 백업 풀어 보기, F5-2 — 누구가 비면 자동 · 명령) | restore_check · restore_db · reindex_db(복구 미리 보기 · 복구 · 색인 다시 만들기, F5-2c — 명령이라 누구 비움) | export_neis · mark_neis(나이스 업로드 파일 · '나이스에 올렸음' 표시, F9-b) | view_ledger · export_ledger · mark_ledger(상담관리대장 보기 · 엑셀 · '결재 올림', F9-b-②) | export_record · export_certificate(학생별 상담기록 · 상담 사실 확인서, F9-b-③) | view_results(검사 결과 파일 화면, F9-c) | export_results(검사 결과 엑셀) | export_summary(실적 집계 엑셀) | upload_transcript(축어록 음성 올림 · 직접 입력, F12) | view_transcript(축어록 화면) | edit_transcript(검수 저장) | confirm_transcript(확정 · 음성 삭제) | play_audio(음성 듣기) | delete_audio | retry_transcript | delete_transcript | edit_form(문서 양식 고치기 · 기본 양식으로, F9-b-④) | edit_settings(학교 설정 · 내 나이스 값, F14-a) | edit_assessment(검사 등록 · 고치기 · 사용 중지 · 초안 삭제, F11)
     target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case | run | student | note(일지 지우기 · 되살리기) | counselor(대시보드 · 로그인) | db(DB 통째 — 백업, F5-2) | form(문서 양식, F9-b-④ — 어느 것은 비움)
     target_id: Mapped[int | None] = mapped_column(Integer)  # 어느 것에: 케이스 번호 · 검사 실시 번호 — 없는 이메일의 로그인 실패는 비어 있다
     ip: Mapped[str | None] = mapped_column(String(45), default=current_client_ip)  # 어디서 — 요청의 접속지(core/request_context, IPv6까지 45자). 요청 밖(seed · 명령)은 비어 있다

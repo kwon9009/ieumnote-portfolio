@@ -21,6 +21,7 @@ import RunResultPage from "./pages/RunResultPage"
 import StudentPage from "./pages/StudentPage"
 import StudentsPage from "./pages/StudentsPage"
 import StudentRegisterPage from "./pages/StudentRegisterPage"
+import TranscriptPage from "./pages/TranscriptPage"
 import SchedulePage from "./pages/SchedulePage"
 import SettingsPage from "./pages/SettingsPage"
 
@@ -52,6 +53,7 @@ function App() {
             <Route path="/runs/:runId" element={<RunResultPage />} />
             <Route path="/runs/:runId/code" element={<RunCodePage />} />  {/* 다른 기기에서 실시: 코드 화면 (F6) */}
             <Route path="/runs/:runId/paper" element={<PaperEntryPage />} />
+            <Route path="/notes/:noteId/transcript" element={<TranscriptPage />} />  {/* 축어록 (F12) — 케이스 화면 일지 줄의 링크 */}
             <Route path="/exports" element={<ExportsPage />} />  {/* 실적 내보내기 (F9-b) — '관리' 창의 링크 */}
             <Route path="/settings" element={<SettingsPage />} />  {/* 학교 설정 (F14-a) — '관리' 창의 링크 */}
             <Route path="/assessments" element={<AssessmentsPage />} />  {/* 검사 관리 (F11) — '관리' 창의 링크 */}

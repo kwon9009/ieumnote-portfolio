@@ -9,7 +9,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "a4b5c6d7e8f9"
 PREVIOUS = "f2a3b4c5d6e7"
-HEAD = "f2a1b0c9d8e7"   # 코드의 head(F7 class_sessions) — 새 이행을 더하면 여기도 바꾼다
+HEAD = "d5e6f7a8b9c0"   # 코드의 head(F7 class_sessions) — 새 이행을 더하면 여기도 바꾼다
 COLUMNS = {"neis_group", "neis_type", "minutes", "headcount", "neis_line"}
 
 

@@ -43,6 +43,8 @@ function StudentInfo({ studentId, titleId, onSaved, onClose }: {
   const [concern, setConcern] = useState<ConcernChoice>("none")
   const [consentBy, setConsentBy] = useState<ConsentChoice>("none") // 상담 동의자 — 확인 전이면 동의일 칸을 숨긴다
   const [consentAt, setConsentAt] = useState("")
+  const [recordingAt, setRecordingAt] = useState("") // 보호자 녹음 동의일 (F12) — 비면 '확인 전', 축어록 음성을 올릴 수 없다
+  const [recordingNote, setRecordingNote] = useState("")
   const [phone, setPhone] = useState("") // 연락처 묶음 (F9-a2-②)
   const [guardians, setGuardians] = useState<GuardianDraft[]>([])
   const [agencies, setAgencies] = useState<AgencyDraft[]>([])
@@ -64,6 +66,8 @@ function StudentInfo({ studentId, titleId, onSaved, onClose }: {
         setConcern(concernChoice(student))
         setConsentBy(student.consent_by ?? "none")
         setConsentAt(student.consent_at ?? "")
+        setRecordingAt(student.recording_consent_at ?? "")
+        setRecordingNote(student.recording_consent_note ?? "")
         setPhone(student.phone ?? "")
         setGuardians(student.guardians.map((one) => guardianDraft(one)))
         setAgencies(student.agencies.map((one) => agencyDraft(one)))
@@ -99,6 +103,8 @@ function StudentInfo({ studentId, titleId, onSaved, onClose }: {
         suicide_risk: concern === "suicide",
         consent_at: consentBy === "none" ? null : consentAt, // 둘 다 null = 확인 전. 만 14세 미만의 '학생 본인'은 서버가 422로 — 문구가 아래에
         consent_by: consentBy === "none" ? null : consentBy,
+        recording_consent_at: recordingAt || null, // 녹음 동의 (F12, 가이드 p.18 — 보호자)
+        recording_consent_note: recordingNote.trim(),
         phone: phone.trim() || null,
         guardians: keptGuardians,
         agencies: keptAgencies.map((one) => ({ kind: one.kind, name: one.name.trim(), contact: one.contact.trim() || null, phone: one.phone.trim() || null,
@@ -192,6 +198,17 @@ function StudentInfo({ studentId, titleId, onSaved, onClose }: {
           <label>
             동의일
             <input name="consent_at" type="date" min="2000-01-01" max={todayISO()} value={consentAt} onChange={(e) => setConsentAt(e.target.value)} required />
+          </label>
+        )}
+        <label>
+          녹음 동의 (보호자)
+          <input name="recording_consent_at" type="date" min="2000-01-01" max={todayISO()} value={recordingAt} onChange={(e) => setRecordingAt(e.target.value)} />
+          <span className="field-hint">상담 녹음을 글로 옮기려면 보호자의 녹음 동의일이 있어야 합니다</span>
+        </label>
+        {recordingAt !== "" && (
+          <label>
+            녹음 동의 범위
+            <input name="recording_consent_note" value={recordingNote} maxLength={200} placeholder="예: 수퍼비전용, 학년도 말까지 보관" onChange={(e) => setRecordingNote(e.target.value)} />
           </label>
         )}
       </div>

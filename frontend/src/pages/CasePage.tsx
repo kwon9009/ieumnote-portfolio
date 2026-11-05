@@ -13,7 +13,7 @@ import { confirmLeave, useDraft } from "../draft"
 import StudentInfo from "../components/StudentInfo"
 import { clockText, dateText, nowISO, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
-import { NOTE_HEAD_LABEL, NOTE_KIND_LABEL, NOTE_METHOD_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL } from "../labels"
+import { NOTE_HEAD_LABEL, NOTE_KIND_LABEL, NOTE_METHOD_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL, TRANSCRIPT_LINK_LABEL } from "../labels"
 import type { CaseDetail, CaseUpdate, NoteOut, RiskLevel, ScheduleItemOut, ScheduleStatus } from "../types"
 
 const NOTES_SHOWN = 5 // 상담일지는 최근 5건부터 — 회기 전에 다시 읽는 것은 지난 몇 번. 그 전 것은 '이전 일지 N건 보기' (F4-2)
@@ -452,6 +452,12 @@ function NoteItem({ caseId, note, session, studentName, readOnly, hidden, onSave
         <div className="note-actions">
           <button type="button" className="line-button" onClick={() => setEditing(true)}>수정</button>
           <button type="button" className="line-button" onClick={handleDelete}>삭제</button>
+          {/* 축어록 (F12): 회기마다 하나 — 없으면 '축어록'(올리기 화면), 있으면 상태 글자. 접수 전 기록(한 줄)엔 두지 않는다 */}
+          {!note.pre_intake && (
+            <Link to={`/notes/${note.id}/transcript`} className="line-button note-transcript" data-status={note.transcript_status ?? undefined}>
+              {note.transcript_status ? TRANSCRIPT_LINK_LABEL[note.transcript_status] : "축어록"}
+            </Link>
+          )}
         </div>
       )}
       {error && <p className="form-error">{error}</p>}

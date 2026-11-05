@@ -1,6 +1,6 @@
 // 서버가 보내는 값(영어) -> 화면에 보일 문구(한국어). 학생 목록 · 케이스 · 검사 결과 화면이 같이 쓴다
 // Record<A, B> : A의 모든 값마다 B가 하나씩 - 하나라도 빠지면 TypeScript가 빨간 줄로 알려 준다
-import type { AgencyKind, AlertLevel, CaseStatus, Formulation, ConcernGroup, ConsentBy, LicenseSource, NoteKind, NoteMethod, RiskLevel, RunMode, ScheduleKind, ScheduleRelation } from "./types"
+import type { AgencyKind, AlertLevel, CaseStatus, ConcernGroup, ConsentBy, Formulation, LicenseSource, NoteKind, NoteMethod, RiskLevel, RunMode, ScheduleKind, ScheduleRelation, Speaker, TranscriptStatus } from "./types"
 
 // 연계기관 종류 (schemas/student.py AgencyKind, F9-a2-② 결정 54) — 학생 정보 창의 연계기관 이력 고르기. 의뢰서 · 정행특 대장(F9-b)에 같은 이름으로
 export const AGENCY_KIND_LABEL: Record<AgencyKind, string> = {
@@ -153,11 +153,10 @@ export const CONSENT_CHOICE_LABEL: Record<ConsentChoice, string> = {
 
 // 준비 중인 기능 (F1, 결정 27 — 피드백 ⑧): 아직 없는 기능도 '있다'고 보이게. 화면 제자리의 '준비 중' 뱃지(SoonTag)와 '준비 중인 기능' 화면이 같은 이름을 쓴다.
 // soon = 준비 중(11월 계획, 결정 28), next = 다음 단계(모델 학습이 필요한 것). 기능이 생기면 여기서 빼고 그 자리의 뱃지도 지운다
-export type PlannedKey = "import_ai" | "transcript" | "ai_draft" | "profiles" | "guided_test" | "crisis_text"
+export type PlannedKey = "import_ai" | "ai_draft" | "profiles" | "guided_test" | "crisis_text"
 export type PlannedStage = "soon" | "next"
 
 export const PLANNED: { key: PlannedKey; name: string; line: string; stage: PlannedStage }[] = [
-    { key: "transcript", name: "축어록", line: "상담 녹음 파일을 이 PC 안에서 글로 옮기고 검수", stage: "soon" },
     { key: "ai_draft", name: "AI 초안과 요약", line: "이 PC 안의 AI가 일지 초안과 축어록 요약을 씁니다. 학생 이름은 보내지 않습니다", stage: "soon" },
     { key: "profiles", name: "학교별 프로필", line: "순회 상담교사: 학교마다 따로 저장하고 골라서 열기", stage: "soon" },
     { key: "guided_test", name: "문답형 진행", line: "AI가 문항을 읽어 주고 학생의 답을 받아 적음 (채점은 AI가 하지 않음)", stage: "next" },
@@ -185,3 +184,9 @@ export const PLANNED_STAGE_LABEL: Record<PlannedStage, string> = {
 // 외부 검사 결과 양식의 보기 (F10): 자주 적는 검사 이름과 기관 — 골라도 되고 직접 적어도 된다(datalist)
 export const EXTERNAL_TESTS = ["MMPI-A", "JTCI", "TCI", "K-CBCL", "YSR", "SCT", "HTP", "KFD", "K-WISC-V", "Rorschach", "BAI", "BDI-II"]
 export const EXTERNAL_AGENCIES = ["Wee센터", "정신건강복지센터", "청소년상담복지센터", "병원", "교내"]
+
+// 축어록 (F12, 결정 23): 발화자와 상태 글자. 케이스 화면의 일지 줄 링크는 상태에 따라 '축어록' · '축어록 변환 중' · '축어록 검수' · '축어록 실패'
+export const SPEAKER_LABEL: Record<Speaker, string> = { counselor: "상담사", student: "학생", other: "그 밖" }
+export const SPEAKER_SHORT: Record<Speaker, string> = { counselor: "상", student: "학", other: "밖" }
+export const TRANSCRIPT_STATUS_LABEL: Record<TranscriptStatus, string> = { queued: "변환 대기", running: "변환 중", done: "검수 대기", failed: "변환 실패", confirmed: "확정" }
+export const TRANSCRIPT_LINK_LABEL: Record<TranscriptStatus, string> = { queued: "축어록 변환 중", running: "축어록 변환 중", done: "축어록 검수", failed: "축어록 실패", confirmed: "축어록" }

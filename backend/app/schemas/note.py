@@ -34,6 +34,7 @@ class NoteOut(BaseModel):
     schedule_id: int | None = None  # 짝이 되는 일정 (결정 64) — 이행 전 일지는 비어 있을 수 있다
     pre_intake: bool = False  # 케이스 없이 적은 '기록 한 줄'인가 (F9-a2-①b, 결정 53) — 접수 뒤 케이스에 붙어도 '접수 전 기록'으로 보이고 회기를 세지 않는다
     discarded_at: datetime | None = None  # 지운 시각 — 살아 있는 일지는 null, 케이스의 '지운 일지' 목록에서만 값이 있다 (P5-5)
+    transcript_status: str | None = None  # 회기의 축어록 상태 (F12): null(없음) · queued · running · done · failed · confirmed — 케이스 화면의 '축어록' 링크 글자
 
 class NoteCreate(BaseModel):
     """새 상담일지를 만들 때 받는 스키마. 케이스(또는 학생)와 작성자는 여기서 받지 않는다 (주소와 토큰에서 정해진다). 그날의 자리(학년도 · 학년 · 반)는 서버가 학생에서 채운다.

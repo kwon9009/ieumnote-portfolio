@@ -104,8 +104,8 @@ class StudentDetail(StudentBrief):
     agencies: list[Agency] = []  # 연계기관 이력
     gender: Literal["M", "F"] | None = None  # 성별 (결정 65)
     memo: str | None = None  # 학생 메모
-    gender: Literal["M", "F"] | None = None  # 성별 (결정 65)
-    memo: str | None = None  # 학생 메모
+    recording_consent_at: date | None = None  # 보호자 녹음 동의일 (F12, 가이드 p.18) — null = 확인 전, 축어록 음성을 올릴 수 없다
+    recording_consent_note: str | None = None  # 녹음 동의의 목적 · 활용 범위 · 보관 기간 한 줄
 
 
 class RosterItem(BaseModel):
@@ -181,8 +181,8 @@ class StudentUpdate(BaseModel):
     agencies: list[Agency] | None = Field(default=None, max_length=MAX_AGENCIES)
     gender: Literal["M", "F"] | None = None  # 성별 — null은 비우기 (결정 65)
     memo: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None  # ""는 비우기
-    gender: Literal["M", "F"] | None = None  # 성별 — null은 비우기 (결정 65)
-    memo: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None  # ""는 비우기
+    recording_consent_at: date | None = None  # 보호자 녹음 동의일 (F12) — null은 '확인 전'으로 비우기
+    recording_consent_note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None  # ""는 비우기
 
     @field_validator("phone")
     @classmethod
@@ -204,7 +204,7 @@ class StudentUpdate(BaseModel):
     def birth_date_in_range(cls, value: date | None) -> date | None:
         return check_birth_date(value)
 
-    @field_validator("consent_at")
+    @field_validator("consent_at", "recording_consent_at")
     @classmethod
     def consent_date_in_range(cls, value: date | None) -> date | None:
         return check_consent_date(value)

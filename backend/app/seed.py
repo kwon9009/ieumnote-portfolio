@@ -17,7 +17,7 @@ from .core.clock import current_school_year, now_kst
 from .core.config import APP_ENV, DEMO_PASSWORD  # 데모 계정 비밀번호는 설정에서 (시연 서버는 .env에 다른 값)
 from .core.security import hash_password
 from .database import Base, SessionLocal
-from .models import Assessment, AssessmentRun, Case, Counselor, Memo, RiskAlert, ScheduleItem, SchoolSetting, SessionNote, Student
+from .models import Assessment, AssessmentRun, Case, Counselor, Memo, RiskAlert, ScheduleItem, SchoolSetting, SessionNote, Student, Transcript
 from .services.builtin_assessments import sync_builtin_assessments
 from .services.run_summary import administered_suffix
 from .services.settings import DEFAULT_PERIODS
@@ -95,6 +95,8 @@ def run(bulk: int = 0) -> None:
     s_c11 = student("2-3-11", "정우주", seoyeon)  # 케이스 없는 학생 — 아래 '기록 한 줄' 하나
     # 정서행동특성검사 관심군 (4-9-d) — 시연 화면에 뱃지 세 가지가 보이게
     s_a07.concern_group, s_a07.suicide_risk = "priority", True
+    # 녹음 동의 (F12, 가이드 p.18): 강하루만 보호자 녹음 동의가 있다 — 5회기 축어록(아래)의 전제. 다른 학생은 '확인 전'이라 음성을 올리면 422
+    s_a07.recording_consent_at, s_a07.recording_consent_note = date(2026, 8, 7), "수퍼비전용 녹음, 2026학년도 말까지 보관 뒤 삭제"
     s_a15.concern_group = "priority"
     s_c04.concern_group = "general"
     # 연락처 묶음 (F9-a2-②, 결정 54) — 전부 가상 번호(010-0000-…). 강하루: 학생 연락처 · 보호자 둘 · Wee센터 의뢰 이력, 윤새봄: 보호자 하나
@@ -152,12 +154,26 @@ def run(bulk: int = 0) -> None:
     ]
     # 나이스 묶음(F9-a): 방법 · 걸린 시간 · 상담구분 — 시연에서 접힌 한 줄이 채워져 보이게. 그날의 자리는 학생 자리 그대로(모두 올해 상담)
     neis = [("in_person", 45, "학업"), ("in_person", 45, "정신건강"), ("in_person", 50, "학업"), ("in_person", 45, "대인관계"), ("in_person", 45, "학업")]
+    a07_notes = []
     for (held, content, plan), (method, minutes, neis_type) in zip(notes, neis):
-        db.add(SessionNote(case_id=c_a07.id, student_id=s_a07.id, counselor_id=seoyeon.id,
-                           held_at=datetime.fromisoformat(held),
-                           content=content, next_plan=plan,
-                           method=method, minutes=minutes, neis_type=neis_type,
-                           school_year=s_a07.school_year, grade=s_a07.grade, class_no=s_a07.class_no))
+        row = SessionNote(case_id=c_a07.id, student_id=s_a07.id, counselor_id=seoyeon.id,
+                          held_at=datetime.fromisoformat(held),
+                          content=content, next_plan=plan,
+                          method=method, minutes=minutes, neis_type=neis_type,
+                          school_year=s_a07.school_year, grade=s_a07.grade, class_no=s_a07.class_no)
+        db.add(row)
+        a07_notes.append(row)
+    db.flush()
+    # 5회기(8/12) 축어록 (F12, 결정 23 — 시안 ⑬의 발췌): 녹음 파일을 올려 변환하고 검수 · 확정한 모양. 확정했으니 음성은 지워졌고 발화에 발화자가 붙어 있다
+    utterances = [("counselor", 758.0, 761.4, "지난주에 잠은 좀 어땠어?", False), ("student", 762.1, 768.3, "그냥… 새벽에 자주 깨요. 개학하면 또 그럴 것 같고.", False),
+                  ("counselor", 769.0, 774.2, "새벽에 깨고, 개학 생각을 하면 더 걱정이 되는구나.", False), ("student", 775.0, 778.9, "네. 근데 엄마한테는 말 안 했어요.", True),
+                  ("counselor", 780.2, 783.5, "엄마한테 말하지 않은 이유가 있을까?", False), ("student", 784.4, 789.0, "걱정하실까 봐요. 요즘 엄마도 힘들어 보여서.", False),
+                  ("counselor", 790.1, 795.3, "네가 엄마를 걱정하고 있네. 힘든 걸 혼자 안고 있었구나.", False), ("student", 796.5, 798.0, "…네.", True)]
+    db.add(Transcript(note_id=a07_notes[0].id, counselor_id=seoyeon.id, source="audio", status="confirmed", progress=100, file_name="5회기_0812.m4a",
+                      audio_path=None, audio_seconds=2472, audio_deleted_at=datetime.fromisoformat("2026-08-12 16:12"), model_name="turbo",
+                      segments=[{"no": no, "start": start, "end": end, "speaker": speaker, "text": text, "flag": flag, "done": True}
+                                for no, (speaker, start, end, text, flag) in enumerate(utterances, start=1)],
+                      transcribed_at=datetime.fromisoformat("2026-08-12 15:56"), confirmed_at=datetime.fromisoformat("2026-08-12 16:12"), confirmed_by=seoyeon.id))
     # 지운 일지(폐기 대기) 예시 — 같은 회기를 두 번 올렸다가 지운 것. 케이스 아래 '지운 일지 1건 보기'에 남는다 (P5-5)
     db.add(SessionNote(case_id=c_a07.id, student_id=s_a07.id, counselor_id=seoyeon.id, held_at=datetime.fromisoformat("2026-06-30 14:00"),
                        content="(중복 입력) 6/30 회기. 위 일지와 같은 내용을 한 번 더 올림", next_plan=None, minutes=50, neis_type="학업",
