@@ -1,9 +1,9 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 
-import { ApiError, saveMySettings, saveSchoolSettings } from "../api"
+import { ApiError, getAssistantStatus, saveMySettings, saveSchoolSettings } from "../api"
 import { clockText, dayText, todayISO } from "../format"
 import { loadSettings, setSettings, useSettings } from "../settings"
-import type { SettingsOut } from "../types"
+import type { AssistantStatus, SettingsOut } from "../types"
 
 // 학교 설정 (F14-a, 결정 78): '관리' 창의 '학교 설정' → 이 화면. 위 칸은 학교 공용(학교 이름 · Wee 설치 · 2학기 시작일 · 교시 시각 — 다른 상담사에게도 같다),
 // 아래 칸은 내 나이스 값(상담분류 · 상담사소속 — 내 나이스 파일에만). 칸마다 따로 저장한다. 보기 값은 서버가 준다(가이드 p.129, 결정 75).
@@ -36,6 +36,10 @@ function SettingsPage() {
     const [meBusy, setMeBusy] = useState(false)
     const [meDone, setMeDone] = useState(false)
     const [meError, setMeError] = useState("")
+    const [ai, setAi] = useState<AssistantStatus | null>(null) // AI 도우미 연결 상태 (F13) — 보기만. 설정은 서버의 .env(LLM_URL · LLM_MODEL)
+    useEffect(() => {
+        getAssistantStatus().then(setAi).catch(() => setAi({ available: false, model: "", reason: "AI 도우미 상태를 받지 못했습니다." }))
+    }, [])
 
     useEffect(() => {
         loadSettings(true) // 열 때 새로 받는다 — 다른 PC · 다른 상담사가 고친 값
@@ -185,6 +189,12 @@ function SettingsPage() {
                         </div>
                         {meError && <p className="form-error">{meError}</p>}
                     </form>
+                    <div className="settings-block settings-ai">
+                        <h3>AI 도우미</h3>
+                        <p className={ai === null ? "muted" : ai.available ? "settings-ai-ok" : "form-error"} data-available={ai?.available}>
+                            {ai === null ? "확인 중…" : ai.available ? `연결됨 (${ai.model}). 일지 초안과 축어록 요약을 이 PC 안에서 만듭니다. 학생 이름은 보내지 않습니다.` : ai.reason}
+                        </p>
+                    </div>
                 </>
             )}
         </section>

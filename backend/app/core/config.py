@@ -79,3 +79,33 @@ MAX_AUDIO_MB = int(os.getenv("MAX_AUDIO_MB", 200))
 for _name, _value in (("STT_MODEL", STT_MODEL), ("STT_MODEL_DIR", str(STT_MODEL_DIR)), ("AUDIO_DIR", str(AUDIO_DIR))):
     if any(ord(letter) < 32 for letter in _value):
         raise RuntimeError(f"{_name}에 보이지 않는 글자가 섞였습니다 — .env에서 따옴표를 빼고 적으세요.")
+
+# ── F13 AI 도우미: 이 PC(또는 교내망)에서 도는 OpenAI 호환 서버 — Ollama 기본(http://127.0.0.1:11434/v1), 교내망 vLLM도 같은 모양 ──
+# 학생 기록을 만지는 AI는 전부 로컬(결정 21): 주소는 이 PC(127.0.0.1 · localhost)나 사설망 IP(10. · 172.16~31. · 192.168.)만 받고,
+# 그 밖의 주소(공개 인터넷 · 도메인 이름)는 서버가 켜지지 않는다. 모델 이름은 Ollama의 이름(qwen3:4b-instruct — Apache-2.0, 2.5GB, 생각 모드 없음). 바꾸려면 .env에 LLM_MODEL
+# 하이브리드 qwen3:4b는 쓰지 않는다 — Ollama의 OpenAI 호환 주소로는 생각 모드가 꺼지지 않아 답 대신 생각만 쓰다 끝난다(2026-11-05 실측, 네 가지 끄기 옵션 모두 무시됨)
+LLM_URL = (os.getenv("LLM_URL") or "http://127.0.0.1:11434/v1").strip().rstrip("/")
+LLM_MODEL = (os.getenv("LLM_MODEL") or "qwen3:4b-instruct").strip()
+LLM_API_KEY = os.getenv("LLM_API_KEY", "").strip()   # Ollama는 비워 둔다. 키가 있는 사설 서버(vLLM --api-key)만
+LLM_TIMEOUT = int(os.getenv("LLM_TIMEOUT", 600))   # 한 번 만드는 데 기다리는 상한(초) — CPU만 4스레드(Xeon W-2235)로 40분 축어록 요약이 248초(2026-11-05 실측), 느린 PC는 더
+
+
+def check_local_url(url: str) -> None:
+    """LLM_URL이 이 PC · 사설망 주소인지 — 아니면 RuntimeError(서버가 켜지지 않는다). 도메인 이름은 어디로 가는지 알 수 없어 localhost만 받는다."""
+    import ipaddress
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    if parts.scheme not in ("http", "https") or not host:
+        raise RuntimeError(f"LLM_URL 모양이 잘못되었습니다: {url} (예: http://127.0.0.1:11434/v1)")
+    if host == "localhost":
+        return
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        raise RuntimeError(f"LLM_URL은 이 PC(127.0.0.1)나 교내망 IP만 쓸 수 있습니다 — 도메인 이름은 받지 않습니다: {host}") from None
+    if not (address.is_loopback or address.is_private or address.is_link_local):
+        raise RuntimeError(f"LLM_URL은 이 PC(127.0.0.1)나 교내망 IP만 쓸 수 있습니다 — 학생 기록이 밖으로 나가지 않게: {host}")
+
+
+check_local_url(LLM_URL)

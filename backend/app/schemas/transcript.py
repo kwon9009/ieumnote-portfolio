@@ -49,6 +49,7 @@ class NoteHeadOut(BaseModel):
     id: int
     held_at: datetime
     kind: str
+    content: str   # 상세 일지 — AI 요약(F13)을 덧붙일 때 화면이 이어 붙여 보낸다
     case_id: int | None
     pre_intake: bool
 

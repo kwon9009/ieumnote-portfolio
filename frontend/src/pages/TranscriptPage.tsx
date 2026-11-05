@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 
-import { ApiError, confirmTranscript, createTypedTranscript, deleteTranscript, deleteTranscriptAudio, fetchTranscriptAudio, getTranscriptPage, retryTranscript, saveTranscript, uploadTranscriptAudio } from "../api"
+import { ApiError, confirmTranscript, createTypedTranscript, deleteTranscript, deleteTranscriptAudio, fetchTranscriptAudio, getTranscriptPage, retryTranscript, saveTranscript, summarizeTranscript, updateNote, uploadTranscriptAudio } from "../api"
 import { useDraft } from "../draft"
 import { dateText, studentLabel, timeText, todayISO } from "../format"
 import { NOTE_HEAD_LABEL, SPEAKER_LABEL, TRANSCRIPT_STATUS_LABEL } from "../labels"
-import type { Segment, Speaker, TranscriptOut, TranscriptPage as PageData } from "../types"
+import type { AiSummaryOut, Segment, Speaker, TranscriptOut, TranscriptPage as PageData } from "../types"
 
 // 축어록 (F12, 결정 23 — 시안 ⑬): 회기(상담일지) 하나에 축어록 하나. 순서는 보호자 녹음 동의가 있어야 올림 → 이 PC 안에서 글로(서버가 뒤에서, 3초마다 진행률)
 // → 원본은 암호문으로 두고 검수('확인 필요' 구간은 들어 보고 확인함) → 확정하면 음성 삭제. 직접 입력(줄마다 발화)도 같은 화면. 화면은 상태에 따라 칸 하나만 보인다:
-// 없음(올리기 · 직접 입력) / 변환 중(진행률) / 실패(까닭 · 다시) / 검수 · 확정(발화 목록). 학생 이름은 머리에만(발화엔 '상담사 · 학생')
+// 없음(올리기 · 직접 입력) / 변환 중(진행률) / 실패(까닭 · 다시) / 검수 · 확정(발화 목록). 학생 이름은 머리에만(발화엔 '상담사 · 학생'). 확정한 뒤엔 'AI 요약'(F13) — 검토해 상담일지에 덧붙인다
 const POLL_MS = 3000
 const SPEAKERS: Speaker[] = ["counselor", "student", "other"]
 const ACCEPT = ".m4a,.mp3,.wav,.webm,.ogg,.oga,.aac,.flac,.wma,.amr"
@@ -45,6 +45,9 @@ function TranscriptPage() {
   const [file, setFile] = useState<File | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
+  const [summary, setSummary] = useState<AiSummaryOut | null>(null)   // AI 요약 (F13, 결정 83) — 화면에만. 검토해 고친 글을 상담일지에 덧붙일 때 저장된다
+  const [summaryText, setSummaryText] = useState("")
+  const [summarizing, setSummarizing] = useState(false)
   useDraft(dirty || (typed && typedText.trim() !== ""))
 
   const transcript = page?.transcript ?? null
@@ -164,6 +167,23 @@ function TranscriptPage() {
     run(async () => { takeTranscript(await retryTranscript(transcript.id)) })
   }
 
+  // AI 요약 (F13): 확정한 축어록만, 이 PC의 모델이 쓴다. 이름은 서버가 가려 보낸다
+  function summarize() {
+    if (transcript === null) return
+    setSummarizing(true)
+    run(async () => { const out = await summarizeTranscript(transcript.id); setSummary(out); setSummaryText(out.summary) }).finally(() => setSummarizing(false))
+  }
+
+  // 검토한 요약을 상담일지 상세 일지 뒤에 덧붙인다 — 이때 비로소 저장된다
+  function appendSummary() {
+    if (page === null || summaryText.trim() === "") return
+    run(async () => {
+      const saved = await updateNote(page.note.id, { content: `${page.note.content.trimEnd()}\n\n[축어록 요약]\n${summaryText.trim()}` })
+      setPage({ ...page, note: { ...page.note, content: saved.content } })
+      setSummary(null)
+    }, "상담일지에 덧붙였습니다.")
+  }
+
   // 음성은 처음 들을 때 한 번 받는다(서버가 play_audio를 기록). <audio>가 그려진 뒤 구간으로 옮겨 재생. 듣는 동안에도 고치기 · 저장은 그대로(busy를 쓰지 않는다)
   async function listen(start: number | null) {
     if (transcript === null) return
@@ -268,7 +288,21 @@ function TranscriptPage() {
             {transcript.status === "done" && <span className="transcript-left" data-left={left}>{left > 0 ? `확인 필요 ${left}곳 남음` : "확인 필요 없음"}</span>}
             {transcript.audio_available && audioUrl === null && <button type="button" className="line-button" disabled={busy} onClick={() => listen(null)}>음성 듣기</button>}
             {audioUrl !== null && <audio ref={audioRef} controls src={audioUrl} aria-label="원본 음성" />}
+            {transcript.status === "confirmed" && <button type="button" className="line-button transcript-ai-button" disabled={busy} onClick={summarize}>{summarizing ? "AI가 쓰는 중… (긴 축어록은 몇 분)" : "AI 요약"}</button>}
           </div>
+          {summary !== null && (
+            <fieldset className="registry-block transcript-ai">
+              <legend>AI 요약</legend>
+              <p className="ai-sources">근거: {summary.sources.join(", ")} · {summary.model} · {summary.seconds}초</p>
+              {summary.warnings.map((line) => <p key={line} className="form-error">{line}</p>)}
+              <textarea aria-label="AI 요약" value={summaryText} rows={8} maxLength={4000} onChange={(e) => setSummaryText(e.target.value)} />
+              <div className="transcript-actions">
+                <button type="button" className="fill-button" disabled={busy || summaryText.trim() === ""} onClick={appendSummary}>상담일지에 덧붙이기</button>
+                <button type="button" className="line-button" disabled={busy} onClick={() => setSummary(null)}>닫기</button>
+                <span className="muted">검토해 고친 뒤 덧붙이세요</span>
+              </div>
+            </fieldset>
+          )}
           <ol className="utterance-list">
             {rows.map((row, index) => (
               <li key={row.no} className="utterance" data-flag={row.flag || undefined} data-speaker={row.speaker ?? undefined}>

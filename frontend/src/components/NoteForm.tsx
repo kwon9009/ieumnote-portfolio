@@ -6,8 +6,9 @@ import { ApiError, createNote, getNeisTypes, updateNote, updateSchedule, writeSc
 import { nowISO } from "../format"
 import { NOTE_KIND_LABEL, NOTE_METHOD_LABEL } from "../labels"
 import { confirmLeave, useDraft } from "../draft"
+import AiDraft from "./AiDraft"
 import { LOG_EXAMPLE, PLAN_EXAMPLE } from "./LogForm"
-import type { NeisTypes, NoteKind, NoteMethod, NoteOut } from "../types"
+import type { DraftOut, NeisTypes, NoteKind, NoteMethod, NoteOut } from "../types"
 
 const MINUTE_CHOICES = [10, 20, 30, 45, 50, 60] // 걸린 시간 선택 버튼(담임 상의 10분 · 보호자 전화 20분 · 회기 45~60분) — 그 밖은 '직접'
 // '누구와'마다 첫 기본값: 학생은 수업 한 시간(중학교 기준 — 학교급 설정은 F14 학교별 프로필에서), 그 밖은 20분. 같은 '누구와'의 지난 일지가 있으면 그 값이 먼저
@@ -66,7 +67,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
   studentName?: string // 나이스 한 줄에 이름이 섞이면 경고 (F9-a)
   initialHeldAt?: string // "2026-10-24T14:00" — 새로 쓸 때만
   initialKind?: NoteKind // 새로 쓸 때만 — 비우면 학생
-  aside?: ReactNode // 제목 줄 오른쪽 — 케이스 화면이 '준비 중' 표시(AI 초안 · 축어록)를 둔다 (F1)
+  aside?: ReactNode // 제목 줄 오른쪽 — F1 때 '준비 중' 표시 자리였다. 지금은 비어 있다(AI 초안은 F13에서 칸 아래 버튼으로, 축어록은 F12 링크로)
   onSaved: (saved: NoteOut) => void // 케이스 화면이 그 일지가 '이전 일지' 뒤로 숨는지 본다 (F4-2)
   onCancel?: () => void
 }) {
@@ -164,6 +165,13 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
     }
   }
 
+  // AI 초안을 칸에 넣는다 (F13): 상세 일지는 바꾸고, 간결 일지는 비어 있을 때만 채운다(다음 계획은 상담사 몫). 저장은 상담사가 고친 뒤 '저장'으로
+  function applyDraft(draft: DraftOut) {
+    setContent(draft.content)
+    if (neisLine.trim() === "" && draft.neis_line) setNeisLine(draft.neis_line)
+    contentRef.current?.focus()
+  }
+
   const lineWarning = neisLine && namesInLine(neisLine, studentName)
     ? "간결 일지에는 이름이나 학년반을 넣지 않습니다."
     : ""
@@ -211,6 +219,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
           placeholder={LOG_EXAMPLE}
         />
       </label>
+      <AiDraft target={{ case_id: caseId, note_id: note?.id }} memo={content} kind={kind} neisType={neisType} disabled={saving} onApply={applyDraft} />
       <label>
         다음 계획
         <input value={nextPlan} onChange={(e) => setNextPlan(e.target.value)} placeholder={PLAN_EXAMPLE} />

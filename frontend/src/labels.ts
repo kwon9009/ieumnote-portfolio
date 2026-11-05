@@ -153,11 +153,10 @@ export const CONSENT_CHOICE_LABEL: Record<ConsentChoice, string> = {
 
 // 준비 중인 기능 (F1, 결정 27 — 피드백 ⑧): 아직 없는 기능도 '있다'고 보이게. 화면 제자리의 '준비 중' 뱃지(SoonTag)와 '준비 중인 기능' 화면이 같은 이름을 쓴다.
 // soon = 준비 중(11월 계획, 결정 28), next = 다음 단계(모델 학습이 필요한 것). 기능이 생기면 여기서 빼고 그 자리의 뱃지도 지운다
-export type PlannedKey = "import_ai" | "ai_draft" | "profiles" | "guided_test" | "crisis_text"
+export type PlannedKey = "import_ai" | "profiles" | "guided_test" | "crisis_text"
 export type PlannedStage = "soon" | "next"
 
 export const PLANNED: { key: PlannedKey; name: string; line: string; stage: PlannedStage }[] = [
-    { key: "ai_draft", name: "AI 초안과 요약", line: "이 PC 안의 AI가 일지 초안과 축어록 요약을 씁니다. 학생 이름은 보내지 않습니다", stage: "soon" },
     { key: "profiles", name: "학교별 프로필", line: "순회 상담교사: 학교마다 따로 저장하고 골라서 열기", stage: "soon" },
     { key: "guided_test", name: "문답형 진행", line: "AI가 문항을 읽어 주고 학생의 답을 받아 적음 (채점은 AI가 하지 않음)", stage: "next" },
     { key: "import_ai", name: "파일에서 검사 가져오기", line: "한글 · PDF · 스캔 검사지에서 문항을 읽어 등록기에 채움 (엑셀 양식 가져오기는 검사 관리에 있음)", stage: "next" },

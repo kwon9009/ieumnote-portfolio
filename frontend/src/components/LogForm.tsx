@@ -3,9 +3,10 @@ import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from "r
 import { ApiError, createSchedule, getAssessments, getNeisTypes, updateSchedule, writeScheduleLog } from "../api"
 import { nowISO, scheduleRange, studentLabel, todayISO } from "../format"
 import { NOTE_KIND_LABEL, NOTE_METHOD_LABEL, SCHEDULE_KIND_LABEL } from "../labels"
-import type { AssessmentListItem, LogCreate, NeisTypes, NoteKind, NoteMethod, NoteOut, ScheduleItemOut, ScheduleKind } from "../types"
+import type { AssessmentListItem, DraftOut, LogCreate, NeisTypes, NoteKind, NoteMethod, NoteOut, ScheduleItemOut, ScheduleKind } from "../types"
 import { confirmLeave, useDraft } from "../draft"
 import { periodsOf, useSettings } from "../settings"
+import AiDraft from "./AiDraft"
 import { namesInLine } from "./NoteForm"
 
 // 상담일지 추가 (결정 64, 다른 상담 도구와 같은 한 양식): 일정과 일지를 한 번에 적는다.
@@ -179,6 +180,13 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
     }
   }
 
+  // AI 초안을 칸에 넣는다 (F13): 상세 일지는 바꾸고, 간결 일지는 비어 있을 때만(다음 계획은 상담사 몫). 누구의 초안인지는 고른 학생(새 일지라 케이스 · 일지 번호가 아직 없다)
+  function applyDraft(draft: DraftOut) {
+    setContent(draft.content)
+    if (neisLine.trim() === "" && draft.neis_line) setNeisLine(draft.neis_line)
+    contentRef.current?.focus()
+  }
+
   const lineWarning = neisLine && namesInLine(neisLine, fixedStudent?.name ?? options.find((s) => String(s.id) === studentId)?.name)
     ? "간결 일지에는 이름이나 학년반을 넣지 않습니다."
     : ""
@@ -284,6 +292,7 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
             상세 일지 <span className="field-note">나이스 엑셀 파일에는 기록되지 않습니다</span>
             <textarea ref={contentRef} value={content} onChange={(e) => setContent(e.target.value)} rows={5} required placeholder={LOG_EXAMPLE} />
           </label>
+          <AiDraft target={{ student_id: studentId ? Number(studentId) : undefined }} memo={content} kind={relation} neisType={neisType} disabled={saving || studentId === ""} onApply={applyDraft} />
           <label>
             다음 계획
             <input value={nextPlan} onChange={(e) => setNextPlan(e.target.value)} placeholder={PLAN_EXAMPLE} />

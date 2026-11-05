@@ -107,13 +107,19 @@ export type TranscriptOut = {
     confirmed_at: string | null
 }
 export type TranscriptPage = {
-    note: { id: number; held_at: string; kind: NoteKind; case_id: number | null; pre_intake: boolean }
+    note: { id: number; held_at: string; kind: NoteKind; content: string; case_id: number | null; pre_intake: boolean }   // content: AI 요약을 덧붙일 때(F13)
     session: number | null      // N회기 (학생 회기만)
     student: StudentBrief
     recording_consent_at: string | null   // 보호자 녹음 동의일 — 없으면 올릴 수 없다
     engine: { available: boolean; model: string; reason: string | null }
     transcript: TranscriptOut | null
 }
+
+// AI 도우미 (F13, 결정 83 — schemas/assistant.py): 이 PC의 모델이 쓴 초안 · 요약. 저장되지 않는다 — 상담사가 검토해 칸에 넣을 때 상담일지로 저장된다
+export type AssistantStatus = { available: boolean; model: string; reason: string | null }
+export type DraftIn = { student_id?: number; case_id?: number | string; note_id?: number; memo: string; kind: NoteKind; neis_type: string | null }   // 학생 · 케이스 · 일지 중 하나로 누구의 초안인지
+export type DraftOut = { content: string; neis_line: string; sources: string[]; warnings: string[]; model: string; seconds: number }   // 다음 계획은 모델이 쓰지 않는다(상담사 몫)
+export type AiSummaryOut = { summary: string; sources: string[]; warnings: string[]; model: string; seconds: number }
 
 // 다른 모양 안에 함께 살리는 학생 기본 정보 (schemas/student.py의 StudentBrief)
 export type StudentBrief = {

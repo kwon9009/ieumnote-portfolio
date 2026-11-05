@@ -1,6 +1,6 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
-import type {
+import type { AiSummaryOut, AssistantStatus, DraftIn, DraftOut,
     AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NeisTypes, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
@@ -892,4 +892,17 @@ export async function fetchTranscriptAudio(transcriptId: number): Promise<string
         throw await failure(res)
     }
     return URL.createObjectURL(await res.blob())
+}
+
+// AI 도우미 (F13, 결정 83): 상태 · 일지 초안 · 축어록 요약 — 이 PC의 모델(Ollama)이 쓴다. 학생 이름은 서버가 가려 보내고, 결과는 저장되지 않는다(검토해 칸에 넣을 때 상담일지로)
+export function getAssistantStatus(): Promise<AssistantStatus> {
+    return apiFetch<AssistantStatus>("/api/assistant/status")
+}
+
+export function draftNote(body: DraftIn): Promise<DraftOut> {
+    return apiFetch<DraftOut>("/api/assistant/draft", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+}
+
+export function summarizeTranscript(transcriptId: number): Promise<AiSummaryOut> {
+    return apiFetch<AiSummaryOut>(`/api/transcripts/${transcriptId}/summary`, { method: "POST" })
 }
