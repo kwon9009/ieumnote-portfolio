@@ -61,7 +61,11 @@ def test_new_school_then_start_and_stop(home):
         body = "username=seo%40school.kr&password=launch-pass-1234"
         request = urllib.request.Request(f"http://127.0.0.1:{profile.port}/api/auth/login", data=body.encode(), headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
         with urllib.request.urlopen(request, timeout=5) as response:
-            assert "access_token" in json.loads(response.read())   # 실행기가 만든 첫 계정으로 로그인된다
+            token = json.loads(response.read())["access_token"]   # 실행기가 만든 첫 계정으로 로그인된다
+        student = urllib.request.Request(f"http://127.0.0.1:{profile.port}/api/students", data=json.dumps({"name": "가나다", "grade": 2, "class_no": 1, "number": 7}).encode(),
+                                         headers={"Content-Type": "application/json", "Authorization": "Bearer " + token}, method="POST")
+        with urllib.request.urlopen(student, timeout=5) as response:
+            assert response.status == 201   # 학생 하나 — 암호 칸이 생겨 복구 코드 검증(check_encryption)이 뜻을 가진다
         with pytest.raises(urllib.error.HTTPError) as refused:
             urllib.request.urlopen(f"http://127.0.0.1:{profile.port}/docs", timeout=5)
         assert refused.value.code == 404   # prod — API 문서 닫힘
@@ -70,6 +74,28 @@ def test_new_school_then_start_and_stop(home):
         launcher.stop_server(process)
     assert process.poll() is not None and not launcher.is_up(profile.port)
     assert "launch-pass" not in (profile.folder / "server.log").read_text(encoding="utf-8", errors="replace")
+
+    # 복구 코드 · 학교 가져오기 (F14-c): 코드 = DATA_KEY, 옮겨 온 DB + 코드로 새 프로필(토큰 비밀은 새것), 같은 계정으로 로그인된다
+    code = launcher.recovery_code(profile)
+    assert code == keys["DATA_KEY"] and launcher.RECOVERY_CODE.match(code)
+    moved = launcher.import_profile("옮긴 학교", code, profile.db_path)
+    assert moved.slug == "옮긴-학교" and moved.verified and moved.secrets()["DATA_KEY"] == code and moved.secrets()["JWT_SECRET"] != keys["JWT_SECRET"] and moved.port not in (profile.port, second.port)
+    process = launcher.start_server(moved)
+    try:
+        request = urllib.request.Request(f"http://127.0.0.1:{moved.port}/api/auth/login", data=body.encode(), headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
+        with urllib.request.urlopen(request, timeout=5) as response:
+            assert "access_token" in json.loads(response.read())
+    finally:
+        launcher.stop_server(process)
+    with pytest.raises(RuntimeError, match="복구 코드가 이 DB의 키가 아닙니다"):
+        launcher.import_profile("틀린 코드", "A" * 43, profile.db_path)
+    assert not (home / "profiles" / "틀린-코드").exists()   # 반쯤 만든 폴더를 남기지 않는다
+    with pytest.raises(ValueError, match="모양"):
+        launcher.import_profile("짧은 코드", "short", profile.db_path)
+    with pytest.raises(ValueError, match="찾을 수 없습니다"):
+        launcher.import_profile("없는 파일", code, home / "nope.db")
+    empty = launcher.import_profile("빈 학교", "B" * 43, second.db_path)   # 학생이 없는 DB — 키를 검증할 암호문이 없어 받되 verified는 거짓
+    assert not empty.verified and empty.db_path.is_file()
 
 
 @windows_only
@@ -84,5 +110,7 @@ def test_gui_builds_without_mainloop(home):
         launcher.create_profile("창 시험학교", "gui@school.kr", "창", "launch-pass-1234")
         state["refresh"]()
         assert state["listbox"].size() == 1 and "창 시험학교" in state["listbox"].get(0)
+        state["show_recovery"](launcher.list_profiles()[0], first=True)   # 복구 코드 창이 떠서 그려진다
+        window.update()
     finally:
         window.destroy()

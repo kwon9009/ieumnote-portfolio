@@ -189,6 +189,9 @@ def main() -> int:
             more = f" 외 {len(row['bad_ids']) - SHOWN}줄" if len(row["bad_ids"]) > SHOWN else ""
             problems.append(f"  {row['column']}: 문제 줄 id {ids}{more}")
     if not problems:
+        if sum(row["ok"] + row["unreadable"] + row["plain"] for row in report) == 0:
+            print("검사할 암호문이 없습니다(학생 기록이 없는 DB) — 키가 맞는지는 알 수 없습니다.")   # 실행기의 '학교 가져오기'(F14-c)가 2를 '검증 못 함'으로 읽는다
+            return 2
         print("이상 없음: 모든 값이 이 키로 풀립니다.")
         return 0
     print("문제가 있는 줄(값 칸의 '비어 있음'도 문제: 앱은 None도 암호문으로 쓴다):")

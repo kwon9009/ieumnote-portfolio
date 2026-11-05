@@ -2,13 +2,14 @@
 
 학교마다 프로필 하나: %LOCALAPPDATA%\\ieumnote\\profiles\\<이름>\\ 에 DB(ieumnote.db) · 백업(backups) · 음성(audio) · 설정(profile.json) · 비밀키(secret.bin).
 비밀키(JWT_SECRET · DATA_KEY)는 윈도 DPAPI(이 윈도 계정만 풀 수 있다)로 잠가 secret.bin에 두고, 서버를 켤 때 풀어 환경변수로만 넘긴다 — 평문 .env는 없다.
+DPAPI는 PC · 윈도 계정이 바뀌면 못 푼다 → 복구 코드(= DATA_KEY)를 만들 때 보여 주고 보관하게 하며, '학교 가져오기'(복구 코드 + 옮겨 온 DB)로 다른 PC에서 다시 연다(F14-c).
 서버는 한 번에 하나(결정 24 — 동시 실행 금지), 프로필마다 포트가 다르고 토큰 비밀이 달라 학교를 바꾸면 다시 로그인하게 된다.
 '교내망에서 열기'를 켜면 0.0.0.0에 묶어 같은 교내망의 태블릿 · 컴퓨터실 PC가 /go(다른 기기 실시 · 학급 실시)에 닿는다 — HTTP(교내망 HTTPS는 결정 84, 정식 배포 뒤).
 음성 인식 모델은 프로필과 상관없이 %LOCALAPPDATA%\\ieumnote\\models 에 하나.
 
 배포 묶음(build_release.ps1)의 맨 위 폴더에 놓인다: backend\\(.venv는 install.ps1이 만든다) · frontend\\dist · launcher.py · 이음노트.bat.
 저장소 안(deploy/windows/)에서 그대로 실행해도 된다(backend는 두 단계 위).
-명령줄: launcher.py list | new --name 학교 --email … --counselor 이름 --password-env 변수 | start 폴더이름 [--lan] [--no-browser] | 창(인자 없음)."""
+명령줄: launcher.py list | new --name 학교 --email … --counselor 이름 --password-env 변수 | start 폴더이름 [--lan] [--no-browser] | recovery 폴더이름 | import --name 학교 --code-env 변수 --db 파일 | 창(인자 없음)."""
 import argparse
 import ctypes
 import ctypes.wintypes
@@ -16,6 +17,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import signal
 import socket
 import subprocess
@@ -27,6 +29,7 @@ from datetime import datetime
 from pathlib import Path
 
 ENTROPY = b"ieumnote/profile/v1"
+RECOVERY_CODE = re.compile(r"^[A-Za-z0-9_-]{43}$")   # DATA_KEY 모양(base64url 32바이트) — 복구 코드
 FIRST_PORT = 8100
 HEALTH_WAIT = 90   # 서버가 뜨기를 기다리는 초(처음엔 이행 · 모델 올리기로 느릴 수 있다)
 IS_WINDOWS = sys.platform == "win32"
@@ -183,10 +186,8 @@ def run_backend(args: list[str], env: dict, *, timeout: int = 600) -> subprocess
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
-def create_profile(name: str, email: str, counselor_name: str, password: str) -> Profile:
-    """새 학교: 폴더 · 비밀키(DPAPI) · 표(alembic upgrade head) · 첫 상담사 계정"""
-    if len(password) < 8:
-        raise ValueError("비밀번호는 8자 이상이어야 합니다.")
+def new_folder(name: str, keys: dict) -> Profile:
+    """프로필 폴더 하나: 이름으로 폴더(같은 이름이면 -2), 비밀키는 DPAPI로 secret.bin에, profile.json(이름 · 빈 포트)"""
     base = slugify(name)
     taken = {p.port for p in list_profiles()}
     folder = profiles_dir() / base
@@ -195,11 +196,47 @@ def create_profile(name: str, email: str, counselor_name: str, password: str) ->
         folder = profiles_dir() / f"{base}-{suffix}"
         suffix += 1
     folder.mkdir(parents=True)
-    keys = {"JWT_SECRET": secrets.token_urlsafe(48), "DATA_KEY": secrets.token_urlsafe(32)}
     (folder / "secret.bin").write_bytes(protect(json.dumps(keys).encode("utf-8")))
     (folder / "profile.json").write_text(json.dumps({"name": name.strip(), "port": free_port(taken=taken), "lan": False, "created_at": datetime.now().isoformat(timespec="seconds")},
                                                     ensure_ascii=False, indent=1), encoding="utf-8")
-    profile = Profile(folder)
+    return Profile(folder)
+
+
+def recovery_code(profile: Profile) -> str:
+    """복구 코드 = DATA_KEY. 이것만 있으면 다른 PC · 다른 윈도 계정에서도 DB와 백업을 연다(로그인 토큰 비밀은 새로 만들어도 된다). 결정 31: 보호책임자 + 상담사가 한 부씩 보관."""
+    return profile.secrets()["DATA_KEY"]
+
+
+def import_profile(name: str, code: str, db_file: Path) -> Profile:
+    """학교 가져오기(PC 이사 · 윈도 계정이 바뀜): 복구 코드 + 옮겨 온 ieumnote.db → 새 프로필. 코드가 그 DB의 키인지 검사(app.check_encryption)한 뒤에만 남긴다."""
+    code = code.strip()
+    if not RECOVERY_CODE.match(code):
+        raise ValueError("복구 코드 모양이 아닙니다(영문 · 숫자 · - · _ 43자). 적어 둔 코드를 그대로 넣어 주세요.")
+    db_file = Path(db_file)
+    if not db_file.is_file():
+        raise ValueError("DB 파일(ieumnote.db)을 찾을 수 없습니다.")
+    profile = new_folder(name, {"JWT_SECRET": secrets.token_urlsafe(48), "DATA_KEY": code})
+    try:
+        shutil.copyfile(db_file, profile.db_path)
+        env = profile.env()
+        done = run_backend(["-m", "alembic", "upgrade", "head"], env)
+        if done.returncode != 0:
+            raise RuntimeError("표를 맞추지 못했습니다(alembic): " + (done.stderr or done.stdout)[-800:])
+        done = run_backend(["-m", "app.check_encryption"], env)
+        if done.returncode not in (0, 2):   # 2 = 검사할 암호문이 없는 빈 DB(키가 맞는지 알 수 없다 — 잃을 기록도 없다)
+            raise RuntimeError("복구 코드가 이 DB의 키가 아닙니다. 그 학교를 만들 때 적어 둔 복구 코드와 그 학교의 ieumnote.db인지 확인하세요.")
+    except Exception:
+        shutil.rmtree(profile.folder, ignore_errors=True)   # 반쯤 만든 프로필을 남기지 않는다
+        raise
+    profile.verified = done.returncode == 0
+    return profile
+
+
+def create_profile(name: str, email: str, counselor_name: str, password: str) -> Profile:
+    """새 학교: 폴더 · 비밀키(DPAPI) · 표(alembic upgrade head) · 첫 상담사 계정"""
+    if len(password) < 8:
+        raise ValueError("비밀번호는 8자 이상이어야 합니다.")
+    profile = new_folder(name, {"JWT_SECRET": secrets.token_urlsafe(48), "DATA_KEY": secrets.token_urlsafe(32)})
     env = profile.env()
     done = run_backend(["-m", "alembic", "upgrade", "head"], env)
     if done.returncode != 0:
@@ -283,7 +320,7 @@ def build_gui(window) -> dict:
 
     state = {"process": None, "profile": None}
     window.title("이음노트 실행기")
-    window.geometry("520x360")
+    window.geometry("640x380")
     frame = ttk.Frame(window, padding=12)
     frame.pack(fill="both", expand=True)
     ttk.Label(frame, text="학교를 고르고 '시작'을 누르세요. 서버는 한 번에 하나만 켭니다.").pack(anchor="w")
@@ -341,6 +378,62 @@ def build_gui(window) -> dict:
         status.config(text=f"{state['profile'].name} 껐습니다.")
         state["process"], state["profile"] = None, None
 
+    def show_recovery(profile: Profile, *, first: bool) -> None:
+        """복구 코드 창 — 고를 수 있는 글 칸 + 복사. 처음 만들 때는 반드시, 그 뒤엔 '복구 코드 보기'로"""
+        top = tk.Toplevel(window)
+        top.title("복구 코드 — " + profile.name)
+        top.transient(window)
+        box = ttk.Frame(top, padding=14)
+        box.pack(fill="both", expand=True)
+        lead = "이 학교의 기록(DB · 백업)을 여는 열쇠입니다. PC를 바꾸거나 윈도 계정이 바뀌면 이 코드로만 열 수 있습니다." if first else "주변에 다른 사람이 없을 때 보세요."
+        ttk.Label(box, text=lead, wraplength=460).pack(anchor="w")
+        ttk.Label(box, text="적어서 학교 개인정보 보호책임자와 상담사가 한 부씩 보관하세요(결정 31). 사진 · 메신저로 보내지 않습니다.", wraplength=460).pack(anchor="w", pady=(4, 8))
+        entry = ttk.Entry(box, width=50, font=("Consolas", 12))
+        entry.insert(0, recovery_code(profile))
+        entry.config(state="readonly")
+        entry.pack(fill="x")
+        row = ttk.Frame(box)
+        row.pack(fill="x", pady=(10, 0))
+
+        def copy() -> None:
+            window.clipboard_clear()
+            window.clipboard_append(recovery_code(profile))
+            done.config(text="복사했습니다. 적은 뒤 클립보드는 다른 글로 덮으세요.")
+        ttk.Button(row, text="복사", command=copy).pack(side="left")
+        ttk.Button(row, text="닫기", command=top.destroy).pack(side="left", padx=(6, 0))
+        done = ttk.Label(box, text="")
+        done.pack(anchor="w", pady=(6, 0))
+        top.grab_set()
+
+    def recovery() -> None:
+        profile = chosen()
+        if profile is None:
+            return
+        if messagebox.askyesno("이음노트", f"{profile.name}의 복구 코드를 화면에 보일까요? 주변에 다른 사람이 없을 때 보세요."):
+            show_recovery(profile, first=False)
+
+    def import_school() -> None:
+        from tkinter import filedialog
+        name = simpledialog.askstring("학교 가져오기", "학교 이름(이 PC에서 부를 이름)", parent=window)
+        if not name:
+            return
+        code = simpledialog.askstring("학교 가져오기", "복구 코드(43자)", parent=window)
+        if not code:
+            return
+        db_file = filedialog.askopenfilename(parent=window, title="옮겨 온 ieumnote.db 고르기", filetypes=[("이음노트 DB", "*.db"), ("모든 파일", "*.*")])
+        if not db_file:
+            return
+        status.config(text=f"{name} 가져오는 중…")
+        window.update_idletasks()
+        try:
+            imported = import_profile(name, code, Path(db_file))
+        except Exception as error:
+            status.config(text="")
+            messagebox.showerror("이음노트", str(error))
+            return
+        refresh()
+        status.config(text=f"{name}을(를) 가져왔습니다. 골라서 '시작'을 누르세요(계정 · 비밀번호는 옮겨 온 그대로)." + ("" if imported.verified else " 학생 기록이 없는 DB라 코드가 맞는지는 확인하지 못했습니다."))
+
     def new_school() -> None:
         name = simpledialog.askstring("새 학교", "학교 이름", parent=window)
         if not name:
@@ -357,13 +450,14 @@ def build_gui(window) -> dict:
         status.config(text=f"{name} 만드는 중…")
         window.update_idletasks()
         try:
-            create_profile(name, email, counselor, password)
+            profile = create_profile(name, email, counselor, password)
         except Exception as error:
             status.config(text="")
             messagebox.showerror("이음노트", str(error))
             return
         refresh()
-        status.config(text=f"{name}을(를) 만들었습니다. 골라서 '시작'을 누르세요.")
+        status.config(text=f"{name}을(를) 만들었습니다. 복구 코드를 적어 둔 뒤 골라서 '시작'을 누르세요.")
+        show_recovery(profile, first=True)
 
     def open_folder() -> None:
         profile = chosen()
@@ -377,13 +471,13 @@ def build_gui(window) -> dict:
             stop()
         window.destroy()
 
-    for text, command in (("시작", start), ("중지", stop), ("새 학교", new_school), ("폴더 열기", open_folder)):
+    for text, command in (("시작", start), ("중지", stop), ("새 학교", new_school), ("학교 가져오기", import_school), ("복구 코드 보기", recovery), ("폴더 열기", open_folder)):
         ttk.Button(buttons, text=text, command=command).pack(side="left", padx=(0, 6))
     window.protocol("WM_DELETE_WINDOW", on_close)
     refresh()
     if not list_profiles():
         status.config(text="아직 학교가 없습니다. '새 학교'로 시작하세요.")
-    state["refresh"], state["listbox"], state["status"] = refresh, listbox, status
+    state["refresh"], state["listbox"], state["status"], state["show_recovery"] = refresh, listbox, status, show_recovery
     return state
 
 
@@ -401,6 +495,11 @@ def main(argv: list[str] | None = None) -> int:
     starting.add_argument("slug")
     starting.add_argument("--lan", action="store_true")
     starting.add_argument("--no-browser", action="store_true")
+    commands.add_parser("recovery").add_argument("slug")
+    importing = commands.add_parser("import")
+    importing.add_argument("--name", required=True)
+    importing.add_argument("--code-env", required=True, help="복구 코드가 든 환경변수 이름")
+    importing.add_argument("--db", required=True, help="옮겨 온 ieumnote.db")
     args = parser.parse_args(argv)
     if args.command is None:
         return gui()
@@ -413,10 +512,17 @@ def main(argv: list[str] | None = None) -> int:
         profile = create_profile(args.name, args.email, args.counselor, password)
         print(f"만들었습니다: {profile.slug} (포트 {profile.port}) — {profile.folder}")
         return 0
+    if args.command == "import":
+        profile = import_profile(args.name, os.environ.get(args.code_env, ""), Path(args.db))
+        print(f"가져왔습니다: {profile.slug} (포트 {profile.port}) — {profile.folder}" + ("" if profile.verified else " (학생 기록이 없는 DB라 코드 검증은 못 했습니다)"))
+        return 0
     profile = next((p for p in list_profiles() if p.slug == args.slug), None)
     if profile is None:
         print("없는 학교입니다:", args.slug)
         return 2
+    if args.command == "recovery":
+        print(recovery_code(profile))
+        return 0
     process = start_server(profile, lan=args.lan)
     url = f"http://127.0.0.1:{profile.port}/"
     print("켜짐:", url, flush=True)
