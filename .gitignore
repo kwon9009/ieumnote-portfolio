@@ -22,6 +22,9 @@ backend/audio/
 # 비밀키 (0-5에서 만듦)
 .env
 
+# 설치형 배포 묶음 (F14-b) -- deploy/windows/build_release.ps1 이 만든다
+release/
+
 # 프론트 (0-6에서 생길 예정)
 node_modules/
 dist/

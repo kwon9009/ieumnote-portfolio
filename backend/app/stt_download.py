@@ -7,7 +7,12 @@
 turbo(large-v3-turbo, 약 1.6GB — 한국어가 또렷, 40분 녹음에 16분쯤) · small(약 0.5GB — 가볍지만 오인식이 잦다, 7분쯤) · medium(약 1.5GB)."""
 import sys
 
-from .core.config import STT_MODEL, STT_MODEL_DIR
+import os
+from pathlib import Path
+
+# 설정(core/config)은 들이지 않는다 — 비밀키(JWT_SECRET · DATA_KEY) 없이도 모델만 받을 수 있게(설치 install.ps1, F14-b). 값의 뜻은 config.py와 같다
+STT_MODEL = os.getenv("STT_MODEL") or "turbo"
+STT_MODEL_DIR = Path(os.getenv("STT_MODEL_DIR") or (Path(__file__).resolve().parents[1] / "models"))
 
 
 def main(argv: list[str]) -> int:
