@@ -41,6 +41,8 @@ class FakeAdapter:
         self.calls.append((system, user))
         if self.fail is not None:
             raise self.fail
+        if "한 구간입니다" in system:   # 긴 축어록의 구간 정리(F13-b)
+            return "구간 정리 문장."
         return self.reply
 
 
@@ -105,18 +107,19 @@ def test_draft_needs_memo_and_sends_seat_not_name(client, login_as, ai, db):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["content"].startswith("학생이 새벽에") and body["neis_line"] == "수면과 개학 불안 관련 개인상담" and "next_plan" not in body   # 다음 계획은 버린다(상담사 몫)
-    assert body["sources"] == ["이번 회기 메모", "지난 회기 기록 1건"] and body["warnings"] == [] and body["model"] == config.LLM_MODEL
+    assert body["sources"] == ["이번 회기 메모"] and body["warnings"] == [] and body["model"] == config.LLM_MODEL
     system, user = ai.calls[-1]
     assert student["name"] not in user and student["name"] not in system   # 이름은 가지 않는다(결정 21)
     assert given + "야" not in user   # 성 뺀 이름 + 조사도
     assert f"학생: {student['display_code']}" in user and "2회기" in user and "상담구분: 학업" in user
     assert "학생 새벽에 자주 깬다고 함" in user and "학생 잠은 어땠니" in user   # 가린 자리
-    assert "지난 회기 기록(최신순):" in user and "학생이 약속한 시간에" in user and "다음 계획: 수면 확인" in user   # 전체 이름 뒤의 '이'는 남는다(학생이)
-    assert "진단" in system and "이름을 쓰지 않" in system
+    assert "지난 회기 기록" not in user and "약속한 시간에" not in user   # 지난 기록은 재료가 아니다(F13-b) — 회기 번호(2회기)에만 쓰였다
+    assert "학생이 말한 것은" in system and "예시 메모" in system   # 진술 · 관찰 구분과 예시 한 쌍
+    assert "진단명" in system and "이름은 쓰지 않" in system
     detail = actions(db, "ai_draft")
     assert len(detail) == 1 and detail[0].startswith("note new memo ") and detail[0].endswith(f"자 {config.LLM_MODEL} 0.0s")
     by_student = client.post("/api/assistant/draft", json={"student_id": student["id"], "memo": "일정 양식에서 학생으로 가리킨 메모", "kind": "student"}, headers=headers)
-    assert by_student.status_code == 200 and by_student.json()["sources"] == ["이번 회기 메모", "지난 회기 기록 1건"] and ", 2회기" in ai.calls[-1][1]
+    assert by_student.status_code == 200 and by_student.json()["sources"] == ["이번 회기 메모"] and ", 2회기" in ai.calls[-1][1]
 
 
 def test_draft_with_note_uses_confirmed_transcript_only(client, login_as, ai, db):
@@ -134,10 +137,10 @@ def test_draft_with_note_uses_confirmed_transcript_only(client, login_as, ai, db
     db.commit()
     response = client.post("/api/assistant/draft", json={"case_id": case["id"], "memo": "", "note_id": note["id"]}, headers=headers)
     assert response.status_code == 200, response.text
-    assert response.json()["sources"] == ["지난 회기 기록 1건", "확정한 축어록 1줄"]
+    assert response.json()["sources"] == ["확정한 축어록 1줄"]
     _, user = ai.calls[-1]
     assert "이번 회기 축어록(확정):\n학생: 학생은 새벽에 깨요" in user and student["name"] not in user
-    assert ", 2회기" in user and "(1회기)" in user   # 고치는 회기는 2회기(머리), 지난 기록엔 다른 회기 하나만(그 자신은 빠진다)
+    assert ", 2회기" in user and "(1회기)" not in user   # 고치는 회기는 2회기(머리); 지난 기록은 번호에만 쓰이고 글엔 없다
     assert client.post("/api/assistant/draft", json={"memo": "", "note_id": other["id"] + 1000}, headers=headers).status_code == 404   # 없는(남의) 일지
     assert client.post("/api/assistant/draft", json={"memo": "", "note_id": note["id"]}, headers=login_as(OTHER)).status_code == 404
     assert client.post("/api/assistant/draft", json={"memo": "메모를 열 글자 넘게 적었다"}, headers=headers).status_code == 422   # 누구 것인지 없음
@@ -179,6 +182,28 @@ def test_summary_needs_confirmed_transcript_and_mine(client, login_as, ai, db):
     assert actions(db, "ai_summary") == [f"2줄 {config.LLM_MODEL} 0.0s"]
 
 
+def test_long_transcript_is_summarized_in_chunks(client, login_as, ai, db):
+    headers = login_as(ME)
+    case, student = case_of(client, headers)
+    note = note_of(client, headers, case["id"])
+    rows = [{"no": i + 1, "start": None, "end": None, "speaker": "student" if i % 2 else "counselor", "text": f"{i + 1}번째 발화 " + "말" * 100, "flag": False, "done": True} for i in range(60)]
+    transcript = Transcript(note_id=note["id"], counselor_id=1, source="typed", status="confirmed", progress=100, segments=rows)   # 60줄 × 116자 ≈ 7,000자 → 3,000자씩 3구간(25 · 25 · 10줄)
+    db.add(transcript)
+    db.commit()
+    ai.reply = SUMMARY_TEXT
+    body = client.post(f"/api/transcripts/{transcript.id}/summary", headers=headers).json()
+    assert body["sources"] == ["확정한 축어록 60줄(3구간으로 나눠 요약)"] and body["summary"].startswith("주요 호소:")
+    assert len(ai.calls) == 4   # 구간 셋 + 요약 하나, 한 잠금 안에서
+    assert all("한 구간입니다" in system for system, _ in ai.calls[:3]) and "구간 1/3" in ai.calls[0][1] and "구간 3/3" in ai.calls[2][1]
+    final_system, final_user = ai.calls[3]
+    assert "축어록 구간 정리(순서대로):" in final_user and "구간 1: 구간 정리 문장." in final_user and "구간 3: 구간 정리 문장." in final_user and "60번째 발화" not in final_user
+    assert not llm._lock.locked()
+    ai.calls.clear()
+    ai.reply = DRAFT_TEXT
+    drafted = client.post("/api/assistant/draft", json={"memo": "", "note_id": note["id"]}, headers=headers).json()
+    assert drafted["sources"] == ["확정한 축어록 60줄(3구간으로 나눠 정리)"] and len(ai.calls) == 4 and "이번 회기 축어록 구간 정리(순서대로)(확정):" in ai.calls[3][1]
+
+
 def test_engine_missing_busy_and_failure(client, login_as, ai, monkeypatch):
     headers = login_as(ME)
     case, _ = case_of(client, headers)
@@ -208,8 +233,13 @@ def test_mask_names_parse_and_url_policy():
     assert masked == "학생이 왔다. 학생 잘 지냈니. 학생은 하루 종일 잤다. 보호자 어머니와 통화."   # 조사가 붙은 '하루'만(조사는 받침에 맞춰), '하루 종일'은 그대로
     assert assistant.mask_names("이름 없음", None) == "이름 없음" and assistant.mask_names("김민", "김민") == "학생"
     assert assistant.diagnosis_words("우울증과 ADHD, 진단 아님") == ["우울증", "ADHD", "진단"]
+    assert assistant.diagnosis_words("우울증상이 있음. 강박증상도 보임") == []   # 증상 기록은 두고
+    assert assistant.diagnosis_words("우울증 상이 있음. 강박증이 의심됨. 틱 장애") == ["우울증", "강박증", "틱장애"]   # 진단명만, 나온 순서
+    line = "상담사: " + "가" * 1000   # 1,005자 — 넷(4,020자)은 통째(4,500자 안), 여섯(6,030자)은 두 줄씩 세 구간(3,000자 안에 두 줄)
+    assert assistant.split_chunks([line] * 4) == ["\n".join([line] * 4)] and assistant.split_chunks([line] * 6) == ["\n".join([line] * 2)] * 3 and assistant.split_chunks(["학생: 네"]) == ["학생: 네"]
     parsed = assistant.parse_draft("상세 일지:\n첫 문장.\n둘째 문장.\n다음 계획:\n계획\n간결 일지:\n한 줄")
-    assert parsed == {"content": "첫 문장.\n둘째 문장.", "neis_line": "한 줄"}   # 다음 계획은 버린다
+    assert parsed == {"content": "첫 문장. 둘째 문장.", "neis_line": "한 줄"}   # 다음 계획은 버리고, 줄마다 끊긴 문장은 한 문단으로
+    assert assistant.parse_draft("상세 일지:\n첫 문단.\n\n둘째 문단.\n간결 일지:\n줄")["content"] == "첫 문단.\n둘째 문단."   # 빈 줄만 문단 나눔
     assert llm.model_listed("qwen3", ["qwen3:latest"]) and not llm.model_listed("qwen3:4b-instruct", ["qwen3:latest", "qwen3:4b"])
     for ok in ("http://127.0.0.1:11434/v1", "http://localhost:11434/v1", "http://172.16.42.84:8000/v1", "http://192.168.0.10/v1", "http://10.1.2.3:11434/v1"):
         config.check_local_url(ok)

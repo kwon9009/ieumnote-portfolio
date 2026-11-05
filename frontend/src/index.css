@@ -4959,6 +4959,8 @@ p.assess-sheet {
 .transcript-ai textarea {
   width: 100%;
   box-sizing: border-box;
+  font: inherit;  /* 고정폭 글꼴로 보이던 것(F13-b) */
+  line-height: 1.5;
 }
 
 .settings-ai-ok {

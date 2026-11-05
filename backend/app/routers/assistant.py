@@ -1,9 +1,9 @@
 """AI 도우미 (F13, 결정 83): 일지 초안 · 축어록 요약 — 이 PC의 모델(services/llm)로, 이름은 보내지 않고(services/assistant.mask_names), 결과는 저장하지 않는다.
 
 GET  /assistant/status               연결 · 모델 상태(화면 안내)
-POST /assistant/draft                일지 초안 — 누구의 것인지는 note_id(고치기) · case_id · student_id(새 일지) 중 하나. 메모(열 글자 이상) + 지난 회기 기록 + 그 일지의 확정 축어록
+POST /assistant/draft                일지 초안 — 누구의 것인지는 note_id(고치기) · case_id · student_id(새 일지) 중 하나. 재료는 메모(열 글자 이상)와 그 일지의 확정 축어록뿐(지난 기록은 회기 번호에만)
                                      → 상세 일지 · 간결 일지(다음 계획은 상담사 몫 — 모델이 써도 버린다)
-POST /transcripts/{id}/summary       확정한 축어록 요약(수퍼비전용) — 확정 전엔 409
+POST /transcripts/{id}/summary       확정한 축어록 요약(수퍼비전용) — 확정 전엔 409. 긴 축어록은 구간으로 나눠 정리한 뒤 요약(F13-b)
 모든 주소는 내 학생의 것만(404). 모델이 없으면 503, 다른 작업 중이면 409, 만들지 못하면 502. 접속기록 ai_draft · ai_summary(내용 없이 길이 · 모델만)."""
 from typing import Annotated
 
@@ -71,22 +71,21 @@ def draft_note(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """일지 초안 — 상담사가 적은 메모를 지난 기록 · 확정 축어록과 함께 글로 정리한다. 메모가 짧으면 만들지 않는다(지어내게 된다)."""
+    """일지 초안 — 상담사가 적은 메모를 (그 회기의 확정 축어록과 함께) 글로 정리한다. 메모가 짧으면 만들지 않는다(지어내게 된다)."""
     student, note = resolve_target(db, counselor, body)
     transcript = note.transcript if note is not None else None
     has_transcript = transcript is not None and transcript.status == "confirmed" and bool(transcript.segments)
     if len(body.memo) < assistant.MEMO_MIN and not has_transcript:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="상세 일지 칸에 이번 회기 메모를 몇 줄 적은 뒤 초안을 요청하세요. AI는 적은 것을 정리할 뿐 새 사실을 만들지 않습니다.")
     require_engine()
-    history = student_history(db, student, exclude_id=note.id if note is not None else None)
+    history = student_history(db, student, exclude_id=note.id if note is not None else None)   # 회기 번호를 세는 데만 — 초안 재료엔 넣지 않는다(F13-b: 지난 기록이 이번 회기 문장으로 새어 들었다)
     if note is not None:
         session = session_number(db, note)
     else:   # 새로 쓰는 학생 회기면 살아 있는 케이스의 다음 번호
         open_case = next((row for row in student.cases if row.status != "closed"), None) if body.kind == "student" else None
         session = (sum(1 for past, number in history if number is not None and past.case_id == open_case.id) + 1) if open_case is not None else None
     try:
-        result = assistant.draft(student=student, memo=body.memo, kind=body.kind, neis_type=body.neis_type, session=session, history=history,
-                                 transcript=transcript if has_transcript else None)
+        result = assistant.draft(student=student, memo=body.memo, kind=body.kind, neis_type=body.neis_type, session=session, transcript=transcript if has_transcript else None)
     except LLMError as error:
         raise failed(error) from None
     db.add(AuditLog(counselor_id=counselor.id, action="ai_draft", target_type="student", target_id=student.id,

@@ -1,8 +1,9 @@
 """AI 도우미의 모델 어댑터 (F13, 결정 83): OpenAI 호환 chat/completions 하나로 Ollama(이 PC) · vLLM(교내망) · LM Studio를 다 감싼다.
 
 쓰는 것은 표준 라이브러리(urllib)뿐 — 새 패키지 없음. 주소는 core/config.check_local_url이 이 PC · 사설망으로 막아 두었다.
-status()는 화면 · 요청이 보는 상태(패키지가 아니라 서버 · 모델이 있는가), generate()는 한 번에 하나만(CPU만 있는 상담실 PC가 멈추지 않게 — 겹치면 바로 '기다렸다가').
-시험은 ADAPTER를 가짜로 바꾸고 status를 바꿔 끼운다. 모델이 생각 과정(<think>)을 섞어 보내면 떼어 낸다(Qwen3)."""
+status()는 화면 · 요청이 보는 상태(패키지가 아니라 서버 · 모델이 있는가). 생성은 한 번에 하나만(working() 잠금 — CPU만 있는 상담실 PC가 멈추지 않게,
+겹치면 바로 '기다렸다가'). 긴 축어록을 구간으로 나눠 여러 번 부르는 일(F13-b)은 working() 하나 안에서 complete()를 거듭 부른다.
+시험은 ADAPTER를 가짜로 바꾸고 status를 바꿔 끼운다. 모델이 생각 과정(<think>)을 섞어 보내면 떼어 내고, 생각만 쓰다 끝났으면(하이브리드 qwen3:4b) 까닭을 알린다."""
 import json
 import re
 import socket
@@ -10,6 +11,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 
 from ..core.config import LLM_API_KEY, LLM_MODEL, LLM_TIMEOUT, LLM_URL
 
@@ -60,7 +62,7 @@ ADAPTER = OpenAICompatible(LLM_URL, LLM_MODEL, LLM_API_KEY, LLM_TIMEOUT)   # 시
 
 
 def model_listed(name: str, names: list[str]) -> bool:
-    """qwen3:4b는 그대로, 태그 없는 qwen3는 qwen3:latest와 같다"""
+    """qwen3:4b-instruct는 그대로, 태그 없는 qwen3는 qwen3:latest와 같다"""
     if name in names:
         return True
     return ":" not in name and f"{name}:latest" in names
@@ -79,11 +81,19 @@ def status() -> dict:
     return {"available": True, "model": LLM_MODEL, "reason": None}
 
 
-def generate(system: str, user: str, *, max_tokens: int = 900) -> tuple[str, float]:
-    """한 번 만든다 → (글, 걸린 초). 겹치면 바로 LLMError(기다렸다가) — 줄을 세우지 않는다(요청이 묶이면 화면이 멈춘 듯 보인다)."""
+@contextmanager
+def working():
+    """한 작업(초안 하나 · 요약 하나 — 구간이 여럿이어도) 동안 잠근다. 겹치면 바로 LLMError — 줄을 세우지 않는다(요청이 묶이면 화면이 멈춘 듯 보인다)."""
     if not _lock.acquire(blocking=False):
         raise LLMError("다른 AI 작업이 진행 중입니다. 끝난 뒤 다시 눌러 주세요.")
-    started = time.monotonic()
+    try:
+        yield
+    finally:
+        _lock.release()
+
+
+def complete(system: str, user: str, *, max_tokens: int = 900) -> str:
+    """한 번 부른다 — working() 안에서. 오류는 상담사가 할 일이 보이는 한 줄로."""
     try:
         text = ADAPTER.complete(system, user, max_tokens=max_tokens)
     except LLMError:
@@ -96,8 +106,14 @@ def generate(system: str, user: str, *, max_tokens: int = 900) -> tuple[str, flo
         raise LLMError("AI 도우미 서버가 응답하지 않습니다. Ollama가 켜져 있는지 확인하고 다시 눌러 주세요.") from None
     except Exception:
         raise LLMError("AI 초안을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.") from None
-    finally:
-        _lock.release()
     if not text:
         raise LLMError("AI 도우미가 빈 답을 보냈습니다. 다시 시도해 주세요.")
-    return text, round(time.monotonic() - started, 1)
+    return text
+
+
+def generate(system: str, user: str, *, max_tokens: int = 900) -> tuple[str, float]:
+    """단독 한 번(잠금 포함) → (글, 걸린 초) — 시험 · 스크립트용"""
+    with working():
+        started = time.monotonic()
+        text = complete(system, user, max_tokens=max_tokens)
+        return text, round(time.monotonic() - started, 1)
