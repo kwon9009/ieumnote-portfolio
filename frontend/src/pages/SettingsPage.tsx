@@ -1,9 +1,9 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 
-import { ApiError, addCounselor, changeMyPassword, getAssistantStatus, getMe, listCounselors, resetCounselorPassword, saveMySettings, saveSchoolSettings } from "../api"
+import { ApiError, addCounselor, addSchool, changeMyPassword, clearToken, getAssistantStatus, getMe, getSystemState, importSchool, listCounselors, listSchools, resetCounselorPassword, saveMySettings, saveSchoolSettings, setLan, showRecoveryCode, startAiInstall, startSttDownload, switchSchool, waitForRestart } from "../api"
 import { clockText, dayText, todayISO } from "../format"
 import { loadSettings, setSettings, useSettings } from "../settings"
-import type { AssistantStatus, CounselorRow, SettingsOut } from "../types"
+import type { AssistantStatus, CounselorRow, JobState, SchoolRow, SettingsOut, SystemState } from "../types"
 
 // 학교 설정 (F14-a, 결정 78): '관리' 창의 '학교 설정' → 이 화면. 위 칸은 학교 공용(학교 이름 · Wee 설치 · 2학기 시작일 · 교시 시각 — 다른 상담사에게도 같다),
 // 아래 칸은 내 나이스 값(상담분류 · 상담사소속 — 내 나이스 파일에만). 칸마다 따로 저장한다. 보기 값은 서버가 준다(가이드 p.129, 결정 75).
@@ -12,6 +12,14 @@ const MONTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] // 2학기 시작은 1학기(3�
 const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 const MAX_PERIODS = 10
 const two = (n: number) => String(n).padStart(2, "0")
+
+// 받기 · 설치 작업의 진행(F16-b): 도는 동안 막대와 문장, 끝나면 문장, 못 하면 점토색 한 줄
+function Progress({ job }: { job: JobState }) {
+    if (job.running) return <p className="settings-progress"><progress value={job.progress ?? undefined} max={100} /> <span className="muted">{job.message}</span></p>
+    if (job.error) return <p className="form-error">{job.error}</p>
+    if (job.done) return <p className="muted" role="status">{job.message}</p>
+    return null
+}
 
 // 교시를 더할 때의 시각: 마지막 교시 55분 뒤(수업 45분 + 쉬는 시간 10분 꼴), 밤 11시 59분을 넘지 않게
 function nextClock(last: string): string {
@@ -60,6 +68,102 @@ function SettingsPage() {
             if (me.role === "admin") listCounselors().then(setRows).catch(() => undefined)
         }).catch(() => undefined)
     }, [])
+
+    // 이 PC의 이음노트 (F16-b): 설치형이면 학교 바꾸기 · 새 학교 · 가져오기 · 복구 코드 · 교내망 · 모델 받기 · AI 도우미 설치. 작업이 도는 동안 2초마다 상태를 본다
+    const [sys, setSys] = useState<SystemState | null>(null)
+    const [schools, setSchools] = useState<SchoolRow[]>([])
+    const [importing, setImporting] = useState(false)
+    const [importName, setImportName] = useState("")
+    const [importCode, setImportCode] = useState("")
+    const [importFile, setImportFile] = useState<File | null>(null)
+    const [recoveryCode, setRecoveryCode] = useState("")
+    const [pcDone, setPcDone] = useState("")
+    const [pcError, setPcError] = useState("")
+    const [jobError, setJobError] = useState("")
+    const [restarting, setRestarting] = useState("")
+    const busy = Boolean(sys && (sys.stt.job.running || sys.ai.job.running))
+    useEffect(() => {
+        let alive = true
+        const load = () => getSystemState().then((state) => { if (alive) setSys(state) }).catch(() => undefined)
+        load()
+        const timer = window.setInterval(load, busy ? 2000 : 15000)
+        return () => { alive = false; window.clearInterval(timer) }
+    }, [busy])
+    useEffect(() => {
+        if (sys?.installed && isAdmin) listSchools().then(setSchools).catch(() => undefined)
+    }, [sys?.installed, isAdmin])
+    const aiJobDone = Boolean(sys && !sys.ai.job.running && sys.ai.job.done)
+    useEffect(() => {
+        if (aiJobDone) getAssistantStatus().then(setAi).catch(() => undefined)   // 설치가 끝나면 연결 줄도 새로
+    }, [aiJobDone])
+
+    function failedPc(err: unknown) {
+        setPcError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+    }
+
+    async function restartThen(message: string) {
+        setRestarting(message)
+        await waitForRestart()
+        clearToken()
+        window.location.href = "/"
+    }
+
+    async function switchTo(row: SchoolRow) {
+        if (!window.confirm(`${row.name}(으)로 바꿉니다. 서버가 잠시 다시 켜지고 다시 로그인합니다.`)) return
+        setPcError(""); setPcDone("")
+        try {
+            await switchSchool(row.slug)
+            await restartThen(`${row.name}(으)로 바꾸는 중…`)
+        } catch (err) { failedPc(err) }
+    }
+
+    async function newSchool() {
+        const name = window.prompt("새 학교 이름")
+        if (!name) return
+        setPcError(""); setPcDone("")
+        try {
+            const row = await addSchool(name)
+            setSchools([...schools, row])
+            setPcDone(`${row.name}을(를) 만들었습니다. '이 학교로 바꾸기'를 누르면 그 학교의 첫 등록 화면이 열립니다.`)
+        } catch (err) { failedPc(err) }
+    }
+
+    async function doImport(event: SubmitEvent<HTMLFormElement>) {
+        event.preventDefault()
+        if (!importFile) return
+        setPcError(""); setPcDone("")
+        try {
+            const made = await importSchool(importName, importCode, importFile)
+            setSchools(await listSchools())
+            setImporting(false); setImportName(""); setImportCode(""); setImportFile(null)
+            setPcDone(`${made.name}을(를) 가져왔습니다. '이 학교로 바꾸기'를 누르면 옮겨 온 계정으로 로그인합니다.` + (made.verified ? "" : " 학생 기록이 없는 DB라 코드가 맞는지는 확인하지 못했습니다."))
+        } catch (err) { failedPc(err) }
+    }
+
+    async function recovery() {
+        const password = window.prompt("복구 코드를 보려면 관리자 비밀번호를 다시 넣으세요. 주변에 다른 사람이 없을 때 보세요.")
+        if (!password) return
+        setPcError("")
+        try { setRecoveryCode((await showRecoveryCode(password)).code) } catch (err) { failedPc(err) }
+    }
+
+    async function toggleLan(on: boolean) {
+        setPcError(""); setPcDone("")
+        try {
+            const result = await setLan(on)
+            if (result.restarting) await restartThen(on ? "교내망에서 열기를 켜는 중…" : "교내망에서 열기를 끄는 중…")
+        } catch (err) { failedPc(err) }
+    }
+
+    async function downloadStt() {
+        setJobError("")
+        try { await startSttDownload(); setSys(await getSystemState()) } catch (err) { setJobError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") }
+    }
+
+    async function installAi() {
+        setJobError("")
+        try { await startAiInstall(); setSys(await getSystemState()) } catch (err) { setJobError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") }
+    }
 
     async function addAccount(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
@@ -175,6 +279,11 @@ function SettingsPage() {
 
     return (
         <section className="settings">
+            {restarting && (
+                <div className="relogin-backdrop restart-backdrop" role="status">
+                    <p className="restart-text">{restarting}<br /><span className="muted">서버가 다시 켜지면 로그인 화면이 열립니다(10초쯤).</span></p>
+                </div>
+            )}
             <div className="exports-head">
                 <h2>학교 설정</h2>
             </div>
@@ -257,6 +366,14 @@ function SettingsPage() {
                         <p className={ai === null ? "muted" : ai.available ? "settings-ai-ok" : "form-error"} data-available={ai?.available}>
                             {ai === null ? "확인 중…" : ai.available ? `연결됨 (${ai.model}). 일지 초안과 축어록 요약을 이 PC 안에서 만듭니다. 학생 이름은 보내지 않습니다.` : ai.reason}
                         </p>
+                        {isAdmin && sys?.installed && ai !== null && !ai.available && !sys.ai.job.running && (
+                            <div className="settings-actions">
+                                <button type="button" className="fill-button" onClick={installAi}>AI 도우미 설치</button>
+                                <span className="muted">Ollama와 모델(2.5GB)을 받아 이 PC에 설치합니다. 인터넷이 필요하고 10분쯤 걸립니다.</span>
+                            </div>
+                        )}
+                        {sys && <Progress job={sys.ai.job} />}
+                        {jobError && <p className="form-error">{jobError}</p>}
                     </div>
                     {isAdmin && (
                         <div className="settings-block settings-accounts">
@@ -298,6 +415,43 @@ function SettingsPage() {
                         </div>
                         {mineError && <p className="form-error">{mineError}</p>}
                     </form>
+                    {sys?.installed && isAdmin && (
+                        <div className="settings-block settings-pc">
+                            <h3>이 PC의 학교</h3>
+                            <table className="settings-schools">
+                                <tbody>
+                                    {schools.map((row) => (
+                                        <tr key={row.slug}>
+                                            <td>{row.name}{row.current && <span className="muted"> (지금)</span>}</td>
+                                            <td>{!row.current && <button type="button" className="link-button" onClick={() => switchTo(row)}>이 학교로 바꾸기</button>}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                            <div className="settings-actions">
+                                <button type="button" className="line-button" onClick={newSchool}>새 학교</button>
+                                <button type="button" className="line-button" onClick={() => setImporting(!importing)}>학교 가져오기</button>
+                                <button type="button" className="line-button" onClick={recovery}>복구 코드 보기</button>
+                                <label className="settings-lan"><input type="checkbox" checked={sys.school?.lan ?? false} onChange={(e) => toggleLan(e.target.checked)} /> 교내망에서 열기</label>
+                                {sys.lan_url && <span className="muted">학생 기기: {sys.lan_url}</span>}
+                            </div>
+                            {importing && (
+                                <form className="settings-fields settings-import" onSubmit={doImport}>
+                                    <label>학교 이름<input value={importName} maxLength={60} required onChange={(e) => setImportName(e.target.value)} /></label>
+                                    <label>복구 코드<input value={importCode} maxLength={60} required onChange={(e) => setImportCode(e.target.value)} /></label>
+                                    <label>옮겨 온 ieumnote.db<input type="file" accept=".db" required onChange={(e) => setImportFile(e.target.files?.[0] ?? null)} /></label>
+                                    <div className="settings-actions"><button type="submit" className="fill-button">가져오기</button></div>
+                                </form>
+                            )}
+                            {recoveryCode && <p className="setup-code">{recoveryCode} <button type="button" className="link-button" onClick={() => setRecoveryCode("")}>닫기</button></p>}
+                            {pcDone && <p className="muted" role="status">{pcDone}</p>}
+                            {pcError && <p className="form-error">{pcError}</p>}
+                            <h3>음성 인식</h3>
+                            <p className="muted settings-stt">{sys.stt.ready ? `${sys.stt.model} 모델이 준비되어 있습니다. 축어록에서 바로 씁니다.` : `${sys.stt.model} 모델이 아직 없습니다. 축어록을 쓰려면 한 번 받습니다(1.6GB · 인터넷 필요).`}</p>
+                            {!sys.stt.ready && !sys.stt.job.running && <div className="settings-actions"><button type="button" className="fill-button" onClick={downloadStt}>모델 받기</button></div>}
+                            <Progress job={sys.stt.job} />
+                        </div>
+                    )}
                 </>
             )}
         </section>

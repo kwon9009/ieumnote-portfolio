@@ -1,6 +1,6 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
-import type { CounselorCreateIn, CounselorRow, SetupIn, SetupOut, SetupState, AiSummaryOut, AssistantStatus, DraftIn, DraftOut,
+import type { CounselorCreateIn, CounselorRow, SchoolRow, SetupIn, SetupOut, SetupState, SystemState, AiSummaryOut, AssistantStatus, DraftIn, DraftOut,
     AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NeisTypes, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
@@ -934,4 +934,56 @@ export function resetCounselorPassword(counselorId: number, password: string): P
 
 export function changeMyPassword(current: string, password: string): Promise<void> {
     return apiFetch<void>("/api/counselors/me/password", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current, password }) })
+}
+
+// 이 PC의 이음노트 (F16-b): 설치형에서 학교 바꾸기 · 새 학교 · 가져오기 · 복구 코드 · 교내망 · 모델 받기 · AI 도우미 설치 — routers/system.py
+export function getSystemState(): Promise<SystemState> {
+    return apiFetch<SystemState>("/api/system/state", {}, { background: true })
+}
+
+export function listSchools(): Promise<SchoolRow[]> {
+    return apiFetch<SchoolRow[]>("/api/system/schools")
+}
+
+export function addSchool(name: string): Promise<SchoolRow> {
+    return apiFetch<SchoolRow>("/api/system/schools", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) })
+}
+
+export function switchSchool(slug: string): Promise<{ restarting: boolean; slug: string; name: string }> {
+    return apiFetch("/api/system/switch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug }) })
+}
+
+export function importSchool(name: string, code: string, file: File): Promise<{ slug: string; name: string; verified: boolean }> {
+    const form = new FormData()
+    form.append("name", name)
+    form.append("code", code)
+    form.append("file", file)
+    return apiFetch("/api/system/import", { method: "POST", body: form })
+}
+
+export function showRecoveryCode(password: string): Promise<{ code: string }> {
+    return apiFetch("/api/system/recovery", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) })
+}
+
+export function setLan(on: boolean): Promise<{ on: boolean; restarting: boolean }> {
+    return apiFetch("/api/system/lan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) })
+}
+
+export function startSttDownload(model?: string): Promise<{ started: boolean }> {
+    return apiFetch("/api/system/stt/download", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: model ?? null }) })
+}
+
+export function startAiInstall(): Promise<{ started: boolean }> {
+    return apiFetch("/api/system/ai/install", { method: "POST" })
+}
+
+// 학교를 바꾸거나 교내망 설정을 바꾸면 서버가 잠시 꺼졌다 켜진다 — 꺼질 때까지(최대 10초), 다시 켜질 때까지(최대 2분) 기다린다
+export async function waitForRestart(): Promise<void> {
+    const up = async () => { try { return (await fetch("/api/health", { cache: "no-store" })).ok } catch { return false } }
+    const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+    for (let i = 0; i < 20 && (await up()); i++) await sleep(500)
+    for (let i = 0; i < 240; i++) {
+        if (await up()) return
+        await sleep(500)
+    }
 }

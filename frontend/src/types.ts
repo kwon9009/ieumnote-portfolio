@@ -871,3 +871,14 @@ export type SetupIn = { school_name: string; email: string; name: string; passwo
 export type SetupOut = { ok: boolean; recovery_code: string | null }
 export type CounselorRow = { id: number; email: string; name: string; role: string; created_at: string | null }
 export type CounselorCreateIn = { email: string; name: string; role: "counselor" | "admin"; password: string }
+
+// 이 PC의 이음노트 (F16-b, 결정 85 — schemas/system.py): 설치형에서 학교 바꾸기 · 받기 작업의 진행
+export type JobState = { running: boolean; progress: number | null; message: string; error: string; done: boolean }
+export type SchoolRow = { slug: string; name: string; created_at: string; current: boolean }
+export type SystemState = {
+    installed: boolean
+    school: { slug: string; name: string; lan: boolean; port: number } | null
+    lan_url: string | null
+    stt: { model: string; ready: boolean; job: JobState }
+    ai: { installed: boolean; ready: boolean; model: string; reason: string | null; job: JobState }
+}

@@ -1,0 +1,91 @@
+"""이 PC의 이음노트 (F16-b): 학교 바꾸기 · 새 학교 · 가져오기 · 복구 코드 · 교내망 · 받기(음성 인식 모델 · AI 도우미) — routers/system"""
+from pydantic import BaseModel, Field
+
+
+class SchoolRow(BaseModel):
+    slug: str
+    name: str
+    created_at: str
+    current: bool
+
+
+class SchoolIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+class SwitchIn(BaseModel):
+    slug: str = Field(min_length=1, max_length=60)
+
+
+class SwitchOut(BaseModel):
+    restarting: bool
+    slug: str
+    name: str
+
+
+class ImportOut(BaseModel):
+    slug: str
+    name: str
+    verified: bool
+
+
+class RecoveryIn(BaseModel):
+    password: str = Field(min_length=1, max_length=200)
+
+
+class RecoveryOut(BaseModel):
+    code: str
+
+
+class LanIn(BaseModel):
+    on: bool
+
+
+class LanOut(BaseModel):
+    on: bool
+    restarting: bool
+
+
+class SttIn(BaseModel):
+    model: str | None = Field(default=None, max_length=30)
+
+
+class JobOut(BaseModel):
+    running: bool
+    progress: int | None
+    message: str
+    error: str
+    done: bool
+
+
+class SttState(BaseModel):
+    model: str
+    ready: bool
+    job: JobOut
+
+
+class AiState(BaseModel):
+    installed: bool
+    ready: bool
+    model: str
+    reason: str | None
+    job: JobOut
+
+
+class SchoolInfo(BaseModel):
+    slug: str
+    name: str
+    lan: bool
+    port: int
+
+
+class SystemState(BaseModel):
+    installed: bool          # 설치형(부팅 파일이 켠 서버)인가 — 아니면 학교 칸은 없다
+    school: SchoolInfo | None
+    lan_url: str | None      # 교내망에서 열기가 켜져 있으면 학생 기기가 칠 주소
+    stt: SttState
+    ai: AiState
+
+
+class StartedOut(BaseModel):
+    started: bool            # 거짓이면 이미 돌고 있다

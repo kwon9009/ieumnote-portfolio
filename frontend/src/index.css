@@ -4999,6 +4999,56 @@ p.assess-sheet {
   min-height: 40px;
 }
 
+.settings-schools {  /* 이 PC의 학교 (F16-b) */
+  border-collapse: collapse;
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.settings-schools td {
+  padding: 6px 14px 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-lan {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.settings-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 0;
+}
+
+.settings-progress progress {
+  width: 220px;
+  max-width: 100%;
+  accent-color: var(--moss);
+}
+
+.settings-pc .setup-code {
+  font-size: 15px;
+}
+
+.restart-backdrop {  /* 학교 바꾸기 · 교내망 설정 — 서버가 다시 켜지는 동안 */
+  align-items: center;
+  text-align: center;
+}
+
+.restart-text {
+  font-size: 18px;
+}
+
+.login-school {  /* 로그인 화면의 학교 이름 한 줄 */
+  margin: -6px 0 12px;
+  font-size: 14px;
+}
+
 .settings-accounts table {
   width: 100%;
   border-collapse: collapse;

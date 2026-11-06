@@ -51,11 +51,11 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\이음노트"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\launcher.py"""; WorkingDir: "{app}"; IconFilename: "{app}\ieumnote.ico"; Comment: "이음노트 실행기"
-Name: "{autodesktop}\이음노트"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\launcher.py"""; WorkingDir: "{app}"; IconFilename: "{app}\ieumnote.ico"; Tasks: desktopicon
+Name: "{autoprograms}\이음노트"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\ieumnote.py"""; WorkingDir: "{app}"; IconFilename: "{app}\ieumnote.ico"; Comment: "이음노트"
+Name: "{autodesktop}\이음노트"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\ieumnote.py"""; WorkingDir: "{app}"; IconFilename: "{app}\ieumnote.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\launcher.py"""; WorkingDir: "{app}"; Description: "이음노트 실행"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\ieumnote.py"""; WorkingDir: "{app}"; Description: "이음노트 실행"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; 프로그램 파일만(__pycache__ 등 설치 뒤 생긴 것 포함). 학교 자료는 {localappdata}\ieumnote 에 있어 남는다

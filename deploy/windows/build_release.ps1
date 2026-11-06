@@ -1,7 +1,8 @@
-﻿# 이음노트 윈도 설치 파일 만들기 (F16; F14-b의 zip 묶음을 잇는다) — 개발 PC에서 한 번. PowerShell에서 저장소 어디서든:
+﻿# 이음노트 윈도 설치 파일 만들기 (F16 · F16-b) — 개발 PC에서 한 번. PowerShell에서 저장소 어디서든:
 #   powershell -ExecutionPolicy Bypass -File deploy\windows\build_release.ps1 [-Version 2026.11.05] [-Zip] [-SkipBuild] [-InstallerOnly]
 # 결과: release\ieumnote-setup-<버전>.exe (Inno Setup 6.3 이상 또는 7 필요 — https://jrsoftware.org/isdl.php) · 묶음 폴더 release\ieumnote-win-<버전>\ · (-Zip) 같은 이름의 zip.
-# 묶음 = 코드 + 빌드한 화면 + 내장 파이썬(python.org 임베더블 3.12 + requirements.txt 패키지 + tkinter) + 실행기. 상담사 PC엔 파이썬을 따로 깔지 않는다.
+# 묶음 = 코드 + 빌드한 화면 + 내장 파이썬(python.org 임베더블 3.12 + requirements.txt 패키지) + 부팅 파일(ieumnote.py). 상담사 PC엔 파이썬을 따로 깔지 않는다.
+# F16-b: 실행기(tkinter)가 없어져 tcl/tk를 넣지 않는다 — 묶음이 더 작다.
 # DB · .env · 백업 · 음성 · 모델은 넣지 않는다(학교 자료는 설치한 PC의 %LOCALAPPDATA%\ieumnote 에 생긴다).
 # -SkipBuild: frontend\dist 가 최신이면 npm run build 생략. -InstallerOnly: 이미 만든 묶음 폴더로 설치 파일만 다시(Inno Setup을 나중에 깔았을 때) — -Version 을 안 주면 가장 최근 묶음 폴더.
 # 내장 파이썬 zip은 release\cache 에 한 번만 받는다.
@@ -29,11 +30,11 @@ if ($InstallerOnly -and -not $PSBoundParameters.ContainsKey("Version")) {
 
 if ($InstallerOnly) {
     if (-not (Test-Path (Join-Path $out "python\python.exe"))) { throw "묶음 폴더가 없습니다($out) — -InstallerOnly 없이 먼저 만드세요" }
-    Write-Host "1~6) 건너뜀 — 있는 묶음 폴더로 설치 파일만: $out"
+    Write-Host "1~5) 건너뜀 — 있는 묶음 폴더로 설치 파일만: $out"
 } else {
     if (-not (Test-Path $venvPy)) { throw "backend\.venv 가 없습니다 — 개발 환경부터 만드세요" }
     $baseVersion = (& $venvPy -c "import sys; print('%d.%d' % sys.version_info[:2])").Trim()
-    if ($baseVersion -ne "3.12") { throw "backend\.venv 의 파이썬이 3.12가 아닙니다($baseVersion) — 내장 파이썬 3.12와 같아야 패키지 · tkinter가 맞습니다" }
+    if ($baseVersion -ne "3.12") { throw "backend\.venv 의 파이썬이 3.12가 아닙니다($baseVersion) — 내장 파이썬 3.12와 같아야 패키지가 맞습니다" }
 
     Write-Host "1) 화면 빌드 — frontend: npm run build"
     if (-not $SkipBuild) {
@@ -58,7 +59,7 @@ if ($InstallerOnly) {
     New-Item -ItemType Directory -Force (Join-Path $out "frontend") | Out-Null
     robocopy (Join-Path $repo "frontend\dist") (Join-Path $out "frontend\dist") /E /NFL /NDL /NJH /NJS | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "복사 실패: frontend\dist" }
-    foreach ($name in @("launcher.py", "install.ps1", "README.md", "ieumnote.bat", "ieumnote.ico")) {
+    foreach ($name in @("ieumnote.py", "install.ps1", "README.md", "ieumnote.bat", "ieumnote.ico")) {
         Copy-Item (Join-Path $PSScriptRoot $name) $out
     }
     Set-Content -Path (Join-Path $out "VERSION") -Value "$Version $commit" -Encoding ascii
@@ -78,8 +79,8 @@ if ($InstallerOnly) {
     }
     $py = Join-Path $out "python"
     Expand-Archive -Path $zipFile -DestinationPath $py
-    # 경로 파일(._pth): 표준 라이브러리 zip · 이 폴더(_tkinter.pyd 등) · Lib(tkinter) · Lib\site-packages(패키지) · ..\backend(app · alembic) · import site
-    Set-Content -Path (Join-Path $py "python312._pth") -Value @("python312.zip", ".", "Lib", "Lib\site-packages", "..\backend", "import site") -Encoding ascii
+    # 경로 파일(._pth): 표준 라이브러리 zip · 이 폴더 · Lib\site-packages(패키지) · ..\backend(app · alembic) · import site
+    Set-Content -Path (Join-Path $py "python312._pth") -Value @("python312.zip", ".", "Lib\site-packages", "..\backend", "import site") -Encoding ascii
 
     Write-Host "4) 패키지 — requirements.txt 를 python\Lib\site-packages 에 (wheel만, 수백 MB — 몇 분)"
     $site = Join-Path $py "Lib\site-packages"
@@ -89,34 +90,17 @@ if ($InstallerOnly) {
     if (Test-Path (Join-Path $site "bin")) { Remove-Item -Recurse -Force (Join-Path $site "bin") }   # --target 이 만드는 명령 스크립트 — 안 쓴다
     Get-ChildItem $site -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
 
-    Write-Host "5) tkinter — 기본 파이썬에서 복사(임베더블엔 없다)"
-    $base = (& $venvPy -c "import sys; print(sys.base_prefix)").Trim()
-    robocopy (Join-Path $base "Lib\tkinter") (Join-Path $py "Lib\tkinter") /E /XD __pycache__ test /NFL /NDL /NJH /NJS | Out-Null
-    if ($LASTEXITCODE -ge 8) { throw "복사 실패: Lib\tkinter ($base)" }
-    foreach ($name in @("tcl8.6", "tk8.6", "tcl8")) {
-        robocopy (Join-Path $base "tcl\$name") (Join-Path $py "tcl\$name") /E /XD demos /NFL /NDL /NJH /NJS | Out-Null
-        if ($LASTEXITCODE -ge 8) { throw "복사 실패: tcl\$name ($base)" }
-    }
-    foreach ($name in @("_tkinter.pyd", "tcl86t.dll", "tk86t.dll", "zlib1.dll")) {
-        $src = Join-Path $base "DLLs\$name"
-        if (Test-Path $src) { Copy-Item $src $py } elseif ($name -ne "zlib1.dll") { throw "기본 파이썬에 $name 이 없습니다($base\DLLs) — 파이썬 설치 때 tcl/tk 를 포함했는지" }
-    }
-
-    Write-Host "6) 내장 파이썬 확인"
-    $env:TCL_LIBRARY = Join-Path $py "tcl\tcl8.6"
-    $env:TK_LIBRARY = Join-Path $py "tcl\tk8.6"
+    Write-Host "5) 내장 파이썬 확인"
     Push-Location (Join-Path $out "backend")
     try {
-        & (Join-Path $py "python.exe") -c "import tkinter, sqlite3, ctypes, fastapi, uvicorn, alembic, sqlalchemy, cryptography, argon2, jwt, faster_whisper, cv2, openpyxl, app; print('embedded python ok — fastapi', fastapi.__version__)"
+        & (Join-Path $py "python.exe") -c "import sqlite3, ctypes, fastapi, uvicorn, alembic, sqlalchemy, cryptography, argon2, jwt, faster_whisper, huggingface_hub, cv2, openpyxl, app, app.profiles; print('embedded python ok — fastapi', fastapi.__version__)"
         if ($LASTEXITCODE -ne 0) { throw "내장 파이썬이 패키지를 못 읽습니다 — 위 오류를 보세요" }
     } finally {
         Pop-Location
-        Remove-Item Env:TCL_LIBRARY
-        Remove-Item Env:TK_LIBRARY
     }
 }
 
-Write-Host "7) 설치 파일 — Inno Setup"
+Write-Host "6) 설치 파일 — Inno Setup"
 # 컴파일러 찾기: 설치가 등록한 .iss 연결(레지스트리) → 흔한 폴더(6 · 7, 64비트 · 32비트 · 사용자 설치)
 $iscc = $null
 foreach ($hive in @("HKLM:", "HKCU:")) {
@@ -147,7 +131,7 @@ if ($iscc) {
 }
 
 if ($Zip) {
-    Write-Host "8) zip (설치 파일을 못 쓰는 PC용 — install.ps1 로 바로가기만)"
+    Write-Host "7) zip (설치 파일을 못 쓰는 PC용 — install.ps1 로 바로가기만)"
     if (Test-Path "$out.zip") { Remove-Item -Force "$out.zip" }
     Compress-Archive -Path $out -DestinationPath "$out.zip"
     Write-Host "zip: $out.zip"

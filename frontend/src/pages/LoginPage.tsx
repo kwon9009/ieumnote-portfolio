@@ -13,11 +13,12 @@ function LoginPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState("") // 화면에 보여 줄 실패 이유 (없으면 빈 글자)
   const [submitting, setSubmitting] = useState(false) // 보내는 중이면 버튼을 잠근다 (두 번 누르기 방지)
+  const [school, setSchool] = useState("") // 어느 학교의 이음노트인지(설치형은 학교가 여럿일 수 있다, F16-b)
 
   // 설치 직후(상담사가 하나도 없음)면 첫 등록 화면으로 (F16). 학생 검사 모드 탭은 그대로 둔다
   useEffect(() => {
     if (getTestRun() !== null) return
-    getSetupState().then((state) => { if (state.needed) navigate("/setup", { replace: true }) }).catch(() => undefined)
+    getSetupState().then((state) => { setSchool(state.school); if (state.needed) navigate("/setup", { replace: true }) }).catch(() => undefined)
   }, [navigate])
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -40,6 +41,7 @@ function LoginPage() {
       <h1 className="brand">이음노트</h1>
       <section className="login">
         <h2>로그인</h2>
+        {school && <p className="muted login-school">{school}</p>}
         <form onSubmit={handleSubmit}>
           <label>
             이메일
