@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from ..core import login_guard
 from ..core.config import SESSION_MAX_MINUTES
 from ..core.request_context import current_client_ip
+from ..core import keywrap
 from ..core.security import DUMMY_HASH, create_access_token, decode_access_token_payload, session_started_at, verify_password
 from ..database import get_db
 from ..deps import get_current_counselor, oauth2_scheme
@@ -65,6 +66,8 @@ def login(
             headers={"WWW-Authenticate": "Bearer"}, # 
         )
 
+    if not keywrap.is_current(counselor.key_wrap):   # 열쇠를 비밀번호로 싸 둔다(F16-c) — 없거나 키가 바뀐 뒤 첫 로그인(record가 commit)
+        counselor.key_wrap = keywrap.stored_for(form.password)
     login_guard.clear(email)
     token = create_access_token(counselor.id)  # record()의 commit 뒤에 읽으면 상담사를 다시 조회하므로 먼저 만든다
     record(db, "login", counselor)

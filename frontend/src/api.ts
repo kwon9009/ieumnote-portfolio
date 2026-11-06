@@ -1,6 +1,6 @@
 // 서버(API)와 이야기하는 코드는 전부 이 파일에 모아둔다. (src/api.ts)
 // 토큰을 넣어 두고 꺼내는 일, 실패 이유를 화면에 표시하는 일을 한 곳에서 한다
-import type { CounselorCreateIn, CounselorRow, SchoolRow, SetupIn, SetupOut, SetupState, SystemState, AiSummaryOut, AssistantStatus, DraftIn, DraftOut,
+import type { BackupsOut, CounselorCreateIn, CounselorRow, RestoreOut, SchoolRow, SetupIn, SetupOut, SetupState, SystemState, AiSummaryOut, AssistantStatus, DraftIn, DraftOut,
     AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NeisTypes, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
@@ -986,4 +986,41 @@ export async function waitForRestart(): Promise<void> {
         if (await up()) return
         await sleep(500)
     }
+}
+
+// 백업 · 복원 (F16-c, 결정 86): 폴더(USB) · 목록 · 파일 내려받기 · 백업 파일 + 이메일 + 비밀번호로 새 학교
+export function getBackups(): Promise<BackupsOut> {
+    return apiFetch<BackupsOut>("/api/system/backups")
+}
+
+export function setBackupDrive(drive: string | null): Promise<{ folder: string; restarting: boolean }> {
+    return apiFetch("/api/system/backup/folder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ drive }) })
+}
+
+export function openBackupFolder(): Promise<void> {
+    return apiFetch<void>("/api/system/backup/open", { method: "POST" })
+}
+
+export async function exportBackup(): Promise<string> {
+    const res = await fetch("/api/system/backup/export", { headers: { Authorization: "Bearer " + (localStorage.getItem(TOKEN_KEY) ?? "") } })
+    if (!res.ok) {
+        throw await failure(res)
+    }
+    const found = (res.headers.get("Content-Disposition") ?? "").match(/filename\*=utf-8''([^;]+)/i)
+    const name = found ? decodeURIComponent(found[1]) : "ieumnote-backup.inbak"
+    const url = URL.createObjectURL(await res.blob())
+    const anchor = document.createElement("a")
+    anchor.href = url
+    anchor.download = name
+    anchor.click()
+    URL.revokeObjectURL(url)
+    return name
+}
+
+export function restoreFromBackup(file: File, email: string, password: string): Promise<RestoreOut> {
+    const form = new FormData()
+    form.append("file", file)
+    form.append("email", email)
+    form.append("password", password)
+    return apiFetch<RestoreOut>("/api/system/restore", { method: "POST", body: form })
 }

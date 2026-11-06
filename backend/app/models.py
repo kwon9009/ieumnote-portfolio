@@ -33,6 +33,7 @@ class Counselor(Base):
     password_hash: Mapped[str] = mapped_column(String(255))  # 비밀번호 원문은 어디에도 저장하지 않는다
     name: Mapped[str] = mapped_column(String(50))
     role: Mapped[str] = mapped_column(String(20), default="counselor")  # counselor | admin
+    key_wrap: Mapped[str | None] = mapped_column(String(400))  # 열쇠(DATA_KEY)를 이 상담사의 비밀번호로 싼 글자(F16-c, 결정 86) — 백업 파일 머리에 들어간다. 비면 다음 로그인 때 채운다
     ledger_until: Mapped[date | None] = mapped_column(Date)  # 상담관리대장을 '결재 올림'한 기간의 끝(F9-b) — 다음 대장은 그 다음 날부터. 비어 있으면 아직 없음
     neis_category: Mapped[str | None] = mapped_column(String(10))     # 나이스 파일의 상담분류 — 전문상담 | 순회상담 (F14-a, 비어 있으면 전문상담)
     neis_affiliation: Mapped[str | None] = mapped_column(String(30))  # 나이스 파일의 상담사소속 — 전문상담교사 · 전문상담사 · 임상심리사 · 직접 (F14-a, 비어 있으면 전문상담교사)

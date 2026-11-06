@@ -89,3 +89,38 @@ class SystemState(BaseModel):
 
 class StartedOut(BaseModel):
     started: bool            # 거짓이면 이미 돌고 있다
+
+
+# 백업 (F16-c, 결정 86)
+class DriveRow(BaseModel):
+    drive: str
+    label: str
+
+
+class BackupFileRow(BaseModel):
+    name: str
+    at: str
+    kind: str
+    size: int
+
+
+class BackupsOut(BaseModel):
+    folder: str
+    default: bool            # 학교 폴더 아래 기본 자리인가(아니면 USB)
+    drives: list[DriveRow]   # 꽂힌 USB
+    files: list[BackupFileRow]
+
+
+class BackupFolderIn(BaseModel):
+    drive: str | None = Field(default=None, max_length=3)   # 'E:' 또는 None(기본 폴더)
+
+
+class BackupFolderOut(BaseModel):
+    folder: str
+    restarting: bool
+
+
+class RestoreOut(BaseModel):
+    slug: str
+    name: str
+    restarting: bool         # 설치 직후(상담사 없음)면 바로 그 학교로 다시 켠다

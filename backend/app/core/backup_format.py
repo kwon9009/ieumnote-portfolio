@@ -6,10 +6,11 @@
   9      키 버전 1 — 백업 키 = HKDF(DATA_KEY, 'ieumnote/backup/v1'). 칸 암호화 키와 다른 용도 키
   10~17  키 표시 8바이트 = HKDF(DATA_KEY, 'ieumnote/backup-id/v1')의 앞 8바이트 — 풀지 않고 '이 키로 만든 백업인가'만 가린다
   18~29  nonce 12바이트(파일마다 새로)
-  30~31  메타 길이(1024 이하)
+  30~31  메타 길이(8192 이하)
   32~    메타 JSON(영문 · 숫자): made(한국 시각) · db(DB 파일 이름) · step(이행 단계) · kind(auto · manual · command) · bytes
+         + school(학교 이름) · wraps(이메일 → 비밀번호로 싼 열쇠, core/keywrap — F16-c: 다른 PC에서 이 파일 + 비밀번호로 복원)
   그 뒤   암호문 + 태그 16바이트
-키 · DB 내용은 어떤 오류 문장에도 싣지 않는다. 키를 잃으면 백업도 열 수 없다 — 백업은 키 분실 대책이 아니다(그 대책은 F14 복구 코드).
+키 · DB 내용은 어떤 오류 문장에도 싣지 않는다. 키를 잃어도 머리의 싼 열쇠를 상담사 비밀번호로 풀 수 있다(F16-c) — 그것도 없으면 복구 코드(DATA_KEY).
 """
 import json
 import os
@@ -29,7 +30,7 @@ BACKUP_KEY = derive_key(DATA_KEY, b"ieumnote/backup/v1")       # 백업을 암�
 KEY_ID = derive_key(DATA_KEY, b"ieumnote/backup-id/v1")[:8]     # 키 표시 — 거꾸로 키를 알아낼 수는 없고 '두 백업이 같은 키인가'만 드러난다
 NONCE_BYTES = 12
 TAG_BYTES = 16
-MAX_META = 1024
+MAX_META = 8192   # F16-c: 학교 이름 · 상담사마다 비밀번호로 싼 열쇠(약 150자)가 들어간다 — 2바이트 길이 칸 안
 MAX_BYTES = 1 << 30   # 1GB — AES-GCM 한 번 호출은 2^31-1바이트까지, 메모리는 DB 크기의 약 5배를 잠깐 쓴다(사본 · 암호문 · 다시 읽어 풀어 보기)
 _FIXED = len(MAGIC) + 2 + len(KEY_ID) + NONCE_BYTES + 2   # 메타 앞까지 32바이트
 HEAD_MAX = _FIXED + MAX_META + TAG_BYTES   # 헤더만 읽을 때 넉넉한 길이(목록 · 솎기)

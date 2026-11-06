@@ -1,9 +1,9 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 
-import { ApiError, addCounselor, addSchool, changeMyPassword, clearToken, getAssistantStatus, getMe, getSystemState, importSchool, listCounselors, listSchools, resetCounselorPassword, saveMySettings, saveSchoolSettings, setLan, showRecoveryCode, startAiInstall, startSttDownload, switchSchool, waitForRestart } from "../api"
+import { ApiError, addCounselor, addSchool, backupNow, changeMyPassword, clearToken, exportBackup, getAssistantStatus, getBackups, getMe, getSystemState, listCounselors, listSchools, openBackupFolder, resetCounselorPassword, restoreFromBackup, saveMySettings, saveSchoolSettings, setBackupDrive, setLan, showRecoveryCode, startAiInstall, startSttDownload, switchSchool, waitForRestart } from "../api"
 import { clockText, dayText, todayISO } from "../format"
 import { loadSettings, setSettings, useSettings } from "../settings"
-import type { AssistantStatus, CounselorRow, JobState, SchoolRow, SettingsOut, SystemState } from "../types"
+import type { AssistantStatus, BackupsOut, CounselorRow, JobState, SchoolRow, SettingsOut, SystemState } from "../types"
 
 // 학교 설정 (F14-a, 결정 78): '관리' 창의 '학교 설정' → 이 화면. 위 칸은 학교 공용(학교 이름 · Wee 설치 · 2학기 시작일 · 교시 시각 — 다른 상담사에게도 같다),
 // 아래 칸은 내 나이스 값(상담분류 · 상담사소속 — 내 나이스 파일에만). 칸마다 따로 저장한다. 보기 값은 서버가 준다(가이드 p.129, 결정 75).
@@ -25,6 +25,10 @@ function Progress({ job }: { job: JobState }) {
 function nextClock(last: string): string {
     const total = Math.min(Number(last.slice(0, 2)) * 60 + Number(last.slice(3, 5)) + 55, 23 * 60 + 59)
     return `${two(Math.floor(total / 60))}:${two(total % 60)}`
+}
+
+function failText(err: unknown): string {
+    return err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."
 }
 
 function SettingsPage() {
@@ -69,13 +73,9 @@ function SettingsPage() {
         }).catch(() => undefined)
     }, [])
 
-    // 이 PC의 이음노트 (F16-b): 설치형이면 학교 바꾸기 · 새 학교 · 가져오기 · 복구 코드 · 교내망 · 모델 받기 · AI 도우미 설치. 작업이 도는 동안 2초마다 상태를 본다
+    // 이 PC의 이음노트 (F16-b): 설치형이면 학교 바꾸기 · 새 학교 · 복구 코드 · 교내망 · 모델 받기 · AI 도우미 설치. 작업이 도는 동안 2초마다 상태를 본다
     const [sys, setSys] = useState<SystemState | null>(null)
     const [schools, setSchools] = useState<SchoolRow[]>([])
-    const [importing, setImporting] = useState(false)
-    const [importName, setImportName] = useState("")
-    const [importCode, setImportCode] = useState("")
-    const [importFile, setImportFile] = useState<File | null>(null)
     const [recoveryCode, setRecoveryCode] = useState("")
     const [pcDone, setPcDone] = useState("")
     const [pcError, setPcError] = useState("")
@@ -97,9 +97,19 @@ function SettingsPage() {
         if (aiJobDone) getAssistantStatus().then(setAi).catch(() => undefined)   // 설치가 끝나면 연결 줄도 새로
     }, [aiJobDone])
 
-    function failedPc(err: unknown) {
-        setPcError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
-    }
+    // 백업 (F16-c, 결정 86): 폴더(USB) · 자동 백업 목록 · 지금 백업 · 파일 내보내기 · 백업에서 가져오기(파일 + 이메일 + 비밀번호 → 새 학교)
+    const [backups, setBackups] = useState<BackupsOut | null>(null)
+    const [drive, setDrive] = useState("")
+    const [backupDone, setBackupDone] = useState("")
+    const [backupError, setBackupError] = useState("")
+    const [backupBusy, setBackupBusy] = useState(false)
+    const [restoring, setRestoring] = useState(false)
+    const [restoreFile, setRestoreFile] = useState<File | null>(null)
+    const [restoreEmail, setRestoreEmail] = useState("")
+    const [restorePassword, setRestorePassword] = useState("")
+    useEffect(() => {
+        if (sys?.installed && isAdmin) getBackups().then((got) => { setBackups(got); setDrive(got.default ? "" : got.folder) }).catch(() => undefined)
+    }, [sys?.installed, isAdmin])
 
     async function restartThen(message: string) {
         setRestarting(message)
@@ -114,37 +124,25 @@ function SettingsPage() {
         try {
             await switchSchool(row.slug)
             await restartThen(`${row.name}(으)로 바꾸는 중…`)
-        } catch (err) { failedPc(err) }
+        } catch (err) { setPcError(failText(err)) }
     }
 
     async function newSchool() {
-        const name = window.prompt("새 학교 이름")
-        if (!name) return
+        const schoolName = window.prompt("새 학교 이름")
+        if (!schoolName) return
         setPcError(""); setPcDone("")
         try {
-            const row = await addSchool(name)
+            const row = await addSchool(schoolName)
             setSchools([...schools, row])
             setPcDone(`${row.name}을(를) 만들었습니다. '이 학교로 바꾸기'를 누르면 그 학교의 첫 등록 화면이 열립니다.`)
-        } catch (err) { failedPc(err) }
-    }
-
-    async function doImport(event: SubmitEvent<HTMLFormElement>) {
-        event.preventDefault()
-        if (!importFile) return
-        setPcError(""); setPcDone("")
-        try {
-            const made = await importSchool(importName, importCode, importFile)
-            setSchools(await listSchools())
-            setImporting(false); setImportName(""); setImportCode(""); setImportFile(null)
-            setPcDone(`${made.name}을(를) 가져왔습니다. '이 학교로 바꾸기'를 누르면 옮겨 온 계정으로 로그인합니다.` + (made.verified ? "" : " 학생 기록이 없는 DB라 코드가 맞는지는 확인하지 못했습니다."))
-        } catch (err) { failedPc(err) }
+        } catch (err) { setPcError(failText(err)) }
     }
 
     async function recovery() {
         const password = window.prompt("복구 코드를 보려면 관리자 비밀번호를 다시 넣으세요. 주변에 다른 사람이 없을 때 보세요.")
         if (!password) return
         setPcError("")
-        try { setRecoveryCode((await showRecoveryCode(password)).code) } catch (err) { failedPc(err) }
+        try { setRecoveryCode((await showRecoveryCode(password)).code) } catch (err) { setPcError(failText(err)) }
     }
 
     async function toggleLan(on: boolean) {
@@ -152,17 +150,55 @@ function SettingsPage() {
         try {
             const result = await setLan(on)
             if (result.restarting) await restartThen(on ? "교내망에서 열기를 켜는 중…" : "교내망에서 열기를 끄는 중…")
-        } catch (err) { failedPc(err) }
+        } catch (err) { setPcError(failText(err)) }
     }
 
     async function downloadStt() {
         setJobError("")
-        try { await startSttDownload(); setSys(await getSystemState()) } catch (err) { setJobError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") }
+        try { await startSttDownload(); setSys(await getSystemState()) } catch (err) { setJobError(failText(err)) }
     }
 
     async function installAi() {
         setJobError("")
-        try { await startAiInstall(); setSys(await getSystemState()) } catch (err) { setJobError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") }
+        try { await startAiInstall(); setSys(await getSystemState()) } catch (err) { setJobError(failText(err)) }
+    }
+
+    async function backupNowClick() {
+        setBackupError(""); setBackupDone(""); setBackupBusy(true)
+        try {
+            await backupNow()
+            setBackups(await getBackups())
+            setBackupDone("백업했습니다.")
+        } catch (err) { setBackupError(failText(err)) } finally { setBackupBusy(false) }
+    }
+
+    async function exportClick() {
+        setBackupError(""); setBackupDone(""); setBackupBusy(true)
+        try {
+            const fileName = await exportBackup()
+            setBackups(await getBackups())
+            setBackupDone(`${fileName} 파일을 내려받았습니다. USB에 두고, 다른 PC에서는 '백업에서 가져오기'에 이 파일과 내 비밀번호를 넣으세요.`)
+        } catch (err) { setBackupError(failText(err)) } finally { setBackupBusy(false) }
+    }
+
+    async function saveDrive() {
+        setBackupError(""); setBackupDone("")
+        try {
+            const result = await setBackupDrive(drive || null)
+            if (result.restarting) await restartThen("백업 폴더를 바꾸는 중…")
+        } catch (err) { setBackupError(failText(err)) }
+    }
+
+    async function doRestore(event: SubmitEvent<HTMLFormElement>) {
+        event.preventDefault()
+        if (!restoreFile) return
+        setBackupError(""); setBackupDone(""); setBackupBusy(true)
+        try {
+            const made = await restoreFromBackup(restoreFile, restoreEmail, restorePassword)
+            setSchools(await listSchools())
+            setRestoring(false); setRestoreFile(null); setRestoreEmail(""); setRestorePassword("")
+            setBackupDone(`${made.name}을(를) 가져왔습니다. '이 PC의 학교'에서 '이 학교로 바꾸기'를 누르면 그 기록으로 들어갑니다.`)
+        } catch (err) { setBackupError(failText(err)) } finally { setBackupBusy(false) }
     }
 
     async function addAccount(event: SubmitEvent<HTMLFormElement>) {
@@ -175,7 +211,7 @@ function SettingsPage() {
             setNewEmail(""); setNewName(""); setNewPassword(""); setNewRole("counselor")
             setAccountDone(`${row.name} 계정을 만들었습니다. 비밀번호는 본인에게 직접 전하세요.`)
         } catch (err) {
-            setAccountError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+            setAccountError(failText(err))
         }
     }
 
@@ -187,7 +223,7 @@ function SettingsPage() {
             await resetCounselorPassword(row.id, password)
             setAccountDone(`${row.name}의 비밀번호를 바꿨습니다.`)
         } catch (err) {
-            setAccountError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+            setAccountError(failText(err))
         }
     }
 
@@ -204,7 +240,7 @@ function SettingsPage() {
             setCurrent(""); setMine(""); setMineAgain("")
             setMineDone("비밀번호를 바꿨습니다.")
         } catch (err) {
-            setMineError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+            setMineError(failText(err))
         }
     }
 
@@ -252,8 +288,9 @@ function SettingsPage() {
         try {
             setSettings(await saveSchoolSettings({ name, wee, second_term_from: `${two(termMonth)}-${two(termDay)}`, periods }))
             setSchoolDone(true)
+            if (sys?.installed && isAdmin) listSchools().then(setSchools).catch(() => undefined)   // 학교 이름이 목록에도 보인다
         } catch (err) {
-            setSchoolError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+            setSchoolError(failText(err))
         } finally {
             setSchoolBusy(false)
         }
@@ -271,7 +308,7 @@ function SettingsPage() {
             setSettings(await saveMySettings({ neis_category: category, neis_affiliation: affiliation.trim() }))
             setMeDone(true)
         } catch (err) {
-            setMeError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+            setMeError(failText(err))
         } finally {
             setMeBusy(false)
         }
@@ -416,13 +453,61 @@ function SettingsPage() {
                         {mineError && <p className="form-error">{mineError}</p>}
                     </form>
                     {sys?.installed && isAdmin && (
+                        <div className="settings-block settings-backup">
+                            <h3>백업</h3>
+                            <p className="muted">켤 때와 날마다 한 번 자동으로 백업하고 14일치를 둡니다. 백업 파일은 암호화되어 있고, 다른 PC에서는 이 파일과 내 비밀번호로 복원합니다.</p>
+                            {backups && (
+                                <>
+                                    <div className="settings-actions">
+                                        <span>백업 폴더: {backups.folder}</span>
+                                        <button type="button" className="link-button" onClick={() => openBackupFolder().catch(() => undefined)}>폴더 열기</button>
+                                    </div>
+                                    <div className="settings-actions">
+                                        <label className="settings-lan">USB에 백업
+                                            <select value={drive} onChange={(e) => setDrive(e.target.value)}>
+                                                <option value="">이 PC(기본 폴더)</option>
+                                                {backups.drives.map((one) => <option key={one.drive} value={one.drive}>{one.drive} {one.label}</option>)}
+                                                {!backups.default && !backups.drives.some((one) => one.drive === drive) && drive && <option value={drive}>{drive}</option>}
+                                            </select>
+                                        </label>
+                                        <button type="button" className="line-button" onClick={saveDrive}>저장</button>
+                                        <span className="muted">USB를 고르면 그 안에 '이음노트 백업' 폴더를 만들어 거기에 둡니다. 서버가 잠시 다시 켜집니다.</span>
+                                    </div>
+                                    <table className="settings-backups">
+                                        <tbody>
+                                            {backups.files.slice(0, 14).map((file) => (
+                                                <tr key={file.name}><td>{file.at.slice(0, 10)} {file.at.slice(11, 16)}</td><td>{file.kind}</td><td>{(file.size / 2 ** 20).toFixed(1)}MB</td></tr>
+                                            ))}
+                                            {backups.files.length === 0 && <tr><td className="muted">아직 백업이 없습니다.</td></tr>}
+                                        </tbody>
+                                    </table>
+                                </>
+                            )}
+                            <div className="settings-actions">
+                                <button type="button" className="fill-button" disabled={backupBusy} onClick={backupNowClick}>지금 백업</button>
+                                <button type="button" className="line-button" disabled={backupBusy} onClick={exportClick}>백업 파일 내보내기</button>
+                                <button type="button" className="line-button" onClick={() => setRestoring(!restoring)}>백업에서 가져오기</button>
+                                <span className="muted" role="status">{backupDone}</span>
+                            </div>
+                            {restoring && (
+                                <form className="settings-fields settings-restore" onSubmit={doRestore}>
+                                    <label>백업 파일(.inbak)<input type="file" accept=".inbak" required onChange={(e) => setRestoreFile(e.target.files?.[0] ?? null)} /></label>
+                                    <label>그 학교에서 쓰던 이메일<input type="email" value={restoreEmail} required onChange={(e) => setRestoreEmail(e.target.value)} /></label>
+                                    <label>비밀번호<input type="password" value={restorePassword} autoComplete="off" required onChange={(e) => setRestorePassword(e.target.value)} /></label>
+                                    <div className="settings-actions"><button type="submit" className="fill-button" disabled={backupBusy}>가져오기</button><span className="muted">새 학교로 더해집니다. 지금 학교의 기록은 그대로입니다.</span></div>
+                                </form>
+                            )}
+                            {backupError && <p className="form-error">{backupError}</p>}
+                        </div>
+                    )}
+                    {sys?.installed && isAdmin && (
                         <div className="settings-block settings-pc">
                             <h3>이 PC의 학교</h3>
                             <table className="settings-schools">
                                 <tbody>
                                     {schools.map((row) => (
                                         <tr key={row.slug}>
-                                            <td>{row.name}{row.current && <span className="muted"> (지금)</span>}</td>
+                                            <td>{row.name}</td>
                                             <td>{!row.current && <button type="button" className="link-button" onClick={() => switchTo(row)}>이 학교로 바꾸기</button>}</td>
                                         </tr>
                                     ))}
@@ -430,19 +515,10 @@ function SettingsPage() {
                             </table>
                             <div className="settings-actions">
                                 <button type="button" className="line-button" onClick={newSchool}>새 학교</button>
-                                <button type="button" className="line-button" onClick={() => setImporting(!importing)}>학교 가져오기</button>
                                 <button type="button" className="line-button" onClick={recovery}>복구 코드 보기</button>
                                 <label className="settings-lan"><input type="checkbox" checked={sys.school?.lan ?? false} onChange={(e) => toggleLan(e.target.checked)} /> 교내망에서 열기</label>
                                 {sys.lan_url && <span className="muted">학생 기기: {sys.lan_url}</span>}
                             </div>
-                            {importing && (
-                                <form className="settings-fields settings-import" onSubmit={doImport}>
-                                    <label>학교 이름<input value={importName} maxLength={60} required onChange={(e) => setImportName(e.target.value)} /></label>
-                                    <label>복구 코드<input value={importCode} maxLength={60} required onChange={(e) => setImportCode(e.target.value)} /></label>
-                                    <label>옮겨 온 ieumnote.db<input type="file" accept=".db" required onChange={(e) => setImportFile(e.target.files?.[0] ?? null)} /></label>
-                                    <div className="settings-actions"><button type="submit" className="fill-button">가져오기</button></div>
-                                </form>
-                            )}
                             {recoveryCode && <p className="setup-code">{recoveryCode} <button type="button" className="link-button" onClick={() => setRecoveryCode("")}>닫기</button></p>}
                             {pcDone && <p className="muted" role="status">{pcDone}</p>}
                             {pcError && <p className="form-error">{pcError}</p>}

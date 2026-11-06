@@ -17,6 +17,8 @@ from ..database import get_db
 from ..deps import get_current_counselor
 from ..models import AuditLog, Counselor
 from ..schemas.accounts import CounselorCreateIn, CounselorRow, MyPasswordIn, PasswordIn, SetupIn, SetupOut, SetupStateOut
+from .. import profiles
+from ..core.keywrap import stored_for
 from ..core.security import hash_password, verify_password
 from ..services.settings import check_school, save_school, school_values
 
@@ -43,11 +45,12 @@ def run_setup(body: SetupIn, db: Annotated[Session, Depends(get_db)]):
     """첫 상담사(관리자)와 학교 이름. 상담사가 이미 있으면 409 — 설치 직후 한 번만 열리는 문."""
     if not setup_needed(db):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 등록된 상담사가 있습니다. 로그인하세요.")
-    counselor = Counselor(email=body.email, name=body.name, role="admin", password_hash=hash_password(body.password))
+    counselor = Counselor(email=body.email, name=body.name, role="admin", password_hash=hash_password(body.password), key_wrap=stored_for(body.password))   # 열쇠를 비밀번호로 싸 둔다(F16-c)
     db.add(counselor)
     db.flush()
     values = check_school({**school_values(db), "name": body.school_name})
     save_school(db, values, counselor)
+    profiles.rename_current(values["name"])   # 이 PC의 학교 목록에 등록한 이름이 보이게(F16-c)
     db.add(AuditLog(counselor_id=None, action="create_counselor", target_type="counselor", target_id=counselor.id, detail="setup"))
     db.commit()
     return {"ok": True, "recovery_code": os.environ.get("DATA_KEY") or None}
@@ -62,7 +65,7 @@ def list_counselors(_admin: Annotated[Counselor, Depends(require_admin)], db: An
 def create_counselor(body: CounselorCreateIn, admin: Annotated[Counselor, Depends(require_admin)], db: Annotated[Session, Depends(get_db)]):
     if db.query(Counselor).filter(Counselor.email == body.email).first() is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 있는 이메일입니다.")
-    counselor = Counselor(email=body.email, name=body.name, role=body.role, password_hash=hash_password(body.password))
+    counselor = Counselor(email=body.email, name=body.name, role=body.role, password_hash=hash_password(body.password), key_wrap=stored_for(body.password))
     db.add(counselor)
     db.flush()
     db.add(AuditLog(counselor_id=admin.id, action="create_counselor", target_type="counselor", target_id=counselor.id, detail=body.role))
@@ -77,6 +80,7 @@ def reset_password(counselor_id: int, body: PasswordIn, admin: Annotated[Counsel
     if counselor is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="상담사를 찾을 수 없습니다.")
     counselor.password_hash = hash_password(body.password)
+    counselor.key_wrap = stored_for(body.password)   # 열쇠를 새 비밀번호로 다시 싼다(F16-c)
     db.add(AuditLog(counselor_id=admin.id, action="reset_password", target_type="counselor", target_id=counselor.id, detail="admin"))
     db.commit()
 
@@ -86,5 +90,6 @@ def change_my_password(body: MyPasswordIn, counselor: Annotated[Counselor, Depen
     if not verify_password(body.current, counselor.password_hash):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="지금 비밀번호가 맞지 않습니다.")
     counselor.password_hash = hash_password(body.password)
+    counselor.key_wrap = stored_for(body.password)   # 열쇠를 새 비밀번호로 다시 싼다(F16-c)
     db.add(AuditLog(counselor_id=counselor.id, action="reset_password", target_type="counselor", target_id=counselor.id, detail="self"))
     db.commit()

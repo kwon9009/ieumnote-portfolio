@@ -9,6 +9,7 @@
 명령줄: ieumnote.py [--no-window] [--port N]  (시험 · 서버만 켜 볼 때)"""
 import argparse
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -164,6 +165,9 @@ def main(argv: list[str] | None = None, *, until=None) -> int:
                 if profiles.restart_requested():   # 학교 바꾸기 · 교내망 설정 — 다시 켠다(화면은 스스로 새로고침)
                     profiles.clear_restart()
                     profile = profiles.choose_profile() or profile
+                    gone = profiles.take_cleanup()   # 백업에서 복원한 직후 — 비어 있던 '우리 학교' 폴더를 지운다(F16-c)
+                    if gone and gone != profile.slug:
+                        shutil.rmtree(profiles.profiles_dir() / gone, ignore_errors=True)
                     try:
                         process = start_server(profile, port)
                     except Exception as error:

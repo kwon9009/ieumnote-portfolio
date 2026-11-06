@@ -674,6 +674,30 @@ def run(db_file: Path, kind: str, counselor_id: int | None = None, ip: str | Non
     return made
 
 
+def restore_meta(db_file: Path) -> dict:
+    """백업 머리에 넣을 복원 재료(F16-c, 결정 86): school(학교 이름) · wraps(이메일 → 비밀번호로 싼 열쇠). 못 읽으면 빈 dict — 백업은 그대로 만든다.
+    열쇠 자체는 어디에도 평문으로 없다 — 싼 글자는 그 상담사의 비밀번호로만 풀린다"""
+    found: dict = {}
+    try:
+        with closing(_connect(db_file, timeout=2)) as connection:
+            tables = {name for (name,) in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+            if "school_settings" in tables:
+                row = connection.execute("SELECT name FROM school_settings ORDER BY id LIMIT 1").fetchone()
+                if row and row[0]:
+                    found["school"] = str(row[0])[:60]
+            if "counselors" in tables and "key_wrap" in {column[1] for column in connection.execute("PRAGMA table_info(counselors)")}:
+                wraps = {}
+                for email, stored in connection.execute("SELECT email, key_wrap FROM counselors WHERE key_wrap IS NOT NULL AND key_wrap != ''"):
+                    text = str(stored)
+                    if ":" in text:
+                        wraps[str(email)] = text.split(":", 1)[1]
+                if wraps:
+                    found["wraps"] = wraps
+    except sqlite3.Error:
+        return {}
+    return found
+
+
 def _make(db_file: Path, kind: str, counselor_id: int | None, ip: str | None) -> Path | None:
     snap = snapshot(db_file)   # DB 검사가 먼저(메모리에서만) — USB를 뺀 날에도 DB 문제가 폴더 문제에 가려지지 않게
     if snap is None:
@@ -683,6 +707,7 @@ def _make(db_file: Path, kind: str, counselor_id: int | None, ip: str | None) ->
     data, step = snap
     now = now_kst()
     meta = {"made": now.isoformat(), "db": db_file.name, "step": step, "kind": kind, "bytes": len(data)}
+    meta.update(restore_meta(db_file))   # 학교 이름 · 비밀번호로 싼 열쇠(F16-c) — 다른 PC에서 이 파일 + 비밀번호로 복원하게
     blob = _seal(data, meta)
     path = write_sealed(folder, file_name(db_file.stem, now), blob, hashlib.sha256(data).digest(), db_file)
     prune(folder, db_file.stem, now)

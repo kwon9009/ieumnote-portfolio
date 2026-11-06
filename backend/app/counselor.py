@@ -12,6 +12,7 @@ import os
 import re
 import sys
 
+from .core.keywrap import stored_for
 from .core.security import hash_password
 from .models import AuditLog, Counselor
 
@@ -45,7 +46,7 @@ def add(db, email: str, name: str, role: str, password: str) -> Counselor:
         raise SystemExit("역할은 counselor 또는 admin입니다.")
     if db.query(Counselor).filter(Counselor.email == email).first() is not None:
         raise SystemExit(f"이미 있는 이메일입니다: {email}")
-    counselor = Counselor(email=email, name=name.strip(), role=role, password_hash=hash_password(password))
+    counselor = Counselor(email=email, name=name.strip(), role=role, password_hash=hash_password(password), key_wrap=stored_for(password))
     db.add(counselor)
     db.flush()
     db.add(AuditLog(counselor_id=None, action="create_counselor", target_type="counselor", target_id=counselor.id, detail="cli"))
@@ -58,6 +59,7 @@ def reset(db, email: str, password: str) -> Counselor:
     if counselor is None:
         raise SystemExit(f"없는 이메일입니다: {email}")
     counselor.password_hash = hash_password(password)
+    counselor.key_wrap = stored_for(password)
     db.add(AuditLog(counselor_id=None, action="reset_password", target_type="counselor", target_id=counselor.id, detail="cli"))
     db.commit()
     return counselor

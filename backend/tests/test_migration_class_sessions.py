@@ -9,7 +9,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "b8c7d6e5f4a3"
 PREVIOUS = "a9b8c7d6e5f4"
-HEAD = "d5e6f7a8b9c0"   # 코드의 head(F9-b neis_marks) — 새 이행을 더하면 여기도 바꾼다
+HEAD = "54c99dcf8262"   # 코드의 head(F9-b neis_marks) — 새 이행을 더하면 여기도 바꾼다
 COLUMNS = {"id", "counselor_id", "assessment_id", "school_year", "grade", "class_no", "code", "expires_at", "closed_at", "created_at"}
 
 

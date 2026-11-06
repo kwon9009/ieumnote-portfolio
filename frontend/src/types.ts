@@ -882,3 +882,8 @@ export type SystemState = {
     stt: { model: string; ready: boolean; job: JobState }
     ai: { installed: boolean; ready: boolean; model: string; reason: string | null; job: JobState }
 }
+
+// 백업 · 복원 (F16-c, 결정 86)
+export type BackupFileRow = { name: string; at: string; kind: string; size: number }
+export type BackupsOut = { folder: string; default: boolean; drives: { drive: string; label: string }[]; files: BackupFileRow[] }
+export type RestoreOut = { slug: string; name: string; restarting: boolean }

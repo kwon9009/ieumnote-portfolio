@@ -143,6 +143,7 @@ class Profile:
         self.port: int = int(meta["port"])
         self.lan: bool = bool(meta.get("lan", False))
         self.created_at: str = meta.get("created_at", "")
+        self.backup_dir: str = str(meta.get("backup_dir") or "")   # 비면 학교 폴더 아래 backups, USB면 'E:\\이음노트 백업'(F16-c)
         self.verified: bool = True
 
     @property
@@ -154,7 +155,7 @@ class Profile:
         return self.folder / "ieumnote.db"
 
     def save(self) -> None:
-        (self.folder / "profile.json").write_text(json.dumps({"name": self.name, "port": self.port, "lan": self.lan, "created_at": self.created_at}, ensure_ascii=False, indent=1), encoding="utf-8")
+        (self.folder / "profile.json").write_text(json.dumps({"name": self.name, "port": self.port, "lan": self.lan, "created_at": self.created_at, "backup_dir": self.backup_dir}, ensure_ascii=False, indent=1), encoding="utf-8")
 
     def secrets(self) -> dict:
         return json.loads(unprotect((self.folder / "secret.bin").read_bytes()).decode("utf-8"))
@@ -170,7 +171,7 @@ class Profile:
         env.update({
             "DATABASE_URL": "sqlite:///" + self.db_path.resolve().as_posix(),
             "APP_ENV": "prod",
-            "BACKUP_DIR": str(self.folder / "backups"),
+            "BACKUP_DIR": self.backup_dir or str(self.folder / "backups"),
             "AUDIO_DIR": str(self.folder / "audio"),
             "STT_MODEL_DIR": str(models_dir()),
             "IEUMNOTE_HOME": str(home_dir()),
@@ -340,3 +341,78 @@ def lan_ip() -> str | None:
             return probe.getsockname()[0]
     except OSError:
         return None
+
+
+# ── 학교 이름 · USB · 백업에서 복원 · 정리 (F16-c) ──
+def rename_current(name: str) -> None:
+    """첫 등록 · 학교 설정에서 학교 이름을 저장할 때 — 이 PC의 학교 목록에 그 이름이 보이게(profile.json). 설치형이 아니면 아무것도 안 한다"""
+    profile = current_profile()
+    cleaned = name.strip()
+    if profile is not None and cleaned and profile.name != cleaned:
+        profile.name = cleaned
+        profile.save()
+
+
+def removable_drives() -> list[dict]:
+    """꽂힌 USB(이동식 드라이브) — [{'drive': 'E:', 'label': '…'}]. 윈도에서만"""
+    if not IS_WINDOWS:
+        return []
+    import ctypes
+    import string
+    found = []
+    mask = ctypes.windll.kernel32.GetLogicalDrives()
+    for index, letter in enumerate(string.ascii_uppercase):
+        if not mask & (1 << index):
+            continue
+        root = f"{letter}:\\"
+        if ctypes.windll.kernel32.GetDriveTypeW(root) != 2:   # DRIVE_REMOVABLE
+            continue
+        label = ctypes.create_unicode_buffer(261)
+        ctypes.windll.kernel32.GetVolumeInformationW(root, label, 261, None, None, None, None, 0)
+        found.append({"drive": f"{letter}:", "label": label.value or "USB"})
+    return found
+
+
+def restore_profile(name: str, data_key: str, inbak: Path) -> Profile:
+    """백업 파일에서 새 학교(F16-c): 새 폴더(새 JWT, 백업의 DATA_KEY) → 하위 프로세스(app.restore_profile)가 그 키로 풀어 ieumnote.db를 쓴다 → alembic → check_encryption.
+    키는 환경변수로만 넘긴다. 어디서 멈춰도 반쯤 만든 폴더는 남기지 않는다"""
+    profile = new_folder(name, {"JWT_SECRET": secrets.token_urlsafe(48), "DATA_KEY": data_key})
+    try:
+        env = profile.env()
+        done = run_backend(["-m", "app.restore_profile", str(inbak), str(profile.db_path)], env)
+        if done.returncode != 0:
+            raise RuntimeError("백업 파일을 풀지 못했습니다: " + (done.stdout or done.stderr).strip()[-300:])
+        done = run_backend(["-m", "alembic", "upgrade", "head"], env)
+        if done.returncode != 0:
+            raise RuntimeError("표를 맞추지 못했습니다(alembic): " + (done.stderr or done.stdout)[-800:])
+        done = run_backend(["-m", "app.check_encryption"], env)
+        if done.returncode not in (0, 2):
+            raise RuntimeError("되살린 기록이 이 열쇠로 풀리지 않습니다. 이음노트 담당자에게 알려 주세요.")
+    except Exception:
+        shutil.rmtree(profile.folder, ignore_errors=True)
+        raise
+    profile.verified = done.returncode == 0
+    return profile
+
+
+def cleanup_file() -> Path:
+    return home_dir() / "cleanup.json"
+
+
+def mark_cleanup(slug: str) -> None:
+    """다시 켤 때 지울 학교 폴더(설치 직후 백업에서 복원했을 때의 빈 '우리 학교')"""
+    home_dir().mkdir(parents=True, exist_ok=True)
+    cleanup_file().write_text(json.dumps({"remove": slug}), encoding="utf-8")
+
+
+def take_cleanup() -> str | None:
+    """적힌 폴더 이름을 돌려주고 표시를 지운다 — 부팅 파일이 다시 켤 때"""
+    try:
+        slug = json.loads(cleanup_file().read_text(encoding="utf-8")).get("remove") or None
+    except (OSError, ValueError):
+        return None
+    try:
+        cleanup_file().unlink()
+    except OSError:
+        pass
+    return slug if slug and "/" not in slug and "\\" not in slug else None

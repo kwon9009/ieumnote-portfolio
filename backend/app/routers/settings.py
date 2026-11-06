@@ -15,6 +15,7 @@ from ..database import get_db
 from ..deps import get_current_counselor
 from ..models import AuditLog, Counselor
 from ..schemas.settings import MySettingsIn, SchoolSettingsIn, SettingsOut
+from .. import profiles
 from ..services.settings import check_school, save_school, settings_out
 
 router = APIRouter()
@@ -40,6 +41,7 @@ def write_school(
     except ValueError as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
     save_school(db, values, counselor)
+    profiles.rename_current(values["name"])   # 이 PC의 학교 목록(설치형)에도 같은 이름(F16-c)
     db.add(AuditLog(counselor_id=counselor.id, action="edit_settings", target_type="settings", target_id=None, detail="학교 설정"))
     db.commit()
     return settings_out(db, counselor)

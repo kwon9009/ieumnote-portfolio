@@ -5031,6 +5031,17 @@ p.assess-sheet {
   accent-color: var(--moss);
 }
 
+.settings-backups td {  /* 자동 백업 목록 (F16-c) */
+  padding: 4px 14px 4px 0;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.setup-link {  /* 첫 등록 · 복원 화면 아래 한 줄 */
+  margin: 14px 0 0;
+  font-size: 14px;
+}
+
 .settings-pc .setup-code {
   font-size: 15px;
 }
