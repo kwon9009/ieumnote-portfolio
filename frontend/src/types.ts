@@ -873,14 +873,15 @@ export type CounselorRow = { id: number; email: string; name: string; role: stri
 export type CounselorCreateIn = { email: string; name: string; role: "counselor" | "admin"; password: string }
 
 // 이 PC의 이음노트 (F16-b, 결정 85 — schemas/system.py): 설치형에서 학교 바꾸기 · 받기 작업의 진행
-export type JobState = { running: boolean; progress: number | null; message: string; error: string; done: boolean }
+export type JobState = { running: boolean; progress: number | null; message: string; error: string; done: boolean; target: string }
 export type SchoolRow = { slug: string; name: string; created_at: string; current: boolean }
+export type ModelRow = { key: string; label: string; desc: string; size: number; ram: number; ready: boolean; selected: boolean; file?: string | null }   // AI · 음성 인식 모델 한 줄 (F16-d)
 export type SystemState = {
     installed: boolean
     school: { slug: string; name: string; lan: boolean; port: number } | null
     lan_url: string | null
-    stt: { model: string; ready: boolean; job: JobState }
-    ai: { installed: boolean; ready: boolean; model: string; reason: string | null; job: JobState }
+    stt: { model: string; ready: boolean; selected: string; models: ModelRow[]; job: JobState }
+    ai: { bundled: boolean; running: boolean; loading: boolean; error: string; selected: string | null; engine_on: boolean; models: ModelRow[]; ready: boolean; model: string; reason: string | null; job: JobState }
 }
 
 // 백업 · 복원 (F16-c, 결정 86)

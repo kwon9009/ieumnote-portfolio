@@ -1,7 +1,7 @@
 ﻿# 이음노트 윈도 설치 파일 만들기 (F16 · F16-b) — 개발 PC에서 한 번. PowerShell에서 저장소 어디서든:
 #   powershell -ExecutionPolicy Bypass -File deploy\windows\build_release.ps1 [-Version 2026.11.05] [-Zip] [-SkipBuild] [-InstallerOnly]
 # 결과: release\ieumnote-setup-<버전>.exe (Inno Setup 6.3 이상 또는 7 필요 — https://jrsoftware.org/isdl.php) · 묶음 폴더 release\ieumnote-win-<버전>\ · (-Zip) 같은 이름의 zip.
-# 묶음 = 코드 + 빌드한 화면 + 내장 파이썬(python.org 임베더블 3.12 + requirements.txt 패키지) + 부팅 파일(ieumnote.py). 상담사 PC엔 파이썬을 따로 깔지 않는다.
+# 묶음 = 코드 + 빌드한 화면 + 내장 파이썬(python.org 임베더블 3.12 + requirements.txt 패키지) + AI 엔진(llama.cpp 서버, F16-d) + 부팅 파일(ieumnote.py). 상담사 PC엔 파이썬 · 올라마를 따로 깔지 않는다.
 # F16-b: 실행기(tkinter)가 없어져 tcl/tk를 넣지 않는다 — 묶음이 더 작다.
 # DB · .env · 백업 · 음성 · 모델은 넣지 않는다(학교 자료는 설치한 PC의 %LOCALAPPDATA%\ieumnote 에 생긴다).
 # -SkipBuild: frontend\dist 가 최신이면 npm run build 생략. -InstallerOnly: 이미 만든 묶음 폴더로 설치 파일만 다시(Inno Setup을 나중에 깔았을 때) — -Version 을 안 주면 가장 최근 묶음 폴더.
@@ -15,6 +15,8 @@ param(
 $ErrorActionPreference = "Stop"
 $PyVersion = "3.12.10"
 $PyMd5 = "fe8ef205f2e9c3ba44d0cf9954e1abd3"   # python.org/downloads/release/python-31210 의 'Windows embeddable package (64-bit)' MD5
+$LlamaTag = "b12142"                                # llama.cpp 릴리스(2026-11-06) — github.com/ggml-org/llama.cpp/releases
+$LlamaSha = "93662f543833e6b2965305d92e4aba44166bb9cc9b76d55fff0d731508765c91"   # llama-b12142-bin-win-cpu-x64.zip (24.7MB) — 릴리스 자산의 digest
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $out = Join-Path $repo "release\ieumnote-win-$Version"
 $venvPy = Join-Path $repo "backend\.venv\Scripts\python.exe"
@@ -89,6 +91,26 @@ if ($InstallerOnly) {
     if ($LASTEXITCODE -ne 0) { throw "pip install --target 실패" }
     if (Test-Path (Join-Path $site "bin")) { Remove-Item -Recurse -Force (Join-Path $site "bin") }   # --target 이 만드는 명령 스크립트 — 안 쓴다
     Get-ChildItem $site -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
+
+    Write-Host "4-b) AI 엔진 — llama.cpp 서버(MIT) $LlamaTag → llama\"
+    $llamaZip = Join-Path $cache "llama-$LlamaTag-bin-win-cpu-x64.zip"
+    if (-not (Test-Path $llamaZip)) {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -Uri "https://github.com/ggml-org/llama.cpp/releases/download/$LlamaTag/llama-$LlamaTag-bin-win-cpu-x64.zip" -OutFile $llamaZip
+    }
+    $llamaHash = (Get-FileHash -Algorithm SHA256 $llamaZip).Hash.ToLower()
+    if ($llamaHash -ne $LlamaSha) {
+        Remove-Item -Force $llamaZip
+        throw "llama.cpp zip의 SHA-256이 다릅니다($llamaHash) — 받은 파일을 지웠으니 다시 실행하세요"
+    }
+    $llamaDir = Join-Path $out "llama"
+    Expand-Archive -Path $llamaZip -DestinationPath $llamaDir
+    if (-not (Test-Path (Join-Path $llamaDir "llama-server.exe"))) {
+        $nested = Get-ChildItem $llamaDir -Recurse -Filter "llama-server.exe" | Select-Object -First 1
+        if (-not $nested) { throw "llama-server.exe 가 zip 안에 없습니다" }
+        Get-ChildItem $nested.DirectoryName | Move-Item -Destination $llamaDir -Force
+    }
+    Get-ChildItem $llamaDir -Filter "*.exe" | Where-Object { $_.Name -ne "llama-server.exe" } | Remove-Item -Force   # 서버만 쓴다(cli · quantize 등은 뺀다)
 
     Write-Host "5) 내장 파이썬 확인"
     Push-Location (Join-Path $out "backend")

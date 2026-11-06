@@ -27,6 +27,7 @@ from app import profiles  # noqa: E402  — 표준 라이브러리만 쓰는 모
 HEALTH_WAIT = 90   # 서버가 뜨기를 기다리는 초(처음엔 이행 · 모델 올리기로 느릴 수 있다)
 IS_WINDOWS = sys.platform == "win32"
 QUIET = False      # --no-window(시험)면 메시지 상자 대신 표준 오류로
+STOP_TOKEN = __import__("secrets").token_urlsafe(24)   # 이 부팅의 서버를 곱게 끄는 비밀 — 환경변수로만 넘긴다
 
 
 def alert(text: str) -> None:
@@ -39,6 +40,35 @@ def alert(text: str) -> None:
 
 
 # ── 서버 ──
+_JOBS: list = []   # 잡 오브젝트 핸들 — 이 프로세스가 끝나면 닫히고, 묶인 서버가 같이 끝난다
+
+
+def bind_job(process: subprocess.Popen):
+    """윈도 잡 오브젝트(KILL_ON_JOB_CLOSE)에 자식을 묶는다 — 부팅 파일이 콘솔 닫힘 · 강제 종료로 죽어도 서버가 남지 않게. 윈도가 아니면 None"""
+    if not IS_WINDOWS:
+        return None
+    import ctypes
+    import ctypes.wintypes
+    kernel = ctypes.windll.kernel32
+    job = kernel.CreateJobObjectW(None, None)
+    if not job:
+        return None
+
+    class JobLimit(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64), ("LimitFlags", ctypes.wintypes.DWORD),
+                    ("MinimumWorkingSetSize", ctypes.c_size_t), ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", ctypes.wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t), ("PriorityClass", ctypes.wintypes.DWORD), ("SchedulingClass", ctypes.wintypes.DWORD)]
+
+    class JobLimitEx(ctypes.Structure):
+        _fields_ = [("BasicLimitInformation", JobLimit), ("IoInfo", ctypes.c_uint64 * 6), ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                    ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+    info = JobLimitEx()
+    info.BasicLimitInformation.LimitFlags = 0x2000   # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    kernel.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))   # JobObjectExtendedLimitInformation
+    kernel.AssignProcessToJobObject(job, int(process._handle))
+    return job
+
+
 def is_up(port: int) -> bool:
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=2) as response:
@@ -51,6 +81,7 @@ def start_server(profile: profiles.Profile, port: int) -> subprocess.Popen:
     """서버를 켜고 /api/health가 답할 때까지 기다린다. 켜기 전에 이행(alembic upgrade head) — 새 판을 깔아도 표가 따라온다."""
     env = profile.env()
     env["IEUMNOTE_PORT"] = str(port)
+    env["IEUMNOTE_STOP_TOKEN"] = STOP_TOKEN   # 창을 다 닫았을 때 /api/system/shutdown 으로 곱게 끄기 위한 비밀(이 부팅마다 새로)
     done = profiles.run_backend(["-m", "alembic", "upgrade", "head"], env)
     if done.returncode != 0:
         raise RuntimeError("표를 맞추지 못했습니다(alembic): " + (done.stderr or done.stdout)[-800:])
@@ -59,22 +90,33 @@ def start_server(profile: profiles.Profile, port: int) -> subprocess.Popen:
     log = open(profile.folder / "server.log", "a", encoding="utf-8")
     process = subprocess.Popen([str(profiles.python_exe()), "-m", "uvicorn", "app.main:app", "--host", host, "--port", str(port)],
                                cwd=profiles.backend_dir(), env=env, stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
+    _JOBS.append(bind_job(process))   # 이 부팅 파일이 어떻게 끝나든(창을 닫음 · 강제 종료) 서버도 같이 끝난다 — 고아 서버가 폴더를 붙들지 않게(F16-d)
     for _ in range(HEALTH_WAIT * 2):
         if process.poll() is not None:
             raise RuntimeError(f"서버가 바로 꺼졌습니다 — {profile.folder / 'server.log'} 끝부분을 보세요.")
         if is_up(port):
             return process
         time.sleep(0.5)
-    stop_server(process)
+    stop_server(process, port)
     raise RuntimeError("서버가 제때 뜨지 않았습니다.")
 
 
-def stop_server(process: subprocess.Popen) -> None:
-    """곱게 끈다(윈도는 Ctrl+Break, 그 밖은 SIGTERM) — lifespan이 정리하고 잠금을 푼다. 10초 안에 안 꺼지면 강제로."""
+def stop_server(process: subprocess.Popen, port: int | None = None) -> None:
+    """곱게 끈다 — 서버에 /api/system/shutdown(이 부팅의 비밀)을 보내면 lifespan이 엔진을 끄고 잠금을 푼다(창 없이 켠 프로세스엔 콘솔이 없어 Ctrl+Break는 닿지 않는다).
+    10초 안에 안 꺼지면 강제로(잡 오브젝트에 묶여 있어 엔진도 같이 끝난다)."""
     if process.poll() is not None:
         return
+    asked = False
+    if port is not None:
+        try:
+            request = urllib.request.Request(f"http://127.0.0.1:{port}/api/system/shutdown", data=b"", headers={"X-Stop-Token": STOP_TOKEN}, method="POST")
+            with urllib.request.urlopen(request, timeout=3) as response:
+                asked = response.status == 202
+        except Exception:
+            asked = False
     try:
-        process.send_signal(signal.CTRL_BREAK_EVENT if IS_WINDOWS else signal.SIGTERM)
+        if not asked:
+            process.send_signal(signal.CTRL_BREAK_EVENT if IS_WINDOWS else signal.SIGTERM)
         process.wait(timeout=10)
     except Exception:
         process.kill()
@@ -158,7 +200,7 @@ def main(argv: list[str] | None = None, *, until=None) -> int:
         while True:
             time.sleep(0.5)
             if until is not None and until.is_set():
-                stop_server(process)
+                stop_server(process, port)
                 return 0
             code = process.poll()
             if code is not None:
@@ -182,10 +224,10 @@ def main(argv: list[str] | None = None, *, until=None) -> int:
                 if time.monotonic() - opened_at < 5:   # 금방 끝났다 = 이미 떠 있던 Edge에 창을 넘겼다 — 창을 지켜볼 수 없으니 서버는 둔다
                     window = None
                     continue
-                stop_server(process)   # 창을 모두 닫았다 — 서버도 끈다
+                stop_server(process, port)   # 창을 모두 닫았다 — 서버도 끈다
                 return 0
     except KeyboardInterrupt:
-        stop_server(process)
+        stop_server(process, port)
         return 0
 
 

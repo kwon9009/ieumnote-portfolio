@@ -973,8 +973,29 @@ export function startSttDownload(model?: string): Promise<{ started: boolean }> 
     return apiFetch("/api/system/stt/download", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: model ?? null }) })
 }
 
-export function startAiInstall(): Promise<{ started: boolean }> {
-    return apiFetch("/api/system/ai/install", { method: "POST" })
+// AI 모델 · 엔진 (F16-d): 내장 llama-server — 받기 · 고르기 · 켜기 끄기 · 삭제. 음성 인식 모델도 고르기 · 삭제
+export function startLlmDownload(key: string): Promise<{ started: boolean }> {
+    return apiFetch("/api/system/llm/download", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) })
+}
+
+export function selectLlm(key: string): Promise<SystemState["ai"]> {
+    return apiFetch("/api/system/llm/select", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) })
+}
+
+export function removeLlm(key: string): Promise<void> {
+    return apiFetch<void>(`/api/system/llm/${key}`, { method: "DELETE" })
+}
+
+export function setEngine(on: boolean): Promise<SystemState["ai"]> {
+    return apiFetch("/api/system/llm/engine", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) })
+}
+
+export function selectStt(model: string): Promise<SystemState["stt"]> {
+    return apiFetch("/api/system/stt/select", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model }) })
+}
+
+export function removeStt(model: string): Promise<void> {
+    return apiFetch<void>(`/api/system/stt/${model}`, { method: "DELETE" })
 }
 
 // 학교를 바꾸거나 교내망 설정을 바꾸면 서버가 잠시 꺼졌다 켜진다 — 꺼질 때까지(최대 10초), 다시 켜질 때까지(최대 2분) 기다린다

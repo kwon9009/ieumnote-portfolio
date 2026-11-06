@@ -17,7 +17,7 @@ from app.core.security import hash_password
 from app.database import Base, get_db, make_engine
 from app.main import app
 from app.models import Counselor
-from app.services import installer
+from app.services import engine, installer
 
 ROOT = Path(__file__).resolve().parents[2]
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="DPAPI는 윈도에서만")
@@ -108,7 +108,8 @@ def installed(tmp_path, monkeypatch):
     (folder / "secret.bin").write_bytes(profiles.protect(json.dumps({"JWT_SECRET": os.environ["JWT_SECRET"], "DATA_KEY": os.environ["DATA_KEY"]}).encode("utf-8")))
     monkeypatch.setenv("IEUMNOTE_PROFILE", "우리-학교")
     profiles.write_current("우리-학교")
-    monkeypatch.setattr(installer, "ollama_reachable", lambda timeout=2.0: False)
+    monkeypatch.setattr(installer, "STT_MODEL_DIR", home / "models")
+    monkeypatch.setattr(engine, "STT_MODEL_DIR", home / "models")
     monkeypatch.setattr(installer.llm, "status", lambda: {"available": False, "model": "x", "reason": "x"})
     signals = []
     monkeypatch.setattr(profiles, "_signal_self", lambda: signals.append("stop"))

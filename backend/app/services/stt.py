@@ -42,12 +42,24 @@ class EngineError(Exception):
     """엔진을 쓸 수 없는 까닭 — 화면에 그대로 보여 줄 한국어 문장"""
 
 
+def current_model() -> str:
+    """쓰는 모델 이름 — 학교 설정에서 고른 것(selected.json, F16-d)이 있으면 그것, 없으면 .env의 STT_MODEL"""
+    from . import engine
+    try:
+        if engine.selected_file().is_file():
+            return engine.selected()["stt"]
+    except OSError:
+        pass
+    return STT_MODEL
+
+
 def model_path() -> Path | None:
-    """모델 폴더 — STT_MODEL이 절대 경로면 그 폴더, 아니면 STT_MODEL_DIR 아래 이름 폴더. model.bin이 있어야 모델이다."""
-    candidate = Path(STT_MODEL)
+    """모델 폴더 — 이름이 절대 경로면 그 폴더, 아니면 STT_MODEL_DIR 아래 이름 폴더. model.bin이 있어야 모델이다."""
+    name = current_model()
+    candidate = Path(name)
     if candidate.is_absolute():
         return candidate if (candidate / "model.bin").is_file() else None
-    inside = STT_MODEL_DIR / STT_MODEL
+    inside = STT_MODEL_DIR / name
     return inside if (inside / "model.bin").is_file() else None
 
 
@@ -56,12 +68,12 @@ def status() -> dict:
     try:
         import faster_whisper  # noqa: F401  — 패키지가 있는지만 본다(모델은 올리지 않는다)
     except ImportError:
-        return {"available": False, "model": STT_MODEL,
+        return {"available": False, "model": current_model(),
                 "reason": "음성 인식 패키지(faster-whisper)가 설치되지 않았습니다. backend 폴더에서 .venv\\Scripts\\python.exe -m pip install -r requirements.txt 를 실행하세요."}
     if model_path() is None:
-        return {"available": False, "model": STT_MODEL,
-                "reason": f"음성 인식 모델({STT_MODEL})이 {STT_MODEL_DIR} 아래에 없습니다. backend 폴더에서 .venv\\Scripts\\python.exe -m app.stt_download 를 실행하세요."}
-    return {"available": True, "model": STT_MODEL, "reason": None}
+        return {"available": False, "model": current_model(),
+                "reason": f"음성 인식 모델({current_model()})이 아직 없습니다. 학교 설정 → 음성 인식에서 모델을 받으세요(개발 PC는 python -m app.stt_download)."}
+    return {"available": True, "model": current_model(), "reason": None}
 
 
 class WhisperEngine:
@@ -69,18 +81,26 @@ class WhisperEngine:
 
     def __init__(self) -> None:
         self._model = None
+        self._name = ""
         self._lock = threading.Lock()
+
+    def reset(self) -> None:
+        """고른 모델이 바뀌었다(F16-d) — 다음 변환 때 새로 올린다"""
+        with self._lock:
+            self._model, self._name = None, ""
 
     def _load(self):
         with self._lock:
-            if self._model is None:
+            name = current_model()
+            if self._model is None or self._name != name:
                 path = model_path()
                 if path is None:
                     raise EngineError(status()["reason"])
                 from faster_whisper import WhisperModel
                 started = time.monotonic()
                 self._model = WhisperModel(str(path), device="cpu", compute_type="int8", cpu_threads=STT_THREADS, local_files_only=True)
-                log.info("음성 인식 모델을 올렸습니다: %s (%.1f초)", STT_MODEL, time.monotonic() - started)
+                self._name = name
+                log.info("음성 인식 모델을 올렸습니다: %s (%.1f초)", name, time.monotonic() - started)
             return self._model
 
     def transcribe(self, audio: bytes, on_progress) -> tuple[list[dict], float]:
@@ -201,7 +221,7 @@ def run(db: Session, transcript_id: int) -> None:
         return
     transcript.segments = rows
     transcript.audio_seconds = int(duration) if duration else None
-    transcript.model_name = STT_MODEL
+    transcript.model_name = current_model()
     transcript.status, transcript.progress, transcript.error = "done", 100, None
     transcript.transcribed_at = now_kst()
     db.commit()
@@ -249,3 +269,8 @@ def seconds_text(seconds: int | None) -> str:
 
 def stamp(value: datetime | None) -> str | None:
     return value.isoformat(timespec="seconds") if value is not None else None
+
+
+def reset() -> None:
+    """학교 설정에서 음성 인식 모델을 바꿨다 — 올린 모델을 내린다(다음 변환 때 고른 것을 올린다)"""
+    ENGINE.reset()

@@ -22,6 +22,7 @@ from .core import backups, restore_mark, restores, server_lock
 from .core.config import DOCS_ENABLED, FRONTEND_DIST
 from .core.crypto import DecryptError
 from .database import engine
+from .services import engine as ai_engine
 from .routers import accounts, alerts, assessments, assistant, auth, backup, cases, classroom, dashboard, exports, external, health, memos, notes, paper, registry, remote, runs, schedule, settings, students, system, transcripts
 from .core.request_context import ClientIPMiddleware
 from .services import stt   # 축어록 변환 작업 스레드 (F12)
@@ -61,9 +62,11 @@ async def lifespan(_app: FastAPI):
             log.warning("지난 복구가 남긴 임시 DB 사본(평문)이 있습니다: %s — 복구 미리 보기가 돌고 있지 않으면 지우세요", item)
         backups.mark_pending(db_file)
         daily = asyncio.create_task(backups.daily(db_file))   # 참조를 붙들어 둔다 — 버린 작업은 중간에 사라질 수 있다
+    ai_engine.autostart()   # 내장 AI 엔진(F16-d) — 고른 모델이 있고 켜 두기로 했으면 뒤에서 켠다
     try:
         yield
     finally:
+        ai_engine.stop()
         if daily is not None:
             daily.cancel()
         server_lock.release(lock)

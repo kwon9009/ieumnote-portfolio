@@ -1,9 +1,9 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 
-import { ApiError, addCounselor, addSchool, backupNow, changeMyPassword, clearToken, exportBackup, getAssistantStatus, getBackups, getMe, getSystemState, listCounselors, listSchools, openBackupFolder, resetCounselorPassword, restoreFromBackup, saveMySettings, saveSchoolSettings, setBackupDrive, setLan, showRecoveryCode, startAiInstall, startSttDownload, switchSchool, waitForRestart } from "../api"
+import { ApiError, addCounselor, addSchool, backupNow, changeMyPassword, clearToken, exportBackup, getAssistantStatus, getBackups, getMe, getSystemState, listCounselors, listSchools, openBackupFolder, removeLlm, removeStt, resetCounselorPassword, restoreFromBackup, saveMySettings, saveSchoolSettings, selectLlm, selectStt, setBackupDrive, setEngine, setLan, showRecoveryCode, startLlmDownload, startSttDownload, switchSchool, waitForRestart } from "../api"
 import { clockText, dayText, todayISO } from "../format"
 import { loadSettings, setSettings, useSettings } from "../settings"
-import type { AssistantStatus, BackupsOut, CounselorRow, JobState, SchoolRow, SettingsOut, SystemState } from "../types"
+import type { AssistantStatus, BackupsOut, CounselorRow, JobState, ModelRow, SchoolRow, SettingsOut, SystemState } from "../types"
 
 // 학교 설정 (F14-a, 결정 78): '관리' 창의 '학교 설정' → 이 화면. 위 칸은 학교 공용(학교 이름 · Wee 설치 · 2학기 시작일 · 교시 시각 — 다른 상담사에게도 같다),
 // 아래 칸은 내 나이스 값(상담분류 · 상담사소속 — 내 나이스 파일에만). 칸마다 따로 저장한다. 보기 값은 서버가 준다(가이드 p.129, 결정 75).
@@ -19,6 +19,28 @@ function Progress({ job }: { job: JobState }) {
     if (job.error) return <p className="form-error">{job.error}</p>
     if (job.done) return <p className="muted" role="status">{job.message}</p>
     return null
+}
+
+// 모델 목록 한 표(F16-d): 받기 · 이 모델 쓰기 · 삭제 — AI 모델과 음성 인식 모델이 같은 모양(다른 상담 도구의 경량 · 균형 · 고성능 자리)
+function ModelList({ models, job, onDownload, onSelect, onRemove }: { models: ModelRow[]; job: JobState; onDownload: (key: string) => void; onSelect: (key: string) => void; onRemove: (key: string) => void }) {
+    return (
+        <table className="settings-models">
+            <tbody>
+                {models.map((row) => (
+                    <tr key={row.key} className={row.selected ? "selected" : ""}>
+                        <td><strong>{row.label}</strong> <span className="muted">{row.desc} {(row.size / 2 ** 30).toFixed(1)}GB</span></td>
+                        <td>
+                            {row.ready && row.selected && <span className="muted">쓰는 중</span>}
+                            {row.ready && !row.selected && <button type="button" className="line-button" onClick={() => onSelect(row.key)}>이 모델 쓰기</button>}
+                            {!row.ready && job.running && job.target === row.key && <span className="muted">받는 중…</span>}
+                            {!row.ready && !(job.running && job.target === row.key) && <button type="button" className="fill-button" disabled={job.running} onClick={() => onDownload(row.key)}>받기</button>}
+                        </td>
+                        <td>{row.ready && !row.selected && <button type="button" className="link-button" onClick={() => onRemove(row.key)}>삭제</button>}</td>
+                    </tr>
+                ))}
+            </tbody>
+        </table>
+    )
 }
 
 // 교시를 더할 때의 시각: 마지막 교시 55분 뒤(수업 45분 + 쉬는 시간 10분 꼴), 밤 11시 59분을 넘지 않게
@@ -81,7 +103,7 @@ function SettingsPage() {
     const [pcError, setPcError] = useState("")
     const [jobError, setJobError] = useState("")
     const [restarting, setRestarting] = useState("")
-    const busy = Boolean(sys && (sys.stt.job.running || sys.ai.job.running))
+    const busy = Boolean(sys && (sys.stt.job.running || sys.ai.job.running || sys.ai.loading))
     useEffect(() => {
         let alive = true
         const load = () => getSystemState().then((state) => { if (alive) setSys(state) }).catch(() => undefined)
@@ -92,10 +114,10 @@ function SettingsPage() {
     useEffect(() => {
         if (sys?.installed && isAdmin) listSchools().then(setSchools).catch(() => undefined)
     }, [sys?.installed, isAdmin])
-    const aiJobDone = Boolean(sys && !sys.ai.job.running && sys.ai.job.done)
+    const aiReady = Boolean(sys?.ai.ready)
     useEffect(() => {
-        if (aiJobDone) getAssistantStatus().then(setAi).catch(() => undefined)   // 설치가 끝나면 연결 줄도 새로
-    }, [aiJobDone])
+        if (sys) getAssistantStatus().then(setAi).catch(() => undefined)   // 모델을 받거나 엔진을 켜고 끄면 연결 줄도 새로
+    }, [aiReady, sys?.ai.running, sys?.ai.loading])
 
     // 백업 (F16-c, 결정 86): 폴더(USB) · 자동 백업 목록 · 지금 백업 · 파일 내보내기 · 백업에서 가져오기(파일 + 이메일 + 비밀번호 → 새 학교)
     const [backups, setBackups] = useState<BackupsOut | null>(null)
@@ -153,14 +175,45 @@ function SettingsPage() {
         } catch (err) { setPcError(failText(err)) }
     }
 
-    async function downloadStt() {
+    async function downloadStt(model?: string) {
         setJobError("")
-        try { await startSttDownload(); setSys(await getSystemState()) } catch (err) { setJobError(failText(err)) }
+        try { await startSttDownload(model); await refreshSys() } catch (err) { setJobError(failText(err)) }
     }
 
-    async function installAi() {
+    async function refreshSys() {
+        try { setSys(await getSystemState()) } catch { /* 다음 폴링이 받는다 */ }
+    }
+
+    async function llmDownload(key: string) {
         setJobError("")
-        try { await startAiInstall(); setSys(await getSystemState()) } catch (err) { setJobError(failText(err)) }
+        try { await startLlmDownload(key); await refreshSys() } catch (err) { setJobError(failText(err)) }
+    }
+
+    async function llmSelect(key: string) {
+        setJobError("")
+        try { await selectLlm(key); await refreshSys() } catch (err) { setJobError(failText(err)) }
+    }
+
+    async function llmRemove(key: string) {
+        if (!window.confirm("이 모델 파일을 지웁니다. 다시 쓰려면 다시 받아야 합니다.")) return
+        setJobError("")
+        try { await removeLlm(key); await refreshSys() } catch (err) { setJobError(failText(err)) }
+    }
+
+    async function engineToggle(on: boolean) {
+        setJobError("")
+        try { await setEngine(on); await refreshSys() } catch (err) { setJobError(failText(err)) }
+    }
+
+    async function sttSelect(model: string) {
+        setJobError("")
+        try { await selectStt(model); await refreshSys() } catch (err) { setJobError(failText(err)) }
+    }
+
+    async function sttRemove(model: string) {
+        if (!window.confirm("이 모델 폴더를 지웁니다. 다시 쓰려면 다시 받아야 합니다.")) return
+        setJobError("")
+        try { await removeStt(model); await refreshSys() } catch (err) { setJobError(failText(err)) }
     }
 
     async function backupNowClick() {
@@ -403,13 +456,17 @@ function SettingsPage() {
                         <p className={ai === null ? "muted" : ai.available ? "settings-ai-ok" : "form-error"} data-available={ai?.available}>
                             {ai === null ? "확인 중…" : ai.available ? `연결됨 (${ai.model}). 일지 초안과 축어록 요약을 이 PC 안에서 만듭니다. 학생 이름은 보내지 않습니다.` : ai.reason}
                         </p>
-                        {isAdmin && sys?.installed && ai !== null && !ai.available && !sys.ai.job.running && (
-                            <div className="settings-actions">
-                                <button type="button" className="fill-button" onClick={installAi}>AI 도우미 설치</button>
-                                <span className="muted">Ollama와 모델(2.5GB)을 받아 이 PC에 설치합니다. 인터넷이 필요하고 10분쯤 걸립니다.</span>
-                            </div>
+                        {isAdmin && sys?.installed && sys.ai.bundled && (
+                            <>
+                                <p className="muted">모델은 이 PC에만 받고 이 PC 안에서만 돕니다. 램이 넉넉할수록 큰 모델이 정확합니다.</p>
+                                <ModelList models={sys.ai.models} job={sys.ai.job} onDownload={llmDownload} onSelect={llmSelect} onRemove={llmRemove} />
+                                <div className="settings-actions">
+                                    <label className="settings-lan"><input type="checkbox" checked={sys.ai.engine_on} onChange={(e) => engineToggle(e.target.checked)} /> AI 엔진 켜 두기</label>
+                                    <span className="muted" role="status">{sys.ai.loading ? "켜는 중…(모델을 올리는 데 10~30초)" : sys.ai.running ? "켜짐" : sys.ai.selected ? "꺼짐" : "받은 모델이 없습니다"}</span>
+                                </div>
+                                <Progress job={sys.ai.job} />
+                            </>
                         )}
-                        {sys && <Progress job={sys.ai.job} />}
                         {jobError && <p className="form-error">{jobError}</p>}
                     </div>
                     {isAdmin && (
@@ -523,8 +580,8 @@ function SettingsPage() {
                             {pcDone && <p className="muted" role="status">{pcDone}</p>}
                             {pcError && <p className="form-error">{pcError}</p>}
                             <h3>음성 인식</h3>
-                            <p className="muted settings-stt">{sys.stt.ready ? `${sys.stt.model} 모델이 준비되어 있습니다. 축어록에서 바로 씁니다.` : `${sys.stt.model} 모델이 아직 없습니다. 축어록을 쓰려면 한 번 받습니다(1.6GB · 인터넷 필요).`}</p>
-                            {!sys.stt.ready && !sys.stt.job.running && <div className="settings-actions"><button type="button" className="fill-button" onClick={downloadStt}>모델 받기</button></div>}
+                            <p className="muted settings-stt">{sys.stt.ready ? `${sys.stt.models.find((row) => row.key === sys.stt.selected)?.label ?? sys.stt.model} 모델을 씁니다. 축어록에서 바로 씁니다.` : `모델이 아직 없습니다. 축어록을 쓰려면 하나를 받으세요(인터넷 필요).`}</p>
+                            <ModelList models={sys.stt.models} job={sys.stt.job} onDownload={(key) => downloadStt(key)} onSelect={sttSelect} onRemove={sttRemove} />
                             <Progress job={sys.stt.job} />
                         </div>
                     )}

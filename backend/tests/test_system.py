@@ -11,7 +11,7 @@ import pytest
 from app import profiles
 from app.core.security import hash_password
 from app.models import AuditLog, Counselor
-from app.services import installer
+from app.services import engine, installer
 
 ROOT = Path(__file__).resolve().parents[2]
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="DPAPI는 윈도에서만")
@@ -27,7 +27,6 @@ def admin(client, db, login_as):
 @pytest.fixture
 def quiet_ai(monkeypatch):
     """바깥(Ollama)에 닿지 않게"""
-    monkeypatch.setattr(installer, "ollama_reachable", lambda timeout=2.0: False)
     monkeypatch.setattr(installer.llm, "status", lambda: {"available": False, "model": "x", "reason": "AI 도우미 서버에 연결할 수 없습니다."})
 
 
@@ -45,6 +44,7 @@ def installed(tmp_path, monkeypatch, quiet_ai):
     monkeypatch.setenv("IEUMNOTE_PROFILE", "시험-학교")
     profiles.write_current("시험-학교")
     monkeypatch.setattr(installer, "STT_MODEL_DIR", home / "models")
+    monkeypatch.setattr(engine, "STT_MODEL_DIR", home / "models")
     signals = []
     monkeypatch.setattr(profiles, "_signal_self", lambda: signals.append("stop"))
     return home, signals
@@ -53,7 +53,7 @@ def installed(tmp_path, monkeypatch, quiet_ai):
 def test_not_installed(client, login_as, admin, quiet_ai, monkeypatch):
     monkeypatch.delenv("IEUMNOTE_PROFILE", raising=False)
     state = client.get("/api/system/state", headers=login_as("test@school.kr")).json()
-    assert state["installed"] is False and state["school"] is None and state["ai"]["installed"] is False and state["stt"]["job"]["running"] is False
+    assert state["installed"] is False and state["school"] is None and state["ai"]["bundled"] is False and state["stt"]["job"]["running"] is False
     assert client.get("/api/system/schools", headers=admin).status_code == 409   # 개발 · 시연 서버엔 학교 칸이 없다
     assert client.post("/api/system/recovery", json={"password": "test-pass-1234"}, headers=admin).status_code == 409
 
@@ -118,7 +118,7 @@ def test_download_jobs(client, admin, installed, monkeypatch):
 
     def fake_stt(job, name):
         job.message = "받는 중"
-        target = installer.stt_model_dir(name)
+        target = installer.STT_MODEL_DIR / name
         target.mkdir(parents=True, exist_ok=True)
         (target / "model.bin").write_bytes(b"x")
         job.message = f"{name} 모델을 받았습니다."
@@ -131,23 +131,20 @@ def test_download_jobs(client, admin, installed, monkeypatch):
         if state["job"]["done"]:
             break
         time.sleep(0.1)
-    assert state["job"] == {"running": False, "progress": 100, "message": "small 모델을 받았습니다.", "error": "", "done": True}
-    assert installer.stt_ready("small") and (home / "models" / "small" / "model.bin").is_file()
+    assert state["job"] == {"running": False, "progress": 100, "message": "small 모델을 받았습니다.", "error": "", "done": True, "target": "small"}
+    assert engine.stt_ready("small") and (home / "models" / "small" / "model.bin").is_file()
 
-    def fake_ai(job):
-        raise RuntimeError("설치 파일 서명을 확인하지 못했습니다.")
-    monkeypatch.setattr(installer, "ai_install", fake_ai)
-    assert client.post("/api/system/ai/install", headers=admin).json() == {"started": True}
+    def fake_llm(job, key):
+        raise RuntimeError("받은 모델 파일이 온전하지 않습니다.")
+    monkeypatch.setattr(installer, "llm_download", fake_llm)
+    for _ in range(100):   # 앞 시험의 받기 작업이 아직 돌고 있으면 기다린다
+        if not installer.llm_job.running:
+            break
+        time.sleep(0.1)
+    assert client.post("/api/system/llm/download", json={"key": "balanced"}, headers=admin).json() == {"started": True}
     for _ in range(50):
         state = client.get("/api/system/state", headers=admin).json()["ai"]
         if not state["job"]["running"]:
             break
         time.sleep(0.1)
-    assert state["job"]["error"] == "설치 파일 서명을 확인하지 못했습니다." and state["job"]["done"] is False and state["ready"] is False
-
-
-def test_ollama_base_and_signature_shape(monkeypatch):
-    monkeypatch.setattr(installer, "LLM_URL", "http://127.0.0.1:11434/v1")
-    assert installer.ollama_base() == "http://127.0.0.1:11434"
-    if sys.platform != "win32":
-        assert installer.signature_valid(Path("x.exe")) == (False, "윈도에서만 확인할 수 있습니다.")
+    assert state["job"]["error"] == "받은 모델 파일이 온전하지 않습니다." and state["job"]["done"] is False and state["ready"] is False

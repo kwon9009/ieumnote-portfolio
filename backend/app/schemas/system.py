@@ -56,20 +56,52 @@ class JobOut(BaseModel):
     message: str
     error: str
     done: bool
+    target: str = ""         # 받는 모델의 키 · 이름
+
+
+class ModelRow(BaseModel):
+    key: str
+    label: str
+    desc: str
+    size: int
+    ram: int
+    ready: bool
+    selected: bool
+    file: str | None = None
 
 
 class SttState(BaseModel):
-    model: str
+    model: str               # 쓰는 모델 이름
     ready: bool
+    selected: str
+    models: list[ModelRow]
     job: JobOut
 
 
-class AiState(BaseModel):
-    installed: bool
+class AiState(BaseModel):   # 내장 엔진(F16-d) + 연결 상태
+    bundled: bool            # 묶음에 llama-server가 있는가(설치형) — 아니면 LLM_URL의 바깥 서버
+    running: bool
+    loading: bool
+    error: str
+    selected: str | None
+    engine_on: bool
+    models: list[ModelRow]
     ready: bool
     model: str
     reason: str | None
     job: JobOut
+
+
+class KeyIn(BaseModel):
+    key: str = Field(min_length=1, max_length=20)
+
+
+class ModelIn(BaseModel):
+    model: str = Field(min_length=1, max_length=30)
+
+
+class EngineIn(BaseModel):
+    on: bool
 
 
 class SchoolInfo(BaseModel):

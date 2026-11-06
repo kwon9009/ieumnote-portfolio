@@ -5031,6 +5031,25 @@ p.assess-sheet {
   accent-color: var(--moss);
 }
 
+.settings-models {  /* AI · 음성 인식 모델 목록 (F16-d) */
+  border-collapse: collapse;
+  margin: 4px 0 10px;
+  width: 100%;
+  max-width: 720px;
+}
+
+.settings-models td {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+.settings-models tr.selected td:first-child {
+  border-left: 3px solid var(--moss);
+  padding-left: 8px;
+}
+
 .settings-backups td {  /* 자동 백업 목록 (F16-c) */
   padding: 4px 14px 4px 0;
   font-size: 14px;

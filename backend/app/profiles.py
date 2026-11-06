@@ -323,6 +323,13 @@ def _signal_self() -> None:
     forced.start()
 
 
+def request_stop(*, delay: float = 0.3) -> None:
+    """부팅 파일이 창이 모두 닫힌 것을 보고 끄라고 했다(/api/system/shutdown, F16-d) — 곱게 끈다(lifespan이 엔진을 끄고 잠금을 푼다). 다시 켜지 않는다"""
+    timer = threading.Timer(delay, _signal_self)
+    timer.daemon = True
+    timer.start()
+
+
 def request_restart(slug: str, *, delay: float = 0.6) -> None:
     """학교를 바꾸거나(current.json) 교내망 설정을 바꾼 뒤: 표시 파일을 두고 잠시 뒤 서버를 끈다 — 응답이 나간 뒤에 꺼지게. 부팅 파일이 다시 켠다"""
     write_current(slug)

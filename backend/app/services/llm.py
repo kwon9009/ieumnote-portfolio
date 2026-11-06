@@ -61,6 +61,18 @@ class OpenAICompatible:
 ADAPTER = OpenAICompatible(LLM_URL, LLM_MODEL, LLM_API_KEY, LLM_TIMEOUT)   # 시험은 이것을 가짜로 바꾼다
 
 
+def use(url: str, model: str) -> None:
+    """내장 엔진이 켜졌다(F16-d, services/engine) — 그 주소 · 모델로 바꿔 끼운다"""
+    global ADAPTER
+    ADAPTER = OpenAICompatible(url, model, "", LLM_TIMEOUT)
+
+
+def use_default() -> None:
+    """엔진이 꺼졌다 — 원래 설정(LLM_URL · LLM_MODEL: 올라마 · 교내망 서버)으로"""
+    global ADAPTER
+    ADAPTER = OpenAICompatible(LLM_URL, LLM_MODEL, LLM_API_KEY, LLM_TIMEOUT)
+
+
 def model_listed(name: str, names: list[str]) -> bool:
     """qwen3:4b-instruct는 그대로, 태그 없는 qwen3는 qwen3:latest와 같다"""
     if name in names:
@@ -69,16 +81,32 @@ def model_listed(name: str, names: list[str]) -> bool:
 
 
 def status() -> dict:
-    """화면 · 요청이 보는 상태 — available이 거짓이면 reason에 할 일 한 줄(서버 켜기 · 모델 받기)"""
+    """화면 · 요청이 보는 상태 — available이 거짓이면 reason에 할 일 한 줄(모델 받기 · 엔진 켜기 · 서버 켜기).
+    내장 엔진(F16-d)이 있으면 그 상태가 먼저 — 모델을 안 받았거나 켜는 중이거나 꺼져 있으면 바깥 서버를 묻지 않는다"""
+    from . import engine   # 늦게 — engine이 이 모듈을 들인다
+    if engine.bundled():
+        chosen = engine.selected()["llm"]
+        if chosen is None or not (engine.model_ready(chosen) or engine.fake() is not None):
+            return {"available": False, "model": "", "reason": "AI 모델을 아직 받지 않았습니다. 학교 설정 → AI 도우미에서 모델을 받으세요(인터넷 필요, 1~5GB)."}
+        if engine.loading():
+            return {"available": False, "model": engine.alias(chosen), "reason": "AI 엔진을 켜는 중입니다(모델을 올리는 데 10~30초). 잠시 뒤 다시 눌러 주세요."}
+        if not engine.running():
+            return {"available": False, "model": engine.alias(chosen), "reason": engine.last_error() or "AI 엔진이 꺼져 있습니다. 학교 설정 → AI 도우미에서 'AI 엔진 켜 두기'를 켜세요."}
+    model = model_name()
     try:
         names = ADAPTER.models()
     except Exception:
-        return {"available": False, "model": LLM_MODEL,
-                "reason": "AI 도우미 서버(Ollama)에 연결할 수 없습니다. 이 PC에 Ollama를 설치해 켜 두세요. 설치하면 PC를 켤 때 저절로 켜집니다."}
-    if names and not model_listed(LLM_MODEL, names):
-        return {"available": False, "model": LLM_MODEL,
-                "reason": f"모델 {LLM_MODEL}이(가) 아직 없습니다. 명령 프롬프트에서 ollama pull {LLM_MODEL} 을 한 번 실행하세요(인터넷 필요, 몇 분)."}
-    return {"available": True, "model": LLM_MODEL, "reason": None}
+        return {"available": False, "model": model,
+                "reason": "AI 도우미 서버에 연결할 수 없습니다. 설치형이면 학교 설정 → AI 도우미에서 모델을 받고, 개발 · 시연 서버면 LLM_URL의 서버(Ollama 등)를 켜 두세요."}
+    if names and not model_listed(model, names):
+        return {"available": False, "model": model,
+                "reason": f"모델 {model}이(가) 아직 없습니다. LLM_URL의 서버에 그 모델을 받아 두세요(Ollama면 ollama pull {model})."}
+    return {"available": True, "model": model, "reason": None}
+
+
+def model_name() -> str:
+    """지금 어댑터의 모델 이름 — 시험의 가짜 어댑터엔 이름이 없을 수 있다"""
+    return getattr(ADAPTER, "model", LLM_MODEL)
 
 
 @contextmanager
@@ -100,10 +128,10 @@ def complete(system: str, user: str, *, max_tokens: int = 900) -> str:
         raise
     except urllib.error.HTTPError as error:
         if error.code == 404:
-            raise LLMError(f"모델 {LLM_MODEL}이(가) 없습니다. ollama pull {LLM_MODEL} 을 실행한 뒤 다시 눌러 주세요.") from None
+            raise LLMError(f"모델 {model_name()}이(가) 없습니다. 학교 설정 → AI 도우미에서 모델을 받은 뒤 다시 눌러 주세요.") from None
         raise LLMError("AI 도우미 서버가 요청을 거절했습니다. 서버 기록을 확인해 주세요.") from None
     except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError):
-        raise LLMError("AI 도우미 서버가 응답하지 않습니다. Ollama가 켜져 있는지 확인하고 다시 눌러 주세요.") from None
+        raise LLMError("AI 도우미 서버가 응답하지 않습니다. 학교 설정 → AI 도우미의 상태를 확인하고 다시 눌러 주세요.") from None
     except Exception:
         raise LLMError("AI 초안을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.") from None
     if not text:
