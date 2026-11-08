@@ -29,6 +29,15 @@ say "파이썬 패키지"
 cd "$APP_DIR/backend"
 .venv/bin/pip install -q -r requirements.txt
 
+say "AI 엔진"
+. "$APP_DIR/deploy/engine.sh"
+ensure_engine "$APP_DIR"
+ENV_FILE="$APP_DIR/backend/.env"
+if ! grep -q '^STT_MODEL_DIR=' "$ENV_FILE"; then   # F17 전에 설치한 서버: 모델 폴더 · 엔진 포트 줄을 더한다
+  printf '\n# 모델(F12 · F16-d) — update.sh가 더함\nSTT_MODEL=small\nSTT_MODEL_DIR=%s/models\nLLM_ENGINE_PORT=11435\n' "$DATA_DIR" >>"$ENV_FILE"
+  echo ".env에 STT_MODEL_DIR · LLM_ENGINE_PORT 추가"
+fi
+
 say "암호화 키(DATA_KEY)"
 . "$APP_DIR/deploy/data_key.sh"
 ensure_data_key "$APP_DIR/backend/.env" "$DATA_DIR/ieumnote.db" "$APP_DIR/backend/.venv/bin/python"
@@ -58,6 +67,13 @@ cd "$APP_DIR/backend"
 systemctl stop ieumnote   # 이행하는 동안 옛 코드가 DB에 쓰지 않게 — 아래 '서비스'에서 다시 켠다
 runuser -u "$SVC_USER" -- env HOME="$DATA_DIR" PYTHONDONTWRITEBYTECODE=1 .venv/bin/alembic upgrade head \
   || die "DB 구조에서 멈췄습니다 — 서비스는 꺼진 채입니다(사이트가 열리지 않음). 위 오류의 마지막 줄대로 고친 뒤 같은 명령: bash $APP_DIR/deploy/update.sh"
+
+say "모델"
+install -d -m 0750 -o "$SVC_USER" -g "$SVC_USER" "$DATA_DIR/models"
+if [ ! -f "$DATA_DIR/models/selected.json" ]; then   # 처음 한 번(F17): 음성 인식 small · AI 경량을 받아 고른다 — 못 받으면 서비스는 그대로 켜고 나중에
+  runuser -u "$SVC_USER" -- env HOME="$DATA_DIR" PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m app.model_cli stt small --select || echo "음성 인식 모델은 나중에: README 5절"
+  runuser -u "$SVC_USER" -- env HOME="$DATA_DIR" PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m app.model_cli llm light --select || echo "AI 모델은 나중에: README 5절"
+fi
 
 say "서비스"
 if ! cmp -s "$APP_DIR/deploy/ieumnote.service" /etc/systemd/system/ieumnote.service; then

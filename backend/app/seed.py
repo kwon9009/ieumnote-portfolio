@@ -56,7 +56,7 @@ def run(bulk: int = 0) -> None:
 
     # ── 상담사 2명 ──────────────────────────────────────────
     seoyeon = Counselor(
-        email="seoyeon@school.kr", name="김서연",
+        email="seoyeon@school.kr", name="김서연", role="admin",   # 시연 서버의 관리자 — 학교 설정의 상담사 계정 · AI 모델 표(F16 · F17)
         password_hash=hash_password(DEMO_PASSWORD),
     )
     jihun = Counselor(

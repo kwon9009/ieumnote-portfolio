@@ -456,7 +456,7 @@ function SettingsPage() {
                         <p className={ai === null ? "muted" : ai.available ? "settings-ai-ok" : "form-error"} data-available={ai?.available}>
                             {ai === null ? "확인 중…" : ai.available ? `연결됨 (${ai.model}). 일지 초안과 축어록 요약을 이 PC 안에서 만듭니다. 학생 이름은 보내지 않습니다.` : ai.reason}
                         </p>
-                        {isAdmin && sys?.installed && sys.ai.bundled && (
+                        {isAdmin && sys?.ai.bundled && (   /* 내장 엔진이 있으면 — 설치형 PC와 시연 서버(F17) */
                             <>
                                 <p className="muted">모델은 이 PC에만 받고 이 PC 안에서만 돕니다. 램이 넉넉할수록 큰 모델이 정확합니다.</p>
                                 <ModelList models={sys.ai.models} job={sys.ai.job} onDownload={llmDownload} onSelect={llmSelect} onRemove={llmRemove} />

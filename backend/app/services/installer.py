@@ -132,7 +132,8 @@ def ai_state() -> dict:
     return {**engine.state(), "ready": bool(status["available"]), "model": status.get("model") or "", "reason": status.get("reason"), "job": llm_job.snapshot()}
 
 
-def llm_download(job: Job, key: str) -> None:
+def llm_download(job: Job, key: str, start_engine: bool = True) -> None:
+    """start_engine: 받은 뒤 고른 모델이면 엔진을 켠다(화면). 명령(model_cli)은 False — 서버가 켜질 때 켠다"""
     row = engine.LLM_MODELS.get(key)
     if row is None:
         raise ValueError(f"받을 수 있는 모델이 아닙니다: {key}")
@@ -155,7 +156,7 @@ def llm_download(job: Job, key: str) -> None:
     chosen = engine.selected()
     if chosen["llm"] is None or not engine.model_ready(chosen["llm"]):
         engine.save_selected(llm=key)
-    if engine.selected()["llm"] == key and engine.selected()["engine_on"]:
+    if start_engine and engine.selected()["llm"] == key and engine.selected()["engine_on"]:
         job.message += " AI 엔진을 켜는 중…"
         engine.start(key)
         for _ in range(engine.LOAD_WAIT * 2):   # 켜질 때까지 작업을 '진행 중'으로 둔다 — 켜진 뒤에 '켜는 중'이 남지 않게. 엔진이 꺼지거나 못 켜도 끝낸다

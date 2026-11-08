@@ -9,9 +9,9 @@
 #   2 계정 · 폴더      서비스 계정 ieumnote(로그인 불가) · DB 폴더 /var/lib/ieumnote
 #   3 GitHub 배포 키   읽기 전용 키를 만들어 보여 주고 멈춘다 → GitHub에 등록한 뒤 다시 실행
 #   4 저장소          /opt/ieumnote 에 받는다(이미 있으면 git pull)
-#   5 빌드            파이썬 패키지(.venv) · 화면(npm run build)
+#   5 빌드            파이썬 패키지(.venv) · 화면(npm run build) · AI 엔진(llama.cpp 서버, deploy/engine.sh — 올라마 불필요)
 #   6 설정            backend/.env — 없을 때만 만든다(시연 비밀번호를 물어본다)
-#   7 DB              alembic upgrade head · 가상 데이터 seed(처음 한 번만)
+#   7 DB · 모델       alembic upgrade head · 가상 데이터 seed(처음 한 번만) · 음성 인식 small(0.5GB) · AI 경량(1.1GB)을 /var/lib/ieumnote/models 에
 #   8 서비스 · HTTPS   systemd(ieumnote.service) · Caddy
 # 방화벽(22 닫기)은 tailscale.sh → firewall.sh 로 따로 한다 — 접속이 끊길 수 있어서 여기서 자동으로 하지 않는다.
 set -euo pipefail
@@ -129,6 +129,8 @@ cd "$APP_DIR/backend"
 cd "$APP_DIR/frontend"
 npm ci --no-audit --no-fund --loglevel=error
 npm run build --silent
+. "$APP_DIR/deploy/engine.sh"   # AI 엔진(llama.cpp 서버) → /opt/ieumnote/llama (F16-d · F17)
+ensure_engine "$APP_DIR"
 
 say "6/8 설정(.env)"
 ENV_FILE="$APP_DIR/backend/.env"
@@ -163,6 +165,10 @@ DEMO_PASSWORD={pw}
 LOGIN_MAX_FAILURES=10
 LOGIN_LOCK_MINUTES=15
 FRONTEND_DIST=../frontend/dist
+# 모델(F12 · F16-d): 음성 인식 · AI 모델은 서비스가 쓸 수 있는 폴더에(ieumnote.service의 ReadWritePaths). 고른 모델은 그 폴더의 selected.json
+STT_MODEL=small
+STT_MODEL_DIR={data_dir}/models
+LLM_ENGINE_PORT=11435
 """
 fd = os.open(env_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
 with os.fdopen(fd, "w") as f:
@@ -190,6 +196,11 @@ if [ ! -f "$DATA_DIR/seeded-at" ]; then
   date >"$DATA_DIR/seeded-at"
 else
   echo "가상 데이터는 $(cat "$DATA_DIR/seeded-at") 에 넣었음 — 다시 넣으려면 README의 '시연 데이터 초기화'"
+fi
+install -d -m 0750 -o "$SVC_USER" -g "$SVC_USER" "$DATA_DIR/models"
+if [ ! -f "$DATA_DIR/models/selected.json" ]; then   # 처음 한 번: 음성 인식 small(0.5GB) · AI 경량(1.1GB)을 받아 고른다 — 못 받으면 나중에(학교 설정 또는 app.model_cli)
+  run_as_svc .venv/bin/python -m app.model_cli stt small --select || echo "음성 인식 모델은 나중에: README 5절"
+  run_as_svc .venv/bin/python -m app.model_cli llm light --select || echo "AI 모델은 나중에: README 5절"
 fi
 
 say "8/8 서비스 · HTTPS"

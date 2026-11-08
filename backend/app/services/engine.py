@@ -219,7 +219,10 @@ def start(key: str | None = None, *, wait: bool = False) -> None:
         log_file = open(llm_dir() / "engine.log", "a", encoding="utf-8") if llm_dir().is_dir() else subprocess.DEVNULL
         flags = subprocess.CREATE_NO_WINDOW if IS_WINDOWS else 0
         try:
-            _state.process = subprocess.Popen(command(key), stdout=log_file, stderr=subprocess.STDOUT, creationflags=flags, close_fds=True)
+            env = dict(os.environ)
+            if not IS_WINDOWS and exe() is not None:   # 리눅스(시연 서버): llama-server 옆의 .so를 찾게
+                env["LD_LIBRARY_PATH"] = str(exe().parent) + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
+            _state.process = subprocess.Popen(command(key), stdout=log_file, stderr=subprocess.STDOUT, creationflags=flags, close_fds=True, env=env)
         except OSError as error:
             _state.error = "AI 엔진을 켜지 못했습니다: " + type(error).__name__
             _state.process = _state.port = None
