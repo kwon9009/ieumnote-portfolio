@@ -257,7 +257,7 @@ function RunResultPage() {
                   {item.crisis_item && <span className="badge-crisis">위기 문항</span>}
                 </span>
                 <span className="result-answer" data-status={item.status}>{answerText(item, detail.mode)}</span>
-                <span className="result-score">{item.score ?? "—"}</span>
+                <span className="result-score">{item.score ?? "-"}</span>
               </div>
               {/* 학생의 말은 그 문항 줄 안에 (화면 표기 규칙 2026-09-10) */}
               {item.note && (

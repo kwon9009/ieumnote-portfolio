@@ -54,7 +54,7 @@ function RestorePage() {
       <h1 className="brand">이음노트</h1>
       <section className="login setup">
         <h2>백업 파일에서 복원</h2>
-        <p className="muted">다른 PC에서 쓰던 백업 파일(.inbak)과 그 학교에서 쓰던 이메일 · 비밀번호를 넣으세요. 계정 · 기록이 그대로 돌아옵니다.</p>
+        <p className="muted">다른 PC에서 쓰던 백업 파일(.inbak)과 그 학교에서 쓰던 이메일과 비밀번호를 넣으세요. 계정과 기록이 그대로 돌아옵니다.</p>
         <form onSubmit={handleSubmit}>
           <label>
             백업 파일

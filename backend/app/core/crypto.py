@@ -21,7 +21,7 @@ try:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 except ImportError:  # pip 설치를 건너뛰었을 때 처음 보는 문장이 이것이어야 한다
-    raise RuntimeError("cryptography 패키지가 없습니다 — backend 폴더에서:  .venv\\Scripts\\python.exe -m pip install -r requirements.txt") from None
+    raise RuntimeError("cryptography 패키지가 없습니다. backend 폴더에서:  .venv\\Scripts\\python.exe -m pip install -r requirements.txt") from None
 
 from .config import DATA_KEY
 
@@ -66,7 +66,7 @@ def decrypt(token, aad: str, key: bytes = FIELD_KEY) -> bytes:
     """encrypt의 반대. 풀 수 없으면 DecryptError — 원인 예외를 이어 붙이지 않는다(오류 기록에 평문 · 키 조각이 따라 나오지 않게)"""
     plaintext = _open(token, aad, key)
     if plaintext is None:
-        raise DecryptError(f"암호문을 풀 수 없습니다: {aad} — DATA_KEY가 이 DB의 키인지, 값이 바뀌지 않았는지 확인하세요")
+        raise DecryptError(f"암호문을 풀 수 없습니다: {aad}. DATA_KEY가 이 DB의 키인지, 값이 바뀌지 않았는지 확인하세요")
     return plaintext
 
 
@@ -98,7 +98,7 @@ def pack(value, block: int, grow: bool = False) -> bytes:
     (수준 이름 · 알림 내용처럼 등록 검사에서 길어질 수 있는 글 — 위기 응답 저장이 실패하는 것보다 길이가 드러나는 편이 낫다). 오류 문장에 값은 싣지 않는다"""
     data = json.dumps(value, ensure_ascii=False).encode("utf-8")
     if len(data) > block and not grow:
-        raise ValueError(f"값이 채움 크기({block}바이트)보다 깁니다 — 이 칸의 채움 크기를 늘리세요")
+        raise ValueError(f"값이 채움 크기({block}바이트)보다 깁니다. 이 칸의 채움 크기를 늘리세요")
     return pad(data, block)
 
 

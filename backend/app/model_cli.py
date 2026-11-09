@@ -35,8 +35,8 @@ def _run(target, job: installer.Job, *args) -> None:
 def main(argv: list[str]) -> int:
     if len(argv) >= 2 and argv[1] == "show":
         chosen = engine.selected()
-        print("AI 모델:", ", ".join(f"{row['key']}({'있음' if row['ready'] else '없음'})" for row in engine.llm_models()), "· 고른 것:", chosen["llm"] or "없음", "· 엔진 켜 두기:", chosen["engine_on"])
-        print("음성 인식:", ", ".join(f"{row['key']}({'있음' if row['ready'] else '없음'})" for row in engine.stt_models()), "· 고른 것:", chosen["stt"])
+        print("AI 모델:", ", ".join(f"{row['key']}({'있음' if row['ready'] else '없음'})" for row in engine.llm_models()), "| 고른 것:", chosen["llm"] or "없음", "| 엔진 켜 두기:", chosen["engine_on"])
+        print("음성 인식:", ", ".join(f"{row['key']}({'있음' if row['ready'] else '없음'})" for row in engine.stt_models()), "| 고른 것:", chosen["stt"])
         return 0
     if len(argv) < 3 or argv[1] not in ("llm", "stt"):
         print(__doc__)
@@ -70,7 +70,7 @@ def main(argv: list[str]) -> int:
     except Exception as error:   # 까닭 한 줄 — 키 · 값 없음
         print("받지 못했습니다:", str(error)[:300])
         return 1
-    print(f"끝 ({time.monotonic() - started:.0f}초)" + (" — 골랐습니다." if select else ""))
+    print(f"끝 ({time.monotonic() - started:.0f}초)" + (" 골랐습니다." if select else ""))
     return 0
 
 

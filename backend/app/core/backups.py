@@ -51,7 +51,7 @@ TEMP_MAX_AGE = 3600           # 이보다 오래 남은 임시 파일은 죽은 
 REINDEX_KIND = "pre-reindex-raw"   # --reindex 전 바이트 그대로 봉한 보관 파일(F5-2c) — 잃는 기록이 없으니 KEEP_DAYS가 지나면 지운다
 NAME = re.compile(r"^이음노트-(?P<kind>백업|복구전)-(?P<db>.+)-(?P<stamp>\d{8}-\d{6})(?:-(?P<n>\d+))?\.inbak$")
 TEMP = re.compile(r"^\.이음노트-.+\.inbak\.\d+\.tmp$")
-CARRIED = re.compile(r"^복구 전 기록(?:\([^)]*\))? · ")   # 복구로 옮겨 붙인 접속기록의 머리(core/restores.MARK) — 풀어 보기 기록을 읽을 때 뗀다
+CARRIED = re.compile(r"^복구 전 기록(?:\([^)]*\))?(?: · |: )")   # text-ok: 복구로 옮겨 붙인 접속기록의 머리(core/restores.MARK) — 풀어 보기 기록을 읽을 때 뗀다. F18-e 전 줄은 ' · ', 지금은 ': '
 KIND_LABEL = {"auto": "자동", "manual": "수동", "command": "명령"}
 
 # 상담사가 보는 한 줄(관리 창 · 503) — 까닭과 할 일만, 경로 · 키 · 값 없음. 출력 줄이라 윈도 기본 인코딩(cp949)에 있는 글자만 쓴다
@@ -323,7 +323,7 @@ def snapshot(db_file: Path) -> tuple[bytes, str | None] | None:
     except sqlite3.DatabaseError as error:   # DB가 아닌 파일 · 상한 파일 · 디스크 읽기 오류
         if ((getattr(error, "sqlite_errorcode", None) or 0) & 0xFF) == SQLITE_CORRUPT:
             kind = "db_check"   # 상한 DB(잘린 파일 등) — 기다려도 낫지 않는다
-        log.warning("DB를 읽다 오류 · 대상 DB: %s · %s", db_file, getattr(error, "sqlite_errorname", None) or type(error).__name__)
+        log.warning("DB를 읽다 오류, 대상 DB: %s, %s", db_file, getattr(error, "sqlite_errorname", None) or type(error).__name__)
     finally:
         source.close()
         memory.close()
@@ -339,7 +339,7 @@ def _take(source: sqlite3.Connection, memory: sqlite3.Connection, db_file: Path)
         raise BackupError("busy_db")
     problems = integrity_problems(memory)
     if problems:
-        log.warning("DB 검사에서 문제 · 대상 DB: %s · %s", db_file, " / ".join(problems[:5]))   # 색인 이름 · 줄 번호만(값 없음)
+        log.warning("DB 검사에서 문제, 대상 DB: %s, %s", db_file, " / ".join(problems[:5]))   # 색인 이름 · 줄 번호만(값 없음)
         raise BackupError("db_check")
     tables = {name for (name,) in memory.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     if not tables - {"sqlite_sequence"}:
@@ -711,7 +711,7 @@ def _make(db_file: Path, kind: str, counselor_id: int | None, ip: str | None) ->
     blob = _seal(data, meta)
     path = write_sealed(folder, file_name(db_file.stem, now), blob, hashlib.sha256(data).digest(), db_file)
     prune(folder, db_file.stem, now)
-    audit(db_file, "backup", f"{KIND_LABEL[kind]} · {path.name}", counselor_id, ip)
+    audit(db_file, "backup", f"{KIND_LABEL[kind]}, {path.name}", counselor_id, ip)
     return path
 
 
@@ -730,7 +730,7 @@ def audit(db_file: Path, action: str, detail: str, counselor_id: int | None = No
             connection.execute("INSERT INTO audit_logs (counselor_id, action, target_type, target_id, ip, detail, created_at) "
                                "VALUES (?, ?, 'db', NULL, ?, ?, CURRENT_TIMESTAMP)", (counselor_id, action, ip, detail[:200]))
     except sqlite3.Error as error:
-        log.warning("접속기록을 남기지 못함(%s) · 대상 DB: %s · %s", action, db_file, type(error).__name__)
+        log.warning("접속기록을 남기지 못함(%s), 대상 DB: %s, %s", action, db_file, type(error).__name__)
 
 
 def _fail(db_file: Path, error: BackupError, slot: str = "failure") -> None:
@@ -740,13 +740,13 @@ def _fail(db_file: Path, error: BackupError, slot: str = "failure") -> None:
     state["attention_seen"] = ("db" if error.kind == "db_check" else "backup", 0.0)   # 헤더 표시는 바로 '문제'로 — 다음 폴링이 새로 보되, 느려도 그사이 점이 사라지지 않게
     if state.get("logged") != error.kind:   # 같은 실패는 서버 기록에 한 번만(종류가 바뀌면 다시)
         state["logged"] = error.kind
-        log.warning("백업하지 못했습니다(%s) · 대상 DB: %s · 폴더: %s", error.kind, db_file, folder_for(db_file))
+        log.warning("백업하지 못했습니다(%s), 대상 DB: %s, 폴더: %s", error.kind, db_file, folder_for(db_file))
 
 
 def _unexpected(db_file: Path, what: str) -> BackupError:
     """예상하지 못한 오류(except 안에서 부른다) — 원인(traceback)은 서버 기록에 한 번만"""
     if _state.setdefault(str(db_file), {}).get("logged") != "unexpected":
-        log.exception("%s 중 예상하지 못한 오류 · 대상 DB: %s", what, db_file)
+        log.exception("%s 중 예상하지 못한 오류, 대상 DB: %s", what, db_file)
     return BackupError("unexpected")
 
 
@@ -819,7 +819,7 @@ def _see_attention(db_file: Path) -> None:
         state["attention_seen"] = ("backup", time.monotonic())
         if not state.get("attention_logged"):
             state["attention_logged"] = True
-            log.exception("백업 상태를 보지 못함(헤더 표시) · 대상 DB: %s", db_file)
+            log.exception("백업 상태를 보지 못함(헤더 표시), 대상 DB: %s", db_file)
 
 
 # ── 주 1회 풀어 보기 ──────────────────────────────────────────
@@ -892,7 +892,7 @@ def check_if_due(db_file: Path) -> str | None:
     today, failed = now_kst().date(), _failed_name(last)
     target = next((item for item in mine if item.path.name == failed), None) or next((item for item in mine if item.at.date() < today), mine[0])
     problem = verify_file(target.path)
-    audit(db_file, "check_backup", f"자동 · {target.path.name} · " + (f"실패: {problem}" if problem else "이상 없음"))
+    audit(db_file, "check_backup", f"자동, {target.path.name}, " + (f"실패: {problem}" if problem else "이상 없음"))
     if problem:
         _fail(db_file, BackupError("check"), slot="check_failure")
     else:
@@ -923,9 +923,9 @@ def _due(last: tuple[datetime, str] | None) -> bool:
 def _failed_name(last: tuple[datetime, str] | None) -> str | None:
     """마지막 풀어 보기가 실패였으면 그 파일 이름 — 기록은 '자동 · <파일> · 실패: <까닭>'.
     복구로 옮겨 붙인 줄(F5-2c)은 앞에 '복구 전 기록' 머리가 붙어 있다 — 떼고 본다(복구 뒤에도 상한 파일을 다시 보게)"""
-    if not last or " · 실패: " not in last[1]:
+    if not last or ("실패: " not in last[1]):
         return None
-    parts = CARRIED.sub("", last[1]).split(" · ")
+    parts = re.split(r" · |, ", CARRIED.sub("", last[1]))   # text-ok: F18-e 전 줄은 ' · ', 지금은 ', '
     return parts[1] if len(parts) > 2 else None
 
 

@@ -20,13 +20,13 @@ def main(argv: list[str]) -> int:
     try:
         from faster_whisper import download_model
     except ImportError:
-        print("faster-whisper 패키지가 없습니다 — 먼저:  .venv\\Scripts\\python.exe -m pip install -r requirements.txt")
+        print("faster-whisper 패키지가 없습니다. 먼저:  .venv\\Scripts\\python.exe -m pip install -r requirements.txt")
         return 1
     target = STT_MODEL_DIR / name
     if (target / "model.bin").is_file():
         print(f"이미 있습니다: {target}")
         return 0
-    print(f"{name} 모델을 받습니다 → {target}  (turbo 약 1.6GB · small 약 0.5GB — 인터넷 속도에 따라 몇 분)")
+    print(f"{name} 모델을 받습니다 → {target}  (turbo 약 1.6GB, small 약 0.5GB. 인터넷 속도에 따라 몇 분)")
     download_model(name, output_dir=str(target))
     size = sum(item.stat().st_size for item in target.rglob("*") if item.is_file())
     print(f"받았습니다: {target} ({size / 2**20:.0f}MB). .env의 STT_MODEL={name} 이면 서버가 이 모델을 씁니다.")

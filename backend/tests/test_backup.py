@@ -601,7 +601,7 @@ def test_api_status_and_back_up_now(client, login_as, tmp_path):
     files = made_files(tmp_path / "backups")
     assert len(files) == 1 and files[0].name.startswith("이음노트-백업-test-")
     me = raw(path, "SELECT id FROM counselors WHERE email = 'test@school.kr'")[0][0]
-    assert raw(path, "SELECT counselor_id, target_type, detail FROM audit_logs WHERE action = 'backup'") == [(me, "db", f"수동 · {files[0].name}")]
+    assert raw(path, "SELECT counselor_id, target_type, detail FROM audit_logs WHERE action = 'backup'") == [(me, "db", f"수동, {files[0].name}")]
     assert (sorted(repo_backups.iterdir()) if repo_backups.is_dir() else None) == before
 
 
@@ -707,7 +707,7 @@ def test_daily_backup_when_the_server_starts(client, tmp_path, monkeypatch):
     with TestClient(main.app):
         assert wait_until(lambda: made_files(tmp_path / "backups") and not backups.status(db_file)["running"])
     assert len(made_files(tmp_path / "backups")) == 1
-    assert [row[0].split(" · ")[0] for row in raw(path, "SELECT detail FROM audit_logs WHERE action = 'backup'")] == ["자동"]
+    assert [row[0].split(", ")[0] for row in raw(path, "SELECT detail FROM audit_logs WHERE action = 'backup'")] == ["자동"]
     assert raw(path, "SELECT counselor_id FROM audit_logs WHERE action = 'backup'") == [(None,)]
     with TestClient(main.app):
         assert wait_until(lambda: not backups.status(db_file)["running"])
@@ -749,7 +749,7 @@ def test_second_server_on_the_same_db_does_not_start(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "engine", engine)
     monkeypatch.setattr(server_lock, "SERVER_WAIT", 0.3)
     with TestClient(main.app):
-        with pytest.raises(RuntimeError, match=rf"이 DB로 켜진 서버가 이미 있거나 복구 중입니다\(서버 PID {os.getpid()} "):   # 쥔 쪽을 말한다
+        with pytest.raises(RuntimeError, match=rf"이 DB로 켜진 서버가 이미 있거나 복구 중입니다\(서버 PID {os.getpid()}, "):   # 쥔 쪽을 말한다
             with TestClient(main.app):
                 pass
     lock = server_lock.hold(path)   # 복구 중
@@ -873,7 +873,7 @@ def test_weekly_check_opens_the_newest_backup(client, tmp_path):
     path = small_db(tmp_path / "school" / "test.db")
     made = backups.run(path, "manual")
     assert backups.check_if_due(path) == "이상 없음"
-    assert raw(path, "SELECT detail FROM audit_logs WHERE action = 'check_backup'") == [(f"자동 · {made.name} · 이상 없음",)]
+    assert raw(path, "SELECT detail FROM audit_logs WHERE action = 'check_backup'") == [(f"자동, {made.name}, 이상 없음",)]
     assert backups.check_if_due(path) is None   # 일주일 안엔 다시 하지 않는다
     with sqlite3.connect(path) as con:   # 지난 풀어 보기를 8일 전으로 — 다시 본다
         con.execute("UPDATE audit_logs SET created_at = datetime('now', '-8 days') WHERE action = 'check_backup'")
@@ -931,7 +931,7 @@ def test_backup_command(client, tmp_path):
     out = done.stdout.decode("cp949")
     assert done.returncode == 0 and "백업했습니다" in out and str(path) in out and b"Error" not in done.stderr
     assert len(made_files(tmp_path / "backups")) == 1
-    assert raw(path, "SELECT detail FROM audit_logs WHERE action = 'backup'")[0][0].startswith("명령 · ")
+    assert raw(path, "SELECT detail FROM audit_logs WHERE action = 'backup'")[0][0].startswith("명령, ")
     missing = tmp_path / "nope" / "missing.db"
     env["DATABASE_URL"] = f"sqlite:///{missing.as_posix()}"
     done = subprocess.run([sys.executable, "-m", "app.backup"], cwd=BACKEND, env=env, capture_output=True)
@@ -952,7 +952,7 @@ def test_monthly_report_shows_backup_rows(db):
                 AuditLog(action="check_backup", target_type="db", detail="자동 · 이음노트-백업-test-20261029-090000.inbak · 실패: 손상", created_at=at)])
     db.commit()
     text = audit_report.report(db, f"{now_kst():%Y-%m}")
-    assert "(자동 · 명령): backup 1 · check_backup 1" in text and "(없는 계정)" not in text
+    assert "(자동, 명령): backup 1, check_backup 1" in text   # 951~952의 옛 형식(' · ') 줄도 새 보고서가 읽는다(F18-e) and "(없는 계정)" not in text
     assert "백업 풀어 보기 실패" in text
 
 

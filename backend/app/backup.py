@@ -26,7 +26,7 @@ def main() -> int:
     if db_file is None:
         print("이 DB는 백업하지 않습니다(SQLite 파일이 아님).")
         return 1
-    print(f"백업 · 대상 DB: {db_file}")
+    print(f"백업, 대상 DB: {db_file}")
     try:
         made = backups.run(db_file, "command")
     except backups.BackupError as error:

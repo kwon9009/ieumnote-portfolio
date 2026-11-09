@@ -1,9 +1,9 @@
-"""복구 명령 (F5-2c) — python -m app.restore: 백업 목록 · 미리 보기(학생마다 바뀌는 것 · 확인 글자) · --yes(복구 전 백업 → 접속기록 · 알림 확인 ·
-순번 · 홈 메모 → 바꿔 넣기 → 다시 검사) · --reindex(색인만 상한 DB 고치기).
+"""복구 명령 (F5-2c) — python -m app.restore: 백업 목록, 미리 보기(학생마다 바뀌는 것, 확인 글자), --yes(복구 전 백업 → 접속기록, 알림 확인 ·
+순번, 홈 메모 → 바꿔 넣기 → 다시 검사), --reindex(색인만 상한 DB 고치기).
 
 명령은 프로세스 안에서 restore.main(…, db_file=)로 부른다 — 대상 DB를 늘 직접 줘서 개발 DB로 가는 길이 없게(conftest의 DATABASE_URL 가드도 지킨다).
 출력은 모든 길에서 윈도 기본 인코딩(cp949)으로 바뀌는지 본다(run). cp949 하위 프로세스 하나와 옛 이행 단계(alembic)만 하위 프로세스로 돌린다.
-시각(만든 시각 · 연 시각 · 시작 시각)은 직접 넣는다 — 기본값은 초 단위라 같은 초에 지우고 다시 쓴 줄이 '같은 줄'이 된다.
+시각(만든 시각, 연 시각, 시작 시각)은 직접 넣는다 — 기본값은 초 단위라 같은 초에 지우고 다시 쓴 줄이 '같은 줄'이 된다.
 """
 import logging
 import os
@@ -33,7 +33,7 @@ from app.models import (Assessment, AssessmentRun, AuditLog, Case, Counselor, Ex
 BACKEND = Path(__file__).resolve().parents[1]
 HEAD = restores.code_head()[0]
 PLAIN_STEP = "d0e1f2a3b4c5"   # 칸 암호화 바로 앞 이행 단계
-SECRET = "SECRET-7f3a"         # 내용 칸에 넣는 표지 — 출력 · 메모 줄에 나오면 안 된다
+SECRET = "SECRET-7f3a"         # 내용 칸에 넣는 표지 — 출력, 메모 줄에 나오면 안 된다
 TYPES = {f"{table}.{column}": column_type for table, column, column_type in encrypted_columns()}
 T0 = datetime(2026, 10, 1, 9)   # 백업 전 기록의 시각
 
@@ -61,7 +61,7 @@ def edit(path: Path):
 
 
 def build(path: Path) -> None:
-    """가상 학교 DB(이행 단계 = 코드의 head): 상담사 둘 · 학생 둘(한 명은 담당 없음) · 케이스 · 일지 둘 · 검사 · 알림 · 메모 · 접속기록"""
+    """가상 학교 DB(이행 단계 = 코드의 head): 상담사 둘, 학생 둘(한 명은 담당 없음), 케이스, 일지 둘, 검사, 알림, 메모, 접속기록"""
     engine = make_engine(f"sqlite:///{path}")
     Base.metadata.create_all(engine)
     engine.dispose()
@@ -89,13 +89,13 @@ def build(path: Path) -> None:
 
 
 def business(path: Path) -> dict:
-    """접속기록 · 순번 · 메모를 뺀 모든 표의 줄(DB 그대로의 값 — 암호문도 글자 그대로). 메모는 복구가 '되돌아간 기록'을 더하므로 따로 본다"""
+    """접속기록, 순번, 메모를 뺀 모든 표의 줄(DB 그대로의 값 — 암호문도 글자 그대로). 메모는 복구가 '되돌아간 기록'을 더하므로 따로 본다"""
     tables = [name for (name,) in raw(path, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('audit_logs', 'sqlite_sequence', 'memos') ORDER BY name")]
     return {table: raw(path, f"SELECT * FROM {table} ORDER BY rowid") for table in tables}
 
 
 def sealed(source: Path, out: Path, **meta) -> Path:
-    """DB 파일 바이트를 백업 형식으로(메타를 고쳐서) — 옛 이행 단계 · 다른 DB 이름 · 보관 파일 · 상한 DB 같은 백업을 만든다"""
+    """DB 파일 바이트를 백업 형식으로(메타를 고쳐서) — 옛 이행 단계, 다른 DB 이름, 보관 파일, 상한 DB 같은 백업을 만든다"""
     data = source.read_bytes()
     out.write_bytes(backup_format.seal(data, {"made": now_kst().isoformat(), "db": "school.db", "step": HEAD, "kind": "manual", "bytes": len(data), **meta}))
     return out
@@ -113,7 +113,7 @@ def opened(path: Path) -> tuple[dict, sqlite3.Connection]:
 
 
 def leftovers(path: Path) -> list[str]:
-    """DB 폴더에 남은 임시 · 평문 사본(복구중 임시 파일 · 다른 .db)"""
+    """DB 폴더에 남은 임시, 평문 사본(복구중 임시 파일, 다른 .db)"""
     return sorted(item.name for item in path.parent.iterdir() if "복구중" in item.name or (item.suffix == ".db" and item != path))
 
 
@@ -223,10 +223,10 @@ def old_backup(old_db: Path, tmp_path: Path) -> Path:
     return sealed(copy, tmp_path / "old.inbak", step=PLAIN_STEP)
 
 
-# ── 목록 · 쓰는 법 ───────────────────────────────────────────
+# ── 목록, 쓰는 법 ───────────────────────────────────────────
 
 def test_list_shows_backups_newest_first(made, capsys):
-    """인자 없이: 이 DB의 백업이 새것부터 · 만든 방법 · 다른 키 · 복구 전 · 상한 DB 보관 표시 · 따옴표 친 경로, 가장 새 백업의 미리 보기 명령. DB는 그대로"""
+    """인자 없이: 이 DB의 백업이 새것부터, 만든 방법, 다른 키, 복구 전, 상한 DB 보관 표시, 따옴표 친 경로, 가장 새 백업의 미리 보기 명령. DB는 그대로"""
     db_file, backup, before = made
     folder = db_file.parent / "backups"
     other = folder / "이음노트-백업-school-20261001-090000.inbak"
@@ -239,7 +239,7 @@ def test_list_shows_backups_newest_first(made, capsys):
     assert code == 0 and f'"{backup}"' in lines[0] and "수동" in lines[0]
     assert "상한 DB 보관(복구에 쓰지 않음)" in lines[1] and "복구 전" in lines[2] and "다른 키(이 키로 열 수 없음)" in lines[3]
     assert f'app.restore "{backup}"' in out and business(db_file) == before
-    assert out.splitlines()[1] == "지금 DB: 이상 없음" and "복구 전 · 보관 파일 2개(가장 오래된 것 2026-10-02, " in out and "앱이 지우지 않습니다" in out
+    assert out.splitlines()[1] == "지금 DB: 이상 없음" and "복구 전 보관 파일 2개(가장 오래된 것 2026-10-02, " in out and "앱이 지우지 않습니다" in out
 
 
 def test_list_when_the_usb_is_missing(made, monkeypatch, capsys):
@@ -259,7 +259,7 @@ def test_drive_hint_uses_the_real_folder():
 
 
 def test_wrong_usage(capsys, tmp_path):
-    """--yes만 · 파일 둘 · 확인 글자 없는 --yes → 쓰는 법(끝 코드 2)"""
+    """--yes만, 파일 둘, 확인 글자 없는 --yes → 쓰는 법(끝 코드 2)"""
     for args in (["--yes"], ["a", "b"], ["a.inbak", "--yes"], ["a.inbak", "--yes", "--reindex"]):
         assert restore.main(args, db_file=tmp_path / "x.db") == 2, args
     out = capsys.readouterr().out
@@ -293,7 +293,7 @@ def test_preview_changes_nothing_but_one_audit_row(made, monkeypatch, capsys):
     assert business(db_file) == after and raw(db_file, "SELECT * FROM memos") == memos
     assert len(raw(db_file, "SELECT id FROM audit_logs")) == rows + 1
     assert raw(db_file, "SELECT counselor_id, target_type, ip, detail FROM audit_logs WHERE action = 'restore_check'") == [
-        (None, "db", "192.168.0.5", f"명령 · {restore._user()} · {backup.name} · 미리 보기")]
+        (None, "db", "192.168.0.5", f"명령, {restore._user()}, {backup.name}, 미리 보기")]
     assert not pre_restore_files(db_file) and leftovers(db_file) == []
 
 
@@ -333,7 +333,7 @@ def many(path: Path) -> dict:
 
 def test_preview_lists_what_each_student_loses(made, capsys):
     """미리 보기: 규칙마다 그 학생 한 줄 — 지금 맡은 상담사(지금 DB 기준)로 묶고, 먼저 볼 학생이 앞, 맨 끝에 '먼저 볼 학생' 요약.
-    오늘 시작해 아직 제출 전인 검사는 맨 위에. 내용(일지 · 메모 · 알림 내용 · 케이스 요약 · 일정 메모 · 외부 결과 요약)은 찍지 않는다"""
+    오늘 시작해 아직 제출 전인 검사는 맨 위에. 내용(일지, 메모, 알림 내용, 케이스 요약, 일정 메모, 외부 결과 요약)은 찍지 않는다"""
     db_file, _backup, _ = made
     ids = many(db_file)
     backup = backups.run(db_file, "manual")
@@ -350,7 +350,7 @@ def test_preview_lists_what_each_student_loses(made, capsys):
         session.get(Case, 107).risk_level = "crisis"   # 7 위험도 위기 → 관찰
         session.get(Case, 108).status, session.get(Case, 108).closed_at = "closed", datetime(2026, 10, 30, 10)   # 8 종결 → 진행 중
         session.add(RiskAlert(student_id=ids[9], item_no=9, source="assessment_item", detail=f"9번 {SECRET}", created_at=datetime(2026, 10, 30, 10, 12)))   # 9 알림
-        session.add(AssessmentRun(id=210, student_id=ids[10], assessment_id="phq_a", mode="paper", started_at=today))   # 10 검사(오늘 시작 · 제출 전)
+        session.add(AssessmentRun(id=210, student_id=ids[10], assessment_id="phq_a", mode="paper", started_at=today))   # 10 검사(오늘 시작, 제출 전)
         session.get(AssessmentRun, 111).finished_at = datetime(2026, 10, 30, 11)   # 11 검사 제출 → 제출 전
         session.add(SessionNote(id=212, case_id=112, counselor_id=me.id, held_at=datetime(2026, 10, 30, 13), content=f"새 상담 {SECRET}", created_at=today))   # 12 일지
         session.get(SessionNote, 113).content = f"고친 상담 {SECRET}"   # 13 고친 일지
@@ -360,7 +360,7 @@ def test_preview_lists_what_each_student_loses(made, capsys):
         session.get(ScheduleItem, 116).status = "cancelled"   # 16 일정 바뀜
         session.add(ExternalResult(student_id=ids[17], test_name="MMPI-A", administered_at=datetime(2026, 10, 29), summary=f"요약 {SECRET}",
                                    recorded_by=me.id, created_at=today))   # 17 외부 결과
-        session.add(RiskAlert(student_id=ids[18], item_no=9, source="crisis_item_skipped", detail="담당 없는 학생", created_at=datetime(2026, 10, 30, 10, 30)))   # 18 담당 없음 묶음 · 건너뜀은 확인 권장
+        session.add(RiskAlert(student_id=ids[18], item_no=9, source="crisis_item_skipped", detail="담당 없는 학생", created_at=datetime(2026, 10, 30, 10, 30)))   # 18 담당 없음 묶음, 건너뜀은 확인 권장
         session.add(ScheduleItem(counselor_id=me.id, kind="admin", title=f"회의 {SECRET}", starts_at=datetime(2026, 10, 31, 15), created_at=today))   # 학생 없는 일정
         session.delete(session.get(Memo, 50))
         me.password_hash = "hash-9"
@@ -385,7 +385,7 @@ def test_preview_lists_what_each_student_loses(made, capsys):
     assert mine < lines.index(line(4)) < none < lines.index(line(18))   # 지금 맡은 사람으로 묶는다 — 담당 없음은 끝에
     assert lines.index(line(3)) < lines.index(line(1))   # 먼저 볼 학생(담당 풀림)이 '새로 등록'보다 앞
     assert lines.index(next(text for text in lines if text.startswith("  오늘 시작해 제출 전인 검사: 1-5-10 학생10"))) < mine
-    other = next(text for text in lines if "학생과 상관없는 것" in text).split(": ", 1)[1].split(" · ")
+    other = next(text for text in lines if "학생과 상관없는 것" in text).split(": ", 1)[1].split(", ")
     assert set(other) == {"학생 없는 일정 1", "지운 메모 다시 나타남 1", "새 계정 new@school.kr", "비밀번호가 백업 때 것으로 돌아가는 계정 me@school.kr"}   # 새로 쓴 메모는 복구해도 남는다
     summary = next(text for text in lines if text.startswith("  먼저 볼 학생"))
     assert lines[lines.index(summary) + 1].startswith("  접속기록")   # 4번 묶음의 맨 끝 줄
@@ -394,8 +394,8 @@ def test_preview_lists_what_each_student_loses(made, capsys):
 
 
 def test_long_lists_fold_new_students_and_end_with_a_summary(made, capsys):
-    """명단 올리기 뒤: '새로 등록'만 있는 학생은 한 줄로 접고, 먼저 볼 학생은 묶음 맨 앞 · 맨 끝 요약 줄에.
-    백업 뒤에 자살위험 · 관심군 표시를 넣은 새 학생은 접지 않는다(명단을 다시 올려도 표시는 돌아오지 않는다)"""
+    """명단 올리기 뒤: '새로 등록'만 있는 학생은 한 줄로 접고, 먼저 볼 학생은 묶음 맨 앞, 맨 끝 요약 줄에.
+    백업 뒤에 자살위험, 관심군 표시를 넣은 새 학생은 접지 않는다(명단을 다시 올려도 표시는 돌아오지 않는다)"""
     db_file, backup, _ = made
     with edit(db_file) as session:
         for number in range(1, 8):
@@ -404,14 +404,14 @@ def test_long_lists_fold_new_students_and_end_with_a_summary(made, capsys):
         session.get(Student, 1).suicide_risk = True
     code, out = run(capsys, backup, db_file=db_file)
     assert code == 0 and "새로 등록한 학생 5명(다른 기록 없음): 복구하면 명단에서 빠짐" in out and "1-9-01 새학생1" not in out
-    assert "1-9-02 새학생2: 새로 등록(복구하면 명단에서 빠짐) · 자살위험 표시(백업 뒤 넣음)" in out
-    assert "1-9-03 새학생3: 새로 등록(복구하면 명단에서 빠짐) · 우선관리군(백업 뒤 넣음)" in out
-    assert "  먼저 볼 학생 3명(알림 · 위험 표시 · 담당 · 일정 시각 · 동의 · 자리): 1-9-02 새학생2 · 1-9-03 새학생3 · 2-1-07 강하루" in out
+    assert "1-9-02 새학생2: 새로 등록(복구하면 명단에서 빠짐), 자살위험 표시(백업 뒤 넣음)" in out
+    assert "1-9-03 새학생3: 새로 등록(복구하면 명단에서 빠짐), 우선관리군(백업 뒤 넣음)" in out
+    assert "  먼저 볼 학생 3명(알림, 위험 표시, 담당, 일정 시각, 동의, 자리): 1-9-02 새학생2, 1-9-03 새학생3, 2-1-07 강하루" in out
 
 
 def test_every_column_change_is_listed(made, capsys):
-    """같은 줄이면 모든 칸을 견준다 — 일정 시각 · 상담 동의 · 자리 · 이름 · 케이스 상태 · 일지 날짜 · 되살린 일지 · 검사 응답이 백업 때로 돌아가는 것도
-    학생 줄에 나온다(일정 시각 · 동의 · 자리는 먼저 볼 것). 바뀐 것이 이것뿐이어도 '없음'이라고 하지 않는다"""
+    """같은 줄이면 모든 칸을 견준다 — 일정 시각, 상담 동의, 자리, 이름, 케이스 상태, 일지 날짜, 되살린 일지, 검사 응답이 백업 때로 돌아가는 것도
+    학생 줄에 나온다(일정 시각, 동의, 자리는 먼저 볼 것). 바뀐 것이 이것뿐이어도 '없음'이라고 하지 않는다"""
     db_file, _backup, _ = made
     with edit(db_file) as session:
         session.add(Student(id=3, name="한이든", school_year=2026, grade=1, class_no=1, number=1, counselor_id=1, created_at=T0))
@@ -431,17 +431,17 @@ def test_every_column_change_is_listed(made, capsys):
         session.get(AssessmentRun, 40).responses = [{"no": 1, "value": 2}]
     code, out = run(capsys, backup, db_file=db_file)
     line = next(text for text in out.splitlines() if "2-4-07 강하루나:" in text)
-    for item in ("자리 2026학년도 2-4-07 → 2026학년도 2-1-07", "이름 · 생년월일 → 고치기 전으로", "케이스 모니터링 → 진행 중",
+    for item in ("자리 2026학년도 2-4-07 → 2026학년도 2-1-07", "이름, 생년월일 → 고치기 전으로", "케이스 모니터링 → 진행 중",
                  "고친 일지 1 → 고치기 전으로", "되살린 일지 1 → 다시 지움", "검사 응답 → 백업 때로 1"):
         assert item in line, (item, line)
     assert "    3-2-12 서도담: 상담 동의 → 기록 없음" in out.splitlines() and "    1-1-01 한이든: 일정 시각 11-04 14:00 → 11-05 10:00" in out.splitlines()
-    # 자리 · 동의 · 일정 시각은 저마다 먼저 볼 것 — 그것만 바뀐 학생도 요약에 든다
-    assert code == 0 and "먼저 볼 학생 3명(알림 · 위험 표시 · 담당 · 일정 시각 · 동의 · 자리): 1-1-01 한이든 · 2-4-07 강하루나 · 3-2-12 서도담" in out
+    # 자리, 동의, 일정 시각은 저마다 먼저 볼 것 — 그것만 바뀐 학생도 요약에 든다
+    assert code == 0 and "먼저 볼 학생 3명(알림, 위험 표시, 담당, 일정 시각, 동의, 자리): 1-1-01 한이든, 2-4-07 강하루나, 3-2-12 서도담" in out
     assert "없음(" not in out
 
 
 def test_seat_of_the_day_is_not_a_hand_edit(made, capsys):
-    """일지의 그날의 자리(학년도 · 학년 · 반, F9-a)는 앱이 쓸 때 채우는 칸 — 백업 뒤 이행 · 자리 변경으로 달라져도 '고친 일지'로 세지 않는다"""
+    """일지의 그날의 자리(학년도, 학년, 반, F9-a)는 앱이 쓸 때 채우는 칸 — 백업 뒤 이행, 자리 변경으로 달라져도 '고친 일지'로 세지 않는다"""
     db_file, backup, _ = made
     with closing(sqlite3.connect(db_file)) as con, con:
         con.execute("UPDATE session_notes SET school_year = 2026, grade = 2, class_no = 4 WHERE id = 1")
@@ -459,8 +459,8 @@ def test_preview_of_an_old_step_backup_leaves_no_plain_copy(made, old_db, tmp_pa
 # ── 복구 ────────────────────────────────────────────────────
 
 def test_restore_puts_the_backup_back_in_place(made, capsys):
-    """--yes: 업무 표가 백업과 같아지고(DB 검사 · 서버 시작 검사 통과), 바꾸기 전 DB는 '복구 전' 백업으로 남는다(풀면 백업 뒤에 쓴 일지가 있다).
-    지금 DB 파일 안에 쓴다 — 열려 있던 연결도 새 내용을 보고 파일 번호가 같다. restore_db 한 줄 · 이어서 할 일 · 되돌리기는 미리 보기부터 · 잠금을 놓음"""
+    """--yes: 업무 표가 백업과 같아지고(DB 검사, 서버 시작 검사 통과), 바꾸기 전 DB는 '복구 전' 백업으로 남는다(풀면 백업 뒤에 쓴 일지가 있다).
+    지금 DB 파일 안에 쓴다 — 열려 있던 연결도 새 내용을 보고 파일 번호가 같다. restore_db 한 줄, 이어서 할 일, 되돌리기는 미리 보기부터, 잠금을 놓음"""
     db_file, backup, before = made
     with edit(db_file) as session:
         session.add(SessionNote(case_id=1, counselor_id=1, held_at=datetime(2026, 10, 30, 10), content=f"백업 뒤 {SECRET}", created_at=datetime(2026, 10, 30, 10)))
@@ -485,7 +485,7 @@ def test_restore_puts_the_backup_back_in_place(made, capsys):
     memory.close()
     assert meta["kind"] == "pre-restore" and f"백업 뒤 {SECRET}" in contents
     [(detail,)] = raw(db_file, "SELECT detail FROM audit_logs WHERE action = 'restore_db'")
-    assert detail.startswith(f"명령 · {restore._user()} · {backup.name} · 접속기록 ") and detail.endswith(f"복구 전: {pre.name}")
+    assert detail.startswith(f"명령, {restore._user()}, {backup.name}, 접속기록 ") and detail.endswith(f"복구 전: {pre.name}")
     assert "복구했습니다. 이어서:" in out and "헤더에 '처음 화면으로'" in out and "종료는 선생님만 할 수 있어요" in out
     assert f'app.restore "{pre}"' in out and f'"{pre}" --yes' not in out   # 되돌리기도 미리 보기부터
     lock = server_lock.hold(db_file)
@@ -496,7 +496,7 @@ def test_restore_puts_the_backup_back_in_place(made, capsys):
 
 def test_screen_opened_before_the_restore_cannot_save(made, capsys, monkeypatch):
     """복구 전에 연 화면(처음 받은 복구 표시가 옛 것)이 복구 뒤 다시 쓰인 케이스 번호로 일지를 보내면 409 — 잠금을 풀어 새로 받은 토큰이어도.
-    새로 연 화면(표시 없음 · 새 표시)은 저장된다. 서버는 켜질 때 마지막 복구 시각을 읽어 응답마다 붙인다"""
+    새로 연 화면(표시 없음, 새 표시)은 저장된다. 서버는 켜질 때 마지막 복구 시각을 읽어 응답마다 붙인다"""
     db_file, backup, _ = made
     auth = {"Authorization": f"Bearer {create_access_token(1)}"}
     note = {"held_at": "2026-10-30T15:00:00", "content": "복구 전 화면에서 쓴 일지"}
@@ -524,8 +524,8 @@ def test_screen_opened_before_the_restore_cannot_save(made, capsys, monkeypatch)
 
 
 def test_confirmation_code_binds_the_preview(made, capsys):
-    """미리 보기 뒤에 기록이 바뀌면(목록 줄이 그대로인 고침도 · 서버가 켜진 채 위기 알림) 그 확인 글자의 --yes는 바꾸지 않는다.
-    새 명령을 바로 주지 않고 '미리 보기부터 다시'(서버를 다시 켜고 인쇄 · 옮겨 적기를 건너뛰지 않게) — 학생 목록을 찍었으니 접속기록에 남긴다.
+    """미리 보기 뒤에 기록이 바뀌면(목록 줄이 그대로인 고침도, 서버가 켜진 채 위기 알림) 그 확인 글자의 --yes는 바꾸지 않는다.
+    새 명령을 바로 주지 않고 '미리 보기부터 다시'(서버를 다시 켜고 인쇄, 옮겨 적기를 건너뛰지 않게) — 학생 목록을 찍었으니 접속기록에 남긴다.
     새 미리 보기의 글자로는 된다"""
     db_file, backup, before = made
     with edit(db_file) as session:
@@ -548,7 +548,7 @@ def test_confirmation_code_binds_the_preview(made, capsys):
     assert code == 1 and "3-2-12 서도담: 위기 응답 알림 1(10-30 13:55)" in out and "미리 보기부터 다시" in out
     assert out.rstrip().splitlines()[-1].endswith(f'app.restore "{backup}"') and not re.search(r"--yes [A-Z2-7]{4}", out)
     assert business(db_file) == after and not pre_restore_files(db_file)
-    assert raw(db_file, "SELECT detail FROM audit_logs WHERE action = 'restore_check' ORDER BY id") == checks + [(f"명령 · {restore._user()} · {backup.name} · 확인 글자 다름",)]
+    assert raw(db_file, "SELECT detail FROM audit_logs WHERE action = 'restore_check' ORDER BY id") == checks + [(f"명령, {restore._user()}, {backup.name}, 확인 글자 다름",)]
     new = confirmed(capsys, db_file, backup)
     assert new != old
     code, out = run(capsys, backup, "--yes", new.lower(), db_file=db_file)   # 소문자로 쳐도 된다
@@ -567,7 +567,7 @@ def test_old_migration_step_is_brought_up_to_the_code(made, old_db, tmp_path, ca
 
 
 def test_migration_failure_leaves_no_plain_copy(made, old_db, tmp_path, monkeypatch, capsys):
-    """이행이 실패해도(미리 보기 · 복구 모두) DB 폴더에 평문 임시 사본이 남지 않고 지금 DB는 그대로"""
+    """이행이 실패해도(미리 보기, 복구 모두) DB 폴더에 평문 임시 사본이 남지 않고 지금 DB는 그대로"""
     db_file, _backup, before = made
     backup = old_backup(old_db, tmp_path)
     monkeypatch.setattr(restores.subprocess, "run", lambda *_args, **_kwargs: subprocess.CompletedProcess([], 1, "", "alembic: 일부러 실패"))
@@ -587,7 +587,7 @@ def test_migration_failure_leaves_no_plain_copy(made, old_db, tmp_path, monkeypa
 
 
 def test_leftover_journal_is_rolled_back_by_the_snapshot(made, capsys):
-    """지금 DB에 쓰다 죽은 쓰기의 저널이 남아 있어도 결과는 백업과 정확히 같다(스냅숏이 먼저 되감는다) · 저널이 남지 않는다"""
+    """지금 DB에 쓰다 죽은 쓰기의 저널이 남아 있어도 결과는 백업과 정확히 같다(스냅숏이 먼저 되감는다), 저널이 남지 않는다"""
     db_file, backup, before = made
     with closing(sqlite3.connect(db_file)) as con, con:
         con.executemany("INSERT INTO audit_logs (action, target_type, detail) VALUES ('view_case', 'case', ?)", [(f"줄 {n}" * 20,) for n in range(3000)])
@@ -650,7 +650,7 @@ def test_empty_db_file_is_filled(made, capsys):
 
 def test_index_damaged_db_offers_a_reindex_and_keeps_an_undoable_copy(made, capsys, caplog):
     """색인만 상한 지금 DB: 미리 보기가 학생별 줄과 함께 '색인만 상했습니다' + 색인 다시 만들기 명령을 보여 준다.
-    그래도 복구하면 색인을 다시 만든 사본이 '복구 전' 백업이 되어 되돌릴 수 있다 · 접속기록도 옮긴다"""
+    그래도 복구하면 색인을 다시 만든 사본이 '복구 전' 백업이 되어 되돌릴 수 있다, 접속기록도 옮긴다"""
     db_file, backup, before = made
     with edit(db_file) as session:
         session.add(RiskAlert(student_id=1, item_no=9, source="assessment_item", detail="위기", created_at=datetime(2026, 10, 30, 10, 12)))
@@ -672,7 +672,7 @@ def test_index_damaged_db_offers_a_reindex_and_keeps_an_undoable_copy(made, caps
     meta, memory = opened(pre)
     assert meta["kind"] == "pre-restore" and memory.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     memory.close()
-    assert raw(db_file, "SELECT detail FROM audit_logs WHERE detail LIKE '복구 전 기록%상한 날'") == [("복구 전 기록 · 상한 날",)]
+    assert raw(db_file, "SELECT detail FROM audit_logs WHERE detail LIKE '복구 전 기록%상한 날'") == [("복구 전 기록: 상한 날",)]
     code, out = run(capsys, pre, db_file=db_file)   # 되돌릴 수 있다 — 되돌리면 다시 나타나는 것을 보여 준다
     assert code == 0 and "2-1-07 강하루: 다시 나타남(알림 1)" in out and "3-2-12 서도담: 다시 나타남(케이스 1)" in out
 
@@ -688,7 +688,7 @@ def test_reindex_fixes_an_index_only_damage(made, capsys):
     [evidence] = pre_restore_files(db_file)
     meta, data = backup_format.open_sealed(evidence.read_bytes())
     assert meta["kind"] == backups.REINDEX_KIND and data == damaged
-    assert raw(db_file, "SELECT detail FROM audit_logs WHERE action = 'reindex_db'") == [(f"명령 · {restore._user()} · 색인 다시 만듦 · 보관: {evidence.name}",)]
+    assert raw(db_file, "SELECT detail FROM audit_logs WHERE action = 'reindex_db'") == [(f"명령, {restore._user()}, 색인 다시 만듦, 보관: {evidence.name}",)]
     code, out = run(capsys, evidence, db_file=db_file)
     assert code == 1 and "보관 파일입니다" in out   # 복구에 쓰지 않는다
     folder = backups.folder_for(db_file)
@@ -704,7 +704,7 @@ def test_reindex_fixes_an_index_only_damage(made, capsys):
 
 
 def test_reindex_refuses_other_damage_and_duplicates(made, capsys):
-    """색인만이 아닌 손상 · 같은 값이 둘인 색인 → 고치지 못한다고 말하고 DB는 그대로(복구하라는 안내)"""
+    """색인만이 아닌 손상, 같은 값이 둘인 색인 → 고치지 못한다고 말하고 DB는 그대로(복구하라는 안내)"""
     db_file, _backup, _ = made
     index_damaged(db_file, duplicate=True)
     before = db_file.read_bytes()
@@ -744,7 +744,7 @@ def test_page_damaged_db_is_compared_table_by_table_and_restored(made, capsys, t
     damaged = db_file.read_bytes()
     name = restore_changes.TABLE_NAME[table]
     code, out = run(capsys, backup, db_file=db_file)
-    assert code == 0 and "2-1-07 강하루: 위기 응답 알림 1(10-30 10:12) · 검사 1" in out and f"지금 DB에서 읽지 못해 견주지 못한 표: {name}" in out
+    assert code == 0 and "2-1-07 강하루: 위기 응답 알림 1(10-30 10:12), 검사 1" in out and f"지금 DB에서 읽지 못해 견주지 못한 표: {name}" in out
     assert "이 복구는 되돌릴 수 없습니다" in out   # 미리 보기에서 안다(색인을 다시 만들어도 고쳐지지 않는 손상)
     code, out = restore_yes(capsys, db_file, backup)
     assert code == 0 and "되돌릴 수 없습니다" in out and business(db_file) == before
@@ -754,7 +754,7 @@ def test_page_damaged_db_is_compared_table_by_table_and_restored(made, capsys, t
     [evidence] = pre_restore_files(db_file)
     meta, data = backup_format.open_sealed(evidence.read_bytes())
     assert meta["kind"] == restores.RAW_KIND and data == damaged
-    assert raw(db_file, "SELECT count(*) FROM audit_logs WHERE detail = '복구 전 기록 · 상한 날'") == [(1,)]
+    assert raw(db_file, "SELECT count(*) FROM audit_logs WHERE detail = '복구 전 기록: 상한 날'") == [(1,)]
     assert raw(db_file, "SELECT seq FROM sqlite_sequence WHERE name = 'assessment_runs'")[0][0] >= lost
     code, out = run(capsys, evidence, db_file=db_file)
     assert code == 1 and "보관 파일입니다" in out
@@ -790,8 +790,8 @@ def test_server_start_reports_leftover_temp_copies(made, monkeypatch, caplog):
 
 @pytest.mark.parametrize("table", ["students", "counselors"])
 def test_unreadable_student_or_counselor_table_uses_the_backup(made, capsys, table):
-    """학생 명단 · 상담사 계정 표가 상한 지금 DB: 자리 · 이름 · 담당은 백업 때 것으로 찾아 학생별 줄 · 요약 · 메모를 남긴다 —
-    읽히는 위기 알림이 이름 없이 사라지지 않게. 접속기록 · 알림 확인도 백업의 계정으로 맞춰 옮긴다"""
+    """학생 명단, 상담사 계정 표가 상한 지금 DB: 자리, 이름, 담당은 백업 때 것으로 찾아 학생별 줄, 요약, 메모를 남긴다 —
+    읽히는 위기 알림이 이름 없이 사라지지 않게. 접속기록, 알림 확인도 백업의 계정으로 맞춰 옮긴다"""
     db_file, backup, before = made
     with edit(db_file) as session:
         session.add(RiskAlert(student_id=1, item_no=9, source="assessment_item", detail="위기", created_at=datetime(2026, 10, 30, 10, 12)))
@@ -805,7 +805,7 @@ def test_unreadable_student_or_counselor_table_uses_the_backup(made, capsys, tab
     assert "  담당상담사 <me@school.kr>" in out.splitlines()   # 지금 맡은 상담사로 묶는다(담당 없음이 아니라)
     code, out = restore_yes(capsys, db_file, backup)
     assert code == 0 and business(db_file) == {**before, "risk_alerts": business(db_file)["risk_alerts"]} and "알림 확인 1건은 그대로" in out
-    assert raw(db_file, "SELECT counselor_id, detail FROM audit_logs WHERE detail = '복구 전 기록 · 상한 날'") == [(1, "복구 전 기록 · 상한 날")]
+    assert raw(db_file, "SELECT counselor_id, detail FROM audit_logs WHERE detail = '복구 전 기록: 상한 날'") == [(1, "복구 전 기록: 상한 날")]
     assert raw(db_file, "SELECT acknowledged_by FROM risk_alerts WHERE id = 1") == [(1,)]
     assert any("2-1-07 강하루: 위기 응답 알림 1(10-30 10:12)" in memo for memo in memo_texts(db_file, 1))
 
@@ -829,7 +829,7 @@ def test_unreadable_db_is_sealed_whole_and_replaced(made, capsys):
 # ── 멈추는 길 ────────────────────────────────────────────────
 
 def test_restore_waits_for_the_server_to_be_stopped(made, capsys):
-    """서버가 켜져 있으면(서버 잠금) --yes는 아무것도 바꾸지 않는다 — 쥔 쪽(서버 · PID)과 끄는 법을 말한다"""
+    """서버가 켜져 있으면(서버 잠금) --yes는 아무것도 바꾸지 않는다 — 쥔 쪽(서버, PID)과 끄는 법을 말한다"""
     db_file, backup, _ = made
     code_text = confirmed(capsys, db_file, backup)
     with edit(db_file) as session:
@@ -856,7 +856,7 @@ def test_lock_note_names_the_reload_watcher(made, monkeypatch, capsys):
         code, out = run(capsys, backup, "--yes", code_text, db_file=db_file)
     finally:
         server_lock.release(lock)
-    assert code == 1 and f"(서버 PID {os.getpid()}(감시 PID 4321) · " in out and "taskkill /PID 4321 /T /F" in out and "Stop-Process" not in out
+    assert code == 1 and f"(서버 PID {os.getpid()}(감시 PID 4321), " in out and "taskkill /PID 4321 /T /F" in out and "Stop-Process" not in out
 
 
 def test_restore_refuses_without_a_lock_file(made, monkeypatch, capsys):
@@ -870,7 +870,7 @@ def test_restore_refuses_without_a_lock_file(made, monkeypatch, capsys):
 
 
 def test_bad_backup_files_are_refused(made, tmp_path, capsys):
-    """다른 키 · 바뀐 · 잘린 · 이음노트 백업이 아닌 · 없는 파일, 그리고 봉투는 멀쩡한데 안의 DB가 상한 백업 → 1, DB 그대로"""
+    """다른 키, 바뀐, 잘린, 이음노트 백업이 아닌, 없는 파일, 그리고 봉투는 멀쩡한데 안의 DB가 상한 백업 → 1, DB 그대로"""
     db_file, backup, before = made
     blob = backup.read_bytes()
     cases = {"다른 키로 만든 백업입니다": blob[:10] + bytes(8) + blob[18:],
@@ -907,7 +907,7 @@ def test_backup_with_a_value_this_key_cannot_open(made, capsys):
 
 
 def test_unknown_or_missing_step_is_refused(made, tmp_path, capsys):
-    """지금 코드가 모르는 이행 단계(더 새 판이 만든 백업) · 단계 없음 → 거절, 문장에 그 단계"""
+    """지금 코드가 모르는 이행 단계(더 새 판이 만든 백업), 단계 없음 → 거절, 문장에 그 단계"""
     db_file, _backup, before = made
     copy = tmp_path / "src" / "copy.db"
     copy.parent.mkdir(exist_ok=True)
@@ -942,8 +942,8 @@ def bad_write(monkeypatch, _db_file):
 @pytest.mark.parametrize("trouble, said", [(no_usb, "백업 폴더가 보이지 않습니다"), (full_disk, "디스크 공간이 모자랍니다"), (bad_write, "쓴 파일을 다시 열어 보지 못했습니다")])
 @pytest.mark.parametrize("damaged", [False, True])
 def test_no_pre_restore_copy_no_restore(made, monkeypatch, capsys, trouble, said, damaged):
-    """복구 전 백업(또는 상한 DB 보관 파일)을 만들지 못하면 바꾸지 않는다 — USB 없음 · 디스크 · 쓰기. 지금 DB(와 그 바이트) 그대로, 잠금을 놓는다.
-    문장은 명령용(상담사 화면의 '지금 백업' · '담당자에게'가 아니다)"""
+    """복구 전 백업(또는 상한 DB 보관 파일)을 만들지 못하면 바꾸지 않는다 — USB 없음, 디스크, 쓰기. 지금 DB(와 그 바이트) 그대로, 잠금을 놓는다.
+    문장은 명령용(상담사 화면의 '지금 백업', '담당자에게'가 아니다)"""
     db_file, backup, _ = made
     with edit(db_file) as session:
         session.add(SessionNote(case_id=1, counselor_id=1, held_at=datetime(2026, 10, 30, 10), content="오늘 위기 상담", created_at=datetime(2026, 10, 30, 10)))
@@ -1036,7 +1036,7 @@ def test_lock_is_held_through_the_swap(made, monkeypatch, capsys):
 
 
 def test_failure_right_before_the_swap_changes_nothing(made, monkeypatch, capsys):
-    """바꿔 넣기 직전에 무엇이 잘못돼도 지금 DB는 그대로 · 임시 파일 없음 · 잠금을 놓는다"""
+    """바꿔 넣기 직전에 무엇이 잘못돼도 지금 DB는 그대로, 임시 파일 없음, 잠금을 놓는다"""
     db_file, backup, _ = made
     code_text = confirmed(capsys, db_file, backup)
     after = business(db_file)
@@ -1127,7 +1127,7 @@ def test_backup_of_another_db_name_is_flagged(made, tmp_path, capsys):
 
 def test_audit_rows_after_the_backup_are_carried_once(made, capsys):
     """백업 뒤 접속기록은 지우지 않고 '복구 전 기록'으로 옮겨 붙인다(결정 47) — 백업 뒤 만든 계정의 줄은 누구를 비우고 이메일을,
-    복구로 사라진 케이스를 가리키던 줄은 대상을 비운다. 같은 초 · 같은 행동의 두 줄도 하나씩. 200자에 맞춰 자른다.
+    복구로 사라진 케이스를 가리키던 줄은 대상을 비운다. 같은 초, 같은 행동의 두 줄도 하나씩. 200자에 맞춰 자른다.
     되돌리기 뒤에도 같은 줄이 두 번 없고, 되돌리기 사이에 다른 것이 받은 번호를 가리키는 줄은 대상을 비운다"""
     db_file, backup, _ = made
     long_detail = "가" * 195
@@ -1141,19 +1141,19 @@ def test_audit_rows_after_the_backup_are_carried_once(made, capsys):
                          AuditLog(counselor_id=1, action="open_case", target_type="case", target_id=new_case.id, created_at=at),
                          AuditLog(counselor_id=newcomer.id, action="login", target_type="counselor", target_id=newcomer.id, created_at=at),
                          AuditLog(counselor_id=1, action="view_student", target_type="student", target_id=1, created_at=at),
-                         AuditLog(counselor_id=1, action="view_student", target_type="student", target_id=2, created_at=at),   # 같은 초 · 같은 행동 · 대상만 다름
+                         AuditLog(counselor_id=1, action="view_student", target_type="student", target_id=2, created_at=at),   # 같은 초, 같은 행동, 대상만 다름
                          AuditLog(counselor_id=1, action="list_students", target_type="counselor", target_id=1, detail=long_detail, created_at=at)])
         lost_case, newcomer_id = new_case.id, newcomer.id
     code, _out = restore_yes(capsys, db_file, backup)
     assert code == 0
     rows = raw(db_file, "SELECT counselor_id, action, target_type, target_id, detail FROM audit_logs ORDER BY id")
-    assert (1, "view_case", "case", 1, "복구 전 기록 · 옛 케이스") in rows
+    assert (1, "view_case", "case", 1, "복구 전 기록: 옛 케이스") in rows
     assert (1, "open_case", "case", None, f"복구 전 기록(case #{lost_case} 없음)") in rows
-    assert (None, "login", "counselor", None, f"복구 전 기록(계정 new@school.kr · counselor #{newcomer_id} 없음)") in rows
+    assert (None, "login", "counselor", None, f"복구 전 기록(계정 new@school.kr, counselor #{newcomer_id} 없음)") in rows
     assert sorted(row[3] for row in rows if row[1] == "view_student") == [1, 2]
     [cut] = [row for row in rows if row[1] == "list_students"]
-    assert len(cut[4]) <= 200 and cut[4].startswith("복구 전 기록 · 가") and cut[4].endswith("…")
-    assert any(row[1] == "backup" and row[4].startswith("복구 전 기록 · 수동 · ") for row in rows)   # 백업 파일엔 제 백업 줄이 없다(뜬 뒤에 남겼다)
+    assert len(cut[4]) <= 200 and cut[4].startswith("복구 전 기록: 가") and cut[4].endswith("…")
+    assert any(row[1] == "backup" and row[4].startswith("복구 전 기록: 수동, ") for row in rows)   # 백업 파일엔 제 백업 줄이 없다(뜬 뒤에 남겼다)
     [pre] = pre_restore_files(db_file)
     with edit(db_file) as session:   # 복구 뒤 새 케이스가 사라진 케이스의 번호를 받는다
         reused = Case(student_id=2, risk_level="none", status="open", opened_at=datetime(2026, 10, 30, 15))
@@ -1168,12 +1168,12 @@ def test_audit_rows_after_the_backup_are_carried_once(made, capsys):
         assert sum(1 for row in rows if row[0] == action) == 1, action
     assert sum(1 for row in rows if row[0] == "view_student") == 2
     assert [row for row in rows if row[0] == "list_students"] == [("list_students", 1, long_detail)]   # 원래 줄 그대로(복구 전 파일에 있던 것)
-    assert ("view_case", None, f"복구 전 기록(case #{lost_case} 없음) · 새 케이스") in rows   # 복구 전 파일의 같은 번호는 다른 케이스
+    assert ("view_case", None, f"복구 전 기록(case #{lost_case} 없음): 새 케이스") in rows   # 복구 전 파일의 같은 번호는 다른 케이스
     assert sum(1 for row in rows if row[0] == "restore_db") == 2
 
 
 def test_identical_audit_rows_are_matched_by_count(made, capsys):
-    """같은 시각 · 행동 · 대상 종류 · 접속지 · detail인 줄이 백업 전에 하나, 뒤에 하나 있으면 뒤의 하나만 옮긴다(있는 것을 지우지도 두 번 붙이지도 않는다)"""
+    """같은 시각, 행동, 대상 종류, 접속지, detail인 줄이 백업 전에 하나, 뒤에 하나 있으면 뒤의 하나만 옮긴다(있는 것을 지우지도 두 번 붙이지도 않는다)"""
     db_file, _backup, _ = made
     at = datetime(2026, 10, 30, 9, 0)
     with edit(db_file) as session:
@@ -1207,7 +1207,7 @@ def test_undo_preview_sees_alerts_whose_numbers_were_reused(made, capsys):
 
 def test_undo_puts_memos_back_without_doubles(made, capsys):
     """되돌리기(복구 전 파일로 다시 복구): 메모 번호를 다시 쓴 날도 같은 메모가 두 번 생기지 않고, 되돌리는 복구가 남긴 '되돌아간 기록' 메모는
-    옮기지 않는다(기록이 돌아온다). 되돌리기로 다시 나타나기만 한 학생은 '다시 나타난 기록 · 겹친 것을 지우세요'"""
+    옮기지 않는다(기록이 돌아온다). 되돌리기로 다시 나타나기만 한 학생은 '다시 나타난 기록, 겹친 것을 지우세요'"""
     db_file, _backup, _ = made
     with edit(db_file) as session:
         session.add(Memo(id=2, counselor_id=1, content="지울 메모", created_at=datetime(2026, 10, 1, 10)))
@@ -1218,7 +1218,7 @@ def test_undo_puts_memos_back_without_doubles(made, capsys):
         session.add(Memo(id=2, counselor_id=1, content="보호자에게 내일 전화", created_at=datetime(2026, 10, 30, 8)))   # 지운 번호를 다시 씀
         session.add(RiskAlert(student_id=1, item_no=9, source="assessment_item", detail="위기", created_at=datetime(2026, 10, 30, 10, 12)))
     assert restore_yes(capsys, db_file, backup)[0] == 0
-    assert any(memo.startswith("복구(") and "로 되돌아간 기록 · 2-1-07 강하루" in memo for memo in memo_texts(db_file))
+    assert any(memo.startswith("복구(") and "로 되돌아간 기록, 2-1-07 강하루" in memo for memo in memo_texts(db_file))
     [pre] = pre_restore_files(db_file)
     code, out = run(capsys, pre, db_file=db_file)
     assert code == 0 and "인쇄하거나 옮겨 적으세요" not in out   # 되돌리기는 잃는 것이 없다
@@ -1226,11 +1226,11 @@ def test_undo_puts_memos_back_without_doubles(made, capsys):
     assert code == 0 and "되돌리기라 앞선 복구가 남긴 메모 1줄은 옮기지 않음" in out
     texts = memo_texts(db_file)
     assert texts.count("보호자에게 내일 전화") == 1 and not any("로 되돌아간 기록" in memo for memo in texts)
-    assert any("로 다시 나타난 기록 · 2-1-07 강하루: 다시 나타남(알림 1). 복구 뒤에 다시 적었다면 겹친 것을 지우세요." in memo for memo in texts)
+    assert any("로 다시 나타난 기록, 2-1-07 강하루: 다시 나타남(알림 1). 복구 뒤에 다시 적었다면 겹친 것을 지우세요." in memo for memo in texts)
 
 
 def test_upgraded_copy_is_secure_too(made):
-    """옛 이행 단계를 올린 사본(read_db)도 secure_delete를 켠 채 돌려준다 — 그 위에서 메모 · 접속기록을 고친다"""
+    """옛 이행 단계를 올린 사본(read_db)도 secure_delete를 켠 채 돌려준다 — 그 위에서 메모, 접속기록을 고친다"""
     db_file, _backup, _ = made
     copy = restores.read_db(db_file)
     try:
@@ -1254,7 +1254,7 @@ def test_restored_file_keeps_no_old_memo_text(made, capsys):
 
 
 def test_alert_acknowledgements_after_the_backup_are_kept(made, capsys):
-    """백업 뒤에 누른 '확인하기'(누가 · 언제)는 복구해도 그대로 — 다시 누르면 첫 확인 시각이 복구 뒤로 바뀐다.
+    """백업 뒤에 누른 '확인하기'(누가, 언제)는 복구해도 그대로 — 다시 누르면 첫 확인 시각이 복구 뒤로 바뀐다.
     옮겨 주는 것이라 미리 보기 뒤에 눌러도 확인 글자는 그대로다(서버를 켠 채 미리 보기 → 상담사가 확인 → 서버를 끄고 --yes)"""
     db_file, backup, _ = made
     code_text = confirmed(capsys, db_file, backup)
@@ -1267,7 +1267,7 @@ def test_alert_acknowledgements_after_the_backup_are_kept(made, capsys):
 
 
 def test_new_runs_after_restore_do_not_reuse_lost_numbers(made, capsys):
-    """복구로 사라진 검사 번호를 새 검사가 다시 받지 않는다(결정 14 — 열람 기록 · 검사 모드 탭이 번호로 가리킨다)"""
+    """복구로 사라진 검사 번호를 새 검사가 다시 받지 않는다(결정 14 — 열람 기록, 검사 모드 탭이 번호로 가리킨다)"""
     db_file, backup, _ = made
     with edit(db_file) as session:
         for hour in (10, 11):
@@ -1297,7 +1297,7 @@ def test_memos_tell_each_counselor_what_went_back(made, monkeypatch, capsys):
         session.add_all([Memo(counselor_id=1, content=f"할 일 {number}", created_at=datetime(2026, 10, 2 + number, 9)) for number in range(5)])   # 안 한 메모가 여섯
     memos_before = [memo_id for (memo_id,) in raw(db_file, "SELECT id FROM memos")]
     code, out = restore_yes(capsys, db_file, backup)
-    assert code == 0 and "7 상담사 홈 메모(안 한 메모 맨 위): 담당상담사 4줄 · 다른상담사 1줄" in out
+    assert code == 0 and "7 상담사 홈 메모(안 한 메모 맨 위): 담당상담사 4줄, 다른상담사 1줄" in out
     assert "상담사는 홈 메모 맨 위의 '복구(" in out
 
     def memos(counselor: int) -> list[str]:
@@ -1307,7 +1307,7 @@ def test_memos_tell_each_counselor_what_went_back(made, monkeypatch, capsys):
     mine, yours = memos(1), memos(2)
     assert any("2-1-07 강하루: 위기 응답 알림 1(10-30 10:12)" in memo and memo.endswith("다시 맞춘 뒤 체크하세요.") for memo in mine)
     assert any("3-2-12 서도담" in memo for memo in mine) and any("3-2-12 서도담" in memo for memo in yours)   # 담당 없음 → 모두에게
-    assert any("백업 뒤에 등록한 학생 2명(1-9-01 새학생1 · 1-9-02 새학생2)이 명단에서 빠졌습니다. 필요한 학생이면 다시 등록하세요" in memo for memo in mine)
+    assert any("백업 뒤에 등록한 학생 2명(1-9-01 새학생1, 1-9-02 새학생2)이 명단에서 빠졌습니다. 필요한 학생이면 다시 등록하세요" in memo for memo in mine)
     assert not any("강하루" in memo for memo in yours) and not any("명단을 다시 올린 뒤" in memo for memo in mine + yours)
     with served(db_file, monkeypatch) as client:   # 홈 화면이 받는 차례 그대로 — 복구 메모가 안 한 메모 맨 앞, 먼저 볼 학생부터
         home = client.get("/api/dashboard", headers={"Authorization": f"Bearer {create_access_token(1)}"}).json()
@@ -1319,14 +1319,15 @@ def test_memos_tell_each_counselor_what_went_back(made, monkeypatch, capsys):
 
 
 def test_weekly_check_still_finds_a_failed_file_after_restore():
-    """옮겨 붙인 풀어 보기 실패 줄('복구 전 기록 · 자동 · <파일> · 실패: …')에서도 그 파일 이름을 읽는다 — 복구 뒤에도 상한 파일을 다시 본다"""
+    """옮겨 붙인 풀어 보기 실패 줄('복구 전 기록: 자동, <파일>, 실패: …')에서도 그 파일 이름을 읽는다 — 복구 뒤에도 상한 파일을 다시 본다"""
     name = "이음노트-백업-school-20261029-090000.inbak"
-    for detail in (f"자동 · {name} · 실패: 손상", f"복구 전 기록 · 자동 · {name} · 실패: 손상", f"복구 전 기록(계정 a@b.kr) · 자동 · {name} · 실패: 손상"):
+    for detail in (f"자동, {name}, 실패: 손상", f"복구 전 기록: 자동, {name}, 실패: 손상", f"복구 전 기록(계정 a@b.kr): 자동, {name}, 실패: 손상",
+                   f"자동 · {name} · 실패: 손상", f"복구 전 기록(계정 a@b.kr) · 자동 · {name} · 실패: 손상"):   # 뒤의 둘은 F18-e 전에 적힌 줄(가운뎃점) — 그대로 읽힌다
         assert backups._failed_name((datetime(2026, 10, 30), detail)) == name, detail
 
 
 def test_monthly_report_shows_restores_and_carried_rows(made, capsys):
-    """월간 점검: restore_db · restore_check(미리 보기 — 모든 학생의 이름 · 위험 표시가 찍힘)는 '눈여겨볼 것', 옮겨 붙인 줄 수,
+    """월간 점검: restore_db, restore_check(미리 보기 — 모든 학생의 이름, 위험 표시가 찍힘)는 '눈여겨볼 것', 옮겨 붙인 줄 수,
     백업 뒤 만든 계정의 줄은 '(복구 전 계정)'(그 계정이 누른 '지금 백업'도), 처음부터 계정이 없던 로그인 실패는 '(없는 계정)'"""
     db_file, backup, _ = made
     at = now_kst() - timedelta(hours=9)   # DB 시계는 UTC
@@ -1336,13 +1337,13 @@ def test_monthly_report_shows_restores_and_carried_rows(made, capsys):
         session.flush()
         session.add_all([AuditLog(counselor_id=newcomer.id, action="login", target_type="counselor", target_id=newcomer.id, created_at=at),
                          AuditLog(action="login_failed", target_type="counselor", detail="nobody@school.kr", created_at=at),
-                         AuditLog(counselor_id=newcomer.id, action="backup", target_type="db", detail="수동 · 그 계정", created_at=at)])
+                         AuditLog(counselor_id=newcomer.id, action="backup", target_type="db", detail="수동, 그 계정", created_at=at)])
     assert restore_yes(capsys, db_file, backup)[0] == 0
     engine = make_engine(f"sqlite:///{db_file}")
     with Session(engine) as session:
         text = audit_report.report(session, f"{now_kst():%Y-%m}")
     engine.dispose()
-    assert "DB 복구" in text and "복구 미리 보기" in text and "복구로 옮겨 붙인 줄 5건 · 덧붙임이" in text
+    assert "DB 복구" in text and "복구 미리 보기" in text and "복구로 옮겨 붙인 줄 5건, 덧붙임이" in text
     assert "(복구 전 계정): 로그인 1" in text and "(복구 전 계정): backup 1" in text
     assert "로그인 실패" in text and "(없는 계정)" in text
 
@@ -1359,5 +1360,5 @@ def test_output_is_cp949_safe_in_a_redirected_window(made):
         out = done.stdout.decode("cp949")
         assert done.returncode == 0 and b"Error" not in done.stderr, done.stderr[-1000:]
     report = subprocess.run([sys.executable, "-m", "app.audit_report", f"{now_kst():%Y-%m}"], cwd=BACKEND, env=env, capture_output=True)
-    assert report.returncode == 0 and report.stdout.decode("cp949").startswith("접속기록 점검 · "), report.stderr[-1000:]   # 월간 점검도
+    assert report.returncode == 0 and report.stdout.decode("cp949").startswith("접속기록 점검 "), report.stderr[-1000:]   # 월간 점검도
     assert "1-1-01 Zo? Nguy?n: 새로 등록" in out and "?" not in out.replace("Zo? Nguy?n", "")

@@ -93,7 +93,7 @@ def start_server(profile: profiles.Profile, port: int) -> subprocess.Popen:
     _JOBS.append(bind_job(process))   # 이 부팅 파일이 어떻게 끝나든(창을 닫음 · 강제 종료) 서버도 같이 끝난다 — 고아 서버가 폴더를 붙들지 않게(F16-d)
     for _ in range(HEALTH_WAIT * 2):
         if process.poll() is not None:
-            raise RuntimeError(f"서버가 바로 꺼졌습니다 — {profile.folder / 'server.log'} 끝부분을 보세요.")
+            raise RuntimeError(f"서버가 바로 꺼졌습니다. {profile.folder / 'server.log'} 끝부분을 보세요.")
         if is_up(port):
             return process
         time.sleep(0.5)
@@ -169,7 +169,7 @@ def open_window(url: str) -> subprocess.Popen | None:
 def main(argv: list[str] | None = None, *, until=None) -> int:
     """until: 시험이 주는 threading.Event — 켜지면 서버를 끄고 끝난다"""
     global QUIET
-    parser = argparse.ArgumentParser(prog="ieumnote.py", description="이음노트 — 서버를 켜고 창을 연다")
+    parser = argparse.ArgumentParser(prog="ieumnote.py", description="이음노트: 서버를 켜고 창을 연다")
     parser.add_argument("--no-window", action="store_true", help="창을 열지 않는다(시험)")
     parser.add_argument("--port", type=int, default=int(os.environ.get("IEUMNOTE_PORT") or 0), help="포트(기본은 학교 프로필의 포트)")
     args = parser.parse_args(argv)
@@ -218,7 +218,7 @@ def main(argv: list[str] | None = None, *, until=None) -> int:
                     print("다시 켜짐:", profile.name, flush=True)
                     continue
                 if code != 0:
-                    alert(f"서버가 꺼졌습니다(코드 {code}) — {profile.folder / 'server.log'} 끝부분을 보세요.")
+                    alert(f"서버가 꺼졌습니다(코드 {code}). {profile.folder / 'server.log'} 끝부분을 보세요.")
                 return code
             if window is not None and window.poll() is not None:
                 if time.monotonic() - opened_at < 5:   # 금방 끝났다 = 이미 떠 있던 Edge에 창을 넘겼다 — 창을 지켜볼 수 없으니 서버는 둔다

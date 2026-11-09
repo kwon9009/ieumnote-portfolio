@@ -217,7 +217,7 @@ def run(db: Session, transcript_id: int) -> None:
     except Exception as error:   # 어떤 오류든 축어록은 failed — 문장엔 음성 · 글 조각을 싣지 않는다
         transcript.status, transcript.progress, transcript.error = "failed", 0, plain_reason(error)
         db.commit()
-        log.warning("축어록 변환 실패: 축어록 %s — %s", transcript_id, type(error).__name__)
+        log.warning("축어록 변환 실패: 축어록 %s (%s)", transcript_id, type(error).__name__)
         return
     transcript.segments = rows
     transcript.audio_seconds = int(duration) if duration else None
@@ -237,7 +237,7 @@ def plain_reason(error: Exception) -> str:
     name = type(error).__name__
     module = type(error).__module__ or ""
     if module.startswith("av") or name in ("InvalidDataError", "FFmpegError", "ValueError", "EOFError"):
-        return "음성 파일을 읽지 못했습니다. m4a · mp3 · wav 녹음 파일인지 확인한 뒤 다시 올려 주세요."
+        return "음성 파일을 읽지 못했습니다. m4a, mp3, wav 녹음 파일인지 확인한 뒤 다시 올려 주세요."
     if isinstance(error, MemoryError):
         return "메모리가 모자라 변환하지 못했습니다. 다른 프로그램을 닫거나 파일을 나눠 올려 주세요."
     return "변환 중 오류가 났습니다. 다시 시도하고, 반복되면 서버 기록을 확인해 주세요."

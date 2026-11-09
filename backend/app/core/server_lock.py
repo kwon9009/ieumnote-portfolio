@@ -94,7 +94,7 @@ def _note(fd: int, role: str) -> None:
     try:
         parent = multiprocessing.parent_process()   # --reload · --workers로 띄운 프로세스면 띄운 쪽(감시 프로세스)
         watcher = f"(감시 PID {parent.pid})" if parent is not None else ""
-        text = f"{role} PID {os.getpid()}{watcher} · {now_kst():%m-%d %H:%M}부터".encode("utf-8")
+        text = f"{role} PID {os.getpid()}{watcher}, {now_kst():%m-%d %H:%M}부터".encode("utf-8")
         os.lseek(fd, 1, os.SEEK_SET)
         os.write(fd, text)
         os.ftruncate(fd, 1 + len(text))

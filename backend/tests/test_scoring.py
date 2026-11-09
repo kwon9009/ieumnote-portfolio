@@ -297,7 +297,7 @@ def _broken(definition, change):
     (lambda d: d["scoring"]["bands"][-1].update(max=26), "최고점 27까지 닿지 않음"),
     (lambda d: d["items"][8].update(crisis_flag=False), "crisis_flag"),  # 9번 위기 표시가 빠짐
     (lambda d: d["crisis_rule"].update(item_no=12), "위기 규칙의 문항이 검사에 없음"),
-    (lambda d: d["items"].pop(), "점수 범위가 문항 · 보기와 안 맞음"),
+    (lambda d: d["items"].pop(), "점수 범위가 문항과 보기에 안 맞음"),
     (lambda d: d["scoring"]["missing_rule"].update(method="zero"), "모르는 무응답 규칙"),  # 0점 채우기 같은 규칙은 없다
     (lambda d: d["scoring"]["missing_rule"].update(max_missing=9), "max_missing"),  # 다 건너뛰어도 환산하게 됨
     (lambda d: d["scoring"]["missing_rule"].update(rounding="bankers"), "지원하지 않는 반올림"),

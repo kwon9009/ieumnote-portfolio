@@ -143,7 +143,7 @@ def update_drawing_record(
     """고친다 — 칸 전부를 다시 받는다(양식 하나가 통째로 온다). 검사 종류는 못 바꾸고, 그림 방식은 붙인 그림이 그 방식에 맞을 때만."""
     _check_date(body.tested_on)
     if body.kind != record.kind:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="검사 종류는 바꿀 수 없습니다 — 새로 기록해 주세요.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="검사 종류는 바꿀 수 없습니다. 새로 기록해 주세요.")
     if any(image.part not in IMAGE_PARTS[body.layout] for image in record.images):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="그림 방식을 바꾸려면 붙인 그림을 먼저 지워 주세요.")
     _apply(record, body)
@@ -183,7 +183,7 @@ def add_drawing_image(
         raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=f"그림 파일이 큽니다({MAX_IMAGE_MB}MB까지). 사진을 줄여 올려 주세요.")
     media_type = image_type(data)
     if media_type is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="JPG · PNG · WEBP 그림 파일만 붙일 수 있습니다.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="JPG, PNG, WEBP 그림 파일만 붙일 수 있습니다.")
     for old in [image for image in record.images if image.part == part]:
         db.delete(old)
     image = DrawingImage(record_id=record.id, part=part, content_type=media_type, size=len(data), data=data)

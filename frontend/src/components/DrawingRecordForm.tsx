@@ -8,7 +8,7 @@ import { shrinkImage } from "../image"
 import type { DrawingImageMeta, DrawingKind, DrawingLayout, DrawingPart, DrawingRecord, DrawingRecordIn } from "../types"
 
 // 그림검사 기록 (F18-d, 결정 90): HTP(집 · 나무 · 사람) · KFD(동적 가족화)는 채점할 문항이 없다 — 다른 상담 도구의 HTP 화면과 같은 방식으로,
-// 그림을 사진 · 스캔으로 붙이고(종이마다 한 장), 그림을 보며 물은 것과 답을 적고(질문은 예시일 뿐 — 상담사 재량), 관찰 · 소견을 남긴다. AI는 그림을 해석하지 않는다.
+// 그림을 사진 · 스캔으로 붙이고(종이마다 한 장), 그림을 보며 물은 것과 답을 자유롭게 적고(Q. 질문 / A. 답 — 질문은 예시일 뿐, 상담사 재량), 관찰 · 소견을 남긴다. AI는 그림을 해석하지 않는다.
 // 새로 적기와 고치기가 같은 양식. 저장은 ① 뗀 그림 지우기 → ② 기록 저장 → ③ 새 그림 올리기 순 — 그림이 하나 실패해도 기록은 남고, 양식이 그 기록의 고치기로 바뀌어 다시 올릴 수 있다
 type Slot = { existing: DrawingImageMeta | null; url: string | null; pending: Blob | null; removed: boolean }
 const EMPTY_SLOT: Slot = { existing: null, url: null, pending: null, removed: false }
@@ -112,7 +112,7 @@ function DrawingRecordForm({ titleId, studentId, initial, onSaved, onDeleted, on
 
   function insertQuestion(question: string) {
     const current = inquiry[activePart] ?? ""
-    const next = `${current.trimEnd()}${current.trim() === "" ? "" : "\n"}${question} – `
+    const next = `${current.trimEnd()}${current.trim() === "" ? "" : "\n"}Q. ${question}\nA. `
     setInquiry({ ...inquiry, [activePart]: next })
     setTouched(true)
     requestAnimationFrame(() => {
@@ -160,7 +160,7 @@ function DrawingRecordForm({ titleId, studentId, initial, onSaved, onDeleted, on
       onSaved({ ...saved, images: imagesAfter(saved.images, removedIds, added) })
     } catch (err) {
       const reason = err instanceof ApiError ? err.message : err instanceof Error && err.message ? err.message : "서버에 연결할 수 없습니다."
-      setError(savedId !== null || added.length > 0 ? `기록은 저장했지만 그림을 다 올리지 못했습니다 — ${reason} 저장을 한 번 더 누르면 남은 그림만 올립니다.` : reason)
+      setError(savedId !== null || added.length > 0 ? `기록은 저장했지만 그림을 다 올리지 못했습니다. ${reason} 저장을 한 번 더 누르면 남은 그림만 올립니다.` : reason)
       setSaving(false)
     }
   }
@@ -221,7 +221,7 @@ function DrawingRecordForm({ titleId, studentId, initial, onSaved, onDeleted, on
       </div>
 
       <fieldset className="drawing-slots-field">
-        <legend>그림 <span className="muted">사진이나 스캔 — 종이마다 한 장, 긴 변 1600px로 줄여 올립니다</span></legend>
+        <legend>그림 <span className="muted">사진이나 스캔을 종이마다 한 장. 긴 변 1600px로 줄여 올립니다</span></legend>
         <div className="drawing-slots">
           {IMAGE_PARTS[layout].map((part) => {
             const slot = slots[part] ?? EMPTY_SLOT
@@ -254,7 +254,7 @@ function DrawingRecordForm({ titleId, studentId, initial, onSaved, onDeleted, on
       </fieldset>
 
       <fieldset className="drawing-inquiry">
-        <legend>그림을 보며 묻기 <span className="muted">질문과 답을 한 줄씩 — 아래 예시는 참고만, 무엇을 물을지는 상담사가 정합니다</span></legend>
+        <legend>그림을 보며 묻기 <span className="muted">물은 것과 답을 자유롭게 적습니다. 아래 예시는 참고만, 무엇을 물을지는 상담사가 정합니다</span></legend>
         {parts.length > 1 && (
           <div className="drawing-tabs" role="tablist">
             {parts.map((part) => (
@@ -269,7 +269,7 @@ function DrawingRecordForm({ titleId, studentId, initial, onSaved, onDeleted, on
           value={inquiry[activePart] ?? ""}
           rows={6}
           maxLength={4000}
-          placeholder={`질문 – 답\n예) ${examples[0] ?? "이 그림은 무엇인가요?"} – `}
+          placeholder={`Q. ${examples[0] ?? "이 그림은 무엇인가요?"}\nA. `}
           aria-label={`${PART_LABEL[activePart]} 사후질문`}
           onChange={(e) => setInquiry({ ...inquiry, [activePart]: e.target.value })}
         />

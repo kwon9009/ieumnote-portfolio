@@ -27,7 +27,7 @@ export function form4When(heldAt: string, minutes: number | null): string {
 function sessionLabel(note: RecordNote): string {
   if (note.session_no !== null) return `${note.session_no}회기`
   if (note.pre_intake) return "접수 전 기록"
-  return note.target === "본인" ? "—" : `${note.target} 상담`
+  return note.target === "본인" ? "-" : `${note.target} 상담`
 }
 
 // 자료 키 → 회기의 값. 직접 적는 빈 칸은 비워 둔다(손으로 적는다)
@@ -37,7 +37,7 @@ function cellOf(note: RecordNote, source: string | null): string {
     case "held_at": return form4When(note.held_at, note.minutes)
     case "method": return note.method
     case "target": return note.target
-    case "group": return note.group ?? "—"
+    case "group": return note.group ?? "-"
     case "neis_type": return note.neis_type ?? ""
     case "topic": return note.topic ?? ""
     case "content": return note.content

@@ -38,9 +38,9 @@ def run(bulk: int = 0) -> None:
     if not 0 <= bulk <= BULK_MAX:
         raise SystemExit(f"--bulk는 0~{BULK_MAX}명입니다.")
     if bulk and APP_ENV != "dev":
-        raise SystemExit("--bulk(측정용 가상 학생)는 개발 PC(APP_ENV=dev)에서만 넣습니다 — 시연 서버의 화면이 달라집니다.")
+        raise SystemExit("--bulk(측정용 가상 학생)는 개발 PC(APP_ENV=dev)에서만 넣습니다. 시연 서버의 화면이 달라집니다.")
     if APP_ENV == "prod" and os.getenv("SEED_FORCE") != "1":
-        raise SystemExit("APP_ENV=prod(설치형) DB에는 seed를 돌리지 않습니다 — 표를 전부 비웁니다. 정말 필요하면 SEED_FORCE=1 과 함께.")
+        raise SystemExit("APP_ENV=prod(설치형) DB에는 seed를 돌리지 않습니다. 표를 전부 비웁니다. 정말 필요하면 SEED_FORCE=1 과 함께.")
     if APP_ENV != "dev" and DEMO_PASSWORD in ("", "maum1234!"):
         raise SystemExit("APP_ENV가 dev가 아니면 .env의 DEMO_PASSWORD를 기본값(maum1234!)이 아닌 값으로 두세요.")
 
@@ -271,7 +271,7 @@ def run(bulk: int = 0) -> None:
     print(f"{seoyeon.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == seoyeon.id).count()}명")
     print(f"{jihun.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == jihun.id).count()}명")
     if made:
-        print(f"측정용 가상 학생 {made['owner'] + made['other'] + made['none']}명 포함 — {seoyeon.name} {made['owner']} · {jihun.name} {made['other']} · 담당 없음 {made['none']}, "
+        print(f"측정용 가상 학생 {made['owner'] + made['other'] + made['none']}명 포함: {seoyeon.name} {made['owner']}, {jihun.name} {made['other']}, 담당 없음 {made['none']}, "
               f"케이스 {made['cases']}건, 미확인 '확인 권장' 알림 {made['check_alerts']}건")
     db.close()
 
@@ -373,6 +373,6 @@ def add_bulk_school(db: Session, owner: Counselor, other: Counselor, total: int,
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="가상 데이터 시드 — 표를 비우고 시연 데이터를 넣는다")
+    parser = argparse.ArgumentParser(description="가상 데이터 시드: 표를 비우고 시연 데이터를 넣는다")
     parser.add_argument("--bulk", type=int, default=0, metavar="N", help="전교생 규모 측정용 가상 학생 N명을 더 넣는다 (예: 600, 개발 PC에서만)")
     run(parser.parse_args().bulk)

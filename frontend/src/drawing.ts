@@ -4,9 +4,9 @@ import type { DrawingKind, DrawingLayout, DrawingPart } from "./types"
 // 기록 양식(components/DrawingRecordForm)과 인쇄용 기록지(pages/DrawingFormPage)가 같이 쓴다 — 서버(schemas/drawing.py)의 목록과 같아야 한다.
 // 질문은 예시일 뿐이다 — 무엇을 물을지는 상담사 재량(다른 상담 도구의 HTP 화면과 같은 방식). 해석 매뉴얼(Buck · Burns & Kaufman)의 문장은 옮기지 않았다.
 export const KIND_LABEL: Record<DrawingKind, string> = { htp: "HTP", kfd: "KFD" }
-export const KIND_FULL: Record<DrawingKind, string> = { htp: "집 · 나무 · 사람", kfd: "동적 가족화" }
+export const KIND_FULL: Record<DrawingKind, string> = { htp: "집, 나무, 사람", kfd: "동적 가족화" }
 export const LAYOUT_LABEL: Record<DrawingLayout, string> = { combined: "통합형 (한 장에 셋)", separate: "개별형 (장마다)", single: "한 장" }
-export const PART_LABEL: Record<DrawingPart, string> = { combined: "집 · 나무 · 사람", house: "집", tree: "나무", person1: "사람(1)", person2: "사람(2)", family: "가족" }
+export const PART_LABEL: Record<DrawingPart, string> = { combined: "집, 나무, 사람", house: "집", tree: "나무", person1: "사람(1)", person2: "사람(2)", family: "가족" }
 
 export const LAYOUTS: Record<DrawingKind, DrawingLayout[]> = { htp: ["combined", "separate"], kfd: ["single"] }
 export const INQUIRY_PARTS: Record<DrawingKind, DrawingPart[]> = { htp: ["house", "tree", "person1", "person2"], kfd: ["family"] }   // 사후질문은 종이 수와 상관없이 그림 대상마다
@@ -38,7 +38,7 @@ export function isDrawingKind(value: string | undefined): value is DrawingKind {
   return value === "htp" || value === "kfd"
 }
 
-// 이력 표의 한 줄 요약: "그림 2장 · 사후질문 3 · 소견"
+// 이력 표의 한 줄 요약: "그림 2장, 사후질문 3, 소견"
 export function drawingSummary(record: { images: unknown[]; inquiry: Partial<Record<DrawingPart, string>>; opinion: string | null }): string {
   const parts = [`그림 ${record.images.length}장`]
   const asked = Object.values(record.inquiry).filter((text) => text && text.trim() !== "").length
@@ -48,5 +48,5 @@ export function drawingSummary(record: { images: unknown[]; inquiry: Partial<Rec
   if (record.opinion) {
     parts.push("소견")
   }
-  return parts.join(" · ")
+  return parts.join(", ")
 }

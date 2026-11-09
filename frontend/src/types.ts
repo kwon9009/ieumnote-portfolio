@@ -249,8 +249,10 @@ export type SheetLayout = {
     bubble_radius: number
     text_x: number
     text_width: number
-    row_height: number
-    row_top: number         // 첫 문항 줄의 위쪽 — 지시문이 길면 내려간다 (F18-d)
+    header_top: number      // 보기 이름 줄(값 + 이름)의 위쪽 (F18-e)
+    header_height: number
+    row_height: number      // 문항 줄 높이 — 문항이 길면 높다. 한 검사지 안에선 모두 같다 (F18-e)
+    row_top: number         // 첫 문항 줄의 위쪽 — 지시문 · 보기 이름이 길면 내려간다 (F18-d · e)
     items: { no: number; text: string; y: number }[]  // 문항과 그 줄의 가운데 y
     template_version: number
 }

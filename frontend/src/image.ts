@@ -8,7 +8,7 @@ export async function shrinkImage(file: File): Promise<Blob> {
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" })
   } catch {
-    throw new Error("이미지 파일을 읽을 수 없습니다. JPG · PNG · WEBP 사진을 골라 주세요.")
+    throw new Error("이미지 파일을 읽을 수 없습니다. JPG, PNG, WEBP 사진을 골라 주세요.")
   }
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
   const width = Math.max(1, Math.round(bitmap.width * scale))

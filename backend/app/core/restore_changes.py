@@ -73,7 +73,7 @@ class StudentChange:
 
     def line(self, after: bool = False) -> str:
         texts = [NEW_ONLY_AFTER if after and text == NEW_ONLY else text for text, _first in self.items]
-        return f"{self.seat} {self.name}: {' · '.join(texts)}"
+        return f"{self.seat} {self.name}: {', '.join(texts)}"
 
 
 @dataclass
@@ -115,16 +115,16 @@ class Changes:
             if folded:
                 lines.append(f"    새로 등록한 학생 {len(folded)}명(다른 기록 없음): 복구하면 명단에서 빠짐")
         if self.other:
-            lines.append(f"  학생과 상관없는 것: {' · '.join(self.other)}")
+            lines.append(f"  학생과 상관없는 것: {', '.join(self.other)}")
         if self.hidden_risk:
-            lines.append("  위험 표시(위험도 · 자살위험 · 관심군)는 이 키로 풀리지 않아 견주지 못했습니다.")
+            lines.append("  위험 표시(위험도, 자살위험, 관심군)는 이 키로 풀리지 않아 견주지 못했습니다.")
         if self.unread:
-            lines.append(f"  지금 DB에서 읽지 못해 견주지 못한 표: {' · '.join(self.unread_names)}")
+            lines.append(f"  지금 DB에서 읽지 못해 견주지 못한 표: {', '.join(self.unread_names)}")
         urgent = sorted((change for change in self.students if change.urgent), key=lambda change: change.order)
         if urgent:
-            names = " · ".join(f"{change.seat} {change.name}" for change in urgent[:SUMMED])
+            names = ", ".join(f"{change.seat} {change.name}" for change in urgent[:SUMMED])
             more = f" 외 {len(urgent) - SUMMED}명" if len(urgent) > SUMMED else ""
-            lines.append(f"  먼저 볼 학생 {len(urgent)}명(알림 · 위험 표시 · 담당 · 일정 시각 · 동의 · 자리): {names}{more}")
+            lines.append(f"  먼저 볼 학생 {len(urgent)}명(알림, 위험 표시, 담당, 일정 시각, 동의, 자리): {names}{more}")
         return lines
 
 
@@ -141,7 +141,7 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
     roster = now["students"]
     if "students" in unread:
         roster = then["students"]
-        basis.append("학생 명단 표를 읽지 못해 자리 · 이름 · 담당은 백업 때 것입니다(백업 뒤에 등록한 학생은 번호로만).")
+        basis.append("학생 명단 표를 읽지 못해 자리, 이름, 담당은 백업 때 것입니다(백업 뒤에 등록한 학생은 번호로만).")
     found: dict[int, list[tuple[str, bool]]] = defaultdict(list)
     other: list[str] = []
 
@@ -183,7 +183,7 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
             if changed & {"consent_at", "consent_by"}:
                 found[number].append((f"상담 동의 → {'기록 없음' if old['consent_at'] is None else '고치기 전으로'}", True))
             if changed & {"name", "birth_date"}:
-                found[number].append(("이름 · 생년월일 → 고치기 전으로", False))
+                found[number].append(("이름, 생년월일 → 고치기 전으로", False))
             if changed - {"counselor_id", "suicide_risk", "concern_group", "school_year", "grade", "class_no", "number", "consent_at", "consent_by",
                           "name", "birth_date"}:
                 found[number].append(("학생 정보 → 고치기 전으로", False))
@@ -306,7 +306,7 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
         for (whose, state, before), count in states.items():
             found[whose].append((f"일정 {count}건 {SCHEDULE_NAME.get(state, '?')} → {SCHEDULE_NAME.get(before, '?')}", False))
         for whose, count in edited.items():
-            found[whose].append((f"일정 메모 · 내용 → 고치기 전으로 {count}", False))
+            found[whose].append((f"일정 메모, 내용 → 고치기 전으로 {count}", False))
         if loose_new:
             other.append(f"학생 없는 일정 {loose_new}")
         if loose_changed:
@@ -337,7 +337,7 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
             if whose is not None and same_student(whose):
                 back_items[whose][label] += 1
     for whose, counts in back_items.items():
-        found[whose].append((f"{BACK}(" + " · ".join(f"{label} {count}" for label, count in counts.items()) + ")", False))
+        found[whose].append((f"{BACK}(" + ", ".join(f"{label} {count}" for label, count in counts.items()) + ")", False))
 
     if readable("memos"):   # 백업 뒤에 쓰거나 고친 메모는 복구해도 그대로(restores.keep_memos) — 지운 메모만 다시 나타난다
         memos_back = sum(1 for number, memo in then["memos"].items() if number not in now["memos"] or now["memos"][number]["at"] != memo["at"])
@@ -363,7 +363,7 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
             continue
         student = roster.get(number)
         if student is None:   # 학생 명단 표를 못 읽었고 백업에도 없는 학생
-            students.append(StudentChange(None, "?", f"학생 #{number}(백업 뒤 등록 · 이름을 읽지 못함)", (99, 99, 99, str(number)), items))
+            students.append(StudentChange(None, "?", f"학생 #{number}(백업 뒤 등록, 이름을 읽지 못함)", (99, 99, 99, str(number)), items))
             continue
         students.append(StudentChange(email_now.get(student["counselor_id"]), _seat(student), student["name"],
                                       (student["grade"], student["class_no"], student["number"], student["name"]), items))
@@ -467,9 +467,9 @@ def _clock(text) -> str:
 
 def _days(texts: list) -> str:
     days = sorted({f"{at:%m-%d}" for at in map(_when, texts) if at})
-    return " · ".join(days[:SHOWN]) + (f" 외 {len(days) - SHOWN}" if len(days) > SHOWN else "")
+    return ", ".join(days[:SHOWN]) + (f" 외 {len(days) - SHOWN}" if len(days) > SHOWN else "")
 
 
 def _clocks(texts: list) -> str:
     times = sorted(_clock(text) for text in texts)
-    return " · ".join(times[:SHOWN]) + (f" 외 {len(times) - SHOWN}" if len(times) > SHOWN else "")
+    return ", ".join(times[:SHOWN]) + (f" 외 {len(times) - SHOWN}" if len(times) > SHOWN else "")

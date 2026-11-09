@@ -28,7 +28,7 @@ def load(connection) -> None:
     try:
         last = connection.execute(text("SELECT max(created_at) FROM audit_logs WHERE action = 'restore_db'")).scalar()
     except DBAPIError:
-        log.warning("접속기록에서 마지막 복구 시각을 읽지 못했습니다 — 복구 전에 연 화면의 저장을 막지 못합니다")
+        log.warning("접속기록에서 마지막 복구 시각을 읽지 못했습니다. 복구 전에 연 화면의 저장을 막지 못합니다")
         current = None
         return
     current = NEVER if last is None else str(last)

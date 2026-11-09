@@ -51,7 +51,7 @@ def _apply(db: Session, assessment: Assessment, body: RegistryIn, counselor: Cou
     if assessment.definition:   # 고치기: 구조(보기 · 문항 · 채점)가 바뀌면 판을 올린다 — 실시 기록이 있으면 못 바꾼다(정의 검사보다 먼저 — 까닭이 하나로 보이게)
         changed = structure(definition) != structure(assessment.definition)
         if changed and run_count(db, assessment.id) > 0:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 실시한 검사라 문항 · 보기 · 채점은 바꿀 수 없습니다. 사용 중지하고 새 검사로 등록하세요.")
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 실시한 검사라 문항, 보기, 채점은 바꿀 수 없습니다. 사용 중지하고 새 검사로 등록하세요.")
         old = assessment.definition.get("version", "1")
         definition["version"] = str(int(old) + 1) if changed and old.isdigit() else old
     if body.status == "active":

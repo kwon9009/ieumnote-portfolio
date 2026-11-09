@@ -13,8 +13,9 @@ def test_definitions_are_official_korean_and_valid():
     assert by_id["gad_7"]["items"][0]["text"] == "초조하거나 불안하거나 조마조마하게 느낀다"              # Pfizer GAD7_Korean for Korea 그대로
     assert by_id["gad_7"]["scale"][2]["label"] == "2주 중 절반 이상 방해 받았다"
     assert by_id["phq_9"]["license_confirmed"] is True and by_id["gad_7"]["license_confirmed"] is True and by_id["phq_a"]["license_confirmed"] is False
-    assert by_id["pc_ptsd_5"]["administration"] == ["paper"] and by_id["pc_ptsd_5"]["print_marker_id"] == 16 and by_id["phq_a"]["print_allowed"] is True   # F18-c
-    assert by_id["phq_9"]["print_allowed"] is True and by_id["phq_9"]["print_marker_id"] == 12   # 종이 검사지 표식: GAD-7 4~7 · PHQ-A 8~11 다음
+    assert by_id["pc_ptsd_5"]["administration"] == ["paper"] and by_id["pc_ptsd_5"]["print_marker_id"] == 32 and by_id["phq_a"]["print_allowed"] is True   # F18-c
+    assert by_id["phq_9"]["print_allowed"] is True and by_id["phq_9"]["print_marker_id"] == 28   # 종이 검사지 표식(v3, F18-e): GAD-7 20~23 · PHQ-A 24~27 · PHQ-9 28~31 · PC-PTSD-5 32~35
+    assert by_id["pc_ptsd_5"]["version"] == "1.2" and "·" not in by_id["pc_ptsd_5"]["items"][3]["text"]   # F18-e: 4번 문항의 나열을 말로
     assert "GLAD-PC" in by_id["phq_a"]["scoring"]["cutoff_note"] and "Richardson" in by_id["phq_a"]["scoring"]["cutoff_note"]
 
 

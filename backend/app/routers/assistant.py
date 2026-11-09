@@ -55,7 +55,7 @@ def resolve_target(db: Session, counselor: Counselor, body: DraftIn) -> tuple[St
         if student is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="학생을 찾을 수 없습니다.")
         return student, None
-    raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="누구의 일지인지(학생 · 상담 · 일지) 알 수 없습니다.")
+    raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="누구의 일지인지(학생, 상담, 일지) 알 수 없습니다.")
 
 
 def student_history(db: Session, student: Student, *, exclude_id: int | None) -> list[tuple[SessionNote, int | None]]:

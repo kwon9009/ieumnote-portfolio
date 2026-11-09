@@ -28,7 +28,7 @@ def neis_types() -> dict:
             try:
                 crypto.pack(value, NEIS_TYPE_BLOCK)
             except ValueError:
-                raise RuntimeError(f"data/neis_types.json의 상담구분이 너무 깁니다({NEIS_TYPE_BLOCK}바이트 넘음): {value!r} — 값을 줄이거나 "
+                raise RuntimeError(f"data/neis_types.json의 상담구분이 너무 깁니다({NEIS_TYPE_BLOCK}바이트 넘음): {value!r}. 값을 줄이거나 "
                                    "models.py session_notes.neis_type의 채움 크기를 늘리세요.") from None
     return data
 

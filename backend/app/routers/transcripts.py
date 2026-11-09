@@ -31,7 +31,7 @@ router = APIRouter()
 AUDIO_TYPES = {".m4a": "audio/mp4", ".mp4": "audio/mp4", ".aac": "audio/aac", ".mp3": "audio/mpeg", ".wav": "audio/wav",
                ".webm": "audio/webm", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".flac": "audio/flac", ".wma": "audio/x-ms-wma", ".amr": "audio/amr"}
 MAX_AUDIO_BYTES = MAX_AUDIO_MB * 1024 * 1024
-FORMATS_TEXT = "m4a · mp3 · wav · webm · ogg · aac · flac · wma · amr"
+FORMATS_TEXT = "m4a, mp3, wav, webm, ogg, aac, flac, wma, amr"
 
 
 def my_transcript(
@@ -120,7 +120,7 @@ def upload_audio(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"{FORMATS_TEXT} 녹음 파일만 올릴 수 있습니다.")
     data = file.file.read(MAX_AUDIO_BYTES + 1)
     if len(data) > MAX_AUDIO_BYTES:
-        raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=f"파일이 큽니다({MAX_AUDIO_MB}MB까지). 긴 wav는 m4a · mp3로 바꿔 올려 주세요.")
+        raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=f"파일이 큽니다({MAX_AUDIO_MB}MB까지). 긴 wav는 m4a나 mp3로 바꿔 올려 주세요.")
     if not data:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="빈 파일입니다.")
     transcript = Transcript(note_id=note.id, counselor_id=counselor.id, source="audio", status="queued", progress=0,

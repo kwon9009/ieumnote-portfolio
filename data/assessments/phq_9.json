@@ -5,12 +5,12 @@
   "topic": "우울",
   "minutes": 4,
   "version": "1.0",
-  "license_note": "PHQ-9 원판과 번역본은 퍼블릭 도메인(Pfizer PHQ Screeners 지침서 표1: 'No permission is required to reproduce, translate, display or distribute'). 한국어 문항은 Pfizer가 배포하는 공식 한국어판(PHQ9_Korean for Korea, 2010)을 그대로 실었다 — 양식 하단 '복제, 번역, 전시 또는 배포를 위해 허가가 필요하지 않음'. 성인용 문구(7번 '신문 · 텔레비전'). 교내 사용 근거: 부산교육청 「전문상담교사 직무 가이드」(2025) '의뢰서를 작성할 때 PHQ-9, BAI, BDI 등 … 척도를 활용'.",
+  "license_note": "PHQ-9 원판과 번역본은 퍼블릭 도메인(Pfizer PHQ Screeners 지침서 표1: 'No permission is required to reproduce, translate, display or distribute'). 한국어 문항은 Pfizer가 배포하는 공식 한국어판(PHQ9_Korean for Korea, 2010)을 그대로 실었다. 양식 하단에 '복제, 번역, 전시 또는 배포를 위해 허가가 필요하지 않음'이라고 적혀 있다. 성인용 문구(7번 '신문, 텔레비전'). 교내 사용 근거: 부산교육청 「전문상담교사 직무 가이드」(2025) '의뢰서를 작성할 때 PHQ-9, BAI, BDI 등 … 척도를 활용'.",
   "license_confirmed": true,
   "print_allowed": true,
-  "print_marker_id": 12,
-  "print_source": "PHQ-9 (Spitzer · Kroenke · Williams, Pfizer PHQ Screeners 공개) · 한국어판: Pfizer 공식 번역",
-  "target": "만 13세 이상(성인용 문구 — 중 · 고등학생은 참고용)",
+  "print_marker_id": 28,
+  "print_source": "PHQ-9 (Spitzer, Kroenke, Williams, Pfizer PHQ Screeners 공개), 한국어판: Pfizer 공식 번역",
+  "target": "만 13세 이상(성인용 문구라 중고등학생은 참고용)",
   "instruction": "지난 2주일 동안 당신은 다음의 문제들로 인해서 얼마나 자주 방해를 받았습니까?",
   "timeframe_days": 14,
   "scale": [
@@ -115,18 +115,18 @@
       }
     ],
     "cutoff": 10,
-    "cutoff_note": "구간 5 · 10 · 15 · 20과 절단점 10은 Pfizer PHQ-9 지침서 기준. 청소년(13~17세) 연구에서는 11점을 쓰기도 한다(Richardson 2010).",
+    "cutoff_note": "구간 5, 10, 15, 20과 절단점 10은 Pfizer PHQ-9 지침서 기준. 청소년(13~17세) 연구에서는 11점을 쓰기도 한다(Richardson 2010).",
     "missing_rule": {
       "method": "none",
-      "source": "Pfizer PHQ 지침서에는 무응답 규칙이 없음(2026-10-21 확인) — 한 문항이라도 건너뛰면 총점 산출 불가(GAD-7과 같은 처리). APA 성인용 'Severity Measure for Depression—Adult'의 비례 환산 규칙은 원문을 확인한 뒤 prorate로 바꿀 수 있다(2026-11-09 접속 실패)"
+      "source": "Pfizer PHQ 지침서에는 무응답 규칙이 없음(2026-10-21 확인). 한 문항이라도 건너뛰면 총점 산출 불가(GAD-7과 같은 처리). APA 성인용 'Severity Measure for Depression, Adult'의 비례 환산 규칙은 원문을 확인한 뒤 prorate로 바꿀 수 있다(2026-11-09 접속 실패)"
     },
-    "cutoff_basis": "구간 5 · 10 · 15 · 20과 절단점 10은 Pfizer PHQ Screeners 지침서(2010)의 PHQ-9 기준. 청소년(13~17세) 표본에서는 11점이 최적 절단점으로 보고됨(Richardson 외, Pediatrics 2010;126(6):1117 — 민감도 89.5% · 특이도 77.5%). 국내 성인 타당화는 절단점 9~10(박승진 외 2010 · 안제용 외 2013)."
+    "cutoff_basis": "구간 5, 10, 15, 20과 절단점 10은 Pfizer PHQ Screeners 지침서(2010)의 PHQ-9 기준. 청소년(13~17세) 표본에서는 11점이 최적 절단점으로 보고됨(Richardson 외, Pediatrics 2010;126(6):1117, 민감도 89.5%, 특이도 77.5%). 국내 성인 타당화는 절단점 9~10(박승진 외 2010, 안제용 외 2013)."
   },
   "crisis_rule": {
     "trigger": "item_response",
     "item_no": 9,
     "min_response": 1,
     "action": "immediate_alert",
-    "note": "9번 문항에 1점 이상 응답 시 총점과 무관하게 즉시 상담사 알림. 학생 화면에는 어떤 표시도 하지 않음(2026-09-10 확정) — PHQ-A와 같은 규칙"
+    "note": "9번 문항에 1점 이상 응답 시 총점과 무관하게 즉시 상담사 알림. 학생 화면에는 어떤 표시도 하지 않음(2026-09-10 확정). PHQ-A와 같은 규칙"
   }
 }

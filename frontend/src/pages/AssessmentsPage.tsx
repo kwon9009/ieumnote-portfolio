@@ -23,7 +23,7 @@ function AssessmentsPage() {
         <h2>검사 관리</h2>
         <button type="button" className="fill-button" onClick={() => navigate("/assessments/new")}>검사 등록</button>
       </div>
-      <p className="registry-rule">등록할 수 있는 검사는 학교 자체 설문, 사용 조건을 확인한 공개 척도, 저자 · 출판사의 서면 허락을 받은 척도입니다. 출판사에서 판매하는 검사(MMPI, TCI 등)는 문항을 등록할 수 없고, 결과는 학생 화면의 검사 이력에 '외부 검사 결과 기록'으로 적습니다.</p>
+      <p className="registry-rule">등록할 수 있는 검사는 학교 자체 설문, 사용 조건을 확인한 공개 척도, 저자나 출판사의 서면 허락을 받은 척도입니다. 출판사에서 판매하는 검사(MMPI, TCI 등)는 문항을 등록할 수 없고, 결과는 학생 화면의 검사 이력에 '외부 검사 결과 기록'으로 적습니다.</p>
       {error && <p className="form-error">{error}</p>}
       {list === null && !error && <p className="muted">불러오는 중…</p>}
       {list !== null && (

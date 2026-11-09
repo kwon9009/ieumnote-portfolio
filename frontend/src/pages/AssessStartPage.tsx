@@ -15,7 +15,7 @@ type StartMode = RunMode | "remote"
 const MODES: { mode: StartMode; title: string; note?: string }[] = [
   { mode: "paper", title: "종이 실시 (회수한 응답을 입력)" },
   { mode: "onscreen", title: "화면 실시 (학생이 이 화면에서 답함)", note: "끝낼 때 상담사 비밀번호가 필요합니다" },
-  { mode: "remote", title: "다른 기기에서 실시 (태블릿 · 휴대폰 · 옆 PC)", note: "6자리 코드를 학생 기기에서 칩니다" },
+  { mode: "remote", title: "다른 기기에서 실시 (태블릿, 휴대폰, 옆 PC)", note: "6자리 코드를 학생 기기에서 칩니다" },
 ]
 
 // 고르기 목록의 한 줄: 내 담당 학생(위험도)과 담당 없는 학생('담당 없음' — 검사를 시작하면 내 학생이 된다, 결정 17). 다른 선생님의 학생은 목록에 없다(서버가 404)
@@ -244,7 +244,7 @@ function AssessStartPage() {
               </span>
             </label>
           ))}
-          {paperOnly && <p className="choice-source">이 검사는 종이(면담)로만 실시합니다 — 상담사가 묻고 답을 입력합니다.</p>}
+          {paperOnly && <p className="choice-source">이 검사는 종이(면담)로만 실시합니다. 상담사가 묻고 답을 입력합니다.</p>}
           {mode === "paper" && (
             // 종이 입력만: 학생이 종이에 답한 날. 이 날짜가 검사 이력 · 추이 그래프 · 위기 알림 글의 '실시일'이 된다 (4-2-b)
             // label은 이름만("실시일"), 안내는 aria-describedby로 — 낭독기가 칸 이름을 안내문까지 길게 읽지 않게

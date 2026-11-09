@@ -63,7 +63,7 @@ async def lifespan(_app: FastAPI):
     daily = None
     if db_file is not None:
         for item in restores.leftovers(db_file):   # 죽은 복구가 남긴 평문 DB 사본 — 서버 기록에 한 줄씩
-            log.warning("지난 복구가 남긴 임시 DB 사본(평문)이 있습니다: %s — 복구 미리 보기가 돌고 있지 않으면 지우세요", item)
+            log.warning("지난 복구가 남긴 임시 DB 사본(평문)이 있습니다: %s. 복구 미리 보기가 돌고 있지 않으면 지우세요", item)
         backups.mark_pending(db_file)
         daily = asyncio.create_task(backups.daily(db_file))   # 참조를 붙들어 둔다 — 버린 작업은 중간에 사라질 수 있다
     ai_engine.autostart()   # 내장 AI 엔진(F16-d) — 고른 모델이 있고 켜 두기로 했으면 뒤에서 켠다
@@ -88,7 +88,7 @@ def hold_server_lock(db_file: Path | None) -> int | None:
         raise RuntimeError(f"이 DB로 켜진 서버가 이미 있거나 복구 중입니다{who}. 대상 DB: {db_file}\n"
                            "다른 서버 창을 끄거나 복구가 끝난 뒤 다시 켜세요.") from None
     if lock is None:
-        log.warning("서버 잠금 파일을 열지 못했습니다(권한 · 읽기 전용 · 다른 계정의 파일): %s — 같은 DB로 서버를 둘 켜도 막지 못하고 복구 명령도 돌지 않습니다. "
+        log.warning("서버 잠금 파일을 열지 못했습니다(권한, 읽기 전용, 다른 계정의 파일): %s. 같은 DB로 서버를 둘 켜도 막지 못하고 복구 명령도 돌지 않습니다. "
                     "서버를 끈 채 이 파일을 지우세요", server_lock.lock_file(db_file))
     return lock
 
@@ -112,7 +112,7 @@ app.add_middleware(restore_mark.RestoreMarkMiddleware)  # 복구 전에 연 화�
 
 def unreadable_response(request: Request, what) -> JSONResponse:
     """저장된 값 하나를 풀 수 없을 때(손상 · 다른 키로 쓴 값, F5-1b) — 화면엔 할 일 한 줄('(500)' 대신), 서버 기록엔 어느 칸 · 어느 주소인지(값은 없음)."""
-    log.error("기록을 열 수 없음 — %s %s: %s (진단: python -m app.check_encryption)", request.method, request.url.path, what)
+    log.error("기록을 열 수 없음: %s %s: %s (진단: python -m app.check_encryption)", request.method, request.url.path, what)
     return JSONResponse(status_code=500, content={"detail": "저장된 기록 일부를 열 수 없습니다. 이음노트 담당자에게 알려 주세요."})
 
 
@@ -175,7 +175,7 @@ def mount_frontend(target: FastAPI, dist: str | Path | None) -> None:
     root = root.resolve()
     index = root / "index.html"
     if not index.is_file() or not (root / "assets").is_dir():
-        raise RuntimeError(f"FRONTEND_DIST가 빌드 결과가 아닙니다(index.html · assets/ 필요): {root} — frontend에서 npm run build 먼저")
+        raise RuntimeError(f"FRONTEND_DIST가 빌드 결과가 아닙니다(index.html, assets/ 필요): {root}. frontend에서 npm run build 먼저")
 
     @target.get("/{full_path:path}", include_in_schema=False)
     def frontend(full_path: str):

@@ -47,7 +47,7 @@ function StudentRow({ row, today, onRecord }: { row: StudentListItem; today: str
               </span>
               {row.latest_case.status === "closed" && <span className="muted">, {STATUS_LABEL.closed}</span>}
             </>
-          : <span className="muted">—</span>}
+          : <span className="muted">-</span>}
       </td>
       <td>
         {run ? (
@@ -58,10 +58,10 @@ function StudentRow({ row, today, onRecord }: { row: StudentListItem; today: str
               // 총점이 없는 이유는 둘: 아직 실시 중 / 무응답이 많아 총점 없음 (검사 이력 표와 같은 규칙)
               : <span className="muted">{run.finished_at === null ? "실시 중" : "총점 없음"}</span>}
           </Link>
-        ) : <span className="muted">—</span>}
+        ) : <span className="muted">-</span>}
       </td>
       <td>
-        {row.last_note_at ? dateText(row.last_note_at, today) : <span className="muted">—</span>}
+        {row.last_note_at ? dateText(row.last_note_at, today) : <span className="muted">-</span>}
         {/* 관심군 · 자살위험 학생만 '마지막 상담 N일 전' 한 토막 (F9-a2-②, 결정 58) — 한 달이 넘으면 눈에 띄게 */}
         <NoteGap student={row} lastNoteAt={row.last_note_at} today={today} />
         {onRecord && noActiveCase && <RecordButton student={row} onClick={() => onRecord(row)} />}
@@ -69,7 +69,7 @@ function StudentRow({ row, today, onRecord }: { row: StudentListItem; today: str
       <td>
         {next
           ? `${dayText(next, today)}${next.slice(0, 10) === today ? ` ${timeText(next)}` : ""}` // 오늘 오후 2시 · 내일 · 10월 31일
-          : <span className="muted">—</span>}
+          : <span className="muted">-</span>}
       </td>
     </tr>
   )

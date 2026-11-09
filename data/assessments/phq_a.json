@@ -5,11 +5,11 @@
   "topic": "우울",
   "minutes": 5,
   "version": "0.1-draft",
-  "license_note": "PHQ-A 원판(Johnson · Harris · Spitzer · Williams 2002)은 퍼블릭 도메인(Pfizer PHQ Screeners 지침서 표1 — 번역 · 배포 허락 불필요). 한국어 문항은 원판을 자체 번역한 것(국내 미검증). K-PHQ-9A(심기선 외 2024)는 번안자 답변 '공익 목적만 · 유료 불가'(2026-10-28)로 쓰지 않는다.",
+  "license_note": "PHQ-A 원판(Johnson, Harris, Spitzer, Williams 2002)은 퍼블릭 도메인(Pfizer PHQ Screeners 지침서 표1: 번역과 배포에 허락 불필요). 한국어 문항은 원판을 자체 번역한 것(국내 미검증). K-PHQ-9A(심기선 외 2024)는 번안자 답변 '공익 목적만, 유료 불가'(2026-10-28)로 쓰지 않는다.",
   "license_confirmed": false,
   "print_allowed": true,
-  "print_marker_id": 8,
-  "print_source": "PHQ-A (Johnson · Harris · Spitzer · Williams 2002, Pfizer PHQ Screeners 공개) · 한국어 문항: 원판 자체 번역(국내 미검증)",
+  "print_marker_id": 24,
+  "print_source": "PHQ-A (Johnson, Harris, Spitzer, Williams 2002, Pfizer PHQ Screeners 공개), 한국어 문항: 원판 자체 번역(국내 미검증)",
   "target": "만 12-18세",
   "instruction": "지난 2주 동안, 다음과 같은 문제들로 인해 얼마나 자주 방해를 받았나요?",
   "timeframe_days": 14,
@@ -115,20 +115,20 @@
       }
     ],
     "cutoff": 10,
-    "cutoff_note": "구간 5 · 10 · 15 · 20과 절단점 10은 미국 청소년 우울 진료 지침(GLAD-PC)의 청소년용 PHQ-9 기준. 청소년 연구에서는 11점을 쓰기도 한다(Richardson 2010).",
+    "cutoff_note": "구간 5, 10, 15, 20과 절단점 10은 미국 청소년 우울 진료 지침(GLAD-PC)의 청소년용 PHQ-9 기준. 청소년 연구에서는 11점을 쓰기도 한다(Richardson 2010).",
     "missing_rule": {
       "method": "prorate",
       "max_missing": 2,
       "rounding": "half_up",
-      "source": "APA DSM-5-TR Severity Measure for Depression—Child Age 11–17 (PHQ-A를 고친 판): 3문항 이상 무응답이면 총점을 쓰지 않고, 1~2문항이면 (답한 문항 합 × 9) ÷ 답한 문항 수를 가장 가까운 정수로. 원판 PHQ · GAD-7 지침서에는 규칙 없음 (2026-10-21 확인)"
+      "source": "APA DSM-5-TR Severity Measure for Depression, Child Age 11~17 (PHQ-A를 고친 판): 3문항 이상 무응답이면 총점을 쓰지 않고, 1~2문항이면 (답한 문항 합 × 9) ÷ 답한 문항 수를 가장 가까운 정수로. 원판 PHQ와 GAD-7 지침서에는 규칙 없음 (2026-10-21 확인)"
     },
-    "cutoff_basis": "원판 PHQ-A(Johnson 외 2002)는 진단 알고리즘으로 타당화되어 합산 절단점이 없다. 구간 5 · 10 · 15 · 20과 절단점 10은 미국 청소년 우울 진료 지침(GLAD-PC, AAP 2018) 도구집의 'PHQ-9 Modified for Teens' 채점표 기준(Selph & McDonagh, Am Fam Physician 2019;100(10):609 전재: 'A total PHQ-9 score of 10 points or more has a good sensitivity and specificity'). 청소년 13~17세 표본의 최적 절단점은 11(Richardson 외, Pediatrics 2010;126(6):1117 — 민감도 89.5% · 특이도 77.5%)."
+    "cutoff_basis": "원판 PHQ-A(Johnson 외 2002)는 진단 알고리즘으로 타당화되어 합산 절단점이 없다. 구간 5, 10, 15, 20과 절단점 10은 미국 청소년 우울 진료 지침(GLAD-PC, AAP 2018) 도구집의 'PHQ-9 Modified for Teens' 채점표 기준(Selph & McDonagh, Am Fam Physician 2019;100(10):609 전재: 'A total PHQ-9 score of 10 points or more has a good sensitivity and specificity'). 청소년 13~17세 표본의 최적 절단점은 11(Richardson 외, Pediatrics 2010;126(6):1117, 민감도 89.5%, 특이도 77.5%)."
   },
   "crisis_rule": {
     "trigger": "item_response",
     "item_no": 9,
     "min_response": 1,
     "action": "immediate_alert",
-    "note": "9번 문항에 1점 이상 응답 시 총점과 무관하게 즉시 상담사 알림. 학생 화면에는 어떤 표시도 하지 않음(2026-09-10 확정) — 상담사가 검사 후 직접 이야기"
+    "note": "9번 문항에 1점 이상 응답 시 총점과 무관하게 즉시 상담사 알림. 학생 화면에는 어떤 표시도 하지 않음(2026-09-10 확정). 상담사가 검사 후 직접 이야기"
   }
 }

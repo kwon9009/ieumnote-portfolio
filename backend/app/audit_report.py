@@ -5,6 +5,7 @@
 
 한국 시간 1일 0시부터 다음 달 1일 0시 전까지. DB의 created_at은 UTC라 9시간을 뺀 범위로 찾는다.
 """
+import re
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
@@ -44,13 +45,13 @@ def report(db: Session, month: str) -> str:
     names = {c.id: f"{c.name} <{c.email}>" for c in db.query(Counselor).all()}
 
     def who(row: AuditLog) -> str:
-        if row.counselor_id is None and (row.detail or "").startswith(CARRIED) and "계정 " in (row.detail or "").split(" · ")[0]:
+        if row.counselor_id is None and (row.detail or "").startswith(CARRIED) and "계정 " in re.split(r" · |: ", row.detail or "")[0]:   # text-ok: F18-e 전 줄은 ' · '
             return "(복구 전 계정)"   # 백업 뒤에 만든 계정이라 복구한 DB엔 없다 — 이메일은 detail 머리에. 그 계정이 누른 '지금 백업'도(자동 · 명령보다 먼저 본다)
         if row.counselor_id is None and row.action in SYSTEM_ACTIONS:
-            return "(자동 · 명령)"   # 명령이 남긴 줄은 덧붙임에 이 PC의 OS 계정이 있다
+            return "(자동, 명령)"   # 명령이 남긴 줄은 덧붙임에 이 PC의 OS 계정이 있다
         return names.get(row.counselor_id, "(없는 계정)")
 
-    lines = [f"접속기록 점검 · {month} (한국 시간 1일 0시 ~ 말일 24시) · {len(rows)}건", "", "[로그인 · 로그아웃 · 실패]"]
+    lines = [f"접속기록 점검 {month} (한국 시간 1일 0시 ~ 말일 24시), {len(rows)}건", "", "[로그인, 로그아웃, 실패]"]
     logins: dict[str, Counter] = defaultdict(Counter)
     places: dict[str, Counter] = defaultdict(Counter)
     works: dict[str, Counter] = defaultdict(Counter)
@@ -63,9 +64,9 @@ def report(db: Session, month: str) -> str:
         else:
             works[who(row)][row.action] += 1
         if row.action == "login_failed":
-            flagged.append(f"  로그인 실패 {local:%m-%d %H:%M} {row.detail or '-'} → {who(row)} · 접속지 {row.ip or '-'}")
+            flagged.append(f"  로그인 실패 {local:%m-%d %H:%M} {row.detail or '-'} → {who(row)}, 접속지 {row.ip or '-'}")
         elif row.action == "restore_check":
-            flagged.append(f"  복구 미리 보기 {local:%m-%d %H:%M} {row.detail} · 접속지 {row.ip or '-'}")   # 모든 상담사 학생의 이름 · 위험 표시가 찍힌다
+            flagged.append(f"  복구 미리 보기 {local:%m-%d %H:%M} {row.detail}, 접속지 {row.ip or '-'}")   # 모든 상담사 학생의 이름 · 위험 표시가 찍힌다
         elif row.action == "restore_db":
             flagged.append(f"  DB 복구 {local:%m-%d %H:%M} {row.detail}")   # 백업 뒤의 기록이 사라진 날 — 담당자가 본다
         elif row.action == "reindex_db":
@@ -73,20 +74,20 @@ def report(db: Session, month: str) -> str:
         elif row.action == "check_backup" and "실패" in (row.detail or ""):
             flagged.append(f"  백업 풀어 보기 실패 {local:%m-%d %H:%M} {row.detail}")   # 백업이 있어도 열 수 없다는 뜻 — 담당자가 본다
         elif row.action == "login" and local.hour not in WORK_HOURS:
-            flagged.append(f"  업무 시간 밖 로그인 {local:%m-%d %H:%M} {who(row)} · 접속지 {row.ip or '-'}")
+            flagged.append(f"  업무 시간 밖 로그인 {local:%m-%d %H:%M} {who(row)}, 접속지 {row.ip or '-'}")
     for name, counts in logins.items():
-        where = " · ".join(f"{ip}({n})" for ip, n in places[name].most_common())
-        lines.append(f"  {name}: 로그인 {counts['login']} · 로그아웃 {counts['logout']} · 실패 {counts['login_failed']}  접속지 {where}")
+        where = ", ".join(f"{ip}({n})" for ip, n in places[name].most_common())
+        lines.append(f"  {name}: 로그인 {counts['login']}, 로그아웃 {counts['logout']}, 실패 {counts['login_failed']}  접속지 {where}")
     if not logins:
         lines.append("  없음")
-    lines += ["", "[열람 · 처리]"]
+    lines += ["", "[열람, 처리]"]
     for name, counts in works.items():
-        lines.append(f"  {name}: " + " · ".join(f"{action} {n}" for action, n in counts.most_common()))
+        lines.append(f"  {name}: " + ", ".join(f"{action} {n}" for action, n in counts.most_common()))
     if not works:
         lines.append("  없음")
     carried = sum(1 for row in rows if (row.detail or "").startswith(CARRIED))
     if carried:
-        flagged.append(f"  복구로 옮겨 붙인 줄 {carried}건 · 덧붙임이 '{CARRIED}'으로 시작, 대상 번호는 복구 전 DB 기준")
+        flagged.append(f"  복구로 옮겨 붙인 줄 {carried}건, 덧붙임이 '{CARRIED}'으로 시작, 대상 번호는 복구 전 DB 기준")
     lines += ["", "[눈여겨볼 것]"] + (flagged or ["  없음"])
     return "\n".join(lines)
 

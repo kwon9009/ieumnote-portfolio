@@ -159,7 +159,7 @@ export type PlannedStage = "soon" | "next"
 export const PLANNED: { key: PlannedKey; name: string; line: string; stage: PlannedStage }[] = [
     { key: "profiles", name: "학교별 프로필", line: "순회 상담교사: 학교마다 따로 저장하고 골라서 열기", stage: "soon" },
     { key: "guided_test", name: "문답형 진행", line: "AI가 문항을 읽어 주고 학생의 답을 받아 적음 (채점은 AI가 하지 않음)", stage: "next" },
-    { key: "import_ai", name: "파일에서 검사 가져오기", line: "한글 · PDF · 스캔 검사지에서 문항을 읽어 등록기에 채움 (엑셀 양식 가져오기는 검사 관리에 있음)", stage: "next" },
+    { key: "import_ai", name: "파일에서 검사 가져오기", line: "한글, PDF, 스캔 검사지에서 문항을 읽어 등록기에 채움 (엑셀 양식 가져오기는 검사 관리에 있음)", stage: "next" },
     { key: "crisis_text", name: "위기 문장 감지", line: "학생이 덧붙인 말에서 위기 신호를 찾아 알림", stage: "next" },
 ]
 
@@ -167,12 +167,12 @@ export const PLANNED: { key: PlannedKey; name: string; line: string; stage: Plan
 export const REGISTRY_STATUS_LABEL: Record<string, string> = { draft: "초안", active: "사용 중", retired: "사용 중지" }
 export const REGISTRY_VISIBILITY_LABEL: Record<string, string> = { private: "본인만", shared: "우리 학교" }
 // 등록 검사의 출처 종류(결정 80) — 등록할 수 있는 검사는 이 셋뿐. 출판사 검사(MMPI · TCI 등)는 외부 검사 결과 기록으로
-export const LICENSE_SOURCE_LABEL: Record<LicenseSource, string> = { own: "학교 자체 제작", public: "공개 척도", permitted: "저자 · 출판사 서면 허락" }
-export const LICENSE_BASIS_LABEL: Record<LicenseSource, string> = { own: "메모 (선택)", public: "출처 · 사용 조건", permitted: "허락 근거" }
+export const LICENSE_SOURCE_LABEL: Record<LicenseSource, string> = { own: "학교 자체 제작", public: "공개 척도", permitted: "저자나 출판사의 서면 허락" }
+export const LICENSE_BASIS_LABEL: Record<LicenseSource, string> = { own: "메모 (선택)", public: "출처와 사용 조건", permitted: "허락 근거" }
 export const LICENSE_BASIS_HINT: Record<LicenseSource, string> = {
     own: "예: 2026학년도 학급 정서 체크",
-    public: "예: PHQ-9 · Pfizer 공개 · 허락 없이 사용 가능",
-    permitted: "예: ○○○ 교수 2026-10-01 메일 허락 · 교내 사용",
+    public: "예: PHQ-9, Pfizer 공개, 허락 없이 사용 가능",
+    permitted: "예: ○○○ 교수 2026-10-01 메일 허락, 교내 사용",
 }
 
 export const PLANNED_STAGE_LABEL: Record<PlannedStage, string> = {

@@ -43,7 +43,7 @@ def load(path: str | Path, transcript_id: int) -> bytes:
     try:
         return AESGCM(AUDIO_KEY).decrypt(raw[:NONCE_BYTES], raw[NONCE_BYTES:], _aad(transcript_id))
     except InvalidTag:
-        raise DecryptError(f"음성 파일을 풀 수 없습니다: transcripts.audio:{transcript_id} — DATA_KEY가 이 DB의 키인지, 파일이 바뀌지 않았는지 확인하세요") from None
+        raise DecryptError(f"음성 파일을 풀 수 없습니다: transcripts.audio:{transcript_id}. DATA_KEY가 이 DB의 키인지, 파일이 바뀌지 않았는지 확인하세요") from None
 
 
 def exists(path: str | Path | None) -> bool:

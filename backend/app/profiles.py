@@ -108,7 +108,7 @@ def unprotect(data: bytes) -> bytes:
     entropy, _ = _crypt_blob(ENTROPY)
     out = Blob()
     if not ctypes.windll.crypt32.CryptUnprotectData(ctypes.byref(blob), None, ctypes.byref(entropy), None, None, 0x01, ctypes.byref(out)):
-        raise OSError("비밀키를 풀지 못했습니다 — 이 프로필을 만든 윈도 계정으로 로그인했는지 확인하세요.")
+        raise OSError("비밀키를 풀지 못했습니다. 이 프로필을 만든 윈도 계정으로 로그인했는지 확인하세요.")
     try:
         return ctypes.string_at(out.pbData, out.cbData)
     finally:
@@ -231,7 +231,7 @@ def import_profile(name: str, code: str, db_file: Path) -> Profile:
     """학교 가져오기(PC 이사 · 윈도 계정이 바뀜): 복구 코드 + 옮겨 온 ieumnote.db → 새 프로필. 코드가 그 DB의 키인지 검사(app.check_encryption)한 뒤에만 남긴다."""
     code = code.strip()
     if not RECOVERY_CODE.match(code):
-        raise ValueError("복구 코드 모양이 아닙니다(영문 · 숫자 · - · _ 43자). 적어 둔 코드를 그대로 넣어 주세요.")
+        raise ValueError("복구 코드 모양이 아닙니다(영문, 숫자, 붙임표(-), 밑줄(_)로 43자). 적어 둔 코드를 그대로 넣어 주세요.")
     db_file = Path(db_file)
     if not db_file.is_file():
         raise ValueError("DB 파일(ieumnote.db)을 찾을 수 없습니다.")

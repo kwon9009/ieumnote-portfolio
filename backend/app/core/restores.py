@@ -39,7 +39,7 @@ SWAP_SECONDS = 60            # 다른 프로그램이 지금 DB를 쥐고 있으
 SEQ_GAP = 1000               # 지금 DB의 순번을 읽지 못하면 백업의 순번에서 이만큼 띄운다 — 사라진 검사 번호를 다시 쓰지 않게
 MEMO_MAX = 500               # 홈 메모 한 줄의 길이(schemas/memo.py와 같다)
 MARK = "복구 전 기록"         # 옮겨 붙인 접속기록의 detail 머리
-MARKED = re.compile(r"^복구 전 기록(?:\((?P<notes>[^)]*)\))?(?: · (?P<core>.*))?$", re.S)
+MARKED = re.compile(r"^복구 전 기록(?:\((?P<notes>[^)]*)\))?(?:(?: · |: )(?P<core>.*))?$", re.S)   # text-ok: 머리와 원래 detail 사이는 지금 ': ', F18-e 전엔 ' · '(옛 줄도 읽는다)
 DETAIL_MAX = 200             # audit_logs.detail 길이(models.py)
 RAW_KIND = "pre-restore-raw"     # 상한 DB를 바이트 그대로 봉한 보관 파일 — 복구에 쓰지 않는다
 NOT_FOR_RESTORE = (RAW_KIND, backups.REINDEX_KIND)   # 바이트 그대로 봉한 보관 파일(복구 전 · 색인 고치기 전)
@@ -50,7 +50,7 @@ INDEX_ONLY = re.compile(r"^(row \d+ missing from index |wrong # of entries in in
 IDENTITY = {"case": ("cases", "opened_at"), "run": ("assessment_runs", "started_at"),
             "student": ("students", "created_at"), "note": ("session_notes", "created_at")}
 WRITE_NOTE = {"disk": "백업 폴더의 디스크 공간이 모자랍니다", "write": "백업 폴더에 쓸 수 없습니다",
-              "verify": "쓴 파일을 다시 열어 보지 못했습니다(디스크 · USB 상태를 확인하세요)", "too_big": "DB가 너무 큽니다(1GB 넘음)"}
+              "verify": "쓴 파일을 다시 열어 보지 못했습니다(디스크, USB 상태를 확인하세요)", "too_big": "DB가 너무 큽니다(1GB 넘음)"}
 left_behind: list[Path] = []   # 지우지 못한 임시 파일(평문 DB 사본) — 명령이 끝에 알린다
 
 
@@ -415,7 +415,7 @@ def _split(detail: str | None) -> tuple[list[str], str | None]:
     found = MARKED.match(detail)
     if not found:
         return [], detail
-    return [note for note in (found["notes"] or "").split(" · ") if note], found["core"]
+    return [note for note in re.split(r" · |, ", found["notes"] or "") if note], found["core"]   # text-ok: 머리 안 나열은 지금 ', ', F18-e 전엔 ' · '
 
 
 def _same(core: str | None, other: str | None) -> bool:
@@ -428,13 +428,13 @@ def _same(core: str | None, other: str | None) -> bool:
 
 
 def _marked(notes: list[str], core: str | None) -> str:
-    head = MARK + (f"({' · '.join(dict.fromkeys(notes))})" if notes else "")
+    head = MARK + (f"({', '.join(dict.fromkeys(notes))})" if notes else "")
     if core is None:
         return head[:DETAIL_MAX]
-    room = DETAIL_MAX - len(head) - len(" · ")
+    room = DETAIL_MAX - len(head) - len(": ")
     if len(core) > room:
         core = core[: max(room - 1, 0)] + "…"
-    return f"{head} · {core}"
+    return f"{head}: {core}"
 
 
 def _identities(db: sqlite3.Connection) -> dict:
@@ -557,16 +557,16 @@ def leave_memos(new: sqlite3.Connection, changes: Changes, when: datetime, made:
         if change.new_only:
             folded[owners].append(change)
         elif change.back_only:
-            back.append((owners, f"{stamp}로 다시 나타난 기록 · {change.line(after=True)}. 복구 뒤에 다시 적었다면 겹친 것을 지우세요."))
+            back.append((owners, f"{stamp}로 다시 나타난 기록, {change.line(after=True)}. 복구 뒤에 다시 적었다면 겹친 것을 지우세요."))
         else:
-            (first if change.urgent else rest).append((owners, f"{stamp}로 되돌아간 기록 · {change.line(after=True)}. 다시 맞춘 뒤 체크하세요."))
+            (first if change.urgent else rest).append((owners, f"{stamp}로 되돌아간 기록, {change.line(after=True)}. 다시 맞춘 뒤 체크하세요."))
     if changes.unread:
-        names = " · ".join(changes.unread_names)
+        names = ", ".join(changes.unread_names)
         first.append((everyone, f"{stamp} 때 지금 DB의 {names} 표를 읽지 못했습니다. 백업({made}) 뒤에 생긴 {names} 기록은 확인하지 못했으니, "
                                 "그 뒤에 적은 것은 다시 적으세요."))
     for owners, group in folded.items():
-        named = f"({' · '.join(f'{change.seat} {change.name}' for change in group)})" if len(group) <= FOLD else ""
-        back.append((owners, f"{stamp}로 되돌아간 기록 · 백업 뒤에 등록한 학생 {len(group)}명{named}이 명단에서 빠졌습니다. "
+        named = f"({', '.join(f'{change.seat} {change.name}' for change in group)})" if len(group) <= FOLD else ""
+        back.append((owners, f"{stamp}로 되돌아간 기록, 백업 뒤에 등록한 학생 {len(group)}명{named}이 명단에서 빠졌습니다. "
                              "필요한 학생이면 다시 등록하세요(잘못 올린 명단이었다면 그대로 두면 됩니다)."))
     texts: dict[int, list[str]] = defaultdict(list)
     for owners, line in first + rest + back:

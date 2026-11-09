@@ -214,7 +214,7 @@ function TranscriptPage() {
   return (
     <section className="transcript-page">
       <p className="transcript-head">
-        <Link to={back}>{studentLabel(page.student)}</Link> · {dateText(page.note.held_at, todayISO())} {timeText(page.note.held_at)}
+        <Link to={back}>{studentLabel(page.student)}</Link> {dateText(page.note.held_at, todayISO())} {timeText(page.note.held_at)}
       </p>
       <h2>{title}</h2>
 
@@ -232,7 +232,7 @@ function TranscriptPage() {
               <input type="file" accept={ACCEPT} aria-label="녹음 파일" disabled={page.recording_consent_at === null || !page.engine.available || busy}
                      onClick={(e) => { e.currentTarget.value = "" }} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               <button type="button" className="fill-button" disabled={file === null || busy} onClick={upload}>올리기</button>
-              <span className="muted">m4a · mp3 · wav. 40분 녹음은 변환에 15분쯤 걸립니다. 다른 화면으로 가도 변환은 이어집니다.</span>
+              <span className="muted">m4a, mp3, wav 파일. 40분 녹음은 변환에 15분쯤 걸립니다. 다른 화면으로 가도 변환은 이어집니다.</span>
             </div>
           </fieldset>
           <fieldset className="registry-block transcript-typed">
@@ -241,7 +241,7 @@ function TranscriptPage() {
               <button type="button" className="line-button" onClick={() => setTyped(true)}>글로 적기</button>
             ) : (
               <>
-                <textarea rows={8} value={typedText} maxLength={200000} placeholder={"줄마다 발화 하나. 앞에 '상담사:' · '학생:'을 붙이면 발화자가 됩니다.\n상담사: 지난주에 잠은 좀 어땠어?\n학생: 그냥 새벽에 자주 깨요."} onChange={(e) => setTypedText(e.target.value)} />
+                <textarea rows={8} value={typedText} maxLength={200000} placeholder={"줄마다 발화 하나. 앞에 '상담사:'나 '학생:'을 붙이면 발화자가 됩니다.\n상담사: 지난주에 잠은 좀 어땠어?\n학생: 그냥 새벽에 자주 깨요."} onChange={(e) => setTypedText(e.target.value)} />
                 <div className="transcript-actions">
                   <button type="button" className="fill-button" disabled={typedText.trim() === "" || busy} onClick={submitTyped}>저장</button>
                   <button type="button" className="line-button" disabled={busy} onClick={() => { setTyped(false); setTypedText("") }}>취소</button>
@@ -259,7 +259,7 @@ function TranscriptPage() {
           <progress className="transcript-progress" value={transcript.progress} max={100} aria-label="변환 진행률" />
           <ul className="transcript-meta">
             <li>파일 {transcript.file_name}</li>
-            <li>이 PC 안에서 변환 · 끝나면 여기에 발화가 나옵니다</li>
+            <li>이 PC 안에서 변환합니다. 끝나면 여기에 발화가 나옵니다</li>
           </ul>
         </fieldset>
       )}
@@ -278,10 +278,10 @@ function TranscriptPage() {
       {transcript !== null && (transcript.status === "done" || transcript.status === "confirmed") && (
         <>
           <ul className="transcript-meta">
-            {transcript.source === "audio" ? <li>녹음 파일 {transcript.file_name}{transcript.audio_seconds !== null && ` · ${lengthText(transcript.audio_seconds)}`}</li> : <li>직접 입력</li>}
+            {transcript.source === "audio" ? <li>녹음 파일 {transcript.file_name}{transcript.audio_seconds !== null && ` (${lengthText(transcript.audio_seconds)})`}</li> : <li>직접 입력</li>}
             {page.recording_consent_at !== null && <li>보호자 녹음 동의 {dateText(page.recording_consent_at, todayISO())}</li>}
             {transcript.transcribed_at && <li>변환 {stamp(transcript.transcribed_at)}{transcript.model_name && ` (${transcript.model_name})`}</li>}
-            {transcript.source === "audio" && (transcript.audio_available ? <li>원본 음성 보관 중 (확정하면 삭제)</li> : <li>원본 음성 삭제됨{transcript.audio_deleted_at && ` · ${stamp(transcript.audio_deleted_at)}`}</li>)}
+            {transcript.source === "audio" && (transcript.audio_available ? <li>원본 음성 보관 중 (확정하면 삭제)</li> : <li>원본 음성 삭제됨{transcript.audio_deleted_at && ` (${stamp(transcript.audio_deleted_at)})`}</li>)}
             {transcript.confirmed_at && <li className="transcript-confirmed">확정 {stamp(transcript.confirmed_at)}</li>}
           </ul>
           <div className="transcript-tools">
@@ -293,7 +293,7 @@ function TranscriptPage() {
           {summary !== null && (
             <fieldset className="registry-block transcript-ai">
               <legend>AI 요약</legend>
-              <p className="ai-sources">근거: {summary.sources.join(", ")} · {summary.model} · {summary.seconds}초</p>
+              <p className="ai-sources">근거: {summary.sources.join(", ")} ({summary.model}, {summary.seconds}초)</p>
               {summary.warnings.map((line) => <p key={line} className="form-error">{line}</p>)}
               <textarea aria-label="AI 요약" value={summaryText} rows={8} maxLength={4000} onChange={(e) => setSummaryText(e.target.value)} />
               <div className="transcript-actions">
@@ -311,14 +311,14 @@ function TranscriptPage() {
                     <option value="">발화자</option>
                     {SPEAKERS.map((key) => <option key={key} value={key}>{SPEAKER_LABEL[key]}</option>)}
                   </select>
-                  <span>{row.no}{row.start !== null && ` · ${clock(row.start)}`}</span>
+                  <span>{row.no}{row.start !== null && ` (${clock(row.start)})`}</span>
                   {transcript.audio_available && row.start !== null && <button type="button" className="link-button" disabled={busy} onClick={() => listen(row.start)}>듣기</button>}
                 </div>
                 <div>
                   <textarea aria-label={`${row.no}번 발화`} value={row.text} maxLength={2000} rows={Math.max(1, Math.ceil(row.text.length / 60))} onChange={(e) => change(index, { text: e.target.value })} />
                   {row.flag && (
                     <label className="utterance-check" data-done={row.done}>
-                      <input type="checkbox" checked={row.done} onChange={(e) => change(index, { done: e.target.checked })} /> {row.done ? "확인함" : "확인 필요 — 음성이 불분명한 구간, 들어 보고 고친 뒤 표시"}
+                      <input type="checkbox" checked={row.done} onChange={(e) => change(index, { done: e.target.checked })} /> {row.done ? "확인함" : "확인 필요: 음성이 불분명한 구간입니다. 들어 보고 고친 뒤 표시하세요"}
                     </label>
                   )}
                 </div>

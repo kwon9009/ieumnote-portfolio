@@ -97,7 +97,7 @@ def status() -> dict:
         names = ADAPTER.models()
     except Exception:
         return {"available": False, "model": model,
-                "reason": "AI 도우미 서버에 연결할 수 없습니다. 설치형이면 학교 설정 → AI 도우미에서 모델을 받고, 개발 · 시연 서버면 LLM_URL의 서버(Ollama 등)를 켜 두세요."}
+                "reason": "AI 도우미 서버에 연결할 수 없습니다. 설치형이면 학교 설정 → AI 도우미에서 모델을 받고, 개발 서버나 시연 서버면 LLM_URL의 서버(Ollama 등)를 켜 두세요."}
     if names and not model_listed(model, names):
         return {"available": False, "model": model,
                 "reason": f"모델 {model}이(가) 아직 없습니다. LLM_URL의 서버에 그 모델을 받아 두세요(Ollama면 ollama pull {model})."}

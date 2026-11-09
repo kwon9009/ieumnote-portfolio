@@ -148,7 +148,7 @@ def set_lan(body: LanIn, admin: Annotated[Counselor, Depends(require_admin)], db
 def download_stt(body: SttIn, admin: Annotated[Counselor, Depends(require_admin)], db: Annotated[Session, Depends(get_db)]):
     name = body.model or installer.stt_selected()
     if name not in engine.STT_MODELS:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="받을 수 있는 모델이 아닙니다(small · turbo · large-v3).")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="받을 수 있는 모델이 아닙니다(small, turbo, large-v3).")
     started = installer.start_stt_download(name)
     if started:
         note(db, admin, "stt_download", name)
@@ -171,7 +171,7 @@ def shutdown(request: Request):
 @router.post("/system/llm/download", response_model=StartedOut, status_code=status.HTTP_202_ACCEPTED)
 def download_llm(body: KeyIn, admin: Annotated[Counselor, Depends(require_admin)], db: Annotated[Session, Depends(get_db)]):
     if body.key not in engine.LLM_MODELS:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="받을 수 있는 모델이 아닙니다(경량 · 균형 · 고성능).")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="받을 수 있는 모델이 아닙니다(경량, 균형, 고성능).")
     started = installer.start_llm_download(body.key)
     if started:
         note(db, admin, "llm_download", body.key)
@@ -271,7 +271,7 @@ def set_backup_folder(body: BackupFolderIn, admin: Annotated[Counselor, Depends(
         try:
             folder.mkdir(exist_ok=True)
         except OSError:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="그 USB에 폴더를 만들지 못했습니다(쓰기 금지 · 꽉 참).") from None
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="그 USB에 폴더를 만들지 못했습니다(쓰기 금지, 꽉 참).") from None
         profile.backup_dir = str(folder)
     else:
         profile.backup_dir = ""

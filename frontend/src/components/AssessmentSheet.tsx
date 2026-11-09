@@ -10,7 +10,6 @@ type Props = { layout: SheetLayout; who: SheetWho | null }
 
 function AssessmentSheet({ layout, who }: Props) {
   const r = layout.bubble_radius
-  const headY = layout.items[0].y - layout.row_height / 2 - 9 // 보기 이름 줄: 첫 문항 줄 바로 위
 
   return (
     <div className="sheet" style={{ width: `${layout.page_width}mm`, height: `${layout.page_height}mm` }}>
@@ -29,12 +28,12 @@ function AssessmentSheet({ layout, who }: Props) {
 
       <h1 className="sheet-title">{layout.title}</h1>
       <p className="sheet-who">
-        이름 {who ? <b>{who.name}</b> : "______________"}　　학년 · 반 {who ? <b>{who.seat}</b> : "________"}　　날짜 {who ? <b>{who.date}</b> : "______________"}
+        이름 {who ? <b>{who.name}</b> : "______________"}　　학년/반 {who ? <b>{who.seat}</b> : "________"}　　날짜 {who ? <b>{who.date}</b> : "______________"}
       </p>
       <p className="sheet-instruction">{layout.instruction}</p>  {/* 표시 방법 한 문장까지 서버가 붙여 준다 — 줄 수를 서버가 세어 첫 문항 줄을 정하므로 (F18-d) */}
 
       {layout.options.map((option) => (
-        <span key={option.value} className="sheet-option" style={{ left: `${option.x - 8.5}mm`, top: `${headY}mm` }}>
+        <span key={option.value} className="sheet-option" style={{ left: `${option.x - 8.5}mm`, top: `${layout.header_top}mm`, height: `${layout.header_height}mm` }}>  {/* 높이는 서버가 가장 긴 보기 이름으로 잰다 (F18-e) */}
           <b>{option.value}</b>
           {option.label}
         </span>

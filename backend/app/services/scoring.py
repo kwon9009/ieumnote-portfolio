@@ -69,7 +69,7 @@ def check_definition(definition: dict[str, Any]) -> None:
     elif options and numbers:
         lowest, highest = len(numbers) * min(options), len(numbers) * max(options)
         if (scoring.get("min_score"), scoring.get("max_score")) != (lowest, highest):
-            problems.append(f"점수 범위가 문항 · 보기와 안 맞음: 정의 {scoring.get('min_score')}~{scoring.get('max_score')}, 계산 {lowest}~{highest}")
+            problems.append(f"점수 범위가 문항과 보기에 안 맞음: 정의 {scoring.get('min_score')}~{scoring.get('max_score')}, 계산 {lowest}~{highest}")
         # 구간은 최저점부터 최고점까지 빈틈도 겹침도 없어야 한다 → 어떤 총점이든 구간이 딱 하나
         expected_min = lowest
         for band in scoring.get("bands", []):
@@ -87,7 +87,7 @@ def check_definition(definition: dict[str, Any]) -> None:
 
     for item in definition.get("items", []):
         if "reverse" in item and not isinstance(item["reverse"], bool):
-            problems.append(f"{item.get('no')}번 문항의 역채점 표시는 참 · 거짓이어야 함: {item['reverse']!r}")
+            problems.append(f"{item.get('no')}번 문항의 역채점 표시는 참이나 거짓이어야 함: {item['reverse']!r}")
     flagged = {item.get("no") for item in definition.get("items", []) if item.get("crisis_flag")}
     ruled = set()
     for rule in _crisis_rules(definition):

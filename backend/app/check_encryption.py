@@ -81,16 +81,16 @@ def startup_check(connection) -> None:
                            f".env의 DATA_KEY가 이 DB를 암호화할 때의 값인지 확인하세요.{_restart_hint()}{_reset_hint()}")
     if plain and (version == ENCRYPTION_STEP or version is None):
         raise RuntimeError(f"칸 암호화 이행은 끝났는데 암호화되지 않은 값이 있습니다({_join(plain)}). {where}\n"
-                           "서버를 끈 채 내렸다가 다시 올려 모두 암호화하세요 — 내리기는 평문을 그대로 두고, 올리기가 모두 암호화합니다. "
+                           "서버를 끈 채 내렸다가 다시 올려 모두 암호화하세요. 내리기는 평문을 그대로 두고, 올리기가 모두 암호화합니다. "
                            f"{steps('alembic downgrade ' + BEFORE_ENCRYPTION, 'alembic upgrade head')}{_restart_hint()}")
     if plain:   # 칸 암호화 뒤의 이행 단계 — 내렸다 올리면 그 뒤 이행의 기록까지 되돌린다
         raise RuntimeError(f"암호화되지 않은 값이 있습니다({_join(plain)}). {where}\n"
-                           f"지금 이행 단계({version})에서는 내렸다가 올리는 방법을 쓰지 않습니다 — 뒤 이행의 기록까지 되돌립니다. "
+                           f"지금 이행 단계({version})에서는 내렸다가 올리는 방법을 쓰지 않습니다. 뒤 이행의 기록까지 되돌립니다. "
                            f"서버를 끈 채 진단 결과를 그대로 알려 주세요. {steps('app.check_encryption')}")
     if broken:
-        raise RuntimeError(f"DATA_KEY는 맞지만 일부 칸의 값을 풀 수 없습니다({_join(broken)}) — DB가 손상됐거나 다른 키로 쓴 값이 섞였습니다. {where}\n"
+        raise RuntimeError(f"DATA_KEY는 맞지만 일부 칸의 값을 풀 수 없습니다({_join(broken)}). DB가 손상됐거나 다른 키로 쓴 값이 섞였습니다. {where}\n"
                            f"DB를 지우지 말고 진단 결과를 알려 주세요. {steps('app.check_encryption')}\n"
-                           "칸을 더한 이행(f2a3b4c5d6e7 — session_notes.neis_type)을 다른 키로 돌린 것이면: 서버를 끈 채 맞는 키로 "
+                           "칸을 더한 이행(f2a3b4c5d6e7, session_notes.neis_type)을 다른 키로 돌린 것이면: 서버를 끈 채 맞는 키로 "
                            f"{steps('alembic downgrade e1f2a3b4c5d6', 'alembic upgrade head')}")
     head, known = migration_head()   # 이행을 빼먹고 새 코드로 켜면(없는 칸을 읽다 멈춤) 문장으로 알린다 (F9-a)
     if version is not None and head is not None and version != head:
@@ -162,7 +162,7 @@ def _join(names: list[str]) -> str:
 
 def _restart_hint() -> str:
     """개발 PC의 --reload 서버는 .py 파일만 지켜본다 — DB · .env를 고친 뒤 저절로 다시 뜨지 않는다(시연 서버는 systemd가 3초마다 다시 켠다)"""
-    return "\n고친 뒤에는 서버 창에서 Ctrl+C로 끄고 다시 켜세요(--reload는 .env · DB가 바뀐 것을 모릅니다)." if APP_ENV == "dev" else ""
+    return "\n고친 뒤에는 서버 창에서 Ctrl+C로 끄고 다시 켜세요(--reload는 .env나 DB가 바뀐 것을 모릅니다)." if APP_ENV == "dev" else ""
 
 
 def _reset_hint() -> str:
@@ -179,7 +179,7 @@ def main() -> int:
         version = _version(connection, set(inspect(connection).get_table_names()))
         report = scan(connection)
     # 출력 줄엔 긴 줄표를 쓰지 않는다 — 결과를 파일로 돌리면(> 결과.txt) 윈도 기본 인코딩(cp949)에 없는 글자라 print가 멈춘다
-    print(f"칸 암호화 점검 · 대상 DB: {os.path.abspath(engine.url.database or '')} · 이행 단계: {version or '없음'} (값과 키는 찍지 않습니다)")
+    print(f"칸 암호화 점검, 대상 DB: {os.path.abspath(engine.url.database or '')}, 이행 단계: {version or '없음'} (값과 키는 찍지 않습니다)")
     print(f"{'표.칸':<32}{'비어 있음':>8}{'풀림':>8}{'안 풀림':>8}{'암호화 안 됨':>12}")
     problems = []
     for row in report:
@@ -190,7 +190,7 @@ def main() -> int:
             problems.append(f"  {row['column']}: 문제 줄 id {ids}{more}")
     if not problems:
         if sum(row["ok"] + row["unreadable"] + row["plain"] for row in report) == 0:
-            print("검사할 암호문이 없습니다(학생 기록이 없는 DB) — 키가 맞는지는 알 수 없습니다.")   # 실행기의 '학교 가져오기'(F14-c)가 2를 '검증 못 함'으로 읽는다
+            print("검사할 암호문이 없습니다(학생 기록이 없는 DB). 키가 맞는지는 알 수 없습니다.")   # 실행기의 '학교 가져오기'(F14-c)가 2를 '검증 못 함'으로 읽는다
             return 2
         print("이상 없음: 모든 값이 이 키로 풀립니다.")
         return 0

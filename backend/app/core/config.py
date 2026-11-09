@@ -24,13 +24,13 @@ if len(JWT_SECRET) < 32:
 def _read_data_key(raw: str | None, jwt_secret: str) -> bytes:
     """DATA_KEY(base64url 43자) → 키 32바이트. 넣은 값은 어떤 오류 문장에도 싣지 않는다."""
     if not raw:
-        raise RuntimeError("DATA_KEY 환경변수가 없습니다 — 학생 기록 칸을 암호화하는 키입니다. .env.example에 적힌 명령으로 만들어 .env에 넣으세요. "
+        raise RuntimeError("DATA_KEY 환경변수가 없습니다. 학생 기록 칸을 암호화하는 키입니다. .env.example에 적힌 명령으로 만들어 .env에 넣으세요. "
                            "이미 암호화한 DB라면 그때 쓴 키를 그대로 넣어야 합니다.")
     # 모양부터 본다 — base64 해독은 따옴표 · 공백 같은 낯선 글자를 조용히 버려서, 잘못 넣은 값이 다른 키로 풀려도 모른다
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", raw):
-        raise RuntimeError("DATA_KEY 모양이 다릅니다(영문 · 숫자 · - · _ 43자). .env.example에 적힌 명령으로 만든 값을 따옴표 없이 그대로 넣으세요.")
+        raise RuntimeError("DATA_KEY 모양이 다릅니다(영문, 숫자, 붙임표(-), 밑줄(_)로 43자). .env.example에 적힌 명령으로 만든 값을 따옴표 없이 그대로 넣으세요.")
     if raw == jwt_secret:
-        raise RuntimeError("DATA_KEY는 JWT_SECRET과 다른 값이어야 합니다 — 같은 명령을 한 번 더 돌려 새 값을 넣으세요.")
+        raise RuntimeError("DATA_KEY는 JWT_SECRET과 다른 값이어야 합니다. 같은 명령을 한 번 더 돌려 새 값을 넣으세요.")
     return base64.urlsafe_b64decode(raw + "=")  # 43자 + '=' → 32바이트
 
 
@@ -46,7 +46,7 @@ SESSION_MAX_MINUTES = int(os.getenv('SESSION_MAX_MINUTES', 1440))
 # 비어 있으면 prod — 닫힌 쪽이 기본(/docs 닫힘 · seed 거부). 개발 PC의 .env에 APP_ENV=dev 를 적는다
 APP_ENV = os.getenv("APP_ENV", "prod")
 if APP_ENV not in ("dev", "demo", "prod"):
-    raise RuntimeError(f"APP_ENV는 dev · demo · prod 중 하나여야 합니다: {APP_ENV}")
+    raise RuntimeError(f"APP_ENV는 dev, demo, prod 중 하나여야 합니다: {APP_ENV}")
 DOCS_ENABLED = APP_ENV == "dev"
 
 # seed가 만드는 데모 계정의 비밀번호. 기본값(maum1234!)은 개발 PC(dev)에서만 — demo · prod에선 .env에 다른 값이 없으면 seed가 거부한다
@@ -63,7 +63,7 @@ FRONTEND_DIST = os.getenv("FRONTEND_DIST", "")
 # 적은 폴더는 미리 만들어 둔다(없으면 USB를 뺀 것으로 보고 쓰지 않는다). .env엔 따옴표 없이 — 큰따옴표 안의 \b · \t 같은 글자는 다른 글자로 바뀐다
 BACKUP_DIR = os.getenv("BACKUP_DIR", "")
 if any(ord(letter) < 32 for letter in BACKUP_DIR):
-    raise RuntimeError("BACKUP_DIR에 보이지 않는 글자가 섞였습니다 — .env에서 따옴표를 빼고 적으세요(예: BACKUP_DIR=E:\\이음노트백업).")
+    raise RuntimeError("BACKUP_DIR에 보이지 않는 글자가 섞였습니다. .env에서 따옴표를 빼고 적으세요(예: BACKUP_DIR=E:\\이음노트백업).")
 
 # ── F12 축어록: 음성 인식(faster-whisper, 이 PC의 CPU) ──
 # STT_MODEL: 모델 이름(turbo · small · medium …) 또는 모델 폴더의 절대 경로. 기본 turbo(large-v3-turbo, 약 1.6GB) — 한국어 오인식이 small보다 뚜렷이 적고
@@ -78,7 +78,7 @@ AUDIO_DIR = Path(os.getenv("AUDIO_DIR") or (_BACKEND_DIR / "audio"))
 MAX_AUDIO_MB = int(os.getenv("MAX_AUDIO_MB", 200))
 for _name, _value in (("STT_MODEL", STT_MODEL), ("STT_MODEL_DIR", str(STT_MODEL_DIR)), ("AUDIO_DIR", str(AUDIO_DIR))):
     if any(ord(letter) < 32 for letter in _value):
-        raise RuntimeError(f"{_name}에 보이지 않는 글자가 섞였습니다 — .env에서 따옴표를 빼고 적으세요.")
+        raise RuntimeError(f"{_name}에 보이지 않는 글자가 섞였습니다. .env에서 따옴표를 빼고 적으세요.")
 
 # ── F13 AI 도우미: 이 PC(또는 교내망)에서 도는 OpenAI 호환 서버 — Ollama 기본(http://127.0.0.1:11434/v1), 교내망 vLLM도 같은 모양 ──
 # 학생 기록을 만지는 AI는 전부 로컬(결정 21): 주소는 이 PC(127.0.0.1 · localhost)나 사설망 IP(10. · 172.16~31. · 192.168.)만 받고,
@@ -103,9 +103,9 @@ def check_local_url(url: str) -> None:
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
-        raise RuntimeError(f"LLM_URL은 이 PC(127.0.0.1)나 교내망 IP만 쓸 수 있습니다 — 도메인 이름은 받지 않습니다: {host}") from None
+        raise RuntimeError(f"LLM_URL은 이 PC(127.0.0.1)나 교내망 IP만 쓸 수 있습니다. 도메인 이름은 받지 않습니다: {host}") from None
     if not (address.is_loopback or address.is_private or address.is_link_local):
-        raise RuntimeError(f"LLM_URL은 이 PC(127.0.0.1)나 교내망 IP만 쓸 수 있습니다 — 학생 기록이 밖으로 나가지 않게: {host}")
+        raise RuntimeError(f"LLM_URL은 이 PC(127.0.0.1)나 교내망 IP만 쓸 수 있습니다. 학생 기록이 밖으로 나가지 않게: {host}")
 
 
 check_local_url(LLM_URL)

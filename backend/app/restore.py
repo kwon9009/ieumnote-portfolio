@@ -30,7 +30,7 @@ from .core.config import APP_ENV, DATABASE_URL
 from .core.request_context import clean_ip
 
 KIND_LABEL = {"auto": "자동", "manual": "수동", "command": "명령", "pre-restore": "복구 전", restores.RAW_KIND: "상한 DB 보관(복구에 쓰지 않음)",
-              backups.REINDEX_KIND: "색인 고치기 전 보관(복구에 쓰지 않음 · 14일 뒤 지움)"}
+              backups.REINDEX_KIND: "색인 고치기 전 보관(복구에 쓰지 않음, 14일 뒤 지움)"}
 # 지금 DB와 견주지 못할 때의 까닭(4번 줄)
 CURRENT_NOTE = {
     "missing": "지금 DB 파일이 없습니다. 대상 DB 경로가 서버가 쓰는 DB와 같은지 확인하세요(이 창에 남은 DATABASE_URL 등). 맞으면 복구가 새로 만듭니다.",
@@ -90,7 +90,7 @@ def _main(args: list[str], db_file: Path | None) -> int:
     else:
         result = restore(Path(args[0]), db_file, code.upper() if yes else None)
     for item in restores.leftovers(db_file):
-        print(f'다른 복구 창이 남긴 임시 DB 사본(평문): "{item}". 다른 창에서 복구 미리 보기 · 복구가 돌고 있지 않으면 지우세요.')
+        print(f'다른 복구 창이 남긴 임시 DB 사본(평문): "{item}". 다른 창에서 복구 미리 보기나 복구가 돌고 있지 않으면 지우세요.')
     return result
 
 
@@ -105,7 +105,7 @@ def usage() -> str:
 def show_list(db_file: Path) -> int:
     """지금 DB 상태 한 줄과 이 DB의 백업 파일 — 새것부터, 따옴표 친 경로(그대로 붙여 쓴다)"""
     folder = backups.folder_for(db_file)
-    print(f"백업 목록 · 대상 DB: {db_file}")
+    print(f"백업 목록, 대상 DB: {db_file}")
     _print_state(db_file)
     print(f"백업 폴더: {folder}")
     problem = restores.folder_note(folder)
@@ -120,11 +120,11 @@ def show_list(db_file: Path) -> int:
         print(f"이 DB 이름({db_file.stem})의 백업이 없습니다. 다른 곳(USB 등)에 둔 백업이면 그 파일의 경로를 그대로 쓰세요.")
     for item in files:
         label = KIND_LABEL.get(item.made_by, "?") if item.mine else "다른 키(이 키로 열 수 없음)"
-        print(f'  {item.at:%Y-%m-%d %H:%M:%S} · {label} · {_size_of(item.path)}  "{item.path}"')
+        print(f'  {item.at:%Y-%m-%d %H:%M:%S}, {label}, {_size_of(item.path)}  "{item.path}"')
     kept = [item for item in files if item.kind == "복구전" and item.made_by != backups.REINDEX_KIND]
     if kept:
         oldest = min(item.at for item in kept)
-        print(f"복구 전 · 보관 파일 {len(kept)}개(가장 오래된 것 {oldest:%Y-%m-%d}, {(now_kst() - oldest).days}일 전). 앱이 지우지 않습니다. "
+        print(f"복구 전 보관 파일 {len(kept)}개(가장 오래된 것 {oldest:%Y-%m-%d}, {(now_kst() - oldest).days}일 전). 앱이 지우지 않습니다. "
               "되돌릴 일이 없고 사라진 기록을 다 옮겼으면 학교 절차대로 지우세요.")
     print("미리 보기(아무것도 바꾸지 않습니다): 고른 파일의 경로를 따옴표째 붙여서")
     print(f"    {command(_args('<백업 파일>'))}")
@@ -155,7 +155,7 @@ def _print_state(db_file: Path) -> None:
 def restore(path: Path, db_file: Path, code: str | None) -> int:
     """미리 보기(code 없음) · 복구(code = 미리 보기의 확인 글자)"""
     yes = code is not None
-    print(f"{'복구' if yes else '복구 미리 보기'} · 대상 DB: {db_file}")
+    print(f"{'복구' if yes else '복구 미리 보기'}, 대상 DB: {db_file}")
     print(f'백업 파일: "{path}"')
     lock = None
     if yes:
@@ -185,7 +185,7 @@ def _run(path: Path, db_file: Path, code: str | None) -> int:
     cur = None
     try:
         meta = opened.meta
-        print(f"1 백업 풀기 · 검사: 이상 없음 ({_made(meta)} · {KIND_LABEL.get(meta.get('kind'), '?')} · {_size(opened.size)})")
+        print(f"1 백업 풀기, 검사: 이상 없음 ({_made(meta)}, {KIND_LABEL.get(meta.get('kind'), '?')}, {_size(opened.size)})")
         if meta.get("db") and meta["db"] != db_file.name:
             print(f"  이 백업은 다른 DB({meta['db']})에서 만든 것입니다. 고른 파일이 맞는지 확인하세요.")
         head, step_line = restores.bring_to_head(opened, db_file)
@@ -202,7 +202,7 @@ def _run(path: Path, db_file: Path, code: str | None) -> int:
             return _preview_end(path, db_file, cur, opened, changes, expected)
         if code != expected:
             if cur.state == "ok":   # 학생 목록을 찍었다 — 미리 보기처럼 남긴다
-                backups.audit(db_file, "restore_check", _detail(f"{path.name} · 확인 글자 다름"), ip=_from())
+                backups.audit(db_file, "restore_check", _detail(f"{path.name}, 확인 글자 다름"), ip=_from())
             print("미리 보기 뒤에 새로 생기거나 바뀐 기록이 있거나, 확인 글자가 다릅니다. 지금 DB는 그대로입니다.")
             print("서버를 다시 켜고, 위 학생의 담당 상담사가 사라질 기록을 인쇄하거나 옮겨 적은 뒤 미리 보기부터 다시 하세요:")
             print(f"    {command(_args(path))}")
@@ -241,7 +241,7 @@ def _preview_end(path: Path, db_file: Path, cur: restores.Current, opened: resto
         if moved is not None:
             print(f"  접속기록 {moved}줄은 지우지 않고 '복구 전 기록'으로 옮겨 붙입니다.")
     if cur.state == "ok":
-        backups.audit(db_file, "restore_check", _detail(f"{path.name} · 미리 보기"), ip=_from())   # 백업 속 학생 기록을 열어 본 것 — 열람처럼 남긴다
+        backups.audit(db_file, "restore_check", _detail(f"{path.name}, 미리 보기"), ip=_from())   # 백업 속 학생 기록을 열어 본 것 — 열람처럼 남긴다
     print("미리 보기만 했습니다(지금 DB는 그대로).")
     if cur.state in ("other_key", "busy"):
         print("이 상태에서는 복구하지 않습니다. 위 까닭을 해결한 뒤 미리 보기부터 다시 하세요.")
@@ -254,7 +254,7 @@ def _preview_end(path: Path, db_file: Path, cur: restores.Current, opened: resto
     if not restores.undoable(cur):
         print("이 복구는 되돌릴 수 없습니다(지금 DB는 바이트 그대로 봉한 보관 파일로만 남고, 그 파일은 복구에 쓰지 않습니다).")
     if changes is not None and changes.lost:
-        print("복구하기 전에 위 학생의 담당 상담사가 사라질 일지 · 기록을 화면에서 인쇄하거나 옮겨 적으세요"
+        print("복구하기 전에 위 학생의 담당 상담사가 사라질 일지와 기록을 화면에서 인쇄하거나 옮겨 적으세요"
               "(복구하면 없어지고, 복구 전 백업에서 하나만 꺼내 볼 수는 없습니다). 복구한 뒤엔 담당 상담사의 홈 메모 맨 위에 학생마다 한 줄씩 남습니다.")
     if _reindexable(cur):
         print("색인 다시 만들기가 실패했을 때만 복구하세요. 그때는 " + _before_yes())
@@ -292,7 +292,7 @@ def _replace(path: Path, db_file: Path, cur: restores.Current, opened: restores.
         _print_carried(cur, moved, acks, memos)
         _print_left(opened.db, left)
         carried = f"접속기록 {moved}줄 옮김" if moved is not None else "접속기록 옮기지 못함"
-        restores.note_restore(opened.db, _detail(f"{path.name} · {carried} · 복구 전: {saved.name if saved else '없음'}"), _from())
+        restores.note_restore(opened.db, _detail(f"{path.name}, {carried}, 복구 전: {saved.name if saved else '없음'}"), _from())
         if cur.state in ("ok", "damaged", "empty") and not cur.sides:
             try:
                 restores.swap_in_place(opened.db, db_file)
@@ -314,7 +314,7 @@ def _replace(path: Path, db_file: Path, cur: restores.Current, opened: restores.
         print(str(error))
         _print_undo(saved if undoable else None)
         return 1
-    print("8 바꿔 넣기 · 다시 검사: 이상 없음")
+    print("8 바꿔 넣기, 다시 검사: 이상 없음")
     print("복구했습니다. 이어서:")
     print(f"  1) {_start_server()}")
     print("  2) 복구 전에 열어 둔 이음노트 화면(다른 PC도)은 저장되지 않고 헤더에 '처음 화면으로'가 뜹니다. 쓰던 글은 복사해 두고 누르라고 알립니다.")
@@ -332,7 +332,7 @@ def _replace(path: Path, db_file: Path, cur: restores.Current, opened: restores.
 def _print_carried(cur: restores.Current, moved: int | None, acks: int | None, memos: tuple[int, int, int] | None) -> None:
     """6 사람이 한 일(접속기록 · 알림 확인 · 홈 메모)을 옮긴 결과 — 옮기지 못한 것은 그렇다고"""
     if moved is not None:
-        print(f"6 접속기록: 백업 뒤 {moved}줄을 '복구 전 기록'으로 옮겨 붙임" + (f" · 백업 뒤에 누른 알림 확인 {acks}건은 그대로" if acks else ""))
+        print(f"6 접속기록: 백업 뒤 {moved}줄을 '복구 전 기록'으로 옮겨 붙임" + (f", 백업 뒤에 누른 알림 확인 {acks}건은 그대로" if acks else ""))
     elif cur.state in ("missing", "empty"):
         print("6 접속기록: 옮길 것 없음(지금 DB가 없거나 비어 있음)")
     else:
@@ -347,7 +347,7 @@ def _print_carried(cur: restores.Current, moved: int | None, acks: int | None, m
         notes.append(f"되돌리기라 앞선 복구가 남긴 메모 {skipped}줄은 옮기지 않음")
     if lost:
         notes.append(f"복구한 DB에 없는 계정의 메모 {lost}줄은 옮기지 못함(보관 파일에만 남음)")
-    print("  홈 메모: " + " · ".join(notes))
+    print("  홈 메모: " + ", ".join(notes))
 
 
 def _print_left(db: sqlite3.Connection, left: dict[int, int]) -> None:
@@ -356,12 +356,12 @@ def _print_left(db: sqlite3.Connection, left: dict[int, int]) -> None:
         print("7 상담사 홈 메모: 없음")
         return
     names = dict(db.execute("SELECT id, name FROM counselors"))
-    print("7 상담사 홈 메모(안 한 메모 맨 위): " + " · ".join(f"{names.get(owner, owner)} {count}줄" for owner, count in sorted(left.items())))
+    print("7 상담사 홈 메모(안 한 메모 맨 위): " + ", ".join(f"{names.get(owner, owner)} {count}줄" for owner, count in sorted(left.items())))
 
 
 def fix_indexes(db_file: Path) -> int:
     """색인만 상한 DB를 복구하지 않고 고친다 — 서버 잠금 → 지금 DB를 그대로 보관 파일로(14일 뒤 지움) → 색인 다시 만들기 → 다시 검사"""
-    print(f"색인 다시 만들기 · 대상 DB: {db_file}")
+    print(f"색인 다시 만들기, 대상 DB: {db_file}")
     if not db_file.exists():   # 잠금 파일을 만들기 전에 — 엉뚱한 폴더에 잠금 파일이 생기지 않게
         print(STATE_LINE["missing"])
         return 1
@@ -390,8 +390,8 @@ def fix_indexes(db_file: Path) -> int:
             _drop(saved)   # 지금 DB는 그대로 — 보관 파일은 필요 없다
             raise
         restores.check_restored(db_file, None)
-        backups.audit(db_file, "reindex_db", _detail(f"색인 다시 만듦 · 보관: {saved.name}"), ip=_from())
-        print("2 색인 다시 만들기 · 다시 검사: 이상 없음")
+        backups.audit(db_file, "reindex_db", _detail(f"색인 다시 만듦, 보관: {saved.name}"), ip=_from())
+        print("2 색인 다시 만들기, 다시 검사: 이상 없음")
         print(f"고쳤습니다. 백업 뒤의 기록은 그대로입니다. {_start_server()}")
         return 0
     except restores.RestoreError as error:
@@ -465,7 +465,7 @@ def _start_server() -> str:
 
 
 def _lock_note(db_file: Path) -> str:
-    return (f'서버 잠금 파일을 열 수 없어 바꾸지 않았습니다(권한 · 읽기 전용 · 다른 계정의 파일): "{server_lock.lock_file(db_file)}". '
+    return (f'서버 잠금 파일을 열 수 없어 바꾸지 않았습니다(권한, 읽기 전용, 다른 계정의 파일): "{server_lock.lock_file(db_file)}". '
             "서버를 끈 채 이 파일을 지우고 같은 명령을 다시 하세요.")
 
 
@@ -489,7 +489,7 @@ def _stop_hint(holder: str) -> str:
 
 def _detail(what: str) -> str:
     """접속기록 덧붙임 — 명령 · 누가(이 PC의 OS 계정) · 무엇"""
-    return f"명령 · {_user()} · {what}"
+    return f"명령, {_user()}, {what}"
 
 
 def _user() -> str:

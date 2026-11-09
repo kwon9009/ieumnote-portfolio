@@ -151,7 +151,7 @@ function NeisExport() {
                   <tr key={row.key} data-fill={row.issues.length > 0} data-uploaded={row.uploaded_at !== null}>
                     <td className="export-when">{dateText(row.held_at, today)} {clockText(row.held_at)}</td>
                     <td>{row.who}{row.student_label && <> <span className="muted">{row.student_label}</span></>}</td>
-                    <td>{row.group ?? "—"}{row.neis_type && ` › ${row.neis_type}`}{row.headcount !== null && row.headcount > 1 && <span className="muted"> {row.headcount}명</span>}</td>
+                    <td>{row.group ?? "-"}{row.neis_type && ` › ${row.neis_type}`}{row.headcount !== null && row.headcount > 1 && <span className="muted"> {row.headcount}명</span>}</td>
                     <td><span className="export-line" data-auto={row.auto}>{row.line ?? ""}</span>{row.auto && <span className="muted"> (자동)</span>}</td>
                     <td className="export-minutes">{row.minutes !== null ? `${row.minutes}분` : ""}</td>
                     <td className="export-title">{row.title ?? ""}</td>

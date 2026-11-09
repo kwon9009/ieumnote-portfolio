@@ -80,7 +80,7 @@ def open_sealed(blob: bytes) -> tuple[dict, bytes]:
     """백업 파일 바이트 → (메타, DB 파일 바이트). 다른 키 · 손상이면 BackupFileError — 예외 체인을 만들지 않는다(F5-1 규칙)."""
     head = read_head(blob)
     if head.key_id != KEY_ID:
-        raise BackupFileError("다른 키로 만든 백업입니다(키를 바꾸기 전 · 다른 PC). 이 키로는 열 수 없습니다.")
+        raise BackupFileError("다른 키로 만든 백업입니다(키를 바꾸기 전, 다른 PC). 이 키로는 열 수 없습니다.")
     plain = _open(blob, head)
     if plain is None:
         raise BackupFileError(DAMAGED)

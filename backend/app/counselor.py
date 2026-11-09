@@ -66,7 +66,7 @@ def reset(db, email: str, password: str) -> Counselor:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m app.counselor", description="상담사 계정 만들기 · 목록 · 비밀번호 바꾸기")
+    parser = argparse.ArgumentParser(prog="python -m app.counselor", description="상담사 계정 만들기, 목록, 비밀번호 바꾸기")
     commands = parser.add_subparsers(dest="command", required=True)
     adding = commands.add_parser("add", help="계정 만들기")
     adding.add_argument("--email", required=True)

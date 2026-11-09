@@ -151,7 +151,7 @@ def llm_download(job: Job, key: str, start_engine: bool = True) -> None:
             size, head = 0, b""
         if size != row["size"] or head != engine.GGUF_MAGIC:
             target.unlink(missing_ok=True)
-            raise RuntimeError("받은 모델 파일이 온전하지 않습니다(크기 · 형식). 인터넷 연결을 확인하고 다시 눌러 주세요.")
+            raise RuntimeError("받은 모델 파일이 온전하지 않습니다(크기, 형식). 인터넷 연결을 확인하고 다시 눌러 주세요.")
         job.message = f"{row['label']} 모델을 받았습니다."
     chosen = engine.selected()
     if chosen["llm"] is None or not engine.model_ready(chosen["llm"]):

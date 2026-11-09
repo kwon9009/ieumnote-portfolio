@@ -41,7 +41,7 @@ class WorkbookError(Exception):
 
     def __init__(self, problems: list[str]):
         tail = f" (외 {len(problems) - 5}건)" if len(problems) > 5 else ""
-        super().__init__(" · ".join(problems[:5]) + tail)
+        super().__init__(", ".join(problems[:5]) + tail)
         self.problems = problems
 
 

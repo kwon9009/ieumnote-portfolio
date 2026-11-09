@@ -10,7 +10,8 @@ import numpy as np
 import pytest
 
 from app.services.builtin_assessments import read_definitions, sync_builtin_assessments
-from app.services.paper import BUBBLE_R, DICTIONARY, PX_PER_MM, SheetError, is_printable, marker_bits, read_sheet, sheet_layout
+from app.services.paper import (BUBBLE_R, DICTIONARY, HEADER_GAP, INSTRUCTION_LINE, INSTRUCTION_TOP, PX_PER_MM, RETIRED_MARKER_IDS, SheetError, _instruction_lines, header_height,
+                                is_printable, marker_bits, read_sheet, row_height, sheet_layout, text_width)
 
 ME = "test@school.kr"
 OTHER = "other@school.kr"
@@ -90,7 +91,7 @@ def test_printable_only_when_the_definition_allows_it():
 
 def test_layout_has_four_markers_options_and_items_in_mm():
     layout = sheet_layout(GAD)
-    assert [marker["id"] for marker in layout["markers"]] == [4, 5, 6, 7]
+    assert [marker["id"] for marker in layout["markers"]] == [20, 21, 22, 23]   # v3(F18-e)에서 새로 받은 id — 4~19는 은퇴
     assert all(len(marker["bits"]) == 6 and all(len(row) == 6 for row in marker["bits"]) for marker in layout["markers"])
     assert all(all(bit == 1 for bit in marker["bits"][0]) for marker in layout["markers"])  # 바깥 줄은 검정 테두리
     assert [option["value"] for option in layout["options"]] == [0, 1, 2, 3]
@@ -98,26 +99,46 @@ def test_layout_has_four_markers_options_and_items_in_mm():
     assert xs == sorted(xs) and xs[-1] < layout["page_width"] - 12
     assert [item["no"] for item in layout["items"]] == list(range(1, 8))
     assert layout["items"][-1]["y"] < layout["page_height"] - 20  # 바닥글 위
-    assert layout["footer"].endswith("이음노트 검사지 v2") and "Pfizer" in layout["footer"]
-    assert layout["row_top"] == 66.0 and layout["instruction"].endswith("✓ 표시하세요.")   # 지시문이 두 줄 안이면 v1과 같은 자리(F18-d)
+    assert layout["footer"].endswith("이음노트 검사지 v3") and "Pfizer" in layout["footer"] and "·" not in layout["footer"]
+    assert layout["instruction"].endswith("✓ 표시하세요.")
+    # F18-e: 보기 이름 줄은 가장 길게 접히는 이름('2주 중 절반 이상 방해 받았다' → 세 줄)만큼 높고, 첫 문항 줄은 그 아래 — 지시문 끝과도 HEADER_GAP 이상 떨어진다
+    assert layout["header_height"] == pytest.approx(4.4 + 3 * 3.75 + 1.5) and layout["header_top"] + layout["header_height"] == pytest.approx(layout["row_top"])
+    assert layout["header_top"] >= INSTRUCTION_TOP + 2 * INSTRUCTION_LINE + HEADER_GAP - 0.01 and layout["row_top"] == 71.4   # 0.1mm 단위 올림(71.35 → 71.4)
+    assert layout["row_height"] == 11.0 and layout["text_width"] == 114.5   # 문항이 모두 한 줄 → 기본 줄 높이. 글 칸은 첫 보기 이름 칸 앞까지
+    assert [item["y"] for item in layout["items"]] == pytest.approx([71.4 + 11 * index + 5.5 for index in range(7)])
     assert layout["title"] == "GAD-7 불안 검사지"
 
 
 def test_long_instruction_moves_the_rows_down_and_can_make_a_sheet_unprintable():
     """F18-d: PC-PTSD-5처럼 지시문이 길면 첫 문항 줄이 지시문 아래로 내려간다(글자가 겹치지 않게). 단락(줄바꿈)마다 줄 수를 더한다. 그만큼 문항이 덜 들어간다."""
     short, long = sheet_layout(GAD), sheet_layout({**GAD, "instruction": "가" * 200 + "\n" + "나" * 100})
-    assert short["row_top"] == 66.0 and long["row_top"] == pytest.approx(41 + (5 + 4) * 5.6 + 10, abs=0.11)   # 200자 → 5줄, 100자 + 표시 문장 → 4줄
-    assert long["items"][0]["y"] - short["items"][0]["y"] == pytest.approx(long["row_top"] - 66.0, abs=0.11)
+    lines = _instruction_lines(long["instruction"])   # 한글 200자 → 5줄(4.5mm × 200 ÷ 182), 100자 + 표시 문장 → 4줄(3.02 → 올림): 넉넉히 센다
+    assert short["row_top"] == 71.4 and lines == 9 and long["row_top"] == pytest.approx(INSTRUCTION_TOP + lines * INSTRUCTION_LINE + HEADER_GAP + header_height(GAD), abs=0.11)
+    assert long["items"][0]["y"] - short["items"][0]["y"] == pytest.approx(long["row_top"] - 71.4, abs=0.11)
     assert [option["x"] for option in long["options"]] == [option["x"] for option in short["options"]]   # 보기 자리는 그대로
     ptsd = sheet_layout(DEFINITIONS["pc_ptsd_5"])
-    assert ptsd["row_top"] > 80 and "\n" in ptsd["instruction"] and len(ptsd["items"]) == 5
+    assert _instruction_lines(ptsd["instruction"]) == 6 and "\n" in ptsd["instruction"] and len(ptsd["items"]) == 5   # 지시문 두 단락 = 3 + 3줄로 추정(실제 인쇄는 5줄, 한 줄 여유)
+    assert ptsd["row_top"] == pytest.approx(INSTRUCTION_TOP + 6 * INSTRUCTION_LINE + HEADER_GAP + ptsd["header_height"], abs=0.11) and 80 < ptsd["row_top"] < 90
+    assert ptsd["header_height"] == pytest.approx(4.4 + 3.75 + 1.5)   # '아니오' · '예'는 한 줄
     assert is_printable({**GAD, "items": GAD["items"] * 2}) and not is_printable({**GAD, "instruction": "가" * 1200, "items": GAD["items"] * 2})   # 14문항은 되지만 지시문 30줄과는 한 장에 안 들어간다
+
+
+def test_row_height_and_text_width_follow_the_items_and_the_options():
+    """F18-e: 문항이 길어 두세 줄로 접히면 그 검사지의 모든 줄이 같이 높아진다(줄 간격이 고르게). 보기가 둘이면 글 칸이 넓어 덜 접힌다. 그만큼 한 장에 덜 들어간다."""
+    phq9, ptsd, phq_a = sheet_layout(DEFINITIONS["phq_9"]), sheet_layout(DEFINITIONS["pc_ptsd_5"]), sheet_layout(PHQ)
+    assert phq9["row_height"] == 19.0 and phq_a["row_height"] == 14.0 and ptsd["row_height"] == 14.0   # PHQ-9 8번은 세 줄, PHQ-A · PC-PTSD-5는 두 줄 문항이 있다
+    assert ptsd["text_width"] == 148.5 > phq9["text_width"] == 114.5   # 보기 둘(아니오 · 예) → 글 칸이 34mm 더 넓다
+    assert [round(b["y"] - a["y"], 2) for a, b in zip(phq9["items"], phq9["items"][1:])] == [19.0] * 8
+    assert phq9["items"][-1]["y"] + 9.5 <= 268 and ptsd["items"][-1]["y"] < 160
+    assert row_height({**GAD, "items": [{"no": 1, "text": "가" * 80}]}) == 19.0 and text_width(GAD) == 114.5
+    assert not is_printable({**GAD, "items": [{"no": no, "text": "가" * 80} for no in range(1, 13)]})   # 세 줄 문항 12개(19mm × 12)는 한 장에 안 들어간다
+    assert is_printable({**GAD, "items": [{"no": no, "text": "가" * 20} for no in range(1, 13)]})
 
 
 def test_marker_bits_print_and_read_back_as_the_same_id():
     """화면이 6×6 격자를 그대로 그려 인쇄하면 서버의 탐지기가 같은 id로 읽는다."""
     detector = cv2.aruco.ArucoDetector(DICTIONARY, cv2.aruco.DetectorParameters())
-    for marker_id in range(4, 12):
+    for marker_id in range(20, 36):
         bits = np.array(marker_bits(marker_id), np.uint8)
         tile = cv2.resize((1 - bits) * 255, (120, 120), interpolation=cv2.INTER_NEAREST)
         canvas = cv2.copyMakeBorder(tile, 40, 40, 40, 40, cv2.BORDER_CONSTANT, value=255)
@@ -130,7 +151,8 @@ def test_layout_endpoint(client, login_as, assessments):
     response = client.get("/api/assessments/gad_7/sheet", headers=me)
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["assessment_id"] == "gad_7" and len(body["markers"]) == 4 and len(body["items"]) == 7 and body["template_version"] == 2
+    assert body["assessment_id"] == "gad_7" and len(body["markers"]) == 4 and len(body["items"]) == 7 and body["template_version"] == 3
+    assert body["header_top"] + body["header_height"] == pytest.approx(body["row_top"]) and body["row_height"] >= 11
     assert len(client.get("/api/assessments/phq_a/sheet", headers=me).json()["items"]) == 9   # F18-c: PHQ-A도 인쇄(자체 번역 표기)
     assert client.get("/api/assessments/nope/sheet", headers=me).status_code == 404
     assert client.get("/api/assessments/gad_7/sheet").status_code == 401
@@ -178,6 +200,10 @@ def test_photo_without_markers_or_of_another_sheet_is_refused():
     three[round(marker["y"] * 8):round(marker["y"] * 8) + size, round(marker["x"] * 8):round(marker["x"] * 8) + size] = 255  # 한 귀퉁이를 가림
     with pytest.raises(SheetError, match="찾은 표식 3개"):
         read_sheet(photo(three), [GAD, PHQ])
+    # v2까지의 표식(4~19)으로 인쇄한 옛 검사지 — 문항 자리가 달라 잘못 읽는 대신 새로 인쇄하라고 말한다(F18-e)
+    old = sheet_layout({**GAD, "print_marker_id": RETIRED_MARKER_IDS[0]})
+    with pytest.raises(SheetError, match="지난 판"):
+        read_sheet(photo(render(old, ALL_SEVEN)), [GAD, PHQ])
 
 
 # ── 주소 ────────────────────────────────────────────────

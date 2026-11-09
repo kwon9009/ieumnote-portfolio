@@ -65,7 +65,7 @@ function StudentPick({ onPick }: { onPick: (student: StudentListItem | null) => 
           {matches.slice(0, SHOWN).map((one) => (
             <li key={one.id}><button type="button" className="link-button" onClick={() => choose(one)}>{studentLabel(one)}</button></li>
           ))}
-          {matches.length > SHOWN && <li className="muted">… {matches.length - SHOWN}명 더 — 이름을 더 적어 주세요</li>}
+          {matches.length > SHOWN && <li className="muted">{matches.length - SHOWN}명 더 있습니다. 이름을 더 적어 주세요</li>}
           {matches.length === 0 && <li className="muted">맞는 학생이 없습니다.</li>}
         </ul>
       )}

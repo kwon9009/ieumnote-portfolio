@@ -1,4 +1,4 @@
-# test_audit_access.py : 접속기록 (P5-4) — 로그인 · 실패 · 로그아웃 · 학생 정보 열람이 접속지(IP)와 함께 남는가, 실패 기록 상한, 월간 점검 보고
+# test_audit_access.py : 접속기록 (P5-4) — 로그인, 실패, 로그아웃, 학생 정보 열람이 접속지(IP)와 함께 남는가, 실패 기록 상한, 월간 점검 보고
 from datetime import datetime
 
 import pytest
@@ -30,7 +30,7 @@ def logs(db, action):
 
 
 def test_login_success_is_recorded_with_ip(ipclient, db):
-    """로그인하면 접속기록 한 줄 — 누가(상담사) · 어디서(접속지) · 무엇을(login)."""
+    """로그인하면 접속기록 한 줄 — 누가(상담사), 어디서(접속지), 무엇을(login)."""
     login(ipclient)
     me = db.query(Counselor).filter_by(email="test@school.kr").one()
 
@@ -102,7 +102,7 @@ def test_logout_is_recorded_with_reason(ipclient, db):
 
 
 def test_viewing_a_student_leaves_a_record(ipclient, db):
-    """학생 정보(생년월일 · 관심군)를 열면 view_student — 남의 학생은 404라 기록도 없다."""
+    """학생 정보(생년월일, 관심군)를 열면 view_student — 남의 학생은 404라 기록도 없다."""
     me = login(ipclient)
     a07 = db.query(Student).filter_by(name="강하루").one()
     other = db.query(Student).filter_by(name="문소율").one()
@@ -116,7 +116,7 @@ def test_viewing_a_student_leaves_a_record(ipclient, db):
 
 def test_existing_records_get_the_ip_too_and_records_made_outside_requests_do_not(ipclient, db):
     """라우터를 고치지 않아도 모든 접속기록에 접속지가 붙는다 — 미들웨어가 요청마다 ContextVar에 넣고 칸의 기본값이 꺼내 쓴다(동기 라우터의 작업 스레드까지).
-    요청 밖(seed · 명령)에서 만든 줄은 비어 있다."""
+    요청 밖(seed, 명령)에서 만든 줄은 비어 있다."""
     me = login(ipclient)
     me_id = db.query(Counselor).filter_by(email="test@school.kr").one().id
     assert ipclient.get("/api/dashboard", headers=me).status_code == 200
@@ -138,7 +138,7 @@ def test_month_helpers(monkeypatch):
 
 
 def test_monthly_report_counts_logins_and_flags_failures_and_off_hours(client, db):
-    """상담사별 로그인 · 로그아웃 · 실패 · 접속지, 열람 · 처리 건수, 눈여겨볼 것(실패 목록 · 업무 시간 밖 로그인). 달 경계는 한국 시간 —
+    """상담사별 로그인, 로그아웃, 실패, 접속지, 열람, 처리 건수, 눈여겨볼 것(실패 목록, 업무 시간 밖 로그인). 달 경계는 한국 시간 —
     DB가 찍은 시각(소수점 없음)도 SQLAlchemy가 넣은 시각(.000000)도 경계에서 제 달로 간다."""
     me = db.query(Counselor).filter_by(email="test@school.kr").one()
 
@@ -159,10 +159,10 @@ def test_monthly_report_counts_logins_and_flags_failures_and_off_hours(client, d
 
     text_out = report(db, "2026-10")
 
-    assert text_out.startswith("접속기록 점검 · 2026-10 (한국 시간 1일 0시 ~ 말일 24시) · 6건")
-    assert f"  {me.name} <{me.email}>: 로그인 3 · 로그아웃 1 · 실패 0  접속지 10.0.0.5(4)" in text_out
-    assert "  (없는 계정): 로그인 0 · 로그아웃 0 · 실패 1  접속지 10.0.0.9(1)" in text_out
+    assert text_out.startswith("접속기록 점검 2026-10 (한국 시간 1일 0시 ~ 말일 24시), 6건")
+    assert f"  {me.name} <{me.email}>: 로그인 3, 로그아웃 1, 실패 0  접속지 10.0.0.5(4)" in text_out
+    assert "  (없는 계정): 로그인 0, 로그아웃 0, 실패 1  접속지 10.0.0.9(1)" in text_out
     assert f"  {me.name} <{me.email}>: view_case 1" in text_out
     assert "  업무 시간 밖 로그인 10-01 00:00" in text_out and "  업무 시간 밖 로그인 10-05 23:10" in text_out
-    assert "  로그인 실패 10-06 10:00 nobody@school.kr → (없는 계정) · 접속지 10.0.0.9" in text_out
-    assert report(db, "2026-08").endswith("[로그인 · 로그아웃 · 실패]\n  없음\n\n[열람 · 처리]\n  없음\n\n[눈여겨볼 것]\n  없음")
+    assert "  로그인 실패 10-06 10:00 nobody@school.kr → (없는 계정), 접속지 10.0.0.9" in text_out
+    assert report(db, "2026-08").endswith("[로그인, 로그아웃, 실패]\n  없음\n\n[열람, 처리]\n  없음\n\n[눈여겨볼 것]\n  없음")

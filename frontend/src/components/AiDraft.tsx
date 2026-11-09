@@ -40,7 +40,7 @@ function AiDraft({ target, memo, kind, neisType, disabled, onApply }: {
       {draft !== null && (
         <fieldset className="registry-block note-ai">
           <legend>AI 초안</legend>
-          <p className="ai-sources">근거: {draft.sources.join(", ")} · {draft.model} · {draft.seconds}초</p>
+          <p className="ai-sources">근거: {draft.sources.join(", ")} ({draft.model}, {draft.seconds}초)</p>
           {draft.warnings.map((line) => <p key={line} className="form-error">{line}</p>)}
           <p className="note-ai-text">{draft.content}</p>
           {draft.neis_line && <p className="note-ai-line">간결 일지: {draft.neis_line}</p>}

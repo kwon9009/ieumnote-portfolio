@@ -11,19 +11,28 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-TEMPLATE_VERSION = 2  # 배치표가 바뀌면 올린다 — 검사지 바닥에 찍힌다. 배치가 바뀌면 표식 id도 새로 받아야 옛 검사지를 새 표로 읽지 않는다.
-# v2(F18-d): 지시문이 길면 첫 문항 줄이 내려간다(first_row_top). 지시문이 두 줄 안인 GAD-7 · PHQ-9 · PHQ-A는 v1과 같은 자리라 이미 인쇄한 검사지도 그대로 읽힌다
+TEMPLATE_VERSION = 3  # 배치표가 바뀌면 올린다 — 검사지 바닥에 찍힌다. 배치가 바뀌면 표식 id도 새로 받아야 옛 검사지를 새 표로 읽지 않는다.
+# v2(F18-d): 지시문이 길면 첫 문항 줄이 내려간다(first_row_top).
+# v3(F18-e): 보기 이름 줄의 높이(header_height)와 문항 줄의 높이(row_height)를 글 길이로 계산한다 — GAD-7의 '2주 중 절반 이상 방해 받았다'가 세 줄로 접혀 첫 문항과 겹쳤고,
+#   PC-PTSD-5처럼 두 줄 문항이 섞이면 줄 간격이 제각각으로 보였다. 문항 글 칸은 보기 열 앞까지 넓힌다(보기가 둘이면 더 넓다). 네 검사의 표식 id를 20번부터 새로 받았다(4~19는 은퇴).
 
 PAGE_W, PAGE_H = 210.0, 297.0  # A4 세로
 MARKER = 12.0  # 표식 한 변
 MARKER_MARGIN = 12.0  # 종이 끝에서 표식까지 — 프린터가 못 찍는 가장자리(보통 4~5mm) 밖
 MAX_ITEMS = 18  # 한 장에 들어가는 문항 수 — 더 길면 인쇄용 검사지를 만들지 않는다
-TEXT_X, TEXT_W = 14.0, 112.0  # 문항 글 칸
-ROW_TOP, ROW_H = 66.0, 11.0  # 첫 문항 줄 위쪽(지시문이 짧을 때), 줄 높이
+TEXT_X, TEXT_GAP = 14.0, 3.0  # 문항 글 칸의 왼쪽, 글 칸 끝 ~ 첫 보기 이름 칸 사이
+ROW_TOP, ROW_H = 66.0, 11.0  # 첫 문항 줄 위쪽(지시문 · 보기 이름이 짧을 때), 줄 높이(문항이 한두 줄일 때 — 두 줄이면 글 10mm가 꽉 차서 ROW_PAD만큼 더 준다)
+ITEM_UNIT = 4.0  # 문항 글자 한 자의 너비 추정(10.5pt 한글 약 3.7mm) — 실제보다 넓게 잡아 줄 수를 적게 세지 않는다. 영문 · 숫자 · 띄어쓰기는 0.55자
+ITEM_LINE = 5.0  # 문항 한 줄 높이(10.5pt × 1.35)
+ROW_PAD = 4.0  # 문항 글 위아래 여백 합 — 줄 높이 = max(ROW_H, 줄 수 × ITEM_LINE + ROW_PAD)
+OPTION_LABEL_W = 17.0  # 보기 이름 칸 너비 — index.css .sheet-option의 width와 같다(보기 사이 간격과 같아 이웃과 닿는다)
+OPTION_UNIT = 3.2  # 보기 이름 글자 한 자의 너비 추정(8.5pt 한글 약 3.0mm) — 넓게 잡는다. 보기 이름이 접히는 줄 수를 적게 세면 첫 문항과 겹친다
+OPTION_VALUE_H, OPTION_LINE = 4.4, 3.75  # 보기 값 줄(10pt × 1.25), 보기 이름 한 줄(8.5pt × 1.25)
+HEADER_GAP, HEADER_PAD = 2.0, 1.5  # 지시문 끝 ~ 보기 이름 칸 위, 보기 이름 끝 ~ 첫 문항 줄 위
 INSTRUCTION_TOP = 41.0  # 지시문 위쪽 — index.css .sheet-instruction의 top과 같다
 INSTRUCTION_LINE = 5.6  # 지시문 한 줄 높이(11pt × 1.45)
-INSTRUCTION_CHARS = 40  # 지시문 한 줄에 드는 글자 수의 보수적 추정 — 182mm ÷ 한글 11pt(약 3.9mm) ≈ 46이지만, 실제 줄 수가 추정을 넘지 않게 적게 잡는다
-INSTRUCTION_GAP = 10.0  # 지시문 끝 ~ 첫 문항 줄 위: 보기 이름 줄(값 + 이름, 약 8mm)이 들어간다
+INSTRUCTION_W = 182.0  # 지시문 칸 너비 — index.css .sheet-instruction의 width와 같다
+INSTRUCTION_UNIT = 4.5  # 지시문 글자 한 자의 너비 추정(11pt 한글 약 3.9mm) — 넓게 잡아 줄 수를 적게 세지 않는다(줄 끝에서 낱말이 통째로 넘어가는 몫까지). 영문 · 숫자 · 띄어쓰기는 0.55자(F18-e, 전엔 한 줄 40자로 세어 PC-PTSD-5가 두 줄이나 비었다)
 ROWS_BOTTOM = 268.0  # 문항 줄이 닿을 수 있는 가장 아래 — 아래쪽 표식(273mm부터) 위
 MARK_HINT = "해당하는 동그라미를 칠하거나 ✓ 표시하세요."  # 지시문 끝에 붙는 한 문장 — 줄 수 추정에 넣으려고 서버가 붙인다(화면은 그대로 그린다)
 OPTION_RIGHT_X, OPTION_GAP = 191.0, 17.0  # 마지막 보기 동그라미의 가운데, 보기 사이
@@ -36,6 +45,7 @@ MARK_MIN = 0.12  # 줄에서 가장 옅은 동그라미보다 이만큼 더 차 
 SECOND_RATIO = 0.5  # 둘째로 짙은 동그라미가 첫째의 이 비율을 넘으면 '둘 이상 표시' — 상담사가 본다
 
 DICTIONARY = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)  # id 0~49. 검사마다 4개(정의 파일의 print_marker_id부터)
+RETIRED_MARKER_IDS = range(4, 20)  # v2까지의 네 검사(GAD-7 4~7 · PHQ-A 8~11 · PHQ-9 12~15 · PC-PTSD-5 16~19) — v3에서 20번부터 새로 받았다. 이 id가 보이면 옛 검사지
 
 
 class SheetError(ValueError):
@@ -46,7 +56,7 @@ def is_printable(definition: dict) -> bool:
     """인쇄용 검사지를 만들 수 있는 검사인가: 정의 파일이 허용했고(print_allowed, 결정 29 ② — 한국어판 · 사용 조건을 확인한 검사만), 표식 id가 있고, 한 장에 들어간다."""
     items = definition.get("items", [])
     return (definition.get("print_allowed") is True and isinstance(definition.get("print_marker_id"), int)
-            and len(items) <= MAX_ITEMS and first_row_top(definition) + ROW_H * len(items) <= ROWS_BOTTOM)  # 지시문이 길면 그만큼 문항이 덜 들어간다
+            and len(items) <= MAX_ITEMS and first_row_top(definition) + row_height(definition) * len(items) <= ROWS_BOTTOM)  # 지시문 · 보기 이름이 길거나 문항이 길면 그만큼 덜 들어간다
 
 
 def sheet_instruction(definition: dict) -> str:
@@ -55,13 +65,55 @@ def sheet_instruction(definition: dict) -> str:
 
 
 def _instruction_lines(text: str) -> int:
-    return sum(max(1, -(-len(paragraph) // INSTRUCTION_CHARS)) for paragraph in text.split("\n"))
+    return _wrapped_lines(text, INSTRUCTION_W, INSTRUCTION_UNIT)
+
+
+def _tenth_up(value: float) -> float:
+    """0.1mm 단위로 올림 — 사이 간격이 반올림으로 줄어들지 않게"""
+    return -(-round(value * 100) // 10) / 10
+
+
+def _units(text: str) -> float:
+    """글의 너비를 한글 글자 수로: 한글 · 한자 한 자 = 1, 영문 · 숫자 · 띄어쓰기 · 문장부호 = 0.55."""
+    return sum(1.0 if ord(char) >= 0x1100 else 0.55 for char in text)
+
+
+def _wrapped_lines(text: str, width: float, unit: float) -> int:
+    """너비 width(mm)의 칸에 글이 몇 줄로 접히는가 — 넉넉히(unit을 실제보다 크게 주어) 센다. 줄바꿈은 단락마다 더한다."""
+    return sum(max(1, -(-int(_units(paragraph) * unit * 100) // int(width * 100))) for paragraph in text.split("\n"))
+
+
+def _instruction_bottom(definition: dict) -> float:
+    return INSTRUCTION_TOP + _instruction_lines(sheet_instruction(definition)) * INSTRUCTION_LINE
+
+
+def header_height(definition: dict) -> float:
+    """보기 이름 줄(값 + 이름)의 높이(mm): 가장 길게 접히는 보기 이름을 따른다 — GAD-7의 '2주 중 절반 이상 방해 받았다'는 17mm 칸에서 세 줄(F18-e)."""
+    lines = max(_wrapped_lines(option["label"], OPTION_LABEL_W - 1.0, OPTION_UNIT) for option in definition["scale"])
+    return round(OPTION_VALUE_H + lines * OPTION_LINE + HEADER_PAD, 2)
 
 
 def first_row_top(definition: dict) -> float:
-    """첫 문항 줄의 위쪽(mm): 지시문이 두 줄 안이면 ROW_TOP(66), 길면 지시문 아래로 내린다 — PC-PTSD-5처럼 지시문이 여섯 줄이면 글자가 겹쳤다(F18-d)."""
-    bottom = INSTRUCTION_TOP + _instruction_lines(sheet_instruction(definition)) * INSTRUCTION_LINE
-    return max(ROW_TOP, round(bottom + INSTRUCTION_GAP, 1))
+    """첫 문항 줄의 위쪽(mm): 지시문 아래에 보기 이름 줄이 다 들어간 뒤 — 지시문 · 보기 이름이 짧으면 ROW_TOP(66), 길면 그만큼 내려간다(F18-d · e)."""
+    return max(ROW_TOP, _tenth_up(_instruction_bottom(definition) + HEADER_GAP + header_height(definition)))
+
+
+def header_top(definition: dict) -> float:
+    """보기 이름 줄의 위쪽(mm) — 첫 문항 줄 바로 위에 붙인다. 지시문과는 HEADER_GAP 이상 떨어진다."""
+    return round(first_row_top(definition) - header_height(definition), 2)
+
+
+def text_width(definition: dict) -> float:
+    """문항 글 칸의 너비(mm): 첫 보기 이름 칸 앞까지 — 보기가 둘(PC-PTSD-5)이면 넷일 때보다 넓다."""
+    first_x = _option_x(len(definition["scale"]))[0]
+    return round(first_x - OPTION_LABEL_W / 2 - TEXT_GAP - TEXT_X, 1)
+
+
+def row_height(definition: dict) -> float:
+    """문항 줄의 높이(mm) — 한 검사지 안에서는 모두 같다(줄 간격이 고르게). 가장 길게 접히는 문항이 들어가는 높이."""
+    width = text_width(definition) - 2.0  # index.css .sheet-item의 padding-right
+    lines = max(_wrapped_lines(f"{item['no']}. {item['text']}", width, ITEM_UNIT) for item in definition["items"]) if definition.get("items") else 1
+    return max(ROW_H, round(lines * ITEM_LINE + ROW_PAD, 1))
 
 
 def marker_ids(definition: dict) -> list[int]:
@@ -92,7 +144,7 @@ def sheet_layout(definition: dict) -> dict:
         raise SheetError("인쇄용 검사지가 없는 검사입니다.")
     options = definition["scale"]
     xs = _option_x(len(options))
-    top = first_row_top(definition)
+    top, row_h = first_row_top(definition), row_height(definition)
     return {
         "assessment_id": definition["id"],
         "name": definition["name"],
@@ -108,10 +160,12 @@ def sheet_layout(definition: dict) -> dict:
         "options": [{"value": option["value"], "label": option["label"], "x": x} for option, x in zip(options, xs)],
         "bubble_radius": BUBBLE_R,
         "text_x": TEXT_X,
-        "text_width": TEXT_W,
-        "row_height": ROW_H,
+        "text_width": text_width(definition),
+        "header_top": header_top(definition),
+        "header_height": header_height(definition),
+        "row_height": row_h,
         "row_top": top,
-        "items": [{"no": item["no"], "text": item["text"], "y": top + ROW_H * index + ROW_H / 2} for index, item in enumerate(definition["items"])],
+        "items": [{"no": item["no"], "text": item["text"], "y": round(top + row_h * index + row_h / 2, 2)} for index, item in enumerate(definition["items"])],
         "template_version": TEMPLATE_VERSION,
     }
 
@@ -174,6 +228,8 @@ def read_sheet(data: bytes, definitions: list[dict]) -> Reading:
     if definition is None:
         if not found:
             raise SheetError("검사지의 네 귀퉁이 표식을 찾지 못했습니다. 종이 전체가 들어가게, 그늘 없이 찍어 주세요.")
+        if len(found) >= 4 and all(marker_id in RETIRED_MARKER_IDS for marker_id in found):
+            raise SheetError("지난 판(v2까지)으로 인쇄한 검사지입니다. 문항 자리가 달라 읽을 수 없으니 새로 인쇄한 검사지로 실시해 주세요.")
         raise SheetError(f"네 귀퉁이 표식이 다 보이게 찍어 주세요. (찾은 표식 {len(found)}개)")
 
     source = np.float32([found[marker_id] for marker_id in marker_ids(definition)])

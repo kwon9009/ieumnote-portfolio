@@ -59,7 +59,7 @@ class EncryptedType(TypeDecorator):
         self.aad = aad            # 칸 이름표(AAD, '표.칸'). __init__ 인자와 같은 이름이어야 문장 캐시 · 타입 복사에 들어간다
 
     def refuse_message(self) -> str:
-        return (f"암호 칸({self.aad})은 SQL 식에 쓸 수 없습니다(거르기 · 정렬 · 한 문장으로 여러 줄 고치기) — 암호문은 같은 값도 매번 다릅니다. "
+        return (f"암호 칸({self.aad})은 SQL 식에 쓸 수 없습니다(거르기, 정렬, 한 문장으로 여러 줄 고치기). 암호문은 같은 값도 매번 다릅니다. "
                 "읽은 뒤 파이썬에서 거르고, 고칠 땐 객체마다 고치세요(비어 있음만 .is_(None)).")
 
     def process_bind_param(self, value, dialect):
@@ -82,7 +82,7 @@ class EncryptedText(EncryptedType):
 
     def to_bytes(self, value) -> bytes:
         if not isinstance(value, str):
-            raise TypeError(f"{self.aad}: 글자(str)만 넣을 수 있습니다 — 받은 것: {type(value).__name__}")
+            raise TypeError(f"{self.aad}: 글자(str)만 넣을 수 있습니다. 받은 것: {type(value).__name__}")
         return value.encode("utf-8")
 
     def from_bytes(self, data: bytes) -> str:
@@ -121,7 +121,7 @@ class EncryptedBytes(EncryptedType):
 
     def to_bytes(self, value) -> bytes:
         if not isinstance(value, (bytes, bytearray, memoryview)):
-            raise TypeError(f"{self.aad}: 바이트(bytes)만 넣을 수 있습니다 — 받은 것: {type(value).__name__}")
+            raise TypeError(f"{self.aad}: 바이트(bytes)만 넣을 수 있습니다. 받은 것: {type(value).__name__}")
         return bytes(value)
 
     def from_bytes(self, data: bytes) -> bytes:
@@ -145,14 +145,14 @@ class EncryptedValue(EncryptedType):
         self.grow = grow
 
     def refuse_message(self) -> str:
-        return (f"암호 칸({self.aad})은 SQL 식에 쓸 수 없습니다(거르기 · 정렬 · 한 문장으로 여러 줄 고치기) — 비어 있음(None)까지 암호문이라 "
+        return (f"암호 칸({self.aad})은 SQL 식에 쓸 수 없습니다(거르기, 정렬, 한 문장으로 여러 줄 고치기). 비어 있음(None)까지 암호문이라 "
                 "IS NULL로도 찾을 수 없습니다. 읽은 뒤 파이썬에서 거르고, 고칠 땐 객체마다 고치세요.")
 
     def process_bind_param(self, value, dialect):
         if value is None and not self.nullable:
             raise TypeError(f"{self.aad}: 비울 수 없는 칸입니다(None)")
         if value is not None and type(value) is not self.value_type:
-            raise TypeError(f"{self.aad}: {self.value_type.__name__} 값만 넣을 수 있습니다 — 받은 것: {type(value).__name__}")
+            raise TypeError(f"{self.aad}: {self.value_type.__name__} 값만 넣을 수 있습니다. 받은 것: {type(value).__name__}")
         return crypto.encrypt(crypto.pack(value, self.block, grow=self.grow), self.aad)
 
     def from_bytes(self, data: bytes):

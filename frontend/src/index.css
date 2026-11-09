@@ -3884,7 +3884,7 @@ p.assess-sheet {
   white-space: pre-line;  /* 정의 파일의 줄바꿈은 단락으로 — PC-PTSD-5의 외상 경험 질문 (F18-d) */
 }
 
-.sheet-option {
+.sheet-option {  /* 너비 17mm = 보기 사이 간격(paper.OPTION_LABEL_W) — 이름이 접히는 줄 수를 서버가 이 너비로 센다 (F18-e) */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -5158,8 +5158,9 @@ p.assess-sheet {
     display: none !important;
   }
 
-  body:has(.assess-sheet-print) .app-notices {
-    display: none !important;  /* 검사지 앞에 어떤 상자도 남기지 않는다 — 시연 표시 줄이 앞에 남으면 이름 페이지(@page sheet)로 바뀌는 자리에서 쪽이 갈려 빈 첫 장이 나왔다 (F18-d) */
+  body:has(.assess-sheet-print) .app-notices,
+  body:has(.drawing-form) .app-notices {
+    display: none !important;  /* 검사지 · 기록지 앞에 어떤 상자도 남기지 않는다 — 시연 표시 줄이 앞에 남으면 이름 페이지(@page sheet)로 바뀌는 자리에서 쪽이 갈려 빈 첫 장이 나왔다 (F18-d). 기록지는 빈 양식이라 시연 표시가 필요 없다 (F18-e) */
   }
 
   .assess-sheet-print {
@@ -5303,8 +5304,22 @@ p.assess-sheet {
   border-bottom: 1px solid var(--line);
 }
 
-.drawing-form-question {
-  margin-top: 4px;
+.drawing-form-qa {  /* 묻고 답한 것을 자유롭게 적는 줄 — 'Q' 'A' 머리만 두고 질문 목록은 찍지 않는다 (F18-e) */
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  column-gap: 6px;
+}
+
+.drawing-form-qa > span {
+  height: 26px;
+  font-size: 12px;
+  line-height: 26px;
+  color: var(--ink-muted);
+}
+
+.drawing-form-qa > div {
+  height: 26px;
+  border-bottom: 1px solid var(--line);
 }
 
 .drawing-form-foot {
@@ -5497,8 +5512,46 @@ p.assess-sheet {
   color: var(--moss-deep);
 }
 
+@page form {  /* 그림검사 기록지 (F18-e): 세로 A4 한 장, 여백을 조금 줄인다 */
+  size: A4 portrait;
+  margin: 10mm 14mm;
+}
+
 @media print {
   .drawing-form-actions {
     display: none;
+  }
+
+  .drawing-form {  /* 기록지는 한 장에 — 화면보다 조금 촘촘하게 (F18-e) */
+    page: form;
+    max-width: none;
+    font-size: 13px;
+  }
+
+  .drawing-form section {
+    margin-top: 3px;
+  }
+
+  .drawing-form h3 {
+    margin-bottom: 2px;
+  }
+
+  .drawing-form h4 {
+    margin: 6px 0 1px;
+  }
+
+  .drawing-form-meta {
+    padding: 6px 0;
+  }
+
+  .drawing-form-foot {
+    margin-top: 4px;
+  }
+
+  .drawing-lines > div,
+  .drawing-form-qa > div,
+  .drawing-form-qa > span {  /* HTP 기록지(머리 + 실시 + 관찰 3줄 + Q/A 9쌍 + 소견 3줄)가 A4 한 장(여백 10mm, 약 1047px)에 들어가는 높이 */
+    height: 23px;
+    line-height: 23px;
   }
 }

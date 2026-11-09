@@ -41,8 +41,10 @@ class SheetLayout(BaseModel):
     bubble_radius: float
     text_x: float
     text_width: float
-    row_height: float
-    row_top: float  # 첫 문항 줄의 위쪽 — 지시문이 길면 내려간다 (F18-d). 화면은 items의 y로 그리므로 참고값
+    header_top: float  # 보기 이름 줄(값 + 이름)의 위쪽 — 가장 길게 접히는 보기 이름만큼 높다 (F18-e)
+    header_height: float
+    row_height: float  # 문항 줄 높이 — 한 검사지 안에서는 모두 같다. 문항이 길어 두세 줄로 접히면 그만큼 높다 (F18-e)
+    row_top: float  # 첫 문항 줄의 위쪽 — 지시문 · 보기 이름이 길면 내려간다 (F18-d · e). 화면은 items의 y로 그리므로 참고값
     items: list[SheetItem]
     template_version: int
 

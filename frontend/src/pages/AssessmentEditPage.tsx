@@ -16,7 +16,7 @@ import type { LicenseSource, RegistryBand, RegistryIn, RegistryItemIn, RegistryO
 const MAX_OPTIONS = 10
 const MAX_ITEMS = 100
 const MAX_BANDS = 12
-const CONFIRM_TEXT = "이 검사는 우리 학교에서 만든 설문이거나, 사용 조건을 확인한 공개 척도이거나, 저자 · 출판사의 서면 허락을 받은 척도입니다. 문항의 저작권 책임은 등록자에게 있습니다."
+const CONFIRM_TEXT = "이 검사는 우리 학교에서 만든 설문이거나, 사용 조건을 확인한 공개 척도이거나, 저자나 출판사의 서면 허락을 받은 척도입니다. 문항의 저작권 책임은 등록자에게 있습니다."
 const PUBLISHER_NOTE = "출판사에서 판매하는 검사(MMPI, TCI 등)는 문항을 전산 등록할 수 없습니다. 그런 검사의 결과는 학생 화면의 검사 이력에서 '외부 검사 결과 기록'으로 적습니다."
 const SOURCES: LicenseSource[] = ["own", "public", "permitted"]
 
@@ -208,7 +208,7 @@ function AssessmentEditPage() {
       if (got.instruction) setInstruction(got.instruction)
       if (got.scale.length > 0) setScale(got.scale)
       setItems(got.items)
-      setImportNote(`${got.notes.join(" · ")} — 양식에 채웠습니다. 확인한 뒤 저장하세요.`)
+      setImportNote(`${got.notes.join(", ")}. 양식에 채웠습니다. 확인한 뒤 저장하세요.`)
       touch()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
@@ -245,7 +245,7 @@ function AssessmentEditPage() {
         <Link to="/assessments" className="registry-back">검사 관리</Link>
       </div>
       {readOnly && detail !== null && <p className="muted registry-notice">{detail.owner_name} 선생님이 등록한 검사입니다. 등록한 상담사만 고칠 수 있습니다.</p>}
-      {locked && !readOnly && detail !== null && <p className="muted registry-notice">실시 기록이 {detail.run_count}건 있어 문항 · 보기 · 채점은 바꿀 수 없습니다. 바꾸려면 사용 중지하고 새 검사로 등록하세요.</p>}
+      {locked && !readOnly && detail !== null && <p className="muted registry-notice">실시 기록이 {detail.run_count}건 있어 문항, 보기, 채점은 바꿀 수 없습니다. 바꾸려면 사용 중지하고 새 검사로 등록하세요.</p>}
 
       <form className="registry-form" onSubmit={onSubmit} ref={formRef}>
         <fieldset className="registry-block" disabled={readOnly}>
@@ -360,7 +360,7 @@ function AssessmentEditPage() {
             {problem("source")}
           </div>
           <div className="settings-fields">
-            <label>{source === null ? "출처 · 허락 근거" : LICENSE_BASIS_LABEL[source]}<input className="registry-basis" value={basis} maxLength={300} placeholder={source === null ? "출처 종류를 먼저 고르세요" : LICENSE_BASIS_HINT[source]} aria-invalid={problems.basis !== undefined || undefined} onChange={(e) => { setBasis(e.target.value); touch("basis") }} />{problem("basis")}</label>
+            <label>{source === null ? "출처와 허락 근거" : LICENSE_BASIS_LABEL[source]}<input className="registry-basis" value={basis} maxLength={300} placeholder={source === null ? "출처 종류를 먼저 고르세요" : LICENSE_BASIS_HINT[source]} aria-invalid={problems.basis !== undefined || undefined} onChange={(e) => { setBasis(e.target.value); touch("basis") }} />{problem("basis")}</label>
           </div>
           <label className="registry-confirm"><input type="checkbox" checked={confirmed} onChange={(e) => { setConfirmed(e.target.checked); touch("confirmed") }} /> {CONFIRM_TEXT}</label>
           {problem("confirmed")}

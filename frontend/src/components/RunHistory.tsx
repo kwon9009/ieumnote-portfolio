@@ -63,7 +63,7 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
             <Link key={row.key} to={`/runs/${row.run.id}`} className="history-row">
               <span>{dateText(row.run.started_at, todayISO())}</span>
               <span>{row.run.assessment.name}</span>
-              <span><b className="history-score">{row.run.total_score ?? "—"}</b> {bandText(row.run)}</span>
+              <span><b className="history-score">{row.run.total_score ?? "-"}</b> {bandText(row.run)}</span>
               <span className="history-note"><RunNote run={row.run} /></span>
             </Link>
           ) : row.external ? (
@@ -116,7 +116,7 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
 // 외부 검사의 점수 칸: 척도 셋까지 "D(우울) 71, Pt(강박) 68", 더 있으면 "외 N"
 function scorePreview(one: ExternalResult): string {
   if (one.scores.length === 0) {
-    return "—"
+    return "-"
   }
   const shown = one.scores.slice(0, 3).map((score) => `${score.scale} ${score.value}`.trim()).join(", ")
   return one.scores.length > 3 ? `${shown} 외 ${one.scores.length - 3}` : shown

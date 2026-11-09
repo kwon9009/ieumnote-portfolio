@@ -91,14 +91,14 @@ function Row({ row, itemCount }: { row: SessionRow; itemCount: number }) {
       <span>{row.number}</span>
       <span>{row.name}</span>
       <span>
-        {row.status === "none" && "—"}
+        {row.status === "none" && "-"}
         {row.status === "other" && <span className="muted">다른 선생님 담당</span>}
         {row.status === "joined" && `답하는 중, ${row.seen_count} / ${itemCount}문항`}
         {row.status === "done" && "제출"}
       </span>
       <span>
         {row.status === "done" && row.run_id !== null && (
-          <Link to={`/runs/${row.run_id}`}><b className="history-score">{row.total_score ?? "—"}</b> {row.band_label ?? "총점 없음"}</Link>
+          <Link to={`/runs/${row.run_id}`}><b className="history-score">{row.total_score ?? "-"}</b> {row.band_label ?? "총점 없음"}</Link>
         )}
       </span>
     </div>
