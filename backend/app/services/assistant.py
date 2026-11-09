@@ -240,7 +240,7 @@ def draft(*, student: Student, memo: str, kind: str, neis_type: str | None, sess
             sources.append(f"확정한 축어록 {len(transcript.segments)}줄" + (f"({chunks}구간으로 나눠 정리)" if chunks > 1 else ""))
         system, user = build_draft(student=student, memo=memo, kind=kind, neis_type=neis_type, session=session, transcript_text=transcript_text, transcript_label=label)
         parsed = parse_draft(llm.complete(system, user, max_tokens=700))
-        return {**parsed, "sources": sources, "warnings": warnings_for(parsed["content"], parsed["neis_line"]), "model": llm.LLM_MODEL,
+        return {**parsed, "sources": sources, "warnings": warnings_for(parsed["content"], parsed["neis_line"]), "model": llm.model_name(),
                 "seconds": round(time.monotonic() - started, 1)}
 
 
@@ -252,4 +252,4 @@ def summary(*, student: Student, transcript: Transcript, session: int | None, ki
         system, user = build_summary(student=student, session=session, kind=kind, transcript_text=text, transcript_label=label)
         result = llm.complete(system, user, max_tokens=700).strip()
         sources = [f"확정한 축어록 {len(transcript.segments or [])}줄" + (f"({chunks}구간으로 나눠 요약)" if chunks > 1 else "")]
-        return {"summary": result, "sources": sources, "warnings": warnings_for(result), "model": llm.LLM_MODEL, "seconds": round(time.monotonic() - started, 1)}
+        return {"summary": result, "sources": sources, "warnings": warnings_for(result), "model": llm.model_name(), "seconds": round(time.monotonic() - started, 1)}
