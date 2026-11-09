@@ -11,14 +11,21 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-TEMPLATE_VERSION = 1  # 배치표가 바뀌면 올린다 — 검사지 바닥에 찍힌다. 배치가 바뀌면 표식 id도 새로 받아야 옛 검사지를 새 표로 읽지 않는다
+TEMPLATE_VERSION = 2  # 배치표가 바뀌면 올린다 — 검사지 바닥에 찍힌다. 배치가 바뀌면 표식 id도 새로 받아야 옛 검사지를 새 표로 읽지 않는다.
+# v2(F18-d): 지시문이 길면 첫 문항 줄이 내려간다(first_row_top). 지시문이 두 줄 안인 GAD-7 · PHQ-9 · PHQ-A는 v1과 같은 자리라 이미 인쇄한 검사지도 그대로 읽힌다
 
 PAGE_W, PAGE_H = 210.0, 297.0  # A4 세로
 MARKER = 12.0  # 표식 한 변
 MARKER_MARGIN = 12.0  # 종이 끝에서 표식까지 — 프린터가 못 찍는 가장자리(보통 4~5mm) 밖
 MAX_ITEMS = 18  # 한 장에 들어가는 문항 수 — 더 길면 인쇄용 검사지를 만들지 않는다
 TEXT_X, TEXT_W = 14.0, 112.0  # 문항 글 칸
-ROW_TOP, ROW_H = 66.0, 11.0  # 첫 문항 줄 위쪽, 줄 높이
+ROW_TOP, ROW_H = 66.0, 11.0  # 첫 문항 줄 위쪽(지시문이 짧을 때), 줄 높이
+INSTRUCTION_TOP = 41.0  # 지시문 위쪽 — index.css .sheet-instruction의 top과 같다
+INSTRUCTION_LINE = 5.6  # 지시문 한 줄 높이(11pt × 1.45)
+INSTRUCTION_CHARS = 40  # 지시문 한 줄에 드는 글자 수의 보수적 추정 — 182mm ÷ 한글 11pt(약 3.9mm) ≈ 46이지만, 실제 줄 수가 추정을 넘지 않게 적게 잡는다
+INSTRUCTION_GAP = 10.0  # 지시문 끝 ~ 첫 문항 줄 위: 보기 이름 줄(값 + 이름, 약 8mm)이 들어간다
+ROWS_BOTTOM = 268.0  # 문항 줄이 닿을 수 있는 가장 아래 — 아래쪽 표식(273mm부터) 위
+MARK_HINT = "해당하는 동그라미를 칠하거나 ✓ 표시하세요."  # 지시문 끝에 붙는 한 문장 — 줄 수 추정에 넣으려고 서버가 붙인다(화면은 그대로 그린다)
 OPTION_RIGHT_X, OPTION_GAP = 191.0, 17.0  # 마지막 보기 동그라미의 가운데, 보기 사이
 BUBBLE_R = 2.3  # 동그라미 반지름 — 지름 4.6mm, OMR 칸 크기. 펜으로 한두 번에 칠해지고 ✓도 들어간다 (사용자 리뷰: 6.4mm는 칠하기엔 너무 컸다)
 PX_PER_MM = 5  # 읽을 때 종이 한 mm를 몇 픽셀로 펴는가 (1050 × 1485) — 동그라미가 작아진 만큼 조금 더 촘촘히
@@ -37,8 +44,24 @@ class SheetError(ValueError):
 
 def is_printable(definition: dict) -> bool:
     """인쇄용 검사지를 만들 수 있는 검사인가: 정의 파일이 허용했고(print_allowed, 결정 29 ② — 한국어판 · 사용 조건을 확인한 검사만), 표식 id가 있고, 한 장에 들어간다."""
+    items = definition.get("items", [])
     return (definition.get("print_allowed") is True and isinstance(definition.get("print_marker_id"), int)
-            and len(definition.get("items", [])) <= MAX_ITEMS)
+            and len(items) <= MAX_ITEMS and first_row_top(definition) + ROW_H * len(items) <= ROWS_BOTTOM)  # 지시문이 길면 그만큼 문항이 덜 들어간다
+
+
+def sheet_instruction(definition: dict) -> str:
+    """검사지에 찍는 지시문 = 정의의 지시문 + 표시 방법 한 문장. 정의의 줄바꿈은 단락으로 남는다(PC-PTSD-5의 외상 경험 질문)."""
+    return f"{(definition.get('instruction') or '').strip()} {MARK_HINT}".strip()
+
+
+def _instruction_lines(text: str) -> int:
+    return sum(max(1, -(-len(paragraph) // INSTRUCTION_CHARS)) for paragraph in text.split("\n"))
+
+
+def first_row_top(definition: dict) -> float:
+    """첫 문항 줄의 위쪽(mm): 지시문이 두 줄 안이면 ROW_TOP(66), 길면 지시문 아래로 내린다 — PC-PTSD-5처럼 지시문이 여섯 줄이면 글자가 겹쳤다(F18-d)."""
+    bottom = INSTRUCTION_TOP + _instruction_lines(sheet_instruction(definition)) * INSTRUCTION_LINE
+    return max(ROW_TOP, round(bottom + INSTRUCTION_GAP, 1))
 
 
 def marker_ids(definition: dict) -> list[int]:
@@ -69,11 +92,12 @@ def sheet_layout(definition: dict) -> dict:
         raise SheetError("인쇄용 검사지가 없는 검사입니다.")
     options = definition["scale"]
     xs = _option_x(len(options))
+    top = first_row_top(definition)
     return {
         "assessment_id": definition["id"],
         "name": definition["name"],
         "title": f"{definition['name']} {definition.get('topic') or ''}".strip() + " 검사지",
-        "instruction": definition["instruction"],
+        "instruction": sheet_instruction(definition),
         "footer": f"{definition.get('print_source') or ''} 이음노트 검사지 v{TEMPLATE_VERSION}".strip(),
         "page_width": PAGE_W,
         "page_height": PAGE_H,
@@ -86,7 +110,8 @@ def sheet_layout(definition: dict) -> dict:
         "text_x": TEXT_X,
         "text_width": TEXT_W,
         "row_height": ROW_H,
-        "items": [{"no": item["no"], "text": item["text"], "y": ROW_TOP + ROW_H * index + ROW_H / 2} for index, item in enumerate(definition["items"])],
+        "row_top": top,
+        "items": [{"no": item["no"], "text": item["text"], "y": top + ROW_H * index + ROW_H / 2} for index, item in enumerate(definition["items"])],
         "template_version": TEMPLATE_VERSION,
     }
 

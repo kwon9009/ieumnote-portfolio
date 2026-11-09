@@ -6,6 +6,7 @@ import type { BackupsOut, CounselorCreateIn, CounselorRow, RestoreOut, SchoolRow
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
     TranscriptOut, TranscriptPage,
     LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, SessionBrief, SessionCreate, SessionOut,
+    DrawingImageMeta, DrawingPart, DrawingRecord, DrawingRecordIn,
     NeisList, NeisQuery, LedgerOut, ResultsOut, SummaryOut, RecordOut, CertificateOut, FormKind, FormOut, FormSpec, SettingsOut, SchoolSettings, MySettings,
     RegistryIn, RegistryOut, RegistryList, ImportResult,
 } from "./types"
@@ -434,6 +435,41 @@ export function updateExternalResult(resultId: number, body: ExternalResultIn): 
 
 export function deleteExternalResult(resultId: number): Promise<void> {
     return apiFetch<void>(`/api/external-results/${resultId}`, { method: "DELETE" })
+}
+
+// 그림검사 기록 (F18-d, 결정 90): 적기(201) · 고치기 · 지우기(204, 그림도 함께) · 그림 붙이기(201 — 같은 자리면 바꿔 넣음) · 그림 떼기 · 그림 보기(blob 주소).
+// 내 학생 또는 담당 없는 학생만(적으면 내 학생이 된다). 목록은 getStudentRuns의 drawing_records
+export function createDrawingRecord(studentId: number, body: DrawingRecordIn): Promise<DrawingRecord> {
+    return apiFetch<DrawingRecord>(`/api/students/${studentId}/drawing-records`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+}
+
+export function updateDrawingRecord(recordId: number, body: DrawingRecordIn): Promise<DrawingRecord> {
+    return apiFetch<DrawingRecord>(`/api/drawing-records/${recordId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+}
+
+export function deleteDrawingRecord(recordId: number): Promise<void> {
+    return apiFetch<void>(`/api/drawing-records/${recordId}`, { method: "DELETE" })
+}
+
+export function addDrawingImage(recordId: number, part: DrawingPart, image: Blob, name: string): Promise<DrawingImageMeta> {
+    const form = new FormData()   // 파일은 FormData로 — Content-Type은 브라우저가 정한다
+    form.append("part", part)
+    form.append("file", image, name)
+    return apiFetch<DrawingImageMeta>(`/api/drawing-records/${recordId}/images`, { method: "POST", body: form })
+}
+
+export function deleteDrawingImage(imageId: number): Promise<void> {
+    return apiFetch<void>(`/api/drawing-images/${imageId}`, { method: "DELETE" })
+}
+
+// 그림 보기: <img>는 토큰 헤더를 못 보내므로 받아서 브라우저 안 주소(blob)로 — 쓰고 나면 URL.revokeObjectURL. 서버는 view_drawing_image를 기록한다
+export async function fetchDrawingImage(imageId: number): Promise<string> {
+    const token = getToken()
+    const res = await fetch(`/api/drawing-images/${imageId}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    if (!res.ok) {
+        throw await failure(res)
+    }
+    return URL.createObjectURL(await res.blob())
 }
 
 // 인쇄용 검사지 배치표 (F8): 인쇄 화면이 이대로 그린다. 인쇄용이 없는 검사면 서버가 404

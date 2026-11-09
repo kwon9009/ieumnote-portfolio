@@ -181,7 +181,7 @@ export const PLANNED_STAGE_LABEL: Record<PlannedStage, string> = {
 }
 
 // 외부 검사 결과 양식의 보기 (F10): 자주 적는 검사 이름과 기관 — 골라도 되고 직접 적어도 된다(datalist)
-export const EXTERNAL_TESTS = ["MMPI-A", "JTCI", "TCI", "K-CBCL", "YSR", "SCT", "HTP", "KFD", "K-WISC-V", "Rorschach", "BAI", "BDI-II"]
+export const EXTERNAL_TESTS = ["MMPI-A", "JTCI", "TCI", "K-CBCL", "YSR", "SCT", "K-WISC-V", "Rorschach", "BAI", "BDI-II"]   // HTP · KFD는 '그림검사 기록'(F18-d)으로
 export const EXTERNAL_AGENCIES = ["Wee센터", "정신건강복지센터", "청소년상담복지센터", "병원", "교내"]
 
 // 축어록 (F12, 결정 23): 발화자와 상태 글자. 케이스 화면의 일지 줄 링크는 상태에 따라 '축어록' · '축어록 변환 중' · '축어록 검수' · '축어록 실패'

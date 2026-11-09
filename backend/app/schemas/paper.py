@@ -42,6 +42,7 @@ class SheetLayout(BaseModel):
     text_x: float
     text_width: float
     row_height: float
+    row_top: float  # 첫 문항 줄의 위쪽 — 지시문이 길면 내려간다 (F18-d). 화면은 items의 y로 그리므로 참고값
     items: list[SheetItem]
     template_version: int
 

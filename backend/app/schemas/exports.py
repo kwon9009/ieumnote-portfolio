@@ -257,6 +257,7 @@ class SummaryOut(BaseModel):
     fill: int                     # 채울 줄
     assessments: list[SummaryAssessmentOut]
     external: int                 # 외부 검사 결과 수
+    drawings: int                 # 그림검사 기록 수 (F18-d)
 
 
 class SummaryFileIn(BaseModel):

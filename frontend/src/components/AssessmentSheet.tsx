@@ -31,7 +31,7 @@ function AssessmentSheet({ layout, who }: Props) {
       <p className="sheet-who">
         이름 {who ? <b>{who.name}</b> : "______________"}　　학년 · 반 {who ? <b>{who.seat}</b> : "________"}　　날짜 {who ? <b>{who.date}</b> : "______________"}
       </p>
-      <p className="sheet-instruction">{layout.instruction} 해당하는 동그라미를 칠하거나 ✓ 표시하세요.</p>
+      <p className="sheet-instruction">{layout.instruction}</p>  {/* 표시 방법 한 문장까지 서버가 붙여 준다 — 줄 수를 서버가 세어 첫 문항 줄을 정하므로 (F18-d) */}
 
       {layout.options.map((option) => (
         <span key={option.value} className="sheet-option" style={{ left: `${option.x - 8.5}mm`, top: `${headY}mm` }}>

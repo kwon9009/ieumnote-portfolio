@@ -113,6 +113,21 @@ class EncryptedJSON(EncryptedType):
         raise self.unreadable()
 
 
+class EncryptedBytes(EncryptedType):
+    """파일 바이트 칸(그림검사 이미지, F18-d) — 바이트를 그대로 암호화해 글자(base64url)로 둔다. 길이는 채우지 않는다(암호문 길이 ≈ 파일 크기).
+    표 안에 두는 까닭: 백업(F5-2 · F16-c)이 DB 파일만 싸므로 표 밖 파일은 복원에 따라오지 않는다 — 음성(축어록)은 확정 뒤 지우는 임시 파일이라 표 밖이어도 됐다."""
+    cache_ok = True
+    hashable = False
+
+    def to_bytes(self, value) -> bytes:
+        if not isinstance(value, (bytes, bytearray, memoryview)):
+            raise TypeError(f"{self.aad}: 바이트(bytes)만 넣을 수 있습니다 — 받은 것: {type(value).__name__}")
+        return bytes(value)
+
+    def from_bytes(self, data: bytes) -> bytes:
+        return data
+
+
 class EncryptedValue(EncryptedType):
     """값이 몇 가지뿐인 칸(결정 32) — JSON으로 적어 block 바이트로 채운 뒤 암호화(crypto.pack). 풀면 원래 타입 그대로(true → True, 12 → 12, null → None).
     - value_type: 넣을 때 · 읽을 때 type(값) is value_type을 본다 — bool은 int의 하위라 isinstance로는 못 가린다(조용한 고장: 0/1 · '0' 글자)

@@ -104,6 +104,7 @@ function SummaryExport() {
                   <tr key={test.name}><td>{test.name}</td><td className="num">{test.count}</td><td className="num">{test.crisis}</td></tr>
                 ))}
                 <tr><td>외부 검사 결과</td><td className="num">{data.external}</td><td></td></tr>
+                <tr><td>그림검사 기록</td><td className="num">{data.drawings}</td><td></td></tr>
               </tbody>
             </table>
           </div>

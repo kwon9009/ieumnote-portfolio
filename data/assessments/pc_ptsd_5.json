@@ -4,26 +4,26 @@
   "full_name": "Primary Care PTSD Screen for DSM-5 (외상 후 스트레스 선별, 원판 자체 번역)",
   "topic": "외상",
   "minutes": 3,
-  "version": "1.0",
-  "license_note": "미국 보훈부 국립PTSD센터(Prins 외 2015) 공개: 'This measure was developed by staff at VA's National Center for PTSD and is in the public domain and not copyrighted'(ptsd.va.gov PC-PTSD-5 페이지, 2026-11-09 확인). 한국어 문항은 2022년판 원문(pc-ptsd5-screen.pdf)을 자체 번역한 것(국내 미검증). 원판은 성인 일차진료용이며 청소년 타당화는 없다 — 상담사가 묻고 기록하는 종이 · 면담용으로만 쓴다(결정 89).",
+  "version": "1.1",
+  "license_note": "미국 보훈부 국립PTSD센터(Prins 외 2015) 공개: 'This measure was developed by staff at VA's National Center for PTSD and is in the public domain and not copyrighted'(ptsd.va.gov PC-PTSD-5 페이지, 2026-11-09 확인). 한국어 문항은 2022년판 원문(pc-ptsd5-screen.pdf)을 자체 번역한 것(국내 미검증) — 1.1(2026-11-09): 뜻은 그대로 두고 학생이 읽기 쉬운 우리말로 다듬음. 원판은 성인 일차진료용이며 청소년 타당화는 없다 — 상담사가 묻고 기록하는 종이 · 면담용으로만 쓴다(결정 89).",
   "license_confirmed": true,
   "print_allowed": true,
   "print_marker_id": 16,
   "print_source": "PC-PTSD-5 (Prins 외 2015, 미국 보훈부 국립PTSD센터 공개) · 한국어 문항: 원판 자체 번역(국내 미검증)",
   "target": "만 13세 이상 참고(성인 일차진료용 선별 — 청소년 타당화 없음)",
   "administration": ["paper"],
-  "instruction": "살면서 유난히 무섭거나 끔찍하거나 충격적인 일을 겪는 사람들이 있습니다. 예를 들어 심각한 사고나 화재, 신체적 · 성적 폭행이나 학대, 지진이나 홍수, 전쟁, 누군가 죽거나 크게 다치는 것을 목격함, 가까운 사람을 살인이나 자살로 잃음 같은 일입니다. 이런 일을 겪은 적이 있습니까? 없다면 여기서 끝입니다(총점 0). 있다면, 지난 한 달 동안 다음과 같은 일이 있었는지 답해 주세요.",
+  "instruction": "살다 보면 몹시 무섭거나 끔찍하거나 충격적인 일을 겪을 때가 있습니다. 예를 들면 큰 사고나 화재, 폭행이나 성폭력, 학대, 지진이나 홍수, 전쟁, 누군가 죽거나 크게 다치는 모습을 본 일, 가까운 사람을 살인이나 자살로 잃은 일 등입니다.\n이런 일을 겪은 적이 있나요? 없다면 여기서 마칩니다(총점 0점). 있다면, 지난 한 달 동안 아래와 같은 일이 있었는지 '예' 또는 '아니오'로 답해 주세요.",
   "timeframe_days": 30,
   "scale": [
     {"value": 0, "label": "아니오"},
     {"value": 1, "label": "예"}
   ],
   "items": [
-    {"no": 1, "text": "그 일에 대한 악몽을 꾸거나, 원하지 않는데도 그 일이 떠올랐다", "crisis_flag": false},
-    {"no": 2, "text": "그 일을 생각하지 않으려고 애쓰거나, 그 일이 떠오르는 상황을 일부러 피했다", "crisis_flag": false},
-    {"no": 3, "text": "늘 경계하고 주위를 살피거나, 쉽게 깜짝 놀랐다", "crisis_flag": false},
-    {"no": 4, "text": "감정이 무뎌지거나, 사람 · 활동 · 주변으로부터 동떨어진 느낌이 들었다", "crisis_flag": false},
-    {"no": 5, "text": "그 일이나 그로 인한 문제에 대해 죄책감을 느끼거나, 자신이나 남을 탓하는 것을 멈출 수 없었다", "crisis_flag": false}
+    {"no": 1, "text": "그 일에 대한 악몽을 꾸거나, 생각하고 싶지 않은데도 그 일이 자꾸 떠올랐다", "crisis_flag": false},
+    {"no": 2, "text": "그 일을 생각하지 않으려고 무척 애쓰거나, 그 일이 생각나는 상황을 일부러 피했다", "crisis_flag": false},
+    {"no": 3, "text": "늘 긴장하고 주변을 살피거나, 작은 일에도 깜짝깜짝 놀랐다", "crisis_flag": false},
+    {"no": 4, "text": "감정이 무뎌지거나, 사람들 · 하던 일 · 주변에서 멀어진 것처럼 느껴졌다", "crisis_flag": false},
+    {"no": 5, "text": "그 일이나 그 일로 생긴 문제 때문에 죄책감이 들거나, 나 자신이나 다른 사람을 탓하는 마음을 멈출 수 없었다", "crisis_flag": false}
   ],
   "scoring": {
     "method": "sum",

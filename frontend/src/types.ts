@@ -250,6 +250,7 @@ export type SheetLayout = {
     text_x: number
     text_width: number
     row_height: number
+    row_top: number         // 첫 문항 줄의 위쪽 — 지시문이 길면 내려간다 (F18-d)
     items: { no: number; text: string; y: number }[]  // 문항과 그 줄의 가운데 y
     template_version: number
 }
@@ -396,10 +397,33 @@ export type ExternalResultIn = {
     summary: string | null
 }
 
+// ── 그림검사 기록 (F18-d, 결정 90 — schemas/drawing.py): HTP · KFD는 채점할 문항이 없다. 그림(사진 · 스캔) · 사후질문의 질문과 답 · 관찰 · 소견. 그림은 정보만, 바이트는 fetchDrawingImage ──
+export type DrawingKind = "htp" | "kfd"
+export type DrawingLayout = "combined" | "separate" | "single"   // HTP: 통합형(한 장) · 개별형(장마다) / KFD: 한 장
+export type DrawingPart = "combined" | "house" | "tree" | "person1" | "person2" | "family"   // 그림 한 장 · 사후질문 한 묶음이 가리키는 대상
+export type DrawingImageMeta = { id: number; part: DrawingPart; content_type: string; size: number; created_at: string }
+export type DrawingRecord = {
+    id: number
+    student_id: number
+    kind: DrawingKind
+    tested_on: string        // 실시일 "2026-11-02"
+    minutes: number | null   // 걸린 시간(분)
+    layout: DrawingLayout
+    inquiry: Partial<Record<DrawingPart, string>>   // 그림 대상 → 질문과 답
+    observation: string | null
+    opinion: string | null
+    images: DrawingImageMeta[]
+    recorded_by_name: string | null
+    created_at: string
+    updated_at: string | null
+}
+export type DrawingRecordIn = Pick<DrawingRecord, "kind" | "tested_on" | "minutes" | "layout" | "inquiry" | "observation" | "opinion">
+
 export type StudentRuns = {
     student: StudentBrief & { case_id: number | null }  // 가장 최근 케이스(종결 포함) — 있으면 학생 화면이 케이스 화면으로 보낸다 (4-5)
     runs: RunSummary[]          // 최근에 시작한 것부터
     external_results: ExternalResult[]  // 밖에서 실시한 검사의 결과 (F10), 최근 실시일 먼저
+    drawing_records: DrawingRecord[]    // 그림검사 기록 (F18-d), 최근 실시일 먼저
 }
 
 // PUT /api/runs/{id}/answers/{no}로 보내는 모양 (schemas/run.py의 AnswerIn)
@@ -805,7 +829,7 @@ export type ResultsOut = { rows: ResultRow[]; title: string; unfinished: number 
 export type SummaryLine = { category: string | null; group: string | null; neis_type: string | null; count: number; headcount: number; minutes: number }
 export type SummaryOut = {
     title: string; lines: SummaryLine[]; total: SummaryLine; student_sessions: number; guardian_sessions: number; students: number; uploaded: number; fill: number
-    assessments: { name: string; count: number; crisis: number }[]; external: number
+    assessments: { name: string; count: number; crisis: number }[]; external: number; drawings: number   // drawings: 그림검사 기록 수 (F18-d)
 }
 
 // 학생별 상담기록 · 상담 사실 확인서 (F9-b-③, 결정 76) — schemas/exports.py

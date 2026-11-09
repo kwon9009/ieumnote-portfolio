@@ -2,39 +2,45 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
 import { Link } from "react-router"
 
 import { ApiError, getStudentRuns } from "../api"
+import { KIND_LABEL, drawingSummary } from "../drawing"
 import { dateText, todayISO } from "../format"
 import { ALERT_LEVEL_LABEL, MODE_SHORT_LABEL } from "../labels"
-import type { ExternalResult, RunSummary, StudentRuns } from "../types"
+import type { DrawingRecord, ExternalResult, RunSummary, StudentRuns } from "../types"
+import DrawingRecordForm from "./DrawingRecordForm"
 import ExternalResultForm from "./ExternalResultForm"
 import Modal from "./Modal"
 import TrendChart from "./TrendChart"
 
-// 점수 추이(4-3) + 검사 이력 표 (design/CaseDetail.dc.html) — 이음노트에서 실시한 검사와 밖에서 실시한 검사(외부 검사 결과, F10)를 실시일 순 한 표로.
-// 실시한 검사의 줄은 그 결과 화면(④)으로 가는 링크, 외부 검사의 줄은 누르면 고치기 창. 칸은 넷: 실시일 · 검사 · 점수(수준) · 비고
-type Row = { key: string; date: string; run?: RunSummary; external?: ExternalResult }
+// 점수 추이(4-3) + 검사 이력 표 (design/CaseDetail.dc.html) — 이음노트에서 실시한 검사, 밖에서 실시한 검사(외부 검사 결과, F10), 그림검사 기록(HTP · KFD, F18-d)을 실시일 순 한 표로.
+// 실시한 검사의 줄은 그 결과 화면(④)으로 가는 링크, 외부 검사 · 그림검사의 줄은 누르면 고치기 창. 칸은 넷: 실시일 · 검사 · 점수(수준) · 비고
+type Row = { key: string; date: string; run?: RunSummary; external?: ExternalResult; drawing?: DrawingRecord }
 
-export function RunTable({ runs, external = [], studentId, onChanged }: {
+export function RunTable({ runs, external = [], drawings = [], studentId, onChanged }: {
   runs: RunSummary[]
   external?: ExternalResult[]
+  drawings?: DrawingRecord[]
   studentId: number
-  onChanged?: () => void // 외부 검사 결과를 적거나 고치거나 지운 뒤 — 부모가 이력을 다시 받는다
+  onChanged?: () => void // 외부 검사 결과 · 그림검사 기록을 적거나 고치거나 지운 뒤 — 부모가 이력을 다시 받는다
 }) {
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState<"external" | "drawing" | null>(null)
   const [editing, setEditing] = useState<ExternalResult | null>(null)
+  const [editingDrawing, setEditingDrawing] = useState<DrawingRecord | null>(null)
   const rows = useMemo<Row[]>(() => [
     ...runs.map((run) => ({ key: `run-${run.id}`, date: run.started_at.slice(0, 10), run })),
     ...external.map((one) => ({ key: `ext-${one.id}`, date: one.administered_on, external: one })),
-  ].sort((a, b) => b.date.localeCompare(a.date)), [runs, external])
+    ...drawings.map((one) => ({ key: `drw-${one.id}`, date: one.tested_on, drawing: one })),
+  ].sort((a, b) => b.date.localeCompare(a.date)), [runs, external, drawings])
 
   function close() {
-    setAdding(false)
+    setAdding(null)
     setEditing(null)
+    setEditingDrawing(null)
   }
 
-  function openOnKey(event: KeyboardEvent<HTMLDivElement>, one: ExternalResult) {
+  function openOnKey(event: KeyboardEvent<HTMLDivElement>, open: () => void) {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault()
-      setEditing(one)
+      open()
     }
   }
 
@@ -42,7 +48,8 @@ export function RunTable({ runs, external = [], studentId, onChanged }: {
     <section className="history">
       <div className="history-title">
         <h3>검사 이력 {rows.length}건</h3>
-        <button type="button" className="line-button" onClick={() => setAdding(true)}>외부 검사 결과 기록</button>
+        <button type="button" className="line-button" onClick={() => setAdding("drawing")}>그림검사 기록</button>  {/* HTP · KFD (F18-d) */}
+        <button type="button" className="line-button" onClick={() => setAdding("external")}>외부 검사 결과 기록</button>
       </div>
       <TrendChart runs={runs} />
       {rows.length === 0 ? (
@@ -61,16 +68,36 @@ export function RunTable({ runs, external = [], studentId, onChanged }: {
             </Link>
           ) : row.external ? (
             // 외부 검사의 줄: 링크가 아니라 고치기 창을 여는 줄 — 인쇄엔 글만 남는다
-            <div key={row.key} role="button" tabIndex={0} className="history-row history-external" onClick={() => setEditing(row.external ?? null)} onKeyDown={(event) => openOnKey(event, row.external as ExternalResult)}>
+            <div key={row.key} role="button" tabIndex={0} className="history-row history-external" onClick={() => setEditing(row.external ?? null)} onKeyDown={(event) => openOnKey(event, () => setEditing(row.external ?? null))}>
               <span>{dateText(row.external.administered_on, todayISO())}</span>
               <span>{row.external.test_name} <span className="history-tag">외부</span></span>
               <span>{scorePreview(row.external)}</span>
               <span className="history-note">{row.external.agency && <span>{row.external.agency}</span>}</span>
             </div>
+          ) : row.drawing ? (
+            // 그림검사 기록의 줄 (F18-d): 누르면 고치기 창 — 그림 · 사후질문 · 소견
+            <div key={row.key} role="button" tabIndex={0} className="history-row history-external" onClick={() => setEditingDrawing(row.drawing ?? null)} onKeyDown={(event) => openOnKey(event, () => setEditingDrawing(row.drawing ?? null))}>
+              <span>{dateText(row.drawing.tested_on, todayISO())}</span>
+              <span>{KIND_LABEL[row.drawing.kind]} <span className="history-tag">그림</span></span>
+              <span>{drawingSummary(row.drawing)}</span>
+              <span className="history-note">{row.drawing.minutes !== null && <span>{row.drawing.minutes}분</span>}</span>
+            </div>
           ) : null)}
         </div>
       )}
-      {(adding || editing !== null) && (
+      {(adding === "drawing" || editingDrawing !== null) && (
+        <Modal labelledBy="drawing-record-title" onClose={close} className="form-modal drawing-modal">
+          <DrawingRecordForm
+            titleId="drawing-record-title"
+            studentId={studentId}
+            initial={editingDrawing ?? undefined}
+            onSaved={() => { close(); onChanged?.() }}
+            onDeleted={() => { close(); onChanged?.() }}
+            onCancel={close}
+          />
+        </Modal>
+      )}
+      {(adding === "external" || editing !== null) && (
         <Modal labelledBy="external-result-title" onClose={close} className="form-modal">
           <ExternalResultForm
             titleId="external-result-title"
@@ -139,7 +166,7 @@ function RunHistory({ studentId }: { studentId: number }) {
   if (data === null) {
     return <p className="muted">불러오는 중…</p>
   }
-  return <RunTable runs={data.runs} external={data.external_results} studentId={studentId} onChanged={() => setVersion((count) => count + 1)} />
+  return <RunTable runs={data.runs} external={data.external_results} drawings={data.drawing_records} studentId={studentId} onChanged={() => setVersion((count) => count + 1)} />
 }
 
 export default RunHistory

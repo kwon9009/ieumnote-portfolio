@@ -23,7 +23,7 @@ from .core.config import DOCS_ENABLED, FRONTEND_DIST
 from .core.crypto import DecryptError
 from .database import engine
 from .services import engine as ai_engine
-from .routers import accounts, alerts, assessments, assistant, auth, backup, cases, classroom, dashboard, exports, external, health, memos, notes, paper, registry, remote, runs, schedule, settings, students, system, transcripts
+from .routers import accounts, alerts, assessments, assistant, auth, backup, cases, classroom, dashboard, drawings, exports, external, health, memos, notes, paper, registry, remote, runs, schedule, settings, students, system, transcripts
 from .core.request_context import ClientIPMiddleware
 from .services import stt   # 축어록 변환 작업 스레드 (F12)
 from .services.builtin_assessments import sync_builtin_assessments
@@ -154,6 +154,7 @@ app.include_router(registry.router, prefix="/api")   # /api/assessments/registry
 app.include_router(assistant.router, prefix="/api")  # /api/assistant/status · /api/cases/{id}/draft (일지 초안) · /api/transcripts/{id}/summary (축어록 요약, F13)
 app.include_router(accounts.router, prefix="/api")   # /api/setup (첫 등록) · /api/counselors (계정 — 관리자, F16)
 app.include_router(system.router, prefix="/api")     # /api/system/* (이 PC의 학교 · 모델 받기 · AI 도우미 설치 — 설치형, F16-b)
+app.include_router(drawings.router, prefix="/api")   # /api/students/{id}/drawing-records (그림검사 기록 적기) · /api/drawing-records/{id} (고치기 · 지우기 · 그림 붙이기) · /api/drawing-images/{id} (그림 보기 · 떼기, F18-d)
 
 
 mimetypes.add_type("font/woff2", ".woff2")  # 윈도우의 mimetypes 표엔 woff2가 없어 글꼴이 octet-stream으로 나간다 — 브라우저는 받지만 바로잡아 둔다

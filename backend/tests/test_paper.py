@@ -98,8 +98,20 @@ def test_layout_has_four_markers_options_and_items_in_mm():
     assert xs == sorted(xs) and xs[-1] < layout["page_width"] - 12
     assert [item["no"] for item in layout["items"]] == list(range(1, 8))
     assert layout["items"][-1]["y"] < layout["page_height"] - 20  # 바닥글 위
-    assert layout["footer"].endswith("이음노트 검사지 v1") and "Pfizer" in layout["footer"]
+    assert layout["footer"].endswith("이음노트 검사지 v2") and "Pfizer" in layout["footer"]
+    assert layout["row_top"] == 66.0 and layout["instruction"].endswith("✓ 표시하세요.")   # 지시문이 두 줄 안이면 v1과 같은 자리(F18-d)
     assert layout["title"] == "GAD-7 불안 검사지"
+
+
+def test_long_instruction_moves_the_rows_down_and_can_make_a_sheet_unprintable():
+    """F18-d: PC-PTSD-5처럼 지시문이 길면 첫 문항 줄이 지시문 아래로 내려간다(글자가 겹치지 않게). 단락(줄바꿈)마다 줄 수를 더한다. 그만큼 문항이 덜 들어간다."""
+    short, long = sheet_layout(GAD), sheet_layout({**GAD, "instruction": "가" * 200 + "\n" + "나" * 100})
+    assert short["row_top"] == 66.0 and long["row_top"] == pytest.approx(41 + (5 + 4) * 5.6 + 10, abs=0.11)   # 200자 → 5줄, 100자 + 표시 문장 → 4줄
+    assert long["items"][0]["y"] - short["items"][0]["y"] == pytest.approx(long["row_top"] - 66.0, abs=0.11)
+    assert [option["x"] for option in long["options"]] == [option["x"] for option in short["options"]]   # 보기 자리는 그대로
+    ptsd = sheet_layout(DEFINITIONS["pc_ptsd_5"])
+    assert ptsd["row_top"] > 80 and "\n" in ptsd["instruction"] and len(ptsd["items"]) == 5
+    assert is_printable({**GAD, "items": GAD["items"] * 2}) and not is_printable({**GAD, "instruction": "가" * 1200, "items": GAD["items"] * 2})   # 14문항은 되지만 지시문 30줄과는 한 장에 안 들어간다
 
 
 def test_marker_bits_print_and_read_back_as_the_same_id():
@@ -118,7 +130,7 @@ def test_layout_endpoint(client, login_as, assessments):
     response = client.get("/api/assessments/gad_7/sheet", headers=me)
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["assessment_id"] == "gad_7" and len(body["markers"]) == 4 and len(body["items"]) == 7 and body["template_version"] == 1
+    assert body["assessment_id"] == "gad_7" and len(body["markers"]) == 4 and len(body["items"]) == 7 and body["template_version"] == 2
     assert len(client.get("/api/assessments/phq_a/sheet", headers=me).json()["items"]) == 9   # F18-c: PHQ-A도 인쇄(자체 번역 표기)
     assert client.get("/api/assessments/nope/sheet", headers=me).status_code == 404
     assert client.get("/api/assessments/gad_7/sheet").status_code == 401

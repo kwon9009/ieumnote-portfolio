@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, StrictBool, StrictInt, model_validator
 
+from .drawing import DrawingRecordOut
 from .external import ExternalResultOut
 from .student import StudentBrief, StudentWithCase
 
@@ -170,3 +171,4 @@ class StudentRuns(BaseModel):
     student: StudentWithCase
     runs: list[RunSummary]
     external_results: list[ExternalResultOut]  # 밖에서 실시한 검사의 결과 (F10) — 같은 표에 실시일 순으로 섞어 보인다
+    drawing_records: list[DrawingRecordOut]  # 그림검사 기록 (F18-d, 결정 90) — 같은 표에, 최근 실시일 먼저. 그림은 정보만

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
 from .core.clock import age_on, now_kst  # 만 14세 판정 — Student.under_14 (P5-6)
-from .core.encrypted_types import EncryptedJSON, EncryptedText, EncryptedValue  # 학생 기록 칸 암호화 (F5-1b, 결정 25 · 31 · 32 · 35)
+from .core.encrypted_types import EncryptedBytes, EncryptedJSON, EncryptedText, EncryptedValue  # 학생 기록 칸 암호화 (F5-1b, 결정 25 · 31 · 32 · 35)
 from .core.request_context import current_client_ip  # 접속기록의 접속지 기본값 (P5-4)
 
 
@@ -210,7 +210,7 @@ class AuditLog(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     counselor_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))  # 누가 — 없는 이메일로 로그인에 실패했을 땐 비어 있다(이메일은 detail에)
-    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | list_unassigned(담당 없는 학생 — 관심군이 실린다, F4-2-b) | view_alerts(헤더 알림 창, F2) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) | backup · check_backup(백업 · 백업 풀어 보기, F5-2 — 누구가 비면 자동 · 명령) | restore_check · restore_db · reindex_db(복구 미리 보기 · 복구 · 색인 다시 만들기, F5-2c — 명령이라 누구 비움) | export_neis · mark_neis(나이스 업로드 파일 · '나이스에 올렸음' 표시, F9-b) | view_ledger · export_ledger · mark_ledger(상담관리대장 보기 · 엑셀 · '결재 올림', F9-b-②) | export_record · export_certificate(학생별 상담기록 · 상담 사실 확인서, F9-b-③) | view_results(검사 결과 파일 화면, F9-c) | export_results(검사 결과 엑셀) | export_summary(실적 집계 엑셀) | upload_transcript(축어록 음성 올림 · 직접 입력, F12) | view_transcript(축어록 화면) | edit_transcript(검수 저장) | confirm_transcript(확정 · 음성 삭제) | play_audio(음성 듣기) | delete_audio | retry_transcript | delete_transcript | ai_draft(일지 초안 요청 — 내용 없이 길이 · 모델, F13) | ai_summary(축어록 요약 요청) | create_counselor · reset_password(계정 명령 python -m app.counselor — 누구는 비움, F14-b) | edit_form(문서 양식 고치기 · 기본 양식으로, F9-b-④) | edit_settings(학교 설정 · 내 나이스 값, F14-a) | edit_assessment(검사 등록 · 고치기 · 사용 중지 · 초안 삭제, F11)
+    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | list_unassigned(담당 없는 학생 — 관심군이 실린다, F4-2-b) | view_alerts(헤더 알림 창, F2) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) | backup · check_backup(백업 · 백업 풀어 보기, F5-2 — 누구가 비면 자동 · 명령) | restore_check · restore_db · reindex_db(복구 미리 보기 · 복구 · 색인 다시 만들기, F5-2c — 명령이라 누구 비움) | export_neis · mark_neis(나이스 업로드 파일 · '나이스에 올렸음' 표시, F9-b) | view_ledger · export_ledger · mark_ledger(상담관리대장 보기 · 엑셀 · '결재 올림', F9-b-②) | export_record · export_certificate(학생별 상담기록 · 상담 사실 확인서, F9-b-③) | view_results(검사 결과 파일 화면, F9-c) | export_results(검사 결과 엑셀) | export_summary(실적 집계 엑셀) | upload_transcript(축어록 음성 올림 · 직접 입력, F12) | view_transcript(축어록 화면) | edit_transcript(검수 저장) | confirm_transcript(확정 · 음성 삭제) | play_audio(음성 듣기) | delete_audio | retry_transcript | delete_transcript | ai_draft(일지 초안 요청 — 내용 없이 길이 · 모델, F13) | ai_summary(축어록 요약 요청) | create_counselor · reset_password(계정 명령 python -m app.counselor — 누구는 비움, F14-b) | edit_form(문서 양식 고치기 · 기본 양식으로, F9-b-④) | edit_settings(학교 설정 · 내 나이스 값, F14-a) | edit_assessment(검사 등록 · 고치기 · 사용 중지 · 초안 삭제, F11) | create_drawing · update_drawing · delete_drawing · add_drawing_image · view_drawing_image · delete_drawing_image(그림검사 기록 · 그림, F18-d — 대상은 기록 번호)
     target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case | run | student | note(일지 지우기 · 되살리기) | counselor(대시보드 · 로그인) | db(DB 통째 — 백업, F5-2) | form(문서 양식, F9-b-④ — 어느 것은 비움)
     target_id: Mapped[int | None] = mapped_column(Integer)  # 어느 것에: 케이스 번호 · 검사 실시 번호 — 없는 이메일의 로그인 실패는 비어 있다
     ip: Mapped[str | None] = mapped_column(String(45), default=current_client_ip)  # 어디서 — 요청의 접속지(core/request_context, IPv6까지 45자). 요청 밖(seed · 명령)은 비어 있다
@@ -330,6 +330,43 @@ class ExternalResult(Base):
     attachment_path: Mapped[str | None] = mapped_column(String(255))  # 결과지 파일 위치 (나중에, 암호화 저장)
     recorded_by: Mapped[int] = mapped_column(ForeignKey("counselors.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class DrawingRecord(Base):
+    """그림검사 기록 (F18-d, 결정 90): HTP(집 · 나무 · 사람) · KFD(동적 가족화)는 채점할 문항이 없다 — 상담사가 그리게 하고, 그림을 보며 묻고(질문은 예시일 뿐), 적은 것을 남긴다.
+    사후질문의 질문 · 답(inquiry) · 관찰 · 소견은 암호 칸(학생이 한 말 — 결정 25). 그림 이미지는 drawing_images(표 안, 암호). AI 해석은 없다."""
+    __tablename__ = "drawing_records"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"), index=True)
+    counselor_id: Mapped[int] = mapped_column(ForeignKey("counselors.id"))  # 기록한 상담사
+    kind: Mapped[str] = mapped_column(String(4))  # htp | kfd — 고치기로는 못 바꾼다
+    tested_on: Mapped[date] = mapped_column(Date)  # 실시일
+    minutes: Mapped[int | None] = mapped_column(Integer)  # 걸린 시간(분)
+    layout: Mapped[str] = mapped_column(String(10))  # HTP: combined(통합형 한 장) | separate(개별형 장마다) / KFD: single
+    inquiry: Mapped[dict | None] = mapped_column(EncryptedJSON("drawing_records.inquiry"))  # {"house": "질문 – 답 …", "tree": …, "person1": …, "person2": …} / {"family": …} — 암호
+    observation: Mapped[str | None] = mapped_column(EncryptedText("drawing_records.observation"))  # 그린 순서 · 지운 곳 · 머뭇거린 곳 · 그리면서 한 말 — 암호
+    opinion: Mapped[str | None] = mapped_column(EncryptedText("drawing_records.opinion"))  # 상담사 소견 — 암호
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)  # 고치거나 그림을 붙이고 뗀 시각
+
+    images: Mapped[list["DrawingImage"]] = relationship(back_populates="record", cascade="all, delete-orphan", order_by="DrawingImage.id")
+
+
+class DrawingImage(Base):
+    """그림검사 기록에 붙인 그림 한 장(사진 · 스캔). 종이 한 장에 하나(part) — 통합형은 combined, 개별형은 house · tree · person1 · person2, KFD는 family.
+    바이트는 표 안에 암호로(EncryptedBytes) — 백업이 DB 파일만 싸므로 표 밖 파일은 복원에 따라오지 않는다. 화면이 긴 변 1600px JPEG로 줄여 올린다(보통 200~500KB)."""
+    __tablename__ = "drawing_images"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    record_id: Mapped[int] = mapped_column(ForeignKey("drawing_records.id"), index=True)
+    part: Mapped[str] = mapped_column(String(10))
+    content_type: Mapped[str] = mapped_column(String(20))  # image/jpeg | image/png | image/webp — 파일 머리로 정한다
+    size: Mapped[int] = mapped_column(Integer)  # 바이트
+    data: Mapped[bytes] = mapped_column(EncryptedBytes("drawing_images.data"))  # 그림 바이트 — 암호
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    record: Mapped["DrawingRecord"] = relationship(back_populates="images")
 
 
 class ScheduleItem(Base):

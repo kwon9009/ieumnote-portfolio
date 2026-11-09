@@ -172,7 +172,7 @@ function StudentPage() {
           </ul>
         )}
       </div>
-      <RunTable runs={data.runs} external={data.external_results} studentId={data.student.id} onChanged={reloadRuns} />
+      <RunTable runs={data.runs} external={data.external_results} drawings={data.drawing_records} studentId={data.student.id} onChanged={reloadRuns} />
     </section>
   )
 }

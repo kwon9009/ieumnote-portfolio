@@ -91,10 +91,6 @@ function ExternalResultForm({ titleId, studentId, initial, onSaved, onDeleted, o
           <datalist id="external-tests">
             {EXTERNAL_TESTS.map((name) => <option key={name} value={name} />)}
           </datalist>
-          {/* 그림검사(HTP · KFD)는 기록지만 인쇄한다 (F18-c, 결정 89) — 그리게 하고 묻고 적은 뒤 여기에 요약을 남긴다 */}
-          {["HTP", "KFD"].includes(testName.trim().toUpperCase()) && (
-            <a className="external-form-link" href={`/forms/drawing/${testName.trim().toLowerCase()}`} target="_blank" rel="noreferrer">기록지 인쇄 →</a>
-          )}
         </label>
         <label>
           실시일

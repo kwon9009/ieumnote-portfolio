@@ -1244,6 +1244,7 @@ a {
   font-size: 13.5px;
   line-height: 1.7;
   color: var(--ink-muted);
+  white-space: pre-line;  /* 정의 파일의 줄바꿈을 살린다 (F18-d) */
 }
 
 /* 문항 글 · 첫 안내 · 마침 인사: 크게, 기록 글자로 */
@@ -3880,6 +3881,7 @@ p.assess-sheet {
   width: 182mm;
   font-size: 11pt;
   line-height: 1.45;
+  white-space: pre-line;  /* 정의 파일의 줄바꿈은 단락으로 — PC-PTSD-5의 외상 경험 질문 (F18-d) */
 }
 
 .sheet-option {
@@ -5156,6 +5158,10 @@ p.assess-sheet {
     display: none !important;
   }
 
+  body:has(.assess-sheet-print) .app-notices {
+    display: none !important;  /* 검사지 앞에 어떤 상자도 남기지 않는다 — 시연 표시 줄이 앞에 남으면 이름 페이지(@page sheet)로 바뀌는 자리에서 쪽이 갈려 빈 첫 장이 나왔다 (F18-d) */
+  }
+
   .assess-sheet-print {
     display: block;
   }
@@ -5307,10 +5313,188 @@ p.assess-sheet {
   color: var(--ink-faint);
 }
 
-.external-form-link {
-  display: inline-block;
-  margin-top: 4px;
+/* 그림검사 기록 양식 (F18-d, 결정 90): 검사 · 방식 고르기, 그림 자리(종이마다 한 칸), 사후질문 탭과 예시 질문 */
+.modal.drawing-modal {
+  max-width: 880px;
+}
+
+.drawing-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.drawing-head a {
   font-size: 12.5px;
+}
+
+.drawing-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.note-form .drawing-choices label {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+
+.drawing-choices input {
+  min-height: 0;
+  margin: 0;
+}
+
+.drawing-choices-name {
+  color: var(--ink-muted);
+}
+
+.drawing-layouts {
+  align-self: end;
+  padding-bottom: 10px;
+}
+
+.drawing-form-record fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.drawing-form-record legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.drawing-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.drawing-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.drawing-slot-name {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.drawing-slot-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border: 1.5px dashed var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.drawing-slot-box[data-filled="true"] {
+  border-style: solid;
+}
+
+.drawing-slot-box a,
+.drawing-slot-box img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.drawing-slot-box input[type="file"] {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.drawing-slot-empty {
+  padding: 8px;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+.drawing-slot-actions {
+  display: flex;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.drawing-slot-actions .link-button {
+  cursor: pointer;
+}
+
+.drawing-tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.drawing-tab {
+  padding: 6px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.drawing-tab[data-filled="true"] {
+  color: var(--ink);
+}
+
+.drawing-tab[aria-selected="true"] {
+  border-bottom-color: var(--moss);
+  color: var(--moss-deep);
+  font-weight: 600;
+}
+
+.drawing-inquiry textarea {
+  width: 100%;
+}
+
+.drawing-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.drawing-examples button {
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.drawing-examples button:hover {
+  border-color: var(--moss);
+  color: var(--moss-deep);
 }
 
 @media print {

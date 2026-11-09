@@ -1,0 +1,302 @@
+import { useEffect, useRef, useState, type SubmitEvent } from "react"
+
+import { ApiError, addDrawingImage, createDrawingRecord, deleteDrawingImage, deleteDrawingRecord, fetchDrawingImage, updateDrawingRecord } from "../api"
+import { confirmLeave, useDraft } from "../draft"
+import { EXAMPLE_QUESTIONS, IMAGE_PARTS, INQUIRY_PARTS, KIND_FULL, KIND_LABEL, LAYOUT_LABEL, LAYOUTS, OPTIONAL_PARTS, PART_LABEL } from "../drawing"
+import { todayISO } from "../format"
+import { shrinkImage } from "../image"
+import type { DrawingImageMeta, DrawingKind, DrawingLayout, DrawingPart, DrawingRecord, DrawingRecordIn } from "../types"
+
+// 그림검사 기록 (F18-d, 결정 90): HTP(집 · 나무 · 사람) · KFD(동적 가족화)는 채점할 문항이 없다 — 다른 상담 도구의 HTP 화면과 같은 방식으로,
+// 그림을 사진 · 스캔으로 붙이고(종이마다 한 장), 그림을 보며 물은 것과 답을 적고(질문은 예시일 뿐 — 상담사 재량), 관찰 · 소견을 남긴다. AI는 그림을 해석하지 않는다.
+// 새로 적기와 고치기가 같은 양식. 저장은 ① 뗀 그림 지우기 → ② 기록 저장 → ③ 새 그림 올리기 순 — 그림이 하나 실패해도 기록은 남고, 양식이 그 기록의 고치기로 바뀌어 다시 올릴 수 있다
+type Slot = { existing: DrawingImageMeta | null; url: string | null; pending: Blob | null; removed: boolean }
+const EMPTY_SLOT: Slot = { existing: null, url: null, pending: null, removed: false }
+
+function slotsOf(record: DrawingRecord | undefined): Partial<Record<DrawingPart, Slot>> {
+  const slots: Partial<Record<DrawingPart, Slot>> = {}
+  for (const image of record?.images ?? []) {
+    slots[image.part] = { ...EMPTY_SLOT, existing: image }
+  }
+  return slots
+}
+
+function DrawingRecordForm({ titleId, studentId, initial, onSaved, onDeleted, onCancel }: {
+  titleId: string
+  studentId: number
+  initial?: DrawingRecord // 있으면 고치기
+  onSaved: (saved: DrawingRecord) => void
+  onDeleted?: () => void
+  onCancel: () => void
+}) {
+  const [kind, setKind] = useState<DrawingKind>(initial?.kind ?? "htp")
+  const [layout, setLayout] = useState<DrawingLayout>(initial?.layout ?? "combined")
+  const [testedOn, setTestedOn] = useState(initial?.tested_on ?? todayISO())
+  const [minutes, setMinutes] = useState(initial?.minutes === null || initial?.minutes === undefined ? "" : String(initial.minutes))
+  const [inquiry, setInquiry] = useState<Partial<Record<DrawingPart, string>>>(initial?.inquiry ?? {})
+  const [activePart, setActivePart] = useState<DrawingPart>(INQUIRY_PARTS[initial?.kind ?? "htp"][0])
+  const [observation, setObservation] = useState(initial?.observation ?? "")
+  const [opinion, setOpinion] = useState(initial?.opinion ?? "")
+  const [slots, setSlots] = useState<Partial<Record<DrawingPart, Slot>>>(() => slotsOf(initial))
+  const [savedId, setSavedId] = useState<number | null>(initial?.id ?? null) // 기록은 저장됐는데 그림 올리기가 실패하면 — 다음 저장은 이 번호의 고치기
+  const [error, setError] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [touched, setTouched] = useState(false) // 칸을 하나라도 바꿨는가 — 닫을 때 묻는다 (결정 69)
+  const textarea = useRef<HTMLTextAreaElement>(null)
+  useDraft(touched)
+
+  // 붙어 있던 그림은 서버에서 받아 미리 보기로(토큰이 필요해 <img src>로 바로 못 받는다). 만든 주소는 닫을 때 돌려준다
+  useEffect(() => {
+    let alive = true
+    const made: string[] = []
+    for (const image of initial?.images ?? []) {
+      fetchDrawingImage(image.id).then((url) => {
+        if (!alive) {
+          URL.revokeObjectURL(url)
+          return
+        }
+        made.push(url)
+        setSlots((current) => ({ ...current, [image.part]: { ...(current[image.part] ?? EMPTY_SLOT), existing: image, url } }))
+      }).catch(() => { /* 미리 보기만 비운다 — 저장 · 떼기는 그대로 된다 */ })
+    }
+    return () => {
+      alive = false
+      made.forEach((url) => URL.revokeObjectURL(url))
+    }
+  }, [initial])
+
+  function changeKind(next: DrawingKind) {
+    setKind(next)
+    setLayout(LAYOUTS[next][0])
+    setActivePart(INQUIRY_PARTS[next][0])
+    setInquiry({})
+    setSlots({})
+  }
+
+  function changeLayout(next: DrawingLayout) {
+    setLayout(next)
+    // 방식을 바꾸면 그 방식에 없는 자리의 그림은 떼어진다(저장 때 지운다) — 서버도 그림이 남아 있으면 방식 바꾸기를 거절한다
+    setSlots((current) => Object.fromEntries(Object.entries(current).map(([part, slot]) => [part, IMAGE_PARTS[next].includes(part as DrawingPart) ? slot : { ...slot, removed: true, pending: null }])))
+  }
+
+  async function pick(part: DrawingPart, file: File | undefined) {
+    if (!file) {
+      return
+    }
+    setError("")
+    try {
+      const blob = await shrinkImage(file)
+      setSlots((current) => {
+        const old = current[part] ?? EMPTY_SLOT
+        if (old.url && !old.existing) {
+          URL.revokeObjectURL(old.url)
+        }
+        return { ...current, [part]: { ...old, pending: blob, url: URL.createObjectURL(blob), removed: false } }
+      })
+      setTouched(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "이미지를 읽을 수 없습니다.")
+    }
+  }
+
+  function clear(part: DrawingPart) {
+    setSlots((current) => {
+      const old = current[part] ?? EMPTY_SLOT
+      if (old.url && !old.existing) {
+        URL.revokeObjectURL(old.url)
+      }
+      return { ...current, [part]: { existing: old.existing, url: old.existing ? old.url : null, pending: null, removed: old.existing !== null } }
+    })
+    setTouched(true)
+  }
+
+  function insertQuestion(question: string) {
+    const current = inquiry[activePart] ?? ""
+    const next = `${current.trimEnd()}${current.trim() === "" ? "" : "\n"}${question} – `
+    setInquiry({ ...inquiry, [activePart]: next })
+    setTouched(true)
+    requestAnimationFrame(() => {
+      const box = textarea.current
+      if (box) {
+        box.focus()
+        box.setSelectionRange(next.length, next.length)
+      }
+    })
+  }
+
+  function imagesAfter(base: DrawingImageMeta[], removedIds: number[], added: DrawingImageMeta[]): DrawingImageMeta[] {
+    const kept = base.filter((image) => !removedIds.includes(image.id) && !added.some((one) => one.part === image.part))
+    return [...kept, ...added]
+  }
+
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const body: DrawingRecordIn = {
+      kind, layout, tested_on: testedOn, minutes: minutes.trim() === "" ? null : Number(minutes),
+      inquiry: Object.fromEntries(INQUIRY_PARTS[kind].filter((part) => (inquiry[part] ?? "").trim() !== "").map((part) => [part, (inquiry[part] ?? "").trim()])),
+      observation: observation.trim() || null, opinion: opinion.trim() || null,
+    }
+    setError("")
+    setSaving(true)
+    const removedIds: number[] = []
+    const added: DrawingImageMeta[] = []
+    try {
+      for (const [part, slot] of Object.entries(slots) as [DrawingPart, Slot][]) {
+        if (slot.removed && slot.existing) {
+          await deleteDrawingImage(slot.existing.id)
+          removedIds.push(slot.existing.id)
+          setSlots((current) => ({ ...current, [part]: { ...EMPTY_SLOT, pending: current[part]?.pending ?? null, url: current[part]?.pending ? current[part]?.url ?? null : null } }))
+        }
+      }
+      const saved = savedId === null ? await createDrawingRecord(studentId, body) : await updateDrawingRecord(savedId, body)
+      setSavedId(saved.id)
+      for (const [part, slot] of Object.entries(slots) as [DrawingPart, Slot][]) {
+        if (slot.pending) {
+          const meta = await addDrawingImage(saved.id, part, slot.pending, `${part}.jpg`)
+          added.push(meta)
+          setSlots((current) => ({ ...current, [part]: { ...(current[part] ?? EMPTY_SLOT), existing: meta, pending: null, removed: false } }))
+        }
+      }
+      onSaved({ ...saved, images: imagesAfter(saved.images, removedIds, added) })
+    } catch (err) {
+      const reason = err instanceof ApiError ? err.message : err instanceof Error && err.message ? err.message : "서버에 연결할 수 없습니다."
+      setError(savedId !== null || added.length > 0 ? `기록은 저장했지만 그림을 다 올리지 못했습니다 — ${reason} 저장을 한 번 더 누르면 남은 그림만 올립니다.` : reason)
+      setSaving(false)
+    }
+  }
+
+  async function handleDelete() {
+    if (savedId === null || !window.confirm("이 그림검사 기록과 붙인 그림을 지울까요? 되살릴 수 없습니다.")) {
+      return
+    }
+    setError("")
+    setSaving(true)
+    try {
+      await deleteDrawingRecord(savedId)
+      onDeleted?.()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      setSaving(false)
+    }
+  }
+
+  const editing = savedId !== null
+  const parts = INQUIRY_PARTS[kind]
+  const examples = EXAMPLE_QUESTIONS[activePart]
+
+  return (
+    <form className="note-form external-form drawing-form-record" onSubmit={handleSubmit} onChange={() => setTouched(true)}>
+      <div className="drawing-head">
+        <h3 id={titleId}>{editing ? "그림검사 기록 수정" : "그림검사 기록"}</h3>
+        <a href={`/forms/drawing/${kind}`} target="_blank" rel="noreferrer">기록지 인쇄 →</a>  {/* 실시할 때 종이에 적고 싶으면 — 자체 양식(F18-c) */}
+      </div>
+      <div className="drawing-choices" role="radiogroup" aria-label="검사">
+        {(["htp", "kfd"] as DrawingKind[]).map((one) => (
+          <label key={one}>
+            <input type="radio" name="drawing-kind" value={one} checked={kind === one} disabled={editing} onChange={() => changeKind(one)} />
+            {KIND_LABEL[one]} <span className="muted">{KIND_FULL[one]}</span>
+          </label>
+        ))}
+      </div>
+      <div className="external-grid">
+        <label>
+          실시일
+          <input type="date" value={testedOn} min="2000-01-01" max={todayISO()} required onChange={(e) => setTestedOn(e.target.value)} />
+        </label>
+        <label>
+          걸린 시간 (분)
+          <input type="number" inputMode="numeric" min={1} max={600} value={minutes} placeholder="선택" onChange={(e) => setMinutes(e.target.value)} />
+        </label>
+        {LAYOUTS[kind].length > 1 && (
+          <div className="drawing-choices drawing-layouts" role="radiogroup" aria-label="그림 방식">
+            <span className="drawing-choices-name">그림 방식</span>
+            {LAYOUTS[kind].map((one) => (
+              <label key={one}>
+                <input type="radio" name="drawing-layout" value={one} checked={layout === one} onChange={() => changeLayout(one)} />
+                {LAYOUT_LABEL[one]}
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <fieldset className="drawing-slots-field">
+        <legend>그림 <span className="muted">사진이나 스캔 — 종이마다 한 장, 긴 변 1600px로 줄여 올립니다</span></legend>
+        <div className="drawing-slots">
+          {IMAGE_PARTS[layout].map((part) => {
+            const slot = slots[part] ?? EMPTY_SLOT
+            const shown = !slot.removed && slot.url
+            return (
+              <div key={part} className="drawing-slot">
+                <span className="drawing-slot-name">{PART_LABEL[part]}{OPTIONAL_PARTS.includes(part) && <span className="muted"> (선택)</span>}</span>
+                <div className="drawing-slot-box" data-filled={shown ? "true" : "false"}>
+                  {shown ? (
+                    <a href={slot.url ?? undefined} target="_blank" rel="noreferrer" title="크게 보기"><img src={slot.url ?? undefined} alt={`${PART_LABEL[part]} 그림`} /></a>
+                  ) : slot.existing && !slot.removed ? (
+                    <span className="drawing-slot-empty">그림 불러오는 중…</span>
+                  ) : (
+                    <>
+                      <span className="drawing-slot-empty">누르거나 끌어다 놓기</span>
+                      <input type="file" accept="image/*" aria-label={`${PART_LABEL[part]} 그림 고르기`} onChange={(e) => { pick(part, e.target.files?.[0]); e.target.value = "" }} />
+                    </>
+                  )}
+                </div>
+                {(shown || (slot.existing && !slot.removed)) && (
+                  <div className="drawing-slot-actions">
+                    <label className="link-button">바꾸기<input type="file" accept="image/*" hidden onChange={(e) => { pick(part, e.target.files?.[0]); e.target.value = "" }} /></label>
+                    <button type="button" className="link-button" onClick={() => clear(part)}>떼기</button>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </fieldset>
+
+      <fieldset className="drawing-inquiry">
+        <legend>그림을 보며 묻기 <span className="muted">질문과 답을 한 줄씩 — 아래 예시는 참고만, 무엇을 물을지는 상담사가 정합니다</span></legend>
+        {parts.length > 1 && (
+          <div className="drawing-tabs" role="tablist">
+            {parts.map((part) => (
+              <button key={part} type="button" role="tab" className="drawing-tab" aria-selected={activePart === part} data-filled={(inquiry[part] ?? "").trim() !== ""} onClick={() => setActivePart(part)}>
+                {PART_LABEL[part]}
+              </button>
+            ))}
+          </div>
+        )}
+        <textarea
+          ref={textarea}
+          value={inquiry[activePart] ?? ""}
+          rows={6}
+          maxLength={4000}
+          placeholder={`질문 – 답\n예) ${examples[0] ?? "이 그림은 무엇인가요?"} – `}
+          aria-label={`${PART_LABEL[activePart]} 사후질문`}
+          onChange={(e) => setInquiry({ ...inquiry, [activePart]: e.target.value })}
+        />
+        {examples.length > 0 && (
+          <div className="drawing-examples" aria-label="질문 예시">
+            <span>예시</span>
+            {examples.map((question) => <button key={question} type="button" onClick={() => insertQuestion(question)}>{question}</button>)}
+          </div>
+        )}
+      </fieldset>
+
+      <label>
+        관찰
+        <textarea value={observation} rows={3} maxLength={4000} placeholder="그린 순서, 지운 곳, 머뭇거린 곳, 그리면서 한 말" onChange={(e) => setObservation(e.target.value)} />
+      </label>
+      <label>
+        상담사 소견
+        <textarea value={opinion} rows={4} maxLength={4000} placeholder="그림과 답에서 본 것, 다음 회기에 다룰 것. 진단명이나 단정은 쓰지 않습니다" onChange={(e) => setOpinion(e.target.value)} />
+      </label>
+      {error && <p className="form-error">{error}</p>}
+      <div className="note-form-buttons">
+        <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
+        <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={saving}>취소</button>
+        {editing && <button type="button" className="line-button external-delete" onClick={handleDelete} disabled={saving}>삭제</button>}
+      </div>
+    </form>
+  )
+}
+
+export default DrawingRecordForm

@@ -20,7 +20,7 @@ from openpyxl.styles import Font
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..core.clock import school_year_of
-from ..models import AssessmentRun, Counselor, ExternalResult, ScheduleItem, SessionNote, Student
+from ..models import AssessmentRun, Counselor, DrawingRecord, ExternalResult, ScheduleItem, SessionNote, Student
 from . import neis as neis_service
 from .forms import default_spec
 from .run_summary import total_prorated
@@ -517,6 +517,8 @@ def summary(db: Session, counselor: Counselor, start: date, end: date) -> dict:
                 .filter(Student.counselor_id == counselor.id,
                         ExternalResult.administered_at >= datetime.combine(start, time.min), ExternalResult.administered_at < datetime.combine(end + timedelta(days=1), time.min))
                 .count())
+    drawings = (db.query(DrawingRecord).join(Student, DrawingRecord.student_id == Student.id)
+                .filter(Student.counselor_id == counselor.id, DrawingRecord.tested_on >= start, DrawingRecord.tested_on <= end).count())  # 그림검사 기록(F18-d)
     return {
         "title": period_label(start, end, "실적 집계"),
         "lines": [line.__dict__ for line in lines.values() if line.count > 0] + ([blank.__dict__] if blank.count > 0 else []),
@@ -526,6 +528,7 @@ def summary(db: Session, counselor: Counselor, start: date, end: date) -> dict:
         "uploaded": sum(row.uploaded_at is not None for row in rows), "fill": sum(not row.ready for row in rows),
         "assessments": [{"name": name, "count": count, "crisis": crisis} for name, (count, crisis) in sorted(tests.items())],
         "external": external,
+        "drawings": drawings,
     }
 
 
@@ -545,4 +548,5 @@ def summary_workbook(data: dict) -> bytes:
     for test in data["assessments"]:
         sheet.append([test["name"], test["count"], test["crisis"]])
     sheet.append(["외부 검사 결과", data["external"], "건"])
+    sheet.append(["그림검사 기록", data["drawings"], "건"])
     return _bytes(book)
