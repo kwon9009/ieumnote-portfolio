@@ -166,7 +166,7 @@ def command(key: str) -> list[str]:
     if stub is not None:
         return [sys.executable, str(stub), str(port()), alias(key)]
     return [str(exe()), "-m", str(model_file(key)), "--host", "127.0.0.1", "--port", str(port()), "-c", str(CONTEXT), "-t", str(STT_THREADS),
-            "--jinja", "--reasoning-budget", "0", "--no-webui", "-a", alias(key)]
+            "--jinja", "--reasoning-budget", "0", "--chat-template-kwargs", '{"enable_thinking":false}', "--no-webui", "-a", alias(key)]   # 생각 모드는 두 겹으로 끈다(Qwen3 하이브리드)
 
 
 def is_up(timeout: float = 2.0) -> bool:

@@ -15,7 +15,7 @@ from contextlib import contextmanager
 
 from ..core.config import LLM_API_KEY, LLM_MODEL, LLM_TIMEOUT, LLM_URL
 
-_THINK = re.compile(r"<think>.*?</think>\s*", re.S)
+_THINK = re.compile(r"<think>.*?</think>\s*|^\s*</think>\s*", re.S)   # 생각 블록, 그리고 생각을 끈 하이브리드 모델이 흘리는 앞머리 </think>(Qwen3-1.7B, 2026-11-09 실측)
 _lock = threading.Lock()   # 생성은 한 번에 하나
 
 

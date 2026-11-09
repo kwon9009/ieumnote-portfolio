@@ -48,7 +48,7 @@ wait_apt() { # 막 켠 서버는 몇 분간 자동 업데이트(cloud-init · un
 say "1/8 패키지"
 wait_apt
 apt-get update -qq
-apt-get install -y -qq ca-certificates curl gnupg git ufw sqlite3 software-properties-common unattended-upgrades >/dev/null
+apt-get install -y -qq ca-certificates curl gnupg git ufw sqlite3 software-properties-common unattended-upgrades libgomp1 >/dev/null   # libgomp1: AI 엔진(llama-server)의 OpenMP 런타임
 timedatectl set-timezone Asia/Seoul || true
 
 # python 3.12 — 개발 PC와 같은 판. 22.04의 기본은 3.10이라 deadsnakes PPA에서, 24.04는 기본 저장소에서
