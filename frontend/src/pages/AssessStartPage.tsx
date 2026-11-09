@@ -217,6 +217,8 @@ function AssessStartPage() {
               {assessment.has_crisis_item && <span className="badge-crisis">위기 문항 포함</span>}
             </label>
           ))}
+          {/* 고른 검사의 출처 · 사용 조건 한 줄 (F18-b, 결정 88) — 공개 검사는 출처를 함께 보인다 */}
+          {chosen?.source && <p className="choice-source">{chosen.source}</p>}
         </fieldset>
 
         <fieldset>

@@ -153,6 +153,8 @@ function RunResultPage() {
         <span className="result-when">
           {dateText(detail.started_at)} {MODE_LABEL[detail.mode]}{whenText && `, ${whenText}`}
         </span>
+        {/* 출처 · 사용 조건 한 줄 (F18-b, 결정 88) — 결과지 바닥글과 같은 글 */}
+        {detail.assessment.source && <span className="result-source">{detail.assessment.source}</span>}
         {headline && (
           <span className="result-flag" data-level={headline}>{ALERT_LEVEL_LABEL[headline]}</span>
         )}

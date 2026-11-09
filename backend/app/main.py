@@ -26,6 +26,7 @@ from .services import engine as ai_engine
 from .routers import accounts, alerts, assessments, assistant, auth, backup, cases, classroom, dashboard, exports, external, health, memos, notes, paper, registry, remote, runs, schedule, settings, students, system, transcripts
 from .core.request_context import ClientIPMiddleware
 from .services import stt   # 축어록 변환 작업 스레드 (F12)
+from .services.builtin_assessments import sync_builtin_assessments
 
 log = logging.getLogger("uvicorn.error")  # uvicorn이 터미널(시연 서버는 journald)에 찍는 기록
 
@@ -53,6 +54,9 @@ async def lifespan(_app: FastAPI):
             stt.start_worker()   # 축어록 변환은 뒤에서 하나씩 (F12) — 서버가 꺼져 멈췄던 변환은 다시 줄에(음성이 남아 있을 때만)
             with Session(bind=connection) as session:   # 시작 검사와 같은 연결로 — 모듈 세션(SessionLocal)은 시험이 바꿔 끼운 엔진을 모른다(개발 DB로 간다)
                 stt.requeue_pending(session)
+                sync_builtin_assessments(session)   # 기본 제공 검사(data/assessments/*.json)를 DB에 맞춘다 (F18-b) — 설치형 · 시연 서버가 코드만 갱신돼도 새 검사 · 고친 문항이 보이게. 전엔 seed만 했다
+                session.commit()
+            connection.commit()   # 연결에 묶인 세션은 연결의 트랜잭션에 올라탄다 — 여기서 확정하지 않으면 with를 나가며 되돌아간다(2026-11-09 부팅 시험에서 0건으로 확인)
     except BaseException:
         server_lock.release(lock)
         raise

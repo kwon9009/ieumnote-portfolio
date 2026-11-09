@@ -86,6 +86,7 @@ class AssessmentBrief(BaseModel):
     full_name: str | None
     version: str
     cutoff: int | None  # 절단점(개입 검토 기준) — 추이 그래프의 기준선 (4-3). 정의에 없으면 비어 있음
+    source: str | None  # 출처 · 사용 조건 한 줄 (F18-b, 결정 88) — 결과 머리 아래 작은 글자
 
 
 class PastChoiceOut(BaseModel):

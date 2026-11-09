@@ -229,6 +229,7 @@ export type AssessmentListItem = {
     has_crisis_item: boolean    // 위기 문항이 있는가
     builtin: boolean        // 기본 제공 검사인가 (아니면 내가 등록한 검사)
     printable: boolean      // 인쇄용 검사지가 있는가 (F8) — 종이 실시를 고르면 '검사지 인쇄'
+    source: string | null   // 출처 · 사용 조건 한 줄 (F18-b) — 고른 검사 아래 작은 글자
 }
 
 // ── 종이 검사지 (F8, schemas/paper.py) ──
@@ -335,7 +336,7 @@ export type AlertOut = {
 export type RunDetail = {
     id: number
     student: StudentBrief & { case_id: number | null }  // case_id: 머리의 학생 코드 → 케이스 링크 (4-4)
-    assessment: { id: string; name: string; full_name: string | null; version: string; cutoff: number | null }  // cutoff: 절단점 — 추이 그래프의 기준선 (4-3)
+    assessment: { id: string; name: string; full_name: string | null; version: string; cutoff: number | null; source: string | null }  // cutoff: 절단점 — 추이 그래프의 기준선 (4-3)
     mode: RunMode
     started_at: string
     finished_at: string | null  // 비어 있으면 제출 전 — 지금까지의 답만
@@ -355,7 +356,7 @@ export type RunDetail = {
 // 검사 이력의 한 줄 (schemas/run.py의 RunSummary) — 결과(RunDetail)의 요약. 문항별 응답은 결과 화면에서
 export type RunSummary = {
     id: number
-    assessment: { id: string; name: string; full_name: string | null; version: string; cutoff: number | null }  // cutoff: 절단점 — 추이 그래프의 기준선 (4-3)
+    assessment: { id: string; name: string; full_name: string | null; version: string; cutoff: number | null; source: string | null }  // cutoff: 절단점 — 추이 그래프의 기준선 (4-3)
     mode: RunMode
     started_at: string
     finished_at: string | null  // 비어 있으면 제출 전

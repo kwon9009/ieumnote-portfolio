@@ -26,12 +26,13 @@ def test_builtin_assessments_are_listed_with_what_the_start_screen_needs(client,
 
     assert response.status_code == 200
     by_id = {row["id"]: row for row in response.json()}
-    assert sorted(by_id) == ["gad_7", "phq_a"]
+    assert sorted(by_id) == ["gad_7", "phq_9", "phq_a"]   # F18-b: PHQ-9(한국어 공식판) 추가
     assert {key: by_id["phq_a"][key] for key in ("name", "topic", "item_count", "minutes", "has_crisis_item", "builtin")} == {
         "name": "PHQ-A", "topic": "우울", "item_count": 9, "minutes": 5, "has_crisis_item": True, "builtin": True}
     assert (by_id["gad_7"]["item_count"], by_id["gad_7"]["has_crisis_item"]) == (7, False)
-    assert set(by_id["phq_a"]) == {"id", "name", "full_name", "topic", "item_count", "minutes", "has_crisis_item", "builtin", "printable"}
-    assert (by_id["gad_7"]["printable"], by_id["phq_a"]["printable"]) == (True, False)  # 인쇄용 검사지(F8): GAD-7만 — PHQ-A는 한국어판 확정 전
+    assert set(by_id["phq_a"]) == {"id", "name", "full_name", "topic", "item_count", "minutes", "has_crisis_item", "builtin", "printable", "source"}
+    assert (by_id["gad_7"]["printable"], by_id["phq_9"]["printable"], by_id["phq_a"]["printable"]) == (True, True, False)  # 인쇄용 검사지(F8): 공식 한국어판인 GAD-7 · PHQ-9만 — PHQ-A는 자체 번역이라 아직
+    assert "Pfizer" in by_id["gad_7"]["source"] and by_id["phq_9"]["has_crisis_item"] is True   # 출처 한 줄(F18-b) · PHQ-9 9번 위기 문항
 
 
 def test_only_usable_assessments_are_listed(client, login_as, db):
@@ -47,4 +48,4 @@ def test_only_usable_assessments_are_listed(client, login_as, db):
 
     rows = client.get("/api/assessments", headers=login_as("test@school.kr")).json()
 
-    assert [(row["id"], row["builtin"]) for row in rows] == [("phq_a", True), ("my_scale", False)]
+    assert [(row["id"], row["builtin"]) for row in rows] == [("phq_9", True), ("phq_a", True), ("my_scale", False)]

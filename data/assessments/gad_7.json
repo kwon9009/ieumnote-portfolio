@@ -1,49 +1,110 @@
 {
   "id": "gad_7",
   "name": "GAD-7",
-  "full_name": "Generalized Anxiety Disorder-7 (불안 선별검사)",
+  "full_name": "Generalized Anxiety Disorder-7 (불안 선별검사, 한국어 공식판)",
   "topic": "불안",
   "minutes": 4,
-  "version": "0.1-draft",
-  "license_note": "GAD-7 원판은 Pfizer가 저작권 제한 없이 무료 공개. 한국어 문항은 공개 번안 연구 참고 렌더링 - 정식 배포 전 검증판 대조 필요.",
-  "license_confirmed": false,
+  "version": "1.0",
+  "license_note": "GAD-7 원판과 번역본은 퍼블릭 도메인(Pfizer PHQ Screeners 지침서 표1: 'No permission is required to reproduce, translate, display or distribute'). 한국어 문항은 Pfizer가 배포하는 공식 한국어판(GAD7_Korean for Korea)을 그대로 실었다 — 양식 하단 '복제, 번역, 전시 또는 배포를 위해 허가가 필요하지 않음'. 국내 타당화: Ahn · Kim · Choi 2019(Frontiers in Psychiatry, CC BY)가 이 공식판을 썼다(절단점 ≥8). 청소년 사용 근거: 질병관리청 청소년건강행태조사가 2020년부터 GAD-7로 범불안 수준을 조사.",
+  "license_confirmed": true,
   "print_allowed": true,
   "print_marker_id": 4,
-  "print_source": "GAD-7: Spitzer, Kroenke, Williams, Löwe (2006). Pfizer 공개 양식 — 복제 · 번역 · 배포에 허락 불필요. 한국어 문항: 공개 번안 참고판(국내 미검증).",
+  "print_source": "GAD-7 (Spitzer · Kroenke · Williams · Löwe 2006, Pfizer PHQ Screeners 공개) · 한국어판: Pfizer 공식 번역",
   "target": "만 13세 이상",
-  "instruction": "지난 2주 동안, 다음과 같은 문제들로 인해 얼마나 자주 방해를 받았나요?",
+  "instruction": "지난 2주 동안 당신은 다음의 문제들로 인해서 얼마나 자주 방해를 받았습니까?",
   "timeframe_days": 14,
   "scale": [
-    { "value": 0, "label": "전혀 없음" },
-    { "value": 1, "label": "며칠 동안" },
-    { "value": 2, "label": "1주일 이상" },
-    { "value": 3, "label": "거의 매일" }
+    {
+      "value": 0,
+      "label": "전혀 방해 받지 않았다"
+    },
+    {
+      "value": 1,
+      "label": "며칠 동안 방해 받았다"
+    },
+    {
+      "value": 2,
+      "label": "2주 중 절반 이상 방해 받았다"
+    },
+    {
+      "value": 3,
+      "label": "거의 매일 방해 받았다"
+    }
   ],
   "items": [
-    { "no": 1, "text": "초조하거나 불안하거나 조마조마하게 느꼈다", "crisis_flag": false },
-    { "no": 2, "text": "걱정하는 것을 멈추거나 조절할 수가 없었다", "crisis_flag": false },
-    { "no": 3, "text": "여러 가지 것들에 대해 걱정을 너무 많이 했다", "crisis_flag": false },
-    { "no": 4, "text": "편하게 있기가 어려웠다", "crisis_flag": false },
-    { "no": 5, "text": "너무 안절부절못해서 가만히 있기가 힘들었다", "crisis_flag": false },
-    { "no": 6, "text": "쉽게 짜증이 나거나 화가 났다", "crisis_flag": false },
-    { "no": 7, "text": "마치 끔찍한 일이 생길 것처럼 두렵게 느껴졌다", "crisis_flag": false }
+    {
+      "no": 1,
+      "text": "초조하거나 불안하거나 조마조마하게 느낀다",
+      "crisis_flag": false
+    },
+    {
+      "no": 2,
+      "text": "걱정하는 것을 멈추거나 조절할 수가 없다",
+      "crisis_flag": false
+    },
+    {
+      "no": 3,
+      "text": "여러 가지 것들에 대해 걱정을 너무 많이 한다",
+      "crisis_flag": false
+    },
+    {
+      "no": 4,
+      "text": "편하게 있기가 어렵다",
+      "crisis_flag": false
+    },
+    {
+      "no": 5,
+      "text": "너무 안절부절못해서 가만히 있기가 힘들다",
+      "crisis_flag": false
+    },
+    {
+      "no": 6,
+      "text": "쉽게 짜증이 나거나 쉽게 성을 내게 된다",
+      "crisis_flag": false
+    },
+    {
+      "no": 7,
+      "text": "마치 끔찍한 일이 생길 것처럼 두렵게 느껴진다",
+      "crisis_flag": false
+    }
   ],
   "scoring": {
     "method": "sum",
     "min_score": 0,
     "max_score": 21,
     "bands": [
-      { "min": 0,  "max": 4,  "label": "정상 수준",   "guidance": "특이 소견 없음" },
-      { "min": 5,  "max": 9,  "label": "경미한 수준", "guidance": "경과 관찰, 재검사 권장" },
-      { "min": 10, "max": 14, "label": "중간 수준",   "guidance": "상담 개입 검토 (절단점 10 이상)" },
-      { "min": 15, "max": 21, "label": "심한 수준",   "guidance": "상담 개입 및 전문기관 연계 검토" }
+      {
+        "min": 0,
+        "max": 4,
+        "label": "정상 수준",
+        "guidance": "특이 소견 없음"
+      },
+      {
+        "min": 5,
+        "max": 9,
+        "label": "경미한 수준",
+        "guidance": "경과 관찰, 재검사 권장"
+      },
+      {
+        "min": 10,
+        "max": 14,
+        "label": "중간 수준",
+        "guidance": "상담 개입 검토 (절단점 10 이상)"
+      },
+      {
+        "min": 15,
+        "max": 21,
+        "label": "심한 수준",
+        "guidance": "상담 개입 및 전문기관 연계 검토"
+      }
     ],
     "cutoff": 10,
-    "cutoff_note": "절단점 10점은 GAD-7 표준 문헌 기준.",
+    "cutoff_note": "구간 5 · 10 · 15와 절단점 10은 Pfizer GAD-7 지침서 기준. 국내 성인 연구(2019)는 8점을 제안.",
     "missing_rule": {
       "method": "none",
       "source": "GAD-7은 원판 지침서 · APA 모두 무응답 규칙이 없음 — 한 문항이라도 건너뛰면 총점 산출 불가 (2026-10-21 결정)"
-    }
+    },
+    "cutoff_basis": "구간 5 · 10 · 15와 절단점 10은 Pfizer PHQ Screeners 지침서(2010)의 GAD-7 기준. 국내 성인 타당화(Ahn 외 2019, 같은 한국어판)는 절단점 ≥8을 보고."
   },
   "crisis_rule": null
 }

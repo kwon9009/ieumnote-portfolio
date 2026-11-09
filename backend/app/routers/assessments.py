@@ -36,6 +36,7 @@ def list_assessments(
             "has_crisis_item": any(is_crisis_item(assessment.definition, item["no"]) for item in assessment.definition["items"]),
             "builtin": assessment.owner_id is None,
             "printable": is_printable(assessment.definition),  # 인쇄용 검사지가 있는가 (F8) — 종이 실시 줄의 '검사지 인쇄'
+            "source": assessment.definition.get("print_source") or assessment.license_note,  # 출처 · 사용 조건 한 줄 (F18-b) — 고른 검사 아래 작은 글자
         }
         for assessment in assessments
     ]
