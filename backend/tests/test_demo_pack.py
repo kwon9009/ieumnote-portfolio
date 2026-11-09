@@ -19,6 +19,7 @@ def test_pack_adds_without_wiping(client, db, login_as):
     made_again = demo_pack.add_pack(db, other, students=10, rng_seed=2)   # 두 번 돌려도 자리 · 번호가 겹치지 않는다
     db.commit()
     assert made["students"] == 10 and made_again["students"] == 10 and made["cases"] >= 1 and made["notes"] >= made["cases"] * 2 and made["runs"] >= made["cases"]
+    assert made["alerts"] >= 1 and made_again["alerts"] >= 1   # 묶음마다 위기 케이스 · PHQ-A 9번 알림이 꼭 하나는 있다
     assert db.query(Student).count() == before["students"] + 20 and db.query(Case).count() >= before["cases"] + 1   # 기존 데이터는 그대로
     seats = [(s.school_year, s.grade, s.class_no, s.number) for s in db.query(Student)]
     assert len(seats) == len(set(seats))

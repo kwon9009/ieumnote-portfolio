@@ -111,8 +111,8 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
 
     # 상담(케이스) — 60%, 위험도 분포, 일부 종결 · 관찰
     with_case: list[tuple[Student, Case]] = []
-    for student in rows:
-        if rng.random() > 0.6:
+    for index, student in enumerate(rows):
+        if index > 0 and rng.random() > 0.6:
             continue
         pick, acc = rng.random(), 0.0
         risk = "none"
@@ -123,6 +123,8 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
                 break
         opened = at(-rng.randint(20, 150), rng.choice((10, 13, 14, 15)))
         status = "closed" if rng.random() < 0.15 else ("monitoring" if rng.random() < 0.12 else "open")
+        if index == 0:
+            risk, status = "crisis", "open"   # 묶음마다 열린 위기 케이스 하나는 꼭 — 위기 표시 · 알림이 체험 화면에 보이게(2026-11-09 서버 첫 실행에서 셋 다 0건)
         case = Case(student_id=student.id, risk_level=risk, status=status, case_no=next_case_no(db, opened), opened_at=opened,
                     closed_at=(at(-rng.randint(1, 10), 15) if status == "closed" else None))
         if status == "closed":
@@ -217,7 +219,10 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
             days = sorted(rng.sample(range(1, 150), count), reverse=True)
             for index, days_ago in enumerate(days):
                 latest = index == len(days) - 1
-                run(student, risk, rng.choice(list(assessments)), days_ago if not latest else rng.randint(0, 6), acked=not latest)
+                assessment_id = rng.choice(list(assessments))
+                if latest and risk == "crisis" and "phq_a" in assessments:
+                    assessment_id = "phq_a"   # 위기 케이스의 최근 검사는 PHQ-A — 9번 문항 알림이 꼭 생긴다
+                run(student, risk, assessment_id, days_ago if not latest else rng.randint(0, 6), acked=not latest)
         for student in without:
             if rng.random() < 0.3:
                 run(student, "none", rng.choice(list(assessments)), rng.randint(5, 60), acked=True)
