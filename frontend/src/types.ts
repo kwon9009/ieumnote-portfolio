@@ -230,6 +230,7 @@ export type AssessmentListItem = {
     builtin: boolean        // 기본 제공 검사인가 (아니면 내가 등록한 검사)
     printable: boolean      // 인쇄용 검사지가 있는가 (F8) — 종이 실시를 고르면 '검사지 인쇄'
     source: string | null   // 출처 · 사용 조건 한 줄 (F18-b) — 고른 검사 아래 작은 글자
+    modes: ("onscreen" | "paper")[]   // 허용 실시 방식 (F18-c, 결정 89): 종이(면담)만인 검사는 화면 · 다른 기기 줄이 흐려지고 학급 실시 목록에서 빠진다
 }
 
 // ── 종이 검사지 (F8, schemas/paper.py) ──

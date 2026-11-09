@@ -5106,7 +5106,7 @@ p.assess-sheet {
     --ink-faint: var(--ink-muted);  /* 흐린 글자(2.1:1)는 종이에서 더 흐리다 */
   }
 
-  :where(.app-main) > :not(.case, .result, .app-notices, .assess-start, .exports),
+  :where(.app-main) > :not(.case, .result, .app-notices, .assess-start, .exports, .drawing-form),
   :where(.app-main) :is(.fill-button, .line-button, .link-button:not(.notes-more), .chip, .pager, .soon-item, .discarded-notes, .case-meta-action, form:not(.assess-start)),
   .app-header,
   .app-notices > :not(.server-status[data-status="demo"]) {
@@ -5233,4 +5233,88 @@ p.assess-sheet {
   width: 100%;
   font-size: 12px;
   color: var(--ink-faint);
+}
+
+/* 그림검사 기록지 (F18-c, 결정 89): 인쇄가 목적 — 종이 한 장, 손으로 적는 줄 */
+.drawing-form {
+  max-width: 760px;
+  margin: 0 auto;
+  font-size: 14px;
+}
+
+.drawing-form-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.drawing-form-head h2 {
+  margin: 0;
+}
+
+.drawing-form-head p {
+  margin: 2px 0 12px;
+  color: var(--ink-muted);
+}
+
+.drawing-form-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.drawing-form section {
+  margin-top: 14px;
+}
+
+.drawing-form h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.drawing-form h4 {
+  margin: 8px 0 2px;
+  font-size: 14px;
+  color: var(--moss-deep);
+}
+
+.drawing-form ol {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.drawing-form-hint {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.drawing-lines > div {
+  height: 26px;
+  border-bottom: 1px solid var(--line);
+}
+
+.drawing-form-question {
+  margin-top: 4px;
+}
+
+.drawing-form-foot {
+  margin-top: 18px;
+  font-size: 11.5px;
+  color: var(--ink-faint);
+}
+
+.external-form-link {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 12.5px;
+}
+
+@media print {
+  .drawing-form-actions {
+    display: none;
+  }
 }

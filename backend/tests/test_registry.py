@@ -50,7 +50,7 @@ def test_draft_can_be_empty_and_is_listed_but_not_usable(client, login_as, db):
     assert body["id"].startswith("reg_") and body["status"] == "draft" and body["mine"] and body["locked"] is False and body["run_count"] == 0
     assert body["scale"] == [] and body["items"] == [] and body["missing"] == {"method": "none", "max_missing": None, "source": ""} and body["version"] == "1"
     listing = client.get("/api/assessments/registry", headers=me).json()
-    assert [row["id"] for row in listing["builtin"]] == ["gad_7", "phq_9", "phq_a"] and listing["builtin"][0]["printable"] is True
+    assert [row["id"] for row in listing["builtin"]] == ["gad_7", "pc_ptsd_5", "phq_9", "phq_a"] and listing["builtin"][0]["printable"] is True
     assert [(row["name"], row["status"], row["owner_name"], row["mine"]) for row in listing["registered"]] == [("초안", "draft", "테스트상담사", True)]
     assert body["id"] not in usable_ids(client, me)
     assert client.get("/api/assessments/registry").status_code == 401

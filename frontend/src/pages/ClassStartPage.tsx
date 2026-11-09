@@ -109,7 +109,8 @@ function ClassStartPage() {
         </fieldset>
         <fieldset>
           <legend>2. 검사</legend>
-          {assessments.map((assessment) => (
+          {/* 종이(면담)로만 하는 검사는 학급 실시 목록에 없다 (F18-c) */}
+          {assessments.filter((assessment) => assessment.modes.includes("onscreen")).map((assessment) => (
             <label key={assessment.id} className="choice" data-selected={assessment.id === assessmentId}>
               <input type="radio" name="assessment" value={assessment.id} checked={assessment.id === assessmentId} onChange={() => setAssessmentId(assessment.id)} />
               <span className="choice-name">{assessment.name}</span>

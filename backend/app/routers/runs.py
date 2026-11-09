@@ -9,6 +9,7 @@ from ..core.clock import now_kst
 from ..database import get_db
 from ..deps import claim_student, get_current_counselor, get_my_run, get_my_student, get_open_run, mine_or_unassigned, usable_assessments  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
 from ..models import Assessment, AssessmentRun, AuditLog, Counselor, ExternalResult, RiskAlert, Student
+from ..services.scoring import administration_modes
 from ..schemas.run import AnswerIn, RunCreate, RunDetail, RunForm, RunOut, StudentRuns
 from ..services.run_summary import (acknowledger_names, administered_suffix, alert_out, newest_first, saved_answer,
                                     total_prorated)  # 결과 · 이력 · 대시보드가 같이 쓰는 요약 계산
@@ -89,6 +90,10 @@ def start_run(
     assessment = find_usable_assessment(db, counselor, run_in.assessment_id)
     if assessment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="사용할 수 있는 검사가 아닙니다.")
+    allowed = administration_modes(assessment.definition)   # 허용 실시 방식 (F18-c, 결정 89) — 화면 대신 종이로만 하는 검사가 있다
+    if ("paper" if run_in.mode == "paper" else "onscreen") not in allowed:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            detail="이 검사는 종이(면담)로만 실시합니다." if run_in.mode != "paper" else "이 검사는 화면으로만 실시합니다.")
 
     if run_in.mode == "paper":
         # 종이 입력(4-2-b): 학생이 답한 날을 실시일로 — 시각은 모르니 00:00. 입력(채점)한 시각은 제출 때 finished_at에 남는다

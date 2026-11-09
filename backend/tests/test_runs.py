@@ -120,8 +120,9 @@ def test_unknown_mode_is_422(client, login_as, mode):
 def test_form_has_only_instruction_options_and_items(client, login_as, assessment_id):
     """학생 화면용 문항: 안내문 · 보기 · 문항(번호와 글)만. 검사 이름 · 점수 구간 · 위기 규칙 · 위기 문항 표시는 없다."""
     me = login_as("test@school.kr")
-    run_id = start(client, me, assessment_id=assessment_id).json()["id"]
     definition = load(assessment_id)
+    mode = "paper" if definition.get("administration") == ["paper"] else "onscreen"   # 종이(면담)만인 검사(PC-PTSD-5, F18-c)는 종이로 시작
+    run_id = start(client, me, assessment_id=assessment_id, mode=mode).json()["id"]
 
     response = client.get(f"/api/runs/{run_id}/form", headers=me)
 

@@ -81,11 +81,11 @@ def answers_of(reading):
 # ── 배치표 · 표식 ────────────────────────────────────────
 
 def test_printable_only_when_the_definition_allows_it():
-    """GAD-7은 인쇄 허용(print_allowed) · 표식 id가 있어 인쇄용, PHQ-A는 한국어판 확정 전이라 아직 아니다 (결정 29 ②)."""
-    assert is_printable(GAD) and not is_printable(PHQ)
+    """인쇄 허용(print_allowed) · 표식 id가 있는 검사만 인쇄용 (결정 29 ②). PHQ-A는 F18-c(결정 89)부터 자체 번역 표기로 인쇄한다."""
+    assert is_printable(GAD) and is_printable(PHQ) and not is_printable({**PHQ, "print_allowed": False})   # F18-c: PHQ-A도 인쇄 허용 — 꺼진 정의는 여전히 안 된다
     assert not is_printable({**GAD, "print_allowed": True, "items": GAD["items"] * 3})  # 21문항 — 한 장에 안 들어간다
     with pytest.raises(SheetError):
-        sheet_layout(PHQ)
+        sheet_layout({**PHQ, "print_allowed": False})
 
 
 def test_layout_has_four_markers_options_and_items_in_mm():
@@ -119,7 +119,7 @@ def test_layout_endpoint(client, login_as, assessments):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["assessment_id"] == "gad_7" and len(body["markers"]) == 4 and len(body["items"]) == 7 and body["template_version"] == 1
-    assert client.get("/api/assessments/phq_a/sheet", headers=me).json()["detail"] == "인쇄용 검사지가 없는 검사입니다."
+    assert len(client.get("/api/assessments/phq_a/sheet", headers=me).json()["items"]) == 9   # F18-c: PHQ-A도 인쇄(자체 번역 표기)
     assert client.get("/api/assessments/nope/sheet", headers=me).status_code == 404
     assert client.get("/api/assessments/gad_7/sheet").status_code == 401
 

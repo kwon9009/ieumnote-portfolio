@@ -134,6 +134,18 @@ def check_answer(definition: dict[str, Any], no: Any, value: Any) -> None:
         raise InvalidResponses(f"{no}번 문항의 응답이 보기에 없음: {value!r}")
 
 
+ADMINISTRATION_MODES = ("onscreen", "paper")   # 화면(+ 다른 기기 · 학급) · 종이(면담) — 정의의 administration이 고른다
+
+
+def administration_modes(definition: dict[str, Any]) -> list[str]:
+    """허용 실시 방식 (F18-c, 결정 89): 정의의 administration 목록 — 없거나 비면 화면 · 종이 둘 다. 'onscreen'엔 다른 기기 · 학급 실시가 딸려 간다,
+    'paper'는 종이에 답한 것을 상담사가 입력(면담형 선별도 여기). 성인용 · 면담형 검사(PC-PTSD-5)는 paper만."""
+    modes = definition.get("administration")
+    if not isinstance(modes, list) or not modes:
+        return list(ADMINISTRATION_MODES)
+    return [mode for mode in ADMINISTRATION_MODES if mode in modes]
+
+
 def is_crisis_item(definition: dict[str, Any], no: int) -> bool:
     """위기 규칙이 걸린 문항인가 (예: PHQ-A 9번). 이 문항을 건너뛰면 상담사에게 '확인 권장'을 알린다 (2-4 ②-b)."""
     return any(rule.get("item_no") == no for rule in _crisis_rules(definition))

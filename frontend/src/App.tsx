@@ -4,6 +4,7 @@ import AppLayout from "./components/AppLayout"
 import RequireLogin from "./components/RequireLogin"
 import TestModeGuard from "./components/TestModeGuard"
 import AssessStartPage from "./pages/AssessStartPage"
+import DrawingFormPage from "./pages/DrawingFormPage"
 import AssessmentEditPage from "./pages/AssessmentEditPage"
 import AssessmentsPage from "./pages/AssessmentsPage"
 import AssessTakePage from "./pages/AssessTakePage"
@@ -53,6 +54,7 @@ function App() {
             <Route path="/cases/:caseId" element={<CasePage />} />
             <Route path="/assess" element={<AssessStartPage />} />
             <Route path="/assess/class" element={<ClassStartPage />} />  {/* 학급 실시 열기 (F7) */}
+            <Route path="/forms/drawing/:kind" element={<DrawingFormPage />} />  {/* 그림검사 기록지 인쇄 (F18-c) — 외부 검사 결과 기록의 링크 */}
             <Route path="/class/:sessionId" element={<ClassSessionPage />} />  {/* 학급 실시 진행 현황 (F7) */}
             <Route path="/runs/:runId" element={<RunResultPage />} />
             <Route path="/runs/:runId/code" element={<RunCodePage />} />  {/* 다른 기기에서 실시: 코드 화면 (F6) */}

@@ -9,7 +9,7 @@ from ..deps import get_current_counselor, usable_assessments  # usable_assessmen
 from ..models import Assessment, Counselor
 from ..schemas.assessment import AssessmentListItem
 from ..services.paper import is_printable
-from ..services.scoring import is_crisis_item
+from ..services.scoring import administration_modes, is_crisis_item
 
 router = APIRouter()
 
@@ -37,6 +37,7 @@ def list_assessments(
             "builtin": assessment.owner_id is None,
             "printable": is_printable(assessment.definition),  # 인쇄용 검사지가 있는가 (F8) — 종이 실시 줄의 '검사지 인쇄'
             "source": assessment.definition.get("print_source") or assessment.license_note,  # 출처 · 사용 조건 한 줄 (F18-b) — 고른 검사 아래 작은 글자
+            "modes": administration_modes(assessment.definition),  # 허용 실시 방식 (F18-c)
         }
         for assessment in assessments
     ]

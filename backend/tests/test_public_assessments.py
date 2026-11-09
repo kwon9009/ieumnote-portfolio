@@ -5,7 +5,7 @@ from app.services.scoring import check_definition, score
 
 def test_definitions_are_official_korean_and_valid():
     by_id = {definition["id"]: definition for definition in read_definitions()}
-    assert set(by_id) == {"gad_7", "phq_9", "phq_a"}
+    assert set(by_id) == {"gad_7", "pc_ptsd_5", "phq_9", "phq_a"}
     for definition in by_id.values():
         check_definition(definition)
     assert by_id["phq_9"]["items"][0]["text"] == "일 또는 여가 활동을 하는 데 흥미나 즐거움을 느끼지 못함"   # Pfizer PHQ9_Korean for Korea 그대로
@@ -13,6 +13,7 @@ def test_definitions_are_official_korean_and_valid():
     assert by_id["gad_7"]["items"][0]["text"] == "초조하거나 불안하거나 조마조마하게 느낀다"              # Pfizer GAD7_Korean for Korea 그대로
     assert by_id["gad_7"]["scale"][2]["label"] == "2주 중 절반 이상 방해 받았다"
     assert by_id["phq_9"]["license_confirmed"] is True and by_id["gad_7"]["license_confirmed"] is True and by_id["phq_a"]["license_confirmed"] is False
+    assert by_id["pc_ptsd_5"]["administration"] == ["paper"] and by_id["pc_ptsd_5"]["print_marker_id"] == 16 and by_id["phq_a"]["print_allowed"] is True   # F18-c
     assert by_id["phq_9"]["print_allowed"] is True and by_id["phq_9"]["print_marker_id"] == 12   # 종이 검사지 표식: GAD-7 4~7 · PHQ-A 8~11 다음
     assert "GLAD-PC" in by_id["phq_a"]["scoring"]["cutoff_note"] and "Richardson" in by_id["phq_a"]["scoring"]["cutoff_note"]
 
