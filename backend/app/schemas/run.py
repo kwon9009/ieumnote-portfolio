@@ -107,6 +107,8 @@ class RunItemOut(BaseModel):
     value: int | None
     label: str | None  # 예: "며칠 동안"
     score: int | None
+    group: str | None  # 묶음 이름 (F19-b): 원판에서 한 문항 안의 여러 진술(CATS-2 9번 등). 같은 이름끼리 가장 높은 점수 하나만 총점에
+    counted: bool  # 이 줄의 점수가 총점에 들어갔는가. 묶음에서는 한 줄만 참이고 나머지 줄의 점수는 화면에 괄호로 보인다
     note: str | None  # 학생이 덧붙인 한 줄
     answered_at: datetime | None  # 지금 답을 고른 시각
     history: list[PastChoiceOut]  # 바뀌기 전 답들 (먼저 고른 것부터)

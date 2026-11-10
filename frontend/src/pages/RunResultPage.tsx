@@ -24,6 +24,25 @@ function pastText(old: PastChoice): string {
   return old.at ? `${choice} ${old.at.slice(11, 16)}` : choice
 }
 
+// 점수 칸 글(F19-b): 묶음(group)에서 총점에 들어가지 않은 진술은 괄호로. 점수 칸의 괄호 없는 숫자를 더하면 총점과 같다
+function scoreText(item: RunItemOut): string {
+  if (item.score === null) return "-"
+  return item.counted ? String(item.score) : `(${item.score})`
+}
+
+// 묶음 진술의 번호 범위 글: 같은 묶음 이름의 문항 번호를 "9~12번, 13~14번"처럼 (이어지지 않으면 "9, 11번"). 묶음이 없는 검사면 null
+function groupRanges(items: RunItemOut[]): string | null {
+  const byGroup = new Map<string, number[]>()
+  for (const item of items) {
+    if (item.group) byGroup.set(item.group, [...(byGroup.get(item.group) ?? []), item.no])
+  }
+  if (byGroup.size === 0) return null
+  return [...byGroup.values()].map((nos) => {
+    const contiguous = nos.every((no, i) => i === 0 || no === nos[i - 1] + 1)
+    return contiguous && nos.length > 1 ? `${nos[0]}~${nos[nos.length - 1]}번` : `${nos.join(", ")}번`
+  }).join(", ")
+}
+
 const RESULT_PARENTS = [HOME, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f) — 실적 내보내기 같은 메뉴 화면에서 왔으면 그 학생 화면으로
 
 // 검사 결과 상세(④) — design/RunDetail.dc.html. 상담사용: 문항별 응답 · 점수 · 학생의 말, 총점 · 구간, 위기 알림, 권고
@@ -112,6 +131,8 @@ function RunResultPage() {
   const finishedAt = detail.finished_at // 비어 있으면 제출 전
   const skippedCount = detail.items.filter((item) => item.status === "skipped").length
   const seenCount = detail.items.filter((item) => item.status !== "unanswered").length // 답했거나 건너뛴 문항
+
+  const groupNote = groupRanges(detail.items) // 묶음 진술이 있는 검사(CATS-2)만: 표 아래 한 줄 안내 (F19-b)
 
   // 문항 번호 → 그 문항 알림의 지금 상태. 위기 알림이 하나라도 그대로면 crisis가 이긴다
   const alertLevel: Record<number, AlertLevel> = {}
@@ -240,16 +261,19 @@ function RunResultPage() {
         <h3 className="result-label">문항별 응답</h3>
         <div className="result-row result-row-head"><span>문항</span><span>응답</span><span>점수</span></div>
         <ol className="result-items">
-          {detail.items.map((item) => (
+          {detail.items.map((item, index) => (
             // data-alert : 이 문항에 알림이 있으면 그 상태(crisis · check) — 위기면 줄 전체를 점토색으로
-            <li key={item.no} className="result-item" data-alert={alertLevel[item.no]}>
+            // data-group-start / data-group-end : 묶음의 첫 줄과 끝 줄 — 이어진 두 묶음(9~12, 13~14)이 한 덩어리로 보이지 않게 위아래 틈을 둔다
+            <li key={item.no} className="result-item" data-alert={alertLevel[item.no]} data-group={item.group ?? undefined}
+              data-group-start={(item.group && detail.items[index - 1]?.group !== item.group) || undefined}
+              data-group-end={(item.group && detail.items[index + 1]?.group !== item.group) || undefined}>
               <div className="result-row">
                 <span>
                   {item.no}. {item.text}
                   {item.crisis_item && <span className="badge-crisis">위기 문항</span>}
                 </span>
                 <span className="result-answer" data-status={item.status}>{answerText(item, detail.mode)}</span>
-                <span className="result-score">{item.score ?? "-"}</span>
+                <span className="result-score" data-counted={item.score !== null && !item.counted ? "no" : undefined}>{scoreText(item)}</span>
               </div>
               {/* 학생의 말은 그 문항 줄 안에 (화면 표기 규칙 2026-09-10) */}
               {item.note && (
@@ -265,6 +289,10 @@ function RunResultPage() {
             </li>
           ))}
         </ol>
+        {/* 묶음 진술이 있는 검사만: 괄호 점수가 무엇인지 표 바로 아래 한 줄 (F19-b) */}
+        {groupNote && (
+          <p className="result-small result-group-note">{groupNote}은 원판에서 한 문항 안의 여러 진술입니다. 묶음마다 가장 높은 점수 하나만 총점에 들어가고, 괄호 점수는 넣지 않은 것입니다.</p>
+        )}
       </div>
 
       <p className="result-foot">선별 참고용 검사이며 진단이 아닙니다</p>

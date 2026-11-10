@@ -221,7 +221,7 @@
       }
     ],
     "cutoff": 21,
-    "cutoff_note": "원판 채점표(Sachser 외 2022): 15점 미만 정상, 15~20 중간, 21점 이상 선별 양성, 25점 이상 PTSD 가능성. 9번, 10번, 15번처럼 진술이 여럿인 문항은 가장 높은 점수 하나만 센다(문항 20개, 총점 0~60). 한국판 K-CATS-2 타당화(김보경 외 2024)는 아동 21점, 청소년 24점을 보고(참고).",
+    "cutoff_note": "원판 채점표(Sachser 외 2022): 15점 미만 정상, 15~20 중간, 21점 이상 선별 양성, 25점 이상 PTSD 가능성. 9~12번, 13~14번, 19~20번은 원판에서 한 문항 안의 여러 진술이라 묶음마다 가장 높은 점수 하나만 총점에 넣는다(채점 단위 20개, 총점 0~60). 한국판 K-CATS-2 타당화(김보경 외 2024)는 아동 21점, 청소년 24점을 보고(참고).",
     "cutoff_basis": "CATS-2 자기보고 양식 3쪽 'Dimensional scoring' (Sachser 외 2022): 'Sum of symptom items #1 to #20. Only count the highest score for #9; #10 and #15.' 구간 'Score <15 Normal. Not clinically elevated / 15-20 Moderate trauma-related distress / ≥21 Elevated distress. Positive screening threshold / ≥25 High trauma-related distress. Probable PTSD'. 논문 본문: 'CATS-2 DSM-5 PTSD scores of ≥21 (screening) to ≥25 (diagnostic)'. ICD-11 PTSD와 복합 PTSD 점수는 1차판에서 내지 않는다(복합 PTSD 절단점은 원저자가 검증 전).",
     "missing_rule": {
       "method": "none",

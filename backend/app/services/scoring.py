@@ -8,6 +8,7 @@
 채점 단위(F19-a, 결정 95): 보통은 문항 하나가 단위 하나다. 정의의 문항에 group(묶음 이름)이 있으면 같은 이름의 문항들이 단위 하나이고
 그 가운데 가장 높은 점수만 센다 — CATS-2의 9번(진술 넷) · 10번 · 15번처럼 원판이 "Only count the highest score"라고 정한 문항.
 화면과 종이 입력은 진술마다 따로 묻고(문항 번호도 따로), 총점만 묶어서 센다.
+결과 화면은 묶음에서 총점에 들어간 진술 한 줄에만 점수를 적고 나머지는 괄호로 보인다(counted_items, F19-b).
 """
 import math
 from dataclasses import dataclass
@@ -252,14 +253,22 @@ def _units(definition: dict[str, Any]) -> list[list[int]]:
     return units
 
 
-def _unit_scores(definition: dict[str, Any], item_scores: dict[int, int]) -> list[int]:
-    """답한 단위의 점수 — 묶음은 답한 진술 가운데 가장 높은 점수(원판 CATS-2: 'Only count the highest score'). 진술을 하나도 답하지 않은 묶음은 빠진다."""
-    scores: list[int] = []
+def counted_items(definition: dict[str, Any], item_scores: dict[int, int]) -> list[int]:
+    """총점에 점수가 들어간 문항 번호 (F19-b): 묶음 없는 문항은 답했으면 들어가고, 묶음은 답한 진술 가운데 가장 높은 점수의 첫 진술 하나만
+    (원판 CATS-2: 'Only count the highest score'). 진술을 하나도 답하지 않은 묶음은 빠진다.
+    총점(_unit_scores)과 결과 화면이 같이 쓴다. 화면은 묶음 진술 넷이 모두 3점이면 3, (3), (3), (3)처럼 어느 점수가 총점에 들어갔는지 보여 준다."""
+    counted: list[int] = []
     for numbers in _units(definition):
-        answered = [item_scores[no] for no in numbers if no in item_scores]
+        answered = [no for no in numbers if no in item_scores]
         if answered:
-            scores.append(max(answered))
-    return scores
+            best = max(item_scores[no] for no in answered)
+            counted.append(next(no for no in answered if item_scores[no] == best))
+    return counted
+
+
+def _unit_scores(definition: dict[str, Any], item_scores: dict[int, int]) -> list[int]:
+    """답한 단위의 점수: 단위마다 총점에 들어간 문항(counted_items)의 점수. 묶음은 가장 높은 점수 하나."""
+    return [item_scores[no] for no in counted_items(definition, item_scores)]
 
 
 def _total(definition: dict[str, Any], item_scores: dict[int, int]) -> int:

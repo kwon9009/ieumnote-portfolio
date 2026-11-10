@@ -16,7 +16,7 @@ from ..services.run_summary import (acknowledger_names, administered_suffix, ale
 from ..services.student_rows import latest_case_of, student_brief
 from .drawings import record_out as drawing_out  # 그림검사 기록 한 건을 화면용으로 (F18-d)
 from .external import result_out  # 외부 검사 결과 한 건을 화면용으로 (F10)
-from ..services.scoring import (InvalidResponses, check_answer, check_item, is_crisis_answer, is_crisis_item, item_score,
+from ..services.scoring import (InvalidResponses, check_answer, check_item, counted_items, is_crisis_answer, is_crisis_item, item_score,
                                 score)
 
 router = APIRouter()
@@ -227,8 +227,9 @@ def _past_choice_out(labels: dict[int, str], old: dict) -> dict:
     }
 
 
-def _item_out(definition: dict, labels: dict[int, str], item: dict, saved: dict | None) -> dict:
-    """결과 화면의 문항 한 줄: 답함 · 건너뜀 · 아직 안 봄, 보기 이름 · 점수, 한 줄, 고른 시각, 바뀌기 전 답들."""
+def _item_out(definition: dict, labels: dict[int, str], item: dict, saved: dict | None, counted: set[int]) -> dict:
+    """결과 화면의 문항 한 줄: 답함 · 건너뜀 · 아직 안 봄, 보기 이름 · 점수, 한 줄, 고른 시각, 바뀌기 전 답들.
+    counted: 총점에 점수가 들어간 문항 번호(F19-b). 묶음(group)에서는 가장 높은 점수의 진술 하나만이고, 화면은 나머지 줄의 점수를 괄호로 보인다."""
     answered = saved is not None and saved.get("skipped") is not True
     if saved is None:
         status_ = "unanswered"
@@ -242,6 +243,8 @@ def _item_out(definition: dict, labels: dict[int, str], item: dict, saved: dict 
         "value": saved["value"] if answered else None,
         "label": labels.get(saved["value"]) if answered else None,
         "score": item_score(definition, item["no"], saved["value"]) if answered else None,  # 채점 엔진과 같은 문항 점수
+        "group": item.get("group"),  # 묶음 이름: 같은 이름끼리 채점 단위 하나 (CATS-2 9번의 진술 넷 등). 보통 검사는 없음
+        "counted": item["no"] in counted,  # 이 줄의 점수가 총점에 들어갔는가 (답하지 않은 줄은 거짓)
         "note": saved.get("note") if saved else None,
         "answered_at": saved.get("at") if saved else None,
         "history": [_past_choice_out(labels, old) for old in saved.get("history", [])] if saved else [],
@@ -262,6 +265,9 @@ def read_run(
     definition = run.assessment.definition
     labels = {option["value"]: option["label"] for option in definition["scale"]}
     saved = {entry["no"]: entry for entry in (run.responses or [])}
+    # 총점에 들어간 줄(F19-b): 묶음(CATS-2 9번 등)은 가장 높은 점수의 진술 하나만. 채점 엔진과 같은 규칙(counted_items)이라 총점과 어긋나지 않는다
+    item_scores = {no: item_score(definition, no, entry["value"]) for no, entry in saved.items() if entry.get("skipped") is not True}
+    counted = set(counted_items(definition, item_scores))
     band = next((band for band in definition["scoring"]["bands"] if band["label"] == run.band_label), None)
     alerts = db.query(RiskAlert).filter(RiskAlert.run_id == run.id).order_by(RiskAlert.created_at, RiskAlert.id).all()
     names = acknowledger_names(db, alerts)  # 확인한 상담사 이름 (4-2)
@@ -283,7 +289,7 @@ def read_run(
         "band_guidance": band.get("guidance") if band else None,
         "cutoff_note": definition["scoring"].get("cutoff_note"),
         "crisis_flag": run.crisis_flag,
-        "items": [_item_out(definition, labels, item, saved.get(item["no"])) for item in definition["items"]],
+        "items": [_item_out(definition, labels, item, saved.get(item["no"]), counted) for item in definition["items"]],
         "alerts": [{**alert_out(definition, alert, saved.get(alert.item_no)), "acknowledged_by_name": names.get(alert.acknowledged_by)}
                    for alert in alerts],
     }

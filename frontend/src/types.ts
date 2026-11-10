@@ -322,6 +322,8 @@ export type RunItemOut = {
     value: number | null
     label: string | null    // 고른 보기 이름
     score: number | null    // 이 문항의 점수 (채점 엔진과 같은 계산)
+    group: string | null    // 묶음 이름 (F19-b): 원판에서 한 문항 안의 여러 진술(CATS-2 9번 등), 같은 이름끼리 가장 높은 점수 하나만 총점에
+    counted: boolean        // 이 줄의 점수가 총점에 들어갔는가. 묶음에서는 한 줄만 참, 나머지는 괄호로 보인다
     note: string | null     // 학생이 덧붙인 한 줄
     answered_at: string | null
     history: PastChoice[]   // 바뀌기 전 답들 (먼저 고른 것부터)

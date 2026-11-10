@@ -642,6 +642,26 @@ def test_submitted_result_shows_scores_band_guidance_and_notes(client, login_as)
     assert body["finished_at"] is not None
 
 
+def test_result_marks_which_statement_of_a_group_counts(client, login_as):
+    """CATS-2(F19-b): 1~7번과 9~12번에 '거의 항상'(3), 나머지 0 → 총점 24(9~12번 묶음은 3 하나만), 선별 양성.
+    결과의 줄마다 묶음 이름(group)과 총점에 들어갔는가(counted)가 있어 화면이 9번엔 3, 10~12번엔 (3)으로 보여 준다.
+    묶음 없는 줄은 답했으면 모두 들어가고, 묶음의 점수가 같으면 첫 줄이 들어간다(13번, 19번)."""
+    me = login_as("test@school.kr")
+    run_id = start(client, me, assessment_id="cats_2", mode="paper").json()["id"]
+    answer_all(client, me, run_id, [3 if no <= 7 or 9 <= no <= 12 else 0 for no in range(1, 26)])
+    assert client.post(f"/api/runs/{run_id}/submit", headers=me).status_code == 204
+
+    body = result_of(client, me, run_id).json()
+
+    assert (body["total_score"], body["max_score"], body["band_label"]) == (24, 60, "선별 양성")
+    rows = {item["no"]: (item["group"], item["score"], item["counted"]) for item in body["items"]}
+    assert [rows[no] for no in (9, 10, 11, 12)] == [("9", 3, True), ("9", 3, False), ("9", 3, False), ("9", 3, False)]
+    assert (rows[1], rows[8], rows[13], rows[14], rows[19], rows[20]) == (
+        (None, 3, True), (None, 0, True), ("10", 0, True), ("10", 0, False), ("15", 0, True), ("15", 0, False))
+    assert sum(item["score"] for item in body["items"] if item["counted"]) == body["total_score"]
+    assert sum(item["counted"] for item in body["items"]) == 20
+
+
 def test_crisis_alert_reads_as_crisis_until_the_answer_is_lowered(client, login_as):
     """9번 '며칠 동안' → 알림은 '위기'. 0으로 바꾸면 알림은 그대로 두되 '답 바뀜 · 확인 권장'으로 보이고, 바뀌기 전 답이 기록에 보인다."""
     me = login_as("test@school.kr")

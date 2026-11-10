@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.services.scoring import (DefinitionError, InvalidResponses, check_answer, check_definition, check_item,
-                                  is_crisis_answer, is_crisis_item, score)
+                                  counted_items, is_crisis_answer, is_crisis_item, score)
 
 ASSESSMENTS_DIR = Path(__file__).resolve().parents[2] / "data" / "assessments"  # 저장소의 data/assessments
 ALL_IDS = sorted(path.stem for path in ASSESSMENTS_DIR.glob("*.json"))  # 검사 정의 파일이 늘면 아래 시험이 자동으로 늘어난다
@@ -55,6 +55,22 @@ def test_cats_2_counts_only_the_highest_statement_of_a_group(cats_2):
 
     assert (result.total, result.band_label) == (3, "정상 범위")
     assert result.item_scores[9] == 3 and result.item_scores[12] == 2  # 문항별 점수는 그대로 남는다(결과 화면)
+
+
+def test_counted_items_marks_one_statement_per_group(cats_2, gad_7):
+    """총점에 들어간 문항(F19-b, 결과 화면의 괄호 표시): 묶음은 가장 높은 점수의 첫 진술 하나. 9~12번에 3 · 1 · 0 · 2면 9번만, 넷 다 3이어도 9번만.
+    묶음 없는 문항은 답했으면 전부 들어간다. 묶음 진술을 하나도 답하지 않으면 그 묶음은 빠진다. 묶음 없는 검사(GAD-7)는 답한 문항 전부."""
+    scores = {no: 0 for no in range(1, 26)}
+    scores.update({9: 3, 10: 1, 11: 0, 12: 2})
+    assert counted_items(cats_2, scores) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25]
+
+    scores.update({9: 3, 10: 3, 11: 3, 12: 3, 13: 1, 14: 2})
+    assert [no for no in counted_items(cats_2, scores) if 9 <= no <= 14] == [9, 14]
+
+    without_group_9 = {no: value for no, value in scores.items() if no not in (9, 10, 11, 12)}
+    assert (9 in counted_items(cats_2, without_group_9), len(counted_items(cats_2, without_group_9))) == (False, 19)
+
+    assert counted_items(gad_7, {no: 1 for no in range(1, 8)}) == [1, 2, 3, 4, 5, 6, 7]
 
 
 def test_cats_2_max_score_is_twenty_units_times_three(cats_2):

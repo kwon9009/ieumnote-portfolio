@@ -1637,6 +1637,28 @@ a.result-student:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* 묶음 진술(F19-b): 원판에서 한 문항 안의 여러 진술(CATS-2 9번 등). 왼쪽 가는 줄로 한 묶음임을 보이고, 총점에 안 들어간 점수는 괄호로 흐리게 */
+.result-item[data-group] {
+  padding-left: 12px;
+  border-left: 3px solid var(--line-mid);
+}
+
+.result-item[data-group-start] {
+  margin-top: 8px;
+}
+
+.result-item[data-group-end] {
+  margin-bottom: 8px;
+}
+
+.result-score[data-counted="no"] {
+  color: var(--ink-faint);
+}
+
+.result-group-note {
+  margin: 10px 0 0;
+}
+
 /* 학생의 말: 그 문항 줄 안에, 기록 글자로 */
 .result-note {
   display: flex;
