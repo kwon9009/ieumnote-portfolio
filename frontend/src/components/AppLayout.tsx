@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react"
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router"
 
+import { recordVisit } from "../back"
+
 import { ApiError, RESTORED_EVENT, getMe, getPendingAlerts, lockScreen, logout, screenBeforeRestore } from "../api"
 import { confirmLeave, hasDraft } from "../draft"
 import { loadSettings } from "../settings"
@@ -46,7 +48,11 @@ type HeaderPanel = "alerts" | "manage"
 // 서버 끊김 · DB 이상 · 복구 전 화면 알림은 내용 맨 위 한 줄 — 사이드바를 접어도 보이게. 클래스 이름(.app-header, .app-nav, .account)은 전 머리말 때 그대로
 function AppLayout() {
     const navigate = useNavigate() // 코드에서 다른 주소로 이동할 때 쓰는 함수
-    const { pathname } = useLocation()
+    const location = useLocation()
+    const { pathname } = location
+    useEffect(() => {
+        recordVisit(location.pathname + location.search) // '← 돌아가기'가 갈 곳을 알게 (F18-f, back.ts)
+    }, [location.pathname, location.search])
     const [me, setMe] = useState<CounselorOut | null>(null) // 로그인한 사람 정보. 없으면 null
     const [pending, setPending] = useState<PendingAlerts | null>(null)
     const [pollFailed, setPollFailed] = useState(false)

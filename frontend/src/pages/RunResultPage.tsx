@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
 
 import { ackAlert, ApiError, deleteRun, getRun } from "../api"
+import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, useGoBack } from "../back"
 import { clockText, dateText, studentLabel, timeText } from "../format"
 import { ALERT_LEVEL_LABEL, MODE_LABEL } from "../labels"
 import type { AlertLevel, PastChoice, RunDetail, RunItemOut, RunMode } from "../types"
@@ -23,6 +24,8 @@ function pastText(old: PastChoice): string {
   return old.at ? `${choice} ${old.at.slice(11, 16)}` : choice
 }
 
+const RESULT_PARENTS = [HOME, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f) — 실적 내보내기 같은 메뉴 화면에서 왔으면 그 학생 화면으로
+
 // 검사 결과 상세(④) — design/RunDetail.dc.html. 상담사용: 문항별 응답 · 점수 · 학생의 말, 총점 · 구간, 위기 알림, 권고
 // 지난 회차 비교 · 추이 그래프(4-3) · 상담사 메모는 P4에서 (알림 확인 처리는 4-2에서 들어옴)
 function RunResultPage() {
@@ -35,6 +38,7 @@ function RunResultPage() {
   const [acking, setAcking] = useState<number | null>(null) // 확인 처리 중인 알림 — 버튼을 잠근다
   const [deleteError, setDeleteError] = useState("") // 빈 실시 지우기 실패 — 결과는 그대로 두고 그 자리에 알려 준다
   const [deleting, setDeleting] = useState(false)
+  const goBack = useGoBack(RESULT_PARENTS, detail === null ? "/students" : `/students/${detail.student.id}`)
 
   // 처음 그려진 뒤(그리고 주소의 실시 번호가 바뀌면): 결과를 불러온다. 서버는 열 때마다 열람 기록을 남긴다
   useEffect(() => {
@@ -85,25 +89,13 @@ function RunResultPage() {
     setDeleteError("")
     try {
       await deleteRun(detail.id)
-      if (location.key === "default") {
-        navigate(`/students/${detail.student.id}`, { replace: true }) // replace : 뒤로 가기로 지운 실시에 돌아오지 않게
-      } else {
-        navigate(-1)
-      }
+      goBack({ replace: true }) // 돌아가기와 같은 곳으로. replace : 뒤로 가기로 지운 실시에 돌아오지 않게
     } catch (err) {
       setDeleteError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
       setDeleting(false)
     }
   }
 
-  // 돌아가기: 들어온 곳으로. 주소를 직접 쳐서 연 첫 페이지면 학생 목록으로 (검사 시작 화면과 같은 방식)
-  function goBack() {
-    if (location.key === "default") {
-      navigate("/students")
-    } else {
-      navigate(-1)
-    }
-  }
 
   if (error) {
     return (
@@ -142,7 +134,7 @@ function RunResultPage() {
   return (
     <section className="result">
       <div className="result-head">
-        <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
+        <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
         <h2>
           {/* 학생 코드는 케이스로 (케이스가 없으면 학생 화면으로) — 결과에서 바로 그 학생의 기록으로 (4-4) */}
           <Link className="result-student" to={detail.student.case_id !== null ? `/cases/${detail.student.case_id}` : `/students/${detail.student.id}`}>

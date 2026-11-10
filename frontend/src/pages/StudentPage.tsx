@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 
 import { ApiError, discardNote, getStudentNotes, getStudentRuns } from "../api"
+import { CASE, CLASS_SESSION, HOME, RESULT, SCHEDULE, STUDENT_LIST, dropVisit, useGoBack } from "../back"
 import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
 import LogForm from "../components/LogForm"
@@ -12,6 +13,8 @@ import StudentInfo from "../components/StudentInfo"
 import { dateText, nowISO, studentLabel, timeText, todayISO } from "../format"
 import { NOTE_KIND_LABEL } from "../labels"
 import type { NoteOut, StudentBrief, StudentRuns } from "../types"
+
+const STUDENT_PARENTS = [HOME, STUDENT_LIST, SCHEDULE, CASE, RESULT, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f)
 
 // 기록은 상담 일시 순(최근 먼저), 같은 시각이면 나중에 적은 것 — 서버의 목록과 같은 순서
 function sortNotes(notes: NoteOut[]): NoteOut[] {
@@ -86,14 +89,8 @@ function StudentPage() {
     }
   }
 
-  // 돌아가기: 들어온 곳으로(홈 · 학생 목록 · 결과 화면). 주소를 직접 쳐서 연 첫 페이지면 학생 목록으로 — 다른 화면의 '← 돌아가기'와 같은 규칙
-  function goBack() {
-    if (location.key === "default") {
-      navigate("/students")
-    } else {
-      navigate(-1)
-    }
-  }
+  // 돌아가기(F18-f, back.ts): 거쳐 온 홈 · 학생 목록 · 일정 · 케이스 · 결과 화면으로, 그 밖의 화면에서 왔거나 앞 화면을 모르면 학생 목록으로
+  const goBack = useGoBack(STUDENT_PARENTS, "/students")
 
   if (error) {
     return (
@@ -107,12 +104,13 @@ function StudentPage() {
     return <p className="muted">불러오는 중…</p>
   }
   if (data.student.case_id !== null) {
+    dropVisit(`/students/${studentId}${location.search}`) // 거쳐 간 화면이 아니다 — 케이스 화면의 돌아가기가 여기로 왔다가 다시 넘겨지지 않게 (F18-f)
     return <Navigate to={`/cases/${data.student.case_id}${location.search}`} replace /> // replace : 뒤로 가기로 이 화면에 돌아오지 않게. 홈 일정의 ?schedule=&at= 는 그대로 넘긴다 (4-7)
   }
 
   return (
     <section className="case">
-      <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
+      <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       <div className="case-head">
         <h2>{data.student.name}</h2>
         <span className="muted student-seat">{data.student.display_code}</span>

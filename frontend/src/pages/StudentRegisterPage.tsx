@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react"
-import { Link, useLocation, useNavigate } from "react-router"
+import { Link, useNavigate } from "react-router"
 
 import { ApiError, createStudent, importStudentsCsv } from "../api"
+import { HOME, STUDENT_LIST, useGoBack } from "../back"
 import { schoolYearOf, todayISO } from "../format"
 import type { CsvResult } from "../types"
 
 // 학생 등록 화면 (4-9-c): 개별 등록(한 명씩), 또는 일괄 등록(명단 CSV). 등록한 학생은 아직 담당이 없다 — 접수 · 검사 · 일정을 시작하는 사람이 담당(결정 17).
 // 개별 등록은 끝나면 바로 그 학생 화면으로(거기서 접수 · 검사 시작). CSV는 되돌리기가 없으니 '미리 보기'로 세어 본 뒤 올린다.
 // 학년도는 맨 위에서 한 번 고르고 둘이 같이 쓴다(결정 61 — 다른 상담 도구처럼). 일괄 등록은 학년도 · 학년 · 반 · 번호 · 이름뿐, 나머지는 학생 정보 창에서.
+const REGISTER_PARENTS = [HOME, STUDENT_LIST]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f)
+
 function StudentRegisterPage() {
   const navigate = useNavigate()
-  const location = useLocation()
   // 학년도 — 개별 · 일괄 공통. 기본은 오늘이 속한 학년도, 2월에 새 학년도 명단을 올릴 땐 다음 학년도를 고른다
   const thisYear = schoolYearOf(todayISO())
   const [schoolYear, setSchoolYear] = useState(String(thisYear))
@@ -29,13 +31,7 @@ function StudentRegisterPage() {
   const [csvError, setCsvError] = useState("")
   const [busy, setBusy] = useState(false)
 
-  function goBack() {
-    if (location.key === "default") {
-      navigate("/students")
-    } else {
-      navigate(-1)
-    }
-  }
+  const goBack = useGoBack(REGISTER_PARENTS, "/students") // 돌아가기 (F18-f, back.ts)
 
   async function registerOne(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -91,7 +87,7 @@ function StudentRegisterPage() {
 
   return (
     <section className="register">
-      <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
+      <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       <h2>학생 등록</h2>
       <label className="register-year">
         학년도

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react"
-import { useLocation, useNavigate, useParams } from "react-router"
+import { useNavigate, useParams } from "react-router"
 
 import { ApiError, createRunCode, getRun, getRunCode } from "../api"
+import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, useGoBack } from "../back"
 import { studentLabel } from "../format"
 import type { RunCodeOut, RunDetail } from "../types"
 
@@ -9,10 +10,11 @@ const POLL_MS = 3000 // 학생 기기가 열었는지 · 어디까지 했는지 
 
 // 다른 기기에서 실시 (F6, 결정 72): 상담사 PC에 6자리 코드를 크게 띄운다. 학생은 자기 기기에서 /go 를 열고 코드를 친다.
 // 학생이 제출하면 이 화면이 알아서 결과로 넘어간다. 코드는 2시간, 한 번만 열린다 — 다시 만들면 옛 코드는 바로 무효
+const CODE_PARENTS = [HOME, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f)
+
 function RunCodePage() {
   const { runId = "" } = useParams()
   const navigate = useNavigate()
-  const location = useLocation()
   const [run, setRun] = useState<RunDetail | null>(null)
   const [code, setCode] = useState<RunCodeOut | null>(null)
   const [error, setError] = useState("")
@@ -63,13 +65,7 @@ function RunCodePage() {
     }
   }
 
-  function goBack() {
-    if (location.key === "default") {
-      navigate("/students")
-    } else {
-      navigate(-1)
-    }
-  }
+  const goBack = useGoBack(CODE_PARENTS, run === null ? "/students" : `/students/${run.student.id}`) // 돌아가기 (F18-f, back.ts)
 
   if (run === null || code === null) {
     return error ? <p className="form-error">{error}</p> : <p className="muted">불러오는 중…</p>
@@ -82,7 +78,7 @@ function RunCodePage() {
   return (
     <section className="code-page">
       <div className="paper-head">
-        <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
+        <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
         <h2><span className="result-student">{studentLabel(run.student)}</span> {run.assessment.name} 다른 기기에서 실시</h2>
       </div>
       <p className="code-step">학생 기기의 브라우저에서 <b className="code-address">{address}</b> 를 열고 이 코드를 치세요.</p>

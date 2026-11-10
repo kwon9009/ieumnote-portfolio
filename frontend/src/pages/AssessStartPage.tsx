@@ -2,10 +2,14 @@ import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 
 import AssessmentSheet from "../components/AssessmentSheet"
+import DrawingRecordForm from "../components/DrawingRecordForm"
+import Modal from "../components/Modal"
 import { ApiError, createRunCode, getAssessments, getRoster, getSheet, getStudents, startRun } from "../api"
+import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, STUDENT_LIST, useGoBack } from "../back"
+import { KIND_FULL, KIND_LABEL, isDrawingKind } from "../drawing"
 import { seatOf, studentLabel, studentMatches, todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
-import type { AssessmentListItem, RunMode, SheetLayout } from "../types"
+import type { AssessmentListItem, DrawingKind, RunMode, SheetLayout } from "../types"
 
 // 실시 방식 (DEV_FLOW 결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C, F7)은 반을 고르는 다른 화면(/assess/class)으로 가는 링크 한 줄
 // '다른 기기에서 실시'(F6, 결정 72)는 화면 실시(onscreen)를 학생 기기에서 여는 것 — 서버의 방식은 onscreen이고, 코드 화면으로 간다
@@ -17,6 +21,14 @@ const MODES: { mode: StartMode; title: string; note?: string }[] = [
   { mode: "onscreen", title: "화면 실시 (학생이 이 화면에서 답함)", note: "끝낼 때 상담사 비밀번호가 필요합니다" },
   { mode: "remote", title: "다른 기기에서 실시 (태블릿, 휴대폰, 옆 PC)", note: "6자리 코드를 학생 기기에서 칩니다" },
 ]
+
+// 그림검사(HTP · KFD, F18-f, 결정 92)도 검사 목록에서 고른다 — 실시가 아니라 기록이므로 서버의 검사 목록이 아니라 여기 상수. 값은 "drawing:htp" 꼴
+const DRAWINGS: { kind: DrawingKind; meta: string }[] = [
+  { kind: "htp", meta: "집, 나무, 사람 그림" },
+  { kind: "kfd", meta: "가족 그림" },
+]
+const DRAWING_PREFIX = "drawing:"
+const PARENTS = [HOME, STUDENT_LIST, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f)
 
 // 고르기 목록의 한 줄: 내 담당 학생(위험도)과 담당 없는 학생('담당 없음' — 검사를 시작하면 내 학생이 된다, 결정 17). 다른 선생님의 학생은 목록에 없다(서버가 404)
 type Candidate = { id: number; display_code: string; name: string; meta: string }
@@ -31,25 +43,29 @@ function seatText(code: string): string {
 // 두 길로 들어온다 — 케이스 · 학생 목록에서(/assess?student=12: 학생이 정해진 채로) / 위쪽 메뉴의 '검사 시작'(/assess: 학생부터 고른다)
 // 홈의 재검사 일정에서 '검사 시작'으로 오면 ?assessment=phq_a 까지 — 검사도 고른 채로 (4-7)
 // 검사는 케이스가 아니라 학생에게 붙는다 — 상담 없이 검사만 하는 학생도 있으므로 (운영 가이드의 '심리검사' 신청)
+// 그림검사(HTP · KFD)를 고르면 실시 방식 대신 '기록지 인쇄'가 보이고, '기록 시작'이 기록 양식을 연다(F18-f) — 저장하면 그 학생 화면으로
 function AssessStartPage() {
   const [searchParams] = useSearchParams() // 주소의 ?student=12 부분
   const preselected = searchParams.get("student") // "12" 또는 null(메뉴로 들어옴)
   const preAssessment = searchParams.get("assessment") // 재검사 일정에서 왔으면 그 검사 (4-7)
   const navigate = useNavigate()
   const location = useLocation()
+  const goBack = useGoBack(PARENTS, preselected === null ? "/students" : `/students/${preselected}`)
   const [students, setStudents] = useState<Candidate[] | null>(null) // 고를 수 있는 학생: 내 담당 + 담당 없는 학생. null = 아직 불러오는 중
   const [assessments, setAssessments] = useState<AssessmentListItem[] | null>(null)
   const [studentId, setStudentId] = useState<number | null>(null) // 고른 학생
   const [picking, setPicking] = useState(false) // 학생 고르기 목록을 펼쳤는가
   const [query, setQuery] = useState("") // 이름 · 학년-반 찾기 칸
-  const [assessmentId, setAssessmentId] = useState("") // 고른 검사. "" = 아직 안 고름
+  const [assessmentId, setAssessmentId] = useState("") // 고른 검사. "" = 아직 안 고름. "drawing:htp" = 그림검사
   const [mode, setMode] = useState<StartMode>("onscreen")
   const [administeredOn, setAdministeredOn] = useState(todayISO()) // 종이 입력만: 학생이 답한 날 (기본 오늘, 오늘 이후 불가)
   const [loadError, setLoadError] = useState("") // 화면을 못 불러왔을 때
   const [error, setError] = useState("") // 시작을 못 했을 때
   const [starting, setStarting] = useState(false) // 보내는 중이면 버튼을 잠근다 (같은 검사를 두 번 시작하지 않게)
+  const [recording, setRecording] = useState(false) // 그림검사 기록 양식이 열려 있는가 (F18-f)
   const [sheet, setSheet] = useState<SheetLayout | null>(null) // 종이 실시의 인쇄용 검사지(배치표) — 고른 검사의 것일 때만 쓴다
   const [sheetError, setSheetError] = useState("")
+  const drawingKind: DrawingKind | null = assessmentId.startsWith(DRAWING_PREFIX) && isDrawingKind(assessmentId.slice(DRAWING_PREFIX.length)) ? assessmentId.slice(DRAWING_PREFIX.length) as DrawingKind : null
   // 종이(면담)로만 실시하는 검사(F18-c, 결정 89)를 고르면 실시 방식을 종이로 — 화면 · 다른 기기 줄은 흐려진다
   const paperOnly = (assessments ?? []).some((one) => one.id === assessmentId && !one.modes.includes("onscreen"))
   useEffect(() => {
@@ -70,9 +86,6 @@ function AssessStartPage() {
         ]
         setStudents(candidates)
         setAssessments(list)
-        if (list.length === 1) {
-          setAssessmentId(list[0].id) // 쓸 수 있는 검사가 하나뿐이면 고를 것이 없다 (4-4)
-        }
         if (preAssessment !== null && list.some((one) => one.id === preAssessment)) {
           setAssessmentId(preAssessment) // 재검사 일정의 검사 — 쓸 수 있는 검사일 때만 (아니면 그냥 고르게 둔다)
         }
@@ -104,18 +117,13 @@ function AssessStartPage() {
     return () => { stale = true }
   }, [printableId])
 
-  // 돌아가기: 들어온 곳으로. 주소를 직접 쳐서 들어왔으면(앞 페이지가 없으면) 학생 목록으로
-  function goBack() {
-    if (location.key === "default") { // "default" = 이 앱에서 처음 연 페이지
-      navigate("/students")
-    } else {
-      navigate(-1) // 브라우저의 '뒤로'와 같다
-    }
-  }
-
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (studentId === null) {
+      return
+    }
+    if (drawingKind !== null) {
+      setRecording(true) // 그림검사: 서버에 실시를 만들지 않는다 — 기록 양식을 열고, 저장하면 학생 화면으로 (F18-f)
       return
     }
     setError("")
@@ -154,9 +162,10 @@ function AssessStartPage() {
   const matches = students.filter((one) => studentMatches(one, query)) // 이름 또는 자리('2-1' = 2학년 1반)
 
   return (
+    <>
     <form className="assess-start" onSubmit={handleSubmit}>
       <div className="assess-start-head">
-        <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
+        <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
         <h2>검사 시작</h2>
       </div>
 
@@ -215,19 +224,42 @@ function AssessStartPage() {
               />
               <span className="choice-name">{assessment.name}</span>
               <span className="choice-meta">
-                {/* 예: "우울 · 9문항 · 약 5분" — 없는 칸은 빼고 잇는다 */}
+                {/* 예: "우울, 9문항, 약 5분" — 없는 칸은 빼고 잇는다 */}
                 {[assessment.topic, `${assessment.item_count}문항`, assessment.minutes && `약 ${assessment.minutes}분`, !assessment.builtin && "등록 검사"]
                   .filter(Boolean).join(", ")}
               </span>
               {assessment.has_crisis_item && <span className="badge-crisis">위기 문항 포함</span>}
             </label>
           ))}
+          {/* 그림검사 (F18-f): 채점이 아니라 기록 — 고르면 아래 실시 방식 대신 기록지 인쇄가 보인다 */}
+          {DRAWINGS.map((drawing) => (
+            <label key={drawing.kind} className="choice choice-drawing" data-selected={assessmentId === DRAWING_PREFIX + drawing.kind}>
+              <input
+                type="radio"
+                name="assessment"
+                value={DRAWING_PREFIX + drawing.kind}
+                checked={assessmentId === DRAWING_PREFIX + drawing.kind}
+                onChange={() => setAssessmentId(DRAWING_PREFIX + drawing.kind)}
+              />
+              <span className="choice-name">{KIND_LABEL[drawing.kind]} 그림검사</span>
+              <span className="choice-meta">{drawing.meta}</span>
+            </label>
+          ))}
           {/* 고른 검사의 출처 · 사용 조건 한 줄 (F18-b, 결정 88) — 공개 검사는 출처를 함께 보인다 */}
           {chosen?.source && <p className="choice-source">{chosen.source}</p>}
+          {drawingKind !== null && <p className="choice-source">{KIND_FULL[drawingKind]}. 그림 사진과 물은 것을 기록합니다. 채점은 없습니다.</p>}
         </fieldset>
 
         <fieldset>
-          <legend>3. 실시 방식</legend>
+          <legend>{drawingKind !== null ? "3. 기록" : "3. 실시 방식"}</legend>
+          {drawingKind !== null ? (
+            // 그림검사: 종이에 그리게 한 뒤 기록한다 — 손으로 적을 기록지는 새 탭에서 인쇄(자체 양식, F18-c)
+            <>
+              <p className="choice-source">종이에 그리게 한 뒤 '기록 시작'을 누르면 사진과 기록을 적는 창이 열립니다.</p>
+              <a href={`/forms/drawing/${drawingKind}`} target="_blank" rel="noreferrer" className="line-button assess-sheet">{KIND_LABEL[drawingKind]} 기록지 인쇄</a>
+            </>
+          ) : (
+            <>
           {MODES.map((option) => (
             <label key={option.mode} className="choice choice-mode" data-selected={option.mode === mode}>
               <input
@@ -278,13 +310,15 @@ function AssessStartPage() {
           )}
           {/* 학급 실시(방식 C, F7): 학생이 아니라 반을 고르므로 다른 화면 — 여기선 가는 길만 */}
           <p className="mode-class"><Link to="/assess/class">학급 실시 (컴퓨터실에서 반 전체) →</Link></p>
+            </>
+          )}
         </fieldset>
       </div>
 
       <div className="assess-start-actions">
         {/* 단추 위 안내 · '취소' · 바닥글은 두지 않는다 — 제목과 단추가 할 일을 말한다 (4-2-d) */}
-        <button type="submit" className="fill-button" disabled={student === null || assessmentId === "" || starting || (mode === "paper" && administeredOn === "")}>
-          {starting ? "시작하는 중…" : mode === "paper" ? "응답 입력 시작" : mode === "remote" ? "코드 발급" : "검사 모드로 시작"}
+        <button type="submit" className="fill-button" disabled={student === null || assessmentId === "" || starting || (drawingKind === null && mode === "paper" && administeredOn === "")}>
+          {starting ? "시작하는 중…" : drawingKind !== null ? "기록 시작" : mode === "paper" ? "응답 입력 시작" : mode === "remote" ? "코드 발급" : "검사 모드로 시작"}
         </button>
       </div>
       {error && <p className="form-error">{error}</p>}
@@ -295,6 +329,19 @@ function AssessStartPage() {
         </div>
       )}
     </form>
+    {/* 그림검사 기록 양식 (F18-d, F18-f): 시작 화면의 form 밖에 — 양식 안의 form이 겹치지 않게. 저장하면 그 학생 화면으로(케이스가 있으면 케이스 화면이 받는다) */}
+    {recording && drawingKind !== null && student !== null && (
+      <Modal labelledBy="drawing-record-title" onClose={() => setRecording(false)} className="form-modal drawing-modal">
+        <DrawingRecordForm
+          titleId="drawing-record-title"
+          studentId={student.id}
+          kind={drawingKind}
+          onSaved={() => navigate(`/students/${student.id}`, { replace: location.key !== "default" })}
+          onCancel={() => setRecording(false)}
+        />
+      </Modal>
+    )}
+    </>
   )
 }
 

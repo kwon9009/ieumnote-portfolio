@@ -21,20 +21,21 @@ function slotsOf(record: DrawingRecord | undefined): Partial<Record<DrawingPart,
   return slots
 }
 
-function DrawingRecordForm({ titleId, studentId, initial, onSaved, onDeleted, onCancel }: {
+function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSaved, onDeleted, onCancel }: {
   titleId: string
   studentId: number
   initial?: DrawingRecord // 있으면 고치기
+  kind?: DrawingKind // 새로 적을 때 미리 고른 검사 (검사 시작에서 연다, F18-f)
   onSaved: (saved: DrawingRecord) => void
   onDeleted?: () => void
   onCancel: () => void
 }) {
-  const [kind, setKind] = useState<DrawingKind>(initial?.kind ?? "htp")
-  const [layout, setLayout] = useState<DrawingLayout>(initial?.layout ?? "combined")
+  const [kind, setKind] = useState<DrawingKind>(initial?.kind ?? presetKind ?? "htp")
+  const [layout, setLayout] = useState<DrawingLayout>(initial?.layout ?? LAYOUTS[initial?.kind ?? presetKind ?? "htp"][0])
   const [testedOn, setTestedOn] = useState(initial?.tested_on ?? todayISO())
   const [minutes, setMinutes] = useState(initial?.minutes === null || initial?.minutes === undefined ? "" : String(initial.minutes))
   const [inquiry, setInquiry] = useState<Partial<Record<DrawingPart, string>>>(initial?.inquiry ?? {})
-  const [activePart, setActivePart] = useState<DrawingPart>(INQUIRY_PARTS[initial?.kind ?? "htp"][0])
+  const [activePart, setActivePart] = useState<DrawingPart>(INQUIRY_PARTS[initial?.kind ?? presetKind ?? "htp"][0])
   const [observation, setObservation] = useState(initial?.observation ?? "")
   const [opinion, setOpinion] = useState(initial?.opinion ?? "")
   const [slots, setSlots] = useState<Partial<Record<DrawingPart, Slot>>>(() => slotsOf(initial))
@@ -221,7 +222,7 @@ function DrawingRecordForm({ titleId, studentId, initial, onSaved, onDeleted, on
       </div>
 
       <fieldset className="drawing-slots-field">
-        <legend>그림 <span className="muted">사진이나 스캔을 종이마다 한 장. 긴 변 1600px로 줄여 올립니다</span></legend>
+        <legend>그림 <span className="muted">사진이나 스캔, 종이마다 한 장</span></legend>
         <div className="drawing-slots">
           {IMAGE_PARTS[layout].map((part) => {
             const slot = slots[part] ?? EMPTY_SLOT
@@ -254,7 +255,7 @@ function DrawingRecordForm({ titleId, studentId, initial, onSaved, onDeleted, on
       </fieldset>
 
       <fieldset className="drawing-inquiry">
-        <legend>그림을 보며 묻기 <span className="muted">물은 것과 답을 자유롭게 적습니다. 아래 예시는 참고만, 무엇을 물을지는 상담사가 정합니다</span></legend>
+        <legend>그림을 보며 묻기 <span className="muted">물은 것과 답</span></legend>
         {parts.length > 1 && (
           <div className="drawing-tabs" role="tablist">
             {parts.map((part) => (

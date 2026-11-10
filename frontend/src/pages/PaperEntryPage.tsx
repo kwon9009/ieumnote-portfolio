@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react"
-import { Link, useLocation, useNavigate, useParams } from "react-router"
+import { Link, useNavigate, useParams } from "react-router"
 
 import { ApiError, deleteRun, getRun, getRunForm, saveAnswer, scanSheet, submitRun } from "../api"
+import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, useGoBack } from "../back"
 import { dateText, studentLabel } from "../format"
 import type { RunDetail, RunForm, ScanAnswer, ScanResult } from "../types"
 
@@ -12,10 +13,11 @@ type Entry = number | "skip"
 // 채점 · 위기 판단은 화면 실시와 같은 서버의 엔진이 한다 — 같은 답이면 점수도 같다 (P2 완료 기준 3)
 // 숫자 키 한 번에 한 문항('문항당 한 키'). 서버에는 '채점하기'를 누를 때 한꺼번에 보낸다 —
 // 입력하다 고친 오타가 학생의 '바꾼 기록'(2-4 ②-b)처럼 남지 않게
+const PAPER_PARENTS = [HOME, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f)
+
 function PaperEntryPage() {
   const { runId = "" } = useParams() // 주소 /runs/:runId/paper의 값 (글자)
   const navigate = useNavigate()
-  const location = useLocation()
   const [run, setRun] = useState<RunDetail | null>(null) // 학생 코드 · 검사 이름 · 실시 방식
   const [form, setForm] = useState<RunForm | null>(null) // 안내문 · 보기 · 문항 (+ 이미 저장한 답)
   const [entries, setEntries] = useState<Record<number, Entry>>({}) // 문항 번호 → 입력
@@ -63,14 +65,7 @@ function PaperEntryPage() {
     load()
   }, [runId])
 
-  // 돌아가기: 들어온 곳으로. 주소를 직접 쳐서 연 첫 페이지면 학생 목록으로
-  function goBack() {
-    if (location.key === "default") {
-      navigate("/students")
-    } else {
-      navigate(-1)
-    }
-  }
+  const goBack = useGoBack(PAPER_PARENTS, run === null ? "/students" : `/students/${run.student.id}`) // 돌아가기 (F18-f, back.ts)
 
   if (loadError) {
     return (
@@ -213,7 +208,7 @@ function PaperEntryPage() {
   return (
     <section className="paper">
       <div className="paper-head">
-        <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
+        <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
         <h2>
           <span className="result-student">{studentLabel(run.student)}</span> {run.assessment.name} 종이 응답 입력
         </h2>

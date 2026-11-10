@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react"
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
+import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 
+import { CLASS_SESSION, HOME, RESULT, SCHEDULE, STUDENT_LIST, useGoBack } from "../back"
 import { ApiError, discardNote, getCase, getStudentRuns, getStudentSchedule, restoreNote, updateCase, updateSchedule } from "../api"
 import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
@@ -22,6 +23,8 @@ const NOTES_SHOWN = 5 // 상담일지는 최근 5건부터 — 회기 전에 다
 // 왼쪽 열은 이 케이스(상태 · 다음 일정 · 일지), 오른쪽 열은 이 학생의 검사 이력 · 추이. 화면 순서는 코드 순서 그대로 (F4-4-b, 결정 26)
 // 위험도 · 상태는 머리에서 고르면 바로 저장되고, 종결도 여기서 한다 (4-5). 종결한 케이스는 읽기만 — 다시 온 학생은 새로 접수
 // 케이스마다 새로 그린다(key) — '다시 접수'로 /cases/A → /cases/B로 갈 때 옛 화면의 상태(잠금 · 열어 둔 칸 · 옛 내용)가 남지 않게 (4-5 검토)
+const CASE_PARENTS = [HOME, STUDENT_LIST, SCHEDULE, RESULT, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f)
+
 function CasePage() {
   const { caseId = "" } = useParams() // 주소 /cases/:caseId의 값 (글자). 타입상 없을 수도 있어서 빈 글자로 채워 둔다
   return <CaseView key={caseId} caseId={caseId} />
@@ -29,7 +32,6 @@ function CasePage() {
 
 function CaseView({ caseId }: { caseId: string }) {
   const navigate = useNavigate()
-  const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const scheduleId = searchParams.get("schedule") // 홈의 일정에서 '일지 쓰기'로 왔으면 그 일정 번호 — 일지를 저장하면 완료로 바꾼다 (4-7)
   const scheduleAt = searchParams.get("at") // 그 일정의 시각 — 새 일지의 상담 일시로
@@ -151,14 +153,8 @@ function CaseView({ caseId }: { caseId: string }) {
     setScheduleCount((count) => count + 1)   // 일지가 그 일정에 붙어 완료가 됐다(결정 64, NoteForm이 일정 주소로 저장) — 다음 일정 목록을 다시 받는다
   }
 
-  // 돌아가기: 들어온 곳으로(홈 · 학생 목록 · 결과 화면). 주소를 직접 쳐서 연 첫 페이지면 학생 목록으로 — 다른 화면의 '← 돌아가기'와 같은 규칙
-  function goBack() {
-    if (location.key === "default") {
-      navigate("/students")
-    } else {
-      navigate(-1)
-    }
-  }
+  // 돌아가기(F18-f, back.ts): 거쳐 온 홈 · 학생 목록 · 일정 · 결과 화면으로, 그 밖의 화면에서 왔거나 앞 화면을 모르면 학생 목록으로. 학생 화면은 케이스가 있으면 여기로 넘기므로 부모가 아니다
+  const goBack = useGoBack(CASE_PARENTS, "/students")
 
   // 위험도 · 상태 · 종결: 서버가 돌려준 케이스로 화면을 바꾼다. 성공했는지 돌려준다 (종결 칸을 닫을지 정하려고)
   async function change(changes: CaseUpdate): Promise<boolean> {
@@ -195,7 +191,7 @@ function CaseView({ caseId }: { caseId: string }) {
 
   return (
     <section className="case case-wide">
-      <button type="button" className="link-button" onClick={goBack}>← 돌아가기</button>
+      <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
 
       <div className="case-head">
         <h2>{detail.student.name}</h2>
