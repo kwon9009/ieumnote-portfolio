@@ -1,22 +1,23 @@
 import { Link } from "react-router"
 
-import { dateText, dayText, studentLabel, timeText } from "../format"
-import { RISK_LABEL, STATUS_LABEL } from "../labels"
+import { dateText, dayText, timeText } from "../format"
+import { CONCERN_CHOICE_LABEL, concernChoice } from "../labels"
 import type { StudentListItem } from "../types"
-import ConcernBadge from "./ConcernBadge"
-import { RiskGauge } from "./Icon"
 import NoteGap from "./NoteGap"
 
-// 담당 학생 표 (학생 목록 4-4; 홈의 표는 F9-a2-⓪에서 여기로 옮겨 왔다): 학생 · 위험도 · 최근 검사 · 최근 상담 · 다음 일정 (위험도순은 서버가 정한다)
-// 줄의 학생 코드는 케이스로, 케이스가 없으면 학생 화면으로 — 상담 없이 검사만 하는 학생도 있으므로
-// onRecord를 주면 진행 중 케이스가 없는 줄의 '최근 상담' 칸에 '기록'(기록 한 줄, F9-a2-①b) — 케이스가 있는 학생은 일지를 케이스에 쓴다(코드를 누르면 케이스로)
+const GENDER_LABEL = { M: "남", F: "여" }
+
+// 학생 목록 표 (4-4 → F18-g, 결정 93, 다른 상담 도구의 내담자 목록처럼): 이름 · 학년도 · 학반번호 · 성별 · 정서행동특성검사 · 자살위험 · 마지막 상담일 · 다음 일정.
+// 줄 순서(위험도순)는 서버가 정한다. 이름은 케이스로, 케이스가 없으면 학생 화면으로 — 상담 없이 검사만 하는 학생도 있으므로.
+// 우선관리군 · 자살위험은 점토색 글자(글자가 달라 색만으로 알리지 않는다). 종결한 학생은 이름 뒤에 '종결'(전체 탭에서 진행 중과 가르게).
+// onRecord를 주면 진행 중 케이스가 없는 줄의 '마지막 상담일' 칸에 '빠른 상담일지'(F9-a2-①b) — 케이스가 있는 학생은 일지를 케이스에 쓴다(이름을 누르면 케이스로)
 function StudentTable({ rows, today, onRecord }: { rows: StudentListItem[]; today: string; onRecord?: (row: StudentListItem) => void }) {
   return (
-    <table className="student-table dash-table">
+    <table className="student-table">
       <thead>
         <tr>
-          <th scope="col">학생</th><th scope="col">위험도</th><th scope="col">최근 검사</th>
-          <th scope="col">최근 상담</th><th scope="col">다음 일정</th>
+          <th scope="col">이름</th><th scope="col">학년도</th><th scope="col">학반번호</th><th scope="col">성별</th>
+          <th scope="col">정서행동특성검사</th><th scope="col">자살위험</th><th scope="col">마지막 상담일</th><th scope="col">다음 일정</th>
         </tr>
       </thead>
       <tbody>
@@ -27,41 +28,23 @@ function StudentTable({ rows, today, onRecord }: { rows: StudentListItem[]; toda
 }
 
 function StudentRow({ row, today, onRecord }: { row: StudentListItem; today: string; onRecord?: (row: StudentListItem) => void }) {
-  const run = row.latest_run
   const next = row.next_schedule_at
-  const noActiveCase = row.latest_case === null || row.latest_case.status === "closed" // 케이스가 없거나 종결 — 기록 한 줄을 적는 학생
+  const closed = row.latest_case !== null && row.latest_case.status === "closed"
+  const noActiveCase = row.latest_case === null || closed // 케이스가 없거나 종결 — 빠른 상담일지를 적는 학생
+  const flagged = concernChoice(row) !== "none" // 관심군 · 자살위험 — 상담이 없으면 NoteGap이 '상담 없음'을 말하니 '-'를 겹치지 않는다
   return (
-    <tr>
-      <td className="code">
-        <Link to={row.latest_case ? `/cases/${row.latest_case.id}` : `/students/${row.id}`}>{studentLabel(row)}</Link>
-        {/* 정서행동특성검사 관심군 뱃지 (4-9-d) — 열을 늘리지 않고 학생 칸 안에 */}
-        <ConcernBadge student={row} />
+    <tr data-closed={closed}>
+      <td className="student-name">
+        <Link to={row.latest_case ? `/cases/${row.latest_case.id}` : `/students/${row.id}`}>{row.name}</Link>
+        {closed && <span className="muted"> 종결</span>}
       </td>
+      <td>{row.school_year}</td>
+      <td className="code">{row.display_code}</td>
+      <td>{row.gender ? GENDER_LABEL[row.gender] : <span className="muted">-</span>}</td>
+      <td>{row.concern_group ? <span className="flag" data-flag={row.concern_group}>{CONCERN_CHOICE_LABEL[row.concern_group]}</span> : <span className="muted">-</span>}</td>
+      <td>{row.suicide_risk ? <span className="flag" data-flag="suicide">자살위험</span> : <span className="muted">-</span>}</td>
       <td>
-        {row.latest_case
-          ? <>
-              {/* 진행 중이면 위험도 게이지(F4-4, 피드백 ⑨ — 색만으로 알리지 않게). 종결한 케이스는 게이지 없이 흐린 글로 — 지금 위기로 읽히지 않게
-                  (2026-10-12 결정: 목록은 종결도 보여 준다) */}
-              <span className="risk" data-risk={row.latest_case.risk_level} data-closed={row.latest_case.status === "closed"}>
-                {row.latest_case.status !== "closed" && <RiskGauge level={row.latest_case.risk_level} />}{RISK_LABEL[row.latest_case.risk_level]}
-              </span>
-              {row.latest_case.status === "closed" && <span className="muted">, {STATUS_LABEL.closed}</span>}
-            </>
-          : <span className="muted">-</span>}
-      </td>
-      <td>
-        {run ? (
-          <Link to={`/runs/${run.id}`} className="dash-run">
-            {run.assessment_name}{" "}
-            {run.total_score !== null
-              ? <><b>{run.total_score}</b>점, {run.band_label}</>
-              // 총점이 없는 이유는 둘: 아직 실시 중 / 무응답이 많아 총점 없음 (검사 이력 표와 같은 규칙)
-              : <span className="muted">{run.finished_at === null ? "실시 중" : "총점 없음"}</span>}
-          </Link>
-        ) : <span className="muted">-</span>}
-      </td>
-      <td>
-        {row.last_note_at ? dateText(row.last_note_at, today) : <span className="muted">-</span>}
+        {row.last_note_at ? dateText(row.last_note_at, today) : !flagged && <span className="muted">-</span>}
         {/* 관심군 · 자살위험 학생만 '마지막 상담 N일 전' 한 토막 (F9-a2-②, 결정 58) — 한 달이 넘으면 눈에 띄게 */}
         <NoteGap student={row} lastNoteAt={row.last_note_at} today={today} />
         {onRecord && noActiveCase && <RecordButton student={row} onClick={() => onRecord(row)} />}
@@ -75,10 +58,10 @@ function StudentRow({ row, today, onRecord }: { row: StudentListItem; today: str
   )
 }
 
-// '기록' (F9-a2-①b, 결정 53): 케이스 없는 학생 줄의 작은 버튼 — 누르면 기록 한 줄 창. 어느 학생인지 읽어 주어 여러 줄의 같은 글자가 구분되게(스크린 리더)
+// '빠른 상담일지' (F9-a2-①b, 결정 53): 케이스 없는 학생 줄의 작은 버튼 — 누르면 빠른 상담일지 창. 어느 학생인지 읽어 주어 여러 줄의 같은 글자가 구분되게(스크린 리더)
 export function RecordButton({ student, onClick }: { student: { display_code: string; name: string }; onClick: () => void }) {
   return (
-    <button type="button" className="link-button record-button" aria-label={`${studentLabel(student)} 빠른 상담일지`} onClick={onClick}>빠른 상담일지</button>
+    <button type="button" className="link-button record-button" aria-label={`${student.display_code} ${student.name} 빠른 상담일지`} onClick={onClick}>빠른 상담일지</button>
   )
 }
 

@@ -376,10 +376,16 @@ def test_quick_record_for_others_student_is_404_and_leaves_nothing(client, login
     assert client.get(f"/api/cases/{case_id_of(client, other, '1-1-02')}", headers=other).json()["notes"] == []
 
 
-def test_quick_record_claims_an_unassigned_student(client, login_as):
-    """담당 없는 학생(등록만 한 학생)에 기록 한 줄을 적으면 적은 내가 담당이 된다(결정 17 — 접수 · 검사 · 일정과 같은 첫 행동). 그 뒤 다른 상담사에겐 404."""
+def test_quick_record_claims_an_unassigned_student(client, login_as, db):
+    """명단에만 있는 학생(담당 없음)에 기록 한 줄을 적으면 적은 내가 담당이 된다(결정 17 — 접수 · 검사 · 일정과 같은 첫 행동). 그 뒤 다른 상담사에겐 404.
+    (한 명 등록은 F18-g부터 등록한 상담사의 담당이라, 담당 없는 학생은 명단처럼 바로 넣는다 — 결정 93)"""
+    from app.core.clock import current_school_year
+    from app.models import Student
     me = login_as("test@school.kr")
-    sid = client.post("/api/students", json={"name": "새학생", "grade": 1, "class_no": 5, "number": 3}, headers=me).json()["id"]
+    roster_only = Student(name="새학생", school_year=current_school_year(), grade=1, class_no=5, number=3, counselor_id=None)
+    db.add(roster_only)
+    db.commit()
+    sid = roster_only.id
     assert client.get(f"/api/students/{sid}", headers=me).json()["is_mine"] is False
 
     assert client.post(f"/api/students/{sid}/notes", json=QUICK, headers=me).status_code == 201

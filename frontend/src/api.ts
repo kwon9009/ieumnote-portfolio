@@ -3,7 +3,7 @@
 import type { BackupsOut, CounselorCreateIn, CounselorRow, RestoreOut, SchoolRow, SetupIn, SetupOut, SetupState, SystemState, AiSummaryOut, AssistantStatus, DraftIn, DraftOut,
     AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NeisTypes, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
-    StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, UnassignedCounts, UnassignedItem,
+    StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut,
     TranscriptOut, TranscriptPage,
     LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, SessionBrief, SessionCreate, SessionOut,
     DrawingImageMeta, DrawingPart, DrawingRecord, DrawingRecordIn,
@@ -296,22 +296,21 @@ export function getStudents(): Promise<StudentListItem[]> {
     return apiFetch<StudentListItem[]>("/api/students")
 }
 
-// 전교생 찾기 (4-9-b): 올해 학년도 전원, 담당과 무관 — 점수가 없어 열람 기록도 없다
-export function getRoster(): Promise<RosterItem[]> {
-    return apiFetch<RosterItem[]>("/api/students/roster")
+// 전교생 명단 (4-9-b): 한 학년도(비우면 올해) 전원, 담당과 무관 — 점수가 없어 열람 기록도 없다. q는 이름의 일부 또는 자리('2-1-7'), year는 학년도 (등록 화면의 자리 확인, F18-g)
+export function getRoster(query: { q?: string; year?: number } = {}): Promise<RosterItem[]> {
+    const params = new URLSearchParams()
+    if (query.q) {
+        params.set("q", query.q)
+    }
+    if (query.year !== undefined) {
+        params.set("year", String(query.year))
+    }
+    const tail = params.toString()
+    return apiFetch<RosterItem[]>(`/api/students/roster${tail ? `?${tail}` : ""}`)
 }
 
-// 담당 없는 학생 (F4-2-b): 올해 명단에서 아무도 맡지 않은 학생, 관심군이 앞에 — 관심군이 실려 서버가 열람 기록을 남긴다('담당 없음'을 열 때만)
-export function getUnassigned(): Promise<UnassignedItem[]> {
-    return apiFetch<UnassignedItem[]>("/api/students/unassigned")
-}
-
-// 담당 없는 학생 수 (F4-2-b): '담당 없음' 칩 — 수만이라 열람 기록이 없다
-export function getUnassignedCounts(): Promise<UnassignedCounts> {
-    return apiFetch<UnassignedCounts>("/api/students/unassigned/counts")
-}
-
-// 학생 한 명 등록 (4-9-b): 201. 담당은 아직 없다 — 접수 · 검사 · 일정을 시작하면 내 학생. 같은 자리면 서버가 409(누구인지 알려 준다)
+// 학생 한 명 등록 (4-9-b → F18-g, 결정 93): 201. 등록한 학생은 내 담당 — 바로 학생 목록에 보인다. 명단(CSV)에만 있던 같은 자리 · 같은 이름의 학생이면 그 학생이 내 담당이 된다.
+// 그 자리의 이름이 다르거나 이미 누군가의 학생이면 서버가 409(누구인지 알려 준다)
 export function createStudent(body: StudentCreate): Promise<StudentDetail> {
     return apiFetch<StudentDetail>("/api/students", {
         method: "POST",

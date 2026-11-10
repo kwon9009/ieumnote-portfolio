@@ -1,4 +1,4 @@
-"""학생 명단 (4-9-b): 등록 · CSV 일괄 등록 · 전교생 찾기의 규칙. 결정 10(실명 · 자리) · 17(등록한 학생은 담당 없음 — 첫 행동 때 담당).
+"""학생 명단 (4-9-b): 등록 · CSV 일괄 등록 · 전교생 명단의 규칙. 결정 10(실명 · 자리) · 93(등록한 학생은 등록한 상담사의 담당, F18-g) · 17(명단으로만 올린 학생은 담당 없음 — 첫 행동 때 담당).
 
 CSV는 나이스 명단을 엑셀에서 'CSV'로 저장한 파일을 생각한다 — 머리글 줄(앞 5줄 안에 있으면 된다)의 칸 이름으로 찾으므로 순서는 상관없고,
 모르는 칸(생년월일 · 성별 · 연락처 등)은 무시한다.
@@ -8,6 +8,8 @@ CSV는 나이스 명단을 엑셀에서 'CSV'로 저장한 파일을 생각한�
 틀린 줄이 하나라도 있으면 아무것도 넣지 않고 줄 번호와 이유를 돌려준다 — 반만 들어간 명단은 상담사가 알아채기 어렵다.
 숫자 칸은 '2' · '02' · '2학년' · '2026학년도'만 숫자로 읽고, '2-3' · '1.0' 같은 것은 그 값을 보여 주며 거절한다 — 조용히 다른 자리에 넣지 않게.
 """
+from __future__ import annotations
+
 import codecs
 import csv
 import io
@@ -15,12 +17,16 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
 from ..core.clock import age_on, current_school_year, now_kst
 from ..models import Student
 from .student_rows import student_brief
+
+if TYPE_CHECKING:  # 스키마는 이 모듈의 검사 함수를 가져다 쓰므로 실행 때 서로 불러오면 돈다 — 타입만
+    from ..schemas.student import IntakeFields
 
 HEADERS = {"학년도": "school_year", "학년": "grade", "반": "class_no", "번호": "number", "이름": "name", "성명": "name"}  # 다섯 칸뿐 (결정 61)
 KOREAN = {"school_year": "학년도", "grade": "학년", "class_no": "반", "number": "번호", "name": "이름"}
@@ -135,34 +141,38 @@ def roster_matches(student: Student, wanted: str) -> bool:
     return wanted in student.name
 
 
-CONCERN_FIRST = {"priority": 1, "general": 2, None: 3}
+def same_name(one: str, other: str) -> bool:
+    """같은 이름인가 — 공백만 다른 것('강 하루'와 '강하루')은 같다. 등록 화면이 명단의 자리에 있는 학생을 등록할 때 쓴다 (F18-g)."""
+    return "".join(one.split()) == "".join(other.split())
 
 
-def free_students(db: Session) -> list[Student]:
-    """올해 담당 없는 학생, 자리순 — 학생 목록의 '담당 없음'(칩의 수 · 목록)과 홈의 수가 같은 질의 하나를 쓴다 (F4-2-b · F4-3)."""
-    return (
-        db.query(Student)
-        .filter(Student.school_year == current_school_year(), Student.counselor_id.is_(None))
-        .order_by(Student.grade, Student.class_no, Student.number)
-        .all()
-    )
-
-
-def count_free(students: list[Student]) -> dict:
-    """담당 없는 학생 수 (schemas/student.UnassignedCounts) — 전원 · 관심군 · 우선관리군(자살위험 포함) · 자살위험.
-    관심군은 파이썬에서 센다 — SQL이 관심군으로 거르지 않는다(결정 32의 전제)."""
-    return {
-        "total": len(students),
-        "concern": sum(1 for one in students if one.suicide_risk or one.concern_group is not None),
-        "urgent": sum(1 for one in students if one.suicide_risk or one.concern_group == "priority"),
-        "suicide": sum(1 for one in students if one.suicide_risk),
-    }
-
-
-def unassigned_order(student: Student) -> int:
-    """담당 없는 학생 목록의 순서 (F4-2-b): 자살위험 → 우선관리군 → 일반관리군 → 나머지. 정서행동특성검사 관심군은 아직 아무도 맡지 않았어도
-    학교가 계속 살피는 학생이라 앞에 둔다(학생마음건강중앙지원단 '관심군 … 지속관리'). 같은 묶음 안은 자리순 — 질의가 자리순이고 정렬은 그 순서를 지킨다."""
-    return 0 if student.suicide_risk else CONCERN_FIRST[student.concern_group]
+def apply_student_fields(student: Student, body: IntakeFields, changes: dict) -> None:
+    """등록(F18-g)과 고치기가 함께 쓰는 칸 넣기 — changes(= body.model_dump(exclude_unset=True))에 있는 '보낸 칸'만 바꾼다.
+    연락처 묶음(F9-a2-②, 결정 54)은 보낸 그대로, 비우면 NULL. 날짜는 글자로(암호 JSON 칸엔 JSON이 적을 수 있는 값만).
+    상담 동의(P5-6)는 동의일 · 동의자 · 생년월일을 함께 본다 — 생년월일만 고쳐도 적힌 동의를 바뀐 생년월일로 다시 본다. 틀리면 ValueError(부른 쪽이 422로)."""
+    if "concern_group" in changes:
+        student.concern_group = changes["concern_group"]  # null이면 해당 없음 (4-9-d)
+    if changes.get("suicide_risk") is not None:
+        student.suicide_risk = changes["suicide_risk"]
+    if "phone" in changes:
+        student.phone = body.phone or None
+    if "guardians" in changes:
+        student.guardians = [one.model_dump(mode="json") for one in body.guardians or []] or None
+    if "agencies" in changes:
+        student.agencies = [one.model_dump(mode="json") for one in body.agencies or []] or None
+    if "gender" in changes:  # 결정 65
+        student.gender = changes["gender"]
+    if "memo" in changes:
+        student.memo = body.memo or None
+    if "recording_consent_at" in changes:  # 녹음 동의 (F12, 가이드 p.18) — 보호자 동의일, null이면 '확인 전'. 축어록 음성 올리기가 이 칸을 본다
+        student.recording_consent_at = changes["recording_consent_at"]
+    if "recording_consent_note" in changes:
+        student.recording_consent_note = body.recording_consent_note or None
+    if {"birth_date", "consent_at", "consent_by"} & changes.keys():  # 안 보낸 쪽은 지금 값으로 채워 둘을 함께 본다
+        consent_at = changes.get("consent_at", student.consent_at)
+        consent_by = changes.get("consent_by", student.consent_by)
+        check_consent(consent_at, consent_by, student.birth_date)
+        student.consent_at, student.consent_by = consent_at, consent_by
 
 
 # ── CSV 읽기 ────────────────────────────────────────────────

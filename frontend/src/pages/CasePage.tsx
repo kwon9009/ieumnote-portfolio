@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 
 import { CLASS_SESSION, HOME, RESULT, SCHEDULE, STUDENT_LIST, useGoBack } from "../back"
 import { ApiError, discardNote, getCase, getStudentRuns, getStudentSchedule, restoreNote, updateCase, updateSchedule } from "../api"
+import Pager from "../components/Pager"
+import { pageCount } from "../paging"
 import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
 import Formulation from "../components/Formulation"
@@ -17,7 +19,7 @@ import RunHistory from "../components/RunHistory"
 import { NOTE_HEAD_LABEL, NOTE_KIND_LABEL, NOTE_METHOD_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL, TRANSCRIPT_LINK_LABEL } from "../labels"
 import type { CaseDetail, CaseUpdate, NoteOut, RiskLevel, ScheduleItemOut, ScheduleStatus } from "../types"
 
-const NOTES_SHOWN = 5 // 상담일지는 최근 5건부터 — 회기 전에 다시 읽는 것은 지난 몇 번. 그 전 것은 '이전 일지 N건 보기' (F4-2)
+const NOTES_PAGE = 10 // 상담일지는 열 건씩 쪽으로 (F18-g) — 회기 전에 다시 읽는 것은 지난 몇 번이고, 긴 상담도 화면이 끝없이 길어지지 않게. 쪽 번호는 목록 아래(Pager)
 
 // 케이스 상세 화면: 학생 · 위험도 · 상태, 상담일지(최신순), 그 학생의 검사 이력. 화면 폭 1200px 이상이면 이름 줄 아래를 2단(두 열)으로 —
 // 왼쪽 열은 이 케이스(상태 · 다음 일정 · 일지), 오른쪽 열은 이 학생의 검사 이력 · 추이. 화면 순서는 코드 순서 그대로 (F4-4-b, 결정 26)
@@ -48,15 +50,9 @@ function CaseView({ caseId }: { caseId: string }) {
   const [upcoming, setUpcoming] = useState<ScheduleItemOut[] | null>(null) // 이 학생의 앞으로 잡힌 일정 (가까운 순). null = 아직
   const [scheduleCount, setScheduleCount] = useState(0) // 일정을 잡거나 취소할 때마다 1씩 — 다음 일정을 다시 받는다
   const [upcomingError, setUpcomingError] = useState("") // 다음 일정을 못 받아 왔거나 취소가 실패한 이유 — '없음'으로 보이면 겹쳐 잡을 수 있어 따로 보인다
-  const [allNotes, setAllNotes] = useState(false) // '이전 일지 N건 보기'를 눌렀는가. 접기는 두지 않는다
-  const [revealId, setRevealId] = useState<number | null>(null) // 방금 저장 · 되살린 일지 — 여섯째 뒤로 가면(옛 날짜) 모두 펼친다: 저장한 일지가 '이전 일지' 뒤로 숨지 않게
-  const notesList = useRef<HTMLUListElement>(null)
-  // 펼치면 초점을 처음 드러난 일지로 — 누른 단추가 사라지며 초점이 화면 맨 위로 떨어지지 않게 (ScheduleRow의 focusAfter와 같은 까닭)
-  useEffect(() => {
-    if (allNotes) {
-      (notesList.current?.children[NOTES_SHOWN] as HTMLElement | undefined)?.focus()
-    }
-  }, [allNotes])
+  const [notesPage, setNotesPage] = useState(0) // 상담일지 쪽 (0부터)
+  const [revealId, setRevealId] = useState<number | null>(null) // 방금 저장 · 되살린 일지 — 다른 쪽에 있으면(옛 날짜) 그 쪽을 보인다: 저장한 일지가 뒤쪽에 숨지 않게. 쪽을 넘기면 푼다
+  const notesTop = useRef<HTMLDivElement>(null)
 
   // 처음 그려진 뒤, 그리고 reloadCount가 바뀔 때마다: 그 케이스를 다시 불러온다 (caseId가 바뀌면 부품 자체가 새로 그려진다)
   useEffect(() => {
@@ -100,7 +96,7 @@ function CaseView({ caseId }: { caseId: string }) {
     setReloadCount(reloadCount + 1)
   }
 
-  // 고치거나 되살린 일지: 다시 불러오고, 그 일지가 여섯째 뒤면 모두 펼친다
+  // 고치거나 되살린 일지: 다시 불러오고, 그 일지가 다른 쪽에 있으면 그 쪽을 보인다
   function noteChanged(noteId: number) {
     setRevealId(noteId)
     reload()
@@ -186,7 +182,9 @@ function CaseView({ caseId }: { caseId: string }) {
   const closed = detail.status === "closed"
   const sessions = detail.notes.filter((note) => note.kind === "student" && !note.pre_intake) // 회기 번호는 학생 회기만 센다 (4-10) — 접수 전 기록(F9-a2-①b)은 회기가 아니다. 목록은 최신순
   const lastSessionAt = detail.notes.find((note) => note.kind === "student")?.held_at ?? null // 마지막으로 학생과 상담한 일시(접수 전 기록도 학생과 했으면) — 관심군의 'N일 전' (F9-a2-②)
-  const notesOpen = allNotes || (revealId !== null && detail.notes.findIndex((note) => note.id === revealId) >= NOTES_SHOWN) // 이전 일지까지 보이는가
+  const revealIndex = revealId === null ? -1 : detail.notes.findIndex((note) => note.id === revealId) // 방금 저장 · 되살린 일지의 자리 (없으면 -1)
+  const notesCount = pageCount(detail.notes.length, NOTES_PAGE)
+  const notesNow = Math.min(revealIndex >= 0 ? Math.floor(revealIndex / NOTES_PAGE) : notesPage, notesCount - 1) // 보이는 쪽 — 쪽이 없어졌으면 마지막 쪽
   const target: LogTarget | undefined = scheduleId === null ? undefined : { id: Number(scheduleId), starts_at: scheduleAt ?? nowISO(), relation: noteKind ?? "student" } // 홈 · 일정 화면의 '상담일지 작성'에서 왔으면 그 일정
 
   return (
@@ -314,23 +312,24 @@ function CaseView({ caseId }: { caseId: string }) {
           {detail.notes.length === 0 ? (
             <p className="muted">상담일지가 없습니다.</p>
           ) : (
-            // 접힌 일지도 부품은 남겨 둔다(hidden — 화면엔 그리지 않고, 고치는 중이면 보인다): 위에 새 일지가 들어와 고치던 일지가 여섯째로 밀려도 고치던 입력창과 적던 글이 사라지지 않게
-            <ul className="note-list" ref={notesList}>
-              {detail.notes.map((note, index) => (
-                <NoteItem key={note.id} studentName={detail.student.name}
-                caseId={caseId}
-                note={note}
-                session={sessions.includes(note) ? sessions.length - sessions.indexOf(note) : null}
-                readOnly={closed}
-                hidden={!notesOpen && index >= NOTES_SHOWN}
-                onSaved={noteChanged}
-                onChanged={reload}
-                />
-              ))}
-            </ul>
-          )}
-          {!notesOpen && detail.notes.length > NOTES_SHOWN && (
-            <button type="button" className="link-button notes-more" onClick={() => setAllNotes(true)}>이전 일지 {detail.notes.length - NOTES_SHOWN}건 보기</button>
+            // 다른 쪽의 일지도 부품은 남겨 둔다(hidden — 화면엔 그리지 않고, 고치는 중이면 보인다): 위에 새 일지가 들어와 고치던 일지가 다음 쪽으로 밀려도 고치던 입력창과 적던 글이 사라지지 않게.
+            // tabIndex -1 : 쪽을 넘기면 목록 머리로 올리면서 초점도 여기로 (Pager의 top)
+            <div className="notes-pages" ref={notesTop} tabIndex={-1}>
+              <ul className="note-list">
+                {detail.notes.map((note, index) => (
+                  <NoteItem key={note.id} studentName={detail.student.name}
+                  caseId={caseId}
+                  note={note}
+                  session={sessions.includes(note) ? sessions.length - sessions.indexOf(note) : null}
+                  readOnly={closed}
+                  hidden={Math.floor(index / NOTES_PAGE) !== notesNow}
+                  onSaved={noteChanged}
+                  onChanged={reload}
+                  />
+                ))}
+              </ul>
+              <Pager page={notesNow} count={notesCount} onPage={(next) => { setRevealId(null); setNotesPage(next) }} label="상담일지 쪽" top={notesTop} />
+            </div>
           )}
           {detail.discarded_notes.length > 0 && <DiscardedNotes notes={detail.discarded_notes} readOnly={closed} onChanged={reload} onRestored={noteChanged} />}
         </div>
@@ -410,8 +409,8 @@ function NoteItem({ caseId, note, session, studentName, readOnly, hidden, onSave
   session: number | null // 학생이면 회기 번호, 그 밖(보호자 · 담임/교사 · 기타)은 null
   studentName: string // 고치기 칸의 나이스 한 줄에 이름이 섞이면 경고 (F9-a)
   readOnly: boolean
-  hidden: boolean // '이전 일지' 뒤로 접혀 있는가 — 그래도 고치는 중이면 보인다
-  onSaved: (noteId: number) => void // 고친 뒤 부모에게 "다시 불러와 주세요"(그 일지가 접힌 자리로 가면 펼친다)
+  hidden: boolean // 다른 쪽에 있는가 — 그래도 고치는 중이면 보인다
+  onSaved: (noteId: number) => void // 고친 뒤 부모에게 "다시 불러와 주세요"(그 일지가 다른 쪽으로 가면 그 쪽을 보인다)
   onChanged: () => void // 지운 뒤 부모에게 "다시 불러와 주세요"
 }) {
   const [editing, setEditing] = useState(false) // 지금 고치는 중인가

@@ -115,31 +115,17 @@ def test_band_counts_follow_the_table_order(client, login_as, db):
     assert [row["display_code"] for row in data["students"]][3:5] == ["2-3-11", "3-3-21"]  # 띠가 센 줄 = 표에서 진행 중 바로 뒤의 줄
 
 
-def test_home_counts_unassigned_flagged_like_the_chip(client, login_as, db):
-    """홈의 '담당 없는 자살위험 · 우선관리군' 수 (F4-3): 학생 목록 '담당 없음' 칩과 같은 계산(올해 · 담당 없음) — 자살위험과 우선관리군(자살위험이 아닌)을 나눠.
-    누구인지 없이 수만이라 다른 상담사도 같은 수, 접수하면 빠진다. 담당 없는 학생 목록은 싣지 않으므로 list_unassigned 기록도 없다."""
+def test_home_counts_do_not_mention_unassigned_students(client, login_as, db):
+    """담당 없는 학생(명단에만 있는 학생)은 홈의 수에도 없다 (F18-g, 결정 93) — 관심군이어도 세지 않고, 수의 이름 자체가 없다."""
     from app.core.clock import current_school_year
     from app.models import Student
-    year = current_school_year()
-    for name, number, group, suicide in [("일반", 1, "general", False), ("우선", 2, "priority", False), ("자살만", 3, None, True), ("없음", 4, None, False),
-                                         ("자살우선", 6, "priority", True)]:
-        db.add(Student(name=name, school_year=year, grade=1, class_no=8, number=number, counselor_id=None, concern_group=group, suicide_risk=suicide))
-    db.add(Student(name="작년", school_year=year - 1, grade=1, class_no=8, number=5, counselor_id=None, concern_group="priority"))
+    db.add(Student(name="명단만", school_year=current_school_year(), grade=1, class_no=8, number=1, counselor_id=None, concern_group="priority", suicide_risk=True))
     db.commit()
-    me, other = login_as("test@school.kr"), login_as("other@school.kr")
 
-    def flagged(headers):
-        counts = dashboard(client, headers)["counts"]
-        return counts["unassigned_suicide"], counts["unassigned_priority"]
+    counts = dashboard(client, login_as("test@school.kr"))["counts"]
 
-    chip = client.get("/api/students/unassigned/counts", headers=me).json()
-    assert flagged(me) == (2, 1) == (chip["suicide"], chip["urgent"] - chip["suicide"])
-    assert flagged(other) == (2, 1)
-
-    priority_id = db.query(Student).filter_by(name="우선").one().id
-    assert client.post(f"/api/students/{priority_id}/cases", json={}, headers=me).status_code == 201
-    assert flagged(me) == (2, 0)
-    assert db.query(AuditLog).filter_by(action="list_unassigned").count() == 0
+    assert set(counts) == {"suicide_outside", "priority_outside", "unacked_alerts", "newest_unacked_id"}
+    assert (counts["suicide_outside"], counts["priority_outside"]) == (0, 0)
 
 
 def test_latest_run_last_note_and_next_schedule(client, login_as, db):

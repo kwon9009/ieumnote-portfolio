@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 
 import { ApiError, discardNote, getStudentNotes, getStudentRuns } from "../api"
@@ -7,14 +7,17 @@ import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
 import LogForm from "../components/LogForm"
 import Modal from "../components/Modal"
+import Pager from "../components/Pager"
 import QuickNoteForm, { quickNoteSummary } from "../components/QuickNoteForm"
 import { RunTable } from "../components/RunHistory"
 import StudentInfo from "../components/StudentInfo"
 import { dateText, nowISO, studentLabel, timeText, todayISO } from "../format"
 import { NOTE_KIND_LABEL } from "../labels"
+import { pageCount, pageSlice } from "../paging"
 import type { NoteOut, StudentBrief, StudentRuns } from "../types"
 
 const STUDENT_PARENTS = [HOME, STUDENT_LIST, SCHEDULE, CASE, RESULT, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f)
+const NOTES_PAGE = 10 // 기록은 열 건씩 쪽으로 (F18-g)
 
 // 기록은 상담 일시 순(최근 먼저), 같은 시각이면 나중에 적은 것 — 서버의 목록과 같은 순서
 function sortNotes(notes: NoteOut[]): NoteOut[] {
@@ -39,6 +42,8 @@ function StudentPage() {
   const kindParam = searchParams.get("kind")
   const noteKind = kindParam === "guardian" || kindParam === "teacher" || kindParam === "other" ? kindParam : undefined
   const [notesVersion, setNotesVersion] = useState(0) // 저장할 때마다 1씩 — 기록 목록을 다시 받는다 (결정 64: 일지는 일정 주소로 저장된다)
+  const [notesPage, setNotesPage] = useState(0) // 기록 쪽 (0부터)
+  const notesTop = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     async function load() {
@@ -157,17 +162,21 @@ function StudentPage() {
         {notesError && <p className="form-error">{notesError}</p>}
         {notes !== null && notes.length === 0 && !recording && <p className="muted">기록이 없습니다.</p>}
         {notes !== null && notes.length > 0 && (
-          <ul className="note-list">
-            {notes.map((note) => (
-              <QuickNoteItem
-                key={note.id}
-                note={note}
-                student={data.student}
-                onSaved={(saved) => setNotes((current) => sortNotes((current ?? []).map((one) => (one.id === saved.id ? saved : one))))}
-                onDiscarded={() => setNotes((current) => (current ?? []).filter((one) => one.id !== note.id))}
-              />
-            ))}
-          </ul>
+          // tabIndex -1 : 쪽을 넘기면 목록 머리로 올리면서 초점도 여기로 (Pager의 top)
+          <div className="notes-pages" ref={notesTop} tabIndex={-1}>
+            <ul className="note-list">
+              {pageSlice(notes, Math.min(notesPage, pageCount(notes.length, NOTES_PAGE) - 1), NOTES_PAGE).map((note) => (
+                <QuickNoteItem
+                  key={note.id}
+                  note={note}
+                  student={data.student}
+                  onSaved={(saved) => setNotes((current) => sortNotes((current ?? []).map((one) => (one.id === saved.id ? saved : one))))}
+                  onDiscarded={() => setNotes((current) => (current ?? []).filter((one) => one.id !== note.id))}
+                />
+              ))}
+            </ul>
+            <Pager page={Math.min(notesPage, pageCount(notes.length, NOTES_PAGE) - 1)} count={pageCount(notes.length, NOTES_PAGE)} onPage={setNotesPage} label="상담일지 쪽" top={notesTop} />
+          </div>
         )}
       </div>
       <RunTable runs={data.runs} external={data.external_results} drawings={data.drawing_records} studentId={data.student.id} onChanged={reloadRuns} />

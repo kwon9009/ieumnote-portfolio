@@ -62,7 +62,7 @@ try {
   // 3. 그 학생 케이스 열기 — 홈엔 표가 없으니(결정 60) 메뉴 '학생 목록'의 표에서, 학생 코드는 케이스로
   await click(byText(".app-nav a", "학생 목록"), "메뉴 학생 목록")
   await waitFor("location.pathname === '/students' && document.querySelectorAll('.students .student-table tbody tr').length > 0")
-  await click(byText(".students td.code a", "2-1-07 강하루"), "표의 학생 코드")
+  await click(byText(".students td.student-name a", "강하루"), "표의 학생 이름")  // F18-g: 이름 칸이 링크
   await waitFor("/^\\/cases\\/\\d+$/.test(location.pathname) && !!document.querySelector('.notes-head button')")
   await click("[...document.querySelectorAll('.notes-head button')].find((b) => b.textContent.trim() === '상담일지 추가')", "상담일지 추가 창") // 결정 69: 양식은 창으로
   await waitFor("!!document.querySelector('.note-form textarea')")

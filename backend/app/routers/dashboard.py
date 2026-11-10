@@ -1,5 +1,5 @@
-"""대시보드 주소 (P4 4-1) — 로그인하면 오늘 먼저 볼 것: 미확인 위기 알림 띠 · 담당 학생(위험도순) · 알림 내역 · 오늘 일정 · 메모. 내 것만 —
-예외 하나: 표 위 띠의 '담당 없는 자살위험 · 우선관리군' 수(F4-3, 누구인지 없이 수만 — 아무도 맡지 않은 관심군이 묻히지 않게)."""
+"""대시보드 주소 (P4 4-1) — 로그인하면 오늘 먼저 볼 것: 미확인 위기 알림 띠 · 담당 학생(위험도순) · 알림 내역 · 오늘 일정 · 메모. 내 것만.
+(담당 없는 학생 수는 F18-g에서 뺐다 — 담당 없는 학생은 어느 화면에도 보이지 않는다, 결정 93.)"""
 from datetime import datetime, time, timedelta
 from typing import Annotated
 
@@ -12,7 +12,6 @@ from ..deps import get_current_counselor
 from ..models import AuditLog, Counselor, Memo, RiskAlert, ScheduleItem
 from ..schemas.dashboard import DashboardOut
 from ..schemas.schedule import STUDENT_KINDS
-from ..services.roster import count_free, free_students
 from ..services.run_summary import acknowledger_names, alert_row
 from ..services.schedules import schedule_out
 from ..services.student_rows import band_counts, build_student_rows  # 담당 학생 표는 학생 목록과 같은 계산 (4-4) · 표 위 띠도 같은 갈래 (F4-3)
@@ -21,11 +20,6 @@ router = APIRouter()
 
 ALERTS_SHOWN = 20  # 알림 내역은 최근 20건까지 — 전체는 머리말 알림 창(F2, routers/alerts.list_alerts)
 OVERDUE_DAYS = 14  # 지난 예정 일정은 2주까지만 보인다 — 그보다 오래된 것은 조용히 빠진다 (4-7)
-
-
-def unassigned_band(free: dict) -> dict:
-    """표 위 띠의 셋째 묶음 (F4-3): 담당 없는 자살위험 · 우선관리군(자살위험이 아닌) — 둘째 묶음과 같은 뜻으로 나눠 센다."""
-    return {"unassigned_suicide": free["suicide"], "unassigned_priority": free["urgent"] - free["suicide"]}
 
 
 @router.get("/dashboard", response_model=DashboardOut)
@@ -89,7 +83,6 @@ def read_dashboard(
             "unacked_alerts": sum(1 for row in alert_rows if row["acknowledged_at"] is None),  # 20건 너머까지 센다
             "newest_unacked_id": next((row["id"] for row in alert_rows if row["acknowledged_at"] is None), None),  # 폴링 비교용
             **band_counts(table.rows),  # 표 위 관심군 수: 진행 중 케이스 없는 자살위험 · 우선관리군 (F4-3)
-            **unassigned_band(count_free(free_students(db))),  # 담당 없는 수 — 칩과 같은 계산, 수만이라 list_unassigned 기록은 없다
         },
         "banner": banner,
         "students": table.rows,

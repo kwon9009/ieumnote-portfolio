@@ -1,20 +1,23 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { Link } from "react-router"
 
 import { ApiError, getStudentRuns } from "../api"
 import { KIND_LABEL, drawingSummary } from "../drawing"
 import { dateText, todayISO } from "../format"
 import { ALERT_LEVEL_LABEL, MODE_SHORT_LABEL } from "../labels"
+import { pageCount, pageSlice } from "../paging"
 import type { DrawingRecord, ExternalResult, RunSummary, StudentRuns } from "../types"
 import DrawingRecordForm from "./DrawingRecordForm"
 import ExternalResultForm from "./ExternalResultForm"
 import Modal from "./Modal"
+import Pager from "./Pager"
 import TrendChart from "./TrendChart"
 
 // 점수 추이(4-3) + 검사 이력 표 (design/CaseDetail.dc.html) — 이음노트에서 실시한 검사, 밖에서 실시한 검사(외부 검사 결과, F10), 그림검사 기록(HTP · KFD, F18-d)을 실시일 순 한 표로.
 // 실시한 검사의 줄은 그 결과 화면(④)으로 가는 링크, 외부 검사 · 그림검사의 줄은 누르면 고치기 창. 칸은 넷: 실시일 · 검사 · 점수(수준) · 비고
 // 새 그림검사 기록은 검사 시작 화면에서 연다(F18-f, 결정 92) — 여기엔 고치기만
 type Row = { key: string; date: string; run?: RunSummary; external?: ExternalResult; drawing?: DrawingRecord }
+const ROWS_PAGE = 10 // 이력은 열 줄씩 쪽으로 (F18-g) — 추이 그래프는 전체를 그린다
 
 export function RunTable({ runs, external = [], drawings = [], studentId, onChanged }: {
   runs: RunSummary[]
@@ -26,11 +29,15 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
   const [adding, setAdding] = useState<"external" | "drawing" | null>(null)
   const [editing, setEditing] = useState<ExternalResult | null>(null)
   const [editingDrawing, setEditingDrawing] = useState<DrawingRecord | null>(null)
+  const [page, setPage] = useState(0) // 이력 쪽 (0부터)
+  const listTop = useRef<HTMLDivElement>(null)
   const rows = useMemo<Row[]>(() => [
     ...runs.map((run) => ({ key: `run-${run.id}`, date: run.started_at.slice(0, 10), run })),
     ...external.map((one) => ({ key: `ext-${one.id}`, date: one.administered_on, external: one })),
     ...drawings.map((one) => ({ key: `drw-${one.id}`, date: one.tested_on, drawing: one })),
   ].sort((a, b) => b.date.localeCompare(a.date)), [runs, external, drawings])
+  const count = pageCount(rows.length, ROWS_PAGE)
+  const now = Math.min(page, count - 1) // 줄이 줄어 쪽이 없어졌으면 마지막 쪽
 
   function close() {
     setAdding(null)
@@ -55,11 +62,12 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
       {rows.length === 0 ? (
         <p className="muted">아직 실시한 검사가 없습니다.</p>
       ) : (
-        <div>
+        // tabIndex -1 : 쪽을 넘기면 표 머리로 올리면서 초점도 여기로 (Pager의 top)
+        <div ref={listTop} tabIndex={-1}>
           <div className="history-row history-head">
             <span>실시일</span><span>검사</span><span>점수</span><span>비고</span>
           </div>
-          {rows.map((row) => row.run ? (
+          {pageSlice(rows, now, ROWS_PAGE).map((row) => row.run ? (
             <Link key={row.key} to={`/runs/${row.run.id}`} className="history-row">
               <span>{dateText(row.run.started_at, todayISO())}</span>
               <span>{row.run.assessment.name}</span>
@@ -83,6 +91,7 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
               <span className="history-note">{row.drawing.minutes !== null && <span>{row.drawing.minutes}분</span>}</span>
             </div>
           ) : null)}
+          <Pager page={now} count={count} onPage={setPage} label="검사 이력 쪽" top={listTop} />
         </div>
       )}
       {(adding === "drawing" || editingDrawing !== null) && (

@@ -59,9 +59,9 @@ def test_query_count_does_not_grow_with_students(client, login_as, db, path):
     assert count_queries(client, path, me) == before
 
 
-@pytest.mark.parametrize("path", ["/api/students/unassigned", "/api/students/unassigned/counts", "/api/dashboard"])
-def test_unassigned_query_count_does_not_grow_with_students(client, login_as, db, path):
-    """학생 목록의 '담당 없음'(F4-2-b) 목록과 수, 홈의 담당 없는 수(F4-3)도 — 담당 없는 학생이 늘어도 질의 수가 같다."""
+@pytest.mark.parametrize("path", ["/api/dashboard", "/api/students"])
+def test_query_count_does_not_grow_with_roster_students(client, login_as, db, path):
+    """명단에만 있는 학생(담당 없음)이 늘어도 홈과 학생 목록의 질의 수는 같다 — 그 학생들은 어디에도 실리지 않는다 (F18-g, 결정 93)."""
     def add_free(count: int, first: int) -> None:
         for number in range(first, first + count):  # 담당 없는 관심군 학생 (3학년 8반)
             db.add(Student(name=f"담당없음{number}", school_year=current_school_year(), grade=3, class_no=8, number=number, counselor_id=None, concern_group="general"))

@@ -112,6 +112,8 @@ def build_student_rows(db: Session, counselor: Counselor, now: datetime) -> Stud
         run = latest_run.get(student.id)
         rows.append({
             **student_brief(student),  # 번호 · 코드 · 이름 · 학년 · 관심군 · 동의 — 케이스 상세의 학생 모양과 한 곳에서(칸이 늘 때 빠뜨리지 않게, P5-6 검토)
+            "school_year": student.school_year,  # 표의 학년도 · 성별 칸 (F18-g) — 목록 줄에만
+            "gender": student.gender,
             "latest_case": latest_case,
             "latest_run": {
                 "id": run.id,

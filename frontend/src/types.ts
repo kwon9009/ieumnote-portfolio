@@ -37,8 +37,10 @@ export type StudentListItem = {
     display_code: string                // '2-1-07' 학년-반-번호 — 서버가 자리에서 계산 (4-9)
     name: string
     grade: number
-    concern_group: ConcernGroup | null
-    suicide_risk: boolean
+    school_year: number                 // 학년도 — 표의 '학년도' 칸 (F18-g)
+    gender: "M" | "F" | null           // 성별 — 표의 '성별' 칸 (F18-g)
+    concern_group: ConcernGroup | null  // 정서행동특성검사 관심군 — 표의 '정서행동특성검사' 칸
+    suicide_risk: boolean               // 같은 검사의 자살위험 — 표의 '자살위험' 칸
     consent_at: string | null  // 상담 동의일 — null = 확인 전 (P5-6)
     under_14: boolean
     latest_case: CaseSummary | null     // 케이스가 한 번도 없던 학생은 null
@@ -149,14 +151,9 @@ export type Agency = {
     note: string | null
 }
 
-// 학생 고치기 (schemas/student.py의 StudentUpdate, 4-9-b · d · P5-6): 보낸 칸만 바뀐다. birth_date · concern_group의 null = 비우기, consent_at · consent_by는 둘 다 null일 때만 '확인 전'(하나만 null이면 422)
-export type StudentUpdate = {
-    name?: string
-    grade?: number
-    class_no?: number
-    number?: number
-    school_year?: number
-    birth_date?: string | null
+// 등록과 고치기가 함께 받는 칸 (schemas/student.py의 IntakeFields, F18-g 결정 93): 전부 선택. 안 보낸 칸은 그대로(고치기) · 비어 있음(등록).
+// concern_group의 null = 비우기, consent_at · consent_by는 둘 다 null일 때만 '확인 전'(하나만 null이면 422)
+export type StudentIntake = {
     concern_group?: ConcernGroup | null
     suicide_risk?: boolean
     consent_at?: string | null   // 동의일 · 동의자는 함께 — 둘 다 null이면 '확인 전' (P5-6)
@@ -168,6 +165,16 @@ export type StudentUpdate = {
     memo?: string | null
     recording_consent_at?: string | null   // 보호자 녹음 동의일 (F12) — null = 확인 전
     recording_consent_note?: string | null // 목적 · 활용 범위 · 보관 기간 한 줄
+}
+
+// 학생 고치기 (schemas/student.py의 StudentUpdate, 4-9-b · d · P5-6): 보낸 칸만 바뀐다. birth_date의 null = 비우기
+export type StudentUpdate = StudentIntake & {
+    name?: string
+    grade?: number
+    class_no?: number
+    number?: number
+    school_year?: number
+    birth_date?: string | null
 }
 
 // GET /api/cases/{id}의 응답 (schemas/case.py의 CaseDetail)
@@ -561,8 +568,6 @@ export type MemoOut = {
 export type DashboardCounts = {
     suicide_outside: number         // 진행 중 케이스가 없는 내 학생 중 자살위험 — 표에서 진행 중 바로 뒤로 앞당긴 줄 (F4-2)
     priority_outside: number        // 같은 자리의 우선관리군(자살위험이 아닌)
-    unassigned_suicide: number      // 담당 없는 학생 중 자살위험 — 학생 목록 '담당 없음' 칩과 같은 계산, 수만
-    unassigned_priority: number     // 담당 없는 학생 중 우선관리군(자살위험이 아닌)
     unacked_alerts: number         // 아직 확인하지 않은 알림 전체 수 ('미확인 N' 배지)
     newest_unacked_id: number | null // 가장 최근 미확인 알림 번호 (폴링 비교용)
 }
@@ -623,38 +628,20 @@ export type BackupStatus = {
     attention: BackupAttention
 }
 
-// 전교생 찾기의 한 줄 (schemas/student.py의 RosterItem, 4-9-b) — 누구인지 · 자리 · 담당만. 관심군 · 위험 · 동의는 오지 않는다(열람 기록 없는 명단, F4-1)
+// 전교생 명단의 한 줄 (schemas/student.py의 RosterItem, 4-9-b) — 누구인지 · 자리 · 담당만. 관심군 · 위험 · 동의는 오지 않는다(열람 기록 없는 명단, F4-1).
+// 학급 실시의 반 명단, 등록 화면의 자리 확인(F18-g)에 쓴다
 export type RosterItem = {
     id: number
     display_code: string            // '2-1-07'
     name: string
     grade: number
-    class_no: number                // 학년 · 반으로 거를 때 (F4 학년 칩)
-    counselor_name: string | null   // 담당 상담사 이름. null = 담당 없음 — 접수 · 검사 · 일정을 시작하면 내 학생 (결정 17)
+    class_no: number                // 학년 · 반으로 거를 때
+    counselor_name: string | null   // 담당 상담사 이름. null = 담당 없음(명단에만 있다) — 등록하거나 접수 · 검사 · 일정을 시작하면 내 학생 (결정 17 · 93)
     is_mine: boolean
 }
 
-// 담당 없는 학생 한 줄 (schemas/student.py의 UnassignedItem, F4-2-b): 누구인지 · 자리 + 관심군 — 학생 목록의 '담당 없음'(관심군이 앞에)
-export type UnassignedItem = {
-    id: number
-    display_code: string
-    name: string
-    grade: number
-    class_no: number
-    concern_group: ConcernGroup | null
-    suicide_risk: boolean
-}
-
-// 담당 없는 학생 수 (schemas/student.py의 UnassignedCounts, F4-2-b): '담당 없음' 칩 — 누구인지는 없다
-export type UnassignedCounts = {
-    total: number
-    concern: number   // 관심군 — 일반관리군 · 우선관리군 · 자살위험
-    urgent: number    // 우선관리군 또는 자살위험
-    suicide: number   // 자살위험
-}
-
-// 학생 한 명 등록 (schemas/student.py의 StudentCreate). 학년도는 등록 화면에서 고른 값(비우면 올해), 생년월일은 선택
-export type StudentCreate = {
+// 학생 한 명 등록 (schemas/student.py의 StudentCreate, F18-g): 이름 · 자리는 꼭, 학생 정보의 칸(StudentIntake)은 선택. 학년도는 등록 화면에서 고른 값(비우면 올해), 생년월일은 선택
+export type StudentCreate = StudentIntake & {
     name: string
     grade: number
     class_no: number

@@ -1,4 +1,4 @@
-"""학생 등록 (4-9-b): 한 명 등록 · 고치기 · CSV 일괄 등록 · 전교생 찾기, 그리고 첫 행동 때 자동 담당(결정 17)."""
+"""학생 등록 (4-9-b, F18-g): 한 명 등록(= 내 담당, 결정 93) · 고치기 · CSV 명단 · 전교생 명단, 그리고 명단의 학생에게 첫 행동을 하면 자동 담당(결정 17)."""
 from datetime import date, datetime, time, timedelta
 
 import pytest
@@ -33,7 +33,7 @@ def student_named(db, name: str) -> Student:
 
 
 def add_unassigned(db, name: str, seat: str) -> int:
-    """담당 없는 학생(CSV로 올린 것과 같은 상태)을 하나 넣고 번호를 돌려준다."""
+    """담당 없는 학생(CSV 명단으로 올린 것과 같은 상태)을 하나 넣고 번호를 돌려준다."""
     grade, class_no, number = (int(part) for part in seat.split("-"))
     student = Student(name=name, school_year=current_school_year(), grade=grade, class_no=class_no, number=number, counselor_id=None)
     db.add(student)
@@ -47,21 +47,88 @@ def counselor_id_of(db, email: str) -> int:
 
 # ── 한 명 등록 ─────────────────────────────────────────────
 
-def test_create_student_is_unassigned_until_the_first_action(client, login_as, db):
-    """한 명 등록 — 이름은 앞뒤 공백을 떼고, 학년도를 비우면 올해, 담당은 아직 없다(규칙 하나: 일을 시작한 사람이 담당). 접수하면 내 표에 들어온다."""
-    me = login_as(ME)
+def test_create_student_makes_them_mine_right_away(client, login_as, db):
+    """한 명 등록 (F18-g, 결정 93) — 이름은 앞뒤 공백을 떼고, 학년도를 비우면 올해, 등록한 상담사의 담당이라 바로 내 표에 들어온다. 다른 상담사에겐 404."""
+    me, other = login_as(ME), login_as(OTHER)
 
     response = client.post("/api/students", json={"name": " 김새벽 ", "grade": 1, "class_no": 1, "number": 3, "birth_date": "2013-04-02"}, headers=me)
 
     assert response.status_code == 201, response.text
     body = response.json()
     assert (body["display_code"], body["name"], body["grade"], body["school_year"], body["class_no"], body["number"], body["birth_date"], body["counselor_name"], body["is_mine"]) \
-        == ("1-1-03", "김새벽", 1, current_school_year(), 1, 3, "2013-04-02", None, False)
-    assert "1-1-03" not in my_codes(client, me)
+        == ("1-1-03", "김새벽", 1, current_school_year(), 1, 3, "2013-04-02", "테스트상담사", True)
+    assert "1-1-03" in my_codes(client, me)
+    row = next(r for r in client.get("/api/students", headers=me).json() if r["display_code"] == "1-1-03")
+    assert (row["school_year"], row["gender"], row["concern_group"], row["suicide_risk"], row["latest_case"]) == (current_school_year(), None, None, False, None)
     log = db.query(AuditLog).filter(AuditLog.action == "create_student").one()
     assert (log.counselor_id, log.target_type, log.target_id) == (counselor_id_of(db, ME), "student", body["id"])
-    assert client.post(f"/api/students/{body['id']}/cases", json={}, headers=me).status_code == 201
-    assert "1-1-03" in my_codes(client, me)
+    assert db.query(AuditLog).filter(AuditLog.action == "claim_student").count() == 0  # 새 줄은 처음부터 내 학생 — 담당이 '된' 기록이 아니다
+    assert client.get(f"/api/students/{body['id']}", headers=other).status_code == 404
+
+
+INTAKE = {
+    "gender": "F", "concern_group": "priority", "suicide_risk": True, "consent_at": "2026-03-05", "consent_by": "guardian",
+    "phone": "010-0000-0103", "guardians": [{"relation": "어머니", "name": "김보라", "phone": "010-0000-1103"}],
+    "agencies": [{"kind": "wee_center", "name": "교육지원청 Wee센터", "contact": None, "phone": None, "referred_on": "2026-04-01", "note": None}],
+    "memo": "보호자 연락은 저녁에", "recording_consent_at": "2026-03-05", "recording_consent_note": "수퍼비전용",
+}
+
+
+def test_create_takes_the_student_info_fields_too(client, login_as, db):
+    """등록 양식은 학생 정보 창과 같은 칸을 다 받는다 (F18-g): 성별 · 정서행동특성검사 · 상담 동의 · 연락처 묶음 · 메모 · 녹음 동의가 저장되고 응답과 목록 줄에 실린다."""
+    me = login_as(ME)
+
+    response = client.post("/api/students", json={"name": "김새벽", "grade": 1, "class_no": 1, "number": 3, "birth_date": "2013-04-02", **INTAKE}, headers=me)
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert {key: body[key] for key in INTAKE} == INTAKE
+    row = next(r for r in client.get("/api/students", headers=me).json() if r["display_code"] == "1-1-03")
+    assert (row["gender"], row["concern_group"], row["suicide_risk"], row["consent_at"]) == ("F", "priority", True, "2026-03-05")
+    stored = student_named(db, "김새벽")
+    assert (stored.gender, stored.concern_group, stored.suicide_risk, stored.phone, stored.memo) == ("F", "priority", True, "010-0000-0103", "보호자 연락은 저녁에")
+
+
+def test_create_rejects_a_consent_that_breaks_the_rule_and_writes_nothing(client, login_as, db):
+    """등록 때의 상담 동의도 고치기와 같은 규칙 (P5-6): 만 14세 미만의 '학생 본인' 동의는 422 — 학생 줄도 만들지 않는다."""
+    me = login_as(ME)
+
+    response = client.post("/api/students", json={"name": "김새벽", "grade": 1, "class_no": 1, "number": 3, "birth_date": "2018-04-02",
+                                                  "consent_at": "2026-03-05", "consent_by": "student"}, headers=me)
+
+    assert response.status_code == 422
+    assert "보호자" in response.json()["detail"]
+    assert db.query(Student).filter_by(name="김새벽").count() == 0
+
+
+def test_create_on_a_roster_seat_with_the_same_name_registers_that_student(client, login_as, db):
+    """명단(CSV)으로만 올라온 학생의 자리에 같은 이름으로 등록하면 새 줄 대신 그 학생이 내 담당이 되고 칸이 채워진다 (F18-g, 결정 93).
+    공백만 다른 이름('홍 길동')도 같은 학생. 담당이 된 기록(claim_student)과 고친 기록(update_student)이 남고, 다른 상담사에겐 404."""
+    me, other = login_as(ME), login_as(OTHER)
+    free_id = add_unassigned(db, "홍길동", "1-1-09")
+
+    response = client.post("/api/students", json={"name": "홍 길동", "grade": 1, "class_no": 1, "number": 9, "gender": "M", "concern_group": "general"}, headers=me)
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert (body["id"], body["name"], body["is_mine"], body["counselor_name"], body["gender"], body["concern_group"]) == (free_id, "홍 길동", True, "테스트상담사", "M", "general")
+    assert db.query(Student).filter_by(school_year=current_school_year(), grade=1, class_no=1, number=9).count() == 1
+    assert "1-1-09" in my_codes(client, me)
+    assert client.get(f"/api/students/{free_id}", headers=other).status_code == 404
+    actions = [(log.action, log.target_id) for log in db.query(AuditLog).filter(AuditLog.target_type == "student", AuditLog.target_id == free_id).order_by(AuditLog.id)]
+    assert actions == [("claim_student", free_id), ("update_student", free_id)]
+
+
+def test_create_on_a_seat_that_is_already_mine_or_someone_elses_is_409(client, login_as, db):
+    """같은 이름이라도 이미 내 학생이면 '이미 등록한 학생', 다른 상담사의 학생이면 누구 담당인지 — 둘 다 409이고 아무것도 바뀌지 않는다."""
+    me = login_as(ME)
+
+    mine = client.post("/api/students", json={"name": "강하루", "grade": 2, "class_no": 1, "number": 7}, headers=me)
+    others = client.post("/api/students", json={"name": "문소율", "grade": 1, "class_no": 1, "number": 2}, headers=me)
+
+    assert (mine.status_code, mine.json()["detail"]) == (409, "이미 등록한 학생입니다: 2-1-07 강하루")
+    assert (others.status_code, others.json()["detail"]) == (409, "다른상담사 선생님이 담당하는 학생입니다: 1-1-02 문소율")
+    assert db.query(AuditLog).filter(AuditLog.action.in_(["create_student", "claim_student", "update_student"])).count() == 0
 
 
 def test_create_rejects_a_taken_seat_but_allows_the_same_seat_next_year(client, login_as):
@@ -224,66 +291,14 @@ def test_roster_rows_carry_no_sensitive_fields(client, login_as, db):
 
 # ── 담당 없는 학생 (F4-2-b) ───────────────────────────────
 
-def test_unassigned_lists_free_students_this_year_with_concern_groups_first(client, login_as, db):
-    """'담당 없음' 보기: 올해 명단의 담당 없는 학생만(내 학생 · 남의 학생 · 다른 학년도는 빼고) — 자살위험 → 우선관리군 → 일반관리군 → 나머지,
-    그 안은 자리순. 관심군이 실리므로 열람 기록 한 줄 — 누가 열었는지(상담사)까지."""
+def test_the_unassigned_list_is_gone(client, login_as, db):
+    """'담당 없음' 목록과 수 주소는 없다 (F18-g, 결정 93) — 명단에만 있는 학생은 학생 목록에도, 어느 수에도 실리지 않는다. 'unassigned'는 학생 번호가 아니다."""
     me = login_as(ME)
-    for name, seat, group, suicide in [("나머지", "1-1-09", None, False), ("일반", "1-2-01", "general", False), ("우선", "3-1-01", "priority", False),
-                                       ("자살뒤", "2-2-02", None, True), ("자살앞", "1-5-02", "priority", True), ("우선앞", "1-3-03", "priority", False)]:
-        student = db.get(Student, add_unassigned(db, name, seat))
-        student.concern_group, student.suicide_risk = group, suicide
-        db.commit()  # 아래 student_named가 expire_all로 저장 전 값을 버리지 않게
-    db.add(Student(name="내년", school_year=current_school_year() + 1, grade=1, class_no=4, number=4, counselor_id=None, concern_group="priority"))
-    db.add(Student(name="작년", school_year=current_school_year() - 1, grade=1, class_no=4, number=5, counselor_id=None, concern_group="priority"))  # 진급 처리 전에 남은 줄
-    haru, soyul = student_named(db, "강하루"), student_named(db, "문소율")  # 내 학생 · 남의 학생 — 관심군이어도 '담당 없음'이 아니다
-    haru.concern_group = soyul.concern_group = "priority"
-    db.commit()
+    add_unassigned(db, "홍길동", "1-1-09")
 
-    rows = client.get("/api/students/unassigned", headers=me).json()
-
-    assert [(row["display_code"], row["name"], row["concern_group"], row["suicide_risk"]) for row in rows] == [
-        ("1-5-02", "자살앞", "priority", True), ("2-2-02", "자살뒤", None, True), ("1-3-03", "우선앞", "priority", False),
-        ("3-1-01", "우선", "priority", False), ("1-2-01", "일반", "general", False), ("1-1-09", "나머지", None, False)]
-    assert all(set(row) == {"id", "display_code", "name", "grade", "class_no", "concern_group", "suicide_risk"} for row in rows)
-    [log] = db.query(AuditLog).filter_by(action="list_unassigned").all()
-    assert (log.counselor_id, log.target_type, log.target_id) == (counselor_id_of(db, ME), "counselor", counselor_id_of(db, ME))
-
-
-def test_unassigned_counts_are_numbers_only_and_leave_no_audit_row(client, login_as, db):
-    """'담당 없음' 칩의 수: 올해 담당 없는 학생 전원 · 관심군 · 우선관리군(자살위험 포함) · 자살위험 — 누구인지 없이 수만이라 열람 기록이 없다.
-    내 학생 · 다른 학년도는 세지 않는다."""
-    me = login_as(ME)
-    for name, seat, group, suicide in [("나머지", "1-1-09", None, False), ("일반", "1-2-01", "general", False), ("우선", "3-1-01", "priority", False),
-                                       ("자살만", "2-2-02", None, True), ("자살우선", "1-5-02", "priority", True)]:
-        student = db.get(Student, add_unassigned(db, name, seat))
-        student.concern_group, student.suicide_risk = group, suicide
-        db.commit()
-    db.add(Student(name="작년", school_year=current_school_year() - 1, grade=1, class_no=4, number=5, counselor_id=None, concern_group="priority", suicide_risk=True))
-    student_named(db, "강하루").suicide_risk = True  # 내 학생 — 세지 않는다
-    db.commit()
-
-    counts = client.get("/api/students/unassigned/counts", headers=me)
-
-    assert counts.status_code == 200
-    assert counts.json() == {"total": 5, "concern": 4, "urgent": 3, "suicide": 2}
-    assert db.query(AuditLog).filter(AuditLog.action.like("%unassigned%")).count() == 0
-    assert client.get("/api/students/unassigned/counts").status_code == 401
-
-
-def test_unassigned_drops_a_student_once_someone_takes_them(client, login_as, db):
-    """접수하면 그 상담사의 학생이 되어 '담당 없음'에서 빠진다 — 다른 상담사 화면에서도."""
-    me, other = login_as(ME), login_as(OTHER)
-    free_id = add_unassigned(db, "홍길동", "1-1-09")
-    assert [row["id"] for row in client.get("/api/students/unassigned", headers=other).json()] == [free_id]
-
-    assert client.post(f"/api/students/{free_id}/cases", json={}, headers=me).status_code == 201
-
-    assert client.get("/api/students/unassigned", headers=me).json() == []
-    assert client.get("/api/students/unassigned", headers=other).json() == []
-
-
-def test_unassigned_needs_login(client):
-    assert client.get("/api/students/unassigned").status_code == 401
+    assert client.get("/api/students/unassigned", headers=me).status_code == 422  # 학생 번호 자리에 글자 — 주소가 없다
+    assert client.get("/api/students/unassigned/counts", headers=me).status_code == 404
+    assert "1-1-09" not in my_codes(client, me)
 
 
 # ── 첫 행동 때 자동 담당 (결정 17) ─────────────────────────────
