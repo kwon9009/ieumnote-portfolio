@@ -5256,8 +5256,10 @@ p.assess-sheet {
   }
 
   body:has(.assess-sheet-print) .app-notices,
-  body:has(.drawing-form) .app-notices {
-    display: none !important;  /* 검사지 · 기록지 앞에 어떤 상자도 남기지 않는다 — 시연 표시 줄이 앞에 남으면 이름 페이지(@page sheet)로 바뀌는 자리에서 쪽이 갈려 빈 첫 장이 나왔다 (F18-d). 기록지는 빈 양식이라 시연 표시가 필요 없다 (F18-e) */
+  body:has(.drawing-form) .app-notices,
+  body:has(.exports) .app-notices {
+    display: none !important;  /* 검사지 · 기록지 앞에 어떤 상자도 남기지 않는다 — 시연 표시 줄이 앞에 남으면 이름 페이지(@page sheet)로 바뀌는 자리에서 쪽이 갈려 빈 첫 장이 나왔다 (F18-d). 기록지는 빈 양식이라 시연 표시가 필요 없다 (F18-e).
+       실적 내보내기의 장 다섯(대장 · 검사 결과는 @page wide, 상담기록 · 확인서 · 실적 집계는 @page doc)도 같은 까닭으로 첫 장이 시연 표시만 찍힌 빈 장이었다 — 이름 페이지를 쓰는 인쇄물 앞에는 알림 줄을 두지 않는다 (F20-e, 사용자 피드백 2026-11-10) */
   }
 
   .assess-sheet-print {
