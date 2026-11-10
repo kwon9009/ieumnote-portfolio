@@ -4689,10 +4689,14 @@ p.assess-sheet {
   white-space: pre-wrap;
 }
 
-.doc-sessions {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+/* 상담 일시 칸은 회기마다 한 줄. 칸(td)을 flex로 두면 표의 칸이 아니게 되어 제 테두리를 따로 그리고, 옆 칸의 선과 겹쳐 두 겹으로 찍힌다.
+   그래서 칸은 그대로 두고 줄(span)을 block으로 쌓는다 (F20-f) */
+.doc-session {
+  display: block;
+}
+
+.doc-session + .doc-session {
+  margin-top: 2px;
 }
 
 .session-table {
