@@ -32,3 +32,6 @@ dist/
 # 화면 시험 결과물 (frontend/e2e/README.md)
 frontend/e2e/out/
 frontend/e2e/profiles/
+
+# Word, Excel이 문서를 여는 동안 만드는 잠금 파일
+~$*
