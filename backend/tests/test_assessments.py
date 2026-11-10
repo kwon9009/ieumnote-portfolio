@@ -26,7 +26,7 @@ def test_builtin_assessments_are_listed_with_what_the_start_screen_needs(client,
 
     assert response.status_code == 200
     by_id = {row["id"]: row for row in response.json()}
-    assert sorted(by_id) == ["gad_7", "pc_ptsd_5", "phq_9", "phq_a"]   # F18-b: PHQ-9(한국어 공식판) · F18-c: PC-PTSD-5(자체 번역, 종이만)
+    assert sorted(by_id) == ["cats_2", "gad_7", "pc_ptsd_5", "phq_9", "phq_a"]   # F18-b: PHQ-9(한국어 공식판) · F18-c: PC-PTSD-5(자체 번역, 종이만) · F19-a: CATS-2(자체 번역)
     assert {key: by_id["phq_a"][key] for key in ("name", "topic", "item_count", "minutes", "has_crisis_item", "builtin")} == {
         "name": "PHQ-A", "topic": "우울", "item_count": 9, "minutes": 5, "has_crisis_item": True, "builtin": True}
     assert (by_id["gad_7"]["item_count"], by_id["gad_7"]["has_crisis_item"]) == (7, False)
@@ -49,4 +49,4 @@ def test_only_usable_assessments_are_listed(client, login_as, db):
 
     rows = client.get("/api/assessments", headers=login_as("test@school.kr")).json()
 
-    assert [(row["id"], row["builtin"]) for row in rows] == [("pc_ptsd_5", True), ("phq_9", True), ("phq_a", True), ("my_scale", False)]
+    assert [(row["id"], row["builtin"]) for row in rows] == [("cats_2", True), ("pc_ptsd_5", True), ("phq_9", True), ("phq_a", True), ("my_scale", False)]

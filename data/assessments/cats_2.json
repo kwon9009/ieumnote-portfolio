@@ -1,0 +1,232 @@
+{
+  "id": "cats_2",
+  "name": "CATS-2",
+  "full_name": "Child and Adolescent Trauma Screen 2 (아동 청소년 외상 후 스트레스 선별, 자기보고 7~17세, 원판 자체 번역)",
+  "topic": "외상",
+  "minutes": 10,
+  "version": "0.1",
+  "license_note": "원판 CATS-2(Sachser 외 2022, Eur J Psychotraumatol 13:2105580) 논문 본문: 'The CATS-2 is a license-free instrument and is freely accessible'. 양식은 밤베르크대 아동청소년정신의학과 사이트에 18개 언어로 공개(한국어 없음), 양식 파일에 저작권 문구 없음. 한국어 문항은 원판 자기보고(7~17세)를 자체 번역한 것(국내 미검증). 한국판 K-CATS-2(한국트라우마연구교육원 2024)는 보지 않았고 쓰지 않는다. 1차판은 증상 20문항(세부 진술 포함 25줄)만이고 사건 목록 15개와 생활 지장 질문 5개는 상담사가 면담으로 확인한다. 상업 프로그램 탑재는 원저자 확인 전(조사 기록의 메일 초안).",
+  "license_confirmed": false,
+  "print_allowed": false,
+  "print_source": "CATS-2 (Sachser 외 2022, 공개 원판), 한국어 문항: 원판 자체 번역(국내 미검증)",
+  "target": "만 7~17세 자기보고(원판 기준). 어떤 일을 겪었는지는 상담사가 먼저 확인한다. 보호자용은 아직 없음",
+  "instruction": "지난 4주 동안 다음과 같은 생각이나 느낌, 어려움이 얼마나 자주 있었나요? '그 일'은 내가 겪은 무섭거나 힘든 일(큰 사고나 재난, 폭력이나 학대, 따돌림, 원하지 않은 성적인 일, 가까운 사람의 갑작스러운 죽음 같은 일)을 말합니다.",
+  "timeframe_days": 28,
+  "scale": [
+    {
+      "value": 0,
+      "label": "전혀 없음"
+    },
+    {
+      "value": 1,
+      "label": "가끔"
+    },
+    {
+      "value": 2,
+      "label": "자주"
+    },
+    {
+      "value": 3,
+      "label": "거의 항상"
+    }
+  ],
+  "items": [
+    {
+      "no": 1,
+      "source_no": "1",
+      "text": "그 일에 대한 괴로운 생각이나 기억이 불쑥 떠올랐다",
+      "crisis_flag": false
+    },
+    {
+      "no": 2,
+      "source_no": "2",
+      "text": "그 일이 생각나는 나쁜 꿈을 꾸었다",
+      "crisis_flag": false
+    },
+    {
+      "no": 3,
+      "source_no": "3",
+      "text": "그 일의 장면이 머릿속에 떠올라, 마치 지금 다시 일어나는 것처럼 느껴졌다",
+      "crisis_flag": false
+    },
+    {
+      "no": 4,
+      "source_no": "4",
+      "text": "그 일이 생각나면 몹시 속상하고 괴로웠다",
+      "crisis_flag": false
+    },
+    {
+      "no": 5,
+      "source_no": "5",
+      "text": "그 일이 생각나면 몸에 강한 반응이 왔다(땀이 나거나, 심장이 빨리 뛰거나, 배가 아픈 것)",
+      "crisis_flag": false
+    },
+    {
+      "no": 6,
+      "source_no": "6",
+      "text": "그 일을 생각하지 않으려고, 또는 그 일에 대한 감정을 느끼지 않으려고 애썼다",
+      "crisis_flag": false
+    },
+    {
+      "no": 7,
+      "source_no": "7",
+      "text": "그 일이 생각나게 하는 것(사람, 장소, 물건, 상황, 이야기)을 피했다",
+      "crisis_flag": false
+    },
+    {
+      "no": 8,
+      "source_no": "8",
+      "text": "그 일의 일부분이 기억나지 않았다",
+      "crisis_flag": false
+    },
+    {
+      "no": 9,
+      "source_no": "9a",
+      "group": "9",
+      "text": "이런 생각이 들었다. 나는 앞으로 좋은 삶을 살지 못할 것이다",
+      "crisis_flag": false
+    },
+    {
+      "no": 10,
+      "source_no": "9b",
+      "group": "9",
+      "text": "이런 생각이 들었다. 다른 사람들을 믿을 수 없다",
+      "crisis_flag": false
+    },
+    {
+      "no": 11,
+      "source_no": "9c",
+      "group": "9",
+      "text": "이런 생각이 들었다. 세상은 안전하지 않다",
+      "crisis_flag": false
+    },
+    {
+      "no": 12,
+      "source_no": "9d",
+      "group": "9",
+      "text": "이런 생각이 들었다. 나는 부족한 사람이다",
+      "crisis_flag": false
+    },
+    {
+      "no": 13,
+      "source_no": "10a",
+      "group": "10",
+      "text": "그 일이 일어난 것을 내 탓이라고 생각했다",
+      "crisis_flag": false
+    },
+    {
+      "no": 14,
+      "source_no": "10b",
+      "group": "10",
+      "text": "그 사람 잘못이 아닌데도, 그 일이 일어난 것을 다른 사람 탓으로 돌렸다",
+      "crisis_flag": false
+    },
+    {
+      "no": 15,
+      "source_no": "11",
+      "text": "괴로운 감정(두려움, 화, 죄책감, 수치심)을 자주 느꼈다",
+      "crisis_flag": false
+    },
+    {
+      "no": 16,
+      "source_no": "12",
+      "text": "전에는 하던 일들을 하고 싶지 않았다",
+      "crisis_flag": false
+    },
+    {
+      "no": 17,
+      "source_no": "13",
+      "text": "사람들과 가깝게 느껴지지 않았다",
+      "crisis_flag": false
+    },
+    {
+      "no": 18,
+      "source_no": "14",
+      "text": "행복한 감정을 느낄 수 없었다",
+      "crisis_flag": false
+    },
+    {
+      "no": 19,
+      "source_no": "15a",
+      "group": "15",
+      "text": "속상할 때 마음을 가라앉히기가 매우 어려웠다",
+      "crisis_flag": false
+    },
+    {
+      "no": 20,
+      "source_no": "15b",
+      "group": "15",
+      "text": "화가 났다. 화를 터뜨리거나 다른 사람에게 화풀이를 했다",
+      "crisis_flag": false
+    },
+    {
+      "no": 21,
+      "source_no": "16",
+      "text": "위험한 행동을 했다",
+      "crisis_flag": false
+    },
+    {
+      "no": 22,
+      "source_no": "17",
+      "text": "지나치게 조심했다(주위에 누가 있는지 살폈다)",
+      "crisis_flag": false
+    },
+    {
+      "no": 23,
+      "source_no": "18",
+      "text": "깜짝깜짝 잘 놀랐다",
+      "crisis_flag": false
+    },
+    {
+      "no": 24,
+      "source_no": "19",
+      "text": "집중하기 어려웠다",
+      "crisis_flag": false
+    },
+    {
+      "no": 25,
+      "source_no": "20",
+      "text": "잠들기 어렵거나, 자다가 자주 깼다",
+      "crisis_flag": false
+    }
+  ],
+  "scoring": {
+    "method": "sum",
+    "min_score": 0,
+    "max_score": 60,
+    "bands": [
+      {
+        "min": 0,
+        "max": 14,
+        "label": "정상 범위",
+        "guidance": "임상적으로 높지 않음. 겪은 일은 면담으로 확인"
+      },
+      {
+        "min": 15,
+        "max": 20,
+        "label": "중간 수준",
+        "guidance": "외상 관련 고통이 중간 수준. 경과 관찰, 재검사 권장"
+      },
+      {
+        "min": 21,
+        "max": 24,
+        "label": "선별 양성",
+        "guidance": "고통이 높음(선별 기준 21점 이상). 추가 평가와 전문기관 연계 검토"
+      },
+      {
+        "min": 25,
+        "max": 60,
+        "label": "PTSD 가능성",
+        "guidance": "고통이 매우 높음. PTSD 가능성이 큼. 전문기관 연계 권장"
+      }
+    ],
+    "cutoff": 21,
+    "cutoff_note": "원판 채점표(Sachser 외 2022): 15점 미만 정상, 15~20 중간, 21점 이상 선별 양성, 25점 이상 PTSD 가능성. 9번, 10번, 15번처럼 진술이 여럿인 문항은 가장 높은 점수 하나만 센다(문항 20개, 총점 0~60). 한국판 K-CATS-2 타당화(김보경 외 2024)는 아동 21점, 청소년 24점을 보고(참고).",
+    "cutoff_basis": "CATS-2 자기보고 양식 3쪽 'Dimensional scoring' (Sachser 외 2022): 'Sum of symptom items #1 to #20. Only count the highest score for #9; #10 and #15.' 구간 'Score <15 Normal. Not clinically elevated / 15-20 Moderate trauma-related distress / ≥21 Elevated distress. Positive screening threshold / ≥25 High trauma-related distress. Probable PTSD'. 논문 본문: 'CATS-2 DSM-5 PTSD scores of ≥21 (screening) to ≥25 (diagnostic)'. ICD-11 PTSD와 복합 PTSD 점수는 1차판에서 내지 않는다(복합 PTSD 절단점은 원저자가 검증 전).",
+    "missing_rule": {
+      "method": "none",
+      "source": "원판 양식과 논문에 무응답 규칙 없음. 한 문항이라도 건너뛰면 총점 산출 불가"
+    }
+  },
+  "crisis_rule": null
+}

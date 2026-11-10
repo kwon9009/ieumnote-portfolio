@@ -41,6 +41,66 @@ def phq_a():
 
 
 @pytest.fixture
+def cats_2():
+    return load("cats_2")
+
+
+# ── 묶음(group) 규칙 (F19-a, 결정 95): CATS-2 9번(진술 넷) · 10번 · 15번은 가장 높은 점수 하나만 센다 ──
+
+def test_cats_2_counts_only_the_highest_statement_of_a_group(cats_2):
+    """9번 묶음(우리 번호 9~12)에 3 · 1 · 0 · 2라고 답하면 묶음 점수는 3 하나 — 네 진술을 다 더한 6이 아니다. 나머지는 0이라 총점 3."""
+    values = [0] * 25
+    values[8:12] = [3, 1, 0, 2]
+    result = score(cats_2, answers(*values))
+
+    assert (result.total, result.band_label) == (3, "정상 범위")
+    assert result.item_scores[9] == 3 and result.item_scores[12] == 2  # 문항별 점수는 그대로 남는다(결과 화면)
+
+
+def test_cats_2_max_score_is_twenty_units_times_three(cats_2):
+    """25줄이지만 채점 단위는 20개(묶음 셋이 각각 하나) — 전부 3이면 60, 구간은 'PTSD 가능성'. 절단점 21은 '선별 양성'의 시작."""
+    assert score(cats_2, answers(*[3] * 25)).total == 60
+    assert score(cats_2, answers(*[3] * 25)).band_label == "PTSD 가능성"
+    assert cats_2["scoring"]["max_score"] == 60 and cats_2["scoring"]["cutoff"] == 21
+    assert score(cats_2, answers_with_total(cats_2, 21)).band_label == "선별 양성"
+
+
+def test_cats_2_has_no_missing_rule_and_no_crisis_item(cats_2):
+    """원판에 무응답 규칙과 위기 문항이 없다 — 한 진술이라도 건너뛰면 총점 없음, 위기 알림은 나지 않는다."""
+    result = score(cats_2, skipped(answers(*[3] * 25), 12))
+
+    assert (result.total, result.prorated, result.crisis) == (None, False, False)
+
+
+def test_group_members_need_not_be_answered_together_for_proration(phq_a):
+    """묶음이 있는 검사가 비례 환산을 쓰면 단위로 센다: 9문항을 1~3(묶음 'a') + 4~9로 두면 단위 7개. 묶음의 두 진술을 건너뛰어도 한 진술이 답했으면 그 단위는 답한 것이라
+    총점은 환산 없이 그대로(8 × 7 ÷ 7). 다만 건너뛴 진술이 있으니 '환산' 표시는 남는다 — 건너뛴 진술이 더 높았을 수 있다는 것을 결과 화면이 알리게."""
+    definition = copy.deepcopy(phq_a)
+    for item in definition["items"][:3]:
+        item["group"] = "a"
+    definition["scoring"]["max_score"] = 21
+    definition["scoring"]["bands"][-1]["max"] = 21
+    check_definition(definition)
+    responses = skipped(answers(3, 1, 2, 1, 1, 1, 1, 1, 0), 2, 3)  # 묶음 'a'는 1번만 답함(3점), 나머지 단위 여섯은 1 · 1 · 1 · 1 · 1 · 0
+
+    result = score(definition, responses)
+
+    assert (result.total, result.prorated) == (8, True)  # 단위 일곱이 모두 답했으니 값은 3 + 5 = 8 그대로, 건너뛴 진술이 있어 '환산' 표시
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda d: d["items"][0].__setitem__("group", ""), "묶음 이름은 빈칸 아닌 글자"),
+    (lambda d: d["items"][0].__setitem__("group", "only"), "묶음 'only'에 문항이"),
+    (lambda d: [d["items"][i].__setitem__("group", "g") for i in (0, 1)], "채점 단위 8개"),
+])
+def test_broken_groups_are_caught(phq_a, change, message):
+    definition = copy.deepcopy(phq_a)
+    change(definition)
+    with pytest.raises(DefinitionError, match=message):
+        check_definition(definition)
+
+
+@pytest.fixture
 def gad_7():
     return load("gad_7")
 

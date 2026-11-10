@@ -4,6 +4,10 @@
   - 같은 입력이면 언제나 같은 결과 → 테스트가 쉽다
   - 종이 입력(A) · 화면 실시(B) · 문답형(P3)이 모두 이 함수를 쓴다 → 실시 방식에 따라 점수가 달라질 수 없다
   - AI가 끼어들어도 점수와 위기 판단은 이 코드가 정한다 → "AI는 전달자"가 코드로 보장된다 (DEV_FLOW 2-2)
+
+채점 단위(F19-a, 결정 95): 보통은 문항 하나가 단위 하나다. 정의의 문항에 group(묶음 이름)이 있으면 같은 이름의 문항들이 단위 하나이고
+그 가운데 가장 높은 점수만 센다 — CATS-2의 9번(진술 넷) · 10번 · 15번처럼 원판이 "Only count the highest score"라고 정한 문항.
+화면과 종이 입력은 진술마다 따로 묻고(문항 번호도 따로), 총점만 묶어서 센다.
 """
 import math
 from dataclasses import dataclass
@@ -62,14 +66,28 @@ def check_definition(definition: dict[str, Any]) -> None:
     options = [option.get("value") for option in definition.get("scale", [])]
     if not options or not all(_is_int(v) for v in options) or len(set(options)) != len(options):
         problems.append(f"보기 값은 겹치지 않는 정수여야 함: {options}")
+    # 묶음(group, F19-a): 이름은 빈칸 아닌 글자, 한 묶음에 문항 둘 이상 — 하나뿐이면 묶을 까닭이 없다(오타일 가능성)
+    groups: dict[str, list] = {}
+    for item in definition.get("items", []):
+        group = item.get("group")
+        if group is None:
+            continue
+        if not isinstance(group, str) or not group.strip():
+            problems.append(f"{item.get('no')}번 문항의 묶음 이름은 빈칸 아닌 글자여야 함: {group!r}")
+        else:
+            groups.setdefault(group, []).append(item.get("no"))
+    for name, members in groups.items():
+        if len(members) < 2:
+            problems.append(f"묶음 '{name}'에 문항이 {members} 하나뿐. 묶음은 둘 이상이어야 한다(가장 높은 점수 하나만 센다)")
+    unit_count = len(_units(definition))  # 채점 단위 수 — 묶음은 하나로
 
     scoring = definition.get("scoring", {})
     if scoring.get("method") != "sum":
         problems.append(f"지원하지 않는 채점 방식: {scoring.get('method')}")
     elif options and numbers:
-        lowest, highest = len(numbers) * min(options), len(numbers) * max(options)
+        lowest, highest = unit_count * min(options), unit_count * max(options)
         if (scoring.get("min_score"), scoring.get("max_score")) != (lowest, highest):
-            problems.append(f"점수 범위가 문항과 보기에 안 맞음: 정의 {scoring.get('min_score')}~{scoring.get('max_score')}, 계산 {lowest}~{highest}")
+            problems.append(f"점수 범위가 문항과 보기에 안 맞음: 정의 {scoring.get('min_score')}~{scoring.get('max_score')}, 계산 {lowest}~{highest} (채점 단위 {unit_count}개)")
         # 구간은 최저점부터 최고점까지 빈틈도 겹침도 없어야 한다 → 어떤 총점이든 구간이 딱 하나
         expected_min = lowest
         for band in scoring.get("bands", []):
@@ -218,11 +236,37 @@ def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _units(definition: dict[str, Any]) -> list[list[int]]:
+    """채점 단위의 문항 번호 묶음 (F19-a): 묶음 이름(item.group)이 없는 문항은 저마다 [번호] 하나, 같은 이름의 문항들은 한 목록 — 정의에 적힌 순서대로."""
+    units: list[list[int]] = []
+    by_group: dict[str, list[int]] = {}
+    for item in definition.get("items", []):
+        group = item.get("group")
+        if isinstance(group, str) and group.strip():
+            if group not in by_group:
+                by_group[group] = []
+                units.append(by_group[group])
+            by_group[group].append(item.get("no"))
+        else:
+            units.append([item.get("no")])
+    return units
+
+
+def _unit_scores(definition: dict[str, Any], item_scores: dict[int, int]) -> list[int]:
+    """답한 단위의 점수 — 묶음은 답한 진술 가운데 가장 높은 점수(원판 CATS-2: 'Only count the highest score'). 진술을 하나도 답하지 않은 묶음은 빠진다."""
+    scores: list[int] = []
+    for numbers in _units(definition):
+        answered = [item_scores[no] for no in numbers if no in item_scores]
+        if answered:
+            scores.append(max(answered))
+    return scores
+
+
 def _total(definition: dict[str, Any], item_scores: dict[int, int]) -> int:
     method = definition["scoring"]["method"]
     if method != "sum":
         raise DefinitionError(f"지원하지 않는 채점 방식: {method}")
-    return sum(item_scores.values())
+    return sum(_unit_scores(definition, item_scores))
 
 
 def _total_with_missing(definition: dict[str, Any], item_scores: dict[int, int], skipped: list[int]) -> tuple[int | None, bool]:
@@ -237,10 +281,11 @@ def _total_with_missing(definition: dict[str, Any], item_scores: dict[int, int],
 
 
 def _prorated(definition: dict[str, Any], item_scores: dict[int, int]) -> int:
-    """비례 환산: (답한 문항 합 × 전체 문항 수) ÷ 답한 문항 수를 가장 가까운 정수로 — 0.5는 올림.
+    """비례 환산: (답한 단위 합 × 전체 단위 수) ÷ 답한 단위 수를 가장 가까운 정수로 — 0.5는 올림. 묶음이 없으면 단위 = 문항.
     분수(Fraction)로 정확히 계산한다: 소수(float)로는 13.5가 13.4999…가 될 수 있고,
     파이썬 round()는 0.5를 짝수 쪽으로 보낸다(round(4.5) == 4) — 그러면 4/5 같은 구간 경계에서 결과가 갈린다."""
-    exact = Fraction(_total(definition, item_scores) * len(definition["items"]), len(item_scores))
+    answered = _unit_scores(definition, item_scores)
+    exact = Fraction(sum(answered) * len(_units(definition)), len(answered))
     return math.floor(exact + Fraction(1, 2))
 
 
