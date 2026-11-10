@@ -7,15 +7,15 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from ..core import login_guard
-from ..core.config import SESSION_MAX_MINUTES
+from ..core import login_guard, pin_guard
+from ..core.config import PIN_MAX_FAILURES, SESSION_MAX_MINUTES
 from ..core.request_context import current_client_ip
 from ..core import keywrap
-from ..core.security import DUMMY_HASH, create_access_token, decode_access_token_payload, session_started_at, verify_password
+from ..core.security import DUMMY_HASH, create_access_token, create_lock_token, decode_access_token_payload, decode_lock_token, session_started_at, verify_password
 from ..database import get_db
 from ..deps import get_current_counselor, oauth2_scheme
 from ..models import AuditLog, Counselor
-from ..schemas.auth import CounselorOut, LogoutIn, TokenOut
+from ..schemas.auth import CounselorOut, LockIn, LockOut, LogoutIn, TokenOut, UnlockIn
 
 router = APIRouter()
 
@@ -83,6 +83,50 @@ def logout(
     """로그아웃을 접속기록에 남긴다 (P5-4). 토큰은 서버가 기억하지 않으므로(JWT) 지우는 것은 브라우저 몫 — 만료 전까지 유효한 것은 그대로(P5 메모)."""
     record(db, "logout", counselor, detail=body.reason if body else None)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/auth/lock", response_model=LockOut)
+def lock(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+    body: LockIn | None = None,
+):
+    """잠글 때 (F20-b, 결정 96): 접속기록에 로그아웃(idle · lock)을 남기고 잠금 표를 준다 — 같은 브라우저가 PIN으로 풀 때 내민다.
+    표의 만료는 비밀번호로 로그인한 때 + SESSION_MAX_MINUTES: 갱신(refresh)과 같은 상한이라 PIN으로 아무리 풀어도 하루에 한 번은 비밀번호를 친다.
+    브라우저는 토큰을 지운다(전처럼). 표는 토큰이 아니라서 상담사 주소에선 통하지 않는다(scope lock)."""
+    started = session_started_at(decode_access_token_payload(token) or {})
+    record(db, "logout", counselor, detail=body.reason if body else "lock")
+    ticket = create_lock_token(counselor.id, started, started + timedelta(minutes=SESSION_MAX_MINUTES))
+    return {"lock_token": ticket, "has_pin": counselor.pin_hash is not None}
+
+
+@router.post("/auth/unlock", response_model=TokenOut)
+def unlock(body: UnlockIn, db: Annotated[Session, Depends(get_db)]):
+    """PIN으로 잠금 풀기 (F20-b): 잠글 때 받은 표와 PIN이 맞으면 새 로그인 토큰(비밀번호로 처음 로그인한 시각은 이어받는다). 표는 한 번만 쓴다.
+    표가 없거나 만료 · 위조면 401. 같은 표로 PIN_MAX_FAILURES번 틀리면 423이고 그 뒤엔 맞는 PIN도 423 — 비밀번호로 로그인해야 한다.
+    틀린 것은 접속기록에 login_failed(pin), 푼 것은 login(pin)."""
+    payload = decode_lock_token(body.lock_token)
+    if payload is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="잠금 표가 없거나 만료되었습니다. 비밀번호로 로그인하세요.")
+    jti = payload["jti"]
+    if pin_guard.is_burned(jti):
+        raise HTTPException(status_code=status.HTTP_423_LOCKED, detail="이 잠금은 더 이상 PIN으로 풀 수 없습니다. 비밀번호로 로그인하세요.")
+    counselor = db.get(Counselor, int(payload["sub"]))
+    if counselor is None or counselor.pin_hash is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="PIN이 없습니다. 비밀번호로 로그인하세요.")
+    if not verify_password(body.pin, counselor.pin_hash):
+        count = pin_guard.record_failure(jti, payload["exp"])
+        if login_guard.may_record_failure(current_client_ip()):
+            record(db, "login_failed", counselor, detail="pin")
+        if count >= PIN_MAX_FAILURES:
+            raise HTTPException(status_code=status.HTTP_423_LOCKED, detail=f"PIN을 {PIN_MAX_FAILURES}번 틀렸습니다. 비밀번호로 로그인하세요.")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail=f"PIN이 맞지 않습니다. {PIN_MAX_FAILURES - count}번 더 틀리면 비밀번호로만 풀 수 있습니다.")
+    pin_guard.burn(jti, payload["exp"])  # 푼 표는 끝 — 한 번만 쓴다
+    token = create_access_token(counselor.id, auth_time=session_started_at(payload))
+    record(db, "login", counselor, detail="pin")
+    return {"access_token": token, "token_type": "bearer"}
 
 @router.post("/auth/refresh", response_model=TokenOut)
 def refresh(

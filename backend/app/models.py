@@ -37,9 +37,15 @@ class Counselor(Base):
     ledger_until: Mapped[date | None] = mapped_column(Date)  # 상담관리대장을 '결재 올림'한 기간의 끝(F9-b) — 다음 대장은 그 다음 날부터. 비어 있으면 아직 없음
     neis_category: Mapped[str | None] = mapped_column(String(10))     # 나이스 파일의 상담분류 — 전문상담 | 순회상담 (F14-a, 비어 있으면 전문상담)
     neis_affiliation: Mapped[str | None] = mapped_column(String(30))  # 나이스 파일의 상담사소속 — 전문상담교사 · 전문상담사 · 임상심리사 · 직접 (F14-a, 비어 있으면 전문상담교사)
+    pin_hash: Mapped[str | None] = mapped_column(String(255))  # 잠금 해제 PIN의 해시(F20-b, 결정 96). 비어 있으면 PIN 없음 — 잠금은 비밀번호로만 풀린다. 원문은 저장하지 않는다
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     students: Mapped[list["Student"]] = relationship(back_populates="counselor")
+
+    @property
+    def has_pin(self) -> bool:
+        """잠금 해제 PIN을 정해 두었나 (F20-b) — /auth/me와 잠금 표가 알려 준다. 해시는 내보내지 않는다."""
+        return self.pin_hash is not None
 
 
 class Student(Base):
@@ -210,7 +216,7 @@ class AuditLog(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     counselor_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))  # 누가 — 없는 이메일로 로그인에 실패했을 땐 비어 있다(이메일은 detail에)
-    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | list_unassigned(담당 없는 학생 — 관심군이 실린다, F4-2-b) | view_alerts(헤더 알림 창, F2) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) | backup · check_backup(백업 · 백업 풀어 보기, F5-2 — 누구가 비면 자동 · 명령) | restore_check · restore_db · reindex_db(복구 미리 보기 · 복구 · 색인 다시 만들기, F5-2c — 명령이라 누구 비움) | export_neis · mark_neis(나이스 업로드 파일 · '나이스에 올렸음' 표시, F9-b) | view_ledger · export_ledger · mark_ledger(상담관리대장 보기 · 엑셀 · '결재 올림', F9-b-②) | export_record · export_certificate(학생별 상담기록 · 상담 사실 확인서, F9-b-③) | view_results(검사 결과 파일 화면, F9-c) | export_results(검사 결과 엑셀) | export_summary(실적 집계 엑셀) | upload_transcript(축어록 음성 올림 · 직접 입력, F12) | view_transcript(축어록 화면) | edit_transcript(검수 저장) | confirm_transcript(확정 · 음성 삭제) | play_audio(음성 듣기) | delete_audio | retry_transcript | delete_transcript | ai_draft(일지 초안 요청 — 내용 없이 길이 · 모델, F13) | ai_summary(축어록 요약 요청) | create_counselor · reset_password(계정 명령 python -m app.counselor — 누구는 비움, F14-b) | edit_form(문서 양식 고치기 · 기본 양식으로, F9-b-④) | edit_settings(학교 설정 · 내 나이스 값, F14-a) | edit_assessment(검사 등록 · 고치기 · 사용 중지 · 초안 삭제, F11) | create_drawing · update_drawing · delete_drawing · add_drawing_image · view_drawing_image · delete_drawing_image(그림검사 기록 · 그림, F18-d — 대상은 기록 번호)
+    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | list_unassigned(담당 없는 학생 — 관심군이 실린다, F4-2-b) | view_alerts(헤더 알림 창, F2) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4, logout의 detail idle · lock은 잠금, login의 detail pin은 PIN으로 풀기 F20-b) | set_pin · remove_pin(잠금 해제 PIN 정하기 · 없애기, F20-b) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) | backup · check_backup(백업 · 백업 풀어 보기, F5-2 — 누구가 비면 자동 · 명령) | restore_check · restore_db · reindex_db(복구 미리 보기 · 복구 · 색인 다시 만들기, F5-2c — 명령이라 누구 비움) | export_neis · mark_neis(나이스 업로드 파일 · '나이스에 올렸음' 표시, F9-b) | view_ledger · export_ledger · mark_ledger(상담관리대장 보기 · 엑셀 · '결재 올림', F9-b-②) | export_record · export_certificate(학생별 상담기록 · 상담 사실 확인서, F9-b-③) | view_results(검사 결과 파일 화면, F9-c) | export_results(검사 결과 엑셀) | export_summary(실적 집계 엑셀) | upload_transcript(축어록 음성 올림 · 직접 입력, F12) | view_transcript(축어록 화면) | edit_transcript(검수 저장) | confirm_transcript(확정 · 음성 삭제) | play_audio(음성 듣기) | delete_audio | retry_transcript | delete_transcript | ai_draft(일지 초안 요청 — 내용 없이 길이 · 모델, F13) | ai_summary(축어록 요약 요청) | create_counselor · reset_password(계정 명령 python -m app.counselor — 누구는 비움, F14-b) | edit_form(문서 양식 고치기 · 기본 양식으로, F9-b-④) | edit_settings(학교 설정 · 내 나이스 값, F14-a) | edit_assessment(검사 등록 · 고치기 · 사용 중지 · 초안 삭제, F11) | create_drawing · update_drawing · delete_drawing · add_drawing_image · view_drawing_image · delete_drawing_image(그림검사 기록 · 그림, F18-d — 대상은 기록 번호)
     target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case | run | student | note(일지 지우기 · 되살리기) | counselor(대시보드 · 로그인) | db(DB 통째 — 백업, F5-2) | form(문서 양식, F9-b-④ — 어느 것은 비움)
     target_id: Mapped[int | None] = mapped_column(Integer)  # 어느 것에: 케이스 번호 · 검사 실시 번호 — 없는 이메일의 로그인 실패는 비어 있다
     ip: Mapped[str | None] = mapped_column(String(45), default=current_client_ip)  # 어디서 — 요청의 접속지(core/request_context, IPv6까지 45자). 요청 밖(seed · 명령)은 비어 있다

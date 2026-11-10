@@ -1,6 +1,6 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 
-import { ApiError, addCounselor, addSchool, backupNow, changeMyPassword, clearToken, exportBackup, getAssistantStatus, getBackups, getMe, getSystemState, listCounselors, listSchools, openBackupFolder, removeLlm, removeStt, resetCounselorPassword, restoreFromBackup, saveMySettings, saveSchoolSettings, selectLlm, selectStt, setBackupDrive, setEngine, setLan, showRecoveryCode, startLlmDownload, startSttDownload, switchSchool, waitForRestart } from "../api"
+import { ApiError, addCounselor, addSchool, backupNow, changeMyPassword, clearToken, exportBackup, getAssistantStatus, getBackups, getMe, getSystemState, listCounselors, listSchools, openBackupFolder, removeLlm, removeMyPin, removeStt, resetCounselorPassword, restoreFromBackup, saveMySettings, saveSchoolSettings, selectLlm, selectStt, setBackupDrive, setEngine, setLan, setMyPin, showRecoveryCode, startLlmDownload, startSttDownload, switchSchool, waitForRestart } from "../api"
 import { clockText, dayText, todayISO } from "../format"
 import { loadSettings, setSettings, useSettings } from "../settings"
 import type { AssistantStatus, BackupsOut, CounselorRow, JobState, ModelRow, SchoolRow, SettingsOut, SystemState } from "../types"
@@ -89,9 +89,17 @@ function SettingsPage() {
     const [mineAgain, setMineAgain] = useState("")
     const [mineDone, setMineDone] = useState("")
     const [mineError, setMineError] = useState("")
+    // 잠금 해제 PIN (F20-b, 결정 96): 지금 비밀번호 + 새 PIN 둘 — 있으면 잠금 창이 PIN을 먼저 묻는다
+    const [hasPin, setHasPin] = useState(false)
+    const [pinPassword, setPinPassword] = useState("")
+    const [pinNew, setPinNew] = useState("")
+    const [pinAgain, setPinAgain] = useState("")
+    const [pinDone, setPinDone] = useState("")
+    const [pinError, setPinError] = useState("")
     useEffect(() => {
         getMe().then((me) => {
             setIsAdmin(me.role === "admin")
+            setHasPin(me.has_pin)
             if (me.role === "admin") listCounselors().then(setRows).catch(() => undefined)
         }).catch(() => undefined)
     }, [])
@@ -278,6 +286,41 @@ function SettingsPage() {
             setAccountDone(`${row.name}의 비밀번호를 바꿨습니다.`)
         } catch (err) {
             setAccountError(failText(err))
+        }
+    }
+
+    async function savePin(event: SubmitEvent<HTMLFormElement>) {
+        event.preventDefault()
+        setPinError("")
+        setPinDone("")
+        if (pinNew !== pinAgain) {
+            setPinError("두 PIN이 다릅니다.")
+            return
+        }
+        try {
+            await setMyPin(pinPassword, pinNew)
+            setPinPassword(""); setPinNew(""); setPinAgain("")
+            setHasPin(true)
+            setPinDone("PIN을 저장했습니다. 잠금은 이제 PIN으로 풉니다.")
+        } catch (err) {
+            setPinError(failText(err))
+        }
+    }
+
+    async function dropPin() {
+        setPinError("")
+        setPinDone("")
+        if (!pinPassword) {
+            setPinError("지금 비밀번호를 넣고 'PIN 없애기'를 누르세요.")
+            return
+        }
+        try {
+            await removeMyPin(pinPassword)
+            setPinPassword(""); setPinNew(""); setPinAgain("")
+            setHasPin(false)
+            setPinDone("PIN을 없앴습니다. 잠금은 비밀번호로 풉니다.")
+        } catch (err) {
+            setPinError(failText(err))
         }
     }
 
@@ -513,6 +556,21 @@ function SettingsPage() {
                             <span className="muted" role="status">{mineDone}</span>
                         </div>
                         {mineError && <p className="form-error">{mineError}</p>}
+                    </form>
+                    <form className="settings-block settings-pin" onSubmit={savePin}>
+                        <h3>잠금 해제 PIN</h3>
+                        <p className="muted">{hasPin ? "PIN이 있습니다. 잠금은 PIN으로 풀고, 비밀번호로도 풀 수 있습니다." : "PIN이 없습니다. 정해 두면 잠금을 숫자 PIN으로 풉니다. 비밀번호는 로그인할 때 칩니다."}</p>
+                        <div className="settings-fields">
+                            <label>지금 비밀번호<input type="password" value={pinPassword} autoComplete="current-password" required onChange={(e) => setPinPassword(e.target.value)} /></label>
+                            <label>새 PIN (숫자 4~6자리)<input type="password" inputMode="numeric" pattern="[0-9]*" maxLength={6} value={pinNew} autoComplete="off" required onChange={(e) => setPinNew(e.target.value.replace(/[^0-9]/g, ""))} /></label>
+                            <label>새 PIN 확인<input type="password" inputMode="numeric" pattern="[0-9]*" maxLength={6} value={pinAgain} autoComplete="off" required onChange={(e) => setPinAgain(e.target.value.replace(/[^0-9]/g, ""))} /></label>
+                        </div>
+                        <div className="settings-actions">
+                            <button type="submit" className="fill-button">{hasPin ? "바꾸기" : "저장"}</button>
+                            {hasPin && <button type="button" className="line-button" onClick={dropPin}>PIN 없애기</button>}
+                            <span className="muted" role="status">{pinDone}</span>
+                        </div>
+                        {pinError && <p className="form-error">{pinError}</p>}
                     </form>
                     {sys?.installed && isAdmin && (
                         <div className="settings-block settings-backup">

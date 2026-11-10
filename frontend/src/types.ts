@@ -13,7 +13,11 @@ export type CounselorOut = {
     email: string
     name: string
     role: string
+    has_pin: boolean    // 잠금 해제 PIN을 정해 두었나 (F20-b) — 설정의 'PIN' 칸
 }
+
+// 잠글 때 서버가 주는 잠금 표 (schemas/auth.py의 LockOut, F20-b, 결정 96) — 같은 브라우저가 PIN으로 풀 때 내민다
+export type LockOut = { lock_token: string; has_pin: boolean }
 
 // 위험도와 케이스 상태: 서버가 보내는 값은 이 중 하나 (backend/app/models.py 주석과 같음)
 export type RiskLevel = "crisis" | "elevated" | "watch" | "none"

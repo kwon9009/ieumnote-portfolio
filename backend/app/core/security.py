@@ -1,4 +1,5 @@
 """비밀번호와 로그인 토큰 규칙을 정하는 곳. seed와 로그인 API가 모두 여기 함수를 쓴다."""
+import secrets  # 잠금 표마다 다른 값(jti, F20-b)
 from datetime import datetime, timedelta, timezone  # 날짜와 시간을 다루는 데 사용
 
 import jwt  # JWT 토큰을 생성하고 검증하는 데 사용
@@ -89,3 +90,25 @@ def decode_take_token(token: str) -> tuple[int, str] | None:
         return int(payload["sub"]), str(payload["key"])
     except (KeyError, TypeError, ValueError):
         return None
+
+
+# ── 잠금 표 (F20-b, 결정 96) ──
+
+def create_lock_token(counselor_id: int, auth_time: datetime, expires_at: datetime) -> str:
+    """잠글 때 브라우저에 주는 표: 상담사 번호(sub) · 비밀번호로 로그인한 시각(auth_time) · 표마다 다른 값(jti) · 만료(세션 상한).
+    scope가 lock이라 상담사 주소에선 통하지 않는다(decode_access_token이 scope 있는 토큰을 거른다). PIN과 함께 내면 새 로그인 토큰을 준다(routers/auth.unlock)."""
+    payload = {"sub": str(counselor_id), "scope": "lock", "jti": secrets.token_urlsafe(16), "auth_time": int(auth_time.timestamp()),
+               "iat": datetime.now(timezone.utc), "exp": expires_at}
+    return jwt.encode(payload, JWT_SECRET, algorithm=ALGORITHM)
+
+
+def decode_lock_token(token: str) -> dict | None:
+    """잠금 표의 내용(sub · jti · auth_time · exp). 상담사 토큰 · 실시 토큰 · 위조 · 만료면 None."""
+    payload = decode_access_token_payload(token)
+    if payload is None or payload.get("scope") != "lock" or not isinstance(payload.get("jti"), str):
+        return None
+    try:
+        int(payload["sub"])
+    except (TypeError, ValueError):
+        return None
+    return payload

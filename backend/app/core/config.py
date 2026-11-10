@@ -55,6 +55,8 @@ DEMO_PASSWORD = os.getenv("DEMO_PASSWORD") or ("maum1234!" if APP_ENV == "dev" e
 # 로그인 실패 제한(무차별 대입 방지): 같은 이메일로 LOGIN_MAX_FAILURES번 틀리면 LOGIN_LOCK_MINUTES분 동안 막는다
 LOGIN_MAX_FAILURES = int(os.getenv("LOGIN_MAX_FAILURES", 10))
 LOGIN_LOCK_MINUTES = int(os.getenv("LOGIN_LOCK_MINUTES", 15))
+# 잠금 해제 PIN(F20-b, 결정 96): 같은 잠금 표로 PIN_MAX_FAILURES번 틀리면 그 표는 끝 — 비밀번호로만 푼다
+PIN_MAX_FAILURES = int(os.getenv("PIN_MAX_FAILURES", 5))
 
 # 빌드한 화면(frontend/dist)을 FastAPI가 같이 내보낼 때의 위치. 비우면 화면은 내보내지 않는다 — 개발 PC에선 Vite가 화면을 맡는다
 FRONTEND_DIST = os.getenv("FRONTEND_DIST", "")

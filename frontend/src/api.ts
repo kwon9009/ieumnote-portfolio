@@ -3,7 +3,7 @@
 import type { BackupsOut, CounselorCreateIn, CounselorRow, RestoreOut, SchoolRow, SetupIn, SetupOut, SetupState, SystemState, AiSummaryOut, AssistantStatus, DraftIn, DraftOut,
     AlertAckOut, AlertListOut, AnswerIn, AssessmentListItem, BackupStatus, CaseDetail, CaseUpdate, CounselorOut, CsvResult, DashboardOut, MemoOut, MemoUpdate, NeisTypes, NoteCreate,
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
-    StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut,
+    StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, LockOut,
     TranscriptOut, TranscriptPage,
     LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, SessionBrief, SessionCreate, SessionOut,
     DrawingImageMeta, DrawingPart, DrawingRecord, DrawingRecordIn,
@@ -27,6 +27,66 @@ export const LOCK_EVENT = "ieumnote:lock"
 
 export function lockScreen(): void {
     window.dispatchEvent(new Event(LOCK_EVENT))
+}
+
+// 잠금 표 (F20-b, 결정 96): 잠글 때 서버가 준 표를 이 브라우저에 둔다 — 같은 브라우저가 PIN으로 풀 때 내민다. 다른 PC · 다른 브라우저엔 없으니 PIN만으로는 못 들어온다
+export const LOCK_KEY = "ieumnote.lock"
+export const LOCK_TICKET_EVENT = "ieumnote:lock-ticket" // 표가 도착하면(잠근 뒤 한 박자 늦게) 잠금 창이 PIN 칸으로 바꾸도록 알린다
+export type LockTicket = { token: string; has_pin: boolean }
+
+export function getLockTicket(): LockTicket | null {
+    try {
+        const raw = localStorage.getItem(LOCK_KEY)
+        const parsed = raw ? JSON.parse(raw) : null
+        return parsed && typeof parsed.token === "string" ? { token: parsed.token, has_pin: parsed.has_pin === true } : null
+    } catch {
+        return null
+    }
+}
+
+export function clearLockTicket(): void {
+    localStorage.removeItem(LOCK_KEY)
+}
+
+// 잠금 (자리 비움 idle · 사이드바 '잠금' lock): 토큰을 바로 지우고(화면은 덮인다) 서버에 잠금 표를 청한다 — 접속기록엔 전처럼 로그아웃(idle · lock).
+// 표를 못 받으면(서버가 꺼짐 · 토큰이 이미 만료) 그대로 비밀번호로만 풀린다. apiFetch를 거치지 않는다: 401이 만료 창을 또 띄울 까닭이 없다
+export function lockNow(reason: "idle" | "lock"): void {
+    const token = getToken()
+    clearToken()
+    clearLockTicket()
+    if (!token) {
+        return
+    }
+    fetch("/api/auth/lock", { method: "POST", keepalive: true, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ reason }) })
+        .then(async (res) => {
+            if (!res.ok) {
+                return
+            }
+            const data: LockOut = await res.json()
+            localStorage.setItem(LOCK_KEY, JSON.stringify({ token: data.lock_token, has_pin: data.has_pin }))
+            window.dispatchEvent(new Event(LOCK_TICKET_EVENT))
+        })
+        .catch(() => undefined)
+}
+
+// PIN으로 풀기: 맞으면 새 토큰이 저장되고 표는 지운다(서버도 그 표를 끝낸다). 423(너무 많이 틀림 · 끝난 표)이면 표를 지워 비밀번호 칸으로 넘어가게 한다
+export async function unlockWithPin(pin: string): Promise<void> {
+    const ticket = getLockTicket()
+    if (!ticket) {
+        throw new ApiError(401, "잠금 표가 없습니다. 비밀번호로 로그인하세요.")
+    }
+    const res = await fetch("/api/auth/unlock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lock_token: ticket.token, pin }) })
+    if (!res.ok) {
+        if (res.status === 423) {
+            clearLockTicket()
+        }
+        throw await failure(res)
+    }
+    checkRestored(res)
+    const data: TokenOut = await res.json()
+    saveToken(data.access_token)
+    clearLockTicket()
+    expiredWhileLoading = false
 }
 // 복구 표시 (F5-2c): 서버는 응답마다 마지막 복구 시각을 머리글로 붙인다. 이 화면은 처음 받은 값을 기억해 요청마다 같이 보낸다 —
 // 그사이 DB를 백업 때로 되돌렸으면 값이 달라 서버가 거절한다(409, 아무것도 쓰지 않는다). 복구로 케이스 · 일지 번호가 다시 쓰여
@@ -169,6 +229,7 @@ export async function login(email: string, password: string): Promise<void> {
     const data: TokenOut = await res.json() // 성공하면 JSON을 파싱하고
     saveToken(data.access_token) // 토큰을 브라우저 저장소(localStorage)에 넣는다
     localStorage.setItem(EMAIL_KEY, email) // 만료 뒤 다시 로그인할 때 쓴다
+    clearLockTicket() // 비밀번호로 풀었으면 잠금 표는 끝 (F20-b)
     expiredWhileLoading = false // 새로 로그인했으면 묵은 표시를 지운다 — 만료 창은 부르기 전에 값을 읽어 둔다(SessionExpired)
 }
 
@@ -969,6 +1030,15 @@ export function resetCounselorPassword(counselorId: number, password: string): P
 
 export function changeMyPassword(current: string, password: string): Promise<void> {
     return apiFetch<void>("/api/counselors/me/password", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current, password }) })
+}
+
+// 잠금 해제 PIN (F20-b, 결정 96): 정하기 · 바꾸기는 지금 비밀번호와 함께, 없애기도 비밀번호로
+export function setMyPin(password: string, pin: string): Promise<void> {
+    return apiFetch<void>("/api/counselors/me/pin", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password, pin }) })
+}
+
+export function removeMyPin(password: string): Promise<void> {
+    return apiFetch<void>("/api/counselors/me/pin/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) })
 }
 
 // 이 PC의 이음노트 (F16-b): 설치형에서 학교 바꾸기 · 새 학교 · 가져오기 · 복구 코드 · 교내망 · 모델 받기 · AI 도우미 설치 — routers/system.py

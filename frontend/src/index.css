@@ -395,6 +395,16 @@ a {
   color: var(--ink-soft);
 }
 
+/* 잠금 창의 PIN 칸(F20-b): 숫자 4~6자리라 크고 띄엄띄엄 */
+.relogin-pin {
+  letter-spacing: 0.35em;
+  font-size: 20px;
+}
+
+.relogin-switch {
+  margin-top: 10px;
+}
+
 .relogin .link-button {
   margin-top: 14px;
   font-size: 14px;

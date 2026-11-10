@@ -84,3 +84,23 @@ def test_setup_closed_when_seeded(client, login_as):
     assert client.post("/api/setup", json={"school_name": "x", "email": "x@school.kr", "name": "x", "password": "first-pass-1234"}).status_code == 409
     headers = login_as("test@school.kr")   # 시험 상담사는 관리자가 아니다
     assert client.get("/api/counselors", headers=headers).status_code == 403
+
+
+def test_my_pin_rules_and_removal(client, login_as):
+    """잠금 해제 PIN (F20-b, 결정 96): 지금 비밀번호가 맞아야 하고 숫자 4~6자리. 같은 숫자만 · 이어지는 숫자는 거절. 없애기도 비밀번호로."""
+    me = login_as("test@school.kr")
+
+    def put(password, pin):
+        return client.put("/api/counselors/me/pin", json={"password": password, "pin": pin}, headers=me)
+
+    assert put("wrong-password", "2580").json()["detail"] == "지금 비밀번호가 맞지 않습니다."
+    assert put("test-pass-1234", "12").json()["detail"] == "PIN은 숫자 4자리에서 6자리입니다."
+    assert put("test-pass-1234", "12a4").json()["detail"] == "PIN은 숫자 4자리에서 6자리입니다."
+    assert put("test-pass-1234", "1111").json()["detail"] == "같은 숫자만으로는 PIN을 만들 수 없습니다."
+    assert put("test-pass-1234", "1234").json()["detail"] == "1234처럼 이어지는 숫자로는 PIN을 만들 수 없습니다."
+    assert put("test-pass-1234", "654321").json()["detail"] == "1234처럼 이어지는 숫자로는 PIN을 만들 수 없습니다."
+    assert put("test-pass-1234", " 258000 ").status_code == 204
+    assert client.get("/api/auth/me", headers=me).json()["has_pin"] is True
+    assert client.post("/api/counselors/me/pin/remove", json={"password": "nope"}, headers=me).status_code == 422
+    assert client.post("/api/counselors/me/pin/remove", json={"password": "test-pass-1234"}, headers=me).status_code == 204
+    assert client.get("/api/auth/me", headers=me).json()["has_pin"] is False

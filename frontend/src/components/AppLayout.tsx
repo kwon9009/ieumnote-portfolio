@@ -175,7 +175,7 @@ function AppLayout() {
           {me && (
             <ManageMenu name={me.name} attention={pending?.backup_attention ?? null} open={openPanel === "manage"} onOpen={openManage} onChanged={refreshPending} />
           )}  {/* 이름 버튼 + '관리' 창 (F5-2b) — 백업 상태 한 줄 · 지금 백업 */}
-          <button type="button" className="line-button" data-nav="lock" title="잠금" onClick={lockScreen}><span className="nav-label">잠금</span></button>  {/* 즉시 잠금 (F1, 피드백 ⑦) — 15분 자리 비움 잠금과 같은 창, 비밀번호로 풀린다 */}
+          <button type="button" className="line-button" data-nav="lock" title="잠금" onClick={lockScreen}><span className="nav-label">잠금</span></button>  {/* 즉시 잠금 (F1, 피드백 ⑦) — 15분 자리 비움 잠금과 같은 창, PIN이나 비밀번호로 풀린다(F20-b) */}
           <button type="button" className="line-button" data-nav="logout" title="로그아웃" onClick={() => { if (confirmLeave()) handleLogout() }}><span className="nav-label">로그아웃</span></button>
         </div>
       </header>

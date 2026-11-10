@@ -6,6 +6,8 @@ GET  /counselors                 계정 목록 — 관리자만
 POST /counselors                 계정 더하기 — 관리자만
 POST /counselors/{id}/password   비밀번호 바꾸기 — 관리자만
 PUT  /counselors/me/password     내 비밀번호 바꾸기 — 지금 비밀번호가 맞아야
+PUT  /counselors/me/pin          잠금 해제 PIN 정하기 · 바꾸기(F20-b, 결정 96) — 지금 비밀번호가 맞아야, 숫자 4~6자리
+POST /counselors/me/pin/remove   PIN 없애기 — 지금 비밀번호가 맞아야. 잠금은 다시 비밀번호로만
 비밀번호 원문은 어디에도 남기지 않는다(접속기록엔 누가 · 무엇만). 첫 등록은 상담사가 0명일 때만 열리므로 설치 직후 한 번뿐이다."""
 import os
 from typing import Annotated
@@ -16,7 +18,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import get_current_counselor
 from ..models import AuditLog, Counselor
-from ..schemas.accounts import CounselorCreateIn, CounselorRow, MyPasswordIn, PasswordIn, SetupIn, SetupOut, SetupStateOut
+from ..schemas.accounts import CounselorCreateIn, CounselorRow, MyPasswordIn, MyPinIn, PasswordIn, PasswordOnlyIn, SetupIn, SetupOut, SetupStateOut, pin_problem
 from .. import profiles
 from ..core.keywrap import stored_for
 from ..core.security import hash_password, verify_password
@@ -92,4 +94,28 @@ def change_my_password(body: MyPasswordIn, counselor: Annotated[Counselor, Depen
     counselor.password_hash = hash_password(body.password)
     counselor.key_wrap = stored_for(body.password)   # 열쇠를 새 비밀번호로 다시 싼다(F16-c)
     db.add(AuditLog(counselor_id=counselor.id, action="reset_password", target_type="counselor", target_id=counselor.id, detail="self"))
+    db.commit()
+
+
+@router.put("/counselors/me/pin", status_code=status.HTTP_204_NO_CONTENT)
+def set_my_pin(body: MyPinIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
+    """잠금 해제 PIN 정하기 · 바꾸기 (F20-b, 결정 96): 지금 비밀번호가 맞아야 한다. PIN 원문은 남기지 않는다(비밀번호와 같은 해시).
+    PIN은 잠근 그 브라우저의 잠금 표와 함께만 통하니(routers/auth.unlock) 비밀번호를 대신하지 않는다."""
+    if not verify_password(body.password, counselor.password_hash):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="지금 비밀번호가 맞지 않습니다.")
+    problem = pin_problem(body.pin)
+    if problem is not None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=problem)
+    counselor.pin_hash = hash_password(body.pin)
+    db.add(AuditLog(counselor_id=counselor.id, action="set_pin", target_type="counselor", target_id=counselor.id, detail="self"))
+    db.commit()
+
+
+@router.post("/counselors/me/pin/remove", status_code=status.HTTP_204_NO_CONTENT)
+def remove_my_pin(body: PasswordOnlyIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
+    """PIN 없애기 — 잠금은 다시 비밀번호로만 풀린다. 지금 비밀번호가 맞아야 한다."""
+    if not verify_password(body.password, counselor.password_hash):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="지금 비밀번호가 맞지 않습니다.")
+    counselor.pin_hash = None
+    db.add(AuditLog(counselor_id=counselor.id, action="remove_pin", target_type="counselor", target_id=counselor.id, detail="self"))
     db.commit()
