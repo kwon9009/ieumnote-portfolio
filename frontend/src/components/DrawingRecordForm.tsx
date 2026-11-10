@@ -43,6 +43,7 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false)
   const [touched, setTouched] = useState(false) // 칸을 하나라도 바꿨는가 — 닫을 때 묻는다 (결정 69)
+  const [big, setBig] = useState<DrawingPart | null>(null) // 크게 보는 그림 — 새 탭 대신 그 자리에서 칸을 넓힌다 (F18-h, 결정 94)
   const textarea = useRef<HTMLTextAreaElement>(null)
   useDraft(touched)
 
@@ -188,8 +189,7 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
   return (
     <form className="note-form external-form drawing-form-record" onSubmit={handleSubmit} onChange={() => setTouched(true)}>
       <div className="drawing-head">
-        <h3 id={titleId}>{editing ? "그림검사 기록 수정" : "그림검사 기록"}</h3>
-        <a href={`/forms/drawing/${kind}`} target="_blank" rel="noreferrer">기록지 인쇄 →</a>  {/* 실시할 때 종이에 적고 싶으면 — 자체 양식(F18-c) */}
+        <h3 id={titleId}>{editing ? "그림검사 기록 수정" : "그림검사 기록"}</h3>  {/* 기록지 인쇄는 검사 시작 화면에서 (F18-h — 여기서 새 탭을 열지 않는다) */}
       </div>
       <div className="drawing-choices" role="radiogroup" aria-label="검사">
         {(["htp", "kfd"] as DrawingKind[]).map((one) => (
@@ -228,11 +228,14 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
             const slot = slots[part] ?? EMPTY_SLOT
             const shown = !slot.removed && slot.url
             return (
-              <div key={part} className="drawing-slot">
+              <div key={part} className="drawing-slot" data-big={big === part}>
                 <span className="drawing-slot-name">{PART_LABEL[part]}{OPTIONAL_PARTS.includes(part) && <span className="muted"> (선택)</span>}</span>
                 <div className="drawing-slot-box" data-filled={shown ? "true" : "false"}>
                   {shown ? (
-                    <a href={slot.url ?? undefined} target="_blank" rel="noreferrer" title="크게 보기"><img src={slot.url ?? undefined} alt={`${PART_LABEL[part]} 그림`} /></a>
+                    // 누르면 그 칸이 줄 전체로 넓어진다(다시 누르면 돌아온다) — 새 탭 대신 (F18-h)
+                    <button type="button" className="drawing-slot-view" aria-pressed={big === part} title={big === part ? "작게 보기" : "크게 보기"} onClick={() => setBig(big === part ? null : part)}>
+                      <img src={slot.url ?? undefined} alt={`${PART_LABEL[part]} 그림`} />
+                    </button>
                   ) : slot.existing && !slot.removed ? (
                     <span className="drawing-slot-empty">그림 불러오는 중…</span>
                   ) : (

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 
 import AssessmentSheet from "../components/AssessmentSheet"
 import DrawingRecordForm from "../components/DrawingRecordForm"
+import DrawingSheet from "../components/DrawingSheet"
 import Modal from "../components/Modal"
 import { ApiError, createRunCode, getAssessments, getRoster, getSheet, getStudents, startRun } from "../api"
 import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, STUDENT_LIST, useGoBack } from "../back"
@@ -43,7 +44,8 @@ function seatText(code: string): string {
 // 두 길로 들어온다 — 케이스 · 학생 목록에서(/assess?student=12: 학생이 정해진 채로) / 위쪽 메뉴의 '검사 시작'(/assess: 학생부터 고른다)
 // 홈의 재검사 일정에서 '검사 시작'으로 오면 ?assessment=phq_a 까지 — 검사도 고른 채로 (4-7)
 // 검사는 케이스가 아니라 학생에게 붙는다 — 상담 없이 검사만 하는 학생도 있으므로 (운영 가이드의 '심리검사' 신청)
-// 그림검사(HTP · KFD)를 고르면 실시 방식 대신 '기록지 인쇄'가 보이고, '기록 시작'이 기록 양식을 연다(F18-f) — 저장하면 그 학생 화면으로
+// 그림검사(HTP · KFD)를 고르면 실시 방식 대신 '기록지 인쇄'가 보이고, '기록 시작'이 기록 양식을 연다(F18-f) — 저장하면 그 학생 화면으로.
+// 기록지 인쇄는 검사지와 같은 방식 — 화면에 숨겨 두고 인쇄 창에서만 찍는다. 새 탭을 열지 않는다(F18-h, 결정 94 — 2026-11-04 검사지 리뷰와 같은 규칙)
 function AssessStartPage() {
   const [searchParams] = useSearchParams() // 주소의 ?student=12 부분
   const preselected = searchParams.get("student") // "12" 또는 null(메뉴로 들어옴)
@@ -253,10 +255,10 @@ function AssessStartPage() {
         <fieldset>
           <legend>{drawingKind !== null ? "3. 기록" : "3. 실시 방식"}</legend>
           {drawingKind !== null ? (
-            // 그림검사: 종이에 그리게 한 뒤 기록한다 — 손으로 적을 기록지는 새 탭에서 인쇄(자체 양식, F18-c)
+            // 그림검사: 종이에 그리게 한 뒤 기록한다 — 손으로 적을 기록지(자체 양식, F18-c)는 이 화면에서 바로 인쇄 창(아래 .assess-sheet-print에 숨겨 둔 기록지만 찍힌다)
             <>
               <p className="choice-source">종이에 그리게 한 뒤 '기록 시작'을 누르면 사진과 기록을 적는 창이 열립니다.</p>
-              <a href={`/forms/drawing/${drawingKind}`} target="_blank" rel="noreferrer" className="line-button assess-sheet">{KIND_LABEL[drawingKind]} 기록지 인쇄</a>
+              <button type="button" className="line-button assess-sheet" onClick={() => window.print()}>{KIND_LABEL[drawingKind]} 기록지 인쇄</button>
             </>
           ) : (
             <>
@@ -326,6 +328,12 @@ function AssessStartPage() {
       {mode === "paper" && chosen?.printable && sheet !== null && sheet.assessment_id === chosen.id && (
         <div className="assess-sheet-print" aria-hidden="true">
           <AssessmentSheet layout={sheet} who={student === null ? null : { name: student.name, seat: seatText(student.display_code), date: administeredOn }} />
+        </div>
+      )}
+      {/* 그림검사 기록지 — 검사지와 같은 자리에 숨겨 두고 인쇄 창에서만 찍는다. 새 탭을 열지 않는다 (F18-h, 결정 94) */}
+      {drawingKind !== null && (
+        <div className="assess-sheet-print" aria-hidden="true">
+          <DrawingSheet kind={drawingKind} />
         </div>
       )}
     </form>

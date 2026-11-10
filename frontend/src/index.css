@@ -5336,10 +5336,6 @@ p.assess-sheet {
   gap: 12px;
 }
 
-.drawing-head a {
-  font-size: 13.5px;
-}
-
 .drawing-choices {
   display: flex;
   flex-wrap: wrap;
@@ -5415,7 +5411,6 @@ p.assess-sheet {
   border-style: solid;
 }
 
-.drawing-slot-box a,
 .drawing-slot-box img {
   display: block;
   width: 100%;
@@ -5430,6 +5425,30 @@ p.assess-sheet {
   padding: 0;
   opacity: 0;
   cursor: pointer;
+}
+
+/* 그림 크게 보기 (F18-h, 결정 94): 새 탭 대신 그 자리에서 — 그림을 누르면 그 칸이 줄 전체로 넓어지고 다시 누르면 돌아온다 */
+.drawing-slot-box .drawing-slot-view {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.drawing-slot[data-big="true"] {
+  grid-column: 1 / -1;
+}
+
+.drawing-slot[data-big="true"] .drawing-slot-box {
+  aspect-ratio: auto;
+  max-height: 70vh;
+}
+
+.drawing-slot[data-big="true"] .drawing-slot-view {
+  cursor: zoom-out;
 }
 
 .drawing-slot-empty {
