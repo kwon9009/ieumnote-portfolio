@@ -22,6 +22,12 @@ function Progress({ job }: { job: JobState }) {
 }
 
 // 모델 목록 한 표(F16-d): 받기 · 이 모델 쓰기 · 삭제 — AI 모델과 음성 인식 모델이 같은 모양(다른 상담 도구의 경량 · 균형 · 고성능 자리)
+// 화면에 보이는 램(GB): 올림 (F20-d). 운영체제가 알려 주는 '쓸 수 있는 램'은 꽂힌 램보다 조금 작다(8GB PC가 7.4, 16GB가 15.8, 32GB가 31.3) —
+// 반올림하면 8GB PC가 7GB로 보이고 '램 8GB 이상' 모델에 '램 부족'이 잘못 붙는다
+function ramShown(ramGb: number): number {
+    return Math.ceil(ramGb)
+}
+
 // 모델 표: 받기 · 이 모델 쓰기 · 삭제는 상담사 누구나 (F20-c, 결정 97) — 그 PC를 쓰는 사람이 PC 사양에 맞게 고른다(다른 상담 도구도 사용자 선택).
 // ramGb: 이음노트가 도는 PC의 램 — 권장 램보다 모자란 줄에 '램 부족'을 붙인다(받기는 막지 않는다, 고르는 것은 쓰는 사람)
 function ModelList({ models, job, ramGb, onDownload, onSelect, onRemove }: { models: ModelRow[]; job: JobState; ramGb: number | null; onDownload: (key: string) => void; onSelect: (key: string) => void; onRemove: (key: string) => void }) {
@@ -30,7 +36,7 @@ function ModelList({ models, job, ramGb, onDownload, onSelect, onRemove }: { mod
             <tbody>
                 {models.map((row) => (
                     <tr key={row.key} className={row.selected ? "selected" : ""}>
-                        <td><strong>{row.label}</strong> <span className="muted">{row.desc} {(row.size / 2 ** 30).toFixed(1)}GB</span>{ramGb !== null && row.ram > Math.round(ramGb) && <span className="settings-ram-short"> 램 부족</span>}</td>
+                        <td><strong>{row.label}</strong> <span className="muted">{row.desc} {(row.size / 2 ** 30).toFixed(1)}GB</span>{ramGb !== null && row.ram > ramShown(ramGb) && <span className="settings-ram-short"> 램 부족</span>}</td>
                         <td>
                             {row.ready && row.selected && <span className="muted">쓰는 중</span>}
                             {row.ready && !row.selected && <button type="button" className="line-button" onClick={() => onSelect(row.key)}>이 모델 쓰기</button>}
@@ -509,7 +515,7 @@ function SettingsPage() {
                         </p>
                         {sys?.ai.bundled && (   /* 내장 엔진이 있으면 — 설치형 PC와 시연 서버(F17). 모델 받기 · 바꾸기 · 엔진 켜기는 상담사 누구나(F20-c, 결정 97) */
                             <>
-                                <p className="muted settings-ram">모델은 {pcName}에만 받고 그 안에서만 돕니다. 램이 넉넉할수록 큰 모델이 정확합니다.{sys.ram_gb !== null && ` ${pcName}의 램은 ${Math.round(sys.ram_gb)}GB입니다.`}</p>
+                                <p className="muted settings-ram">모델은 {pcName}에만 받고 그 안에서만 돕니다. 램이 넉넉할수록 큰 모델이 정확합니다.{sys.ram_gb !== null && ` ${pcName}의 램은 ${ramShown(sys.ram_gb)}GB입니다.`}</p>
                                 <ModelList models={sys.ai.models} job={sys.ai.job} ramGb={sys.ram_gb} onDownload={llmDownload} onSelect={llmSelect} onRemove={llmRemove} />
                                 <div className="settings-actions">
                                     <label className="settings-lan"><input type="checkbox" checked={sys.ai.engine_on} onChange={(e) => engineToggle(e.target.checked)} /> AI 엔진 켜 두기</label>
