@@ -84,9 +84,15 @@ def actions(db, action):
     return [row.detail for row in db.query(AuditLog).filter(AuditLog.action == action).order_by(AuditLog.id)]
 
 
+def test_tier_label_names_bundled_models_only():
+    """내장 엔진의 모델 이름(ieumnote-<갈래>)은 학교 설정의 구분 이름으로, 바깥 서버의 모델 이름은 None (F20-a) — 화면이 'ieumnote-balanced' 대신 '균형 모델'이라고 보이게."""
+    assert (llm.tier_label("ieumnote-light"), llm.tier_label("ieumnote-balanced"), llm.tier_label("ieumnote-strong")) == ("경량", "균형", "고성능")
+    assert (llm.tier_label("qwen3:4b-instruct"), llm.tier_label(""), llm.tier_label("ieumnote-unknown")) == (None, None, None)
+
+
 def test_status_reflects_server_and_model(client, login_as, ai):
     headers = login_as(ME)
-    assert client.get("/api/assistant/status", headers=headers).json() == {"available": True, "model": config.LLM_MODEL, "reason": None}
+    assert client.get("/api/assistant/status", headers=headers).json() == {"available": True, "model": config.LLM_MODEL, "reason": None, "label": None}   # 바깥 서버의 모델엔 구분 이름이 없다(F20-a)
     ai.names = ["gemma3:4b"]
     body = client.get("/api/assistant/status", headers=headers).json()
     assert body["available"] is False and "ollama pull" in body["reason"]

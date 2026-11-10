@@ -4088,6 +4088,17 @@ p.assess-sheet {
   background: var(--clay-soft);
 }
 
+/* 검사 결과 표의 다른 쪽 줄(F20-a): 화면에선 숨기고 인쇄엔 전부 — 인쇄물과 연번이 표 전체 그대로이도록 */
+.results-table tr[data-offpage] {
+  display: none;
+}
+
+@media print {
+  .results-table tr[data-offpage] {
+    display: table-row;
+  }
+}
+
 .export-table tr[data-uploaded="true"] td {
   color: var(--ink-muted);
 }

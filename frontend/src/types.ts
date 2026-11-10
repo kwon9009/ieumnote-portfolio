@@ -118,7 +118,7 @@ export type TranscriptPage = {
 }
 
 // AI 도우미 (F13, 결정 83 — schemas/assistant.py): 이 PC의 모델이 쓴 초안 · 요약. 저장되지 않는다 — 상담사가 검토해 칸에 넣을 때 상담일지로 저장된다
-export type AssistantStatus = { available: boolean; model: string; reason: string | null }
+export type AssistantStatus = { available: boolean; model: string; reason: string | null; label: string | null }   // label: 내장 엔진 모델의 구분(경량 · 균형 · 고성능), 바깥 서버 모델이면 null (F20-a)
 export type DraftIn = { student_id?: number; case_id?: number | string; note_id?: number; memo: string; kind: NoteKind; neis_type: string | null }   // 학생 · 케이스 · 일지 중 하나로 누구의 초안인지
 export type DraftOut = { content: string; neis_line: string; sources: string[]; warnings: string[]; model: string; seconds: number }   // 다음 계획은 모델이 쓰지 않는다(상담사 몫)
 export type AiSummaryOut = { summary: string; sources: string[]; warnings: string[]; model: string; seconds: number }

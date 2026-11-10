@@ -57,7 +57,7 @@ def test_fake_engine_start_and_stop(fake_engine, models_dir):
     engine.start("balanced", wait=True)
     assert engine.running() and not engine.state()["loading"] and engine.state()["selected"] == "balanced"
     status = llm.status()
-    assert status == {"available": True, "model": "ieumnote-balanced", "reason": None}
+    assert status == {"available": True, "model": "ieumnote-balanced", "reason": None, "label": "균형"}   # 내장 모델은 구분 이름이 함께 간다(F20-a)
     text, _seconds = llm.generate("체계", "안녕하세요\n둘째 줄")
     assert text == "가짜 엔진 답: 안녕하세요"
     engine.start("balanced")   # 같은 모델이면 그대로

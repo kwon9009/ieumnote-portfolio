@@ -1,10 +1,14 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
 
+import Pager from "./Pager"
 import PeriodPicker, { usePeriod } from "./PeriodPicker"
 import { ApiError, downloadResultsFile, getResults } from "../api"
 import { ALERT_LEVEL_LABEL } from "../labels"
+import { pageCount } from "../paging"
 import type { ResultsOut } from "../types"
+
+const PAGE = 20 // 화면 한 쪽 (F20-a). 줄은 전부 그려 두고 다른 쪽의 줄은 숨긴다(data-offpage) — 인쇄와 연번은 표 전체 그대로
 
 // 검사 결과 파일 (F9-c, 결정 81): 기간 안 내 담당 학생의 마친 검사를 실시일순 한 표로 — 실시일 · 학년-반-번호 · 이름 · 검사 · 방식 · 총점 · 수준 · 위기 응답.
 // 공식 양식이 아닌 자료 파일이라 저장된 값 그대로(해석 · 새 분류 없음, 결정 75). 이름 숨김은 다른 사람에게 보여 줄 때.
@@ -16,6 +20,8 @@ function ResultsExport() {
   const [data, setData] = useState<ResultsOut | null>(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const [page, setPage] = useState(0) // 화면의 지금 쪽 (0부터). 기간을 바꾸면 첫 쪽으로
+  const sheetTop = useRef<HTMLDivElement>(null)
   const rangeKey = `${range.start}|${range.end}`
 
   useEffect(() => {
@@ -26,6 +32,7 @@ function ResultsExport() {
     let stale = false
     setData(null)
     setError("")
+    setPage(0)
     getResults(start, end)
       .then((body) => { if (!stale) setData(body) })
       .catch((err) => { if (!stale) setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") })
@@ -47,6 +54,9 @@ function ResultsExport() {
     }
   }
 
+  const count = pageCount(data?.rows.length ?? 0, PAGE)
+  const shown = Math.min(page, count - 1)
+
   return (
     <>
       <h3>검사 결과</h3>
@@ -63,7 +73,7 @@ function ResultsExport() {
             <button type="button" className="fill-button" disabled={busy} onClick={() => window.print()}>인쇄</button>
             <button type="button" className="line-button" disabled={busy} onClick={download}>엑셀 다운로드</button>
           </div>
-          <div className="ledger-sheet results-sheet">
+          <div className="ledger-sheet results-sheet" ref={sheetTop} tabIndex={-1}>
             <h4 className="sheet-title">{data.title}</h4>
             <table className="form-table results-table">
               <thead>
@@ -73,8 +83,8 @@ function ResultsExport() {
                 {data.rows.length === 0 && (
                   <tr><td colSpan={9} className="muted">이 기간에 마친 검사가 없습니다.</td></tr>
                 )}
-                {data.rows.map((row) => (
-                  <tr key={row.run_id} data-crisis={row.crisis ? "true" : undefined}>
+                {data.rows.map((row, index) => (
+                  <tr key={row.run_id} data-crisis={row.crisis ? "true" : undefined} data-offpage={index < shown * PAGE || index >= (shown + 1) * PAGE ? "true" : undefined}>
                     <td className="num">{row.no}</td>
                     <td className="nowrap">{row.administered_on.replace(/-/g, ".")}</td>
                     <td className="nowrap">{row.seat}</td>
@@ -89,6 +99,7 @@ function ResultsExport() {
               </tbody>
             </table>
           </div>
+          <Pager page={shown} count={count} onPage={setPage} label="검사 결과 쪽" top={sheetTop} />
         </>
       )}
     </>

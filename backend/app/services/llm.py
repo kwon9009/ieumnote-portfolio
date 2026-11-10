@@ -80,7 +80,23 @@ def model_listed(name: str, names: list[str]) -> bool:
     return ":" not in name and f"{name}:latest" in names
 
 
+def tier_label(model: str) -> str | None:
+    """내장 엔진의 모델 이름(ieumnote-<갈래>)이면 학교 설정의 구분 이름(경량 · 균형 · 고성능), 바깥 서버(Ollama 등)의 모델이면 None (F20-a).
+    화면은 'ieumnote-balanced' 대신 '균형 모델'이라고 보인다 — 상담사가 학교 설정의 모델 표와 같은 말로 읽게."""
+    from . import engine
+    for key, spec in engine.LLM_MODELS.items():
+        if model == engine.alias(key):
+            return spec["label"]
+    return None
+
+
 def status() -> dict:
+    """화면 · 요청이 보는 상태 + 모델 구분 이름(label, F20-a)."""
+    found = _status()
+    return {**found, "label": tier_label(found["model"])}
+
+
+def _status() -> dict:
     """화면 · 요청이 보는 상태 — available이 거짓이면 reason에 할 일 한 줄(모델 받기 · 엔진 켜기 · 서버 켜기).
     내장 엔진(F16-d)이 있으면 그 상태가 먼저 — 모델을 안 받았거나 켜는 중이거나 꺼져 있으면 바깥 서버를 묻지 않는다"""
     from . import engine   # 늦게 — engine이 이 모듈을 들인다

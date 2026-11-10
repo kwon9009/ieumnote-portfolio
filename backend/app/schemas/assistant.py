@@ -10,6 +10,7 @@ class AssistantStatusOut(BaseModel):
     available: bool
     model: str
     reason: str | None   # 쓸 수 없을 때 할 일 한 줄(Ollama 설치 · 모델 받기)
+    label: str | None    # 내장 엔진 모델의 구분 이름(경량 · 균형 · 고성능, F20-a). 바깥 서버의 모델이면 None — 화면은 그때 model을 그대로 보인다
 
 
 class DraftIn(BaseModel):

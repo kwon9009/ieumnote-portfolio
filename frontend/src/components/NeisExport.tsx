@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
 
+import Pager from "./Pager"
 import { ApiError, downloadNeisFile, getNeisRows, markNeisUploaded } from "../api"
 import { clockText, dateText, todayISO } from "../format"
+import { pageCount, pageSlice } from "../paging"
 import { useSettings } from "../settings"
 import type { NeisList, NeisQuery, NeisRow } from "../types"
+
+const PAGE = 20 // 표 한 쪽 (F20-a, 사용자 피드백 2026-11-10 '실적 내보내기 화면 페이징 필요'). 다운로드 · 올렸음 표시는 쪽과 상관없이 표 전체
 
 // 실적 내보내기의 '나이스 업로드 파일' 탭 (F9-b-①, 결정 56 · 74 · 75): 「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.129 [서식 3]의 16열 · 값 그대로.
 // 나이스 줄 = 상담일지('기타' 빼고)와 완료한 프로그램 · 행정 일정. 기본은 '아직 안 올린 줄'. 채울 줄(상담구분 · 시간 · 중분류 · 인원이 비거나 한 줄에 이름)은
@@ -45,6 +49,8 @@ function NeisExport() {
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const [downloaded, setDownloaded] = useState<string[]>([]) // 방금 내려받은 파일에 들어간 줄 — '나이스에 올렸음'은 이 줄에 찍는다
+  const [page, setPage] = useState(0) // 표의 지금 쪽 (0부터). 기간을 바꾸면 첫 쪽으로, 올렸음 표시로 줄이 줄면 마지막 쪽으로 맞춘다
+  const tableTop = useRef<HTMLDivElement>(null)
 
   const query = queryOf(period, today, custom)
   const queryKey = JSON.stringify(query)
@@ -59,6 +65,7 @@ function NeisExport() {
   useEffect(() => {
     setList(null)
     setDownloaded([])
+    setPage(0)
     load()
   }, [load])
 
@@ -98,6 +105,8 @@ function NeisExport() {
 
   const rows = list?.rows ?? []
   const toMark = downloaded.filter((key) => rows.some((row) => row.key === key && row.uploaded_at === null))
+  const count = pageCount(rows.length, PAGE)
+  const shown = Math.min(page, count - 1)
 
   return (
     <>
@@ -134,6 +143,8 @@ function NeisExport() {
           {rows.length === 0 ? (
             <p className="muted">{period === "pending" ? "올릴 줄이 없습니다. 모두 올렸습니다." : "이 기간에 나이스 줄이 없습니다."}</p>
           ) : (
+            // tabIndex -1 : 표 아래에서 쪽을 넘기면 표 머리로 올리면서 초점도 여기로(Pager의 top)
+            <div ref={tableTop} tabIndex={-1}>
             <table className="export-table">
               <thead>
                 <tr>
@@ -147,7 +158,7 @@ function NeisExport() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
+                {pageSlice(rows, shown, PAGE).map((row) => (
                   <tr key={row.key} data-fill={row.issues.length > 0} data-uploaded={row.uploaded_at !== null}>
                     <td className="export-when">{dateText(row.held_at, today)} {clockText(row.held_at)}</td>
                     <td>{row.who}{row.student_label && <> <span className="muted">{row.student_label}</span></>}</td>
@@ -166,6 +177,8 @@ function NeisExport() {
                 ))}
               </tbody>
             </table>
+            <Pager page={shown} count={count} onPage={setPage} label="나이스 줄 쪽" top={tableTop} />
+            </div>
           )}
         </>
       )}

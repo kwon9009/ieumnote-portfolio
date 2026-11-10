@@ -22,20 +22,21 @@ function Progress({ job }: { job: JobState }) {
 }
 
 // 모델 목록 한 표(F16-d): 받기 · 이 모델 쓰기 · 삭제 — AI 모델과 음성 인식 모델이 같은 모양(다른 상담 도구의 경량 · 균형 · 고성능 자리)
-function ModelList({ models, job, onDownload, onSelect, onRemove }: { models: ModelRow[]; job: JobState; onDownload: (key: string) => void; onSelect: (key: string) => void; onRemove: (key: string) => void }) {
+// 모델 표: 관리자는 받기 · 이 모델 쓰기 · 삭제, 다른 상담사는 보기만(readOnly, F20-a) — 어느 구분의 모델을 쓰는지는 누구나 안다
+function ModelList({ models, job, readOnly = false, onDownload, onSelect, onRemove }: { models: ModelRow[]; job: JobState; readOnly?: boolean; onDownload: (key: string) => void; onSelect: (key: string) => void; onRemove: (key: string) => void }) {
     return (
-        <table className="settings-models">
+        <table className="settings-models" data-readonly={readOnly || undefined}>
             <tbody>
                 {models.map((row) => (
                     <tr key={row.key} className={row.selected ? "selected" : ""}>
                         <td><strong>{row.label}</strong> <span className="muted">{row.desc} {(row.size / 2 ** 30).toFixed(1)}GB</span></td>
                         <td>
                             {row.ready && row.selected && <span className="muted">쓰는 중</span>}
-                            {row.ready && !row.selected && <button type="button" className="line-button" onClick={() => onSelect(row.key)}>이 모델 쓰기</button>}
+                            {row.ready && !row.selected && (readOnly ? <span className="muted">받아 둠</span> : <button type="button" className="line-button" onClick={() => onSelect(row.key)}>이 모델 쓰기</button>)}
                             {!row.ready && job.running && job.target === row.key && <span className="muted">받는 중…</span>}
-                            {!row.ready && !(job.running && job.target === row.key) && <button type="button" className="fill-button" disabled={job.running} onClick={() => onDownload(row.key)}>받기</button>}
+                            {!row.ready && !(job.running && job.target === row.key) && (readOnly ? <span className="muted">받지 않음</span> : <button type="button" className="fill-button" disabled={job.running} onClick={() => onDownload(row.key)}>받기</button>)}
                         </td>
-                        <td>{row.ready && !row.selected && <button type="button" className="link-button" onClick={() => onRemove(row.key)}>삭제</button>}</td>
+                        <td>{!readOnly && row.ready && !row.selected && <button type="button" className="link-button" onClick={() => onRemove(row.key)}>삭제</button>}</td>
                     </tr>
                 ))}
             </tbody>
@@ -72,7 +73,7 @@ function SettingsPage() {
     const [meError, setMeError] = useState("")
     const [ai, setAi] = useState<AssistantStatus | null>(null) // AI 도우미 연결 상태 (F13) — 보기만. 설정은 서버의 .env(LLM_URL · LLM_MODEL)
     useEffect(() => {
-        getAssistantStatus().then(setAi).catch(() => setAi({ available: false, model: "", reason: "AI 도우미 상태를 받지 못했습니다." }))
+        getAssistantStatus().then(setAi).catch(() => setAi({ available: false, model: "", reason: "AI 도우미 상태를 받지 못했습니다.", label: null }))
     }, [])
     // 상담사 계정 (F16): 관리자(첫 등록한 상담사)만 목록 · 추가 · 비밀번호 바꾸기. 모두 자기 비밀번호는 바꿀 수 있다
     const [isAdmin, setIsAdmin] = useState(false)
@@ -454,17 +455,21 @@ function SettingsPage() {
                     <div className="settings-block settings-ai">
                         <h3>AI 도우미</h3>
                         <p className={ai === null ? "muted" : ai.available ? "settings-ai-ok" : "form-error"} data-available={ai?.available}>
-                            {ai === null ? "확인 중…" : ai.available ? `연결됨 (${ai.model}). 일지 초안과 축어록 요약을 이 PC 안에서 만듭니다. 학생 이름은 보내지 않습니다.` : ai.reason}
+                            {ai === null ? "확인 중…" : ai.available ? `연결됨: ${ai.label ? `${ai.label} 모델` : ai.model}. 일지 초안과 축어록 요약을 이 PC 안에서 만듭니다. 학생 이름은 보내지 않습니다.` : ai.reason}
                         </p>
-                        {isAdmin && sys?.ai.bundled && (   /* 내장 엔진이 있으면 — 설치형 PC와 시연 서버(F17) */
+                        {sys?.ai.bundled && (   /* 내장 엔진이 있으면 — 설치형 PC와 시연 서버(F17). 모델 표는 누구나 보고(F20-a), 받기 · 바꾸기 · 엔진 켜기는 관리자만 */
                             <>
-                                <p className="muted">모델은 이 PC에만 받고 이 PC 안에서만 돕니다. 램이 넉넉할수록 큰 모델이 정확합니다.</p>
-                                <ModelList models={sys.ai.models} job={sys.ai.job} onDownload={llmDownload} onSelect={llmSelect} onRemove={llmRemove} />
-                                <div className="settings-actions">
-                                    <label className="settings-lan"><input type="checkbox" checked={sys.ai.engine_on} onChange={(e) => engineToggle(e.target.checked)} /> AI 엔진 켜 두기</label>
-                                    <span className="muted" role="status">{sys.ai.loading ? "켜는 중…(모델을 올리는 데 10~30초)" : sys.ai.running ? "켜짐" : sys.ai.selected ? "꺼짐" : "받은 모델이 없습니다"}</span>
-                                </div>
-                                <Progress job={sys.ai.job} />
+                                <p className="muted">모델은 이 PC에만 받고 이 PC 안에서만 돕니다. 램이 넉넉할수록 큰 모델이 정확합니다.{!isAdmin && " 모델 받기와 바꾸기는 관리자가 합니다."}</p>
+                                <ModelList models={sys.ai.models} job={sys.ai.job} readOnly={!isAdmin} onDownload={llmDownload} onSelect={llmSelect} onRemove={llmRemove} />
+                                {isAdmin && (
+                                    <>
+                                        <div className="settings-actions">
+                                            <label className="settings-lan"><input type="checkbox" checked={sys.ai.engine_on} onChange={(e) => engineToggle(e.target.checked)} /> AI 엔진 켜 두기</label>
+                                            <span className="muted" role="status">{sys.ai.loading ? "켜는 중…(모델을 올리는 데 10~30초)" : sys.ai.running ? "켜짐" : sys.ai.selected ? "꺼짐" : "받은 모델이 없습니다"}</span>
+                                        </div>
+                                        <Progress job={sys.ai.job} />
+                                    </>
+                                )}
                             </>
                         )}
                         {jobError && <p className="form-error">{jobError}</p>}
