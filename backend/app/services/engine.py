@@ -43,6 +43,30 @@ STT_MODELS = {   # 축어록 모델 — faster-whisper(CTranslate2) 변환본
     "large-v3": {"label": "정확", "desc": "시간이 오래 걸려도 정확하게. 램 16GB 이상.", "size": 3_090_000_000, "ram": 16, "repo": "Systran/faster-whisper-large-v3"},
 }
 DEFAULT_STT = "turbo"
+
+
+def pc_ram_gb() -> float | None:
+    """이음노트가 도는 PC의 램(GB, 소수 한 자리) — 학교 설정이 보이고, 모델 표가 권장 램보다 모자란 줄을 알린다 (F20-c, 결정 97).
+    표준 라이브러리만 쓴다(새 패키지 없이): 윈도는 GlobalMemoryStatusEx, 그 밖은 sysconf. 알 수 없으면 None."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+
+            class MemoryStatus(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong), ("ullTotalVirtual", ctypes.c_ulonglong),
+                            ("ullAvailVirtual", ctypes.c_ulonglong), ("sullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+            status = MemoryStatus()
+            status.dwLength = ctypes.sizeof(MemoryStatus)
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return None
+            total = int(status.ullTotalPhys)
+        else:
+            total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return round(total / 2 ** 30, 1) if total > 0 else None
 GGUF_MAGIC = b"GGUF"
 
 

@@ -22,21 +22,22 @@ function Progress({ job }: { job: JobState }) {
 }
 
 // 모델 목록 한 표(F16-d): 받기 · 이 모델 쓰기 · 삭제 — AI 모델과 음성 인식 모델이 같은 모양(다른 상담 도구의 경량 · 균형 · 고성능 자리)
-// 모델 표: 관리자는 받기 · 이 모델 쓰기 · 삭제, 다른 상담사는 보기만(readOnly, F20-a) — 어느 구분의 모델을 쓰는지는 누구나 안다
-function ModelList({ models, job, readOnly = false, onDownload, onSelect, onRemove }: { models: ModelRow[]; job: JobState; readOnly?: boolean; onDownload: (key: string) => void; onSelect: (key: string) => void; onRemove: (key: string) => void }) {
+// 모델 표: 받기 · 이 모델 쓰기 · 삭제는 상담사 누구나 (F20-c, 결정 97) — 그 PC를 쓰는 사람이 PC 사양에 맞게 고른다(다른 상담 도구도 사용자 선택).
+// ramGb: 이음노트가 도는 PC의 램 — 권장 램보다 모자란 줄에 '램 부족'을 붙인다(받기는 막지 않는다, 고르는 것은 쓰는 사람)
+function ModelList({ models, job, ramGb, onDownload, onSelect, onRemove }: { models: ModelRow[]; job: JobState; ramGb: number | null; onDownload: (key: string) => void; onSelect: (key: string) => void; onRemove: (key: string) => void }) {
     return (
-        <table className="settings-models" data-readonly={readOnly || undefined}>
+        <table className="settings-models">
             <tbody>
                 {models.map((row) => (
                     <tr key={row.key} className={row.selected ? "selected" : ""}>
-                        <td><strong>{row.label}</strong> <span className="muted">{row.desc} {(row.size / 2 ** 30).toFixed(1)}GB</span></td>
+                        <td><strong>{row.label}</strong> <span className="muted">{row.desc} {(row.size / 2 ** 30).toFixed(1)}GB</span>{ramGb !== null && row.ram > Math.round(ramGb) && <span className="settings-ram-short"> 램 부족</span>}</td>
                         <td>
                             {row.ready && row.selected && <span className="muted">쓰는 중</span>}
-                            {row.ready && !row.selected && (readOnly ? <span className="muted">받아 둠</span> : <button type="button" className="line-button" onClick={() => onSelect(row.key)}>이 모델 쓰기</button>)}
+                            {row.ready && !row.selected && <button type="button" className="line-button" onClick={() => onSelect(row.key)}>이 모델 쓰기</button>}
                             {!row.ready && job.running && job.target === row.key && <span className="muted">받는 중…</span>}
-                            {!row.ready && !(job.running && job.target === row.key) && (readOnly ? <span className="muted">받지 않음</span> : <button type="button" className="fill-button" disabled={job.running} onClick={() => onDownload(row.key)}>받기</button>)}
+                            {!row.ready && !(job.running && job.target === row.key) && <button type="button" className="fill-button" disabled={job.running} onClick={() => onDownload(row.key)}>받기</button>}
                         </td>
-                        <td>{!readOnly && row.ready && !row.selected && <button type="button" className="link-button" onClick={() => onRemove(row.key)}>삭제</button>}</td>
+                        <td>{row.ready && !row.selected && <button type="button" className="link-button" onClick={() => onRemove(row.key)}>삭제</button>}</td>
                     </tr>
                 ))}
             </tbody>
@@ -89,9 +90,10 @@ function SettingsPage() {
     const [mineAgain, setMineAgain] = useState("")
     const [mineDone, setMineDone] = useState("")
     const [mineError, setMineError] = useState("")
-    // 잠금 해제 PIN (F20-b, 결정 96): 지금 비밀번호 + 새 PIN 둘 — 있으면 잠금 창이 PIN을 먼저 묻는다
+    // 잠금 해제 PIN (F20-b · F20-c, 결정 96): 본인 확인 칸(지금 PIN, 처음엔 계정 비밀번호) + 새 PIN 둘 — 있으면 잠금 창이 PIN을 먼저 묻는다
     const [hasPin, setHasPin] = useState(false)
-    const [pinPassword, setPinPassword] = useState("")
+    const [pinCurrent, setPinCurrent] = useState("")
+    const [pinForgot, setPinForgot] = useState(false) // PIN을 잊었어요 — 본인 확인을 계정 비밀번호로
     const [pinNew, setPinNew] = useState("")
     const [pinAgain, setPinAgain] = useState("")
     const [pinDone, setPinDone] = useState("")
@@ -124,6 +126,8 @@ function SettingsPage() {
         if (sys?.installed && isAdmin) listSchools().then(setSchools).catch(() => undefined)
     }, [sys?.installed, isAdmin])
     const aiReady = Boolean(sys?.ai.ready)
+    // 모델이 도는 PC를 부르는 말 (F20-c): 이 화면을 그 PC에서 열었으면 '이 PC', 교내망 · 시연 서버처럼 다른 기기에서 열었으면 '이음노트를 켠 PC'
+    const pcName = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) ? "이 PC" : "이음노트를 켠 PC"
     useEffect(() => {
         if (sys) getAssistantStatus().then(setAi).catch(() => undefined)   // 모델을 받거나 엔진을 켜고 끄면 연결 줄도 새로
     }, [aiReady, sys?.ai.running, sys?.ai.loading])
@@ -289,6 +293,9 @@ function SettingsPage() {
         }
     }
 
+    // 본인 확인 칸 (F20-c): PIN이 있으면 지금 PIN, 없으면(처음 정할 때) 계정 비밀번호. PIN을 잊었으면 'PIN을 잊었어요'로 계정 비밀번호 칸으로 바꾼다
+    const pinByPassword = !hasPin || pinForgot
+
     async function savePin(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
         setPinError("")
@@ -298,10 +305,10 @@ function SettingsPage() {
             return
         }
         try {
-            await setMyPin(pinPassword, pinNew)
-            setPinPassword(""); setPinNew(""); setPinAgain("")
+            await setMyPin(pinCurrent, pinNew)
+            setPinCurrent(""); setPinNew(""); setPinAgain(""); setPinForgot(false)
+            setPinDone(hasPin ? "PIN을 바꿨습니다." : "PIN을 저장했습니다. 잠금은 이제 PIN으로 풉니다.")
             setHasPin(true)
-            setPinDone("PIN을 저장했습니다. 잠금은 이제 PIN으로 풉니다.")
         } catch (err) {
             setPinError(failText(err))
         }
@@ -310,13 +317,13 @@ function SettingsPage() {
     async function dropPin() {
         setPinError("")
         setPinDone("")
-        if (!pinPassword) {
-            setPinError("지금 비밀번호를 넣고 'PIN 없애기'를 누르세요.")
+        if (!pinCurrent) {
+            setPinError(pinByPassword ? "계정 비밀번호를 넣고 'PIN 없애기'를 누르세요." : "지금 PIN을 넣고 'PIN 없애기'를 누르세요.")
             return
         }
         try {
-            await removeMyPin(pinPassword)
-            setPinPassword(""); setPinNew(""); setPinAgain("")
+            await removeMyPin(pinCurrent)
+            setPinCurrent(""); setPinNew(""); setPinAgain(""); setPinForgot(false)
             setHasPin(false)
             setPinDone("PIN을 없앴습니다. 잠금은 비밀번호로 풉니다.")
         } catch (err) {
@@ -500,23 +507,27 @@ function SettingsPage() {
                         <p className={ai === null ? "muted" : ai.available ? "settings-ai-ok" : "form-error"} data-available={ai?.available}>
                             {ai === null ? "확인 중…" : ai.available ? `연결됨: ${ai.label ? `${ai.label} 모델` : ai.model}. 일지 초안과 축어록 요약을 이 PC 안에서 만듭니다. 학생 이름은 보내지 않습니다.` : ai.reason}
                         </p>
-                        {sys?.ai.bundled && (   /* 내장 엔진이 있으면 — 설치형 PC와 시연 서버(F17). 모델 표는 누구나 보고(F20-a), 받기 · 바꾸기 · 엔진 켜기는 관리자만 */
+                        {sys?.ai.bundled && (   /* 내장 엔진이 있으면 — 설치형 PC와 시연 서버(F17). 모델 받기 · 바꾸기 · 엔진 켜기는 상담사 누구나(F20-c, 결정 97) */
                             <>
-                                <p className="muted">모델은 이 PC에만 받고 이 PC 안에서만 돕니다. 램이 넉넉할수록 큰 모델이 정확합니다.{!isAdmin && " 모델 받기와 바꾸기는 관리자가 합니다."}</p>
-                                <ModelList models={sys.ai.models} job={sys.ai.job} readOnly={!isAdmin} onDownload={llmDownload} onSelect={llmSelect} onRemove={llmRemove} />
-                                {isAdmin && (
-                                    <>
-                                        <div className="settings-actions">
-                                            <label className="settings-lan"><input type="checkbox" checked={sys.ai.engine_on} onChange={(e) => engineToggle(e.target.checked)} /> AI 엔진 켜 두기</label>
-                                            <span className="muted" role="status">{sys.ai.loading ? "켜는 중…(모델을 올리는 데 10~30초)" : sys.ai.running ? "켜짐" : sys.ai.selected ? "꺼짐" : "받은 모델이 없습니다"}</span>
-                                        </div>
-                                        <Progress job={sys.ai.job} />
-                                    </>
-                                )}
+                                <p className="muted settings-ram">모델은 {pcName}에만 받고 그 안에서만 돕니다. 램이 넉넉할수록 큰 모델이 정확합니다.{sys.ram_gb !== null && ` ${pcName}의 램은 ${Math.round(sys.ram_gb)}GB입니다.`}</p>
+                                <ModelList models={sys.ai.models} job={sys.ai.job} ramGb={sys.ram_gb} onDownload={llmDownload} onSelect={llmSelect} onRemove={llmRemove} />
+                                <div className="settings-actions">
+                                    <label className="settings-lan"><input type="checkbox" checked={sys.ai.engine_on} onChange={(e) => engineToggle(e.target.checked)} /> AI 엔진 켜 두기</label>
+                                    <span className="muted" role="status">{sys.ai.loading ? "켜는 중…(모델을 올리는 데 10~30초)" : sys.ai.running ? "켜짐" : sys.ai.selected ? "꺼짐" : "받은 모델이 없습니다"}</span>
+                                </div>
+                                <Progress job={sys.ai.job} />
                             </>
                         )}
                         {jobError && <p className="form-error">{jobError}</p>}
                     </div>
+                    {sys?.installed && (   /* 음성 인식 모델도 상담사 누구나 (F20-c, 결정 97) — 전에는 관리자의 '이 PC의 학교' 칸 안에 있었다 */
+                        <div className="settings-block settings-stt-block">
+                            <h3>음성 인식</h3>
+                            <p className="muted settings-stt">{sys.stt.ready ? `${sys.stt.models.find((row) => row.key === sys.stt.selected)?.label ?? sys.stt.model} 모델을 씁니다. 축어록에서 바로 씁니다.` : `모델이 아직 없습니다. 축어록을 쓰려면 하나를 받으세요(인터넷 필요).`}</p>
+                            <ModelList models={sys.stt.models} job={sys.stt.job} ramGb={sys.ram_gb} onDownload={(key) => downloadStt(key)} onSelect={sttSelect} onRemove={sttRemove} />
+                            <Progress job={sys.stt.job} />
+                        </div>
+                    )}
                     {isAdmin && (
                         <div className="settings-block settings-accounts">
                             <h3>상담사 계정</h3>
@@ -559,15 +570,20 @@ function SettingsPage() {
                     </form>
                     <form className="settings-block settings-pin" onSubmit={savePin}>
                         <h3>잠금 해제 PIN</h3>
-                        <p className="muted">{hasPin ? "PIN이 있습니다. 잠금은 PIN으로 풀고, 비밀번호로도 풀 수 있습니다." : "PIN이 없습니다. 정해 두면 잠금을 숫자 PIN으로 풉니다. 비밀번호는 로그인할 때 칩니다."}</p>
+                        <p className="muted">{hasPin ? "PIN이 있습니다. 잠금은 PIN으로 풀고, 비밀번호로도 풀 수 있습니다." : "PIN이 없습니다. 정해 두면 잠금을 숫자 PIN으로 풉니다. 처음 정할 때만 계정 비밀번호를 넣습니다."}</p>
                         <div className="settings-fields">
-                            <label>지금 비밀번호<input type="password" value={pinPassword} autoComplete="current-password" required onChange={(e) => setPinPassword(e.target.value)} /></label>
-                            <label>새 PIN (숫자 4~6자리)<input type="password" inputMode="numeric" pattern="[0-9]*" maxLength={6} value={pinNew} autoComplete="off" required onChange={(e) => setPinNew(e.target.value.replace(/[^0-9]/g, ""))} /></label>
-                            <label>새 PIN 확인<input type="password" inputMode="numeric" pattern="[0-9]*" maxLength={6} value={pinAgain} autoComplete="off" required onChange={(e) => setPinAgain(e.target.value.replace(/[^0-9]/g, ""))} /></label>
+                            {pinByPassword ? (
+                                <label>계정 비밀번호<input className="settings-pin-current" type="password" value={pinCurrent} autoComplete="current-password" required onChange={(e) => setPinCurrent(e.target.value)} /></label>
+                            ) : (
+                                <label>지금 PIN<input className="settings-pin-current" type="password" inputMode="numeric" pattern="[0-9]*" maxLength={6} value={pinCurrent} autoComplete="off" required onChange={(e) => setPinCurrent(e.target.value.replace(/[^0-9]/g, ""))} /></label>
+                            )}
+                            <label>새 PIN (숫자 4~6자리)<input className="settings-pin-new" type="password" inputMode="numeric" pattern="[0-9]*" maxLength={6} value={pinNew} autoComplete="off" required onChange={(e) => setPinNew(e.target.value.replace(/[^0-9]/g, ""))} /></label>
+                            <label>새 PIN 확인<input className="settings-pin-new" type="password" inputMode="numeric" pattern="[0-9]*" maxLength={6} value={pinAgain} autoComplete="off" required onChange={(e) => setPinAgain(e.target.value.replace(/[^0-9]/g, ""))} /></label>
                         </div>
                         <div className="settings-actions">
                             <button type="submit" className="fill-button">{hasPin ? "바꾸기" : "저장"}</button>
                             {hasPin && <button type="button" className="line-button" onClick={dropPin}>PIN 없애기</button>}
+                            {hasPin && <button type="button" className="link-button" onClick={() => { setPinForgot(!pinForgot); setPinCurrent(""); setPinError("") }}>{pinForgot ? "지금 PIN으로" : "PIN을 잊었어요"}</button>}
                             <span className="muted" role="status">{pinDone}</span>
                         </div>
                         {pinError && <p className="form-error">{pinError}</p>}
@@ -642,10 +658,6 @@ function SettingsPage() {
                             {recoveryCode && <p className="setup-code">{recoveryCode} <button type="button" className="link-button" onClick={() => setRecoveryCode("")}>닫기</button></p>}
                             {pcDone && <p className="muted" role="status">{pcDone}</p>}
                             {pcError && <p className="form-error">{pcError}</p>}
-                            <h3>음성 인식</h3>
-                            <p className="muted settings-stt">{sys.stt.ready ? `${sys.stt.models.find((row) => row.key === sys.stt.selected)?.label ?? sys.stt.model} 모델을 씁니다. 축어록에서 바로 씁니다.` : `모델이 아직 없습니다. 축어록을 쓰려면 하나를 받으세요(인터넷 필요).`}</p>
-                            <ModelList models={sys.stt.models} job={sys.stt.job} onDownload={(key) => downloadStt(key)} onSelect={sttSelect} onRemove={sttRemove} />
-                            <Progress job={sys.stt.job} />
                         </div>
                     )}
                 </>

@@ -6,8 +6,8 @@ GET  /counselors                 계정 목록 — 관리자만
 POST /counselors                 계정 더하기 — 관리자만
 POST /counselors/{id}/password   비밀번호 바꾸기 — 관리자만
 PUT  /counselors/me/password     내 비밀번호 바꾸기 — 지금 비밀번호가 맞아야
-PUT  /counselors/me/pin          잠금 해제 PIN 정하기 · 바꾸기(F20-b, 결정 96) — 지금 비밀번호가 맞아야, 숫자 4~6자리
-POST /counselors/me/pin/remove   PIN 없애기 — 지금 비밀번호가 맞아야. 잠금은 다시 비밀번호로만
+PUT  /counselors/me/pin          잠금 해제 PIN 정하기 · 바꾸기(F20-b · F20-c, 결정 96) — 숫자 4~6자리. 처음 정할 때는 계정 비밀번호, 바꿀 때는 지금 PIN(잊었으면 계정 비밀번호)
+POST /counselors/me/pin/remove   PIN 없애기 — 지금 PIN(잊었으면 계정 비밀번호). 잠금은 다시 비밀번호로만
 비밀번호 원문은 어디에도 남기지 않는다(접속기록엔 누가 · 무엇만). 첫 등록은 상담사가 0명일 때만 열리므로 설치 직후 한 번뿐이다."""
 import os
 from typing import Annotated
@@ -18,8 +18,10 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import get_current_counselor
 from ..models import AuditLog, Counselor
-from ..schemas.accounts import CounselorCreateIn, CounselorRow, MyPasswordIn, MyPinIn, PasswordIn, PasswordOnlyIn, SetupIn, SetupOut, SetupStateOut, pin_problem
+from ..schemas.accounts import CounselorCreateIn, CounselorRow, MyPasswordIn, MyPinIn, PasswordIn, PinCurrentIn, SetupIn, SetupOut, SetupStateOut, pin_problem
 from .. import profiles
+from ..core import pin_guard
+from ..core.config import LOGIN_LOCK_MINUTES, PIN_MAX_FAILURES
 from ..core.keywrap import stored_for
 from ..core.security import hash_password, verify_password
 from ..services.settings import check_school, save_school, school_values
@@ -97,12 +99,33 @@ def change_my_password(body: MyPasswordIn, counselor: Annotated[Counselor, Depen
     db.commit()
 
 
+def check_pin_owner(counselor: Counselor, current: str) -> None:
+    """PIN을 정하거나 바꾸거나 없앨 때의 본인 확인 (F20-c, 결정 96): PIN이 있으면 지금 PIN, 없으면(처음 정할 때) 계정 비밀번호.
+    PIN을 잊었을 때를 위해 계정 비밀번호는 언제나 받는다. 지금 PIN을 PIN_MAX_FAILURES번 틀리면 LOGIN_LOCK_MINUTES분 동안 계정 비밀번호만 받는다 —
+    열어 둔 화면에서 네 자리 숫자를 차례로 넣어 지금 PIN을 알아내지 못하게(core/pin_guard). 처음 정할 때 비밀번호를 묻는 까닭도 같다:
+    잠깐 비운 자리에서 남이 제 PIN을 심어 두고 나중에 잠긴 화면을 그 PIN으로 열지 못하게."""
+    key = f"change:{counselor.id}"
+    if verify_password(current, counselor.password_hash):
+        pin_guard.clear(key)
+        return
+    if counselor.pin_hash is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="계정 비밀번호가 맞지 않습니다.")
+    locked = HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                           detail=f"지금 PIN을 {PIN_MAX_FAILURES}번 틀렸습니다. 계정 비밀번호를 넣거나 {LOGIN_LOCK_MINUTES}분 뒤에 다시 하세요.")
+    if pin_guard.is_burned(key):
+        raise locked
+    if not verify_password(current, counselor.pin_hash):
+        if pin_guard.record_failure(key, pin_guard.now() + LOGIN_LOCK_MINUTES * 60) >= PIN_MAX_FAILURES:
+            raise locked
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="지금 PIN이 맞지 않습니다.")
+    pin_guard.clear(key)
+
+
 @router.put("/counselors/me/pin", status_code=status.HTTP_204_NO_CONTENT)
 def set_my_pin(body: MyPinIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
-    """잠금 해제 PIN 정하기 · 바꾸기 (F20-b, 결정 96): 지금 비밀번호가 맞아야 한다. PIN 원문은 남기지 않는다(비밀번호와 같은 해시).
-    PIN은 잠근 그 브라우저의 잠금 표와 함께만 통하니(routers/auth.unlock) 비밀번호를 대신하지 않는다."""
-    if not verify_password(body.password, counselor.password_hash):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="지금 비밀번호가 맞지 않습니다.")
+    """잠금 해제 PIN 정하기 · 바꾸기 (F20-b · F20-c, 결정 96): 숫자 4~6자리. 본인 확인은 check_pin_owner — 처음엔 계정 비밀번호, 그 뒤로는 지금 PIN.
+    PIN 원문은 남기지 않는다(비밀번호와 같은 해시). PIN은 잠근 그 브라우저의 잠금 표와 함께만 통하니(routers/auth.unlock) 비밀번호를 대신하지 않는다."""
+    check_pin_owner(counselor, body.current)
     problem = pin_problem(body.pin)
     if problem is not None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=problem)
@@ -112,10 +135,11 @@ def set_my_pin(body: MyPinIn, counselor: Annotated[Counselor, Depends(get_curren
 
 
 @router.post("/counselors/me/pin/remove", status_code=status.HTTP_204_NO_CONTENT)
-def remove_my_pin(body: PasswordOnlyIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
-    """PIN 없애기 — 잠금은 다시 비밀번호로만 풀린다. 지금 비밀번호가 맞아야 한다."""
-    if not verify_password(body.password, counselor.password_hash):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="지금 비밀번호가 맞지 않습니다.")
+def remove_my_pin(body: PinCurrentIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
+    """PIN 없애기 — 잠금은 다시 비밀번호로만 풀린다. 지금 PIN(잊었으면 계정 비밀번호)이 맞아야 한다."""
+    if counselor.pin_hash is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="없앨 PIN이 없습니다.")
+    check_pin_owner(counselor, body.current)
     counselor.pin_hash = None
     db.add(AuditLog(counselor_id=counselor.id, action="remove_pin", target_type="counselor", target_id=counselor.id, detail="self"))
     db.commit()

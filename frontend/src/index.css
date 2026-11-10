@@ -401,8 +401,18 @@ a {
   font-size: 20px;
 }
 
-.relogin-switch {
-  margin-top: 10px;
+/* 잠금 창 아래 링크 줄 (F20-c): 푸는 방법 바꾸기는 왼쪽, 다른 계정으로 로그인은 오른쪽에 흐리게 — 둘이 붙어 한 문장처럼 읽히지 않게 */
+.relogin-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.relogin-links .relogin-other {
+  margin-left: auto;
+  color: var(--ink-muted);
 }
 
 .relogin .link-button {
@@ -4098,14 +4108,19 @@ p.assess-sheet {
   background: var(--clay-soft);
 }
 
-/* 검사 결과 표의 다른 쪽 줄(F20-a): 화면에선 숨기고 인쇄엔 전부 — 인쇄물과 연번이 표 전체 그대로이도록 */
-.results-table tr[data-offpage] {
+/* 내보내기 서류의 다른 쪽 줄 (F20-a 검사 결과, F20-c 상담관리대장 · 학생별 상담기록의 일지): 화면에선 숨기고 인쇄엔 전부 — 인쇄물과 연번이 서류 전체 그대로이도록 */
+.form-table tr[data-offpage],
+.record-sheet table[data-offpage] {
   display: none;
 }
 
 @media print {
-  .results-table tr[data-offpage] {
+  .form-table tr[data-offpage] {
     display: table-row;
+  }
+
+  .record-sheet table[data-offpage] {
+    display: table;
   }
 }
 
@@ -5126,6 +5141,12 @@ p.assess-sheet {
 .settings-models tr.selected td:first-child {
   border-left: 3px solid var(--moss);
   padding-left: 8px;
+}
+
+/* 권장 램이 이 PC의 램보다 큰 모델 (F20-c) — 받기는 막지 않고 알리기만 */
+.settings-ram-short {
+  color: var(--clay);
+  font-size: 14px;
 }
 
 .settings-backups td {  /* 자동 백업 목록 (F16-c) */

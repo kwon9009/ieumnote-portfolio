@@ -115,6 +115,7 @@ class SystemState(BaseModel):
     installed: bool          # 설치형(부팅 파일이 켠 서버)인가 — 아니면 학교 칸은 없다
     school: SchoolInfo | None
     lan_url: str | None      # 교내망에서 열기가 켜져 있으면 학생 기기가 칠 주소
+    ram_gb: float | None     # 이음노트가 도는 PC의 램(GB) — 모델을 PC 사양에 맞게 고르게 (F20-c, 결정 97). 알 수 없으면 None
     stt: SttState
     ai: AiState
 

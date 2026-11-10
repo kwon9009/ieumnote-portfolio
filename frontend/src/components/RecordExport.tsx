@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import FormEditor from "./FormEditor"
+import Pager from "./Pager"
 import StudentPick from "./StudentPick"
 import { ApiError, getForm, getRecord } from "../api"
 import { clockText, todayISO } from "../format"
+import { pageCount } from "../paging"
 import { FORMULATION_FIELDS, STATUS_LABEL } from "../labels"
 import type { CaseStatus, FormField, FormOut, FormSource, Formulation, RecordNote, RecordOut, StudentListItem } from "../types"
 
@@ -71,6 +73,8 @@ export function layoutRows(fields: FormField[], sources: Record<string, FormSour
   return rows
 }
 
+const NOTES_PAGE = 10 // 화면 한 쪽의 일지 수 (F20-c). 일지는 전부 그려 두고 다른 쪽은 숨긴다(data-offpage) — 인쇄는 문서 전체
+
 function RecordExport() {
   const today = todayISO()
   const [student, setStudent] = useState<StudentListItem | null>(null)
@@ -78,6 +82,8 @@ function RecordExport() {
   const [form, setForm] = useState<FormOut | null>(null)
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState("")
+  const [page, setPage] = useState(0) // 일지의 지금 쪽 (0부터). 학생을 바꾸면 첫 쪽으로
+  const notesTop = useRef<HTMLDivElement>(null)
   const onPick = useCallback((one: StudentListItem | null) => setStudent(one), [])
 
   useEffect(() => {
@@ -85,6 +91,7 @@ function RecordExport() {
   }, [])
 
   useEffect(() => {
+    setPage(0)
     if (student === null) {
       setData(null)
       return
@@ -100,6 +107,8 @@ function RecordExport() {
 
   const fields = form?.spec.groups[0]?.fields.filter((field) => field.show) ?? []
   const rows = form === null ? [] : layoutRows(fields, form.sources)
+  const count = pageCount(data?.notes.length ?? 0, NOTES_PAGE)
+  const shown = Math.min(page, count - 1)
 
   return (
     <>
@@ -145,8 +154,9 @@ function RecordExport() {
               </section>
             ))}
             {data.notes.length === 0 && <p className="muted">상담일지가 없습니다.</p>}
-            {data.notes.map((note) => (
-              <table key={note.id} className="form-table doc-table session-table">
+            <div ref={notesTop} tabIndex={-1} />  {/* 쪽을 넘기면 일지의 처음으로 올린다(Pager의 top) */}
+            {data.notes.map((note, index) => (
+              <table key={note.id} className="form-table doc-table session-table" data-offpage={index < shown * NOTES_PAGE || index >= (shown + 1) * NOTES_PAGE ? "true" : undefined}>
                 <tbody>
                   {rows.map((line, r) => (
                     <tr key={r}>
@@ -167,6 +177,7 @@ function RecordExport() {
               </table>
             ))}
           </div>
+          <Pager page={shown} count={count} onPage={setPage} label="상담일지 쪽" top={notesTop} />
         </>
       )}
     </>

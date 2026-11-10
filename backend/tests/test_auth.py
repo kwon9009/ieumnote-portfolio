@@ -181,7 +181,7 @@ def test_refresh_refused_after_session_cap_even_if_token_still_valid(client, mon
 # ── 잠금 표와 PIN 풀기 (F20-b, 결정 96) ───────────────────────
 
 def set_pin(client, token, pin="2580", password="test-pass-1234"):
-    return client.put("/api/counselors/me/pin", json={"password": password, "pin": pin}, headers=auth_header(token))
+    return client.put("/api/counselors/me/pin", json={"current": password, "pin": pin}, headers=auth_header(token))   # 처음 정할 때는 계정 비밀번호(F20-c)
 
 
 def lock(client, token, reason="lock"):

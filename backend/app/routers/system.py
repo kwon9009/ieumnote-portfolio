@@ -12,9 +12,9 @@ POST /system/switch                이 학교로 바꾸기 → current.json + �
 POST /system/import                학교 가져오기(이름 · 복구 코드 · 옮겨 온 ieumnote.db 올리기) — 관리자
 POST /system/recovery              복구 코드 보기 — 관리자가 제 비밀번호를 다시 넣어야(자리를 비운 PC에서 열리지 않게)
 POST /system/lan                   교내망에서 열기 켜기 · 끄기 → 다시 켤 때 적용(바로 다시 켠다) — 관리자
-POST /system/stt/download          음성 인식 모델 받기(뒤에서) — 관리자
-POST /system/llm/download · select · engine · DELETE /system/llm/{key}   AI 모델 받기 · 고르기 · 엔진 켜기 끄기 · 삭제(내장 llama-server, F16-d) — 관리자
-POST /system/stt/select · DELETE /system/stt/{model}   음성 인식 모델 고르기 · 삭제 — 관리자
+POST /system/stt/download          음성 인식 모델 받기(뒤에서) — 로그인한 누구나(F20-c, 결정 97: 그 PC를 쓰는 사람이 PC 사양에 맞게 고른다)
+POST /system/llm/download · select · engine · DELETE /system/llm/{key}   AI 모델 받기 · 고르기 · 엔진 켜기 끄기 · 삭제(내장 llama-server, F16-d) — 로그인한 누구나
+POST /system/stt/select · DELETE /system/stt/{model}   음성 인식 모델 고르기 · 삭제 — 로그인한 누구나
 학교 칸(목록 · 바꾸기 · 가져오기 · 복구 코드 · 교내망)은 설치형(IEUMNOTE_PROFILE이 있는 서버)에서만 — 개발 · 시연 서버는 409."""
 import base64
 import os
@@ -68,7 +68,7 @@ def read_state(_counselor: Annotated[Counselor, Depends(get_current_counselor)])
         if profile.lan:
             ip = profiles.lan_ip()
             lan_url = f"http://{ip}:{profile.port}/go" if ip else None
-    return {"installed": profile is not None, "school": school, "lan_url": lan_url, "stt": installer.stt_state(), "ai": installer.ai_state()}
+    return {"installed": profile is not None, "school": school, "lan_url": lan_url, "ram_gb": engine.pc_ram_gb(), "stt": installer.stt_state(), "ai": installer.ai_state()}
 
 
 @router.get("/system/schools", response_model=list[SchoolRow])
@@ -145,13 +145,13 @@ def set_lan(body: LanIn, admin: Annotated[Counselor, Depends(require_admin)], db
 
 
 @router.post("/system/stt/download", response_model=StartedOut, status_code=status.HTTP_202_ACCEPTED)
-def download_stt(body: SttIn, admin: Annotated[Counselor, Depends(require_admin)], db: Annotated[Session, Depends(get_db)]):
+def download_stt(body: SttIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
     name = body.model or installer.stt_selected()
     if name not in engine.STT_MODELS:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="받을 수 있는 모델이 아닙니다(small, turbo, large-v3).")
     started = installer.start_stt_download(name)
     if started:
-        note(db, admin, "stt_download", name)
+        note(db, counselor, "stt_download", name)
     return {"started": started}
 
 
@@ -168,62 +168,64 @@ def shutdown(request: Request):
 
 
 # ── AI 모델 · 엔진 (F16-d, 결정 87) — 올라마 없이 ──
+# 모델 받기 · 고르기 · 삭제 · 엔진 켜기는 관리자가 아니라 로그인한 상담사 누구나 (F20-c, 결정 97): 그 PC를 쓰는 사람이 PC 사양에 맞게 고른다
+# (다른 상담 도구도 사용자 선택). 학교 · 백업 · 교내망 · 계정은 관리자 그대로
 @router.post("/system/llm/download", response_model=StartedOut, status_code=status.HTTP_202_ACCEPTED)
-def download_llm(body: KeyIn, admin: Annotated[Counselor, Depends(require_admin)], db: Annotated[Session, Depends(get_db)]):
+def download_llm(body: KeyIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
     if body.key not in engine.LLM_MODELS:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="받을 수 있는 모델이 아닙니다(경량, 균형, 고성능).")
     started = installer.start_llm_download(body.key)
     if started:
-        note(db, admin, "llm_download", body.key)
+        note(db, counselor, "llm_download", body.key)
     return {"started": started}
 
 
 @router.post("/system/llm/select", response_model=AiState)
-def select_llm(body: KeyIn, admin: Annotated[Counselor, Depends(require_admin)], db: Annotated[Session, Depends(get_db)]):
+def select_llm(body: KeyIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
     if body.key not in engine.LLM_MODELS or not engine.model_ready(body.key):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="아직 받지 않은 모델입니다. 먼저 받으세요.")
     engine.select_llm(body.key)
-    note(db, admin, "llm_select", body.key)
+    note(db, counselor, "llm_select", body.key)
     return installer.ai_state()
 
 
 @router.delete("/system/llm/{key}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_llm(key: str, admin: Annotated[Counselor, Depends(require_admin)], db: Annotated[Session, Depends(get_db)]):
+def remove_llm(key: str, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
     if key not in engine.LLM_MODELS:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="없는 모델입니다.")
     engine.remove_llm(key)
-    note(db, admin, "llm_remove", key)
+    note(db, counselor, "llm_remove", key)
 
 
 @router.post("/system/llm/engine", response_model=AiState)
-def set_engine(body: EngineIn, admin: Annotated[Counselor, Depends(require_admin)], db: Annotated[Session, Depends(get_db)]):
+def set_engine(body: EngineIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
     engine.save_selected(engine_on=body.on)
     if body.on:
         engine.start()
     else:
         engine.stop()
-    note(db, admin, "llm_engine_on" if body.on else "llm_engine_off", engine.selected()["llm"] or "")
+    note(db, counselor, "llm_engine_on" if body.on else "llm_engine_off", engine.selected()["llm"] or "")
     return installer.ai_state()
 
 
 @router.post("/system/stt/select", response_model=SttState)
-def select_stt(body: ModelIn, admin: Annotated[Counselor, Depends(require_admin)], db: Annotated[Session, Depends(get_db)]):
+def select_stt(body: ModelIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
     if body.model not in engine.STT_MODELS or not engine.stt_ready(body.model):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="아직 받지 않은 모델입니다. 먼저 받으세요.")
     engine.save_selected(stt=body.model)
     stt.reset()
-    note(db, admin, "stt_select", body.model)
+    note(db, counselor, "stt_select", body.model)
     return installer.stt_state()
 
 
 @router.delete("/system/stt/{model}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_stt(model: str, admin: Annotated[Counselor, Depends(require_admin)], db: Annotated[Session, Depends(get_db)]):
+def remove_stt(model: str, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
     if model not in engine.STT_MODELS:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="없는 모델입니다.")
     if installer.stt_selected() == model:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="쓰는 모델은 지울 수 없습니다. 다른 모델을 먼저 고르세요.")
     shutil.rmtree(installer.STT_MODEL_DIR / model, ignore_errors=True)
-    note(db, admin, "stt_remove", model)
+    note(db, counselor, "stt_remove", model)
 
 
 # ── 백업 · 복원 (F16-c, 결정 86) ──

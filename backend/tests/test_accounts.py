@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import Base, get_db, make_engine
 from app.main import app
+from app.core.config import PIN_MAX_FAILURES
 from app.models import AuditLog, Counselor, SchoolSetting
 
 
@@ -86,21 +87,39 @@ def test_setup_closed_when_seeded(client, login_as):
     assert client.get("/api/counselors", headers=headers).status_code == 403
 
 
-def test_my_pin_rules_and_removal(client, login_as):
-    """잠금 해제 PIN (F20-b, 결정 96): 지금 비밀번호가 맞아야 하고 숫자 4~6자리. 같은 숫자만 · 이어지는 숫자는 거절. 없애기도 비밀번호로."""
+def test_my_pin_first_with_password_then_with_the_current_pin(client, login_as):
+    """잠금 해제 PIN (F20-b → F20-c, 결정 96): 처음 정할 때는 계정 비밀번호, 바꾸기 · 없애기는 지금 PIN으로(잊었으면 계정 비밀번호도 된다).
+    모양은 숫자 4~6자리뿐 — 1234 · 1111도 된다(요구 사항 2026-11-10). 지금 PIN을 PIN_MAX_FAILURES번 틀리면 한동안 계정 비밀번호만 받는다."""
     me = login_as("test@school.kr")
 
-    def put(password, pin):
-        return client.put("/api/counselors/me/pin", json={"password": password, "pin": pin}, headers=me)
+    def put(current, pin):
+        return client.put("/api/counselors/me/pin", json={"current": current, "pin": pin}, headers=me)
 
-    assert put("wrong-password", "2580").json()["detail"] == "지금 비밀번호가 맞지 않습니다."
-    assert put("test-pass-1234", "12").json()["detail"] == "PIN은 숫자 4자리에서 6자리입니다."
-    assert put("test-pass-1234", "12a4").json()["detail"] == "PIN은 숫자 4자리에서 6자리입니다."
-    assert put("test-pass-1234", "1111").json()["detail"] == "같은 숫자만으로는 PIN을 만들 수 없습니다."
-    assert put("test-pass-1234", "1234").json()["detail"] == "1234처럼 이어지는 숫자로는 PIN을 만들 수 없습니다."
-    assert put("test-pass-1234", "654321").json()["detail"] == "1234처럼 이어지는 숫자로는 PIN을 만들 수 없습니다."
-    assert put("test-pass-1234", " 258000 ").status_code == 204
+    def remove(current):
+        return client.post("/api/counselors/me/pin/remove", json={"current": current}, headers=me)
+
+    def said(response):
+        return (response.status_code, response.json()["detail"])
+
+    assert said(remove("test-pass-1234")) == (422, "없앨 PIN이 없습니다.")
+    assert said(put("wrong-password", "2580")) == (422, "계정 비밀번호가 맞지 않습니다.")
+    assert said(put("test-pass-1234", "12")) == (422, "PIN은 숫자 4자리에서 6자리입니다.")
+    assert said(put("test-pass-1234", "12a4")) == (422, "PIN은 숫자 4자리에서 6자리입니다.")
+    assert put("test-pass-1234", "1234").status_code == 204          # 처음엔 계정 비밀번호 — 이어지는 숫자도 된다
     assert client.get("/api/auth/me", headers=me).json()["has_pin"] is True
-    assert client.post("/api/counselors/me/pin/remove", json={"password": "nope"}, headers=me).status_code == 422
-    assert client.post("/api/counselors/me/pin/remove", json={"password": "test-pass-1234"}, headers=me).status_code == 204
+
+    assert said(put("9999", "1111")) == (422, "지금 PIN이 맞지 않습니다.")
+    assert put("1234", "1111").status_code == 204                     # 바꾸기는 지금 PIN으로 — 같은 숫자만도 된다
+    assert put("test-pass-1234", " 258000 ").status_code == 204      # PIN을 잊었으면 계정 비밀번호로도
+
+    locked = f"지금 PIN을 {PIN_MAX_FAILURES}번 틀렸습니다. 계정 비밀번호를 넣거나 15분 뒤에 다시 하세요."
+    for _ in range(PIN_MAX_FAILURES - 1):
+        assert said(put("0000", "4321")) == (422, "지금 PIN이 맞지 않습니다.")
+    assert said(put("0000", "4321")) == (422, locked)
+    assert said(put("258000", "4321")) == (422, locked)              # 막힌 동안은 맞는 PIN도 안 된다
+    assert put("test-pass-1234", "4321").status_code == 204          # 계정 비밀번호는 된다 — 실패 기록도 지워진다
+    assert put("4321", "2580").status_code == 204
+
+    assert said(remove("0000")) == (422, "지금 PIN이 맞지 않습니다.")
+    assert remove("2580").status_code == 204
     assert client.get("/api/auth/me", headers=me).json()["has_pin"] is False

@@ -307,12 +307,15 @@ function SessionExpired() {
             {submitting ? "확인 중…" : testMode ? "확인" : reason === "locked" ? "잠금 해제" : "다시 로그인"}
           </button>
         </form>
-        {reason === "locked" && ticket?.has_pin && (
-          <button type="button" className="link-button relogin-switch" onClick={switchMode}>{usePin ? "비밀번호로 풀기" : "PIN으로 풀기"}</button>
-        )}
-        {!testMode && (
-          <button type="button" className="link-button" onClick={handleLogout}>다른 계정으로 로그인</button>
-        )}
+        {/* 아래 링크 둘은 왼쪽(푸는 방법 바꾸기)과 오른쪽(다른 계정)으로 떨어뜨린다 — 붙어 있으면 한 문장처럼 읽힌다 (F20-c, 사용자 피드백 2026-11-10) */}
+        <div className="relogin-links">
+          {reason === "locked" && ticket?.has_pin && (
+            <button type="button" className="link-button relogin-switch" onClick={switchMode}>{usePin ? "비밀번호로 풀기" : "PIN으로 풀기"}</button>
+          )}
+          {!testMode && (
+            <button type="button" className="link-button relogin-other" onClick={handleLogout}>다른 계정으로 로그인</button>
+          )}
+        </div>
       </section>
     </div>
   )

@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
 
 import FormEditor from "./FormEditor"
+import Pager from "./Pager"
 import PeriodPicker, { usePeriod } from "./PeriodPicker"
 import { ApiError, downloadLedgerFile, getForm, getLedger, submitLedger } from "../api"
 import { clockText, dateText } from "../format"
+import { pageCount } from "../paging"
 import type { FormField, FormOut, LedgerOut, LedgerRow } from "../types"
 
 // 상담관리대장 (F9-b-②, 결정 41 · 56 · 75): 「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.80 서식(예시) 그대로 —
@@ -64,6 +66,8 @@ export function headerRows(fields: FormField[]): HeadCell[][] {
   return [top, bottom]
 }
 
+const PAGE = 20 // 화면 한 쪽 (F20-c, 사용자 피드백 2026-11-10). 줄은 전부 그려 두고 다른 쪽의 줄은 숨긴다(data-offpage) — 인쇄 · 엑셀 · 연번은 대장 전체 그대로
+
 function LedgerExport() {
   const { today, period, setPeriod, custom, setCustom, range } = usePeriod("last")   // 기간 선택은 검사 결과 · 실적 집계와 같은 부품 (F9-c)
   const [hideNames, setHideNames] = useState(false)
@@ -73,6 +77,8 @@ function LedgerExport() {
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const [page, setPage] = useState(0) // 화면의 지금 쪽 (0부터). 기간을 바꾸면 첫 쪽으로
+  const sheetTop = useRef<HTMLDivElement>(null)
 
   const rangeKey = `${range.start}|${range.end}`
 
@@ -88,6 +94,7 @@ function LedgerExport() {
     let stale = false
     setData(null)
     setError("")
+    setPage(0)
     getLedger(start, end)
       .then((body) => { if (!stale) setData(body) })
       .catch((err) => { if (!stale) setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") })
@@ -121,6 +128,8 @@ function LedgerExport() {
 
   const fields = form?.spec.groups[0]?.fields.filter((field) => field.show) ?? []
   const heads = headerRows(fields)
+  const count = pageCount(data?.rows.length ?? 0, PAGE)
+  const shown = Math.min(page, count - 1)
 
   return (
     <>
@@ -142,7 +151,7 @@ function LedgerExport() {
             {!form.is_default && !editing && <span className="muted">수정된 양식</span>}
           </div>
           {editing && <FormEditor form={form} onChange={changeForm} onClose={() => setEditing(false)} />}
-          <div className="ledger-sheet">
+          <div className="ledger-sheet" ref={sheetTop} tabIndex={-1}>
             <h4 className="sheet-title">{data.title}</h4>
             <table className="form-table ledger-table">
               <thead>
@@ -156,8 +165,8 @@ function LedgerExport() {
                 {data.rows.length === 0 && (
                   <tr><td colSpan={fields.length} className="muted">이 기간에 상담이 없습니다.</td></tr>
                 )}
-                {data.rows.map((row) => (
-                  <tr key={row.no}>
+                {data.rows.map((row, index) => (
+                  <tr key={row.no} data-offpage={index < shown * PAGE || index >= (shown + 1) * PAGE ? "true" : undefined}>
                     {fields.map((field, i) => (
                       <td key={i} className={field.source === "no" ? "num" : field.source !== null && NOWRAP.has(field.source) ? "nowrap" : undefined}>
                         {field.source === "name" && !hideNames ? <Link to={clientLink(row)}>{row.student_name}</Link> : cellText(row, field.source, hideNames)}
@@ -168,6 +177,7 @@ function LedgerExport() {
               </tbody>
             </table>
           </div>
+          <Pager page={shown} count={count} onPage={setPage} label="상담관리대장 쪽" top={sheetTop} />
         </>
       )}
     </>

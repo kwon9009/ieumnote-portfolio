@@ -1032,13 +1032,13 @@ export function changeMyPassword(current: string, password: string): Promise<voi
     return apiFetch<void>("/api/counselors/me/password", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current, password }) })
 }
 
-// 잠금 해제 PIN (F20-b, 결정 96): 정하기 · 바꾸기는 지금 비밀번호와 함께, 없애기도 비밀번호로
-export function setMyPin(password: string, pin: string): Promise<void> {
-    return apiFetch<void>("/api/counselors/me/pin", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password, pin }) })
+// 잠금 해제 PIN (F20-b · F20-c, 결정 96): current는 지금 PIN — 아직 PIN이 없으면(처음 정할 때) 계정 비밀번호, PIN을 잊었을 때도 계정 비밀번호
+export function setMyPin(current: string, pin: string): Promise<void> {
+    return apiFetch<void>("/api/counselors/me/pin", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current, pin }) })
 }
 
-export function removeMyPin(password: string): Promise<void> {
-    return apiFetch<void>("/api/counselors/me/pin/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) })
+export function removeMyPin(current: string): Promise<void> {
+    return apiFetch<void>("/api/counselors/me/pin/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current }) })
 }
 
 // 이 PC의 이음노트 (F16-b): 설치형에서 학교 바꾸기 · 새 학교 · 가져오기 · 복구 코드 · 교내망 · 모델 받기 · AI 도우미 설치 — routers/system.py

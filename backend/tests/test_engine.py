@@ -98,7 +98,11 @@ def test_system_llm_and_stt_endpoints(client, db, login_as, fake_engine, models_
     assert state["stt"]["selected"] == "turbo" and [m["key"] for m in state["stt"]["models"]] == ["small", "turbo", "large-v3"]
     assert client.post("/api/system/llm/select", json={"key": "balanced"}, headers=admin).status_code == 422   # 아직 안 받았다
     assert client.post("/api/system/llm/download", json={"key": "nope"}, headers=admin).status_code == 422
-    assert client.post("/api/system/llm/download", json={"key": "balanced"}, headers=counselor).status_code == 403
+    # 관리자가 아니어도 모델을 받고 고른다(F20-c, 결정 97) — 권한(403)이 아니라 값에서 걸린다. 화면엔 이 PC의 램이 같이 온다
+    assert client.post("/api/system/llm/download", json={"key": "nope"}, headers=counselor).status_code == 422
+    assert client.post("/api/system/llm/select", json={"key": "balanced"}, headers=counselor).status_code == 422
+    assert client.post("/api/system/stt/select", json={"model": "nope"}, headers=counselor).status_code == 422
+    assert isinstance(engine.pc_ram_gb(), float) and engine.pc_ram_gb() > 0 and state["ram_gb"] == engine.pc_ram_gb()
 
     small = 4096
     monkeypatch.setitem(engine.LLM_MODELS["balanced"], "size", small)

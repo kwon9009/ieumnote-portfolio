@@ -24,6 +24,7 @@ from fastapi.testclient import TestClient       # FastAPI 테스트용 클라이
 from sqlalchemy.orm import sessionmaker         # DB 세션을 찍어 내는 틀을 만드는 도구
 
 from app.core import login_guard                # 로그인 실패 · 접속기록 상한(메모리) — 시험마다 비운다
+from app.core import pin_guard                  # PIN 실패 기록(메모리, F20-b · F20-c) — 시험마다 비운다
 from app.core import restore_mark               # 복구 표시(메모리, F5-2c) — 시험마다 비운다
 from app.core.clock import current_school_year  # 학생의 학년도 — 올해 학년도로 넣어야 전교생 찾기(올해만) 시험이 해를 넘겨도 산다
 from app.core.security import hash_password     # 비밀번호를 해시로 바꾸는 함수
@@ -51,6 +52,14 @@ def fresh_login_guard():
     yield
     login_guard._failures.clear()
     login_guard._records.clear()
+
+
+@pytest.fixture(autouse=True)
+def fresh_pin_guard():
+    """PIN 실패 기록(메모리)을 시험마다 비운다 (F20-c) — 시험 DB마다 상담사 번호가 1부터라 'change:1'이 다음 시험으로 새지 않게."""
+    pin_guard.reset()
+    yield
+    pin_guard.reset()
 
 
 @pytest.fixture(autouse=True)

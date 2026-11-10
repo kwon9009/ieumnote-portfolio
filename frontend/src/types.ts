@@ -901,6 +901,7 @@ export type SystemState = {
     installed: boolean
     school: { slug: string; name: string; lan: boolean; port: number } | null
     lan_url: string | null
+    ram_gb: number | null   // 이음노트가 도는 PC의 램(GB) — 모델 표가 '램 부족'을 알린다 (F20-c)
     stt: { model: string; ready: boolean; selected: string; models: ModelRow[]; job: JobState }
     ai: { bundled: boolean; running: boolean; loading: boolean; error: string; selected: string | null; engine_on: boolean; models: ModelRow[]; ready: boolean; model: string; reason: string | null; job: JobState }
 }
