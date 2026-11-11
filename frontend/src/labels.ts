@@ -153,12 +153,12 @@ export const CONSENT_CHOICE_LABEL: Record<ConsentChoice, string> = {
 
 // 준비 중인 기능 (F1, 결정 27 — 피드백 ⑧): 아직 없는 기능도 '있다'고 보이게. 화면 제자리의 '준비 중' 뱃지(SoonTag)와 '준비 중인 기능' 화면이 같은 이름을 쓴다.
 // soon = 준비 중(11월 계획, 결정 28), next = 다음 단계(모델 학습이 필요한 것). 기능이 생기면 여기서 빼고 그 자리의 뱃지도 지운다
-export type PlannedKey = "import_ai" | "profiles" | "guided_test" | "crisis_text"
+// F21-b(결정 98): 문답형 진행(학생 앞의 AI)은 계획에서 뺐다. AI는 상담사 쪽에만 둔다(검사 자문). 학교별 프로필은 F16-b에서 학교 설정의 '이 PC의 학교'로 들어가 있어 뺐다
+export type PlannedKey = "import_ai" | "test_consult" | "crisis_text"
 export type PlannedStage = "soon" | "next"
 
 export const PLANNED: { key: PlannedKey; name: string; line: string; stage: PlannedStage }[] = [
-    { key: "profiles", name: "학교별 프로필", line: "순회 상담교사: 학교마다 따로 저장하고 골라서 열기", stage: "soon" },
-    { key: "guided_test", name: "문답형 진행", line: "AI가 문항을 읽어 주고 학생의 답을 받아 적음 (채점은 AI가 하지 않음)", stage: "next" },
+    { key: "test_consult", name: "검사 자문", line: "어떤 검사를 쓸지, 점수를 어떻게 읽을지 AI에게 물어봄 (답마다 근거 표시)", stage: "next" },
     { key: "import_ai", name: "파일에서 검사 가져오기", line: "한글, PDF, 스캔 검사지에서 문항을 읽어 등록기에 채움 (엑셀 양식 가져오기는 검사 관리에 있음)", stage: "next" },
     { key: "crisis_text", name: "위기 문장 감지", line: "학생이 덧붙인 말에서 위기 신호를 찾아 알림", stage: "next" },
 ]

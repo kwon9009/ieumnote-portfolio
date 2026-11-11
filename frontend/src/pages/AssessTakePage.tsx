@@ -10,7 +10,7 @@ type Draft = { value: number | null; note: string }
 
 const EMPTY_DRAFT: Draft = { value: null, note: "" }
 
-// 학생 검사 화면(⑦) '마음 체크인' — design/AssessNote.dc.html (시안의 문답형 말투는 P3, 지금은 보기에서 고르기)
+// 학생 검사 화면(⑦) '마음 체크인' — design/AssessNote.dc.html (시안의 문답형 말투는 쓰지 않는다, 결정 98. 문항을 그대로 보이고 보기에서 고른다)
 // 상담사 틀(AppLayout) 밖이라 메뉴가 없다. 위기 응답에도 화면은 똑같이 넘어간다 — 서버가 점수 · 위기 여부를 보내지 않으므로
 // 문항을 받으면 이 탭은 검사 모드(testMode.ts) — 뒤로 가기 · 새로고침을 해도 이 화면으로 돌아와 저장된 답부터 이어서 연다
 // 앱 밖으로 나가려 하면 브라우저가 한 번 묻는다(beforeunload)
