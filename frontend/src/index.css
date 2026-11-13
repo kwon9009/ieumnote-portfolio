@@ -747,9 +747,21 @@ a {
 
 .schedule-actions {
   display: flex;
+  flex-wrap: wrap;  /* 열이 좁으면 링크 줄과 버튼 줄로 나뉜다 (F22-d). 전엔 한 줄에 눌려 링크 글자가 두 줄로 꺾였다 */
   align-items: baseline;  /* 밑줄 링크와 테두리 단추의 글자 줄을 맞춘다 (F4-3) */
-  gap: 10px;
+  gap: 4px 10px;
   margin-top: 2px;
+}
+
+.schedule-action-set {  /* 링크끼리, 버튼끼리 (F22-d): 줄이 나뉘어도 '완료'와 '취소'는 붙어 있다. 아주 좁으면 그 안에서도 버튼째 넘어간다 */
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.keep-word {  /* 붙임표가 든 낱말(GAD-7, 2-1-07)을 낱말째 묶는다: 붙임표에서 줄이 갈리지 않게 (F22-d, ScheduleRow의 keepWords) */
+  white-space: nowrap;
 }
 
 /* 케이스 화면의 다음 일정 (앞으로 잡힌 것 전부 — 보통 한두 줄) */
@@ -2555,6 +2567,7 @@ a.history-row:hover,
 .schedule-actions a {
   font-size: 13.5px;
   text-underline-offset: 3px;
+  white-space: nowrap;  /* 짧은 링크의 글자는 한 줄에 (F22-d) */
 }
 
 /* 띠의 '확인하기'는 점토색으로 칠한다 — 띠에서 할 일이 이것 하나 (테두리 단추 · 이끼색 '확인하기'를 이긴다) */

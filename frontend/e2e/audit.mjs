@@ -1,5 +1,5 @@
-// 화면 측정 (F22-a, F22-b): 상담사 화면을 차례로 열어 눈대중 대신 숫자로 본다.
-// 화면마다 본문이 시작하는 자리, 가로 넘침, 글자 대비(WCAG 4.5:1), 손가락 기기에서 누르는 곳의 크기를 재고, 기준에 못 미치면 종료 코드 1.
+// 화면 측정 (F22-a, F22-b, F22-d): 상담사 화면을 차례로 열어 눈대중 대신 숫자로 본다.
+// 화면마다 본문이 시작하는 자리, 가로 넘침, 글자 대비(WCAG 4.5:1), 글자가 어색하게 꺾인 곳, 손가락 기기에서 누르는 곳의 크기를 재고, 기준에 못 미치면 종료 코드 1.
 // AXE에 axe.min.js 경로를 주면 접근성 규칙(axe-core)도 함께 돌려 목록만 보여 준다(저장소에는 넣지 않았다. 받는 곳은 README).
 // 읽기만 한다: 창과 양식을 열어 보지만 저장은 누르지 않는다. seed 직후의 DB가 기준이다(2-1-07 학생의 케이스와 검사 결과를 연다).
 import { spawn } from "node:child_process"
@@ -34,7 +34,7 @@ const MEASURE = `(() => {
   const seen = (el) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0 }
   const short = (text) => text.trim().split(String.fromCharCode(10)).join(' ').slice(0, 18)
   const doc = document.documentElement, root = document.querySelector('.app-main > :not(.app-notices)')
-  const out = { x: root ? Math.round(root.getBoundingClientRect().left) : null, overflowX: doc.scrollWidth - doc.clientWidth, contrast: [], small: [] }
+  const out = { x: root ? Math.round(root.getBoundingClientRect().left) : null, overflowX: doc.scrollWidth - doc.clientWidth, contrast: [], small: [], broken: [] }
   const parse = (c) => { const m = c.match(/rgba?[(]([^)]+)[)]/); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 } }
   const mix = (top, base) => ({ r: top.r * top.a + base.r * (1 - top.a), g: top.g * top.a + base.g * (1 - top.a), b: top.b * top.a + base.b * (1 - top.a), a: 1 })
   const bgOf = (el) => { const layers = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break } } let base = { r: 255, g: 255, b: 255, a: 1 }; for (const c of layers.reverse()) base = mix(c, base); return base }
@@ -51,6 +51,25 @@ const MEASURE = `(() => {
     if (ratio < (size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5)) { const key = hex(fg) + ' on ' + hex(bg); fails[key] ||= { ratio: Math.round(ratio * 100) / 100, n: 0, eg: short(text) }; fails[key].n++ }
   }
   out.contrast = Object.entries(fails).map(([k, v]) => k + ' ' + v.ratio + ':1, ' + v.n + '곳, 예: ' + v.eg)
+  // 글자가 어색하게 꺾인 곳 (F22-d): 버튼과 짧은 링크(14자까지)가 두 줄이 된 것, 붙임표가 든 이름(GAD-7, 2-1-07)이 붙임표에서 줄이 갈린 것
+  const lineCount = (range) => { const rects = [...range.getClientRects()].filter((c) => c.width > 0 && c.height > 0).sort((a, b) => a.top - b.top); let lines = 0, top = -1e9; for (const c of rects) { if (c.top - top > c.height * 0.6) { lines++; top = c.top } } return lines }
+  for (const el of document.querySelectorAll('.fill-button, .line-button, .link-button, .chip, a[href]')) {
+    const text = (el.innerText || '').trim()
+    if (!seen(el) || el.closest('svg') || !text || text.length > 14 || text.includes(String.fromCharCode(10))) continue
+    const range = document.createRange(); range.selectNodeContents(el)
+    if (lineCount(range) > 1) out.broken.push('두 줄: ' + short(text))
+  }
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+    const el = n.parentElement
+    if (!el || !seen(el) || el.closest('svg') || n.nodeValue.trim().length > 24) continue  // 이름표처럼 짧은 글만 본다. 긴 문장(상담사가 적은 글)의 줄바꿈은 따지지 않는다
+    for (const m of n.nodeValue.matchAll(/[A-Za-z0-9]-[A-Za-z0-9]/g)) {
+      const before = document.createRange(), after = document.createRange()
+      before.setStart(n, m.index); before.setEnd(n, m.index + 2); after.setStart(n, m.index + 2); after.setEnd(n, m.index + 3)
+      const a = before.getClientRects()[0], b = after.getClientRects()[0]
+      if (a && b && b.top - a.top > a.height * 0.6) { out.broken.push('붙임표에서 갈림: ' + short(n.nodeValue)); break }
+    }
+  }
   if (${TOUCH}) {
     for (const el of document.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary')) {
       if (!seen(el) || el.closest('svg')) continue
@@ -77,7 +96,7 @@ async function record(name) {
   writeFileSync(`${OUT}/${TAG}-${name}.png`, Buffer.from(shot.result.data, "base64"))
   await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false }); await sleep(150)
   rows.push({ name, ...m })
-  console.log(`${name.padEnd(16)} 시작 ${String(m.x ?? "-").padStart(4)}px  넘침 ${m.overflowX}  대비 미달 ${m.contrast.length}${TOUCH ? `  작은 곳 ${m.small.length}` : ""}`)
+  console.log(`${name.padEnd(16)} 시작 ${String(m.x ?? "-").padStart(4)}px  넘침 ${m.overflowX}  대비 미달 ${m.contrast.length}  꺾인 글자 ${m.broken.length}${TOUCH ? `  작은 곳 ${m.small.length}` : ""}`)
 }
 
 try {
@@ -134,6 +153,7 @@ try {
   check("본문이 시작하는 자리가 모든 상담사 화면에서 같다", new Set(inside.map((r) => r.x)).size === 1, inside.map((r) => `${r.name} ${r.x}px`))
   check("가로 넘침 없음", rows.every((r) => r.overflowX === 0), rows.filter((r) => r.overflowX !== 0).map((r) => `${r.name} ${r.overflowX}px`))
   check("글자 대비 4.5:1 이상(일부러 흐리게 둔 곳은 빼고)", rows.every((r) => r.contrast.length === 0), rows.flatMap((r) => r.contrast.map((c) => `${r.name}: ${c}`)))
+  check("글자가 어색하게 꺾이지 않는다(버튼과 짧은 링크는 한 줄, 붙임표가 든 이름은 붙임표에서 갈리지 않음)", rows.every((r) => r.broken.length === 0), rows.flatMap((r) => r.broken.map((b) => `${r.name}: ${b}`)))
   if (TOUCH) check(`누르는 곳의 높이 ${MIN}px 이상, 폭 24px 이상`, rows.every((r) => r.small.length === 0), rows.flatMap((r) => r.small.map((s) => `${r.name}: ${s}`)))
   if (AXE) {
     const found = new Map()
