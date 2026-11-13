@@ -33,9 +33,10 @@
   --paper: #FAF7EF;       /* 종이: 기본 배경 */
   --paper-deep: #F3EFE2;  /* 짙은 종이: 사이드바·구역 배경 */
 
-  /* 글자 */
+  /* 글자 (F22-a): 정보를 담은 글자는 종이와 짙은 종이 위에서 대비 4.5:1 이상. 흐린 먹 4.96과 4.61, 이끼 4.90과 4.56, 점토 5.63과 5.24(옅은 점토 위 4.88).
+     아주 흐린 글자(2.11)는 고를 수 없는 것, 끝낸 일, 다른 달과 주말 날짜에만 쓴다 */
   --ink: #3B372C;         /* 먹: 기본 글자 */
-  --ink-muted: #8C8574;   /* 흐린 먹: 날짜·보조 설명 */
+  --ink-muted: #716B5B;   /* 흐린 먹: 날짜와 보조 설명 */
   --ink-soft: #6E6A5C;    /* 설명 글 (design/AssessStart.dc.html) */
   --ink-faint: #B3AC9A;   /* 아주 흐린 글자: 고를 수 없는 것 · 바닥글 */
 
@@ -47,20 +48,20 @@
   --line-strong: var(--ink-faint);  /* 진한 선: 테두리 단추 · 칩 · 고르기 칸 (F4-3, 피드백 ⑬) — 있는 색을 빌림 */
 
   /* 강조 */
-  --moss: #5E7355;        /* 이끼: 로고·링크·주요 버튼 */
+  --moss: #5D7254;        /* 이끼: 로고, 링크, 주요 버튼 */
   --moss-light: #7D9271;  /* 연한 이끼: 진행 막대 (design/AssessNote.dc.html) */
   --moss-soft: #E1E7DB;   /* 옅은 이끼: 보통 단추의 바탕 (결정 69) */
   --moss-mid: #CFD9C6;    /* 보통 단추에 마우스를 올렸을 때 */
   --moss-deep: #44553D;   /* 짙은 이끼: 보통 단추의 글자, 채움 단추 hover (옅은 이끼 위 대비 4.8:1) */
-  --clay: #9E6055;        /* 점토: 위기·경고 */
+  --clay: #8E5349;        /* 점토: 위기와 경고 */
   --clay-soft: #F5E4DA;   /* 옅은 점토: '위기 문항 포함' 표시 바탕 */
   --clay-line: #E0C7BA;   /* 점토 테두리: 위기 띠 (design/CrisisMoment.dc.html) */
 
   /* 위험도 글자색 (design/Main.dc.html 학생 목록 시안) */
   --risk-crisis: var(--clay);   /* 위기 */
-  --risk-elevated: #8A7038;     /* 주의: 황토 */
+  --risk-elevated: #7D6531;     /* 주의: 황토 */
   --risk-watch: var(--moss);    /* 관찰 */
-  --risk-none: #948F83;         /* 정상: 흐린 글자 */
+  --risk-none: var(--ink-muted);  /* 정상: 흐린 글자 */
   --alert-check: var(--ink-soft);  /* 알림 '확인 권장': 먹색 — 위험도 '주의'의 황토와 가름 (F4-4, 피드백 ⑨). 있는 색을 빌림 */
 
   /* 밀도 (F4-3, 피드백 ②): 줄 위아래 여백 — 표 · 알림 · 일정 · 명단 · 검사 이력은 --row-pad, 메모 줄은 더 촘촘하게 */
@@ -218,13 +219,13 @@ body {
 .app-header .account > .line-button:not(:disabled):hover,
 .app-header .account > .line-button:focus-visible,
 .app-header .account > .line-button[aria-expanded="true"] {
-  background: rgb(94 115 85 / 0.1);
-  color: var(--moss);
+  background: rgb(93 114 84 / 0.1);
+  color: var(--moss-deep);  /* F22-a: 옅은 이끼 바탕 위에서도 대비 4.5:1 이상 */
 }
 
 .app-nav a.active {
-  background: rgb(94 115 85 / 0.14);
-  color: var(--moss);
+  background: rgb(93 114 84 / 0.14);
+  color: var(--moss-deep);
   font-weight: 600;
 }
 
@@ -898,12 +899,18 @@ a {
   font: inherit;
   font-size: 15px;
   color: var(--moss);
+  text-decoration: underline;  /* F22-a: 링크와 같은 모양. 밑줄이 없으면 옆의 이름표와 구별되지 않았다 */
   cursor: pointer;
 }
 
 .link-button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.link-button.nav-toggle,
+.link-button.calendar-arrow {  /* 그림 하나짜리 버튼은 밑줄 없이 */
+  text-decoration: none;
 }
 
 /* 단추 (F4-3 → 결정 69: 테두리 대신 색을 채운다 — 테두리만 있는 단추는 여백이 커 보이고 눈에 안 띄었다. 모양은 이 클래스들만 정하고, 자리(margin · order)는 화면마다의 클래스가 정한다).
@@ -1618,7 +1625,7 @@ a.result-student:focus-visible {
   padding: 0 0 8px;
   border-bottom: 1px solid var(--line);
   font-size: 13px;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .result-items {
@@ -1645,12 +1652,11 @@ a.result-student:focus-visible {
 }
 
 .result-answer {
-  color: var(--ink-muted);
+  color: var(--ink-muted);  /* 넘어간 문항과 무응답도 같은 색이다(F22-a). 전엔 아주 흐린 글자라 읽기 어려웠고, 구별은 글자가 한다 */
 }
 
-.result-answer[data-status="skipped"],
-.result-answer[data-status="unanswered"] {
-  color: var(--ink-faint);
+.result-item[data-alert="crisis"] .result-answer {
+  color: var(--ink);  /* 옅은 점토 바탕 위에선 흐린 먹이 4.29:1이라 먹색으로 */
 }
 
 .result-score {
@@ -1672,7 +1678,7 @@ a.result-student:focus-visible {
 }
 
 .result-score[data-counted="no"] {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .result-group-note {
@@ -1692,7 +1698,7 @@ a.result-student:focus-visible {
 .result-note-label {
   flex-shrink: 0;
   font-size: 12px;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .result-note-text {
@@ -1785,7 +1791,7 @@ a.result-student:focus-visible {
   border-top: 1px solid var(--line);
   font-size: 12.5px;
   line-height: 1.6;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* 검사 이력 표 (design/CaseDetail.dc.html의 '검사 이력') — 한 줄 전체가 결과 화면으로 가는 링크 */
@@ -1902,7 +1908,7 @@ a.history-row:hover,
 }
 
 .trend-span {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .trend-chart svg {
@@ -2230,6 +2236,11 @@ a.history-row:hover,
   font-size: 13.5px;
 }
 
+.dash-card-link .link-button {  /* F22-a: 카드 셋의 다음 할 일은 링크든 버튼이든 같은 크기와 자리 */
+  padding: 0;
+  font-size: inherit;
+}
+
 .dash-columns {
   display: flex;
   flex-wrap: wrap;
@@ -2482,7 +2493,7 @@ a.history-row:hover,
 .schedule-day {
   margin: 10px 0 3px;
   font-size: 13px;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* 모레부터의 일정 — 접어 두고 '더 보기'로 편다 */
@@ -3071,7 +3082,7 @@ a.history-row:hover,
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 40px 24px 24px;
+  padding: 40px 24px 24px calc(var(--nav-w, 0px) + 24px);  /* F22-a: 사이드바 오른쪽 내용 영역의 가운데. 전엔 화면 가운데라 태블릿 세로에서 창 왼쪽이 사이드바에 가렸다 */
   background: rgb(43 40 33 / 0.28);
 }
 
@@ -3327,7 +3338,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
    잠그면 헤더와 함께 숨는다. 한 번에 하나만 열린다(AppLayout). 날짜 창은 이 클래스가 있으면 Esc를 양보한다(Modal.tsx) */
 .header-panel {
   position: fixed;
-  top: 12px;
+  bottom: 12px;  /* F22-a: 누른 버튼(사이드바 아래쪽) 옆에서 열린다. 전엔 화면 맨 위에 떠서 버튼과 멀었다 */
   left: calc(var(--nav-w) + 10px);
   max-height: calc(100vh - 24px);
   overflow-y: auto;
@@ -3469,6 +3480,50 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   input[type="checkbox"] {
     width: 20px;
     height: 20px;
+  }
+
+  /* F22-a: 결정 63에서 빠져 있던 곳. 사이드바 메뉴, 선택 상자, 학교 설정과 로그인의 입력창, 관리 창의 링크, 글 속의 링크, 홈 메모 줄, 내보내기의 체크 줄 */
+  .app-nav a,
+  .app-header .account > .line-button {
+    min-height: 44px;
+  }
+
+  select,
+  .pick-search {
+    min-height: 44px;
+  }
+
+  .settings .settings-fields input,
+  .settings .period-item input {
+    padding-block: 9px;  /* 폭은 그대로 두고 높이만 44px로 (교시 시각 칸은 폭을 줄이면 글자가 잘린다). 기본 규칙이 파일 뒤쪽에 있어 선택자를 한 단계 더 적었다 */
+  }
+
+  .exports .export-options label {
+    min-height: 40px;
+  }
+
+  .login input:not([type="checkbox"]) {
+    padding-block: 11px;
+  }
+
+  .manage-panel a {
+    display: block;
+    margin-top: 4px;
+    padding: 10px 0;
+  }
+
+  .app-main a:not([class]),
+  .alerts-panel a,
+  .crisis-band-student,
+  .crisis-band-link,
+  .result-student,
+  .registry-back,
+  .dash-card-link .link-button {
+    padding-block: 10px;  /* 글 속의 링크: 줄 높이는 그대로 두고 누르는 자리만 넓힌다. 줄 전체가 링크인 것(검사 이력 줄)은 이미 넓어서 뺐다 */
+  }
+
+  .memo label {
+    padding-block: 8px;
   }
 }
 
@@ -5335,14 +5390,14 @@ p.assess-sheet {
   margin: 6px 0 0 4px;
   font-size: 13px;
   line-height: 1.4;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .result-source {
   display: block;
   width: 100%;
   font-size: 13px;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 /* 그림검사 기록지 (F18-c, F18-f, 결정 89, 92): 인쇄가 목적. 설명 없이 네모 칸(관찰, 그림 대상마다 하나, 소견)에 손으로 적는다 */
