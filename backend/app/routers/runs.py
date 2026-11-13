@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..core.clock import now_kst
 from ..database import get_db
 from ..deps import claim_student, get_current_counselor, get_my_run, get_my_student, get_open_run, mine_or_unassigned, usable_assessments  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
-from ..models import Assessment, AssessmentRun, AuditLog, Counselor, DrawingRecord, ExternalResult, RiskAlert, Student
+from ..models import Assessment, AssessmentRun, AuditLog, Counselor, DrawingRecord, ExternalResult, RiskAlert, RunCode, Student
 from ..services.scoring import administration_modes
 from ..schemas.run import AnswerIn, RunCreate, RunDetail, RunForm, RunOut, StudentRuns
 from ..services.run_summary import (acknowledger_names, administered_suffix, alert_out, newest_first, saved_answer,
@@ -372,6 +372,9 @@ def delete_run(
     검사와 삭제를 SQL 한 문장으로 한다: 조회한 뒤 DELETE 전에 다른 요청(학생 화면의 PUT /answers)이 답을 저장하면 조건에 걸려 0행 — 지워지지 않는다.
     빈 실시의 responses는 NULL(시작할 때 채우지 않는다)이고, 답을 저장하면 늘 비어 있지 않은 목록이 된다.
     """
+    # 코드 줄을 먼저 지운다 (F22-e 리뷰에서 찾은 500): '다른 기기에서 실시'나 학급 실시로 만든 코드(run_codes)가 이 실시를 가리키고 있으면
+    # 실시를 지울 때 외래 키에 걸린다. 실시가 사라지면 코드는 쓸 곳이 없으니 함께 지운다. 아래 조건에 걸려 실시를 못 지우면 rollback이 코드 줄도 되살린다
+    db.query(RunCode).filter(RunCode.run_id == run.id).delete(synchronize_session=False)
     deleted = (
         db.query(AssessmentRun)
         .filter(AssessmentRun.id == run.id, AssessmentRun.finished_at.is_(None), AssessmentRun.responses.is_(None))

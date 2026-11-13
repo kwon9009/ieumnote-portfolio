@@ -150,8 +150,8 @@ function QuickNoteForm({ studentId, studentName, studentLabel, titleId, note, on
       {listError && <p className="form-error">{listError}</p>}
       {error && <p className="form-error">{error}</p>}
       <div className="note-form-buttons">
-        <button type="submit" className="fill-button" disabled={saving || blocked}>{saving ? "저장 중…" : "저장"}</button>
         <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={saving}>취소</button>
+        <button type="submit" className="fill-button" disabled={saving || blocked}>{saving ? "저장 중…" : "저장"}</button>
       </div>
     </form>
   )

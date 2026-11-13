@@ -63,7 +63,7 @@ function ResultsExport() {
       <PeriodPicker period={period} onPeriod={setPeriod} custom={custom} onCustom={setCustom} />
       <div className="export-options">
         <label><input type="checkbox" checked={hideNames} onChange={(e) => setHideNames(e.target.checked)} /> 이름 숨김</label>
-        {data !== null && data.unfinished > 0 && <span className="muted results-unfinished">답하는 중인 실시 {data.unfinished}건은 빠집니다</span>}
+        {data !== null && data.unfinished > 0 && <span className="muted results-unfinished">답하는 중인 실시는 빠집니다</span>}
       </div>
       {error && <p className="form-error">{error}</p>}
       {data === null && !error && <p className="muted">불러오는 중…</p>}

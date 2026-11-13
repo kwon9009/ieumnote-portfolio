@@ -207,8 +207,9 @@ function PaperEntryPage() {
 
   return (
     <section className="paper">
+      {/* '돌아가기'는 제목 줄 위에 (F22-e) */}
+      <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       <div className="paper-head">
-        <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
         <h2>
           <span className="result-student">{studentLabel(run.student)}</span> {run.assessment.name} 종이 응답 입력
         </h2>

@@ -287,7 +287,7 @@ function AssessmentEditPage() {
         </fieldset>
 
         <fieldset className="registry-block" disabled={frozen}>
-          <legend>문항 <span className="muted">{items.length}개</span></legend>
+          <legend>문항</legend>
           {items.length > 0 && (
             <table className="form-table registry-items">
               <thead>
@@ -372,12 +372,14 @@ function AssessmentEditPage() {
 
         {!readOnly && (
           <div className="registry-actions">
-            {status === "draft" && <button type="submit" className="line-button" disabled={busy}>초안 저장</button>}
+            {/* 주된 버튼(색 채운 버튼)을 맨 앞에 둔다 (F22-e): 다른 양식(등록 다음에 취소)과 같은 순서. 전엔 이 화면만 '초안 저장' 다음에 '등록'이었다.
+                Enter는 전과 같이 type="submit"인 쪽(초안 저장, 저장)이 받는다 */}
             {status === "draft" && <button type="button" className="fill-button" disabled={busy} onClick={() => save("active")}>등록</button>}
+            {status === "draft" && <button type="submit" className="line-button" disabled={busy}>초안 저장</button>}
             {status === "active" && <button type="submit" className="fill-button" disabled={busy}>저장</button>}
             {status === "active" && <button type="button" className="line-button" disabled={busy} onClick={() => save("retired")}>사용 중지</button>}
-            {status === "retired" && <button type="submit" className="line-button" disabled={busy}>저장</button>}
             {status === "retired" && <button type="button" className="fill-button" disabled={busy} onClick={() => save("active")}>다시 사용</button>}
+            {status === "retired" && <button type="submit" className="line-button" disabled={busy}>저장</button>}
             {status === "draft" && detail !== null && !locked && <button type="button" className="link-button" disabled={busy} onClick={remove}>삭제</button>}
             <span className="muted" role="status">{saved}</span>
           </div>

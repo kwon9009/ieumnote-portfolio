@@ -334,9 +334,10 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
         </>
       )}
       {error && <p className="form-error">{error}</p>}
+      {/* 창의 버튼은 오른쪽 아래에, 주된 버튼이 맨 끝 (F22-e, KRDS 모달과 IBM Carbon). 화면에 놓인 양식(학생 등록)은 왼쪽 아래에 주된 버튼부터다 */}
       <div className="note-form-buttons">
-        <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
         {onCancel && <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={saving}>취소</button>}
+        <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
       </div>
     </form>
   )

@@ -144,7 +144,6 @@ function StudentsPage() {
     <section className="students">
       <div className="students-head">
         <h2>학생 목록</h2>
-        <Link className="fill-button students-register" to="/students/new">학생 등록</Link>
         <input
           ref={searchBox}
           type="search"
@@ -154,6 +153,8 @@ function StudentsPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)} // 찾는 글자가 바뀌면 첫 쪽부터(조건이 바뀌어 저절로). 주소의 쪽은 그대로 — 찾기를 비우면 보던 쪽으로
         />
+        {/* 주된 버튼은 제목 줄의 오른쪽 끝 (F22-e): 제목은 왼쪽, 그 화면의 동작은 오른쪽에 둔다 */}
+        <Link className="fill-button students-register" to="/students/new">학생 등록</Link>
       </div>
       {saved && <p className="students-saved" role="status" tabIndex={-1} ref={savedLine}>{saved}</p>}
       {/* 진행 상태 탭 — 수와 함께. 고른 탭은 눌린 칩 */}

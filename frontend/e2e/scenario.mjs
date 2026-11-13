@@ -72,11 +72,13 @@ try {
   await fill(".note-form textarea", "하루 시나리오 점검 — 오늘 상담 내용.")
   await click("document.querySelector('.note-form button[type=submit]')", "일지 저장")
   await waitFor("[...document.querySelectorAll('.note-content')].some((p) => p.textContent.includes('하루 시나리오 점검'))")
-  step("상담일지 작성", { count: await evaluate("document.querySelector('.case h3')?.textContent") })
+  step("상담일지 작성", { count: await evaluate("document.querySelectorAll('.note-list:not(#discarded-notes) > li.note').length") })
 
   // 5. 다른 학생에게 PHQ-A (종이) — 케이스 화면의 '검사 시작'은 이 학생용이라, 메뉴 '검사 시작'에서 다른 학생을 고른다
   await click(byText(".app-nav a", "검사 시작"), "메뉴 검사 시작")
-  await waitFor("location.pathname === '/assess' && !!document.querySelector('.student-pick-list')")
+  await waitFor("location.pathname === '/assess' && !!document.querySelector('.assess-start .student-search')")
+  await fill(".assess-start .student-search", "서도담") // 이름을 쳐야 목록이 나온다 (F22-e): 학생이 옆에서 보는 화면에 명단을 늘어놓지 않는다
+  await waitFor(`!!${byText(".student-pick-list .choice-name", "3-2-12 서도담")}`)
   await click(byText(".student-pick-list .choice-name", "3-2-12 서도담"), "학생 고르기")
   await waitFor("!!document.querySelector('.picked-student')")
   await click("[...document.querySelectorAll('.assess-start-columns fieldset')[0].querySelectorAll('.choice')].find((row) => row.querySelector('.choice-name').textContent === 'PHQ-A')", "PHQ-A")
@@ -101,7 +103,7 @@ try {
   await click(byText(".account button", "로그아웃"), "로그아웃") // 머리말 첫 단추는 '알림'(F2) — 글자로 찾는다
   if (!(await waitFor("location.pathname === '/login'"))) throw new Error("로그아웃 뒤 로그인 화면으로 가지 않음") // F2 뒤 '알림'을 눌러도 통과하던 단계
   step("로그아웃", { path: await evaluate("location.pathname") })
-  console.log(`\n합계 ${clicks}회 클릭 · 키 입력 9회(종이 응답) · 글 입력 3칸(이메일 · 비밀번호 · 일지)`)
+  console.log(`\n합계 ${clicks}회 클릭, 키 입력 9회(종이 응답), 글 입력 4칸(이메일, 비밀번호, 일지, 학생 찾기)`)
 } catch (err) {
   console.error(err)
   process.exitCode = 1 // 실패하면 종료 코드 1 — CI · 사람이 알아채게

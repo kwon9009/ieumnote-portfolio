@@ -145,3 +145,25 @@ def test_too_many_wrong_codes_lock_the_device_for_a_while(client, login_as):
     assert locked.status_code == 429 and "여러 번 틀렸어요" in locked.json()["detail"] and "Retry-After" in locked.headers
     login_guard._failures.clear()  # 시험에서만 — 잠금이 풀린 뒤엔 맞는 코드로 열린다
     assert open_code(client, code).status_code == 200
+
+
+def test_an_empty_run_with_a_code_can_be_deleted(client, login_as, db):
+    """코드를 만든 빈 실시 지우기 (F22-e 리뷰에서 찾은 500): '다른 기기에서 실시'로 코드를 만들었다가 이 PC에서 열고 바로 끝낸 실시를 지운다.
+    전엔 코드 줄(run_codes)이 실시를 가리키고 있어 지우다 500이 났다. 코드 줄을 함께 지운다. 학생 기기가 이미 연 코드여도 답이 없으면 같다.
+    답이 하나라도 저장된 실시는 전처럼 409이고 코드 줄도 그대로 남는다"""
+    me = login_as(ME)
+    run_id = start(client, me)
+    make_code(client, me, run_id)
+    assert client.delete(f"/api/runs/{run_id}", headers=me).status_code == 204
+    assert db.query(RunCode).filter(RunCode.run_id == run_id).count() == 0
+    assert client.get(f"/api/runs/{run_id}", headers=me).status_code == 404
+    opened = start(client, me)
+    assert open_code(client, make_code(client, me, opened)["code"]).status_code == 200  # 학생 기기가 열었지만 아직 답은 없다
+    assert client.delete(f"/api/runs/{opened}", headers=me).status_code == 204
+    answered = start(client, me)
+    take = take_headers(client, make_code(client, me, answered)["code"])
+    assert client.put("/api/take/answers/1", json={"value": 1}, headers=take).status_code == 204
+    refused = client.delete(f"/api/runs/{answered}", headers=me)
+    assert refused.status_code == 409 and "답이 저장된 검사" in refused.json()["detail"]
+    db.expire_all()
+    assert db.query(RunCode).filter(RunCode.run_id == answered).count() == 1  # 거절되면 코드도 그대로

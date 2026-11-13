@@ -272,14 +272,14 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
       {lineWarning && <p className="note-neis-warn" role="status">{lineWarning}</p>}
       {error && <p className="form-error">{error}</p>}
       <div className="note-form-buttons">
-        <button type="submit" className="fill-button" disabled={saving || blocked}>
-          {saving ? "저장 중…" : "저장"}
-        </button>
         {onCancel && (
           <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel?.() }}>
             취소
           </button>
         )}
+        <button type="submit" className="fill-button" disabled={saving || blocked}>
+          {saving ? "저장 중…" : "저장"}
+        </button>
       </div>
     </form>
   )

@@ -77,8 +77,9 @@ function RunCodePage() {
 
   return (
     <section className="code-page">
+      {/* '돌아가기'는 제목 줄 위에 (F22-e) */}
+      <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       <div className="paper-head">
-        <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
         <h2><span className="result-student">{studentLabel(run.student)}</span> {run.assessment.name} 다른 기기에서 실시</h2>
       </div>
       <p className="code-step">학생 기기의 브라우저에서 <b className="code-address">{address}</b> 를 열고 이 코드를 치세요.</p>

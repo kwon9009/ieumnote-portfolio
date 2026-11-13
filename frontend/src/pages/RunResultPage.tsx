@@ -154,8 +154,9 @@ function RunResultPage() {
 
   return (
     <section className="result">
+      {/* '돌아가기'는 제목 줄 위에 (F22-e): 케이스, 학생 등록, 검사 시작 화면과 같은 자리 */}
+      <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       <div className="result-head">
-        <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
         <h2>
           {/* 학생 코드는 케이스로 (케이스가 없으면 학생 화면으로) — 결과에서 바로 그 학생의 기록으로 (4-4) */}
           <Link className="result-student" to={detail.student.case_id !== null ? `/cases/${detail.student.case_id}` : `/students/${detail.student.id}`}>

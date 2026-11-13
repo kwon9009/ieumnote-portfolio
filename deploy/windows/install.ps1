@@ -61,4 +61,4 @@ if (Test-Path $icon) { $shortcut.IconLocation = $icon }
 $shortcut.Save()
 
 Write-Host ""
-Write-Host "설치 끝. 바탕화면의 '이음노트'를 더블클릭하면 처음엔 '우리 학교'를 만들어 켜고 첫 등록 화면이 열립니다. AI 도우미와 음성 인식 모델은 학교 설정에서 받습니다."
+Write-Host "설치 끝. 바탕화면의 '이음노트'를 더블클릭하면 처음엔 '우리 학교'를 만들어 켜고 첫 등록 화면이 열립니다. AI 도우미와 음성 인식 모델은 왼쪽 메뉴의 '설정'에서 받습니다."

@@ -54,18 +54,20 @@ function StudentPick({ onPick }: { onPick: (student: StudentListItem | null) => 
       </div>
     )
   }
-  const matches = students.filter((one) => studentMatches(one, query))
+  // 이름이나 코드를 쳐야 목록이 나온다 (F22-e, 요구 사항 2026-11-13): 검사 시작의 학생 선택과 같은 방식. 처음부터 학생 이름을 늘어놓지 않는다
+  const searching = query.trim() !== ""
+  const matches = searching ? students.filter((one) => studentMatches(one, query)) : []
   return (
     <div className="pick">
       <input className="pick-search" placeholder="학생 이름이나 코드(2-1-07)" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
       {students.length === 0 ? (
         <p className="muted">담당 학생이 없습니다.</p>
-      ) : (
+      ) : searching && (
         <ul className="pick-list">
           {matches.slice(0, SHOWN).map((one) => (
             <li key={one.id}><button type="button" className="link-button" onClick={() => choose(one)}>{studentLabel(one)}</button></li>
           ))}
-          {matches.length > SHOWN && <li className="muted">{matches.length - SHOWN}명 더 있습니다. 이름을 더 적어 주세요</li>}
+          {matches.length > SHOWN && <li className="muted">학생이 더 있습니다. 이름을 더 적어 주세요</li>}
           {matches.length === 0 && <li className="muted">맞는 학생이 없습니다.</li>}
         </ul>
       )}

@@ -205,7 +205,7 @@ function SchedulePage() {
         // 지났는데 아직 '예정'인 학생 일정 — 상담이면 '일지 쓰기', 아니면 완료 · 취소. 제목의 수는 남은 것만(점토색) — 아래 날짜 칸 이름의 '지난 일정 N건'과 같은 말
         <div className="dash-block schedule-overdue">
           <div className="dash-label">
-            <h3 className={overdueLeft > 0 ? "schedule-day-overdue" : undefined}>{overdueLeft > 0 ? `지난 일정 ${overdueLeft}건` : "지난 일정"}</h3>
+            <h3 className={overdueLeft > 0 ? "schedule-day-overdue" : undefined}>지난 일정</h3>  {/* 건수는 적지 않는다 (요구 사항 2026-11-13). 남은 것이 있으면 제목이 점토색이다 */}
           </div>
           {error && !activeDay && <p className="form-error">{error}</p>}
           {byDay(pageSlice(overdueList, overdueNow, OVERDUE_PAGE)).map(([day, dayItems]) => (

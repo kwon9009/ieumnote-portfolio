@@ -295,10 +295,11 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
         <textarea value={opinion} rows={4} maxLength={4000} placeholder="그림과 답에서 본 것, 다음 회기에 다룰 것. 진단명이나 단정은 쓰지 않습니다" onChange={(e) => setOpinion(e.target.value)} />
       </label>
       {error && <p className="form-error">{error}</p>}
+      {/* 창의 버튼은 오른쪽 아래에, 주된 버튼이 맨 끝 (F22-e). 삭제는 왼쪽 끝에 따로 둔다 */}
       <div className="note-form-buttons">
-        <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
-        <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={saving}>취소</button>
         {editing && <button type="button" className="line-button external-delete" onClick={handleDelete} disabled={saving}>삭제</button>}
+        <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={saving}>취소</button>
+        <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
       </div>
     </form>
   )

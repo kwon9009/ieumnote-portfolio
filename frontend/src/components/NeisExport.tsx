@@ -125,7 +125,7 @@ function NeisExport() {
         )}
       </div>
       {settings !== null && (
-        <p className="export-values">파일 값: {settings.me.neis_category}, {settings.school.wee}, {settings.me.neis_affiliation} <Link to="/settings">학교 설정</Link></p>
+        <p className="export-values">파일 값: {settings.me.neis_category}, {settings.school.wee}, {settings.me.neis_affiliation} <Link to="/me">내 정보</Link></p>
       )}
 
       {error && <p className="form-error">{error}</p>}

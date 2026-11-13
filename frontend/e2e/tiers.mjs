@@ -1,7 +1,8 @@
 // F4-3: 단추 3층 지킴이 — 상담사 화면의 단추가 모두 계층 클래스(채움 · 테두리 · 글자만 · 칩)를 달았는지, 원소 선택자로 단추 모양을 주는 CSS 규칙이 없는지,
 // 폼마다 채움이 하나 이하인지, 학생 검사 화면 · 로그인 · 잠금 창의 모양이 그대로인지(계산 스타일을 JSON으로 남겨 전후 비교) 본다. 시연 데이터(seed)가 든 서버에서.
 // F4-4-b: 케이스 화면 배치도 본다 — 화면 순서 = 코드 순서(order · 뒤집기 · grid 열 위치 지정 · aside 없음), 가로 스크롤 없음, 펼친 입력창이 열 폭을 넘지 않음,
-// 화면 폭 1200px 이상이면 이름 줄 아래가 2단(왼쪽 열 케이스 | 오른쪽 열 검사 이력, 두 열의 첫 줄이 같은 높이), 좁으면 1단(이력이 아래). 학생 화면엔 2단이 없다
+// 화면 폭 1000px 이상이면 이름 줄 아래가 2단(왼쪽 열 케이스 | 오른쪽 열 검사 이력, 두 열의 첫 줄이 같은 높이), 좁으면 1단(이력이 아래).
+// 학생 화면(케이스가 없는 학생)은 .case-columns 없이 .case 자체가 격자다: 왼쪽 상담일지, 오른쪽 검사 이력 (F22-e)
 // 환경변수: BASE · EDGE · PROFILE · DEMO_PASSWORD(scenario.mjs와 같음), OUT(JSON · 스크린숏 폴더, 기본 e2e/out), LABEL(JSON 이름, 기본 now),
 // COMPARE(앞서 남긴 JSON 경로 — 주면 학생 화면 스타일이 하나라도 다르면 실패), WIDTH · HEIGHT(화면 크기, 기본 1280 × 900 — 케이스 배치는 2단 경계 바로 위아래인 1200 · 1199로 돌린다)
 import { spawn } from "node:child_process"
@@ -142,7 +143,7 @@ const LAYOUT = `(() => {
 async function layout(state, { columns = true } = {}) {
   if (columns) await waitFor("!!document.querySelector('.case-side .history-title')", 5000) // 검사 이력은 따로 받아 온다 — 오른쪽 열이 찬 뒤에 잰다
   const r = await evaluate(LAYOUT)
-  const two = WIDTH >= 1200
+  const two = WIDTH >= 1000 // index.css의 .case-columns 경계와 같은 값(전엔 1200이라 적혀 있었다. F22-e에서 맞춤)
   const shape = columns ? (two ? "2단(왼쪽 열 케이스 | 오른쪽 열 검사 이력)" : "1단(검사 이력이 아래)") : "2단 없음"
   check(`${state}: 배치 ${shape} · 화면 순서 = 코드 순서 · 가로 스크롤 없음`, !!r && r.asides === 0 && r.moved.length === 0 && r.placed.length === 0 && r.scrollX <= 0 && r.overflow <= 0
     && (columns ? r.columns && r.history && (two ? r.grid && r.sideBy : !r.grid && r.below) : !r.columns), r ?? "no result")
@@ -196,7 +197,9 @@ try {
   await go(`${BASE}/students?tab=closed`)
   await audit("학생 목록 '종결' 탭", "document.querySelector('.students-tabs .chip[aria-pressed=true]')?.textContent.startsWith('종결') && !document.querySelector('.students').textContent.includes('불러오는 중')")
   await go(`${BASE}/students/new`)
-  await audit("학생 등록", "!!document.querySelector('input[name=file]')")
+  await audit("학생 등록", "!!document.querySelector('form.register-one')")
+  // 전교생 명단(CSV)은 제목 줄의 버튼으로 여는 창 안에 있다 (F22-e)
+  await audit("학생 등록 '명단 올리기' 창", "!!document.querySelector('.modal input[name=file]')", await clickText(".page-head button", "명단 올리기 (CSV)"))
 
   // 케이스(2-1-07): 학생 정보 · 상담일지 추가 · 종결 · 일지 수정(결정 69: 창으로) · 지운 일지 — 하나씩 열며
   const rows = (await api("GET", "/api/students")).body

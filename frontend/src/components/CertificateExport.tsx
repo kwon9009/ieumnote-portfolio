@@ -160,7 +160,7 @@ function CertificateExport() {
               </span>
             )}
           </div>
-          {school === "" && <p className="muted export-note">학교 이름이 비어 있습니다. <Link to="/settings">학교 설정</Link></p>}
+          {school === "" && <p className="muted export-note">학교 이름이 비어 있습니다. <Link to="/settings">설정</Link></p>}
           <div className="doc-fields">
             {typed.map(({ group, index, field }) => {
               const key = valueKey(group, index, field)

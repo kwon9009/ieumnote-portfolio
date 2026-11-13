@@ -294,7 +294,7 @@ function CaseView({ caseId }: { caseId: string }) {
           )}
 
           <div className="notes-head">
-            <h3>상담일지 {detail.notes.length}건</h3>
+            <h3>상담일지</h3>
             <button type="button" className="line-button" onClick={() => setLogOpen(true)}>상담일지 추가</button>
           </div>
           {(logOpen || scheduleId !== null) && (
@@ -367,8 +367,8 @@ function CloseForm({ initial, busy, onCancel, onClose }: {
       </label>
       <p className="muted">종결 후에는 읽기만 할 수 있습니다.</p>
       <div className="note-form-buttons">
-        <button type="submit" className="fill-button" disabled={busy}>{busy ? "저장 중…" : "종결"}</button>
         <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={busy}>취소</button>
+        <button type="submit" className="fill-button" disabled={busy}>{busy ? "저장 중…" : "종결"}</button>
       </div>
     </form>
   )
@@ -505,7 +505,7 @@ function DiscardedNotes({ notes, readOnly, onChanged, onRestored }: {
   return (
     <div className="discarded-notes">
       <button type="button" className="link-button" aria-expanded={open} aria-controls="discarded-notes" onClick={() => setOpen(!open)}>
-        {open ? "지운 일지 접기" : `지운 일지 ${notes.length}건 보기`}
+        {open ? "지운 일지 접기" : "지운 일지 보기"}
       </button>
       {open && (
         <ul id="discarded-notes" className="note-list">

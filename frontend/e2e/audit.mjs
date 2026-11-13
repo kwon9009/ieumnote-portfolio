@@ -126,6 +126,7 @@ try {
   await evaluate("document.querySelector('.calendar-cell[aria-current]')?.click()"); await sleep(600); await record("schedule-day")
   await go("/students"); await waitFor("!!document.querySelector('.student-table')"); await record("students")
   await go("/students/new"); await waitFor("!!document.querySelector('form.register-one')"); await record("register")
+  await clickText(".page-head button", "명단 올리기 (CSV)"); await waitFor("!!document.querySelector('.modal input[name=file]')", 4000); await record("register-csv") // 전교생 명단은 창으로 연다 (F22-e)
   const students = await evaluate(authed("/api/students"))
   const haru = students.find((r) => r.display_code === "2-1-07"), noCase = students.find((r) => r.latest_case === null)
   if (!haru?.latest_case) throw new Error("2-1-07 학생의 케이스가 없습니다. seed 직후의 DB에서 돌려 주세요")
@@ -134,6 +135,7 @@ try {
   if (noCase) { await go(`/students/${noCase.id}`); await waitFor("!!document.querySelector('.history')"); await record("student") }
   await clickText("button, a", "학생 정보"); await sleep(600); await record("student-info")
   await go(`/assess?student=${haru.id}`); await waitFor("!!document.querySelector('.picked-student')"); await record("assess-start")
+  await go("/assess"); await waitFor("!!document.querySelector('.assess-start .student-search')"); await fill(".assess-start .student-search", "강"); await sleep(400); await record("assess-search") // 이름을 쳐야 학생 목록이 나온다 (F22-e)
   await go("/assess/class"); await sleep(700); await record("class-start")
   const history = await evaluate(authed(`/api/students/${haru.id}/runs`))
   const run = (history.runs ?? []).find((r) => r.finished_at) // 채점까지 끝난 실시
@@ -142,6 +144,9 @@ try {
   const tabs = await evaluate("document.querySelectorAll('.export-tabs button, .export-tabs a').length")
   for (let i = 1; i < tabs; i++) { await evaluate(`document.querySelectorAll('.export-tabs button, .export-tabs a')[${i}].click()`); await sleep(700); await record(`exports-${i + 1}`) }
   await go("/settings"); await sleep(1200); await record("settings")
+  // 설정의 다른 구역과 내 정보 (F22-e): 구역은 주소의 ?s= 로 고른다. 관리자가 아니면 상담사 계정 구역이 없어 첫 구역이 나온다
+  for (const key of ["accounts", "ai"]) { await go(`/settings?s=${key}`); await sleep(900); await record(`settings-${key}`) }
+  await go("/me"); await sleep(900); await record("me") // 내 정보는 작은 양식 셋을 한 화면에 모두 보인다
   await go("/assessments"); await sleep(900); await record("assessments")
   await go("/assessments/new"); await sleep(900); await record("assessment-new")
   await go("/planned"); await sleep(500); await record("planned")

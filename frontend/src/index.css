@@ -27,6 +27,15 @@
   src: url("/fonts/NanumPenScript-Regular.woff2") format("woff2");
 }
 
+/* 화면 글꼴 (F22-e): Pretendard 가변 글꼴 하나에 굵기 100부터 900까지 들어 있다. 상담사 화면과 인쇄물에 쓴다. 학생 검사 화면과 로고는 전의 글꼴 그대로다 */
+@font-face {
+  font-family: "Pretendard";
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/PretendardVariable.woff2") format("woff2");
+}
+
 /* 이음노트 디자인 값: 색과 글꼴은 여기서만 정하고, 다른 곳에서는 var(--이름)으로 가져다 쓴다 */
 :root {
   /* 배경 */
@@ -70,9 +79,14 @@
   --block-gap: 20px;            /* 홈 블록 사이 */
 
   /* 글꼴 */
-  --font-ui: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;  /* 화면 글자: 메뉴 · 단추 · 제목 · 숫자 · 학생 코드 · 이름 */
-  --font-note: "Gowun Batang", serif;  /* 사람이 쓴 글(상담일지 · 학생의 말 · 메모) + 로고 · 학생 검사 화면 */
+  /* 여기의 두 글꼴은 학생이 보는 검사 화면과 로고에 쓴다. 상담사 화면은 아래 '화면 전체 손질' 구역에서, 인쇄물은 맨 끝 인쇄 블록에서 Pretendard로 바꾼다 (F22-e) */
+  --font-ui: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-note: "Gowun Batang", serif;
   --font-hand: "Nanum Pen Script", cursive;  /* 지금 쓰는 곳 없음(F4-3) — 시연 자료와 맞추려 둔다 */
+
+  /* 글자 키움 (F22-e): 화면의 글자 크기는 모두 '기본 크기 + 이 값'이다. 기본은 0이고, PC의 상담사 화면에서만 1px 키운다(본문 16px, KRDS의 본문 최소 크기).
+     인쇄물, 종이 서류, 학생이 보는 검사 화면, 태블릿은 0 그대로다 */
+  --type-up: 0px;
 }
 
 body {
@@ -106,7 +120,7 @@ body {
   padding: 2px 8px;
   border: 1px solid var(--risk-elevated);
   border-radius: 999px;
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   color: var(--risk-elevated);
 }
 
@@ -153,14 +167,14 @@ body {
 }
 
 .app-header .brand {
-  font-size: 21px;
+  font-size: calc(21px + var(--type-up));
   white-space: nowrap;
 }
 
 .nav-toggle {
   flex: none;
   padding: 4px 8px;
-  font-size: 19px;
+  font-size: calc(19px + var(--type-up));
   line-height: 1;
   color: var(--ink-soft);
 }
@@ -170,7 +184,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 16px;
+  font-size: calc(16px + var(--type-up));
 }
 
 .app-nav a,
@@ -187,7 +201,7 @@ body {
   border-radius: 8px;
   background: none;
   font: inherit;
-  font-size: 15.5px;
+  font-size: calc(15.5px + var(--type-up));
   color: var(--ink-soft);
   text-align: left;
   text-decoration: none;
@@ -201,7 +215,7 @@ body {
   flex: none;
   width: 1.45em;
   font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
-  font-size: 17px;
+  font-size: calc(17px + var(--type-up));
   text-align: center;
 }
 
@@ -237,7 +251,7 @@ body {
   margin-top: auto;
   padding-top: 8px;
   border-top: 1px solid var(--line);
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 /* 접힌 사이드바: 이름 글자를 숨기고 그림만 가운데에 */
@@ -280,7 +294,7 @@ body {
   align-items: center;
   gap: 6px 18px;
   margin-bottom: 14px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 .app-notices:empty {
@@ -288,17 +302,17 @@ body {
 }
 
 .app-notices .server-status {
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 /* 상담사 화면 제목 (F4-3, 피드백 ⑫): h2 20px · h3 16px, 고딕 — 학생 검사 화면 · 로그인 · 잠금 창은 .app-main 밖이라 닿지 않는다.
    :where()는 특이도가 0이라 화면마다의 규칙(13px 칸 이름 .result-label 등)이 이긴다 */
 :where(.app-main) h2 {
-  font-size: 20px;
+  font-size: calc(20px + var(--type-up));
 }
 
 :where(.app-main) h3 {
-  font-size: 17px;
+  font-size: calc(17px + var(--type-up));
 }
 
 a {
@@ -315,13 +329,13 @@ a {
 
 .login-page .brand {
   margin: 0;
-  font-size: 30px;
+  font-size: calc(30px + var(--type-up));
 }
 
 .login-page .server-status {
   display: block;  /* span은 원래 글줄 안에 끼는 상자라, 한 줄을 다 차지하게 바꿔 맨 아래에 둔다 */
   margin-top: 24px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 .login {
@@ -338,7 +352,7 @@ a {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -391,24 +405,24 @@ a {
 
 .relogin h2 {
   margin: 0 0 6px;
-  font-size: 18px;
+  font-size: calc(18px + var(--type-up));
 }
 
 .relogin > p {
   margin: 0 0 14px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .relogin-email {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink-soft);
 }
 
 /* 잠금 창의 PIN 칸(F20-b): 숫자 4~6자리라 크고 띄엄띄엄 */
 .relogin-pin {
   letter-spacing: 0.35em;
-  font-size: 20px;
+  font-size: calc(20px + var(--type-up));
 }
 
 /* 잠금 창 아래 링크 줄 (F20-c): 푸는 방법 바꾸기는 왼쪽, 다른 계정으로 로그인은 오른쪽에 흐리게 — 둘이 붙어 한 문장처럼 읽히지 않게 */
@@ -427,20 +441,20 @@ a {
 
 .relogin .link-button {
   margin-top: 14px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 /* 실패 이유: 위기·경고 색 */
 .form-error {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--clay);
 }
 
 /* 칸 아래의 거절 문장(검사 등록기) — 브라우저의 칸별 안내처럼 그 칸 바로 아래에, 칸 테두리는 점토색 */
 .field-error {
   display: block;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--clay);
 }
 
@@ -481,13 +495,13 @@ a {
 .student-table {
   width: 100%;
   border-collapse: collapse;  /* 칸마다 따로 그려지는 테두리를 한 줄로 합친다 */
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .student-table th {
   text-align: left;
   font-weight: normal;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
@@ -530,7 +544,7 @@ a {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 .students-tabs .tab-chip[aria-pressed="true"] {
@@ -728,7 +742,7 @@ a {
   justify-content: flex-start;
   gap: 8px;
   margin: 6px 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .log-hint {
@@ -737,7 +751,7 @@ a {
 
 .schedule-form-student {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -771,7 +785,7 @@ a {
   align-items: baseline;
   gap: 10px;
   margin: 8px 0 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .case-next-list {
@@ -812,7 +826,7 @@ a {
 }
 
 .note-when {
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -824,7 +838,7 @@ a {
 
 .note-plan {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--moss);
 }
 
@@ -847,7 +861,7 @@ a {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -918,7 +932,7 @@ a {
   border: none;
   background: none;
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--moss);
   text-decoration: underline;  /* F22-a: 링크와 같은 모양. 밑줄이 없으면 옆의 이름표와 구별되지 않았다 */
   cursor: pointer;
@@ -949,7 +963,7 @@ a {
   border-radius: 8px;
   background: var(--moss);
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--paper);
   text-decoration: none;
   white-space: nowrap;
@@ -977,7 +991,7 @@ a {
   border-radius: 7px;
   background: var(--moss-soft);
   font: inherit;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
   color: var(--moss-deep);
   white-space: nowrap;
   cursor: pointer;
@@ -1014,7 +1028,7 @@ a {
   border-radius: 999px;
   background: #fff;
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-soft);
   white-space: nowrap;
   cursor: pointer;
@@ -1098,7 +1112,7 @@ a {
 .assess-start legend {
   padding: 0;
   margin-bottom: 14px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -1127,13 +1141,13 @@ a {
 }
 
 .choice-name {
-  font-size: 17px;
+  font-size: calc(17px + var(--type-up));
   white-space: nowrap;
 }
 
 .choice-meta {
   flex-grow: 1;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -1142,7 +1156,7 @@ a {
   border-radius: 99px;
   background: var(--clay-soft);
   color: var(--clay);
-  font-size: 12px;
+  font-size: calc(12px + var(--type-up));
   white-space: nowrap;
 }
 
@@ -1163,11 +1177,11 @@ a {
 }
 
 .choice-title {
-  font-size: 17px;
+  font-size: calc(17px + var(--type-up));
 }
 
 .choice-description {
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   line-height: 1.7;
   color: var(--ink-soft);
 }
@@ -1179,7 +1193,7 @@ a {
   background: var(--paper-deep);
   color: var(--ink-muted);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: calc(12px + var(--type-up));
 }
 
 /* 종이 입력의 실시일 칸 (4-2-b) */
@@ -1191,7 +1205,7 @@ a {
   margin-top: 14px;
   padding: 12px 8px;
   border-top: 1px solid var(--line-mid);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 .assess-start-date input {
@@ -1206,7 +1220,7 @@ a {
 .assess-start-date .muted,
 .assess-start-date .form-error {
   flex-basis: 100%;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
 }
 
 /* 아래 줄: 안내 · 취소 · 시작 */
@@ -1241,7 +1255,7 @@ a {
   max-width: 760px;
   margin: 0 auto;
   padding: 16px 4px 12px;
-  font-size: 12px;
+  font-size: calc(12px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -1283,19 +1297,19 @@ a {
 .take-title {
   margin: 0;
   font-family: var(--font-note);
-  font-size: 21px;
+  font-size: calc(21px + var(--type-up));
   color: var(--moss);
 }
 
 .take-hint {
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
 .take-count {
   margin-left: auto;
   font-family: var(--font-note);
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;  /* 숫자 폭을 같게 — 문항이 바뀌어도 글자가 흔들리지 않게 */
 }
@@ -1332,7 +1346,7 @@ a {
 
 .take-instruction {
   margin: 0;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   line-height: 1.7;
   color: var(--ink-muted);
   white-space: pre-line;  /* 정의 파일의 줄바꿈을 살린다 (F18-d) */
@@ -1345,7 +1359,7 @@ a {
   padding: 0;
   font-family: var(--font-note);
   font-weight: 700;
-  font-size: 21px;
+  font-size: calc(21px + var(--type-up));
   line-height: 1.6;
 }
 
@@ -1355,7 +1369,7 @@ legend.take-question {
 
 .take-text {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   line-height: 1.8;
 }
 
@@ -1374,7 +1388,7 @@ legend.take-question {
   padding: 14px 4px;
   border-top: 1px solid var(--line-mid);
   border-radius: 3px;
-  font-size: 15.5px;
+  font-size: calc(15.5px + var(--type-up));
   cursor: pointer;
 }
 
@@ -1401,7 +1415,7 @@ legend.take-question {
   border: none;
   background: none;
   font: inherit;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--type-up));
   color: var(--ink-faint);
   cursor: pointer;
 }
@@ -1424,7 +1438,7 @@ legend.take-question {
   border-bottom: 1px solid var(--line);
   background: transparent;
   font-family: var(--font-note);
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink);
 }
 
@@ -1444,7 +1458,7 @@ legend.take-question {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-soft);
 }
 
@@ -1456,7 +1470,7 @@ legend.take-question {
 }
 
 .take-nav .link-button {
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 .take-primary {
@@ -1467,7 +1481,7 @@ legend.take-question {
   background: var(--moss);
   color: var(--paper);
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   cursor: pointer;
 }
 
@@ -1484,7 +1498,7 @@ legend.take-question {
   margin: 0;
   padding: 16px 48px 22px;
   border-top: 1px solid var(--line-mid);
-  font-size: 12px;
+  font-size: calc(12px + var(--type-up));
   color: var(--ink-faint);
 }
 
@@ -1504,7 +1518,7 @@ legend.take-question {
   }
 
   .take-question {
-    font-size: 19px;
+    font-size: calc(19px + var(--type-up));
   }
 }
 
@@ -1553,7 +1567,7 @@ a.result-student:focus-visible {
 }
 
 .result-when {
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -1562,7 +1576,7 @@ a.result-student:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 .result-flag::before {
@@ -1591,7 +1605,7 @@ a.result-student:focus-visible {
   padding: 14px 16px;
   border-radius: 8px;
   background: var(--paper-deep);
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .result-open p {
@@ -1627,7 +1641,7 @@ a.result-student:focus-visible {
 
 .result-label {
   margin: 0 0 10px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   font-weight: normal;
   color: var(--ink-muted);
 }
@@ -1639,13 +1653,13 @@ a.result-student:focus-visible {
   gap: 0 14px;
   align-items: baseline;
   padding: 10px 0;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 .result-row-head {
   padding: 0 0 8px;
   border-bottom: 1px solid var(--line);
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -1718,13 +1732,13 @@ a.result-student:focus-visible {
 
 .result-note-label {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--type-up));
   color: var(--ink-muted);
 }
 
 .result-note-text {
   font-family: var(--font-note);
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--moss);
 }
 
@@ -1734,7 +1748,7 @@ a.result-student:focus-visible {
 
 .result-history {
   margin: 0 0 10px;
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -1745,12 +1759,12 @@ a.result-student:focus-visible {
   align-items: baseline;
   gap: 4px 12px;
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .result-total-number {
   font-weight: 700;
-  font-size: 44px;
+  font-size: calc(44px + var(--type-up));
   font-variant-numeric: tabular-nums;
 }
 
@@ -1760,7 +1774,7 @@ a.result-student:focus-visible {
 
 .result-small {
   margin: 6px 0 0;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   line-height: 1.6;
   color: var(--ink-muted);
 }
@@ -1771,7 +1785,7 @@ a.result-student:focus-visible {
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--line-mid);
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
 }
 
 .result-alerts li {
@@ -1802,7 +1816,7 @@ a.result-student:focus-visible {
 
 .result-guidance {
   margin: 0;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
   line-height: 1.75;
 }
 
@@ -1810,7 +1824,7 @@ a.result-student:focus-visible {
   margin: 24px 0 0;
   padding-top: 10px;
   border-top: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--type-up));
   line-height: 1.6;
   color: var(--ink-muted);
 }
@@ -1831,7 +1845,7 @@ a.result-student:focus-visible {
   align-items: baseline;
   padding: var(--row-pad) 6px;
   border-bottom: 1px solid var(--line-soft);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
   color: var(--ink);
   text-decoration: none;  /* 줄 전체가 링크지만 밑줄은 긋지 않는다 */
 }
@@ -1862,7 +1876,7 @@ a.history-row:hover,
   padding: 0 5px;
   border-radius: 3px;
   background: var(--paper-deep);
-  font-size: 12px;
+  font-size: calc(12px + var(--type-up));
   color: var(--ink-muted);
   vertical-align: 1px;
 }
@@ -1882,7 +1896,7 @@ a.history-row:hover,
   padding-top: 0;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -1895,7 +1909,7 @@ a.history-row:hover,
   display: flex;
   flex-wrap: wrap;
   gap: 0 8px;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -1924,11 +1938,7 @@ a.history-row:hover,
   align-items: baseline;
   justify-content: space-between;
   margin-bottom: 6px;
-  font-size: 13.5px;
-  color: var(--ink-muted);
-}
-
-.trend-span {
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -1951,7 +1961,7 @@ a.history-row:hover,
 }
 
 .trend-tick {
-  font-size: 12px;
+  font-size: calc(12px + var(--type-up));
   fill: var(--ink-muted);
 }
 
@@ -1963,7 +1973,7 @@ a.history-row:hover,
 }
 
 .trend-cutoff-label {
-  font-size: 12px;
+  font-size: calc(12px + var(--type-up));
   fill: var(--clay);
 }
 
@@ -2020,7 +2030,7 @@ a.history-row:hover,
 }
 
 .trend-value {
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   fill: var(--ink);
   paint-order: stroke;  /* 종이색 테두리 — 절단점 점선 · 선 위에서도 숫자가 뜬다 */
   stroke: var(--paper);
@@ -2033,7 +2043,7 @@ a.history-row:hover,
 }
 
 .trend-date {
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--type-up));
   fill: var(--ink-muted);
 }
 
@@ -2058,14 +2068,14 @@ a.history-row:hover,
 
 /* 실시일 — 흐린 보조 글이 아니라 본문 색 · 크기 (4-2-b 검토: 잘못 들어간 날짜를 알아채는 자리) */
 .paper-date {
-  font-size: 16px;
+  font-size: calc(16px + var(--type-up));
   color: var(--ink);
 }
 
 
 .paper-hint {
   margin: 14px 0;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -2082,7 +2092,7 @@ a.history-row:hover,
 .paper-row-head {
   padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   line-height: 1.4;
   color: var(--ink-muted);
   text-align: center;
@@ -2096,7 +2106,7 @@ a.history-row:hover,
 /* 머리글 위 줄의 키: 이 숫자를 누르면 그 보기 */
 .paper-key {
   display: block;
-  font-size: 16px;
+  font-size: calc(16px + var(--type-up));
   color: var(--moss);
 }
 
@@ -2108,7 +2118,7 @@ a.history-row:hover,
 
 .paper-text {
   padding: 8px 0;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
   line-height: 1.5;
 }
 
@@ -2167,7 +2177,7 @@ a.history-row:hover,
 
 /* 날짜: 제목 뒤 작은 글자 (F4-3, 피드백 ⑫ — 손글씨체를 걷음) */
 .dash-date {
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-soft);
   white-space: nowrap;
 }
@@ -2183,7 +2193,7 @@ a.history-row:hover,
   border: 1px solid var(--clay-line);
   border-radius: 8px;
   background: var(--clay-soft);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 .crisis-band-label {
@@ -2216,7 +2226,7 @@ a.history-row:hover,
 }
 
 .crisis-band-more {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--clay);
 }
 
@@ -2235,17 +2245,17 @@ a.history-row:hover,
 }
 .dash-card-label {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-soft);
 }
 .dash-card-count {
   margin: 4px 0 6px;
-  font-size: 16px;
+  font-size: calc(16px + var(--type-up));
   color: var(--ink-soft);
 }
 .dash-card-count b {
   margin-right: 3px;
-  font-size: 26px;
+  font-size: calc(26px + var(--type-up));
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
@@ -2254,7 +2264,7 @@ a.history-row:hover,
 }
 .dash-card-link {
   margin: 0;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
 }
 
 .dash-card-link .link-button {  /* F22-a: 카드 셋의 다음 할 일은 링크든 버튼이든 같은 크기와 자리 */
@@ -2297,7 +2307,7 @@ a.history-row:hover,
   align-items: baseline;
   gap: 12px;
   margin-bottom: 8px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -2308,13 +2318,13 @@ a.history-row:hover,
 
 .dash-label a {
   margin-left: auto;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
 }
 
 /* 빈 상태 문구: 같은 칸의 목록 글자 크기로 */
 .dash-block > .muted {
   margin: 0;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 .dash-table {
@@ -2328,7 +2338,7 @@ a.history-row:hover,
   flex-wrap: wrap;
   gap: 2px 16px;
   margin: 0 0 6px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-soft);
 }
 
@@ -2379,7 +2389,7 @@ a.history-row:hover,
   align-items: baseline;
   gap: 10px;
   padding: var(--row-pad-tight) 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .memo input:disabled {
@@ -2440,7 +2450,7 @@ a.history-row:hover,
   gap: 2px 10px;
   padding: var(--row-pad) 0;
   border-bottom: 1px solid var(--line-soft);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 /* 학생 · 내용은 한 줄을 다 쓰고, 시각 줄 끝에 '확인하기' (F4-3 밀도 — 화면에서만 옮긴다. 읽는 순서는 그대로) */
@@ -2454,7 +2464,7 @@ a.history-row:hover,
 
 /* 시각 줄: 단계(위기 응답 · 확인 권장) · 시각 · 확인 — 읽는 글이라 먹색(대비 5:1 넘게, F4-4). 미확인 위기 응답만 점토색 */
 .alert-when {
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   color: var(--alert-check);
 }
 
@@ -2484,7 +2494,7 @@ a.history-row:hover,
   align-items: start;
   padding: var(--row-pad-tight) 0;  /* 줄 안 단추가 테두리 단추(26px)라 여백을 더 줄여 줄 높이를 지킨다 (F4-3) */
   border-top: 1px solid var(--line-mid);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 .schedule-item:last-child {
@@ -2507,13 +2517,13 @@ a.history-row:hover,
 }
 
 .schedule-note {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
 .schedule-day {
   margin: 10px 0 3px;
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -2533,7 +2543,7 @@ a.history-row:hover,
 .schedule-done select,
 .schedule-done input {
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 .schedule-done input[type="number"] {
   width: 5.5em;
@@ -2543,14 +2553,14 @@ a.history-row:hover,
   min-width: 0;
 }
 .schedule-done .schedule-done-unit {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-soft);
 }
 /* 완료한 학생 없는 일정 아래 나이스 한 줄 요약 — 카드의 일지 줄(.note-neis)과 같은 톤 */
 .schedule-neis {
   display: block;
   margin-top: 2px;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -2565,7 +2575,7 @@ a.history-row:hover,
 
 /* 줄 안의 '일지 쓰기' · '검사 시작' — 다른 화면으로 가는 밑줄 링크(F4-3, 피드백 ⑬): 옆의 완료 · 취소(테두리 단추)와 구분된다 */
 .schedule-actions a {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   text-underline-offset: 3px;
   white-space: nowrap;  /* 짧은 링크의 글자는 한 줄에 (F22-d) */
 }
@@ -2586,7 +2596,7 @@ a.history-row:hover,
 }
 
 .crisis-band-link {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--clay);
 }
 
@@ -2604,14 +2614,14 @@ a.history-row:hover,
 .result-alert-ack {
   display: block;
   margin-top: 4px;
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   color: var(--alert-check);
 }
 
 /* 대시보드 위쪽의 작은 오류 줄 (내용은 그대로 두고 알려만 준다) */
 .dash-notice {
   margin: 12px 0 0;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 /* 확인 처리 뒤 초점이 옮겨 가는 자리 (키보드 · 낭독기) */
@@ -2641,7 +2651,7 @@ a.history-row:hover,
 .form-section > legend {
   padding: 0;
   margin-bottom: 2px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   font-weight: 600;
   color: var(--ink);
 }
@@ -2649,7 +2659,7 @@ a.history-row:hover,
 /* 자리 줄 아래 한 줄 (F18-g): 명단에서 찾은 같은 자리의 학생 — 등록하면 담당이 되는 명단 학생 · 이미 등록한 학생 · 다른 선생님 학생 */
 .seat-note {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-soft);
 }
 
@@ -2662,7 +2672,7 @@ a.history-row:hover,
   align-items: center;
   gap: 8px;
   margin-top: 10px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .register-year select {  /* 입력 양식의 고르기 상자와 같은 모양(.note-form select) */
@@ -2684,19 +2694,19 @@ a.history-row:hover,
 
 .register input[type="file"] {
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .csv-preview p,
 .csv-done p {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .csv-conflicts {
   margin: 6px 0 0;
   padding-left: 18px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -2704,7 +2714,7 @@ a.history-row:hover,
    고치는 자리는 '학생 정보' 칸. 색은 위험도 변수를 빌려 쓰되 태그는 흐리게(위험도 고르기와 겨루지 않게) */
 .concern-tag,
 .consent-tag {  /* '상담 동의 확인 전'(P5-6)도 같은 작은 글자 */
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
   white-space: nowrap;
 }
@@ -2732,7 +2742,7 @@ a.history-row:hover,
   border-radius: 99px;
   background: var(--paper-deep);
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: calc(12px + var(--type-up));
   white-space: nowrap;
 }
 
@@ -2752,7 +2762,7 @@ a.history-row:hover,
   margin: 0;
   padding: 0;
   border: none;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -2766,7 +2776,7 @@ a.history-row:hover,
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink);
 }
 
@@ -2785,12 +2795,12 @@ a.history-row:hover,
   flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .field-note {  /* 칸 이름 옆 작은 안내 한 토막 (결정 62) */
   margin-left: 6px;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   font-weight: 400;
   color: var(--ink-muted);
 }
@@ -2816,12 +2826,12 @@ a.history-row:hover,
 
 .formulation-head h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: calc(16px + var(--type-up));
 }
 
 .formulation-list {
   margin: 6px 0 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .formulation-list div {
@@ -2874,7 +2884,7 @@ a.history-row:hover,
   margin: 0;
   padding: 0;
   border: none;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .note-minutes legend {
@@ -2896,18 +2906,18 @@ a.history-row:hover,
 
 .note-neis-warn {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--risk-elevated);
 }
 
 .note-neis-none {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 .note-neis {
   margin: 2px 0 0;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -2967,7 +2977,7 @@ a.history-row:hover,
 }
 
 .calendar-head .calendar-arrow {
-  font-size: 20px;
+  font-size: calc(20px + var(--type-up));
   line-height: 1;
 }
 
@@ -2986,7 +2996,7 @@ a.history-row:hover,
 .calendar-weekday {
   padding: 6px 8px;
   background: var(--paper-deep);
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
   text-align: center;
 }
@@ -3015,7 +3025,7 @@ a.history-row:hover,
 }
 
 .calendar-date {
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -3031,7 +3041,7 @@ a.history-row:hover,
 
 .calendar-item {
   overflow: hidden;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--ink);
@@ -3067,7 +3077,7 @@ a.history-row:hover,
 }
 
 .calendar-more {
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -3088,7 +3098,7 @@ a.history-row:hover,
   border: 1px solid var(--line);
   border-radius: 6px;
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 /* 교시 칩 (4-11): 일시 칸 아래 한 줄 — 누르면 시각만 바뀐다 */
@@ -3110,7 +3120,7 @@ a.history-row:hover,
 
 /* 학생 정보 칸의 한 줄 안내 (P5-6): 생년월일로 만 14세 미만이면 상담 동의 고르기 아래에 — 저장해 보기 전에 보인다 */
 .student-info .field-hint {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -3158,24 +3168,18 @@ a.history-row:hover,
 /* 홈 일정 (F1): 방금 잡은 '오늘 밖' 일정 한 줄 · 내일 · 이번 주 남은 수 · 완료 글자 */
 .schedule-saved {
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--moss);
 }
 
-.schedule-ahead {
-  margin: 12px 0 0;
-  font-size: 14px;
-  color: var(--ink-muted);
-}
-
 .schedule-state {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
 /* 머리말의 '준비 중인 기능' 링크 (F1, 결정 27) — 메뉴가 아니라 이름 옆 작은 글자 */
 .app-header .account-link {
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -3183,7 +3187,7 @@ a.history-row:hover,
 .soon-item {
   display: inline-flex;
   align-items: baseline;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   font-weight: normal;
   color: var(--ink-muted);
   white-space: nowrap;
@@ -3218,7 +3222,7 @@ a.history-row:hover,
 .mode-soon {
   margin: 12px 0 0;
   padding: 0 8px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -3248,7 +3252,7 @@ a.history-row:hover,
 }
 
 .planned-line {
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -3292,13 +3296,13 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 /* '관리' 창의 상태 줄(마지막 백업 · 문제의 까닭과 할 일)과 '지금 백업' */
 .manage-status p {
   margin: 8px 0 0;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 .manage-planned {  /* 관리 창 맨 아래 '준비 중인 기능' 링크 (결정 63: 헤더에서 옮김) */
   display: inline-block;
   margin-top: 14px;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 .manage-exports,
@@ -3306,7 +3310,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 .manage-assessments {  /* '학교 설정'(F14-a) · '검사 관리'(F11) · '실적 내보내기'(F9-b) 링크 — 준비 중 링크 위에 한 줄씩 */
   display: block;
   margin-top: 14px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .manage-now {
@@ -3315,7 +3319,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 /* DB 이상 (F5-2b, 결정 46): 그때만 알림 줄에 한 줄 — 서버 끊김 표시와 같은 자리. 글자는 먹색(13px에서 대비 10:1), 앞에 이름 옆과 같은 황토색 점 */
 .app-notices .db-notice {
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink);
 }
 
@@ -3353,7 +3357,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   border-radius: 9px;
   background: var(--moss);
   color: var(--paper);
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--type-up));
   font-weight: 600;
   line-height: 18px;
   text-align: center;
@@ -3370,7 +3374,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--type-up));
   line-height: 16px;
 }
 
@@ -3408,7 +3412,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 .header-panel-head h3 {
   margin: 0;
-  font-size: 17px;
+  font-size: calc(17px + var(--type-up));
 }
 
 .header-panel-head h3:focus-visible {
@@ -3418,7 +3422,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 .alerts-section {
   margin: 12px 0 4px;
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -3444,7 +3448,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   height: 30px;
   padding: 0 6px;
   border-radius: 6px;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 .pager .chip[aria-current="page"] {
@@ -3454,7 +3458,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 .pager-gap {
   min-width: 18px;
   text-align: center;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-faint);
 }
 
@@ -3473,13 +3477,13 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   border-radius: 8px;
   background: #fff;
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink);
 }
 
 .seat-found {
   margin-left: 6px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 /* 학년 · 반 묶음 */
@@ -3600,12 +3604,12 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 /* 기록 한 줄 (F9-a2-①b, 결정 53): 케이스 없는 학생 줄의 '기록' · 창 · 작은 입력 양식 · 학생 화면의 기록 목록 · 케이스의 '접수 전 기록' */
 .record-button {
   margin-left: 8px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 .students-saved {
   margin: 10px 0 0;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--moss);
 }
 
@@ -3629,7 +3633,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 .quick-note-hint {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -3657,7 +3661,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 .quick-note-none {
   padding-bottom: 9px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 .quick-notes {
@@ -3688,7 +3692,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 .contact-group legend {
   padding: 0 4px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -3704,7 +3708,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -3733,7 +3737,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 /* 관심군 · 자살위험 학생의 '마지막 상담 N일 전' 한 토막 (F9-a2-②, 결정 58) — 표의 '최근 상담' 칸과 케이스 머리. 한 달이 넘거나 상담이 없으면 눈에 띄게 */
 .note-gap {
   margin-left: 6px;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -3743,7 +3747,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 }
 
 .case-head .note-gap {
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 /* ── 다른 기기에서 실시 (F6, 결정 72) ── */
@@ -3756,18 +3760,18 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 .code-step {
   margin: 18px 0 6px;
-  font-size: 16px;
+  font-size: calc(16px + var(--type-up));
 }
 
 .code-address {
   font-family: Consolas, monospace;
-  font-size: 17px;
+  font-size: calc(17px + var(--type-up));
   color: var(--moss-deep);
 }
 
 .code-big {
   margin: 14px 0 10px;
-  font-size: 72px;
+  font-size: calc(72px + var(--type-up));
   font-weight: 700;
   letter-spacing: 6px;
   line-height: 1.1;
@@ -3777,7 +3781,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 .code-status {
   margin: 0 0 16px;
-  font-size: 16px;
+  font-size: calc(16px + var(--type-up));
 }
 
 .code-actions {
@@ -3798,7 +3802,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   border-radius: 10px;
   background: #fff;
   font: inherit;
-  font-size: 34px;
+  font-size: calc(34px + var(--type-up));
   letter-spacing: 8px;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -3810,7 +3814,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 .mode-class {
   margin: 12px 0 0;
   padding: 0 8px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .class-pick {
@@ -3822,7 +3826,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -3846,7 +3850,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 .class-open h3 {
   margin: 0 0 6px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .class-open ul {
@@ -3866,13 +3870,13 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   align-items: baseline;
   padding: 6px 6px;
   border-bottom: 1px solid var(--line-soft);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 .class-row-head {
   padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -3898,7 +3902,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   border-radius: 10px;
   background: #fff;
   font: inherit;
-  font-size: 22px;
+  font-size: calc(22px + var(--type-up));
   color: var(--ink);
   cursor: pointer;
 }
@@ -3925,7 +3929,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 }
 
 .paper-scan-summary {
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 /* 사진을 읽은 뒤: 입력 칸 왼쪽, 편 사진 오른쪽(1100px부터). 좁으면 사진이 아래 */
@@ -3992,7 +3996,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 .paper-photo figcaption {
   margin-top: 6px;
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
 }
 
 /* 사진에서 못 읽은 줄: 점토색 띠 + 짧은 표시 */
@@ -4003,7 +4007,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 .paper-flag {
   margin-left: 8px;
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   color: var(--clay);
   white-space: nowrap;
 }
@@ -4032,7 +4036,7 @@ p.assess-sheet {
   margin: 0 auto;
   background: #fff;
   color: #000;
-  font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;  /* 인쇄물은 모두 업무용 글꼴로 (F22-e, 요구 사항 2026-11-13). 전엔 맑은 고딕 */
   box-shadow: 0 1px 6px rgb(0 0 0 / 15%);
 }
 
@@ -4145,7 +4149,7 @@ p.assess-sheet {
 
 .exports h3 {
   margin: 22px 0 10px;
-  font-size: 17px;
+  font-size: calc(17px + var(--type-up));
 }
 
 .export-period {
@@ -4160,12 +4164,12 @@ p.assess-sheet {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 .export-period input[type="date"] {
   font: inherit;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
   padding: 3px 6px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -4175,7 +4179,7 @@ p.assess-sheet {
 .export-values,
 .export-note {  /* 나이스 파일의 값 줄 · 확인서의 '학교 이름이 비어 있습니다' — 학교 설정으로 가는 링크 한 줄 (F14-a) */
   margin: 8px 0 14px;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
   color: var(--ink-soft);
 }
 
@@ -4190,13 +4194,13 @@ p.assess-sheet {
 .export-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 .export-table th {
   text-align: left;
   font-weight: normal;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
@@ -4265,7 +4269,7 @@ p.assess-sheet {
 
 .settings-block h3 {
   margin: 22px 0 10px;
-  font-size: 17px;
+  font-size: calc(17px + var(--type-up));
 }
 
 .settings-fields {
@@ -4279,7 +4283,7 @@ p.assess-sheet {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-soft);
 }
 
@@ -4287,7 +4291,7 @@ p.assess-sheet {
 .settings-fields select,
 .period-item input {
   font: inherit;
-  font-size: 16px;
+  font-size: calc(16px + var(--type-up));
   color: var(--ink);
   padding: 6px 8px;
   border: 1px solid var(--line);
@@ -4299,7 +4303,7 @@ p.assess-sheet {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink);
 }
 
@@ -4341,7 +4345,7 @@ p.assess-sheet {
 .registry-list h3,
 .registry h3 {
   margin: 22px 0 10px;
-  font-size: 17px;
+  font-size: calc(17px + var(--type-up));
 }
 
 .registry-table {
@@ -4357,11 +4361,11 @@ p.assess-sheet {
 }
 
 .registry-full {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
 }
 
 .registry-status {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   padding: 2px 8px;
   border-radius: 10px;
   background: var(--paper-deep);
@@ -4376,22 +4380,22 @@ p.assess-sheet {
 
 .registry-note {
   margin-top: 14px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 .registry-back {
   margin-left: auto;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .registry-notice {
   margin: 12px 0 0;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 .registry-rule {  /* 등록할 수 있는 검사의 범위 한 줄(결정 80) — 검사 관리 맨 위 · 등록기 사용권 칸 */
   margin: 8px 0 12px;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
   color: var(--ink-soft);
 }
 
@@ -4408,7 +4412,7 @@ p.assess-sheet {
 
 .registry-block legend {
   padding: 0 6px;
-  font-size: 16px;
+  font-size: calc(16px + var(--type-up));
   font-weight: 600;
 }
 
@@ -4421,7 +4425,7 @@ p.assess-sheet {
   flex-direction: column;
   gap: 4px;
   margin-top: 12px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-soft);
 }
 
@@ -4433,7 +4437,7 @@ p.assess-sheet {
 .registry-prorate input,
 .registry-items select {
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink);
   padding: 5px 8px;
   border: 1px solid var(--line);
@@ -4450,7 +4454,7 @@ p.assess-sheet {
 
 .registry-import-row input[type="file"] {
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .registry-options {
@@ -4476,7 +4480,7 @@ p.assess-sheet {
 
 .registry-items {
   margin-bottom: 10px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .registry-items td {
@@ -4502,7 +4506,7 @@ p.assess-sheet {
 
 .registry-range {
   margin: 0 0 10px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .registry-bands {
@@ -4518,7 +4522,7 @@ p.assess-sheet {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .registry-band-min {
@@ -4544,7 +4548,7 @@ p.assess-sheet {
   flex-wrap: wrap;
   gap: 8px 18px;
   margin-top: 12px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .registry-missing .field-error,
@@ -4577,7 +4581,7 @@ p.assess-sheet {
 .registry-confirm {
   align-items: flex-start;
   margin-top: 12px;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
   line-height: 1.5;
 }
 
@@ -4610,7 +4614,7 @@ p.assess-sheet {
   align-items: center;
   gap: 8px 16px;
   margin: 8px 0;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
 }
 
 .export-options label {
@@ -4648,19 +4652,19 @@ p.assess-sheet {
 .sheet-title {  /* 장의 제목(대장 · 기록 · 확인서) — 검사지(F8)의 .sheet-title이 준 150mm 너비는 여기선 쓰지 않는다 */
   width: auto;
   margin: 0 0 8px;
-  font-size: 16px;
+  font-size: calc(16px + var(--type-up));
 }
 
 .sheet-note {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   color: var(--ink-soft);
 }
 
 .form-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
 }
 
 .form-table th,
@@ -4734,7 +4738,7 @@ p.assess-sheet {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   color: var(--ink-soft);
 }
 
@@ -4745,7 +4749,7 @@ p.assess-sheet {
 .doc-fields input,
 .doc-fields textarea {
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   padding: 5px 8px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -4772,7 +4776,7 @@ p.assess-sheet {
 
 .doc-section {
   margin: 14px 0 6px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   font-weight: 600;
 }
 
@@ -4812,7 +4816,7 @@ p.assess-sheet {
 .doc-confirm {
   margin: 22px 0 10px;
   text-align: center;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 .doc-date,
@@ -4824,7 +4828,7 @@ p.assess-sheet {
 
 .doc-head {
   margin-top: 14px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   font-weight: 600;
 }
 
@@ -4841,18 +4845,18 @@ p.assess-sheet {
 
 .form-editor h4 {
   margin: 0 0 6px;
-  font-size: 16px;
+  font-size: calc(16px + var(--type-up));
 }
 
 .form-editor > .muted {
   margin: 0 0 10px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 .form-editor input:not([type]) {
   box-sizing: border-box;
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   padding: 5px 8px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -4866,7 +4870,7 @@ p.assess-sheet {
   align-items: center;
   gap: 6px 10px;
   margin: 8px 0;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-soft);
 }
 
@@ -4905,7 +4909,7 @@ p.assess-sheet {
 }
 
 .editor-field .editor-about {
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
 }
 
 .editor-move {
@@ -4977,7 +4981,7 @@ p.assess-sheet {
 
 .transcript-head {
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -5000,7 +5004,7 @@ p.assess-sheet {
   width: 100%;
   box-sizing: border-box;
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -5020,7 +5024,7 @@ p.assess-sheet {
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--type-up));
   color: var(--ink-soft);
 }
 
@@ -5064,13 +5068,13 @@ p.assess-sheet {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
 .utterance-side select {
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   padding: 3px 4px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -5088,7 +5092,7 @@ p.assess-sheet {
   min-height: 2.4em;
   resize: vertical;
   font-family: var(--font-note);  /* 사람의 말은 기록 글자 */
-  font-size: 16px;
+  font-size: calc(16px + var(--type-up));
   line-height: 1.5;
   padding: 6px 8px;
   border: 1px solid var(--line);
@@ -5100,7 +5104,7 @@ p.assess-sheet {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--clay);
 }
 
@@ -5140,7 +5144,7 @@ p.assess-sheet {
 
 .ai-sources {
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -5152,7 +5156,7 @@ p.assess-sheet {
 
 .note-ai-line {
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .transcript-ai textarea {
@@ -5169,7 +5173,7 @@ p.assess-sheet {
 
 .setup .muted {  /* 첫 등록 안내 한 줄 (F16) */
   margin: 0 0 12px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .setup-code {  /* 복구 코드 — 고를 수 있게, 또렷하게 */
@@ -5178,7 +5182,7 @@ p.assess-sheet {
   border: 1px solid var(--line);
   border-radius: 6px;
   font-family: Consolas, "Courier New", monospace;
-  font-size: 18px;
+  font-size: calc(18px + var(--type-up));
   letter-spacing: 0.04em;
   word-break: break-all;
   user-select: all;
@@ -5201,7 +5205,7 @@ p.assess-sheet {
 .settings-schools {  /* 이 PC의 학교 (F16-b) */
   border-collapse: collapse;
   margin: 0 0 4px;
-  font-size: 16px;
+  font-size: calc(16px + var(--type-up));
 }
 
 .settings-schools td {
@@ -5213,7 +5217,7 @@ p.assess-sheet {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .settings-progress {
@@ -5240,7 +5244,7 @@ p.assess-sheet {
 .settings-models td {
   padding: 8px 12px 8px 0;
   border-bottom: 1px solid var(--line);
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   vertical-align: middle;
 }
 
@@ -5252,22 +5256,22 @@ p.assess-sheet {
 /* 권장 램이 이 PC의 램보다 큰 모델 (F20-c) — 받기는 막지 않고 알리기만 */
 .settings-ram-short {
   color: var(--clay);
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 .settings-backups td {  /* 자동 백업 목록 (F16-c) */
   padding: 4px 14px 4px 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   border-bottom: 1px solid var(--line);
 }
 
 .setup-link {  /* 첫 등록 · 복원 화면 아래 한 줄 */
   margin: 14px 0 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .settings-pc .setup-code {
-  font-size: 16px;
+  font-size: calc(16px + var(--type-up));
 }
 
 .restart-backdrop {  /* 학교 바꾸기 · 교내망 설정 — 서버가 다시 켜지는 동안 */
@@ -5276,19 +5280,19 @@ p.assess-sheet {
 }
 
 .restart-text {
-  font-size: 18px;
+  font-size: calc(18px + var(--type-up));
 }
 
 .login-school {  /* 로그인 화면의 학교 이름 한 줄 */
   margin: -6px 0 12px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .settings-accounts table {
   width: 100%;
   border-collapse: collapse;
   margin: 0 0 12px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
 }
 
 .settings-accounts th,
@@ -5307,7 +5311,7 @@ p.assess-sheet {
 /* 검사 출처 · 사용 조건 한 줄 (F18-b, 결정 88): 검사 고르기의 고른 검사 아래, 결과 머리의 날짜 아래 — 아주 흐린 글자, 한 줄 */
 .choice-source {
   margin: 6px 0 0 4px;
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   line-height: 1.4;
   color: var(--ink-muted);
 }
@@ -5315,7 +5319,7 @@ p.assess-sheet {
 .result-source {
   display: block;
   width: 100%;
-  font-size: 13px;
+  font-size: calc(13px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -5323,7 +5327,7 @@ p.assess-sheet {
 .drawing-form {
   max-width: 760px;
   margin: 0 auto;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
 }
 
 .drawing-form-actions {
@@ -5334,12 +5338,12 @@ p.assess-sheet {
 
 .drawing-form h2 {
   margin: 0 0 6px;
-  font-size: 20px;
+  font-size: calc(20px + var(--type-up));
 }
 
 .drawing-form h2 .muted {
   margin-left: 8px;
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   font-weight: 400;
 }
 
@@ -5350,6 +5354,21 @@ p.assess-sheet {
   padding: 6px 0;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
+}
+
+.form-blank {  /* 손으로 적는 빈칸: 폭은 화면이 mm로 준다. 빈 인라인 상자의 아랫변이 글줄에 놓인다 */
+  display: inline-block;
+  border-bottom: 1px solid currentColor;
+}
+
+.form-box {  /* 손으로 표시하는 네모 칸 */
+  display: inline-block;
+  box-sizing: border-box;
+  width: 3mm;
+  height: 3mm;
+  margin-right: 1.5mm;
+  border: 1px solid currentColor;
+  vertical-align: -0.4mm;
 }
 
 .drawing-box {  /* 높이는 화면이 mm로 준다 — A4 한 장에 맞춘 값 */
@@ -5364,7 +5383,7 @@ p.assess-sheet {
   position: absolute;
   top: 2mm;
   left: 3mm;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -5384,7 +5403,7 @@ p.assess-sheet {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 18px;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink);
 }
 
@@ -5418,7 +5437,7 @@ p.assess-sheet {
 .drawing-form-record legend {
   margin-bottom: 8px;
   padding: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -5435,7 +5454,7 @@ p.assess-sheet {
 }
 
 .drawing-slot-name {
-  font-size: 14px;
+  font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -5497,7 +5516,7 @@ p.assess-sheet {
 
 .drawing-slot-empty {
   padding: 8px;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-faint);
   text-align: center;
 }
@@ -5505,7 +5524,7 @@ p.assess-sheet {
 .drawing-slot-actions {
   display: flex;
   gap: 10px;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
 }
 
 .drawing-slot-actions .link-button {
@@ -5526,7 +5545,7 @@ p.assess-sheet {
   margin-bottom: -1px;
   background: none;
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15px + var(--type-up));
   color: var(--ink-muted);
   cursor: pointer;
 }
@@ -5551,7 +5570,7 @@ p.assess-sheet {
   align-items: center;
   gap: 4px 6px;
   margin-top: 8px;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
@@ -5560,6 +5579,1623 @@ p.assess-sheet {
   size: A4 portrait;
   margin: 10mm 14mm;
 }
+
+/* 화면 전체 손질 (F22-e) 시작 */
+/* 화면 전체 손질 (F22-e, 결정 103): 상담사 화면의 틀, 색, 글씨, 버튼과 입력창, 화면마다의 배치를 이 구역 한곳에서 다시 정한다.
+   앞쪽의 규칙은 그대로 두고 여기서 덮어쓴다(우선순위가 같으면 뒤에 온 규칙이 이긴다). 전부 @media screen 안이라 인쇄물은 전과 똑같다.
+   색과 글꼴 값은 상담사 화면(.app-shell)과 로그인, 잠금 창에서만 바꾼다. 학생이 보는 검사 화면은 전과 같다.
+   따른 규칙과 출처:
+   - 왼쪽 메뉴는 고정하고 오른쪽 작업 영역은 화면 크기에 맞춰 늘린다. 간격은 8px 단위다(Ant Design 레이아웃).
+   - 글꼴은 Pretendard, 본문은 16px 이상, 줄 높이 150%, 굵기는 400과 700 중심이다. 입력창과 테두리 버튼의 테두리는 바탕과 3:1 이상으로 가른다(KRDS).
+   - 양식은 한 열로 쌓고 이름표는 입력창 위에 둔다. 관계있는 입력창 두세 개는 한 줄에 둘 수 있다. 입력창 폭은 들어갈 값의 길이에 맞춘다(IBM Carbon, Atlassian, GitHub Primer).
+   - 화면에 놓인 양식의 버튼은 양식의 왼쪽 아래에 주된 버튼부터 둔다(IBM Carbon, GOV.UK). 창의 버튼은 오른쪽 아래에 두고 주된 버튼이 맨 끝이다(KRDS 모달, IBM Carbon).
+   - 제목 줄은 제목이 왼쪽, 그 화면의 동작 버튼이 오른쪽이다(Tabler 페이지 제목 줄). 흰 패널을 나란히 놓는 것도 Tabler의 카드 격자다.
+   - 설정은 왼쪽에 구역 목록, 오른쪽에 고른 구역 하나다(GitHub Primer의 SplitPageLayout 문서가 예시로 든 설정 화면) */
+@media screen {
+  /* 1. 값: 옅은 바탕 위에 흰 패널을 놓는다. 글자색은 흰 바탕과 옅은 바탕에서 대비 4.5:1 이상 */
+  .app-shell,
+  .login-page,
+  .relogin-backdrop {
+    --bg: #F2F1EC;            /* 작업 영역의 바탕 */
+    --paper: #FFFFFF;         /* 패널, 입력창 */
+    --paper-deep: #F6F5F1;    /* 표 머리, 오늘 칸, 고른 줄 */
+    --ink: #22211C;
+    --ink-muted: #5F5C52;
+    --ink-soft: #55524A;
+    --ink-faint: #A8A498;
+    --line: #DCD9CF;          /* 패널 테두리 */
+    --line-soft: #EDEBE5;     /* 줄 사이 */
+    --line-mid: #E4E1D9;
+    --line-track: #E8E5DD;
+    --line-strong: #C4C0B4;
+    --control-line: #8E8A7E;  /* 입력창과 테두리 버튼의 테두리: 흰 바탕에서 3.45:1 */
+    --control-h: 36px;        /* 버튼과 입력창의 높이. PC에서는 40px(아래 3번) */
+    --control-sm: 32px;       /* 목록의 줄 안에 놓인 작은 버튼 */
+    --radius: 8px;
+    --radius-panel: 12px;
+    --gap: 16px;              /* 패널 사이 */
+    --pad: 24px;              /* 패널 안쪽 */
+    --font-ui: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    --font-note: var(--font-ui);  /* 일지와 메모도 같은 글꼴로: 한 화면에 글꼴 하나 */
+    font-family: var(--font-ui);
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+
+  body:has(.app-shell),
+  body:has(.login-page) {
+    background: #F2F1EC;
+  }
+
+  /* 2. 틀: 사이드바(흰 바탕)와 작업 영역(옅은 바탕). 작업 영역은 화면 높이를 채우고, 화면마다 그 안을 패널로 나눈다 */
+  .app-shell {
+    --nav-w: 208px;
+    background: var(--bg);
+  }
+
+  .app-shell[data-nav="closed"] {
+    --nav-w: 64px;
+  }
+
+  .app-header {
+    gap: 2px;
+    padding: 14px 12px 12px;
+    background: var(--paper);
+  }
+
+  .app-header .brand {
+    font-family: "Gowun Batang", serif;  /* 로고만 전의 글꼴 그대로 */
+  }
+
+  .app-nav a,
+  .app-header .account > .line-button {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: calc(15px + var(--type-up));
+    font-weight: 500;
+    color: var(--ink-soft);
+  }
+
+  .app-nav a.active {
+    background: var(--moss-soft);
+    color: var(--moss-deep);
+    font-weight: 700;
+  }
+
+  .app-nav a[data-nav="exports"]::before { content: "📤"; }
+  .app-nav a[data-nav="assessments"]::before { content: "📋"; }
+  .app-nav a[data-nav="settings"]::before { content: "⚙️"; }
+
+  .app-nav .nav-gap {  /* 메뉴 묶음 사이의 선: 날마다 하는 일과 가끔 하는 일을 가른다 */
+    height: 1px;
+    margin: 8px 6px;
+    background: var(--line-soft);
+  }
+
+  .app-header .account {
+    border-top-color: var(--line-soft);
+  }
+
+  .app-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    padding: 16px 20px 20px;
+  }
+
+  .app-main > :not(.app-notices) {
+    flex: 1 0 auto;  /* 화면의 뿌리가 남은 높이를 채운다: 아래가 비어 보이지 않게 */
+    box-sizing: border-box;
+    max-width: none;
+    margin: 0;
+  }
+
+  /* 3. 글씨: PC(폭 1200px 이상)에서는 모든 글자를 한 단계 키운다. 본문 16px, 보조 글 15px, 작은 글 14px. 버튼과 입력창은 40px */
+  .app-main h2 {
+    margin: 0;
+    font-size: calc(22px + 2 * var(--type-up));
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+
+  .app-main h3 {
+    font-size: calc(17px + var(--type-up));
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .app-main h4 {
+    margin: 0;
+    font-size: calc(15px + var(--type-up));
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  /* 종이 서류는 화면에서도 인쇄물과 같은 글자 크기로 보인다. 글꼴은 인쇄물도 Pretendard라 화면과 같다(맨 끝 인쇄 블록) */
+  .doc-sheet,
+  .ledger-sheet,
+  .drawing-form,
+  .assess-sheet-print {
+    --type-up: 0px;
+  }
+
+  /* 4. 버튼: 주된 버튼은 색을 채우고(화면에 하나), 보통 버튼은 흰 바탕에 테두리, 글자 버튼은 밑줄 */
+  :is(.app-main, .header-panel, .relogin-backdrop) :is(.fill-button, .line-button) {
+    box-sizing: border-box;
+    min-height: var(--control-h);
+    padding: 0 16px;
+    border-radius: var(--radius);
+    font-size: calc(14.5px + var(--type-up));
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  :is(.app-main, .header-panel, .relogin-backdrop) .line-button {
+    border: 1px solid var(--control-line);
+    background: var(--paper);
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  :is(.app-main, .header-panel, .relogin-backdrop) .line-button:not(:disabled):hover,
+  :is(.app-main, .header-panel) .line-button[aria-expanded="true"] {
+    border-color: var(--moss);
+    background: var(--paper-deep);
+    color: var(--moss-deep);
+  }
+
+  /* 목록의 줄 안에 놓인 버튼은 작게: 줄 높이를 지킨다 */
+  .app-main :is(li, td, .history-row, .contact-row, .registry-option, .registry-item) .line-button,
+  .header-panel li .line-button {
+    min-height: var(--control-sm);
+    padding: 0 12px;
+    font-size: calc(14px + var(--type-up));
+  }
+
+  /* 줄에서 연 창의 버튼은 보통 크기다. 상담일지 수정 창은 목록의 줄 안에 그려져서 위의 규칙이 창 안까지 닿는다. 창 안의 목록 줄은 다시 작게 */
+  .app-main :is(li, td, .history-row) .modal .line-button {
+    min-height: var(--control-h);
+    padding: 0 16px;
+    font-size: calc(14.5px + var(--type-up));
+  }
+
+  .app-main .modal :is(li, td, .history-row, .contact-row, .registry-option, .registry-item) .line-button {
+    min-height: var(--control-sm);
+    padding: 0 12px;
+    font-size: calc(14px + var(--type-up));
+  }
+
+  /* '확인' 버튼은 색을 채운다(알림 목록은 이끼색, 위기 띠는 점토색). 위의 보통 버튼 규칙에 지지 않게 다시 적는다 */
+  :is(.app-main, .header-panel) .ack-button {
+    border-color: var(--moss);
+    background: var(--moss);
+    color: #fff;
+  }
+
+  :is(.app-main, .header-panel) .ack-button:not(:disabled):hover {
+    border-color: var(--moss-deep);
+    background: var(--moss-deep);
+    color: #fff;
+  }
+
+  .app-main .crisis-band .ack-button {
+    border-color: var(--clay);
+    background: var(--clay);
+    color: #fff;
+  }
+
+  .app-main .crisis-band .ack-button:not(:disabled):hover {
+    border-color: var(--clay);
+    background: var(--paper);
+    color: var(--clay);
+  }
+
+  /* 선택 버튼(필터): 둥근 알약 모양. 고른 것은 이끼색으로 채운다 */
+  .app-main .chip {
+    min-height: 32px;
+    padding: 0 14px;
+    font-size: calc(14px + var(--type-up));
+  }
+
+  .app-main .chip:not([aria-pressed="true"], [aria-current="page"]) {
+    border-color: var(--control-line);
+  }
+
+  .app-main .chip:not([aria-pressed="true"], [aria-current="page"], [aria-disabled="true"]):hover {
+    border-color: var(--moss);
+  }
+
+  .app-main .pager .chip {
+    min-width: 32px;
+    height: 32px;
+    min-height: 0;
+    padding: 0 8px;
+  }
+
+  .app-main .editor-move .chip {
+    min-height: 26px;
+    padding: 1px 9px;
+  }
+
+  /* 5. 입력창: 흰 바탕에 또렷한 테두리. 누른 자리는 이끼색 테로 보인다 */
+  :is(.app-main, .relogin-backdrop, .login-page) :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select) {
+    box-sizing: border-box;
+    min-height: var(--control-h);
+    padding: 0 12px;
+    border: 1px solid var(--control-line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    font: inherit;
+    font-size: calc(15px + var(--type-up));
+    color: var(--ink);
+  }
+
+  .app-main textarea {
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border: 1px solid var(--control-line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    font: inherit;
+    font-size: calc(15px + var(--type-up));
+    line-height: 1.6;
+    color: var(--ink);
+  }
+
+  .app-main :is(input, select, textarea)::placeholder {
+    color: var(--ink-faint);
+  }
+
+  .app-main input:is([type="checkbox"], [type="radio"]) {
+    accent-color: var(--moss);
+  }
+
+  /* 글쇠로 옮겨 간 자리는 이끼색 테 2px. 버튼은 종류 클래스로 고른다(button 태그 선택자는 tiers.mjs가 막는다) */
+  :is(.app-main, .app-header, .relogin-backdrop, .login-page) :is(a, input, select, textarea, summary, .fill-button, .line-button, .link-button, .chip, .calendar-cell):focus-visible {
+    outline: 2px solid var(--moss);
+    outline-offset: 2px;
+  }
+
+  .app-main :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus-visible {
+    border-color: var(--moss);
+    outline-offset: 0;
+  }
+
+  /* 줄 안의 작은 입력창(일정 옮기기, 완료할 때 적는 값) */
+  .app-main :is(.schedule-move, .schedule-done) :is(input, select) {
+    min-height: var(--control-sm);
+    padding: 0 8px;
+    font-size: calc(14px + var(--type-up));
+  }
+
+  /* 양식의 구역: 제목 띠가 있는 상자 하나에 관계있는 입력창을 모은다. 구역마다 제목 있는 카드로 나누는 것은 Ant Design Pro의 고급 양식,
+     테두리 상자는 Tabler의 form-fieldset을 따랐다. 구역 제목은 짧게(IBM Carbon, Atlassian) */
+  .app-main :is(.form-section, .contact-group, .registry-block) {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    margin: 0;
+    padding: 0 16px 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--paper);
+  }
+
+  .app-main :is(.form-section, .contact-group, .registry-block) > legend {
+    float: left;  /* 제목을 상자 안의 첫 줄로 내린다. 그냥 두면 테두리 선 위에 걸친다 */
+    box-sizing: border-box;
+    width: calc(100% + 32px);
+    margin: 0 -16px;
+    padding: 9px 16px;
+    border-bottom: 1px solid var(--line);
+    border-radius: 9px 9px 0 0;
+    background: var(--paper-deep);
+    font-size: calc(15px + var(--type-up));
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .app-main :is(.contact-group, .registry-block) > :not(legend) {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+
+  .app-main :is(.form-section, .contact-group, .registry-block) > :is(.fill-button, .line-button, .link-button) {
+    align-self: flex-start;  /* 상자 안에 바로 놓인 버튼이 폭 전체로 늘어나지 않게 */
+  }
+
+  /* 이름표: 입력창 위에 중간 굵기로(Tabler의 form-label). 체크와 라디오 옆의 글은 보통 굵기 그대로 */
+  .app-main :is(.note-form, .settings-fields, .class-pick) label {
+    gap: 6px;
+    font-size: calc(14.5px + var(--type-up));
+    color: var(--ink-soft);
+  }
+
+  .app-main :is(.note-form, .settings-fields, .class-pick, .registry-form) label:not(:has(> input:is([type="checkbox"], [type="radio"]))),
+  .app-main :is(.note-kind, .note-minutes) > legend {
+    font-weight: 500;
+  }
+
+  .app-main :is(.note-kind, .note-minutes) > legend {
+    font-size: calc(14.5px + var(--type-up));
+    color: var(--ink-soft);
+  }
+
+  .app-main :is(.note-kind, .note-minutes) label {
+    font-weight: 400;
+    color: var(--ink);
+  }
+
+  /* 상담일지 양식: 일정에 관한 입력창과 일지에 관한 입력창 사이에 선을 둔다(IBM Carbon: 묶음 사이는 선으로 가를 수 있다) */
+  .app-main .note-form .log-toggle {
+    margin: 4px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .app-main .field-hint {
+    font-size: calc(13.5px + var(--type-up));
+    color: var(--ink-muted);
+  }
+
+  /* 한 줄에 놓인 관계있는 입력창 사이 */
+  .app-main .schedule-form-row {
+    gap: 12px 16px;
+  }
+
+  /* 6. 패널: 흰 바탕, 옅은 테두리, 모서리 12px */
+  /* 화면 하나가 패널 하나인 곳: 패널이 작업 영역을 채우고, 제목 줄이 패널의 맨 위에 온다 */
+  .students,
+  .exports,
+  .register,
+  .registry,
+  .registry-list,
+  .planned,
+  .settings,
+  .code-page,
+  .paper,
+  .transcript-page {
+    padding: 20px var(--pad) var(--pad);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--paper);
+  }
+
+  /* 화면이 패널 여럿인 곳: 제목 줄은 바탕 위에, 그 아래에 패널들 */
+  .dash-columns .dash-block,
+  .calendar-main,
+  .calendar-side,
+  .case-main,
+  .case-side,
+  .case:not(.case-wide) > .quick-notes,
+  .case:not(.case-wide) > .history,
+  .assess-start .assess-start-student,
+  .assess-start-columns > fieldset,
+  .result-card,
+  .result-items-block {
+    box-sizing: border-box;
+    min-width: 0;
+    margin: 0;
+    padding: 18px 20px 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--paper);
+  }
+
+  /* 제목 줄: 제목은 왼쪽, 그 화면의 버튼은 오른쪽 끝 */
+  .students-head,
+  .exports-head,
+  .page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    min-height: var(--control-h);
+    margin: 0 0 16px;
+    padding: 0;
+    border: 0;
+  }
+
+  .exports-head > :is(.fill-button, .line-button) {
+    margin-left: auto;
+  }
+
+  /* '돌아가기'는 제목 위에 작게 */
+  .app-main :is(.case, .result, .register, .paper, .code-page, .assess-start-head) > .link-button:first-child {
+    align-self: flex-start;
+    margin-bottom: 2px;
+    padding: 0;
+    font-size: calc(14px + var(--type-up));
+    color: var(--ink-muted);
+    text-decoration: none;
+  }
+
+  .app-main :is(.case, .result, .register, .paper, .code-page, .assess-start-head) > .link-button:first-child:hover {
+    color: var(--moss-deep);
+    text-decoration: underline;
+  }
+
+  /* 7. 표: 표 머리는 옅은 띠, 줄 높이 44px쯤. 줄에 마우스를 올려도 색을 칠하지 않는다(KRDS의 표) */
+  .app-main :is(.student-table, .export-table, .settings-accounts table) th {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper-deep);
+    font-size: calc(14px + var(--type-up));
+    font-weight: 600;
+    color: var(--ink-muted);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .app-main :is(.student-table, .export-table, .settings-accounts table) td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+
+  .app-main :is(.student-table, .export-table, .settings-accounts table) th:first-child {
+    border-radius: 8px 0 0 8px;
+  }
+
+  .app-main :is(.student-table, .export-table, .settings-accounts table) th:last-child {
+    border-radius: 0 8px 8px 0;
+  }
+
+  /* 채울 것이 남은 줄: 줄 전체를 칠하지 않고 상태 칸에 표시 하나를 둔다(GOV.UK의 Tag: 상태만 알리고, 색만으로 알리지 않는다) */
+  .app-main .export-table tr[data-fill="true"] td {
+    background: none;
+  }
+
+  .export-mark .export-issue {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--clay-soft);
+    font-size: calc(13px + var(--type-up));
+  }
+
+  /* 8. 홈: 위기 띠, 제목 줄, 숫자 세 칸, 그 아래 오늘 일정과 메모가 화면 아래까지 */
+  .dash {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dash .crisis-band {
+    margin: 0 0 var(--gap);
+    padding: 10px 12px 10px 18px;
+    border-radius: var(--radius-panel);
+  }
+
+  .dash-head {
+    align-items: baseline;
+    margin: 0 0 var(--gap);
+    padding: 0;
+    border: 0;
+  }
+
+  .dash-date {
+    font-size: calc(15px + var(--type-up));
+  }
+
+  .dash-cards {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--gap);
+    margin: 0 0 var(--gap);
+    padding: 0;
+  }
+
+  .dash-card {  /* 숫자 칸: 왼쪽에 이름과 수, 오른쪽에 그 일을 하러 가는 링크 */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "label link" "count link";
+    align-items: center;
+    column-gap: 16px;
+    padding: 14px 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--paper);
+  }
+
+  .dash-card-label {
+    grid-area: label;
+    font-size: calc(14.5px + var(--type-up));
+    font-weight: 500;
+  }
+
+  .dash-card-count {
+    grid-area: count;
+    margin: 0;
+    font-size: calc(15px + var(--type-up));
+  }
+
+  .dash-card-count b {
+    font-size: calc(28px + var(--type-up));
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .dash-card-link {
+    grid-area: link;
+    font-size: calc(14px + var(--type-up));
+  }
+
+  .dash-columns {
+    flex: 1 0 auto;
+    gap: var(--gap);
+    padding: 0;
+  }
+
+  .dash-main,
+  .dash-side {
+    gap: var(--gap);
+    padding: 0;
+    border: 0;
+  }
+
+  .dash-columns .dash-block {
+    flex: 1 0 auto;
+  }
+
+  .dash-label {  /* 패널의 제목 줄: 제목은 왼쪽, 버튼은 오른쪽 끝 */
+    align-items: center;
+    min-height: var(--control-h);
+    margin-bottom: 10px;
+  }
+
+  .dash-label > .line-button:not(.modal-close) {
+    margin-left: auto;
+  }
+
+  .dash-label a {
+    margin-left: 0;
+    font-size: calc(14px + var(--type-up));
+  }
+
+  .schedule-item {
+    grid-template-columns: 56px minmax(0, 1fr);
+    padding: 10px 0;
+    border-top-color: var(--line-soft);
+    font-size: calc(15px + var(--type-up));
+  }
+
+  .schedule-item:last-child {
+    border-bottom-color: var(--line-soft);
+  }
+
+  .schedule-actions {
+    align-items: center;
+    margin-top: 4px;
+  }
+
+  .schedule-action-set {
+    align-items: center;
+  }
+
+  .memo-list {  /* 메모: 줄마다 옅은 선. 전엔 짙은 바탕의 상자였다 */
+    padding: 0;
+    border-top: 1px solid var(--line-soft);
+    border-radius: 0;
+    background: none;
+  }
+
+  .memo {
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line-soft);
+    font-size: calc(15px + var(--type-up));
+  }
+
+  .memo label {
+    align-items: center;
+  }
+
+  .memo-form {
+    margin-top: 12px;
+  }
+
+  /* 9. 일정: 달력이 화면 아래까지, 오른쪽에 지난 일정 */
+  .calendar {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .calendar-columns {
+    flex: 1 0 auto;
+    gap: var(--gap);
+  }
+
+  .calendar-main {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .calendar-side {
+    position: static;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 지난 일정의 페이지 번호는 패널 맨 아래에 고정한다: 줄 수가 달라도 같은 자리(IBM Carbon: 페이지 번호는 내용 아래) */
+  .calendar-side > .dash-block {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .calendar-side .pager {
+    margin-top: auto;
+    padding-top: 12px;
+  }
+
+  .calendar-head {
+    align-items: center;
+    gap: 8px;
+    min-height: var(--control-h);
+    margin: 0 0 12px;
+  }
+
+  .calendar-head h2 {
+    min-width: 6.2em;
+    text-align: center;
+  }
+
+  .calendar-head .calendar-arrow {  /* 달 넘기기: 네모난 버튼 */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--control-h);
+    height: var(--control-h);
+    padding: 0 0 2px;
+    border: 1px solid var(--control-line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    font-size: 20px;
+    color: var(--ink);
+  }
+
+  .calendar-head .calendar-arrow:hover {
+    border-color: var(--moss);
+    color: var(--moss-deep);
+  }
+
+  .calendar-scroll {
+    flex: 1 0 auto;
+    display: flex;
+  }
+
+  .calendar-grid {  /* 주마다 남은 높이를 고르게 나눠 갖는다 */
+    flex: 1 0 auto;
+    grid-template-rows: auto;
+    grid-auto-rows: minmax(92px, 1fr);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .calendar-cell {
+    min-height: 0;
+  }
+
+  .calendar-weekday {
+    padding: 8px;
+    font-weight: 600;
+  }
+
+  .calendar-date,
+  .calendar-item {
+    font-size: calc(14px + var(--type-up));
+  }
+
+  /* 달력이 좁으면(작은 노트북, 태블릿) 칸의 글자와 여백을 줄여 이름이 잘리지 않게 한다 */
+  @container (max-width: 760px) {
+    .calendar-date,
+    .calendar-item {
+      font-size: 14px;
+    }
+
+    .calendar-cell {
+      padding: 6px;
+    }
+  }
+
+  /* 10. 학생 목록 */
+  .students {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .students-head .student-search {
+    width: 280px;
+    max-width: 100%;
+    margin: 0 0 0 auto;
+  }
+
+  .students-tabs {
+    align-self: flex-start;
+    margin: 0 0 12px;
+    background: var(--bg);
+  }
+
+  .students-tabs .tab-chip {
+    min-height: 32px;
+    padding: 0 16px;
+    color: var(--ink-soft);
+  }
+
+  .seat-filter {
+    margin-bottom: 14px;
+  }
+
+  .app-main .student-search {
+    margin-bottom: 0;
+  }
+
+  .app-main .seat-class {
+    border-color: var(--control-line);
+  }
+
+  /* 11. 학생 등록: 흰 패널 하나에 구역 상자(기본 정보, 위기 정보, 동의, 연락처, 메모)를 둔다. 좁으면 위에서 아래로, 1600px부터는 두 열(맨 아래의 넓은 화면 규칙).
+     버튼은 양식의 왼쪽 아래에 주된 버튼부터 */
+  .register {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .register .page-head h2 {
+    margin: 0 8px 0 0;
+  }
+
+  .register-year {
+    margin: 0;
+  }
+
+  .register-csv-open {
+    margin-left: auto;
+  }
+
+  .app-main .register .note-form {
+    gap: var(--gap);
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .register .note-form-buttons {
+    margin-top: 16px;  /* 마지막 구역과 버튼 사이는 넉넉히(IBM Carbon) */
+  }
+
+  .contact-row {
+    border-left-color: var(--line-strong);
+  }
+
+  /* 12. 케이스와 학생 화면: 이름 줄 아래에 왼쪽 상담 기록, 오른쪽 검사 이력. 두 패널이 화면 아래까지 */
+  .case {
+    display: flex;
+    flex-direction: column;
+  }
+
+
+  .case-head {
+    align-items: center;
+    gap: 8px 12px;
+    min-height: var(--control-h);
+    margin: 0 0 var(--gap);
+  }
+
+  .case-columns {
+    flex: 1 0 auto;
+    margin: 0;
+  }
+
+  .case-main > :first-child,
+  .case-side > :first-child,
+  .case-side > .history,
+  .case:not(.case-wide) > .history {
+    margin-top: 0;
+  }
+
+  .case-side > .history {
+    margin-bottom: 0;
+  }
+
+  .case-meta {
+    margin: 0;
+    min-height: var(--control-h);
+  }
+
+  .formulation,
+  .case-next,
+  .notes-head {
+    margin: 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .formulation {
+    margin-top: 14px;
+    padding-bottom: 14px;
+  }
+
+  .case-next {
+    align-items: center;
+    padding-bottom: 14px;
+  }
+
+  .notes-head,
+  .quick-notes-head,
+  .formulation-head,
+  .history-title {
+    align-items: center;
+    min-height: var(--control-h);
+  }
+
+  .notes-head > .line-button,
+  .quick-notes-head > .line-button,
+  .formulation-head > .line-button {
+    margin-left: auto;
+  }
+
+  .quick-notes {
+    margin-top: 0;
+  }
+
+  .note {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .note-content {
+    line-height: 1.65;
+  }
+
+  .history-title {
+    margin: 0 0 12px;
+  }
+
+  .history-row {
+    padding: 10px 8px;
+    font-size: calc(15px + var(--type-up));
+  }
+
+  .history-head {
+    border-radius: 8px;
+    border-bottom: 0;
+    background: var(--paper-deep);
+    font-size: calc(14px + var(--type-up));
+    font-weight: 600;
+  }
+
+  /* 13. 검사 시작: 학생, 검사, 실시 방식. 시작 버튼은 맨 아래 오른쪽(차례대로 고르는 양식의 끝) */
+  .assess-start {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .assess-start-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    margin: 0 0 var(--gap);
+    padding: 0;
+    border: 0;
+  }
+
+  .assess-start .assess-start-student {
+    flex: none;
+    margin: 0 0 var(--gap);
+  }
+
+  .assess-start-columns {
+    flex: 1 0 auto;
+    gap: var(--gap);
+    padding: 0;
+  }
+
+  .assess-start legend {  /* 패널 제목: 1. 학생, 2. 검사, 3. 실시 방식 */
+    float: left;
+    width: 100%;
+    margin: 0 0 12px;
+    font-size: calc(16px + var(--type-up));
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .assess-start legend + * {
+    clear: both;
+  }
+
+  .assess-start .student-search {
+    width: 100%;
+    max-width: 420px;
+  }
+
+  .assess-start .student-pick-list {
+    margin-top: 10px;
+  }
+
+  .assess-start .choice {
+    align-items: center;
+    padding: 12px 10px;
+    border-top-color: var(--line-soft);
+    border-radius: 8px;
+  }
+
+  .assess-start .choice:last-of-type {
+    border-bottom-color: var(--line-soft);
+  }
+
+  .assess-start .choice[data-selected="true"] {
+    background: var(--moss-soft);
+  }
+
+  .assess-start .choice-mode {
+    align-items: flex-start;
+  }
+
+  .choice-name,
+  .choice-title {
+    font-size: calc(16px + var(--type-up));
+    font-weight: 500;
+  }
+
+  .picked-student {
+    align-items: center;
+    padding: 8px 0 0;
+    border: 0;
+  }
+
+  .assess-start-actions {
+    margin: var(--gap) 0 0;
+    padding: 12px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--paper);
+  }
+
+  .assess-start > .muted {
+    margin: 0 0 var(--gap);
+  }
+
+  /* 14. 검사 결과: 제목 줄, 요약 세 칸, 문항별 응답 */
+  .result {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .result-head {
+    margin: 0 0 var(--gap);
+    padding: 0;
+    border: 0;
+  }
+
+  .result-summary {
+    gap: var(--gap);
+    margin: 0 0 var(--gap);
+    padding: 0;
+    border: 0;
+  }
+
+  .result-items-block {
+    flex: 1 0 auto;
+  }
+
+  .result-row {
+    padding: 10px;
+  }
+
+  .result-row-head {  /* 표 머리와 같은 옅은 띠 */
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--paper-deep);
+    font-size: calc(14px + var(--type-up));
+    font-weight: 600;
+  }
+
+  .result-item {
+    border-bottom-color: var(--line-soft);
+  }
+
+  .result-item[data-alert="crisis"] {
+    margin: 8px 0;
+    padding: 0 0 4px;
+    border-radius: 8px;
+  }
+
+  .result-foot {
+    margin-top: 12px;
+  }
+
+  .result-open {  /* 실시 중인 검사의 줄: 흰 패널 */
+    margin: 0 0 var(--gap);
+    padding: 12px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--paper);
+  }
+
+  /* 15. 실적 내보내기: 서류 종류는 밑줄 탭, 기간은 선택 버튼 */
+  .export-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 4px;
+    margin: 0 0 20px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .app-main .export-tabs .chip {
+    min-height: 40px;
+    margin-bottom: -1px;
+    padding: 0 14px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    font-size: calc(15px + var(--type-up));
+    font-weight: 500;
+    color: var(--ink-muted);
+  }
+
+  .app-main .export-tabs .chip:hover {
+    color: var(--ink);
+  }
+
+  .app-main .export-tabs .chip[aria-pressed="true"] {
+    border-bottom-color: var(--moss);
+    font-weight: 700;
+    color: var(--moss-deep);
+  }
+
+  /* 16. 설정: 왼쪽에 구역 목록, 오른쪽에 고른 구역 하나. 내 정보는 아래쪽 규칙 */
+  .settings {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .settings-layout {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .settings-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .settings-panel {
+    min-width: 0;
+  }
+
+  /* 구역 하나가 제목 띠가 있는 상자 하나다(학생 등록, 검사 등록의 구역 상자와 같은 모양). 구역 안의 작은 제목(교시, 계정 추가)은 상자를 가르는 띠 */
+  .app-main .settings-block {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 720px;
+    padding: 0 16px 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--paper);
+  }
+
+  .app-main .settings-block h3,
+  .app-main .settings-block .settings-sub {
+    margin: 0 -16px;
+    padding: 9px 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper-deep);
+    font-size: calc(15px + var(--type-up));
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .app-main .settings-block h3 {
+    border-radius: 9px 9px 0 0;
+  }
+
+  .app-main .settings-block .settings-sub {
+    margin-top: 4px;
+    border-top: 1px solid var(--line);
+  }
+
+  .app-main .settings-block > p {
+    margin: 0;
+  }
+
+  .app-main .settings-block.settings-accounts {
+    max-width: 960px;
+  }
+
+  .settings .settings-fields {  /* 입력창은 한 줄에 하나씩, 이름표는 위에 */
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 380px;
+  }
+
+  .settings .settings-add {  /* 계정 추가: 관계있는 입력창 넷을 한 줄에, 버튼은 그 아래 왼쪽 */
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px 16px;
+    align-items: end;
+    max-width: none;
+  }
+
+  .settings-add .settings-actions {
+    grid-column: 1 / -1;
+  }
+
+  .settings-term select {
+    min-width: 76px;
+  }
+
+  .settings .period-list {  /* 교시: 위에서 아래로 한 줄에 하나씩 */
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .settings .period-item {
+    display: grid;
+    grid-template-columns: 64px 150px;
+    align-items: center;
+    gap: 0;
+    font-size: calc(15px + var(--type-up));
+    color: var(--ink);
+  }
+
+  .settings .period-item input {
+    width: 100%;
+  }
+
+  .period-buttons {
+    margin-top: 4px;
+  }
+
+  .settings-actions {
+    margin-top: 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .settings-add .settings-actions,
+  .settings-ai .settings-actions,
+  .settings-block table + .settings-actions {  /* 바로 위가 입력창 줄이나 표라서 선을 또 긋지 않는다 */
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .settings-backup,
+  .settings-pc {
+    overflow-wrap: anywhere;  /* 긴 폴더 경로가 패널 밖으로 넘치지 않게 */
+  }
+
+  /* 내 정보: 작은 양식 셋(나이스 값, 비밀번호, 잠금 PIN)을 목록 없이 위에서 아래로 모두 보인다. 구역 사이에만 선을 둔다 */
+  .settings[data-scope="me"] .settings-layout {
+    display: block;
+  }
+
+  .settings[data-scope="me"] .settings-block + .settings-block {
+    margin-top: var(--gap);
+  }
+
+  .settings[data-scope="me"] .settings-actions {
+    margin-top: 0;
+    padding-top: 4px;
+    border-top: 0;
+  }
+
+  /* 17. 검사 관리, 검사 등록, 준비 중 */
+  .registry-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app-main .registry-list > h3 {
+    margin: 20px 0 10px;
+  }
+
+  .app-main .registry-rule {
+    max-width: 110ch;
+  }
+
+  /* 검사 등록: 흰 패널 하나에 구역 상자(기본 정보, 엑셀에서 채우기, 보기, 문항, 채점, 사용권)를 위에서 아래로 */
+  .registry {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .registry-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    margin-top: 0;
+  }
+
+  .registry .registry-cutoff {
+    width: 160px;
+  }
+
+  .registry-actions {
+    margin-top: 16px;
+  }
+
+  .planned > h2 {
+    margin-bottom: 16px;
+  }
+
+  /* 종이 응답 입력, 코드 화면, 학급 실시 현황: 제목 줄 아래 선을 빼고 다른 화면과 같은 간격으로 */
+  .paper-head {
+    margin: 0 0 16px;
+    padding: 0;
+    border: 0;
+  }
+
+  /* 그림검사 기록지 화면: 종이 한 장처럼 흰 바탕에 종이 폭으로 */
+  .app-main > .drawing-form {
+    flex: 0 0 auto;
+    align-self: flex-start;
+    width: 100%;
+    max-width: 820px;
+    padding: 24px 28px 28px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: #fff;
+  }
+
+  /* 18. 창: 제목 20px, 안쪽 24px. 버튼은 오른쪽 아래, 주된 버튼이 맨 끝 */
+  .modal-backdrop {
+    background: rgb(34 33 28 / 0.42);
+  }
+
+  .modal {
+    padding: 22px 24px 24px;
+    border-radius: 14px;
+  }
+
+  .app-main .modal h3[id] {
+    font-size: calc(19px + var(--type-up));
+  }
+
+  .modal .note-form {
+    gap: 16px;  /* 창 안의 입력창 사이 16px(IBM Carbon: 창과 옆 패널은 16에서 24px) */
+  }
+
+  .modal .note-form-buttons {
+    justify-content: flex-end;
+    margin-top: 6px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .modal .note-form-buttons .external-delete {
+    margin: 0 auto 0 0;  /* 삭제는 왼쪽 끝: 저장과 떨어뜨려 잘못 누르지 않게 */
+  }
+
+  .modal-head > .line-button:not(.modal-close) + .modal-close {
+    margin-left: 0;  /* 창 제목 줄의 버튼 둘은 오른쪽 끝에 나란히 */
+  }
+
+  /* 알림 창과 이름 버튼의 창: 내용이 길면 창 안에서 스크롤하고, 제목과 '닫기'는 늘 보인다 */
+  .header-panel {
+    box-sizing: border-box;
+    padding: 0 18px 18px;
+  }
+
+  .header-panel-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    align-items: center;
+    margin: 0 -18px 8px;
+    padding: 14px 18px 10px;
+    border-bottom: 1px solid var(--line-soft);
+    background: var(--paper);
+  }
+
+  /* 이름 버튼의 창: 백업 상태와 버튼, 그 아래 '내 정보'와 '준비 중인 기능'으로 가는 줄 */
+  .manage-panel .manage-now {
+    margin: 10px 0 12px;
+  }
+
+  .manage-panel :is(.manage-me, .manage-planned) {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    margin: 0 -8px;
+    padding: 0 8px;
+    border-radius: 8px;
+    font-size: calc(15px + var(--type-up));
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .manage-panel :is(.manage-me, .manage-planned):hover {
+    background: var(--paper-deep);
+    color: var(--moss-deep);
+  }
+
+  /* 19. 로그인과 잠금: 옅은 바탕 가운데에 흰 카드 */
+  .login-page {
+    box-sizing: border-box;
+    max-width: 420px;
+    margin: 12vh auto 0;
+    padding: 32px 36px 36px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper);
+  }
+
+  .login-page .brand {
+    font-family: "Gowun Batang", serif;
+  }
+
+  .login-page .login {
+    max-width: none;
+  }
+
+  .login form button {
+    min-height: 44px;
+    font-weight: 600;
+  }
+
+  .relogin-backdrop {
+    background: var(--bg);
+  }
+}
+
+/* 넓이에 따른 배치 */
+@media screen and (min-width: 900px) {
+  .dash-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .dash-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* 설정: 구역 목록이 왼쪽 세로 줄이 된다 */
+  .settings-layout {
+    display: grid;
+    grid-template-columns: 208px minmax(0, 1fr);
+    gap: 0 32px;
+    align-items: start;
+  }
+
+  .settings-nav {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 2px;
+    align-self: stretch;
+    padding-right: 16px;
+    border-right: 1px solid var(--line-soft);
+  }
+
+  .app-main .settings-nav .settings-tab {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font-size: calc(15px + var(--type-up));
+    font-weight: 500;
+    color: var(--ink-soft);
+    text-align: left;
+  }
+
+  .app-main .settings-nav .settings-tab:hover {
+    background: var(--paper-deep);
+    color: var(--ink);
+  }
+
+  .app-main .settings-nav .settings-tab[aria-pressed="true"] {
+    background: var(--moss-soft);
+    font-weight: 700;
+    color: var(--moss-deep);
+  }
+}
+
+@media screen and (min-width: 1000px) {
+  .calendar-columns {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    align-items: stretch;
+  }
+
+  .calendar-main {
+    padding: 14px 14px 16px;
+  }
+
+  .case-columns {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: var(--gap);
+  }
+
+  /* 학생 화면(케이스가 없는 학생)도 케이스 화면과 같은 자리: 왼쪽 상담일지, 오른쪽 검사 이력 */
+  .case:not(.case-wide) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 0 var(--gap);
+  }
+
+  .case:not(.case-wide) > .link-button:first-child,
+  .case:not(.case-wide) > .case-head {
+    grid-column: 1 / -1;
+  }
+
+  .case:not(.case-wide) > .link-button:first-child {
+    justify-self: start;
+  }
+
+  .result-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr);
+  }
+}
+
+@media screen and (min-width: 1200px) {
+  /* PC: 글자를 한 단계 키우고(본문 16px), 버튼과 입력창은 40px */
+  .app-shell,
+  .relogin-backdrop,
+  .login-page {
+    --type-up: 1px;
+    --control-h: 40px;
+  }
+
+  .app-nav a,
+  .app-header .account > .line-button {
+    min-height: 42px;
+  }
+}
+
+@media screen and (min-width: 1440px) {
+  /* 넓은 PC: 메뉴와 여백을 한 단계 넉넉하게 */
+  .app-shell {
+    --nav-w: 224px;
+  }
+
+  .app-main {
+    padding: 20px 24px 24px;
+  }
+
+  .calendar-columns {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  .calendar-main {
+    padding: 18px 20px 20px;
+  }
+}
+
+@media screen and (min-width: 1400px) {
+  /* 검사 시작: 학생, 검사, 실시 방식이 왼쪽부터 세 패널. 화면 아래까지 */
+  .assess-start:not(.class-start) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto 1fr auto;
+    gap: 0 var(--gap);
+  }
+
+  .assess-start:not(.class-start) > * {
+    grid-column: 1 / -1;
+  }
+
+  .assess-start:not(.class-start) > .assess-start-student {
+    grid-column: 1;
+    grid-row: 2;
+    margin: 0;
+  }
+
+  .assess-start:not(.class-start) > .assess-start-columns {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-columns: subgrid;
+  }
+
+  .assess-start:not(.class-start) .student-pick-list {
+    max-height: none;
+  }
+}
+
+/* 넓은 화면의 학생 등록: 구역 상자를 두 열로 놓아 폭을 쓰고 스크롤을 줄인다. 기본 정보는 한 줄을 다 쓰고, 위기 정보와 동의, 연락처와 메모가 나란히 선다.
+   한 줄의 두 상자는 높이가 같고, 메모 입력창이 제 상자의 남는 높이를 채운다. 화면 순서는 코드 순서 그대로다 */
+@media screen and (min-width: 1600px) {
+  .app-main .register .register-one {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .app-main .register .register-one > :not(fieldset),
+  .app-main .register .register-one > fieldset:first-of-type {
+    grid-column: 1 / -1;
+  }
+
+  .app-main .register .student-memo textarea {
+    flex: 1 1 auto;
+  }
+}
+
+/* 손가락으로 누르는 기기: 누르는 곳은 40px 이상. 위에서 정한 높이가 이 규칙을 덮지 않게 맨 끝에 다시 적는다 */
+@media screen and (pointer: coarse) {
+  .app-shell,
+  .relogin-backdrop,
+  .login-page {
+    --control-h: 44px;
+    --control-sm: 40px;
+  }
+
+  .app-nav a,
+  .app-header .account > .line-button,
+  .app-main .settings-nav .settings-tab,
+  .app-main .export-tabs .chip {
+    min-height: 44px;
+  }
+
+  .app-main .chip,
+  .students-tabs .tab-chip {
+    min-height: 40px;
+  }
+
+  .app-main .pager .chip {
+    min-width: 40px;
+    height: 40px;
+  }
+
+  .app-main .editor-move .chip {
+    min-height: 40px;
+  }
+
+  .app-main :is(.schedule-move, .schedule-done) :is(input, select) {
+    min-height: 40px;
+  }
+
+  .app-main :is(.case, .result, .register, .paper, .code-page, .assess-start-head) > .link-button:first-child {
+    padding: 10px 4px;
+  }
+
+  /* 글 속의 링크: 새 글꼴은 글자 상자가 낮아서 위아래 여백을 2px 더 준다(40px 이상) */
+  .app-main a:not([class]),
+  .alerts-panel a,
+  .crisis-band-student,
+  .crisis-band-link,
+  .result-student,
+  .registry-back,
+  .dash-card-link .link-button {
+    padding-block: 13px;
+  }
+
+  .manage-panel :is(.manage-me, .manage-planned) {
+    min-height: 44px;
+  }
+
+  /* 설정의 체크 줄(AI 엔진 켜 두기, 교내망에서 열기, USB에 백업): 설치형과 시연 서버에만 나오는 줄이라 화면 측정이 늦게 잡았다 */
+  .app-main .settings-lan {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+  }
+}
+/* 화면 전체 손질 (F22-e) 끝 */
 
 /* 인쇄 (F4-4-b, F22-c에서 다시 한 블록으로): 인쇄 규칙은 파일 맨 끝의 이 블록 한 곳에만 둔다. 끝에 있어야 우선순위가 같은 화면 규칙을 순서로 이긴다(print.mjs가 확인한다).
    화면 전용 배치(@media 폭 조건)에는 screen을 붙인다. 새 인쇄물을 만들면 인쇄 규칙을 그 부품 옆이 아니라 여기에 더한다.
@@ -5583,6 +7219,10 @@ p.assess-sheet {
     --paper: #fff;
     --paper-deep: #fff;
     --ink-faint: var(--ink-muted);  /* 흐린 글자(2.1:1)는 종이에서 더 흐리다 */
+    /* 인쇄물의 글꼴 (F22-e, 요구 사항 2026-11-13: 행정 서류이니 업무용 글꼴로): 케이스와 결과, 대장과 확인서 같은 서류, 기록지를 모두 Pretendard로 찍는다.
+       상담일지 글도 같은 글꼴이다. 전엔 고운돋움과 고운바탕이었다 */
+    --font-ui: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    --font-note: var(--font-ui);
   }
 
   :where(.app-main) > :not(.case, .result, .app-notices, .assess-start, .exports, .drawing-form),

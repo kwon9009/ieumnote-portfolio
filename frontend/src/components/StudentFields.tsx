@@ -221,7 +221,7 @@ function StudentFields({ values, onChange, seatNote }: {
         </div>
         <div className="contact-list">
           <div className="contact-list-head">
-            <span>보호자{values.guardians.length > 0 && ` ${values.guardians.length}명`}</span>
+            <span>보호자</span>
             <button type="button" className="link-button" disabled={values.guardians.length >= MAX_GUARDIANS} onClick={() => onChange({ guardians: [...values.guardians, guardianDraft()] })}>보호자 추가</button>
           </div>
           {values.guardians.map((one, index) => (
@@ -247,7 +247,7 @@ function StudentFields({ values, onChange, seatNote }: {
         </div>
         <div className="contact-list">
           <div className="contact-list-head">
-            <span>연계기관 이력{values.agencies.length > 0 && ` ${values.agencies.length}건`}</span>
+            <span>연계기관 이력</span>
             <button type="button" className="link-button" disabled={values.agencies.length >= MAX_AGENCIES} onClick={() => onChange({ agencies: [...values.agencies, agencyDraft()] })}>기관 추가</button>
           </div>
           {values.agencies.map((one, index) => (
@@ -284,10 +284,11 @@ function StudentFields({ values, onChange, seatNote }: {
         </div>
       </fieldset>
 
-      <label className="student-memo">
-        메모
-        <textarea name="memo" value={values.memo} rows={2} maxLength={1000} onChange={(e) => onChange({ memo: e.target.value })} placeholder="예: 보호자 연락은 저녁 6시 이후" />
-      </label>
+      {/* 메모도 다른 구역과 같은 상자다 (F22-e). 구역 제목이 이름표 노릇을 하므로 입력창의 이름은 aria-label로 준다 */}
+      <fieldset className="form-section student-memo">
+        <legend>메모</legend>
+        <textarea name="memo" aria-label="메모" value={values.memo} rows={2} maxLength={1000} onChange={(e) => onChange({ memo: e.target.value })} placeholder="예: 보호자 연락은 저녁 6시 이후" />
+      </fieldset>
     </>
   )
 }

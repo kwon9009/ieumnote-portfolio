@@ -1,13 +1,16 @@
 import { useEffect, useState, type SubmitEvent } from "react"
+import { useSearchParams } from "react-router"
 
 import { ApiError, addCounselor, addSchool, backupNow, changeMyPassword, clearToken, exportBackup, getAssistantStatus, getBackups, getMe, getSystemState, listCounselors, listSchools, openBackupFolder, removeLlm, removeMyPin, removeStt, resetCounselorPassword, restoreFromBackup, saveMySettings, saveSchoolSettings, selectLlm, selectStt, setBackupDrive, setEngine, setLan, setMyPin, showRecoveryCode, startLlmDownload, startSttDownload, switchSchool, waitForRestart } from "../api"
 import { clockText, dayText, todayISO } from "../format"
 import { loadSettings, setSettings, useSettings } from "../settings"
 import type { AssistantStatus, BackupsOut, CounselorRow, JobState, ModelRow, SchoolRow, SettingsOut, SystemState } from "../types"
 
-// 학교 설정 (F14-a, 결정 78): '관리' 창의 '학교 설정' → 이 화면. 위 칸은 학교 공용(학교 이름 · Wee 설치 · 2학기 시작일 · 교시 시각 — 다른 상담사에게도 같다),
-// 아래 칸은 내 나이스 값(상담분류 · 상담사소속 — 내 나이스 파일에만). 칸마다 따로 저장한다. 보기 값은 서버가 준다(가이드 p.129, 결정 75).
-// 지금까지 브라우저가 기억하던 값(나이스 값 셋 · 확인서의 학교 이름)이 여기로 왔다 — PC를 바꿔도 같다
+// 설정과 내 정보 (F22-e, 결정 103): 한 화면에 늘어놓던 구역을 둘로 갈랐다. 왼쪽 메뉴의 '설정'(scope="school")은 학교 전체의 것(학교, 상담사 계정, AI 도우미, 설치형의 음성 인식과 백업과 이 PC의 학교),
+// 이름 버튼의 '내 정보'(scope="me")는 나에게만 해당하는 것(나이스 값, 비밀번호, 잠금 PIN)이다. 설정은 왼쪽에 구역 목록, 오른쪽에 고른 구역 하나를 보이고, 내 정보는 셋을 한 화면에 모두 보인다.
+// 학교 구역(F14-a, 결정 78)의 값(학교 이름, Wee 설치, 2학기 시작일, 교시 시각)은 학교 공용이라 다른 상담사에게도 같다.
+// 내 나이스 값(상담분류, 상담사소속)은 내 나이스 파일에만 들어간다. 구역마다 따로 저장한다. 보기 값은 서버가 준다(가이드 p.129, 결정 75).
+// 전에 브라우저가 기억하던 값(나이스 값 셋, 확인서의 학교 이름)이 여기로 와서 PC를 바꿔도 같다
 const MONTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] // 2학기 시작은 1학기(3월 1일) 뒤 — 3월 2일부터 12월 31일 사이
 const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 const MAX_PERIODS = 10
@@ -41,7 +44,8 @@ function ModelList({ models, job, ramGb, onDownload, onSelect, onRemove }: { mod
                             {row.ready && row.selected && <span className="muted">쓰는 중</span>}
                             {row.ready && !row.selected && <button type="button" className="line-button" onClick={() => onSelect(row.key)}>이 모델 쓰기</button>}
                             {!row.ready && job.running && job.target === row.key && <span className="muted">받는 중…</span>}
-                            {!row.ready && !(job.running && job.target === row.key) && <button type="button" className="fill-button" disabled={job.running} onClick={() => onDownload(row.key)}>받기</button>}
+                            {/* 줄마다 되풀이되는 버튼은 테두리 버튼 (F22-e): 색을 채운 버튼은 한 화면에 하나만 둔다 */}
+                            {!row.ready && !(job.running && job.target === row.key) && <button type="button" className="line-button" disabled={job.running} onClick={() => onDownload(row.key)}>받기</button>}
                         </td>
                         <td>{row.ready && !row.selected && <button type="button" className="link-button" onClick={() => onRemove(row.key)}>삭제</button>}</td>
                     </tr>
@@ -61,8 +65,9 @@ function failText(err: unknown): string {
     return err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."
 }
 
-function SettingsPage() {
+function SettingsPage({ scope }: { scope: "school" | "me" }) {
     const settings = useSettings()
+    const [searchParams, setSearchParams] = useSearchParams()
     const today = todayISO()
     const [filled, setFilled] = useState<SettingsOut | null>(null) // 칸을 채운 설정 — 한 번만 채운다(적는 중에 서버 값으로 덮지 않게)
     const [name, setName] = useState("")
@@ -424,20 +429,60 @@ function SettingsPage() {
         }
     }
 
+    // 구역 (F22-e): '설정'은 학교 전체의 것, '내 정보'는 나에게만 해당하는 것. 설정은 왼쪽 목록에서 고른 구역 하나만 그린다. 고른 구역은 주소(?s=)에 남아 새로 고쳐도 그대로다.
+    // 내 정보는 구역이 작은 양식 셋뿐이라 목록 없이 한 화면에 위에서 아래로 모두 보인다
+    // 권한이나 설치 방식에 따라 없는 구역은 목록에도 없다(상담사 계정은 관리자만, 음성 인식과 백업과 이 PC의 학교는 설치형만)
+    const sections: [string, string][] = scope === "me"
+        ? [["neis", "나이스 값"], ["password", "비밀번호"], ["pin", "잠금 PIN"]]
+        : [
+            ["school", "학교"],
+            ...(isAdmin ? [["accounts", "상담사 계정"] as [string, string]] : []),
+            ["ai", "AI 도우미"],
+            ...(sys?.installed ? [["stt", "음성 인식"] as [string, string]] : []),
+            ...(sys?.installed && isAdmin ? [["backup", "백업"], ["pc", "이 PC의 학교"]] as [string, string][] : []),
+        ]
+    const wanted = searchParams.get("s")
+    const section = sections.some(([key]) => key === wanted) ? wanted : sections[0][0]
+    const stacked = scope === "me"
+    const shown = (key: string) => sections.some(([one]) => one === key) && (stacked || section === key)  // 이 화면의 구역일 때만 그린다
+    // 학교 구역의 저장 버튼 줄
+    const schoolActions = (
+        <>
+            <div className="settings-actions">
+                <button type="submit" className="fill-button" disabled={schoolBusy}>저장</button>
+                <span className="muted" role="status">{schoolDone ? "저장했습니다." : ""}</span>
+                {settings?.school.updated_at && settings.school.updated_by && (
+                    <span className="muted settings-updated">최근 수정: {settings.school.updated_by} {dayText(settings.school.updated_at, today)} {clockText(settings.school.updated_at)}</span>
+                )}
+            </div>
+            {schoolError && <p className="form-error">{schoolError}</p>}
+        </>
+    )
+
     return (
-        <section className="settings">
+        <section className="settings" data-scope={scope}>
             {restarting && (
                 <div className="relogin-backdrop restart-backdrop" role="status">
                     <p className="restart-text">{restarting}<br /><span className="muted">서버가 다시 켜지면 로그인 화면이 열립니다(10초쯤).</span></p>
                 </div>
             )}
             <div className="exports-head">
-                <h2>학교 설정</h2>
+                <h2>{scope === "me" ? "내 정보" : "설정"}</h2>
             </div>
             {filled === null ? (
                 <p className="muted">불러오는 중…</p>
             ) : (
-                <>
+                <div className="settings-layout">
+                    {/* 구역 목록 (F22-e): 한 번에 구역 하나만 본다. 전엔 구역을 모두 한 화면에 늘어놓아, 넓은 모니터에서 크기가 제각각인 상자가 흩어져 보였다 */}
+                    {!stacked && (
+                    <nav className="settings-nav" aria-label="설정 구역">
+                        {sections.map(([key, label]) => (
+                            <button type="button" key={key} className="chip settings-tab" aria-pressed={section === key} onClick={() => setSearchParams({ s: key }, { replace: true })}>{label}</button>
+                        ))}
+                    </nav>
+                    )}
+                    <div className="settings-panel">
+                    {shown("school") && (
                     <form className="settings-block settings-school" onSubmit={saveSchool}>
                         <h3>학교</h3>
                         <div className="settings-fields">
@@ -465,7 +510,8 @@ function SettingsPage() {
                                 </span>
                             </label>
                         </div>
-                        <h3>교시</h3>
+                        {/* 교시는 위에서 아래로 한 줄에 하나씩 (F22-e, 요구 사항 2026-11-13): 시간표처럼 읽힌다 */}
+                        <h4 className="settings-sub">교시</h4>
                         <div className="period-list" role="group" aria-label="교시">
                             {periods.map((clock, index) => (
                                 <label key={index} className="period-item">
@@ -478,17 +524,12 @@ function SettingsPage() {
                                 <button type="button" className="line-button" disabled={periods.length <= 1} onClick={() => { setPeriods(periods.slice(0, -1)); setSchoolDone(false) }}>마지막 교시 삭제</button>
                             </span>
                         </div>
-                        <div className="settings-actions">
-                            <button type="submit" className="fill-button" disabled={schoolBusy}>저장</button>
-                            <span className="muted" role="status">{schoolDone ? "저장했습니다." : ""}</span>
-                            {settings?.school.updated_at && settings.school.updated_by && (
-                                <span className="muted settings-updated">최근 수정: {settings.school.updated_by} {dayText(settings.school.updated_at, today)} {clockText(settings.school.updated_at)}</span>
-                            )}
-                        </div>
-                        {schoolError && <p className="form-error">{schoolError}</p>}
+                        {schoolActions}
                     </form>
+                    )}
+                    {shown("neis") && (
                     <form className="settings-block settings-me" onSubmit={saveMe}>
-                        <h3>내 나이스 값</h3>
+                        <h3>나이스 값</h3>
                         <div className="settings-fields">
                             <label>
                                 상담분류
@@ -508,6 +549,8 @@ function SettingsPage() {
                         </div>
                         {meError && <p className="form-error">{meError}</p>}
                     </form>
+                    )}
+                    {shown("ai") && (
                     <div className="settings-block settings-ai">
                         <h3>AI 도우미</h3>
                         <p className={ai === null ? "muted" : ai.available ? "settings-ai-ok" : "form-error"} data-available={ai?.available}>
@@ -526,7 +569,8 @@ function SettingsPage() {
                         )}
                         {jobError && <p className="form-error">{jobError}</p>}
                     </div>
-                    {sys?.installed && (   /* 음성 인식 모델도 상담사 누구나 (F20-c, 결정 97) — 전에는 관리자의 '이 PC의 학교' 칸 안에 있었다 */
+                    )}
+                    {shown("stt") && sys?.installed && (   /* 음성 인식 모델도 상담사 누구나 (F20-c, 결정 97). 전에는 관리자의 '이 PC의 학교' 칸 안에 있었다 */
                         <div className="settings-block settings-stt-block">
                             <h3>음성 인식</h3>
                             <p className="muted settings-stt">{sys.stt.ready ? `${sys.stt.models.find((row) => row.key === sys.stt.selected)?.label ?? sys.stt.model} 모델을 씁니다. 축어록에서 바로 씁니다.` : `모델이 아직 없습니다. 축어록을 쓰려면 하나를 받으세요(인터넷 필요).`}</p>
@@ -534,7 +578,7 @@ function SettingsPage() {
                             <Progress job={sys.stt.job} />
                         </div>
                     )}
-                    {isAdmin && (
+                    {shown("accounts") && isAdmin && (
                         <div className="settings-block settings-accounts">
                             <h3>상담사 계정</h3>
                             <table>
@@ -548,6 +592,7 @@ function SettingsPage() {
                                     ))}
                                 </tbody>
                             </table>
+                            <h4 className="settings-sub">계정 추가</h4>
                             <form className="settings-fields settings-add" onSubmit={addAccount}>
                                 <label>이메일<input type="email" value={newEmail} required onChange={(e) => setNewEmail(e.target.value)} /></label>
                                 <label>이름<input value={newName} maxLength={50} required onChange={(e) => setNewName(e.target.value)} /></label>
@@ -561,8 +606,9 @@ function SettingsPage() {
                             {accountError && <p className="form-error">{accountError}</p>}
                         </div>
                     )}
+                    {shown("password") && (
                     <form className="settings-block settings-password" onSubmit={changeMine}>
-                        <h3>내 비밀번호</h3>
+                        <h3>비밀번호</h3>
                         <div className="settings-fields">
                             <label>지금 비밀번호<input type="password" value={current} autoComplete="current-password" required onChange={(e) => setCurrent(e.target.value)} /></label>
                             <label>새 비밀번호 (8자 이상)<input type="password" value={mine} minLength={8} autoComplete="new-password" required onChange={(e) => setMine(e.target.value)} /></label>
@@ -574,8 +620,10 @@ function SettingsPage() {
                         </div>
                         {mineError && <p className="form-error">{mineError}</p>}
                     </form>
+                    )}
+                    {shown("pin") && (
                     <form className="settings-block settings-pin" onSubmit={savePin}>
-                        <h3>잠금 해제 PIN</h3>
+                        <h3>잠금 PIN</h3>
                         <p className="muted">{hasPin ? "PIN이 있습니다. 잠금은 PIN으로 풀고, 비밀번호로도 풀 수 있습니다." : "PIN이 없습니다. 정해 두면 잠금을 숫자 PIN으로 풉니다. 처음 정할 때만 계정 비밀번호를 넣습니다."}</p>
                         <div className="settings-fields">
                             {pinByPassword ? (
@@ -594,7 +642,8 @@ function SettingsPage() {
                         </div>
                         {pinError && <p className="form-error">{pinError}</p>}
                     </form>
-                    {sys?.installed && isAdmin && (
+                    )}
+                    {shown("backup") && sys?.installed && isAdmin && (
                         <div className="settings-block settings-backup">
                             <h3>백업</h3>
                             <p className="muted">켤 때와 날마다 한 번 자동으로 백업하고 14일치를 둡니다. 백업 파일은 암호화되어 있고, 다른 PC에서는 이 파일과 내 비밀번호로 복원합니다.</p>
@@ -642,7 +691,7 @@ function SettingsPage() {
                             {backupError && <p className="form-error">{backupError}</p>}
                         </div>
                     )}
-                    {sys?.installed && isAdmin && (
+                    {shown("pc") && sys?.installed && isAdmin && (
                         <div className="settings-block settings-pc">
                             <h3>이 PC의 학교</h3>
                             <table className="settings-schools">
@@ -666,7 +715,8 @@ function SettingsPage() {
                             {pcError && <p className="form-error">{pcError}</p>}
                         </div>
                     )}
-                </>
+                    </div>
+                </div>
             )}
         </section>
     )

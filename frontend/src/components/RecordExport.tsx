@@ -121,7 +121,6 @@ function RecordExport() {
           <div className="export-actions">
             <button type="button" className="fill-button" onClick={() => window.print()}>인쇄</button>
             <button type="button" className="line-button" aria-expanded={editing} onClick={() => setEditing(!editing)}>양식 수정</button>
-            <span className="muted">상담 {data.cases.length}건, 일지 {data.notes.length}건</span>
             {!form.is_default && !editing && <span className="muted">수정된 양식</span>}
           </div>
           {editing && <FormEditor form={form} onChange={setForm} onClose={() => setEditing(false)} />}

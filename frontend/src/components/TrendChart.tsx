@@ -44,7 +44,6 @@ function TrendChart({ runs }: { runs: RunSummary[] }) {
 function OneChart({ series }: { series: Series }) {
   const { assessment, max, runs } = series
   const n = runs.length
-  const last = runs[n - 1]
   const today = todayISO() // 다른 해의 날짜엔 연도를 붙인다 — 아래 검사 이력 표와 같은 기준
   const x = (i: number) => PLOT.left + (i * (PLOT.right - PLOT.left)) / (n - 1)
   const y = (score: number) => PLOT.bottom - (score / max) * (PLOT.bottom - PLOT.top)
@@ -57,7 +56,6 @@ function OneChart({ series }: { series: Series }) {
     <figure className="trend-chart">
       <figcaption className="trend-head">
         <span className="trend-title">{assessment.name} 점수 추이</span>
-        <span className="trend-span">{dateText(runs[0].started_at, today)}부터 {dateText(last.started_at, today)}까지 {n}회</span>
       </figcaption>
       {/* role="group" + aria-label : 낭독기엔 그래프 이름 한 문장 + 점마다 링크(제목이 이름). 값은 아래 검사 이력 표에 다 있다 */}
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="group" aria-label={`${assessment.name} 점수 추이 ${n}회. 자세한 값은 검사 이력 표에`}>

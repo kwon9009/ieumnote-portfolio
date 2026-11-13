@@ -167,8 +167,15 @@ function AppLayout() {
         <nav className="app-nav" aria-label="주 메뉴">  {/* 이름 — 홈에 쪽 번호(nav)가 여럿 생겨(F4-2) 낭독기 목록에서 구별되게 */}
           <NavLink to="/" end data-nav="home" title="홈" onClick={leaveGuard}><span className="nav-label">홈</span></NavLink>  {/* end : 정확히 "/"일 때만 active — 아니면 모든 주소에서 켜진다 */}
           <NavLink to="/schedule" data-nav="schedule" title="일정" onClick={leaveGuard}><span className="nav-label">일정</span></NavLink>  {/* 월간 일정 (4-11) — 홈 다음이 시간 축. 메뉴는 4개 상한 */}
-          <NavLink to="/students" data-nav="students" title="학생 목록" onClick={leaveGuard}><span className="nav-label">학생 목록</span></NavLink>
+          {/* 케이스 화면은 학생 목록에서 들어가는 화면이라 그 메뉴를 켜 둔다 (F22-e): 어느 메뉴 아래에 있는지 보이게 */}
+          <NavLink to="/students" data-nav="students" title="학생 목록" onClick={leaveGuard} className={({ isActive }) => (isActive || pathname.startsWith("/cases/") ? "active" : "")}><span className="nav-label">학생 목록</span></NavLink>
           <NavLink to="/assess" data-nav="assess" title="검사 시작" onClick={leaveGuard}><span className="nav-label">검사 시작</span></NavLink>
+          {/* 가끔 하는 일 (F22-e): 전엔 이름 버튼의 '관리' 창 안에 있어 두 번 눌러야 했다. 자주 쓰는 화면은 모두 왼쪽 메뉴에 둔다(요구 사항 2026-11-13, 메뉴 넷 상한은 없앴다).
+              선 하나로 날마다 하는 일(위 넷)과 가른다 */}
+          <span className="nav-gap" aria-hidden="true" />
+          <NavLink to="/exports" data-nav="exports" title="실적 내보내기" onClick={leaveGuard}><span className="nav-label">실적 내보내기</span></NavLink>
+          <NavLink to="/assessments" data-nav="assessments" title="검사 관리" onClick={leaveGuard}><span className="nav-label">검사 관리</span></NavLink>
+          <NavLink to="/settings" data-nav="settings" title="설정" onClick={leaveGuard}><span className="nav-label">설정</span></NavLink>
         </nav>
         <div className="account">
           <AlertsMenu pending={pending} onChanged={refreshPending} open={openPanel === "alerts"} onOpen={openAlerts} />  {/* 알림 버튼 + 창 (F2, 피드백 ①) */}

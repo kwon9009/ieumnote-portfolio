@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router"
 
 import { ApiError, createStudent, getRoster, importStudentsCsv } from "../api"
 import { HOME, STUDENT_LIST, useGoBack } from "../back"
+import Modal from "../components/Modal"
 import StudentFields, { checkStudentValues, emptyStudentValues, toStudentBody, type StudentValues } from "../components/StudentFields"
 import { confirmLeave, useDraft } from "../draft"
 import { schoolYearOf, studentLabel, todayISO } from "../format"
@@ -39,6 +40,7 @@ function StudentRegisterPage() {
   const [done, setDone] = useState<CsvResult | null>(null) // 올린 결과
   const [csvError, setCsvError] = useState("")
   const [busy, setBusy] = useState(false)
+  const [csvOpen, setCsvOpen] = useState(false) // '명단 올리기' 창 (F22-e)
 
   const goBack = useGoBack(REGISTER_PARENTS, "/students") // 돌아가기 (F18-f, back.ts)
 
@@ -145,6 +147,8 @@ function StudentRegisterPage() {
   return (
     <section className="register">
       <button type="button" className="link-button" onClick={() => { if (confirmLeave()) goBack() }}>← 돌아가기</button>
+      {/* 제목 줄 (F22-e): 제목과 학년도는 왼쪽에, 가끔 쓰는 '명단 올리기'는 오른쪽 끝에 둔다 */}
+      <div className="page-head">
       <h2>학생 등록</h2>
       <label className="register-year">
         학년도
@@ -152,6 +156,8 @@ function StudentRegisterPage() {
           {[thisYear - 1, thisYear, thisYear + 1].map((year) => <option key={year} value={year}>{year}학년도</option>)}
         </select>
       </label>
+      <button type="button" className="line-button register-csv-open" onClick={() => setCsvOpen(true)}>명단 올리기 (CSV)</button>
+      </div>
 
       <form className="note-form register-one" onSubmit={registerOne} onChange={() => setTouched(true)}>
         <StudentFields values={values} onChange={(patch) => setValues((current) => ({ ...current, ...patch }))} seatNote={seatNote} />
@@ -162,10 +168,13 @@ function StudentRegisterPage() {
         </div>
       </form>
 
+      {/* 전교생 명단은 창으로 (F22-e): 한 해에 한두 번 쓰는 일이라 화면의 절반을 늘 차지하지 않게 했다. 입력이 파일 하나뿐인 짧은 양식은 창이 맞다(IBM Carbon의 양식 규칙) */}
+      {csvOpen && (
+      <Modal labelledBy="register-csv-title" onClose={() => setCsvOpen(false)} className="form-modal">
       <form className="note-form register-csv" onSubmit={uploadCsv}>
-        <h3>전교생 명단 (CSV)</h3>
+        <h3 id="register-csv-title">전교생 명단 (CSV)</h3>
         {/* 상담사가 미리 알아야 할 것만: 명단이 무엇에 쓰이는지, 칸 이름. 나머지 규칙(순서 무관 · 모르는 칸 무시 · 틀린 줄이 있으면 안 넣음)은 서버 문구가 그때그때 말한다 */}
-        <p id="csv-hint" className="muted">명단은 학급 실시의 반 명단과 등록할 때 이름 확인에 씁니다. 학생 목록에는 등록한 학생만 보입니다. CSV 열: 학년, 반, 번호, 이름 (학년도 열이 없으면 위에서 고른 학년도). 다른 열은 읽지 않습니다.</p>
+        <p id="csv-hint" className="muted">명단은 학급 실시의 반 명단과 등록할 때 이름 확인에 씁니다. 학생 목록에는 등록한 학생만 보입니다. CSV 열: 학년, 반, 번호, 이름 (학년도 열이 없으면 {schoolYear}학년도). 다른 열은 읽지 않습니다.</p>
         <label>
           명단 파일 (CSV)
           {/* 고를 때마다 입력과 상태를 비운다 — Chromium은 같은 이름의 파일을 다시 고르면 change를 내지 않아, 고친 파일을 다시 올릴 길이 없어진다 */}
@@ -195,11 +204,14 @@ function StudentRegisterPage() {
           )}
         </div>
         <div className="note-form-buttons">
+          <button type="button" className="line-button" onClick={() => setCsvOpen(false)}>닫기</button>
           {preview === null
             ? <button type="button" className="fill-button" onClick={previewCsv} disabled={file === null || busy}>{busy ? "세어 보는 중…" : "미리 보기"}</button>
             : <button type="submit" className="fill-button" disabled={busy || preview.added === 0}>{busy ? "올리는 중…" : `${preview.added}명 올리기`}</button>}
         </div>
       </form>
+      </Modal>
+      )}
     </section>
   )
 }

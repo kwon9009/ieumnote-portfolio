@@ -55,7 +55,7 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
   return (
     <section className="history">
       <div className="history-title">
-        <h3>검사 이력 {rows.length}건</h3>
+        <h3>검사 이력</h3>
         <button type="button" className="line-button" onClick={() => setAdding("external")}>외부 검사 결과 기록</button>
       </div>
       <TrendChart runs={runs} />

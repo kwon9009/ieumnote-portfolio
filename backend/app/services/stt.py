@@ -72,7 +72,7 @@ def status() -> dict:
                 "reason": "음성 인식 패키지(faster-whisper)가 설치되지 않았습니다. backend 폴더에서 .venv\\Scripts\\python.exe -m pip install -r requirements.txt 를 실행하세요."}
     if model_path() is None:
         return {"available": False, "model": current_model(),
-                "reason": f"음성 인식 모델({current_model()})이 아직 없습니다. 학교 설정 → 음성 인식에서 모델을 받으세요(개발 PC는 python -m app.stt_download)."}
+                "reason": f"음성 인식 모델({current_model()})이 아직 없습니다. 설정의 음성 인식에서 모델을 받으세요(개발 PC는 python -m app.stt_download)."}
     return {"available": True, "model": current_model(), "reason": None}
 
 

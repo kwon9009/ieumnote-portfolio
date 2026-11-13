@@ -60,8 +60,8 @@ function StudentInfo({ studentId, titleId, onSaved, onClose }: {
       <StudentFields values={values} onChange={(patch) => setValues((current) => ({ ...current, ...patch }))} />
       {error && <p className="form-error">{error}</p>}
       <div className="note-form-buttons">
-        <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
         <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onClose() }} disabled={saving}>취소</button>
+        <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
       </div>
     </form>
   )

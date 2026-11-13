@@ -25,10 +25,11 @@ function DrawingSheet({ kind, actions }: {
       {actions}
       <h2>{KIND_LABEL[kind]} 그림검사 기록지 <span className="muted">{KIND_FULL[kind]}</span></h2>
       <div className="drawing-form-meta">
-        <span>학생 ______________________</span>
-        <span>실시일 ____년 ____월 ____일</span>
-        <span>걸린 시간 ______분</span>
-        {kind === "htp" && <span>□ 통합형(한 장) □ 개별형(장마다)</span>}
+        {/* 손으로 적는 빈칸과 표시 칸은 mm로 그린다 (F22-e): 밑줄 글자와 네모 글자로 두면 글꼴에 따라 폭이 달라진다(인쇄 글꼴을 바꾸자 빈칸이 3분의 2로 줄었다) */}
+        <span>학생 <span className="form-blank" style={{ width: "53mm" }} /></span>
+        <span>실시일 <span className="form-blank" style={{ width: "10mm" }} />년 <span className="form-blank" style={{ width: "10mm" }} />월 <span className="form-blank" style={{ width: "10mm" }} />일</span>
+        <span>걸린 시간 <span className="form-blank" style={{ width: "15mm" }} />분</span>
+        {kind === "htp" && <><span><span className="form-box" />통합형(한 장)</span><span><span className="form-box" />개별형(장마다)</span></>}
       </div>
       <Box label="관찰" height={30} />
       {BOXES[kind].map((box) => <Box key={box.label} label={box.label} height={box.height} />)}

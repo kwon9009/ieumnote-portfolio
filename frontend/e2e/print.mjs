@@ -63,18 +63,18 @@ try {
   await go(`${BASE}/login`); await waitFor("!!document.querySelector('input[type=email]')")
   await fill("input[type=email]", "seoyeon@school.kr"); await fill("input[type=password]", PASSWORD)
   await evaluate("document.querySelector('button[type=submit]').click()")
-  check("로그인 → 홈", await waitFor("location.pathname === '/' && !!document.querySelector('.schedule-ahead')", 15000))  // 홈엔 표가 없다(결정 60) — 일정 칸의 '내일 N건' 줄이 뜨면 다 그려진 것
+  check("로그인 → 홈", await waitFor("location.pathname === '/' && !!document.querySelector('.dash-columns .memo-form')", 15000))  // 홈엔 표가 없다(결정 60). 메모 양식이 뜨면 다 그려진 것이다('내일 N건' 줄은 F22-e에서 뺐다)
 
   const haru = (await api("GET", "/api/students")).body.find((row) => row.display_code === "2-1-07")
   const caseUrl = `${BASE}/cases/${haru.latest_case.id}`
   const caseReady = "!!document.querySelector('.case-side .history-title') && !!document.querySelector('.trend-chart') && !!document.querySelector('.note-list')"
 
-  // 케이스 ①: 상담일지는 열 건씩 페이지로 나뉜다(F18-g). 인쇄에는 화면에 보이던 페이지의 일지가 그대로 남고 페이지 번호는 빠진다. 제목의 'N건'은 전체 수다.
+  // 케이스 ①: 상담일지는 열 건씩 페이지로 나뉜다(F18-g). 인쇄에는 화면에 보이던 페이지의 일지가 그대로 남고 페이지 번호는 빠진다. 전체 수는 서버 응답에서 센다(제목의 'N건'은 F22-e에서 뺐다).
   // 전에는 '이전 일지 N건 보기' 버튼을 보려고 지운 일지 하나를 되살렸다 다시 지웠다. 그 버튼이 페이지 번호로 바뀌어 이제 기록을 건드리지 않는다 (F22-c)
+  const noteTotal = (await api("GET", `/api/cases/${haru.latest_case.id}`)).body.notes.length
   await go(caseUrl); await waitFor(caseReady)
   await printing(true)
-  const notes = await evaluate(`(() => { const h3 = [...document.querySelectorAll('.case-main h3, .case h3')].find((h) => /^상담일지 \\d+건/.test(h.textContent))
-    return { total: Number(h3?.textContent.match(/(\\d+)건/)?.[1] ?? -1), printed: ${SHOWN}('.note-list:not(#discarded-notes) > li.note').length, pager: ${SHOWN}('.pager').length } })()`)
+  const notes = await evaluate(`(() => ({ total: ${noteTotal}, printed: ${SHOWN}('.note-list:not(#discarded-notes) > li.note').length, pager: ${SHOWN}('.pager').length }))()`)
   await printing(false)
   check("케이스 인쇄: 보이던 페이지의 상담일지가 그대로 남고(한 페이지에 열 건까지) 페이지 번호는 빠짐", notes.total > 0 && notes.printed === Math.min(notes.total, 10) && notes.pager === 0, notes)
 
@@ -117,7 +117,7 @@ try {
 
   // 홈 · 학생 목록 · 월간 일정: 빈 종이 — 학생 이름 · 위험도 명단이 종이로 남지 않게(화면이 다 뜬 뒤, 본문이 하나도 보이지 않는다)
   const blank = {}
-  for (const [path, ready] of [["/", ".schedule-ahead"], ["/students", ".student-table"], ["/schedule", ".calendar-cell"]]) {
+  for (const [path, ready] of [["/", ".dash-columns .memo-form"], ["/students", ".student-table"], ["/schedule", ".calendar-cell"]]) {
     await go(`${BASE}${path}`)
     if (!(await waitFor(`!!document.querySelector(${JSON.stringify(ready)})`))) { blank[path] = "안 뜸"; continue }
     await printing(true)

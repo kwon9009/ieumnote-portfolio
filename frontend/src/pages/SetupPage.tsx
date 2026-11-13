@@ -45,7 +45,7 @@ function SetupPage() {
       <h1 className="brand">이음노트</h1>
       <section className="login setup">
         <h2>첫 상담사 등록</h2>
-        <p className="muted">설치한 PC에 아직 상담사가 없습니다. 학교 이름과 첫 상담사(관리자)를 등록하면 바로 시작합니다. 다른 상담사는 나중에 '학교 설정'에서 더합니다.</p>
+        <p className="muted">설치한 PC에 아직 상담사가 없습니다. 학교 이름과 첫 상담사(관리자)를 등록하면 바로 시작합니다. 다른 상담사는 나중에 '설정'의 '상담사 계정'에서 더합니다.</p>
         <form onSubmit={handleSubmit}>
           <label>
             학교 이름

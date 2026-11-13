@@ -165,12 +165,9 @@ function ManagePanel({ panelRef, onClose, onChanged }: {
       <button ref={nowButton} type="button" className="line-button manage-now" disabled={busy} onClick={backUp}>
         {busy ? "백업 중…" : "지금 백업"}
       </button>
-      {/* 학교 설정 (F14-a): 학교 이름 · Wee 설치 · 2학기 시작일 · 교시 · 내 나이스 값 */}
-      <Link to="/settings" className="manage-settings" onClick={onClose}>학교 설정</Link>
-      {/* 검사 관리 (F11): 기본 제공 검사 · 등록 검사 · 검사 등록기 */}
-      <Link to="/assessments" className="manage-assessments" onClick={onClose}>검사 관리</Link>
-      {/* 실적 내보내기 (F9-b): 나이스 업로드 파일 · 대장 · 서식 — 메뉴 4개 상한이라 관리 창에서 연다 */}
-      <Link to="/exports" className="manage-exports" onClick={onClose}>실적 내보내기</Link>
+      {/* 내 정보 (F22-e): 나이스 값, 비밀번호, 잠금 PIN. 학교 전체의 설정은 왼쪽 메뉴의 '설정'에 있다.
+          전에 이 창에 있던 학교 설정, 검사 관리, 실적 내보내기는 왼쪽 메뉴로 옮겼다 */}
+      <Link to="/me" className="manage-me" onClick={onClose}>내 정보</Link>
       {/* 준비 중인 기능 목록 (결정 63: 헤더에서 이리로 — 헤더는 태블릿 폭에서도 한 줄) */}
       <Link to="/planned" className="manage-planned" onClick={onClose}>준비 중인 기능</Link>
     </div>

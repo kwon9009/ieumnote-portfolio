@@ -113,10 +113,11 @@ function ExternalResultForm({ titleId, studentId, initial, onSaved, onDeleted, o
         <textarea value={summary} rows={5} maxLength={4000} placeholder="예: 우울과 강박 척도가 높고 자기 비난이 두드러짐. 센터에서 월 1회 심리치료 권고" onChange={(e) => setSummary(e.target.value)} />
       </label>
       {error && <p className="form-error">{error}</p>}
+      {/* 창의 버튼은 오른쪽 아래에, 주된 버튼이 맨 끝 (F22-e). 삭제는 왼쪽 끝에 따로 둔다 */}
       <div className="note-form-buttons">
-        <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
-        <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={saving}>취소</button>
         {initial && <button type="button" className="line-button external-delete" onClick={handleDelete} disabled={saving}>삭제</button>}
+        <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={saving}>취소</button>
+        <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
       </div>
     </form>
   )

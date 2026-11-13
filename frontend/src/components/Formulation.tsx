@@ -74,8 +74,8 @@ function Formulation({ caseId, value, readOnly, onSaved }: {
             ))}
             {error && <p className="form-error">{error}</p>}
             <div className="note-form-buttons">
-              <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
               <button type="button" className="line-button" onClick={() => { if (confirmLeave()) setOpen(false) }} disabled={saving}>취소</button>
+              <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
             </div>
           </form>
         </Modal>

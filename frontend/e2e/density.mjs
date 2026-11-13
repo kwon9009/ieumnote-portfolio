@@ -18,14 +18,14 @@ async function waitFor(expr, ms = 15000) { for (let t = 0; t < ms; t += 50) { if
 async function go(url) { await send("Page.navigate", { url }); await sleep(250); await waitFor("document.readyState === 'complete'") }
 const byText = (selector, text) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((el) => el.textContent.trim() === ${JSON.stringify(text)})`
 
-// 홈(결정 60 — 표 · 알림 내역 · 지난 일정 없음, 카드 셋 + 오늘 일정 + 메모): 페이지 높이 · 카드 수 · '오늘 일정' · '내일 N건' · 메모 칸의 자리 · 대시보드 응답
+// 홈(결정 60, 표와 알림 내역과 지난 일정 없음, 카드 셋 + 오늘 일정 + 메모): 페이지 높이, 카드 수, '오늘 일정'과 메모 칸의 자리, 대시보드 응답. '내일 N건' 줄은 F22-e에서 빠졌다
 const HOME = `(() => {
   const vh = innerHeight, at = (el) => el ? Math.round(el.getBoundingClientRect().top + scrollY) : -1
   const api = performance.getEntriesByType('resource').find((e) => new URL(e.name).pathname === '/api/dashboard')
   return { page: document.documentElement.scrollHeight, vh,
     table: document.querySelectorAll('.dash .student-table').length, // 0이어야 한다 — 담당 학생 표는 학생 목록으로
     cards: document.querySelectorAll('.dash-card').length, // 3 — 오늘 상담 · 일지 안 쓴 상담 · 미확인 알림
-    todayTop: at(${byText("h3", "오늘 일정")}), aheadTop: at(document.querySelector('.schedule-ahead')), memoTop: at(document.querySelector('.memo-form')),
+    todayTop: at(${byText("h3", "오늘 일정")}), memoTop: at(document.querySelector('.memo-form')),
     apiMs: Math.round(api?.duration ?? -1), apiKB: Math.round((api?.decodedBodySize ?? 0) / 1024) }
 })()`
 
@@ -71,7 +71,6 @@ const SEARCH_VALUES = ["2", "", "김", "", "1-3", "", "3", "", "이", ""] // 학
 const GOALS = [
   ["1280x900", "home", "페이지 ≤ 화면 + 80", (m) => m.page <= m.vh + 80],
   ["1280x900", "home", "메모 칸이 첫 화면", (m) => m.memoTop >= 0 && m.memoTop < m.vh],
-  ["1280x900", "home", "'내일 N건'이 첫 화면", (m) => m.aheadTop >= 0 && m.aheadTop < m.vh],
   ["1366x650", "students", "첫 화면 학생 7줄 이상 (결정 60: 표는 학생 목록)", (m) => m.inView >= 7],
   ["1366x650", "home", "'오늘 일정'이 첫 화면", (m) => m.todayTop >= 0 && m.todayTop < m.vh],
   ["1366x650", "home", "메모 칸까지 한 번 내려 닿음", (m) => m.memoTop >= 0 && m.memoTop < 2 * m.vh],
@@ -104,7 +103,7 @@ try {
     const size = `${width}x${height}`
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false })
     await go(`${BASE}/`)
-    if (!(await waitFor("!!document.querySelector('.schedule-ahead')"))) throw new Error("홈 일정 칸이 뜨지 않음")
+    if (!(await waitFor("!!document.querySelector('.dash-columns .memo-form')"))) throw new Error("홈 일정 칸이 뜨지 않음")
     await sleep(400) // 글꼴 · 늦게 오는 줄이 자리를 잡게
     const home = { label: LABEL, size, screen: "home", ...(await evaluate(HOME)) }
     if (home.table !== 0) throw new Error("홈에 학생 표가 있다 — 결정 60(홈 = 오늘 할 일만) 뒤의 화면이 맞나요?")

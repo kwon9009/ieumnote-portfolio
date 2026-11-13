@@ -161,7 +161,9 @@ function AssessStartPage() {
 
   const student = students.find((one) => one.id === studentId) ?? null // ?? : 왼쪽이 없으면(undefined) 오른쪽
   const chosen = assessments.find((one) => one.id === assessmentId) ?? null // 고른 검사 — 종이 실시면 인쇄용 검사지가 있는지 본다 (F8)
-  const matches = students.filter((one) => studentMatches(one, query)) // 이름 또는 자리('2-1' = 2학년 1반)
+  // 이름이나 학년-반을 쳐야 목록이 나온다 (F22-e, 요구 사항 2026-11-13). 학생이 옆에서 볼 수 있는 화면이라 처음부터 이름을 늘어놓지 않는다
+  const searching = query.trim() !== ""
+  const matches = searching ? students.filter((one) => studentMatches(one, query)) : [] // 이름 또는 자리('2-1' = 2학년 1반)
 
   return (
     <>
@@ -189,7 +191,7 @@ function AssessStartPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            {matches.length === 0 && <p className="muted">찾는 학생이 없습니다.</p>}
+            {searching && matches.length === 0 && <p className="muted">찾는 학생이 없습니다.</p>}
             <div className="student-pick-list">
               {matches.map((one) => (
                 <label key={one.id} className="choice" data-selected={one.id === studentId}>

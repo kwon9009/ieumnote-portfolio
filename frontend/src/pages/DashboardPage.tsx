@@ -7,7 +7,7 @@ import Pager from "../components/Pager"
 import LogForm from "../components/LogForm"
 import Modal from "../components/Modal"
 import ScheduleRow, { scheduleLinks } from "../components/ScheduleRow"
-import { clockText, dateText, dayHeading, dayText, nowISO, shiftDate, studentLabel, timeText, weekdayText, weekEndOf } from "../format"
+import { clockText, dateText, dayHeading, dayText, nowISO, studentLabel, timeText, weekdayText } from "../format"
 import { pageCount, pageSlice } from "../paging"
 import type { CrisisBanner, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut, ScheduleNeisFields, ScheduleStatus } from "../types"
 
@@ -105,7 +105,7 @@ function DashboardPage() {
 
       <div className="dash-columns">
         <div className="dash-main">
-          <TodayBlock items={data.schedule} later={data.later} todays={todays} today={today} students={data.students} onChanged={load} />
+          <TodayBlock todays={todays} today={today} students={data.students} onChanged={load} />
         </div>
         <aside className="dash-side">
           <MemoList memos={data.memos} />
@@ -278,11 +278,10 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
   )
 }
 
-// 오늘 일정 칸 (홈, F1 → 결정 60): 오늘 줄 + '일정 추가' + 내일부터는 수만 한 줄(앞뒤를 훑어보고 잡는 곳은 월간 일정, 4-11). 당일만 — 지난 일정은 일정 화면 맨 위(다른 상담 도구 홈과 같은 범위).
-// 오늘 일정은 나누지 않는다 — 하루 일정이 페이지 뒤로 숨지 않게. 학생 일정은 "2-1-07 강하루 · 개인상담", 학생 없는 일정은 제목으로. 줄은 월간 화면과 같은 부품(ScheduleRow).
-function TodayBlock({ items, later, todays, today, students, onChanged }: {
-  items: ScheduleItemOut[] // 오늘 · 내일 (서버가 보내는 그대로 — 내일은 수만 센다)
-  later: ScheduleItemOut[] // 모레부터 — '이번 주 남은 일정' 수만 센다
+// 오늘 일정 칸 (홈, 결정 60): 오늘 줄과 '상담일지 추가'. 당일 것만 보인다. 앞뒤를 훑어보고 잡는 곳은 월간 일정이고, 지난 일정도 일정 화면에 있다.
+// '내일 몇 건, 이번 주 몇 건' 줄은 뺐다(요구 사항 2026-11-13: 화면에 건수 줄을 두지 않는다).
+// 오늘 일정은 페이지로 나누지 않는다(하루 일정이 뒤로 숨지 않게). 줄은 월간 화면과 같은 부품(ScheduleRow)이다
+function TodayBlock({ todays, today, students, onChanged }: {
   todays: ScheduleItemOut[] // 오늘 것만 (카드의 수와 같은 목록)
   today: string
   students: DashboardStudentRow[] // 일정 추가 칸의 학생 고르기, 그리고 줄의 학생 코드 · '일지 쓰기'가 갈 케이스 (학생 목록과 같은 줄 — 홈엔 표로 보이지 않는다)
@@ -291,11 +290,6 @@ function TodayBlock({ items, later, todays, today, students, onChanged }: {
   const [adding, setAdding] = useState(false)
   const [saved, setSaved] = useState<ScheduleItemOut | null>(null) // 방금 잡은 '오늘 밖' 일정 — 홈엔 줄이 생기지 않으니 한 줄로 알린다
   const [error, setError] = useState("")
-  const tomorrow = shiftDate(today, 1)
-  const weekEnd = weekEndOf(today) // 이번 주 일요일
-  const ahead = [...items, ...later].filter((item) => item.status === "planned" && item.starts_at.slice(0, 10) > today)
-  const tomorrowCount = ahead.filter((item) => item.starts_at.slice(0, 10) === tomorrow).length
-  const weekCount = ahead.filter((item) => item.starts_at.slice(0, 10) <= weekEnd).length
   const [now, setNow] = useState(nowISO) // 분마다 다시 잰다 — 홈을 열어 둔 채 시각이 지나면 그 줄에 '일지 쓰기' · '검사 시작'이 나타나게 (4-7 검토)
   useEffect(() => {
     const timer = setInterval(() => setNow(nowISO()), 60_000)
@@ -331,8 +325,9 @@ function TodayBlock({ items, later, todays, today, students, onChanged }: {
     <div className="dash-block">
       <div className="dash-label">
         <h3>오늘 일정</h3>
+        <Link to="/schedule">이번 달</Link>  {/* 월간 일정 화면 (4-11) */}
+        {/* 구역의 버튼은 구역 제목 줄의 오른쪽 끝 (F22-e) */}
         <button type="button" className="line-button" onClick={() => { setAdding(true); setSaved(null) }}>상담일지 추가</button>
-        <Link to="/schedule">이번 달</Link>  {/* 월간 일정 화면 (4-11) — 맨 뒤라야 오른쪽 끝 */}
       </div>
       {adding && (
         // 창으로 연다 (결정 69) — 오늘 일정 칸이 길어지지 않게
@@ -356,7 +351,6 @@ function TodayBlock({ items, later, todays, today, students, onChanged }: {
       {todays.length === 0
         ? <p className="muted">오늘 일정이 없습니다.</p>
         : <ul className="schedule-list">{todays.map((item) => <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} onDone={finishWithNeis} />)}</ul>}
-      <p className="schedule-ahead">내일 {tomorrowCount}건, 이번 주 남은 일정 {weekCount}건</p>
     </div>
   )
 }

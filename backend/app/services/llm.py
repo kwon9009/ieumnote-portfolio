@@ -103,17 +103,17 @@ def _status() -> dict:
     if engine.bundled():
         chosen = engine.selected()["llm"]
         if chosen is None or not (engine.model_ready(chosen) or engine.fake() is not None):
-            return {"available": False, "model": "", "reason": "AI 모델을 아직 받지 않았습니다. 학교 설정 → AI 도우미에서 모델을 받으세요(인터넷 필요, 1~5GB)."}
+            return {"available": False, "model": "", "reason": "AI 모델을 아직 받지 않았습니다. 설정의 AI 도우미에서 모델을 받으세요(인터넷 필요, 1GB에서 5GB)."}
         if engine.loading():
             return {"available": False, "model": engine.alias(chosen), "reason": "AI 엔진을 켜는 중입니다(모델을 올리는 데 10~30초). 잠시 뒤 다시 눌러 주세요."}
         if not engine.running():
-            return {"available": False, "model": engine.alias(chosen), "reason": engine.last_error() or "AI 엔진이 꺼져 있습니다. 학교 설정 → AI 도우미에서 'AI 엔진 켜 두기'를 켜세요."}
+            return {"available": False, "model": engine.alias(chosen), "reason": engine.last_error() or "AI 엔진이 꺼져 있습니다. 설정의 AI 도우미에서 'AI 엔진 켜 두기'를 켜세요."}
     model = model_name()
     try:
         names = ADAPTER.models()
     except Exception:
         return {"available": False, "model": model,
-                "reason": "AI 도우미 서버에 연결할 수 없습니다. 설치형이면 학교 설정 → AI 도우미에서 모델을 받고, 개발 서버나 시연 서버면 LLM_URL의 서버(Ollama 등)를 켜 두세요."}
+                "reason": "AI 도우미 서버에 연결할 수 없습니다. 설치형이면 설정의 AI 도우미에서 모델을 받고, 개발 서버나 시연 서버면 LLM_URL의 서버(Ollama 등)를 켜 두세요."}
     if names and not model_listed(model, names):
         return {"available": False, "model": model,
                 "reason": f"모델 {model}이(가) 아직 없습니다. LLM_URL의 서버에 그 모델을 받아 두세요(Ollama면 ollama pull {model})."}
@@ -144,10 +144,10 @@ def complete(system: str, user: str, *, max_tokens: int = 900) -> str:
         raise
     except urllib.error.HTTPError as error:
         if error.code == 404:
-            raise LLMError(f"모델 {model_name()}이(가) 없습니다. 학교 설정 → AI 도우미에서 모델을 받은 뒤 다시 눌러 주세요.") from None
+            raise LLMError(f"모델 {model_name()}이(가) 없습니다. 설정의 AI 도우미에서 모델을 받은 뒤 다시 눌러 주세요.") from None
         raise LLMError("AI 도우미 서버가 요청을 거절했습니다. 서버 기록을 확인해 주세요.") from None
     except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError):
-        raise LLMError("AI 도우미 서버가 응답하지 않습니다. 학교 설정 → AI 도우미의 상태를 확인하고 다시 눌러 주세요.") from None
+        raise LLMError("AI 도우미 서버가 응답하지 않습니다. 설정의 AI 도우미에서 상태를 확인하고 다시 눌러 주세요.") from None
     except Exception:
         raise LLMError("AI 초안을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.") from None
     if not text:
