@@ -538,7 +538,7 @@ function SettingsPage() {
                         <div className="settings-block settings-accounts">
                             <h3>상담사 계정</h3>
                             <table>
-                                <thead><tr><th>이메일</th><th>이름</th><th>역할</th><th></th></tr></thead>
+                                <thead><tr><th>이메일</th><th>이름</th><th>역할</th><th>비밀번호</th></tr></thead>
                                 <tbody>
                                     {rows.map((row) => (
                                         <tr key={row.id}>

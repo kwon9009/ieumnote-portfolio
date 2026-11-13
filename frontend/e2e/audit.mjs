@@ -1,0 +1,151 @@
+// 화면 측정 (F22-a, F22-b): 상담사 화면을 차례로 열어 눈대중 대신 숫자로 본다.
+// 화면마다 본문이 시작하는 자리, 가로 넘침, 글자 대비(WCAG 4.5:1), 손가락 기기에서 누르는 곳의 크기를 재고, 기준에 못 미치면 종료 코드 1.
+// AXE에 axe.min.js 경로를 주면 접근성 규칙(axe-core)도 함께 돌려 목록만 보여 준다(저장소에는 넣지 않았다. 받는 곳은 README).
+// 읽기만 한다: 창과 양식을 열어 보지만 저장은 누르지 않는다. seed 직후의 DB가 기준이다(2-1-07 학생의 케이스와 검사 결과를 연다).
+import { spawn } from "node:child_process"
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { resolve } from "node:path"
+const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
+const PORT = 9368, BASE = process.env.BASE || "http://localhost:5173"
+const PROFILE = resolve(process.env.PROFILE || "e2e/profiles/audit"), OUT = resolve(process.env.OUT || "e2e/out") // 절대 경로로 바꿔 넘긴다. 상대 경로면 Edge가 뜨자마자 꺼진다
+const WIDTH = Number(process.env.WIDTH || 1440), HEIGHT = Number(process.env.HEIGHT || 900) // PC 1440, 넓은 모니터 1920, 태블릿 세로 820
+const TOUCH = process.env.TOUCH === "1" // 손가락 기기 환경: 버튼과 입력창이 커지는 규칙(pointer: coarse)이 켜진다. WIDTH=820과 함께 쓴다
+const MIN = Number(process.env.MIN || 40) // 누르는 곳의 최소 크기(px). 터치 환경에서만 판정한다(결정 99)
+const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!" // seed 계정 비밀번호
+const AXE = process.env.AXE ? readFileSync(resolve(process.env.AXE), "utf8") : null
+const TAG = `audit-${WIDTH}${TOUCH ? "t" : ""}`
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+try { rmSync(PROFILE, { recursive: true, force: true }) } catch { /* 앞 실행의 Edge가 아직 잡고 있으면 그대로 쓴다 */ }
+mkdirSync(OUT, { recursive: true })
+spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdio: "ignore" })
+let ws, id = 0; const pending = new Map()
+const send = (method, params = {}) => new Promise((done) => { const n = ++id; pending.set(n, done); ws.send(JSON.stringify({ id: n, method, params })) })
+const evaluate = async (expr) => (await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value
+async function fill(selector, value) { await evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })) })()`) }
+async function waitFor(expr, ms = 8000) { for (let t = 0; t < ms; t += 50) { if (await evaluate(expr)) return true; await sleep(50) } return false }
+async function go(path) { await send("Page.navigate", { url: BASE + path }); await sleep(300); await waitFor("document.readyState === 'complete'"); await sleep(500) }
+const clickText = (scope, text) => evaluate(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(scope)})].find((b) => b.innerText.trim() === ${JSON.stringify(text)}); if (el) el.click(); return !!el })()`)
+const authed = (path) => `fetch(${JSON.stringify(path)}, { headers: { Authorization: 'Bearer ' + localStorage.getItem('ieumnote.token') } }).then((r) => r.json())`
+
+// 페이지 안에서 도는 측정. 대비: 보이는 글자마다 가장 가까운 불투명 바탕과의 WCAG 비율(보통 글자 4.5, 큰 글자 3). 일부러 흐리게 둔 곳(QUIET: 고를 수 없는 것, 끝낸 일, 다른 달과 주말 날짜)은 뺀다.
+// 누르는 곳(터치 환경만): 링크, 버튼, 입력창, 선택 상자의 높이가 MIN보다 낮거나 폭이 24px보다 좁은 것. 체크와 라디오는 이름표째로 잰다
+const MEASURE = `(() => {
+  const QUIET = '[disabled], [aria-disabled="true"], .memo[data-done="true"], .schedule-item[data-status="done"], .calendar-cell[data-other="true"] .calendar-date, .calendar-cell[data-weekend="true"] .calendar-date'
+  const seen = (el) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0 }
+  const short = (text) => text.trim().split(String.fromCharCode(10)).join(' ').slice(0, 18)
+  const doc = document.documentElement, root = document.querySelector('.app-main > :not(.app-notices)')
+  const out = { x: root ? Math.round(root.getBoundingClientRect().left) : null, overflowX: doc.scrollWidth - doc.clientWidth, contrast: [], small: [] }
+  const parse = (c) => { const m = c.match(/rgba?[(]([^)]+)[)]/); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 } }
+  const mix = (top, base) => ({ r: top.r * top.a + base.r * (1 - top.a), g: top.g * top.a + base.g * (1 - top.a), b: top.b * top.a + base.b * (1 - top.a), a: 1 })
+  const bgOf = (el) => { const layers = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break } } let base = { r: 255, g: 255, b: 255, a: 1 }; for (const c of layers.reverse()) base = mix(c, base); return base }
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b) }
+  const hex = (c) => '#' + [c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')
+  const fails = {}
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const text = n.nodeValue.trim(), el = n.parentElement
+    if (!text || !el || !seen(el) || el.closest('svg') || el.closest(QUIET)) continue
+    const s = getComputedStyle(el), fg0 = parse(s.color); if (!fg0) continue
+    const size = parseFloat(s.fontSize), weight = Number(s.fontWeight) || 400
+    const bg = bgOf(el), fg = mix(fg0, bg), a = lum(fg), b = lum(bg), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+    if (ratio < (size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5)) { const key = hex(fg) + ' on ' + hex(bg); fails[key] ||= { ratio: Math.round(ratio * 100) / 100, n: 0, eg: short(text) }; fails[key].n++ }
+  }
+  out.contrast = Object.entries(fails).map(([k, v]) => k + ' ' + v.ratio + ':1, ' + v.n + '곳, 예: ' + v.eg)
+  if (${TOUCH}) {
+    for (const el of document.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary')) {
+      if (!seen(el) || el.closest('svg')) continue
+      const hit = (el.type === 'checkbox' || el.type === 'radio') && el.closest('label') ? el.closest('label') : el, r = hit.getBoundingClientRect()
+      if (r.height < ${MIN} - 0.5 || r.width < 23.5) out.small.push(Math.round(r.width) + 'x' + Math.round(r.height) + ' ' + (String(el.className).split(' ')[0] || el.tagName.toLowerCase()) + ' ' + short(hit.innerText || el.value || el.getAttribute('aria-label') || ''))
+    }
+  }
+  return out
+})()`
+
+const rows = [], errors = []
+// 지금 화면을 재고(먼저) 전체 높이로 그림을 남긴다(뒤). 그림은 OUT 폴더의 audit-폭-이름.png
+async function record(name) {
+  await sleep(250)
+  const m = await evaluate(MEASURE)
+  if (!m) throw new Error(`${name}: 화면을 재지 못했습니다`)
+  if (AXE) {
+    if (!(await evaluate("typeof window.axe === 'object'"))) await send("Runtime.evaluate", { expression: AXE })
+    m.axe = await evaluate("axe.run(document, { resultTypes: ['violations'] }).then((r) => r.violations.map((v) => v.impact + ' ' + v.id + ' ' + v.nodes.length + '곳'))")
+  }
+  const height = Math.min(Math.max(await evaluate("document.documentElement.scrollHeight"), HEIGHT), 3000)
+  await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height, deviceScaleFactor: 1, mobile: false }); await sleep(350)
+  const shot = await send("Page.captureScreenshot", { format: "png" })
+  writeFileSync(`${OUT}/${TAG}-${name}.png`, Buffer.from(shot.result.data, "base64"))
+  await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false }); await sleep(150)
+  rows.push({ name, ...m })
+  console.log(`${name.padEnd(16)} 시작 ${String(m.x ?? "-").padStart(4)}px  넘침 ${m.overflowX}  대비 미달 ${m.contrast.length}${TOUCH ? `  작은 곳 ${m.small.length}` : ""}`)
+}
+
+try {
+  let targets; for (let i = 0; i < 60; i++) { try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); break } catch { await sleep(250) } }
+  if (!targets) throw new Error(`Edge 디버깅 포트 ${PORT}에 붙지 못했습니다. EDGE(${EDGE})와 PROFILE(${PROFILE})을 확인하세요`)
+  ws = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl)
+  await new Promise((r) => ws.addEventListener("open", r))
+  ws.addEventListener("message", (e) => {
+    const m = JSON.parse(e.data)
+    if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id) }
+    if (m.method === "Page.javascriptDialogOpening") send("Page.handleJavaScriptDialog", { accept: true }) // '저장하지 않았습니다' 확인 창: 그냥 나간다(적은 것이 없다)
+    if (m.method === "Runtime.exceptionThrown") errors.push(JSON.stringify(m.params.exceptionDetails).slice(0, 200))
+  })
+  await send("Page.enable"); await send("Runtime.enable")
+  if (TOUCH) await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 })
+  await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false })
+  await go("/login")
+  if (!(await waitFor("!!document.querySelector('input[type=email]')"))) throw new Error(`로그인 화면이 열리지 않습니다. 서버 둘이 켜져 있는지, BASE(${BASE})가 맞는지 확인하세요`)
+  await record("login")
+  await fill("input[type=email]", "seoyeon@school.kr"); await fill("input[type=password]", PASSWORD)
+  await evaluate("document.querySelector('button[type=submit]').click()")
+  if (!(await waitFor("location.pathname === '/'", 8000))) throw new Error("로그인하지 못했습니다. seed 계정(seoyeon@school.kr)이 있는 DB인지, DEMO_PASSWORD가 맞는지 확인하세요")
+  await waitFor("!!document.querySelector('.dash-columns')"); await record("home")
+  await evaluate("document.querySelector('.alerts-button')?.click()"); await sleep(500); await record("home-alerts")
+  await evaluate("document.querySelector('.manage-button')?.click()"); await sleep(600); await record("home-manage")
+  await go("/schedule"); await waitFor("!!document.querySelector('.calendar-grid')"); await record("schedule")
+  await evaluate("document.querySelector('.calendar-cell[aria-current]')?.click()"); await sleep(600); await record("schedule-day")
+  await go("/students"); await waitFor("!!document.querySelector('.student-table')"); await record("students")
+  await go("/students/new"); await waitFor("!!document.querySelector('form.register-one')"); await record("register")
+  const students = await evaluate(authed("/api/students"))
+  const haru = students.find((r) => r.display_code === "2-1-07"), noCase = students.find((r) => r.latest_case === null)
+  if (!haru?.latest_case) throw new Error("2-1-07 학생의 케이스가 없습니다. seed 직후의 DB에서 돌려 주세요")
+  await go(`/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.note-list, .note-form')"); await waitFor("!!document.querySelector('.history')"); await record("case")
+  await clickText(".notes-head button", "상담일지 추가"); await waitFor("!!document.querySelector('.modal form')", 4000); await record("case-log")
+  if (noCase) { await go(`/students/${noCase.id}`); await waitFor("!!document.querySelector('.history')"); await record("student") }
+  await clickText("button, a", "학생 정보"); await sleep(600); await record("student-info")
+  await go(`/assess?student=${haru.id}`); await waitFor("!!document.querySelector('.picked-student')"); await record("assess-start")
+  await go("/assess/class"); await sleep(700); await record("class-start")
+  const history = await evaluate(authed(`/api/students/${haru.id}/runs`))
+  const run = (history.runs ?? []).find((r) => r.finished_at) // 채점까지 끝난 실시
+  if (run) { await go(`/runs/${run.id}`); await sleep(900); await record("result") }
+  await go("/exports"); await waitFor("!!document.querySelector('.export-tabs')"); await record("exports")
+  const tabs = await evaluate("document.querySelectorAll('.export-tabs button, .export-tabs a').length")
+  for (let i = 1; i < tabs; i++) { await evaluate(`document.querySelectorAll('.export-tabs button, .export-tabs a')[${i}].click()`); await sleep(700); await record(`exports-${i + 1}`) }
+  await go("/settings"); await sleep(1200); await record("settings")
+  await go("/assessments"); await sleep(900); await record("assessments")
+  await go("/assessments/new"); await sleep(900); await record("assessment-new")
+  await go("/planned"); await sleep(500); await record("planned")
+
+  // 판정: 못 미친 줄을 그 아래에 화면 이름과 함께 보여 준다(열두 줄까지)
+  const failed = []
+  const check = (label, ok, detail) => { console.log(`${ok ? "PASS" : "FAIL"} ${label}`); if (!ok) { failed.push(label); for (const line of detail.slice(0, 12)) console.log("     " + line) } }
+  const inside = rows.filter((r) => r.x !== null) // 로그인 화면은 사이드바 틀 밖이라 뺀다
+  check("본문이 시작하는 자리가 모든 상담사 화면에서 같다", new Set(inside.map((r) => r.x)).size === 1, inside.map((r) => `${r.name} ${r.x}px`))
+  check("가로 넘침 없음", rows.every((r) => r.overflowX === 0), rows.filter((r) => r.overflowX !== 0).map((r) => `${r.name} ${r.overflowX}px`))
+  check("글자 대비 4.5:1 이상(일부러 흐리게 둔 곳은 빼고)", rows.every((r) => r.contrast.length === 0), rows.flatMap((r) => r.contrast.map((c) => `${r.name}: ${c}`)))
+  if (TOUCH) check(`누르는 곳의 높이 ${MIN}px 이상, 폭 24px 이상`, rows.every((r) => r.small.length === 0), rows.flatMap((r) => r.small.map((s) => `${r.name}: ${s}`)))
+  if (AXE) {
+    const found = new Map()
+    for (const r of rows) for (const v of r.axe || []) { const key = v.split(" ").slice(0, 2).join(" "); found.set(key, (found.get(key) || 0) + 1) }
+    console.log(`axe-core 규칙(참고, 판정에는 넣지 않는다): ${found.size === 0 ? "걸린 것 없음" : `${found.size}가지`}`)
+    for (const [key, n] of found) console.log(`     ${key}: 화면 ${n}개`)
+  }
+  if (errors.length > 0) { console.log("화면 오류:"); for (const e of [...new Set(errors)].slice(0, 5)) console.log("     " + e) }
+  writeFileSync(`${OUT}/${TAG}.json`, JSON.stringify(rows, null, 1))
+  console.log(`화면 ${rows.length}개, 폭 ${WIDTH}px${TOUCH ? ", 터치 환경" : ""}. 그림과 ${TAG}.json은 ${OUT}`)
+  if (failed.length > 0) process.exitCode = 1
+} catch (err) {
+  console.error(String(err?.message ?? err))
+  process.exitCode = 1
+} finally { try { await send("Browser.close") } catch { /* 붙지 못했거나 이미 닫혔다 */ } process.exit(process.exitCode ?? 0) }

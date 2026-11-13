@@ -187,7 +187,9 @@ function SchedulePage() {
                 <span className="calendar-date">{Number(day.slice(8, 10))}</span>
                 {list.slice(0, CELL_LINES).map((item) => (
                   <span key={item.id} className="calendar-item" data-status={item.status} data-late={isLate(item)}>
-                    {clockText(item.starts_at)} <KindIcon kind={item.kind} />{scheduleHead(item)}
+                    {/* 칸이 좁아 뒤가 잘리므로 이름을 앞에, 자리(학년-반-번호)는 뒤에 흐리게 (F22-b). 전엔 자리가 앞이라 '2-1-…'만 보이고 이름이 안 보였다.
+                        이름만 쓰지 않는 규칙(동명이인, 4-9)은 그대로다: 자리가 뒤에 붙고, 날짜 창과 목록에서는 '2-1-07 강하루' */}
+                    {clockText(item.starts_at)} <KindIcon kind={item.kind} />{item.student ? <>{item.student.name} <span className="calendar-code">{item.student.display_code}</span></> : scheduleHead(item)}
                   </span>
                 ))}
                 {list.length > CELL_LINES && <span className="calendar-more">+{list.length - CELL_LINES}</span>}
