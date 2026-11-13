@@ -21,9 +21,11 @@ function check(name, ok, detail = "") { total++; if (ok) passed++; console.log(`
 
 // ── 정적 검사 ① 소스의 <button>마다 className에 계층 클래스가 있는가 — 조건에 따라서만 그려지는 단추까지 본다.
 // TypeScript 파서로 읽으므로 주석 · 문자열 속 따옴표나 '<button'에 흔들리지 않는다. className을 낱말로 나눠 이름이 꼭 맞아야 한다('period-chip'은 'chip'이 아니다).
-// 예외: 달력 칸(calendar-cell)과 학생 검사 화면 단추(take-*)는 자기 모양, 로그인 · 잠금 창의 제출 단추(type="submit")는 '.login form button' 모양
-const TIERS = new Set(["fill-button", "line-button", "link-button", "chip", "calendar-cell", "take-primary", "take-skip", "take-exit", "go-number"])  // go-number: 학생 PC의 출석번호 버튼(F7) — 손가락 크기의 고르기 칸
-const SUBMIT_EXEMPT = ["pages/LoginPage.tsx", "components/SessionExpired.tsx"]
+// 예외: 자기 모양을 가진 버튼은 그 이름으로 통과한다. 달력 칸(calendar-cell), 학생 검사 화면 버튼(take-*), 출석번호 버튼(go-number),
+// 그림검사 기록 창의 탭(drawing-tab)과 그림을 크게 보는 버튼(drawing-slot-view, 그림 자체가 버튼이다). 자기 모양 버튼은 태블릿 크기 규칙도 따로 받아야 한다(index.css의 pointer: coarse).
+// 제출 버튼(type="submit")이 '.login form button' 모양을 쓰는 화면도 예외다: 로그인, 첫 등록, 백업에서 복원, 잠금 창
+const TIERS = new Set(["fill-button", "line-button", "link-button", "chip", "calendar-cell", "take-primary", "take-skip", "take-exit", "go-number", "drawing-tab", "drawing-slot-view"])
+const SUBMIT_EXEMPT = ["pages/LoginPage.tsx", "pages/SetupPage.tsx", "pages/RestorePage.tsx", "components/SessionExpired.tsx"]
 function tsxFiles(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)
@@ -57,7 +59,7 @@ for (const file of tsxFiles(srcDir)) {
   }
   visit(source)
 }
-check(`소스: 계층 클래스 없는 <button> 없음(${buttons}개 — 로그인 · 잠금 창 제출 단추만 예외)`, buttons > 0 && untiered.length === 0, untiered.join(" "))
+check(`소스: 계층 클래스 없는 <button> 없음(${buttons}개, 예외는 로그인 모양의 제출 버튼과 자기 모양 버튼)`, buttons > 0 && untiered.length === 0, untiered.join(" "))
 
 // ── 정적 검사 ② index.css에 원소 선택자로 단추 모양을 주는 규칙(.note-form button 같은)이 없는가 — 특이도가 계층 클래스보다 높아서
 // 클래스를 바르게 달아도 모양을 덮는다. 선택자를 쉼표로 나눠 마지막 덩어리에 'button'이 있으면 잡는다. '.login form button'만 예외
@@ -188,11 +190,11 @@ try {
   await audit("헤더 관리 창", "!!document.querySelector('.manage-panel') && !document.querySelector('.manage-status').textContent.includes('불러오는 중')", await click(".manage-button"))
   await click(".manage-button"); await sleep(200)
 
-  // 학생 목록 · '담당 없음' · 학생 등록
+  // 학생 목록, '종결' 탭, 학생 등록. 전의 '담당 없음' 선택 버튼은 진행 상태 탭(진행중, 종결, 전체)으로 바뀌었다 (F18-g, 검사는 F22-c에서 맞춤)
   await go(`${BASE}/students`)
   await audit("학생 목록", "!!document.querySelector('.student-table')")
-  await go(`${BASE}/students?unassigned=1`)
-  await audit("학생 목록 '담당 없음'", "!!document.querySelector('.free-chip[aria-pressed=true]') && !document.querySelector('.students').textContent.includes('불러오는 중')") // 시연 데이터엔 담당 없는 학생이 없어 빈 문구
+  await go(`${BASE}/students?tab=closed`)
+  await audit("학생 목록 '종결' 탭", "document.querySelector('.students-tabs .chip[aria-pressed=true]')?.textContent.startsWith('종결') && !document.querySelector('.students').textContent.includes('불러오는 중')")
   await go(`${BASE}/students/new`)
   await audit("학생 등록", "!!document.querySelector('input[name=file]')")
 

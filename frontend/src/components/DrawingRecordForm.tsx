@@ -280,7 +280,8 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
         {examples.length > 0 && (
           <div className="drawing-examples" aria-label="질문 예시">
             <span>예시</span>
-            {examples.map((question) => <button key={question} type="button" onClick={() => insertQuestion(question)}>{question}</button>)}
+            {/* 예시 질문은 선택 버튼(chip) 모양으로 (F22-c). 종류 클래스가 없으면 태블릿에서 누르는 자리가 커지지 않는다(전엔 높이 26px) */}
+            {examples.map((question) => <button key={question} type="button" className="chip" onClick={() => insertQuestion(question)}>{question}</button>)}
           </div>
         )}
       </fieldset>

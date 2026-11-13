@@ -1,5 +1,5 @@
-// F4-4: 아이콘 · 알림 단계 이름 지킴이 — 그림(위험도 게이지 · 일정 종류 이모지 — 이모지는 index.css에서 CSS로)은 늘 글자와 같이(낭독기엔 숨김), 알림 단계 글자('위기 응답' · '확인 권장')는 labels.ts 한 곳에서,
-// 위험도 게이지 · 달력 칸 이름의 '지난 일정 N건' · 머리말 '알림' 단추(위기 응답이면 수 배지 점토색)가 서버 값과 맞는지 본다. 시연 데이터(seed)가 든 서버에서 — seed 바로 뒤(확인 안 한 위기 응답 알림이 있을 때).
+// F4-4: 아이콘과 알림 단계 이름 자동 검사. 그림(일정 종류 이모지, 위험도 게이지)은 늘 글자와 같이 쓰고 스크린 리더엔 숨긴다(이모지는 index.css에서 CSS로 그린다). 알림 단계 글자('위기 응답', '확인 권장')는 labels.ts 한 곳에서 온다.
+// 학생 목록 표가 글자로만 알리는지(F18-g부터 게이지 없음, F22-c에서 검사를 맞춤), 달력 칸 이름의 '지난 일정 N건', 헤더 '알림' 버튼(위기 응답이면 수 배지 점토색)이 서버 값과 맞는지 본다. seed 바로 뒤의 서버에서 돌린다(확인 안 한 위기 응답 알림이 있어야 한다).
 // 환경변수: BASE · EDGE · PROFILE · DEMO_PASSWORD (scenario.mjs와 같음)
 import { spawn } from "node:child_process"
 import { readdirSync, readFileSync, statSync } from "node:fs"
@@ -107,14 +107,15 @@ try {
 
   // 홈: 게이지(진행 중 줄만, 막대 높이로 센 칸 수 = 위험도) · 알림 줄의 단계 글자 · 머리말 '알림' 단추(위기 응답이면 수 배지 점토색 · 이름에 수, 글자 뱃지 없음)
   await auditMarks("홈")
-  // 학생 목록: 게이지(진행 중 줄만, 막대 높이로 센 칸 수 = 위험도) — 담당 학생 표는 홈이 아니라 여기(결정 60)
+  // 학생 목록 (F18-g, 결정 93): 다른 상담 도구의 내담자 목록처럼 여덟 칸의 글자 표다. 위험도 게이지와 이모지는 없고, 관심군과 자살위험은 종류마다 다른 글자로 알린다(색만으로 알리지 않는다)
   await go(`${BASE}/students`); await waitFor("document.querySelectorAll('.students .student-table tbody tr').length > 0"); await sleep(400)
-  await auditMarks("학생 목록")
-  const gauges = await evaluate(`[...document.querySelectorAll('.students .student-table .risk')].map((risk) => ({
-    risk: risk.dataset.risk, closed: risk.dataset.closed === 'true', text: risk.textContent,
-    bars: risk.querySelector('svg.risk-gauge') ? [...risk.querySelectorAll('svg.risk-gauge rect')].filter((bar) => bar.getBBox().height > 2).length : null }))`)
-  const BARS = { crisis: 4, elevated: 3, watch: 2, none: 1 }
-  check("학생 목록 표: 진행 중 줄의 게이지 칸 수 = 위험도, 종결 줄엔 게이지 없음, 칸 글자는 위험도 이름만", gauges.length > 0 && gauges.every((g) => (g.closed ? g.bars === null : g.bars === BARS[g.risk]) && ["위기", "주의", "관찰", "일반"].includes(g.text)), gauges)
+  const table = await evaluate(`(() => { const t = document.querySelector('.students .student-table'); return {
+    heads: [...t.querySelectorAll('thead th')].map((th) => th.textContent), marks: t.querySelectorAll('svg, .kind-emoji').length,
+    flags: [...t.querySelectorAll('tbody .flag')].map((flag) => [flag.dataset.flag, flag.textContent]) } })()`)
+  const HEADS = ["이름", "학년도", "학반번호", "성별", "정서행동특성검사", "자살위험", "마지막 상담일", "다음 일정"]
+  check("학생 목록 표: 표 머리 여덟 칸 그대로, 그림(게이지, 이모지) 없이 글자로만", JSON.stringify(table?.heads) === JSON.stringify(HEADS) && table.marks === 0, { heads: table?.heads, marks: table?.marks })
+  const FLAG_TEXT = { general: "일반관리군", priority: "우선관리군", suicide: "자살위험" }
+  check("학생 목록 표: 관심군과 자살위험 표시는 종류마다 정해진 글자(색만으로 알리지 않는다)", (table?.flags.length ?? 0) > 0 && table.flags.every(([kind, text]) => FLAG_TEXT[kind] === text), table?.flags ?? "no result")
   const LEVEL = Object.fromEntries([["crisis", alertWords[0]], ["check", alertWords[1]]])
   // 알림 줄의 단계 글자: 홈엔 알림 내역이 없으니(결정 60) 헤더 '알림' 창을 열어 본다
   await go(`${BASE}/`); await waitFor("!!document.querySelector('.dash-columns')"); await sleep(300)

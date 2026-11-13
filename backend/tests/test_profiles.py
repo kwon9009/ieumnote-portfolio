@@ -98,8 +98,8 @@ def test_new_school_then_start_and_stop(home):
         state = get_json(f"http://127.0.0.1:{profile.port}/api/system/state", token)
         assert state["installed"] and state["school"]["slug"] == profile.slug and state["lan_url"] is None and state["stt"]["ready"] is False   # 설치형 — 학교 설정에 '이 PC의 학교' 칸
         with pytest.raises(urllib.error.HTTPError) as refused:
-            urllib.request.urlopen(f"http://127.0.0.1:{profile.port}/docs", timeout=5)
-        assert refused.value.code == 404   # prod — API 문서 닫힘
+            urllib.request.urlopen(f"http://127.0.0.1:{profile.port}/openapi.json", timeout=5)
+        assert refused.value.code == 404   # prod: API 문서 닫힘. 문서의 원본(주소 목록)으로 확인한다. frontend/dist가 있는 PC에서는 /docs 주소를 화면(index.html)이 받아 404가 아니다 (F22-c)
         assert (profile.db_path.parent / "ieumnote.db.server-lock").exists()
     finally:
         boot.stop_server(process)

@@ -60,7 +60,7 @@ try {
   const a07 = await evaluate(`${api("/api/students")}.then((rows) => rows.find((r) => r.display_code === '2-1-07'))`)
   const c11 = await evaluate(`${api("/api/students")}.then((rows) => rows.find((r) => r.latest_case === null))`)
   await go(`${BASE}/students`); await waitFor("!!document.querySelector('.student-table')") // 등록 화면(위)에서 학생 목록으로 돌아와서 — 등록 화면엔 학생 표가 없다 (F4-3에서 고침)
-  await evaluate("[...document.querySelectorAll('.student-table a')].find((a) => a.textContent === '2-1-07 강하루').click()")
+  await evaluate("[...document.querySelectorAll('.student-table tbody tr')].find((row) => row.querySelector('.code')?.textContent === '2-1-07').querySelector('.student-name a').click()") // 이름 칸의 링크. 자리(2-1-07)는 따로 있는 칸이다 (F18-g, F22-c에서 맞춤)
   await waitFor("/^\\/cases\\/\\d+$/.test(location.pathname) && !!document.querySelector('.note-list, .note-form')")
   await waitFor("!!document.querySelector('.history') && !!document.querySelector('.case-next')") // 다음 일정 · 검사 이력은 케이스를 받은 뒤 따로 받는다 — 둘 다 온 뒤에 글을 받는다 (F4-3 검토)
   dump("case", await text()); await shot("42d-case.png", WIDTH, 1100)

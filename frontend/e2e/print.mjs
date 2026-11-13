@@ -1,7 +1,7 @@
-// F4-4-b: 인쇄 자동 검사 — 인쇄 규칙이 index.css 끝의 @media print 한 곳에만 있는지(visibility 없음 · 그 밖의 @media는 모두 screen),
-// 인쇄 모드(CDP Emulation.setEmulatedMedia — 종이에 찍지 않고 인쇄용 CSS만 켠다)로 케이스 · 결과 화면은 보이는 기록만 1단으로, 홈 · 학생 목록 · 월간 일정은 빈 종이로,
-// 잠금 중엔 잠금 창만 나오는지 본다. 시연 데이터(seed)가 든 서버에서 — seed 바로 뒤(확인 안 한 위기 응답 알림이 있을 때). 2-1-07의 지운 일지 하나를 잠깐 되살려
-// (일지 6건이어야 '이전 일지 N건 보기'가 생긴다) 보고 다시 지운다(접속기록엔 되살림 · 지움 두 줄이 남는다). 환경변수: BASE · EDGE · PROFILE · DEMO_PASSWORD (scenario.mjs와 같음)
+// F4-4-b: 인쇄 자동 검사. 인쇄 규칙이 index.css 끝의 @media print 한 곳에만 있는지(visibility 없음, 그 밖의 @media는 모두 screen),
+// 인쇄 모드(CDP Emulation.setEmulatedMedia: 종이에 찍지 않고 인쇄용 CSS만 켠다)로 케이스와 결과 화면은 보이는 기록만 1단으로, 홈, 학생 목록, 월간 일정은 빈 종이로,
+// 잠금 중엔 잠금 창만 나오는지 본다. seed 바로 뒤의 서버에서 돌린다(확인 안 한 위기 응답 알림이 있어야 한다). 기록은 고치지 않는다(접속기록에 로그인과 잠금 줄만 남는다).
+// 환경변수: BASE, EDGE, PROFILE, DEMO_PASSWORD (scenario.mjs와 같음)
 import { spawn } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
@@ -44,8 +44,8 @@ const printing = async (on) => { await send("Emulation.setEmulatedMedia", { medi
 // 보이는가 = 상자 크기가 0이 아니다(display:none이면 0). SHOWN(선택자) → 보이는 요소들
 const SHOWN = `((sel) => [...document.querySelectorAll(sel)].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 }))`
 const count = (selectors) => evaluate(`Object.fromEntries(${JSON.stringify(selectors)}.map((sel) => [sel, ${SHOWN}(sel).length]))`)
-// 인쇄에 남으면 안 되는 것: 버튼과 링크 버튼(버튼 종류 클래스 — 남기는 것은 '이전 일지 N건 보기'뿐) · 입력 양식 · 입력창 · 페이지 번호 · 선택 버튼 · 준비 중 · 지운 일지 · 헤더(시연 표시만 남는다)
-const CONTROLS = `[...${SHOWN}('.app-main :is(button:not(.notes-more), .fill-button, .line-button, .link-button:not(.notes-more), form, input, textarea, .pager, .chip, .soon-item, .discarded-notes, li.note-discarded)'),
+// 인쇄에 남으면 안 되는 것: 버튼과 링크 버튼(버튼 종류 클래스), 입력 양식, 입력창, 페이지 번호, 선택 버튼, 준비 중, 지운 일지, 헤더(시연 표시만 남는다)
+const CONTROLS = `[...${SHOWN}('.app-main :is(button, .fill-button, .line-button, .link-button, form, input, textarea, .pager, .chip, .soon-item, .discarded-notes, li.note-discarded)'),
   ...${SHOWN}('.app-header > :not(.server-status[data-status=demo])')].map((el) => el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0] + ' ' + el.textContent.trim().slice(0, 12))`
 
 try {
@@ -69,17 +69,14 @@ try {
   const caseUrl = `${BASE}/cases/${haru.latest_case.id}`
   const caseReady = "!!document.querySelector('.case-side .history-title') && !!document.querySelector('.trend-chart') && !!document.querySelector('.note-list')"
 
-  // 케이스 ①: 일지 6건 — 인쇄에 남는 일지 수 + '이전 일지 N건 보기'의 N = '상담일지 N건'(빠진 일지가 있다는 표시가 남는다)
-  const before = (await api("GET", `/api/cases/${haru.latest_case.id}`)).body
-  const revived = before.notes.length <= 5 ? before.discarded_notes[0]?.id ?? null : null
-  if (revived !== null) await api("POST", `/api/notes/${revived}/restore`)
+  // 케이스 ①: 상담일지는 열 건씩 페이지로 나뉜다(F18-g). 인쇄에는 화면에 보이던 페이지의 일지가 그대로 남고 페이지 번호는 빠진다. 제목의 'N건'은 전체 수다.
+  // 전에는 '이전 일지 N건 보기' 버튼을 보려고 지운 일지 하나를 되살렸다 다시 지웠다. 그 버튼이 페이지 번호로 바뀌어 이제 기록을 건드리지 않는다 (F22-c)
   await go(caseUrl); await waitFor(caseReady)
   await printing(true)
-  const more = await evaluate(`(() => { const h3 = [...document.querySelectorAll('.case-main h3, .case h3')].find((h) => /^상담일지 \\d+건/.test(h.textContent)); const btn = document.querySelector('.notes-more')
-    return { total: Number(h3?.textContent.match(/(\\d+)건/)?.[1] ?? -1), printed: ${SHOWN}('.note-list:not(#discarded-notes) > li.note').length, rest: Number(btn?.textContent.match(/(\\d+)건/)?.[1] ?? -1), shown: ${SHOWN}('.notes-more').length } })()`)
+  const notes = await evaluate(`(() => { const h3 = [...document.querySelectorAll('.case-main h3, .case h3')].find((h) => /^상담일지 \\d+건/.test(h.textContent))
+    return { total: Number(h3?.textContent.match(/(\\d+)건/)?.[1] ?? -1), printed: ${SHOWN}('.note-list:not(#discarded-notes) > li.note').length, pager: ${SHOWN}('.pager').length } })()`)
   await printing(false)
-  if (revived !== null) await api("DELETE", `/api/notes/${revived}`) // 되살린 일지를 다시 지운다 — seed 그대로
-  check("케이스 인쇄(일지 6건): '이전 일지 N건 보기'가 남고 인쇄된 일지 + N = '상담일지 N건'", more.total > 5 && more.shown === 1 && more.printed + more.rest === more.total, { revived, ...more })
+  check("케이스 인쇄: 보이던 페이지의 상담일지가 그대로 남고(한 페이지에 열 건까지) 페이지 번호는 빠짐", notes.total > 0 && notes.printed === Math.min(notes.total, 10) && notes.pager === 0, notes)
 
   // 케이스 ②: 화면은 2단 → 인쇄는 1단. 지운 일지를 펼친 채로 — 기록(이름 줄 · 위험도 · 상태 표시줄 · 다음 일정 · 일지 · 검사 이력 · 그래프)은 남고 버튼 · 지운 일지는 빠진다
   await go(caseUrl); await waitFor(caseReady)
