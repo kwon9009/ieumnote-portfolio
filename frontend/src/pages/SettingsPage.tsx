@@ -15,6 +15,19 @@ const MONTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] // 2학기 시작은 1학기(3�
 const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 const MAX_PERIODS = 10
 const two = (n: number) => String(n).padStart(2, "0")
+const BRIEF_MS = 5000
+
+// 저장한 뒤의 '저장했습니다.'는 5초 떴다가 사라진다 (F22-g, 요구 사항 2026-11-14): 저장한 지 오래된 화면에 글이 남아 있지 않게.
+// 잠깐 뜨는 알림(components/Toast.tsx)과 같은 시간이다. 읽고 따라 해야 하는 긴 안내(계정을 만든 뒤, 백업 파일을 받은 뒤)는 지우지 않는다
+function useBrief(on: boolean, set: (next: boolean) => void) {
+    useEffect(() => {
+        if (!on) {
+            return
+        }
+        const timer = window.setTimeout(() => set(false), BRIEF_MS)
+        return () => window.clearTimeout(timer)
+    }, [on, set])
+}
 
 // 받기 · 설치 작업의 진행(F16-b): 도는 동안 막대와 문장, 끝나면 문장, 못 하면 점토색 한 줄
 function Progress({ job }: { job: JobState }) {
@@ -83,6 +96,8 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
     const [meBusy, setMeBusy] = useState(false)
     const [meDone, setMeDone] = useState(false)
     const [meError, setMeError] = useState("")
+    useBrief(schoolDone, setSchoolDone)
+    useBrief(meDone, setMeDone)
     const [ai, setAi] = useState<AssistantStatus | null>(null) // AI 도우미 연결 상태 (F13) — 보기만. 설정은 서버의 .env(LLM_URL · LLM_MODEL)
     useEffect(() => {
         getAssistantStatus().then(setAi).catch(() => setAi({ available: false, model: "", reason: "AI 도우미 상태를 받지 못했습니다.", label: null }))
@@ -450,10 +465,11 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
         <>
             <div className="settings-actions">
                 <button type="submit" className="fill-button" disabled={schoolBusy}>저장</button>
-                <span className="muted" role="status">{schoolDone ? "저장했습니다." : ""}</span>
+                {/* '최근 수정'이 버튼 바로 옆 제자리에 있고 시각만 바뀐다. '저장했습니다.'는 그 오른쪽에 잠깐 뜬다 (F22-g): 전엔 글이 사이에 끼어 '최근 수정'이 옆으로 밀렸다 */}
                 {settings?.school.updated_at && settings.school.updated_by && (
                     <span className="muted settings-updated">최근 수정: {settings.school.updated_by} {dayText(settings.school.updated_at, today)} {clockText(settings.school.updated_at)}</span>
                 )}
+                <span className="settings-saved" role="status">{schoolDone ? "저장했습니다." : ""}</span>
             </div>
             {schoolError && <p className="form-error">{schoolError}</p>}
         </>
@@ -545,7 +561,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
                         </div>
                         <div className="settings-actions">
                             <button type="submit" className="fill-button" disabled={meBusy}>저장</button>
-                            <span className="muted" role="status">{meDone ? "저장했습니다." : ""}</span>
+                            <span className="settings-saved" role="status">{meDone ? "저장했습니다." : ""}</span>
                         </div>
                         {meError && <p className="form-error">{meError}</p>}
                     </form>

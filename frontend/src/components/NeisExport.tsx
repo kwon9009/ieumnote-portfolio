@@ -133,12 +133,12 @@ function NeisExport() {
       {list !== null && (
         <>
           <div className="export-actions">
-            <button type="button" className="fill-button" disabled={busy || list.ready === 0} onClick={download}>엑셀 다운로드 ({list.ready}줄)</button>
+            <button type="button" className="fill-button" disabled={busy || list.ready === 0} onClick={download}>엑셀 다운로드</button>
             {toMark.length > 0 && (
-              <button type="button" className="line-button" disabled={busy} onClick={() => mark(toMark, true)}>나이스에 올렸음 ({toMark.length}줄)</button>
+              <button type="button" className="line-button" disabled={busy} onClick={() => mark(toMark, true)}>나이스에 올렸음</button>
             )}
-            {list.fill > 0 && <span className="export-issue">채울 줄 {list.fill}</span>}
-            {list.uploaded > 0 && <span className="muted">올린 줄 {list.uploaded}</span>}
+            {/* 줄 수는 적지 않는다 (F22-g, 요구 사항 2026-11-14). 채울 줄은 파일에서 빠지므로 있다는 것만 알린다. 어느 줄인지는 표의 상태 칸에 보인다 */}
+            {list.fill > 0 && <span className="export-issue">채울 줄 있음</span>}
           </div>
           {rows.length === 0 ? (
             <p className="muted">{period === "pending" ? "올릴 줄이 없습니다. 모두 올렸습니다." : "이 기간에 나이스 줄이 없습니다."}</p>

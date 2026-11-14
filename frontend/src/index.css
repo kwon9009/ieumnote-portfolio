@@ -6764,6 +6764,18 @@ p.assess-sheet {
     border: 0;
   }
 
+  /* 저장한 뒤 '최근 수정' 오른쪽에 5초 뜨는 글 (F22-g). '최근 수정'은 버튼 바로 옆 제자리에 있고 시각만 바뀐다. 숫자는 폭이 같은 글자라 시각이 바뀌어도 줄이 흔들리지 않는다 */
+  .settings-saved {
+    font-size: calc(14px + var(--type-up));
+    font-weight: 500;
+    color: var(--moss-deep);
+    white-space: nowrap;
+  }
+
+  .settings-updated {
+    font-variant-numeric: tabular-nums;
+  }
+
   .settings-backup,
   .settings-pc {
     overflow-wrap: anywhere;  /* 긴 폴더 경로가 패널 밖으로 넘치지 않게 */
