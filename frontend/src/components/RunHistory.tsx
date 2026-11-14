@@ -63,7 +63,7 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
         <p className="muted">아직 실시한 검사가 없습니다.</p>
       ) : (
         // tabIndex -1 : 쪽을 넘기면 표 머리로 올리면서 초점도 여기로 (Pager의 top)
-        <div ref={listTop} tabIndex={-1}>
+        <div className="history-rows" ref={listTop} tabIndex={-1}>
           <div className="history-row history-head">
             <span>실시일</span><span>검사</span><span>점수</span><span>비고</span>
           </div>
@@ -94,6 +94,43 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
           ) : null)}
           <Pager page={now} count={count} onPage={setPage} label="검사 이력 쪽" top={listTop} />
         </div>
+      )}
+      {/* 인쇄할 때만 나오는 표 (F22-h): 화면의 줄은 열 줄씩 페이지로 나뉘지만 종이에는 이력을 전부 싣고, 실시일은 연도까지 적는다.
+          케이스와 학생 화면의 인쇄용 서류(CaseSheet)와 같은 모양이다. 화면에는 보이지 않는다 */}
+      {rows.length > 0 && (
+        <table className="form-table case-sheet-table history-sheet">
+          <thead>
+            <tr><th>실시일</th><th>검사</th><th>점수</th><th>비고</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.key}>
+                <td className="nowrap">{row.date}</td>
+                {row.run && (
+                  <>
+                    <td>{row.run.assessment.name}</td>
+                    <td><b className="history-score">{row.run.total_score ?? "-"}</b> {bandText(row.run)}</td>
+                    <td><span className="history-note"><RunNote run={row.run} /></span></td>
+                  </>
+                )}
+                {row.external && (
+                  <>
+                    <td>{row.external.test_name} <span className="history-tag">외부</span></td>
+                    <td>{scorePreview(row.external)}</td>
+                    <td>{row.external.agency ?? ""}</td>
+                  </>
+                )}
+                {row.drawing && (
+                  <>
+                    <td>{KIND_LABEL[row.drawing.kind]} <span className="history-tag">그림</span></td>
+                    <td>{drawingSummary(row.drawing)}</td>
+                    <td>{row.drawing.minutes !== null ? `${row.drawing.minutes}분` : ""}</td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
       {(adding === "drawing" || editingDrawing !== null) && (
         <Modal labelledBy="drawing-record-title" onClose={close} className="form-modal drawing-modal">

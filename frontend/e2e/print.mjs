@@ -1,5 +1,6 @@
 // F4-4-b: 인쇄 자동 검사. 인쇄 규칙이 index.css 끝의 @media print 한 곳에만 있는지(visibility 없음, 그 밖의 @media는 모두 screen),
-// 인쇄 모드(CDP Emulation.setEmulatedMedia: 종이에 찍지 않고 인쇄용 CSS만 켠다)로 케이스와 결과 화면은 보이는 기록만 1단으로, 홈, 학생 목록, 월간 일정은 빈 종이로,
+// 인쇄 모드(CDP Emulation.setEmulatedMedia: 종이에 찍지 않고 인쇄용 CSS만 켠다)로 케이스와 학생 화면은 화면 대신 인쇄용 서류로(상담일지와 검사 이력 전부),
+// 결과 화면은 보이는 기록만 1단으로, 홈, 학생 목록, 월간 일정은 빈 종이로,
 // 잠금 중엔 잠금 창만 나오는지 본다. seed 바로 뒤의 서버에서 돌린다(확인 안 한 위기 응답 알림이 있어야 한다). 기록은 고치지 않는다(접속기록에 로그인과 잠금 줄만 남는다).
 // 환경변수: BASE, EDGE, PROFILE, DEMO_PASSWORD (scenario.mjs와 같음)
 import { spawn } from "node:child_process"
@@ -65,33 +66,45 @@ try {
   await evaluate("document.querySelector('button[type=submit]').click()")
   check("로그인 → 홈", await waitFor("location.pathname === '/' && !!document.querySelector('.dash-columns .memo-form')", 15000))  // 홈엔 표가 없다(결정 60). 메모 양식이 뜨면 다 그려진 것이다('내일 N건' 줄은 F22-e에서 뺐다)
 
-  const haru = (await api("GET", "/api/students")).body.find((row) => row.display_code === "2-1-07")
+  const students = (await api("GET", "/api/students")).body
+  const haru = students.find((row) => row.display_code === "2-1-07")
   const caseUrl = `${BASE}/cases/${haru.latest_case.id}`
   const caseReady = "!!document.querySelector('.case-side .history-title') && !!document.querySelector('.trend-chart') && !!document.querySelector('.note-list')"
 
-  // 케이스 ①: 상담일지는 열 건씩 페이지로 나뉜다(F18-g). 인쇄에는 화면에 보이던 페이지의 일지가 그대로 남고 페이지 번호는 빠진다. 전체 수는 서버 응답에서 센다(제목의 'N건'은 F22-e에서 뺐다).
-  // 전에는 '이전 일지 N건 보기' 버튼을 보려고 지운 일지 하나를 되살렸다 다시 지웠다. 그 버튼이 페이지 번호로 바뀌어 이제 기록을 건드리지 않는다 (F22-c)
-  const noteTotal = (await api("GET", `/api/cases/${haru.latest_case.id}`)).body.notes.length
+  // 케이스 ①: 화면의 상담일지와 검사 이력은 열 건씩 페이지로 나뉜다(F18-g). 종이에는 화면 대신 인쇄용 서류(CaseSheet와 검사 이력의 인쇄용 표)가 찍히고,
+  // 거기에는 일지와 이력이 전부 실린다 (F22-h, 결정 2026-11-13). 전체 수는 서버 응답에서 센다.
+  // seed의 케이스는 일지 5건, 이력 4줄이라 한 페이지뿐이다. 여러 페이지에서 보려면 heavy.mjs로 자료를 넣은 뒤 이 검사를 돌린다(README의 '대량 데이터 확인')
+  const detail = (await api("GET", `/api/cases/${haru.latest_case.id}`)).body
+  const noteTotal = detail.notes.length
+  const history = (await api("GET", `/api/students/${haru.id}/runs`)).body
+  const rowTotal = history.runs.length + history.external_results.length + history.drawing_records.length
   await go(caseUrl); await waitFor(caseReady)
+  const onScreen = await evaluate(`({ notes: ${SHOWN}('.note-list:not(#discarded-notes) > li.note').length, rows: ${SHOWN}('.history-row:not(.history-head)').length, sheet: ${SHOWN}('.case-sheet, .history-sheet').length })`)
   await printing(true)
-  const notes = await evaluate(`(() => ({ total: ${noteTotal}, printed: ${SHOWN}('.note-list:not(#discarded-notes) > li.note').length, pager: ${SHOWN}('.pager').length }))()`)
+  const onPaper = await evaluate(`({ entries: ${SHOWN}('.case-sheet-entry').length, rows: ${SHOWN}('.history-sheet tbody tr').length, screenParts: ${SHOWN}('.case-head, .case-main, .note-list, .history-rows, .pager').length })`)
   await printing(false)
-  check("케이스 인쇄: 보이던 페이지의 상담일지가 그대로 남고(한 페이지에 열 건까지) 페이지 번호는 빠짐", notes.total > 0 && notes.printed === Math.min(notes.total, 10) && notes.pager === 0, notes)
+  check("케이스 화면: 상담일지와 검사 이력은 한 페이지에 열 건까지, 인쇄용 서류는 보이지 않음", onScreen.notes === Math.min(noteTotal, 10) && onScreen.rows === Math.min(rowTotal, 10) && onScreen.sheet === 0, { noteTotal, rowTotal, onScreen })
+  check("케이스 인쇄: 화면 대신 서류가 찍히고 상담일지와 검사 이력이 전부 실림", noteTotal > 0 && rowTotal > 0 && onPaper.entries === noteTotal && onPaper.rows === rowTotal && onPaper.screenParts === 0, { noteTotal, rowTotal, onPaper })
 
-  // 케이스 ②: 화면은 2단 → 인쇄는 1단. 지운 일지를 펼친 채로 — 기록(이름 줄 · 위험도 · 상태 표시줄 · 다음 일정 · 일지 · 검사 이력 · 그래프)은 남고 버튼 · 지운 일지는 빠진다
+  // 케이스 ②: 지운 일지를 펼친 채로 인쇄한다. 서류의 제목, 인적사항 표, 구역의 제목 띠, 일지, 검사 이력의 표, 그래프는 남고 버튼과 지운 일지는 빠진다
   await go(caseUrl); await waitFor(caseReady)
   await evaluate("document.querySelector('.discarded-notes > button')?.click()")
   const opened = await waitFor("!!document.getElementById('discarded-notes')", 5000)
   const screenGrid = await evaluate("getComputedStyle(document.querySelector('.case-columns')).display")
   await printing(true)
-  const caseShown = await count([".case-head h2", ".risk-select", ".case-status", ".case-meta", ".case-next", ".note-list > li.note", "a.history-row", ".trend-chart svg"])
-  const caseState = await evaluate(`({ grid: getComputedStyle(document.querySelector('.case-columns')).display, meta: document.querySelector('.case-meta').innerText.trim(),
-    selects: [...document.querySelectorAll('.risk-select')].map((s) => getComputedStyle(s).appearance) })`)
+  const caseShown = await count([".case-sheet-title", ".case-sheet-table", ".case-sheet-bar", ".case-sheet-entry", ".history-title h3", ".history-sheet tbody tr", ".trend-chart svg"])
+  // 인적사항 표의 이름 칸과 값 칸, 이름 칸의 바탕. 회색 바탕은 인쇄 창의 '배경 그래픽'을 켜지 않아도 찍혀야 한다(print-color-adjust: exact)
+  const caseState = await evaluate(`(() => {
+    const cells = Object.fromEntries([...document.querySelectorAll('.case-sheet > .case-sheet-table:first-of-type th')].map((th) => [th.textContent, th.nextElementSibling.textContent]))
+    const label = getComputedStyle(document.querySelector('.case-sheet-table th'))
+    return { grid: getComputedStyle(document.querySelector('.case-columns')).display, cells, back: label.backgroundColor, exact: label.getPropertyValue('print-color-adjust') || label.getPropertyValue('-webkit-print-color-adjust') }
+  })()`)
   const caseControls = await evaluate(CONTROLS)
   check(`케이스 인쇄: 1단(화면은 ${screenGrid === "grid" ? "2단" : screenGrid})`, screenGrid === "grid" && caseState.grid !== "grid", caseState.grid)
-  check("케이스 인쇄: 이름 줄 · 위험도 · 상태 표시줄 · 다음 일정 · 일지 · 검사 이력 · 그래프가 남음", Object.values(caseShown).every((n) => n > 0), caseShown)
+  check("케이스 인쇄: 서류의 제목, 표, 구역의 제목 띠, 일지, 검사 이력의 표, 그래프가 남음", Object.values(caseShown).every((n) => n > 0), caseShown)
   check("케이스 인쇄(지운 일지 펼친 채): 버튼 · 링크 버튼 · 입력 양식 · 선택 버튼 · 준비 중 · 지운 일지 · 헤더가 빠짐", opened && caseControls.length === 0, { opened, caseControls })
-  check("케이스 인쇄: 선택 상자는 고른 글자만 · 상태 표시줄 끝에 ' · '가 남지 않음", caseState.selects.length > 0 && caseState.selects.every((a) => a === "none") && !caseState.meta.endsWith("·"), caseState)
+  check("케이스 인쇄: 인적사항 표에 이름, 학년-반-번호, 상담 기간, 위험도가 적히고 이름 칸의 회색 바탕은 배경 설정과 상관없이 찍힘", caseState.cells["이름"] === haru.name && caseState.cells["학년-반-번호"] === "2-1-07"
+    && caseState.cells["상담 기간"].startsWith(`${detail.opened_at.slice(0, 10)}~`) && ["위기", "주의", "관찰", "일반"].includes(caseState.cells["위험도"]) && caseState.back !== "rgba(0, 0, 0, 0)" && caseState.exact === "exact", caseState)
   await printing(false)
 
   // 헤더 '관리' 창(F5-2b)을 연 채 인쇄해도 창이 종이에 남지 않는다 — 헤더 묶음 안에 있어 헤더와 함께 빠진다
@@ -102,6 +115,17 @@ try {
   check("관리 창을 연 채 케이스 인쇄: 창 · 그 안 버튼이 남지 않음", manageOpen && manageShown === 0, { manageOpen, manageShown })
   await printing(false)
   await evaluate("document.querySelector('.manage-button')?.click()")
+
+  // 케이스 없는 학생의 화면 (F22-h): 같은 서류가 찍힌다. 기록은 전부 실리고 버튼과 페이지 번호는 빠진다. seed의 2-3-11은 기록이 한 건이다
+  const loose = students.find((row) => row.display_code === "2-3-11")
+  const looseTotal = (await api("GET", `/api/students/${loose.id}/notes`)).body.length
+  await go(`${BASE}/students/${loose.id}`); await waitFor("!!document.querySelector('.note-list')")
+  const looseScreen = await evaluate(`({ notes: ${SHOWN}('.note-list > li.note').length, sheet: ${SHOWN}('.case-sheet').length })`)
+  await printing(true)
+  const loosePaper = await evaluate(`({ title: ${SHOWN}('.case-sheet-title').length, entries: ${SHOWN}('.case-sheet-entry').length, screenParts: ${SHOWN}('.case-head, .quick-notes, .history-rows, .pager').length, controls: ${CONTROLS} })`)
+  await printing(false)
+  check("케이스 없는 학생 화면의 인쇄: 화면 대신 서류가 찍히고 기록이 전부 실림, 버튼과 페이지 번호는 빠짐", looseTotal > 0 && looseScreen.notes === Math.min(looseTotal, 10) && looseScreen.sheet === 0
+    && loosePaper.title === 1 && loosePaper.entries === looseTotal && loosePaper.screenParts === 0 && loosePaper.controls.length === 0, { looseTotal, looseScreen, loosePaper })
 
   // 결과 화면(위기 응답 실시): '위기 응답' 표시 · 알림 카드 · 문항 · '진단이 아닙니다'가 남고 '확인' · '← 돌아가기'는 빠진다 — 미확인 카드는 '미확인' 글자가 말한다
   const runs = (await api("GET", `/api/students/${haru.id}/runs`)).body.runs
@@ -121,7 +145,8 @@ try {
     await go(`${BASE}${path}`)
     if (!(await waitFor(`!!document.querySelector(${JSON.stringify(ready)})`))) { blank[path] = "안 뜸"; continue }
     await printing(true)
-    blank[path] = await evaluate(`${SHOWN}('.app-main *').length`)
+    // 시연 서버의 '시연용, 가상 데이터' 표시는 본문이 아니다. 종이에 남는 것이 맞으니 세지 않는다(F22-h: 시연 서버에서 돌리면 이 검사만 실패했다)
+    blank[path] = await evaluate(`${SHOWN}('.app-main *').filter((el) => !el.closest('.app-notices')).length`)
     await printing(false)
   }
   check("홈 · 학생 목록 · 월간 일정 인쇄: 빈 종이(본문이 하나도 안 보임)", Object.values(blank).every((n) => n === 0), blank)

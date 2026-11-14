@@ -5,6 +5,7 @@ import { CLASS_SESSION, HOME, RESULT, SCHEDULE, STUDENT_LIST, useGoBack } from "
 import { ApiError, discardNote, getCase, getStudentRuns, getStudentSchedule, restoreNote, updateCase, updateSchedule } from "../api"
 import Pager from "../components/Pager"
 import { pageCount } from "../paging"
+import CaseSheet from "../components/CaseSheet"
 import Clamp from "../components/Clamp"
 import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
@@ -191,6 +192,8 @@ function CaseView({ caseId }: { caseId: string }) {
   return (
     <section className="case case-wide">
       <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
+      {/* 인쇄할 때만 나오는 서류 (F22-h): 화면에는 보이지 않는다. 종이에는 아래의 화면 대신 이 양식과 검사 이력의 표가 찍힌다 */}
+      <CaseSheet student={detail.student} detail={detail} upcoming={upcoming} notes={detail.notes} sessions={sessions} />
 
       <div className="case-head">
         <h2>{detail.student.name}</h2>

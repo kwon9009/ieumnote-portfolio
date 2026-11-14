@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } 
 
 import { ApiError, discardNote, getStudentNotes, getStudentRuns } from "../api"
 import { CASE, CLASS_SESSION, HOME, RESULT, SCHEDULE, STUDENT_LIST, dropVisit, useGoBack } from "../back"
+import CaseSheet from "../components/CaseSheet"
 import Clamp from "../components/Clamp"
 import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
@@ -117,6 +118,8 @@ function StudentPage() {
   return (
     <section className="case">
       <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
+      {/* 인쇄할 때만 나오는 서류 (F22-h): 화면에는 보이지 않는다. 종이에는 아래의 화면 대신 이 양식과 검사 이력의 표가 찍힌다 */}
+      {notes !== null && <CaseSheet student={data.student} notes={notes} />}
       <div className="case-head">
         <h2>{data.student.name}</h2>
         <span className="muted student-seat">{data.student.display_code}</span>
