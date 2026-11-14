@@ -1,6 +1,6 @@
 // F4-4-b: 인쇄 자동 검사. 인쇄 규칙이 index.css 끝의 @media print 한 곳에만 있는지(visibility 없음, 그 밖의 @media는 모두 screen),
 // 인쇄 모드(CDP Emulation.setEmulatedMedia: 종이에 찍지 않고 인쇄용 CSS만 켠다)로 케이스와 학생 화면은 화면 대신 인쇄용 서류로(상담일지와 검사 이력 전부),
-// 결과 화면은 보이는 기록만 1단으로, 홈, 학생 목록, 월간 일정은 빈 종이로,
+// 결과 화면도 화면 대신 인쇄용 서류로(문항 전부), 홈, 학생 목록, 월간 일정은 빈 종이로,
 // 잠금 중엔 잠금 창만 나오는지 본다. seed 바로 뒤의 서버에서 돌린다(확인 안 한 위기 응답 알림이 있어야 한다). 기록은 고치지 않는다(접속기록에 로그인과 잠금 줄만 남는다).
 // 환경변수: BASE, EDGE, PROFILE, DEMO_PASSWORD (scenario.mjs와 같음)
 import { spawn } from "node:child_process"
@@ -127,17 +127,29 @@ try {
   check("케이스 없는 학생 화면의 인쇄: 화면 대신 서류가 찍히고 기록이 전부 실림, 버튼과 페이지 번호는 빠짐", looseTotal > 0 && looseScreen.notes === Math.min(looseTotal, 10) && looseScreen.sheet === 0
     && loosePaper.title === 1 && loosePaper.entries === looseTotal && loosePaper.screenParts === 0 && loosePaper.controls.length === 0, { looseTotal, looseScreen, loosePaper })
 
-  // 결과 화면(위기 응답 실시): '위기 응답' 표시 · 알림 카드 · 문항 · '진단이 아닙니다'가 남고 '확인' · '← 돌아가기'는 빠진다 — 미확인 카드는 '미확인' 글자가 말한다
+  // 결과 화면(위기 응답 실시): 종이에는 화면 대신 인쇄용 서류(ResultSheet)가 찍힌다 (F22-i). 제목, 표, 문항 전부, 안내 글이 남고 화면 쪽과 버튼은 빠진다.
+  // 표에는 이름, 검사, 연도까지 적은 실시일, 총점이 적히고, 알림마다 확인했는지가 글자로 적힌다(미확인이면 '미확인')
   const runs = (await api("GET", `/api/students/${haru.id}/runs`)).body.runs
   const crisisRun = runs.find((run) => run.alert_level === "crisis")
+  const run = (await api("GET", `/api/runs/${crisisRun.id}`)).body
   await go(`${BASE}/runs/${crisisRun.id}`); await waitFor("!!document.querySelector('.result-flag') && !!document.querySelector('.result-items')")
+  const resultScreen = await evaluate(`({ sheet: ${SHOWN}('.result-sheet').length, items: ${SHOWN}('.result-item').length })`)
   await printing(true)
-  const resultShown = await count([".result-flag", ".result-alerts li", ".result-item", ".result-foot"])
-  const acks = await evaluate("[...document.querySelectorAll('.result-alert-ack')].map((ack) => ack.innerText.trim())")
+  const resultShown = await count([".case-sheet-title", ".case-sheet-table", ".case-sheet-bar", ".result-sheet-items tbody tr", ".result-sheet-note"])
+  const resultPaper = await evaluate(`(() => {
+    const cells = Object.fromEntries([...document.querySelectorAll('.result-sheet > .case-sheet-table:not(.result-sheet-items) th')].map((th) => [th.textContent, th.nextElementSibling.textContent]))
+    return { cells, rows: ${SHOWN}('.result-sheet-items tbody tr').length, crisisRows: ${SHOWN}('.result-sheet-items tr[data-alert="crisis"]').length,
+      alertLines: [...document.querySelectorAll('.result-sheet-alert')].map((line) => line.textContent).filter((text) => text.includes('미확인') || text.includes(' 확인 ')).length,
+      screenParts: ${SHOWN}('.result-head, .result-summary, .result-items-block, .result-foot').length }
+  })()`)
   const resultControls = await evaluate(CONTROLS)
-  check("결과 인쇄: '위기 응답' 표시 · 알림 카드 · 문항 · 맨 아래 안내 글이 남고 버튼은 빠짐, 미확인 카드엔 '미확인' 글자", Object.values(resultShown).every((n) => n > 0) && resultControls.length === 0
-    && acks.some((ack) => ack === "미확인") && acks.every((ack) => ack === "미확인" || ack.includes("확인 ·")), { resultShown, acks, resultControls })
   await printing(false)
+  check("결과 화면: 문항은 그대로 보이고 인쇄용 서류는 보이지 않음", resultScreen.sheet === 0 && resultScreen.items === run.items.length, resultScreen)
+  check("결과 인쇄: 화면 대신 서류가 찍히고 문항이 전부 실림, 제목과 표와 안내 글이 남고 버튼은 빠짐", Object.values(resultShown).every((n) => n > 0) && resultPaper.rows === run.items.length
+    && resultPaper.screenParts === 0 && resultControls.length === 0, { resultShown, rows: resultPaper.rows, screenParts: resultPaper.screenParts, resultControls })
+  check("결과 인쇄: 표에 이름, 검사, 연도까지 적은 실시일, 총점이 적히고 알림마다 확인했는지가 글자로 적힘, 위기 응답 문항의 줄 표시", resultPaper.cells["이름"] === haru.name && resultPaper.cells["검사"] === run.assessment.name
+    && resultPaper.cells["실시일"].startsWith(`${run.started_at.slice(0, 4)}년`) && resultPaper.cells["총점"].startsWith(`${run.total_score} / ${run.max_score}`)
+    && resultPaper.alertLines === run.alerts.length && run.alerts.length > 0 && resultPaper.crisisRows > 0, resultPaper)
 
   // 홈 · 학생 목록 · 월간 일정: 빈 종이 — 학생 이름 · 위험도 명단이 종이로 남지 않게(화면이 다 뜬 뒤, 본문이 하나도 보이지 않는다)
   const blank = {}

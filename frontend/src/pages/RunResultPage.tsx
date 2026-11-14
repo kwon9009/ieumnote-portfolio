@@ -3,7 +3,9 @@ import { Link, useLocation, useNavigate, useParams } from "react-router"
 
 import { ackAlert, ApiError, deleteRun, getRun } from "../api"
 import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, useGoBack } from "../back"
-import { clockText, dateText, studentLabel, timeText } from "../format"
+import { Columns } from "../components/CaseSheet"
+import { form4When } from "../components/RecordExport"
+import { clockText, dateText, studentLabel, timeText, todayISO, weekdayText } from "../format"
 import { ALERT_LEVEL_LABEL, MODE_LABEL } from "../labels"
 import type { AlertLevel, PastChoice, RunDetail, RunItemOut, RunMode } from "../types"
 
@@ -41,6 +43,122 @@ function groupRanges(items: RunItemOut[]): string | null {
     const contiguous = nos.every((no, i) => i === 0 || no === nos[i - 1] + 1)
     return contiguous && nos.length > 1 ? `${nos[0]}~${nos[nos.length - 1]}번` : `${nos.join(", ")}번`
   }).join(", ")
+}
+
+// 화면과 서류가 같이 쓰는 글
+const GROUP_NOTE = "은 원판에서 한 문항 안의 여러 진술입니다. 묶음마다 가장 높은 점수 하나만 총점에 들어가고, 괄호 점수는 넣지 않은 것입니다."
+const FOOT_NOTE = "선별 참고용 검사이며 진단이 아닙니다"
+
+// 서류의 실시일. 화면 실시와 학급 실시는 시작한 때부터 제출한 때까지 적는다(학생별 상담기록의 상담 일시와 같은 꼴: 연도와 요일, 시작한 시각과 제출한 시각).
+// 종이 실시는 학생이 답한 날만 적는다(상담사가 입력한 때는 '입력' 칸에 따로)
+function sheetWhen(detail: RunDetail): string {
+  const start = detail.started_at
+  if (detail.mode === "paper") {
+    return `${start.slice(0, 4)}년 ${start.slice(5, 7)}월 ${start.slice(8, 10)}일(${weekdayText(start.slice(0, 10))[0]})`
+  }
+  if (detail.finished_at === null) {
+    return `${form4When(start, null)} 시작`
+  }
+  const sameDay = detail.finished_at.slice(0, 10) === start.slice(0, 10)
+  return `${form4When(start, null)}~${sameDay ? clockText(detail.finished_at) : form4When(detail.finished_at, null)}`
+}
+
+// 인쇄할 때만 나오는 서류 (F22-i): 결과 화면을 인쇄하면 화면 대신 이 양식이 찍힌다. 케이스의 서류(CaseSheet)와 같은 모양이다.
+// 제목은 가운데, 비슷한 항목은 표 하나로 묶는다(누구의 어떤 검사인지, 결과, 문항별 응답). 이름 칸은 가운데에 옅은 바탕이고 세로선은 표마다 같은 자리다.
+// 칸의 이름은 결과 화면과 실적 내보내기의 검사 결과 파일에 있는 말 그대로다. 날짜는 연도까지 적는다.
+// 화면에서는 숨기고(index.css의 화면 규칙 21번) 종이에서는 화면 쪽을 뺀다(인쇄 블록의 끝)
+function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }: {
+  detail: RunDetail
+  alertLevel: Record<number, AlertLevel> // 문항 번호와 그 문항 알림의 지금 상태
+  groupNote: string | null // 묶음 진술이 있는 검사만: 묶음의 문항 번호
+  seenCount: number
+  skippedCount: number
+}) {
+  const finishedAt = detail.finished_at
+  return (
+    <div className="case-sheet result-sheet">
+      <h2 className="case-sheet-title">검사 결과</h2>
+      <table className="form-table case-sheet-table">
+        <Columns />
+        <tbody>
+          <tr><th>이름</th><td>{detail.student.name}</td><th>학년-반-번호</th><td>{detail.student.display_code}</td></tr>
+          <tr><th>검사</th><td>{detail.assessment.name}</td><th>방식</th><td>{MODE_LABEL[detail.mode]}</td></tr>
+          <tr><th>실시일</th><td>{sheetWhen(detail)}</td><th>출력일</th><td>{todayISO()}</td></tr>
+          {detail.mode === "paper" && finishedAt !== null && <tr><th>입력</th><td colSpan={3}>{form4When(finishedAt, null)}</td></tr>}
+        </tbody>
+      </table>
+      <table className="form-table case-sheet-table">
+        <Columns />
+        <tbody>
+          {finishedAt === null && <tr><th>총점</th><td colSpan={3}>실시 중, {seenCount} / {detail.items.length}문항</td></tr>}
+          {finishedAt !== null && detail.total_score === null && <tr><th>총점</th><td colSpan={3}>없음, 무응답 {skippedCount}개</td></tr>}
+          {finishedAt !== null && detail.total_score !== null && (
+            <tr>
+              <th>총점</th>
+              <td>
+                {detail.total_score} / {detail.max_score}{detail.total_prorated && " (무응답 보정)"}
+                {detail.total_prorated && <span className="doc-session">무응답 {skippedCount}개, 답한 문항으로 비례 계산한 총점</span>}
+              </td>
+              <th>수준</th><td>{detail.band_label ?? ""}</td>
+            </tr>
+          )}
+          {detail.band_guidance && (
+            <tr>
+              <th>권고</th>
+              <td colSpan={3}>
+                {detail.band_guidance}
+                {detail.cutoff_note && <span className="doc-session">{detail.cutoff_note}</span>}
+              </td>
+            </tr>
+          )}
+          <tr>
+            <th>위기 알림</th>
+            <td colSpan={3}>
+              {detail.alerts.length === 0 && "없음"}
+              {detail.alerts.map((alert) => (
+                <span key={alert.id} className="doc-session result-sheet-alert">
+                  {alert.created_at.slice(0, 10)} {clockText(alert.created_at)} {alert.detail}, {ALERT_LEVEL_LABEL[alert.level]}{alert.answer_changed && ", 답 바뀜"},{" "}
+                  {alert.acknowledged_at !== null
+                    ? `${alert.acknowledged_by_name ?? "상담사"} 확인 ${alert.acknowledged_at.slice(0, 10)} ${clockText(alert.acknowledged_at)}`
+                    : "미확인"}
+                </span>
+              ))}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      {/* 안내 글과 출처는 점수 바로 아래에 둔다. 문항이 많아 여러 장이 되어도 첫 장에서 점수와 함께 읽힌다 */}
+      <p className="result-sheet-note">{FOOT_NOTE}</p>
+      {detail.assessment.source && <p className="result-sheet-note">{detail.assessment.source}</p>}
+
+      <h3 className="case-sheet-bar">문항별 응답</h3>
+      <table className="form-table case-sheet-table result-sheet-items">
+        {/* 문항과 응답 사이의 세로선은 위 표의 세로선(왼쪽에서 70%)과 같은 자리에 선다 */}
+        <colgroup>
+          <col /><col className="result-sheet-answer" /><col className="result-sheet-score" />
+        </colgroup>
+        <thead>
+          <tr><th>문항</th><th>응답</th><th>점수</th></tr>
+        </thead>
+        <tbody>
+          {detail.items.map((item) => (
+            // data-alert : 이 문항에 알림이 있으면 그 상태. 위기 응답이 그대로인 줄은 종이에서 굵은 글자로
+            <tr key={item.no} data-alert={alertLevel[item.no]}>
+              <td>
+                {item.no}. {item.text}
+                {item.crisis_item && <span className="result-sheet-tag">위기 문항</span>}
+                {item.note && <span className="doc-session">{`학생의 말: "${item.note}"`}</span>}
+                {item.history.length > 0 && <span className="doc-session">바꾸기 전의 답: {item.history.map(pastText).join(", ")}</span>}
+              </td>
+              <td>{answerText(item, detail.mode)}</td>
+              <td>{scoreText(item)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {groupNote && <p className="result-sheet-note">{groupNote}{GROUP_NOTE}</p>}
+    </div>
+  )
 }
 
 const RESULT_PARENTS = [HOME, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f) — 실적 내보내기 같은 메뉴 화면에서 왔으면 그 학생 화면으로
@@ -156,6 +274,8 @@ function RunResultPage() {
     <section className="result">
       {/* '돌아가기'는 제목 줄 위에 (F22-e): 케이스, 학생 등록, 검사 시작 화면과 같은 자리 */}
       <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
+      {/* 인쇄용 서류 (F22-i): 화면에는 보이지 않고 종이에만 찍힌다 */}
+      <ResultSheet detail={detail} alertLevel={alertLevel} groupNote={groupNote} seenCount={seenCount} skippedCount={skippedCount} />
       <div className="result-head">
         <h2>
           {/* 학생 코드는 케이스로 (케이스가 없으면 학생 화면으로) — 결과에서 바로 그 학생의 기록으로 (4-4) */}
@@ -292,11 +412,11 @@ function RunResultPage() {
         </ol>
         {/* 묶음 진술이 있는 검사만: 괄호 점수가 무엇인지 표 바로 아래 한 줄 (F19-b) */}
         {groupNote && (
-          <p className="result-small result-group-note">{groupNote}은 원판에서 한 문항 안의 여러 진술입니다. 묶음마다 가장 높은 점수 하나만 총점에 들어가고, 괄호 점수는 넣지 않은 것입니다.</p>
+          <p className="result-small result-group-note">{groupNote}{GROUP_NOTE}</p>
         )}
       </div>
 
-      <p className="result-foot">선별 참고용 검사이며 진단이 아닙니다</p>
+      <p className="result-foot">{FOOT_NOTE}</p>
     </section>
   )
 }
