@@ -8,6 +8,7 @@ import LogForm from "../components/LogForm"
 import StudentTable from "../components/StudentTable"
 import { seatOf, studentLabel, studentMatches, todayISO } from "../format"
 import { pageCount, pageParam, pageSlice } from "../paging"
+import { useToast } from "../toast"
 import type { StudentListItem } from "../types"
 
 const PAGE = 20 // 표 한 쪽
@@ -40,9 +41,8 @@ function StudentsPage() {
   const tableTop = useRef<HTMLDivElement>(null)
   const searchBox = useRef<HTMLInputElement>(null)
   const [recording, setRecording] = useState<RecordTarget | null>(null) // '빠른 상담일지' 창을 연 학생
-  const [saved, setSaved] = useState("") // 방금 저장한 빠른 상담일지의 알림 문구
+  const toast = useToast() // 빠른 상담일지를 저장해도 이 목록엔 줄이 생기지 않으니 잠깐 뜨는 알림으로 알린다 (F22-f)
   const [reloadCount, setReloadCount] = useState(0) // 저장할 때마다 1씩 — 목록을 다시 받는다
-  const savedLine = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {
     let stale = false
@@ -54,17 +54,12 @@ function StudentsPage() {
     }
   }, [reloadCount])
 
-  // 빠른 상담일지를 저장한 뒤: 창을 닫고 목록을 다시 받는다. 초점은 알림 문구로(연 자리의 버튼이 사라질 수 있다)
+  // 빠른 상담일지를 저장한 뒤: 창을 닫고 목록을 다시 받는다
   function recordSaved(target: RecordTarget) {
     setRecording(null)
-    setSaved(`${studentLabel(target)} 빠른 상담일지 저장`)
+    toast(`${studentLabel(target)} 빠른 상담일지를 저장했습니다.`)
     setReloadCount((count) => count + 1)
   }
-  useEffect(() => {
-    if (saved) {
-      savedLine.current?.focus()
-    }
-  }, [saved])
 
   if (error) {
     return <p className="form-error">{error}</p>
@@ -156,7 +151,6 @@ function StudentsPage() {
         {/* 주된 버튼은 제목 줄의 오른쪽 끝 (F22-e): 제목은 왼쪽, 그 화면의 동작은 오른쪽에 둔다 */}
         <Link className="fill-button students-register" to="/students/new">학생 등록</Link>
       </div>
-      {saved && <p className="students-saved" role="status" tabIndex={-1} ref={savedLine}>{saved}</p>}
       {/* 진행 상태 탭 — 수와 함께. 고른 탭은 눌린 칩 */}
       <div className="students-tabs" role="group" aria-label="진행 상태">
         {TABS.map((one) => (

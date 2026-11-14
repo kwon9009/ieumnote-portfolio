@@ -114,8 +114,7 @@ function ClassStartPage() {
             <label key={assessment.id} className="choice" data-selected={assessment.id === assessmentId}>
               <input type="radio" name="assessment" value={assessment.id} checked={assessment.id === assessmentId} onChange={() => setAssessmentId(assessment.id)} />
               <span className="choice-name">{assessment.name}</span>
-              <span className="choice-meta">{[assessment.topic, `${assessment.item_count}문항`, assessment.minutes && `약 ${assessment.minutes}분`].filter(Boolean).join(", ")}</span>
-              {assessment.has_crisis_item && <span className="badge-crisis">위기 문항 포함</span>}
+              <span className="choice-meta">{[assessment.topic, `${assessment.item_count}문항`, assessment.minutes && `약 ${assessment.minutes}분`].filter(Boolean).join(", ")}{assessment.has_crisis_item && <span className="badge-crisis">위기 문항 포함</span>}</span>
             </label>
           ))}
         </fieldset>

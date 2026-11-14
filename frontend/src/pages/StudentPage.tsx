@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } 
 
 import { ApiError, discardNote, getStudentNotes, getStudentRuns } from "../api"
 import { CASE, CLASS_SESSION, HOME, RESULT, SCHEDULE, STUDENT_LIST, dropVisit, useGoBack } from "../back"
+import Clamp from "../components/Clamp"
 import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
 import LogForm from "../components/LogForm"
@@ -206,12 +207,13 @@ function QuickNoteItem({ note, student, onSaved, onDiscarded }: {
   return (
     <li className="note" data-kind={note.kind}>
       <div className="note-when">{dateText(note.held_at, todayISO())} {timeText(note.held_at)}, {NOTE_KIND_LABEL[note.kind]}</div>
-      <p className="note-content">{note.content}</p>
-      <p className="note-neis">{quickNoteSummary(note)}</p>
+      {/* 버튼은 날짜 줄 바로 다음이다 (F22-f): 화면에서 날짜 줄의 오른쪽 끝에 놓인다 */}
       <div className="note-actions">
         <button type="button" className="line-button" onClick={() => setEditing(true)}>수정</button>
         <button type="button" className="line-button" onClick={handleDelete}>삭제</button>
       </div>
+      <Clamp lines={6} className="note-content">{note.content}</Clamp>
+      <p className="note-neis">{quickNoteSummary(note)}</p>
       {error && <p className="form-error">{error}</p>}
       {editing && (
         // 고치기는 창으로 (결정 69)

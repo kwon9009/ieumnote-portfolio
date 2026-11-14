@@ -8,6 +8,7 @@ import { confirmLeave, useDraft } from "../draft"
 import { periodsOf, useSettings } from "../settings"
 import AiDraft from "./AiDraft"
 import { namesInLine } from "./NoteForm"
+import StudentSearch from "./StudentSearch"
 
 // 상담일지 추가 (결정 64, 다른 상담 도구와 같은 한 양식): 일정과 일지를 한 번에 적는다.
 // 유형 넷(내담자별 · 프로그램별 · 행정 업무 · 기타) 가운데 내담자별은 관계와 함께 일지를 쓸 수 있고(일지를 함께 쓰면 그 일정은 완료),
@@ -209,15 +210,8 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
               {KINDS.map((k) => <option key={k} value={k}>{SCHEDULE_KIND_LABEL[k]}</option>)}
             </select>
           </label>
-          {isStudent && (
-            <label>
-              학생
-              <select className="schedule-student" value={studentId} required onChange={(e) => setStudentId(e.target.value)}>
-                <option value="">선택</option>
-                {options.map((s) => <option key={s.id} value={s.id}>{studentLabel(s)}</option>)}
-              </select>
-            </label>
-          )}
+          {/* 학생은 이름이나 코드를 쳐서 고른다 (F22-f): 전교생 규모에서는 선택 상자가 수백 줄이 된다 */}
+          {isStudent && <StudentSearch students={options} value={studentId} onChange={setStudentId} />}
         </div>
       )}
       {fixedStudent && !quick && <p className="schedule-form-student">학생 <b>{studentLabel(fixedStudent)}</b></p>}

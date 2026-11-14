@@ -5,6 +5,7 @@ import { CLASS_SESSION, HOME, RESULT, SCHEDULE, STUDENT_LIST, useGoBack } from "
 import { ApiError, discardNote, getCase, getStudentRuns, getStudentSchedule, restoreNote, updateCase, updateSchedule } from "../api"
 import Pager from "../components/Pager"
 import { pageCount } from "../paging"
+import Clamp from "../components/Clamp"
 import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
 import Formulation from "../components/Formulation"
@@ -247,7 +248,7 @@ function CaseView({ caseId }: { caseId: string }) {
             )}
           </p>
           <Formulation caseId={detail.id} value={detail.formulation} readOnly={closed} onSaved={(saved) => setDetail((current) => (current === null ? current : { ...current, formulation: saved.formulation }))} />
-          {detail.summary && <p className="muted case-summary">{detail.summary}</p>}
+          {detail.summary && <Clamp lines={3} className="muted case-summary">{detail.summary}</Clamp>}  {/* 긴 요약은 세 줄만 보이고 '더 보기'로 (F22-f) */}
           {!closed && (upcoming !== null || upcomingError !== "") && (
             // 다음 일정(앞으로 잡힌 것 전부, 가까운 순) + 줄마다 취소 + '일정 추가' (4-6)
             // 못 받아 왔으면 '없음' 대신 이유를 보이고, 취소가 실패하면 목록은 그대로 두고 이유를 옆에 보인다 — 한 번 더 누를 수 있게 (홈과 같은 규칙)
@@ -440,9 +441,7 @@ function NoteItem({ caseId, note, session, studentName, readOnly, hidden, onSave
       <div className="note-when">
         {dateText(note.held_at, todayISO())} {timeText(note.held_at)}, {noteHead(note, session)}
       </div>
-      <p className="note-content">{note.content}</p>
-      {note.next_plan && <p className="note-plan">다음 계획: {note.next_plan}</p>}
-      <p className="note-neis" data-empty={neisSummary(note).empty}>{neisSummary(note).text}</p>
+      {/* 버튼은 날짜 줄 바로 다음이다 (F22-f): 화면에서 날짜 줄의 오른쪽 끝에 놓여 줄 하나를 아낀다. 코드 순서와 화면 순서가 같다 */}
       {!readOnly && (
         <div className="note-actions">
           <button type="button" className="line-button" onClick={() => setEditing(true)}>수정</button>
@@ -455,6 +454,10 @@ function NoteItem({ caseId, note, session, studentName, readOnly, hidden, onSave
           )}
         </div>
       )}
+      {/* 긴 일지는 여섯 줄만 보이고 '더 보기'로 펼친다. 인쇄에는 전부 찍힌다 (F22-f) */}
+      <Clamp lines={6} className="note-content">{note.content}</Clamp>
+      {note.next_plan && <Clamp lines={2} className="note-plan">다음 계획: {note.next_plan}</Clamp>}
+      <p className="note-neis" data-empty={neisSummary(note).empty}>{neisSummary(note).text}</p>
       {error && <p className="form-error">{error}</p>}
       {editing && !readOnly && (
         <Modal labelledBy="note-edit-title" onClose={() => setEditing(false)} className="form-modal">
@@ -514,12 +517,12 @@ function DiscardedNotes({ notes, readOnly, onChanged, onRestored }: {
               <div className="note-when">
                 {dateText(note.held_at, todayISO())} {timeText(note.held_at)}, {noteHead(note, null)}{note.discarded_at && `, ${dateText(note.discarded_at, todayISO())} 지움`}
               </div>
-              <p className="note-content">{note.content}</p>
               {!readOnly && (
                 <div className="note-actions">
                   <button type="button" className="line-button" disabled={busy} onClick={() => restore(note)}>복원</button>
                 </div>
               )}
+              <Clamp lines={6} className="note-content">{note.content}</Clamp>
             </li>
           ))}
         </ul>

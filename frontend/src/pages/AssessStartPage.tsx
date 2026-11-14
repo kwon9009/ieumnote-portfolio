@@ -231,8 +231,9 @@ function AssessStartPage() {
                 {/* 예: "우울, 9문항, 약 5분" — 없는 칸은 빼고 잇는다 */}
                 {[assessment.topic, `${assessment.item_count}문항`, assessment.minutes && `약 ${assessment.minutes}분`, !assessment.builtin && "등록 검사"]
                   .filter(Boolean).join(", ")}
+                {/* 표시는 설명 글 끝에 붙어 같이 흐른다 (F22-f): 좁은 칸에서 표시만 따로 한 줄을 쓰지 않게 */}
+                {assessment.has_crisis_item && <span className="badge-crisis">위기 문항 포함</span>}
               </span>
-              {assessment.has_crisis_item && <span className="badge-crisis">위기 문항 포함</span>}
             </label>
           ))}
           {/* 그림검사 (F18-f): 채점이 아니라 기록 — 고르면 아래 실시 방식 대신 기록지 인쇄가 보인다 */}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react"
+import { Fragment, useEffect, useRef, useState, type RefObject } from "react"
 
 import { ackAlert, ApiError, getAlerts } from "../api"
 import { todayISO } from "../format"
@@ -159,6 +159,12 @@ function AlertsPanel({ panelRef, onClose, onDismiss, onChanged }: {
   }
 
   const left = unacked?.filter((row) => row.acknowledged_at === null).length ?? 0
+  // 미확인은 급한 것부터 묶는다 (F22-f): 위기 응답이 확인 권장 사이에 묻히지 않게. 묶음 안에서는 새것부터.
+  // 급한 정도로 묶는 것은 IBM Carbon의 알림 문서를 따랐다. 한꺼번에 확인하는 버튼은 두지 않는다(학생을 하나씩 본다)
+  const groups: [string, AlertRowOut[]][] = [
+    [`미확인 ${ALERT_LEVEL_LABEL.crisis}`, (unacked ?? []).filter((row) => row.level === "crisis")],
+    [`미확인 ${ALERT_LEVEL_LABEL.check}`, (unacked ?? []).filter((row) => row.level !== "crisis")],
+  ]
   return (
     // 줄의 결과 링크를 누르면 닫는다 — 같은 주소로 가는 링크여도
     <div
@@ -181,14 +187,15 @@ function AlertsPanel({ panelRef, onClose, onDismiss, onChanged }: {
         <p className="muted">알림이 없습니다.</p>
       ) : (
         <>
-          {unacked.length > 0 && (
-            <>
-              <p className="alerts-section">미확인</p>  {/* 오래된 미확인도 맨 위 — 확인한 알림 뒤로 묻히지 않게 */}
+          {/* 오래된 미확인도 맨 위에 둔다: 확인한 알림 뒤로 묻히지 않게 */}
+          {groups.map(([title, rows]) => rows.length > 0 && (
+            <Fragment key={title}>
+              <p className="alerts-section">{title}</p>
               <ul className="alert-list">
-                {unacked.map((alert) => <AlertRow key={alert.id} alert={alert} today={today} busy={acking !== null} onAck={ack} />)}
+                {rows.map((alert) => <AlertRow key={alert.id} alert={alert} today={today} busy={acking !== null} onAck={ack} />)}
               </ul>
-            </>
-          )}
+            </Fragment>
+          ))}
           {acked.length > 0 && (
             <>
               <p className="alerts-section">확인한 알림</p>

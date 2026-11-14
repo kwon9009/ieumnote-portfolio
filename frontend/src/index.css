@@ -1840,7 +1840,7 @@ a.result-student:focus-visible {
 
 .history-row {
   display: grid;
-  grid-template-columns: 76px minmax(64px, max-content) 1fr 150px;  /* 실시일 · 검사(외부 검사 이름이 길면 넓어진다) · 점수(수준) · 비고 */
+  grid-template-columns: 76px minmax(5.8em, 1fr) minmax(0, 1.3fr) minmax(0, 0.9fr);  /* 실시일, 검사, 점수(수준), 비고. 줄마다 같은 폭이다 (F22-f): 전엔 검사 이름의 길이에 따라 줄마다 칸이 달랐다. 검사 칸은 'PC-PTSD-5'가 한 줄에 서는 폭부터 */
   gap: 0 12px;
   align-items: baseline;
   padding: var(--row-pad) 6px;
@@ -1865,8 +1865,8 @@ a.history-row:hover,
   outline-offset: -2px;
 }
 
-.history-external > span:nth-child(2) {
-  max-width: 180px;
+.history-row > span {  /* 긴 이름과 긴 수준 이름은 칸 안에서 꺾인다 (F22-f) */
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -2397,12 +2397,10 @@ a.history-row:hover,
   cursor: default;
 }
 
-.memo label {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-grow: 1;
-  cursor: pointer;
+.clamp,
+.clamp-text {  /* 긴 글 접기(Clamp 부품, F22-f)의 상자. 접는 규칙은 화면용 구역에만 있어서 인쇄에는 글이 전부 찍힌다 */
+  display: block;
+  min-width: 0;
 }
 
 .memo input {
@@ -3166,12 +3164,6 @@ a.history-row:hover,
 }
 
 /* 홈 일정 (F1): 방금 잡은 '오늘 밖' 일정 한 줄 · 내일 · 이번 주 남은 수 · 완료 글자 */
-.schedule-saved {
-  margin: 0 0 8px;
-  font-size: calc(14px + var(--type-up));
-  color: var(--moss);
-}
-
 .schedule-state {
   font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
@@ -3605,16 +3597,6 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 .record-button {
   margin-left: 8px;
   font-size: calc(14px + var(--type-up));
-}
-
-.students-saved {
-  margin: 10px 0 0;
-  font-size: calc(14px + var(--type-up));
-  color: var(--moss);
-}
-
-.students-saved:focus {
-  outline: none;
 }
 
 .modal.quick-note-modal {
@@ -4684,6 +4666,12 @@ p.assess-sheet {
 
 .form-table .nowrap {
   white-space: nowrap;
+}
+
+/* 서류 표 (F22-f): 끊기지 않는 긴 글(띄어쓰기 없이 붙여 넣은 글, 긴 검사 이름)이 표를 종이 밖으로 밀지 않게 칸 안에서 꺾는다.
+   짧은 값의 칸(.nowrap, .num)과 표 머리는 한 줄 그대로다 */
+.form-table td:not(.nowrap, .num) {
+  overflow-wrap: anywhere;
 }
 
 .form-table .num {
@@ -6953,6 +6941,283 @@ p.assess-sheet {
   .relogin-backdrop {
     background: var(--bg);
   }
+
+  /* 20. 자료가 많을 때 (F22-f): 긴 글과 긴 목록이 화면을 밀어내거나 옆으로 넘치지 않게 한다.
+     넘치는 글을 다루는 방식(끝을 줄이고 전체는 마우스를 올리면 뜨게, 긴 글은 '더 보기')은 IBM Carbon의 넘치는 내용 문서를 따랐다 */
+
+  /* 잠깐 뜨는 알림: 작업 영역의 위 가운데에 뜨고 새 알림이 맨 위다. 자리와 저절로 사라지는 것은 Ant Design의 message,
+     닫기 버튼과 짧은 글은 IBM Carbon의 toast. 창(40)과 사이드바(45)보다 위, 잠금 창(50)보다 아래에 놓는다 */
+  .toasts {
+    position: fixed;
+    top: 16px;
+    left: calc(var(--nav-w) + (100vw - var(--nav-w)) / 2);
+    z-index: 48;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: max-content;
+    max-width: min(560px, calc(100vw - var(--nav-w) - 32px));
+    transform: translateX(-50%);
+    pointer-events: none;  /* 알림이 없는 자리는 아래 화면이 그대로 눌린다 */
+  }
+
+  .toast {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 10px 12px 10px 16px;
+    border: 1px solid var(--line-strong);
+    border-left: 4px solid var(--moss);
+    border-radius: var(--radius);
+    background: var(--paper);
+    box-shadow: 0 8px 24px rgb(34 33 28 / 0.16);
+    font-size: calc(15px + var(--type-up));
+    color: var(--ink);
+    pointer-events: auto;
+    animation: toast-in 160ms ease-out;
+  }
+
+  .toast-text {
+    overflow-wrap: anywhere;
+  }
+
+  .toasts .toast-close {
+    flex: none;
+    padding: 0 2px;
+    font-size: calc(14px + var(--type-up));
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+
+  /* 긴 글 접기(Clamp 부품): 정한 줄 수만 보이고 '더 보기' 버튼으로 펼친다. 끊기지 않는 긴 글도 칸 안에서 꺾인다 */
+  .clamp-text {
+    overflow-wrap: anywhere;
+  }
+
+  .clamp-text[data-open="false"] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  :is(.app-main, .header-panel) .clamp-toggle {
+    padding: 2px 0;
+    font-size: calc(13.5px + var(--type-up));
+    white-space: nowrap;
+  }
+
+  /* 메모: 체크 칸, 글(이름표), 지우기 버튼. 글이 남는 폭을 다 쓴다 */
+  .memo > .clamp {
+    flex: 1 1 auto;
+  }
+
+  .memo-check {
+    display: inline-flex;
+    flex: none;
+  }
+
+  .memo .memo-text {
+    cursor: pointer;
+  }
+
+  /* 일정 줄의 메모와 제목, 알림 줄: 끊기지 않는 긴 글이 칸을 밀지 않게 */
+  .schedule-body,
+  .schedule-who,
+  .alert-item,
+  .note,
+  .formulation-list dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* 양식 안의 학생 고르기(StudentSearch 부품): 이름표, 찾는 칸, 찾은 이름들. 고른 뒤에는 이름과 '변경' */
+  .student-finder {
+    flex: 1 1 160px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .app-main .student-finder > label {  /* 줄 안의 다른 이름표처럼 늘어나지 않게: 여기서는 위아래로 쌓인다 */
+    flex: none;
+  }
+
+  .student-finder-label {
+    font-size: calc(14px + var(--type-up));
+    font-weight: 500;
+    color: var(--ink-muted);
+  }
+
+  .student-finder .pick-chosen {
+    align-items: center;
+    min-height: var(--control-h);
+    margin: 0;
+  }
+
+  .student-finder .pick-list {
+    margin: 0;
+  }
+
+  /* 일정 줄: 목록이 넓으면 버튼을 줄의 오른쪽 끝에 두어 줄 높이를 줄인다(Ant Design의 목록: 가로로 놓인 줄은 동작이 오른쪽 끝, 세로로 놓인 줄은 아래).
+     좁은 열(지난 일정)에서는 전처럼 글 아래에 놓인다. 화면 폭이 아니라 목록의 폭으로 잰다. 왼쪽 열(제목, 메모)을 다 읽고 오른쪽 열(버튼)로 가는 순서는 코드 순서와 같다 */
+  .schedule-list {
+    container-type: inline-size;
+  }
+
+  @container (min-width: 620px) {
+    .schedule-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) fit-content(48%);
+      gap: 2px 16px;
+    }
+
+    .schedule-body > * {
+      grid-column: 1;
+    }
+
+    .schedule-body > .schedule-actions {
+      grid-column: 2;
+      grid-row: 1 / span 4;
+      align-self: start;
+      justify-content: flex-end;
+      margin-top: 0;
+    }
+  }
+
+  /* 상담일지 줄: 수정과 삭제는 날짜 줄의 오른쪽 끝에 둔다(Ant Design의 목록). 코드에서도 날짜 다음이 버튼이라 화면 순서와 같다.
+     날짜 줄이 길어 버튼과 한 줄에 못 서면 버튼이 다음 줄로 내려간다 */
+  .app-main .note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 12px;
+  }
+
+  .app-main .note > * {
+    flex: 0 0 100%;
+    min-width: 0;
+  }
+
+  .app-main .note > .note-when {
+    flex: 1 1 auto;
+  }
+
+  .app-main .note > .note-actions {
+    flex: 0 0 auto;
+    margin: 0 0 0 auto;
+  }
+
+  /* 검사와 학생을 고르는 줄: 이름이 길면 이름이 한 줄을 다 쓰고 설명과 표시는 다음 줄로 내려간다.
+     동그라미는 왼쪽에 고정해서 내려간 줄도 이름과 같은 자리에서 시작한다. 이름표는 줄이지 않고 꺾는다(이름표는 자르지 않는다, IBM Carbon) */
+  .app-main .choice:not(.choice-mode) {
+    position: relative;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    padding-left: 36px;
+  }
+
+  .app-main .choice:not(.choice-mode) > input {
+    position: absolute;
+    top: 19px;
+    left: 9px;
+  }
+
+  .app-main .choice-name {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .app-main .choice-meta {
+    flex: 1 1 auto;
+    min-width: min(100%, 11em);
+  }
+
+  .app-main .choice-meta > .badge-crisis {  /* 표시는 설명 글 끝에 붙어 같이 흐른다 */
+    margin-left: 8px;
+  }
+
+  /* 검사 이력: 칸의 폭을 줄마다 같게 두고, 긴 검사 이름은 두 줄까지만 보인다(전체 이름은 title로 뜨고, 누르면 결과 화면이다) */
+  .history-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  /* 그래프가 셋 이상이면 최근 둘만 먼저 보인다. 나머지는 '그래프 더 보기' */
+  .trend[data-all="false"] > .trend-chart:nth-of-type(n + 3) {
+    display: none;
+  }
+
+  .app-main .trend-more {
+    align-self: flex-start;
+    margin: -4px 0 12px;
+    font-size: calc(13.5px + var(--type-up));
+  }
+
+  /* 표: 이름과 이메일처럼 길이를 알 수 없는 칸은 칸 안에서 꺾고, 짧은 값의 칸은 한 줄로 둔다. 표가 패널 밖으로 나가지 않는다 */
+  .app-main .registry-registered td:first-child,
+  .app-main .registry-registered td:nth-child(2),
+  .app-main .registry-registered td:nth-child(4),
+  .app-main .settings-accounts td:nth-child(-n + 2) {
+    overflow-wrap: anywhere;
+  }
+
+  /* 줄 안의 '빠른 상담일지'는 한 줄이다(결정 102). 긴 이름이 옆에 있어도 꺾이지 않는다 */
+  .app-main .student-table .record-button {
+    white-space: nowrap;
+  }
+
+  /* 학생 이름: 보통 이름은 제 폭 그대로라 표가 좁아져도 한 줄에 서고, 아주 긴 이름(열여섯 자 넘게)만 그 폭에서 꺾인다 */
+  .app-main .student-table .student-name a {
+    display: inline-block;
+    width: max-content;
+    max-width: 16em;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+  }
+
+  .app-main .registry-registered td:nth-child(n + 5),
+  .app-main .registry-registered td:nth-child(3),
+  .app-main .settings-accounts td:nth-child(n + 3) {
+    white-space: nowrap;
+  }
+
+  .app-main .registry-registered td:nth-child(4) {
+    min-width: 5em;
+  }
+
+  /* 축어록: 발화 칸의 높이를 글의 양에 맞춘다(긴 발화를 어림한 줄 수가 실제보다 많았다). 이 속성을 모르는 브라우저는 전처럼 어림한 줄 수로 그린다 */
+  .app-main .utterance textarea {
+    field-sizing: content;
+    min-height: var(--control-h);
+  }
+
+  /* 페이지 번호 사이의 말줄임표: 흐린 글자색(2.5:1)이라 읽기 어려웠다 */
+  .app-main .pager-gap {
+    color: var(--ink-muted);
+  }
+
+  /* 검사 관리의 '사용 중' 표시: 옅은 이끼색 바탕 위의 이끼색 글자가 4.2:1이었다 */
+  .app-main .registry-status[data-status="active"] {
+    color: var(--moss-deep);
+  }
+
+  /* 화면 제목에 든 긴 이름(검사 결과, 검사 등록): 제목은 자르지 않고 꺾는다 */
+  .app-main :is(h2, h3) {
+    overflow-wrap: anywhere;
+  }
 }
 
 /* 넓이에 따른 배치 */
@@ -7134,6 +7399,13 @@ p.assess-sheet {
   }
 }
 
+/* 좁은 화면(태블릿 세로)의 학생 목록: 아주 긴 이름이 표를 화면 밖으로 밀지 않게 더 일찍 꺾는다 (F22-f) */
+@media screen and (max-width: 1099px) {
+  .app-main .student-table .student-name a {
+    max-width: 6em;
+  }
+}
+
 /* 손가락으로 누르는 기기: 누르는 곳은 40px 이상. 위에서 정한 높이가 이 규칙을 덮지 않게 맨 끝에 다시 적는다 */
 @media screen and (pointer: coarse) {
   .app-shell,
@@ -7187,12 +7459,39 @@ p.assess-sheet {
     min-height: 44px;
   }
 
+  /* '더 보기'와 알림의 '닫기', '그래프 더 보기' (F22-f) */
+  :is(.app-main, .header-panel) .clamp-toggle,
+  .toasts .toast-close,
+  .app-main .trend-more {
+    min-height: 40px;
+    padding-inline: 4px;
+  }
+
+  .app-main .choice:not(.choice-mode) > input {
+    top: 21px;
+  }
+
+  .memo-check {
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    margin: 0 -10px;
+  }
+
   /* 설정의 체크 줄(AI 엔진 켜 두기, 교내망에서 열기, USB에 백업): 설치형과 시연 서버에만 나오는 줄이라 화면 측정이 늦게 잡았다 */
   .app-main .settings-lan {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     min-height: 40px;
+  }
+}
+
+/* 움직임을 줄이도록 설정한 기기에서는 알림이 미끄러지지 않고 바로 뜬다 (F22-f) */
+@media screen and (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
   }
 }
 /* 화면 전체 손질 (F22-e) 끝 */
@@ -7357,5 +7656,12 @@ p.assess-sheet {
 
   .drawing-box {
     border-color: #777;
+  }
+
+  /* 잠깐 뜨는 알림과 '더 보기' 버튼은 찍지 않는다. 접어 둔 글과 감춰 둔 그래프는 전부 찍힌다 (F22-f) */
+  .toasts,
+  .clamp-toggle,
+  .trend-more {
+    display: none;
   }
 }

@@ -4,6 +4,7 @@ import { ApiError, updateCase } from "../api"
 import { FORMULATION_EXAMPLE, FORMULATION_FIELDS } from "../labels"
 import type { CaseDetail, Formulation as FormulationValues } from "../types"
 import { confirmLeave, useDraft } from "../draft"
+import Clamp from "./Clamp"
 import Modal from "./Modal"
 
 function draftOf(value: FormulationValues | null): Record<string, string> {
@@ -49,7 +50,7 @@ function Formulation({ caseId, value, readOnly, onSaved }: {
   return (
     <div className="formulation">
       <div className="formulation-head">
-        <h3>사례개념화{filled.length > 0 && <span className="muted"> {filled.length}칸</span>}</h3>
+        <h3>사례개념화</h3>
         {!readOnly && <button type="button" className="line-button" onClick={openForm}>{filled.length > 0 ? "수정" : "입력"}</button>}
       </div>
       {filled.length > 0 && (
@@ -57,7 +58,7 @@ function Formulation({ caseId, value, readOnly, onSaved }: {
           {filled.map(([key, label]) => (
             <div key={key}>
               <dt>{label}</dt>
-              <dd>{value?.[key]}</dd>
+              <dd><Clamp lines={4}>{value?.[key]}</Clamp></dd>  {/* 칸마다 네 줄만 보이고 '더 보기'로 (F22-f) */}
             </div>
           ))}
         </dl>

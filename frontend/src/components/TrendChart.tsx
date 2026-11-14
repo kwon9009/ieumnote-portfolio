@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Link } from "react-router"
 
 import { dateText, todayISO } from "../format"
@@ -11,6 +12,8 @@ const WIDTH = 620
 const HEIGHT = 232
 const PLOT = { left: 112, right: 562, top: 36, bottom: 198 } // 점이 놓이는 영역 — 0점이 bottom, 최고점이 top
 const AXIS = { left: 44, right: 600 }
+const LABEL_GAP = 62 // 날짜 글 하나가 차지하는 폭(그림 좌표). 이보다 가까운 두 점에는 한쪽에만 값과 날짜를 적는다 (F22-f: 회차가 많으면 날짜끼리 겹쳤다)
+const CHARTS_SHOWN = 2 // 검사가 여럿이면 최근에 실시한 검사의 그래프 둘만 먼저 보인다. 나머지는 '그래프 더 보기'
 const MAX_LABELED = 6 // 이 수까지는 점마다 값 · 날짜를 적는다. 더 많으면 처음 · 끝 · 최고(가장 최근 것) · 위기 회차만 (나머지는 점에 마우스를 올리면)
 
 type Series = { assessment: RunSummary["assessment"]; max: number; runs: RunSummary[] }
@@ -26,17 +29,39 @@ function seriesOf(runs: RunSummary[]): Series[] {
     series.runs.push(run)
     byAssessment.set(run.assessment.id, series)
   }
-  return [...byAssessment.values()].filter((series) => series.runs.length >= 2)
+  // 가장 최근에 실시한 검사의 그래프가 맨 위 (F22-f)
+  const latest = (series: Series) => series.runs[series.runs.length - 1].started_at
+  return [...byAssessment.values()].filter((series) => series.runs.length >= 2).sort((a, b) => latest(b).localeCompare(latest(a)))
+}
+
+// 값과 날짜를 적을 점: 끝, 처음, 최고점, 위기 회차(최근 것부터) 순으로 고르되, 이미 고른 점과 글이 겹칠 만큼 가까우면 건너뛴다.
+// 글이 없는 점도 점의 색과 고리, 마우스를 올리면 뜨는 설명, 아래 표로 읽힌다
+function labeledPoints(runs: RunSummary[], highestAt: number, x: (i: number) => number): Set<number> {
+  const n = runs.length
+  const crisis = runs.map((run, i) => (run.crisis_flag ? i : -1)).filter((i) => i >= 0).reverse()
+  const rest = n <= MAX_LABELED ? runs.map((_, i) => i) : []
+  const kept: number[] = []
+  for (const i of [n - 1, 0, highestAt, ...crisis, ...rest]) {
+    if (!kept.includes(i) && kept.every((k) => Math.abs(x(k) - x(i)) >= LABEL_GAP)) {
+      kept.push(i)
+    }
+  }
+  return new Set(kept)
 }
 
 function TrendChart({ runs }: { runs: RunSummary[] }) {
   const list = seriesOf(runs)
+  const [all, setAll] = useState(false)
   if (list.length === 0) {
     return null
   }
+  // 그래프는 모두 그려 두고 화면에서만 뒤의 것을 감춘다(data-all). 인쇄에는 전부 찍힌다
   return (
-    <div className="trend">
+    <div className="trend" data-all={all}>
       {list.map((series) => <OneChart key={series.assessment.id} series={series} />)}
+      {list.length > CHARTS_SHOWN && (
+        <button type="button" className="link-button trend-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "그래프 접기" : "그래프 더 보기"}</button>
+      )}
     </div>
   )
 }
@@ -50,7 +75,8 @@ function OneChart({ series }: { series: Series }) {
   const cutoff = assessment.cutoff
   const scores = runs.map((run) => run.total_score ?? 0)
   const highestAt = scores.lastIndexOf(Math.max(...scores)) // 최고점이 여럿이면 가장 최근 것 하나만
-  const labeled = (i: number) => n <= MAX_LABELED || i === 0 || i === n - 1 || i === highestAt || runs[i].crisis_flag
+  const marked = labeledPoints(runs, highestAt, x)
+  const labeled = (i: number) => marked.has(i)
   const points = runs.map((run, i) => `${x(i)},${y(run.total_score ?? 0)}`).join(" ")
   return (
     <figure className="trend-chart">

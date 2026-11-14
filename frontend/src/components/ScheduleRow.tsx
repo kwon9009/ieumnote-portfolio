@@ -5,6 +5,7 @@ import { ApiError, getNeisTypes } from "../api"
 import { clockText, scheduleRange, studentLabel, todayISO } from "../format"
 import { NEIS_SCHEDULE_KINDS, SCHEDULE_KIND_LABEL, scheduleKindLabel } from "../labels"
 import type { NeisTypes, ScheduleItemOut, ScheduleNeisFields, ScheduleStatus, StudentListItem } from "../types"
+import Clamp from "./Clamp"
 import { KindIcon } from "./Icon"
 
 // 일정 한 줄 — 홈의 일정 블록(4-6 · 4-7)과 월간 일정 화면(4-11)이 같은 부품을 쓴다: 시각 · 학생(또는 제목) · 종류 · 메모,
@@ -212,7 +213,7 @@ function ScheduleRow({ item, links, onStatus, onMove, onDone }: {
       <span className="schedule-time">{clockText(item.starts_at)}</span>
       <span className="schedule-body">
         <span className="schedule-who"><KindIcon kind={item.kind} relation={item.relation} test={item.assessment_id !== null} />{links.code ? <Link to={links.code}><b>{keepWords(head)}</b></Link> : <b>{keepWords(head)}</b>}{what && <>{" "}{keepWords(what)}</>}</span>
-        {item.note && <span className="schedule-note">{item.note}</span>}
+        {item.note && <Clamp lines={2} className="schedule-note">{item.note}</Clamp>}  {/* 긴 메모는 두 줄만 보이고 '더 보기'로 (F22-f) */}
         {item.status === "planned" && !moving && !finishing && (
           // 옮기는 · 완료 칸을 적는 동안엔 숨긴다 — '취소'가 둘 보이지 않게
           <span className="schedule-actions">

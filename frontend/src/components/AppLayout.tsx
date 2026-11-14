@@ -10,6 +10,7 @@ import type { CounselorOut, PendingAlerts } from "../types"
 import AlertsMenu from "./AlertsMenu"
 import ManageMenu from "./ManageMenu"
 import ServerCheck from "./ServerCheck"
+import ToastProvider from "./Toast"
 
 const POLL_MS = 20_000 // 새 알림을 몇 초마다 묻나 — 설치형 PC 한 대면 폴링으로 충분 (DEV_FLOW 4-2). 사이드바가 묻는다(F2) — 어느 화면에서든 수가 보이게
 const NAV_KEY = "ieumnote.nav" // 사이드바를 접어 둔 채인가 — 이 브라우저에 기억한다 (결정 69)
@@ -158,6 +159,8 @@ function AppLayout() {
     const navTitle = navOpen ? "메뉴 접기" : "메뉴 펼치기"
     return (
         <div className="app-shell" data-nav={navOpen ? "open" : "closed"}>
+      {/* 잠깐 뜨는 알림의 자리는 이 틀 안이다 (F22-f): 화면을 옮겨도 남고, 상담사 화면의 색과 글꼴 값을 그대로 쓴다 */}
+      <ToastProvider>
       <header className="app-header">
         <div className="app-header-top">
           <span className="brand nav-label">이음노트</span>
@@ -204,6 +207,7 @@ function AppLayout() {
         {/* 학생 목록 · 상담 화면 등이 이 자리에 들어간다. 홈은 알림 수(context)를 받아 바뀌면 다시 불러온다 */}
         <Outlet context={alertsContext} />
       </main>
+      </ToastProvider>
     </div>
     )
 }

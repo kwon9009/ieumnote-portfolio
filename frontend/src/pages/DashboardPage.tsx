@@ -3,12 +3,14 @@ import { Link, useOutletContext } from "react-router"
 
 import { ackAlert, ApiError, createMemo, deleteMemo, getDashboard, updateMemo, updateSchedule } from "../api"
 import type { AlertsContext } from "../components/AppLayout"
+import Clamp from "../components/Clamp"
 import Pager from "../components/Pager"
 import LogForm from "../components/LogForm"
 import Modal from "../components/Modal"
 import ScheduleRow, { scheduleLinks } from "../components/ScheduleRow"
 import { clockText, dateText, dayHeading, dayText, nowISO, studentLabel, timeText, weekdayText } from "../format"
 import { pageCount, pageSlice } from "../paging"
+import { useToast } from "../toast"
 import type { CrisisBanner, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut, ScheduleNeisFields, ScheduleStatus } from "../types"
 
 // ① 대시보드 = 홈 (P4 4-1 → 결정 60, 2026-11-02): 홈은 오늘 할 일만 — 다른 상담 도구 홈과 같은 짜임.
@@ -239,15 +241,17 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
       <ul className="memo-list">
         {pageSlice(items, current, MEMOS_PAGE).map((memo) => (
           <li key={memo.id} className="memo" data-done={memo.done_at !== null}>
-            <label>
+            {/* 글이 체크 칸의 이름표다(글을 눌러도 체크된다). 긴 메모는 세 줄만 보이고 '더 보기'로 펼친다 (F22-f) */}
+            <label className="memo-check">  {/* 체크 칸을 감싼 이름표: 손가락으로 누를 자리를 넓힌다 */}
               <input
+                id={`memo-${memo.id}`}
                 type="checkbox"
                 checked={memo.done_at !== null}
                 disabled={busyId === memo.id}
                 onChange={(e) => toggle(memo, e.target.checked)}
               />
-              <span className="memo-text">{memo.content}</span>
             </label>
+            <Clamp lines={3} className="memo-text" labelFor={`memo-${memo.id}`}>{memo.content}</Clamp>
             <button
               type="button"
               className="line-button"
@@ -288,7 +292,7 @@ function TodayBlock({ todays, today, students, onChanged }: {
   onChanged: () => void // 잡거나 바꾼 뒤 — 대시보드를 다시 받는다
 }) {
   const [adding, setAdding] = useState(false)
-  const [saved, setSaved] = useState<ScheduleItemOut | null>(null) // 방금 잡은 '오늘 밖' 일정 — 홈엔 줄이 생기지 않으니 한 줄로 알린다
+  const toast = useToast() // '오늘 밖'에 잡은 일정은 홈에 줄이 생기지 않으니 잠깐 뜨는 알림으로 알린다 (F22-f)
   const [error, setError] = useState("")
   const [now, setNow] = useState(nowISO) // 분마다 다시 잰다 — 홈을 열어 둔 채 시각이 지나면 그 줄에 '일지 쓰기' · '검사 시작'이 나타나게 (4-7 검토)
   useEffect(() => {
@@ -312,7 +316,6 @@ function TodayBlock({ todays, today, students, onChanged }: {
       return
     }
     setError("")
-    setSaved(null)
     try {
       await updateSchedule(item.id, { status })
       onChanged()
@@ -327,7 +330,7 @@ function TodayBlock({ todays, today, students, onChanged }: {
         <h3>오늘 일정</h3>
         <Link to="/schedule">이번 달</Link>  {/* 월간 일정 화면 (4-11) */}
         {/* 구역의 버튼은 구역 제목 줄의 오른쪽 끝 (F22-e) */}
-        <button type="button" className="line-button" onClick={() => { setAdding(true); setSaved(null) }}>상담일지 추가</button>
+        <button type="button" className="line-button" onClick={() => setAdding(true)}>상담일지 추가</button>
       </div>
       {adding && (
         // 창으로 연다 (결정 69) — 오늘 일정 칸이 길어지지 않게
@@ -337,16 +340,15 @@ function TodayBlock({ todays, today, students, onChanged }: {
             titleId="log-form-title"
             onSaved={({ item }) => {
               setAdding(false)
-              setSaved(item === null || item.starts_at.slice(0, 10) === today ? null : item) // 오늘 것은 줄이 바로 생긴다
+              if (item !== null && item.starts_at.slice(0, 10) !== today) { // 오늘 것은 줄이 바로 생긴다
+                toast(`${dayHeading(item.starts_at.slice(0, 10), today)} ${clockText(item.starts_at)} 일정을 잡았습니다.`)
+              }
               onChanged()
             }}
             onCancel={() => setAdding(false)}
           />
         </Modal>
       )}
-      <div role="status">  {/* 늘 있는 알림 자리 — 글이 생기면 스크린 리더가 읽는다 (줄이 생기지 않는 저장이라 이것이 유일한 확인) */}
-        {saved && <p className="schedule-saved">{dayHeading(saved.starts_at.slice(0, 10), today)} {clockText(saved.starts_at)} 일정을 잡았습니다.</p>}
-      </div>
       {error && <p className="form-error">{error}</p>}
       {todays.length === 0
         ? <p className="muted">오늘 일정이 없습니다.</p>

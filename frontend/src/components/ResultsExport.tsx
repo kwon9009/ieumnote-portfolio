@@ -88,11 +88,12 @@ function ResultsExport() {
                     <td className="num">{row.no}</td>
                     <td className="nowrap">{row.administered_on.replace(/-/g, ".")}</td>
                     <td className="nowrap">{row.seat}</td>
-                    <td className="nowrap">{hideNames ? "" : <Link to={`/students/${row.student_id}`}>{row.student_name}</Link>}</td>
-                    <td className="nowrap"><Link to={`/runs/${row.run_id}`}>{row.assessment_name}</Link></td>
+                    {/* 이름, 검사 이름, 수준은 길 수 있어 칸 안에서 꺾는다 (F22-f): 한 줄로 묶어 두면 긴 검사 이름이 표를 종이 밖으로 민다 */}
+                    <td>{hideNames ? "" : <Link to={`/students/${row.student_id}`}>{row.student_name}</Link>}</td>
+                    <td><Link to={`/runs/${row.run_id}`}>{row.assessment_name}</Link></td>
                     <td className="nowrap">{row.mode}</td>
                     <td className="num">{row.total_score === null ? "" : `${row.total_score}${row.prorated ? " (환산)" : ""}`}</td>
-                    <td className="nowrap">{row.band_label ?? ""}</td>
+                    <td>{row.band_label ?? ""}</td>
                     <td className="nowrap">{row.crisis ? "있음" : ""}</td>
                   </tr>
                 ))}

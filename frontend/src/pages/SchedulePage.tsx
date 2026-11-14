@@ -11,6 +11,7 @@ import ScheduleRow, { byDay, scheduleHead, scheduleLinks } from "../components/S
 import { clockText, dayHeading, monthCells, monthText, nowISO, scheduleRange, shiftDate, shiftMonth, todayISO, weekdayText } from "../format"
 import { STUDENT_KINDS } from "../labels"
 import { pageCount, pageSlice } from "../paging"
+import { useToast } from "../toast"
 import type { ScheduleItemOut, ScheduleNeisFields, ScheduleStatus, StudentListItem } from "../types"
 
 const CELL_LINES = 4 // 날짜 칸에 보이는 줄 수(결정 69: 달력을 키우며 3에서 4로) — 넘치면 '+n', 전체는 날짜 창에서
@@ -32,7 +33,7 @@ function SchedulePage() {
   const [students, setStudents] = useState<StudentListItem[]>([]) // 줄의 학생 코드 · 일지 쓰기가 갈 케이스, 일정 추가의 학생 고르기 — 들어올 때 한 번만(부를 때마다 열람 기록이 남으므로)
   const [openDay, setOpenDay] = useState<string | null>(null) // 창을 연 날짜 — 칸을 누를 때만 열린다
   const [addingDay, setAddingDay] = useState<string | null>(null) // 일정 추가 칸을 연 날짜 — 창을 닫으면 저절로 닫힌다
-  const [moved, setMoved] = useState<string | null>(null) // 방금 옮긴 시각 — 창은 그 날에 머물고 '…으로 옮겼습니다.' 한 줄 (F1 검토: 한 날의 일정을 여러 개 옮길 때 창이 따라가 버리지 않게)
+  const toast = useToast() // 다른 날로 옮긴 일정은 이 창에서 사라지니 잠깐 뜨는 알림으로 알린다. 창은 그 날에 머문다 (F1 검토: 한 날의 일정을 여러 개 옮길 때 창이 따라가면 불편하다)
   const [loadError, setLoadError] = useState("")
   const [error, setError] = useState("")
   const [version, setVersion] = useState(0) // 쓰기 뒤 1 올리면 그 달을 다시 받는다
@@ -96,14 +97,12 @@ function SchedulePage() {
   function openDayWindow(day: string) {
     setOpenDay(day)
     setAddingDay(null)
-    setMoved(null)
     setError("")
   }
 
   function closeDay() {
     setOpenDay(null)
     setAddingDay(null)
-    setMoved(null)
     setError("")
   }
 
@@ -113,7 +112,6 @@ function SchedulePage() {
       return
     }
     setError("")
-    setMoved(null)
     try {
       await updateSchedule(item.id, { status })
       setVersion((count) => count + 1)
@@ -131,7 +129,7 @@ function SchedulePage() {
   // 시각 옮기기: 서버가 범위를 본다(오늘 0시부터 1년 — 지난 날짜면 422 문구가 줄 아래에). 창은 이 날에 머물고(옮긴 줄은 빠진다) 옮긴 곳을 한 줄로 알린다
   async function move(item: ScheduleItemOut, startsAt: string) {
     await updateSchedule(item.id, { starts_at: startsAt })
-    setMoved(startsAt)
+    toast(`${dayHeading(startsAt.slice(0, 10), today)} ${startsAt.slice(11, 16)}으로 옮겼습니다.`)
     setVersion((count) => count + 1)
   }
 
@@ -228,7 +226,7 @@ function SchedulePage() {
         <Modal labelledBy="calendar-day-title" onClose={closeDay} onEscape={adding ? () => setAddingDay(null) : closeDay} className="calendar-day">
           <div className="dash-label modal-head">
             <h3 id="calendar-day-title">{dayHeading(activeDay, today)}</h3>
-            {canAdd && !adding && <button type="button" className="line-button" onClick={() => { setAddingDay(activeDay); setMoved(null) }}>상담일지 추가</button>}
+            {canAdd && !adding && <button type="button" className="line-button" onClick={() => setAddingDay(activeDay)}>상담일지 추가</button>}
             <button type="button" className="line-button modal-close" onClick={() => { if (confirmLeave()) closeDay() }}>닫기</button>
           </div>
           {adding && (
@@ -239,9 +237,6 @@ function SchedulePage() {
               onCancel={() => setAddingDay(null)}
             />
           )}
-          <div role="status">
-            {moved && <p className="schedule-saved">{dayHeading(moved.slice(0, 10), today)} {moved.slice(11, 16)}으로 옮겼습니다.</p>}
-          </div>
           {error && <p className="form-error">{error}</p>}
           {dayItems.length === 0 ? (
             <p className="muted">일정이 없습니다.</p>
