@@ -6,12 +6,14 @@ Minimal(1번과 2번, 3번과 4번 모두 위험 응답 없음), Lower(1번이�
 위험 응답은 1번 '예', 2번 '예', 3번 '어느 정도 있다'와 '매우 높다', 4번 '아니오'다.
 """
 import copy
+import itertools
 import json
 
 import pytest
 
 from app.models import RiskAlert
 from app.services.builtin_assessments import ASSESSMENTS_DIR, sync_builtin_assessments
+from app.services.paper import SheetError, interview_sheet
 from app.services.scoring import (DefinitionError, InvalidResponses, check_answer, check_definition, is_crisis_answer, options_of,
                                   score, scoring_method)
 
@@ -126,6 +128,56 @@ def test_own_options_need_category_scoring():
     assert "위험 구분 채점(category)만" in str(error.value)
 
 
+# ── 면담 기록지 (F23-b): 종이로 뽑아 손으로 적는 양식 ──────────────────────
+
+def test_interview_sheet_marks_the_shaded_answers_of_the_original_form():
+    """보기마다 위험 응답인지가 원판 양식(Figure 1)의 음영 칸과 같고, 덧붙여 적는 말의 물음은 그 보기에만 붙는다."""
+    sheet = interview_sheet(p4())
+
+    shaded = {item["no"]: [option["label"] for option in item["options"] if option["risk"]] for item in sheet["items"]}
+    assert shaded == {1: ["예"], 2: ["예"], 3: ["어느 정도 있다", "매우 높다"], 4: ["아니오"]}
+    asked = {(item["no"], option["label"]): option["followup"] for item in sheet["items"] for option in item["options"] if option["followup"]}
+    assert asked == {(2, "예"): "어떻게요?", (4, "예"): "무엇인가요?"}
+    assert (sheet["title"], sheet["gate"], sheet["gate_options"]) == ("P4 Screener 면담 기록지", "자신을 실제로 해치려는 생각을 한 적이 있나요?", ["아니오", "예"])
+    assert sheet["gate"] in p4()["instruction"]  # 먼저 묻는 질문은 면담 입력 화면의 안내문에 적힌 것과 같은 문장이다
+    # 위험 구분 표는 원판의 표 그대로다: Minimal은 두 칸 모두 음영 없음, Lower는 1번과 2번에 하나 이상, Higher는 3번과 4번에 하나 이상(첫 칸은 원판도 빈칸)
+    assert (sheet["table"]["head"], sheet["table"]["group"], sheet["table"]["columns"]) == ("위험 구분", "음영('위험') 응답", ["1번과 2번", "3번과 4번"])
+    assert [(row["label"], row["cells"]) for row in sheet["table"]["rows"]] == [
+        ("최소 위험", ["음영 응답 없음", "음영 응답 없음"]), ("낮은 위험", ["음영 응답 하나 이상", "음영 응답 없음"]), ("높은 위험", ["", "음영 응답 하나 이상"])]
+    assert "©Copyright 2010 Kurt Kroenke, MD." in sheet["source"]  # 허락의 조건: 양식에 원 논문 인용과 저작권 줄
+
+    with pytest.raises(SheetError):  # 면담 기록지의 글이 없는 검사
+        interview_sheet(json.loads((ASSESSMENTS_DIR / "gad_7.json").read_text(encoding="utf-8")))
+
+
+def test_interview_sheet_table_agrees_with_scoring():
+    """종이의 위험 구분 표로 읽은 구분과 채점이 내는 구분이 스물네 가지 응답 조합 모두에서 같다.
+    상담사가 종이에서 읽은 구분과 입력한 뒤 화면이 보여 주는 구분이 다르면 안 된다. 표의 칸 글은 셋이다: 없음, 하나 이상, 빈칸(어느 쪽이든)."""
+    definition = p4()
+    sheet = interview_sheet(definition)
+    reads = {"음영 응답 없음": lambda count: count == 0, "음영 응답 하나 이상": lambda count: count >= 1, "": lambda count: True}
+    columns = {"1번과 2번": (1, 2), "3번과 4번": (3, 4)}
+    shaded = {(item["no"], given["value"]): option["risk"]
+              for item in sheet["items"] for given, option in zip(options_of(definition, item["no"]), item["options"])}
+
+    for answers in itertools.product([NO, YES], [NO, YES], [NOT_AT_ALL, SOMEWHAT, VERY], [NO, YES]):
+        counts = [sum(shaded[(no, answers[no - 1])] for no in columns[name]) for name in sheet["table"]["columns"]]
+        rows = [row["label"] for row in sheet["table"]["rows"] if all(reads[cell](count) for cell, count in zip(row["cells"], counts))]
+        assert rows == [score(definition, responses(*answers)).band_label], answers
+
+
+def test_interview_sheet_definition_is_checked():
+    """면담 기록지의 글은 면담형이고 위험 구분으로 채점하는 검사에만 둔다. 글이 갖춰지고, 표의 줄이 채점의 위험 구분과 하나씩 맞아야 한다."""
+    assert "면담형(interview)이고" in broken(lambda d: d.update({"interview": False}))
+    assert "비어 있는 글이 있음: ['gate']" in broken(lambda d: d["interview_sheet"].update({"gate": " "}))
+    assert "비어 있는 글이 있음: ['shade_note']" in broken(lambda d: d["interview_sheet"].pop("shade_note"))
+    assert "표 머리(head, group)와 열 이름" in broken(lambda d: d["interview_sheet"]["table"].update({"columns": []}))
+    assert "칸(cells)이 열 수만큼" in broken(lambda d: d["interview_sheet"]["table"]["rows"][0].update({"cells": ["하나"]}))
+    assert "채점의 위험 구분" in broken(lambda d: d["interview_sheet"]["table"]["rows"][0].update({"label": "아주 낮은 위험"}))
+    assert "채점의 위험 구분" in broken(lambda d: d["interview_sheet"]["table"]["rows"].pop())
+    assert "글 묶음이어야" in broken(lambda d: d.update({"interview_sheet": "기록지"}))
+
+
 # ── 실시 주소: 종이(면담)로 시작해 입력하고 채점하기 ──────────────────────
 
 @pytest.fixture(autouse=True)
@@ -154,6 +206,7 @@ def test_p4_is_interview_only_and_the_form_carries_item_options(client, login_as
     assert on_screen.status_code == 422 and on_screen.json()["detail"] == "이 검사는 종이(면담)로만 실시합니다."
     listed = {row["id"]: row for row in client.get("/api/assessments", headers=me).json()}["p4_screener"]
     assert (listed["modes"], listed["printable"], listed["has_crisis_item"], listed["item_count"], listed["interview"]) == (["paper"], False, True, 4, True)
+    assert listed["interview_sheet"] is True  # 면담 기록지를 뽑을 수 있다 (F23-b)
     assert "©Copyright 2010 Kurt Kroenke, MD." in listed["source"]  # 허락의 조건: 원 논문 인용과 저작권 줄
 
     paper, _ = start(client, me)
@@ -163,6 +216,24 @@ def test_p4_is_interview_only_and_the_form_carries_item_options(client, login_as
     assert [option["label"] for option in by_no[3]["options"]] == ["전혀 없다", "어느 정도 있다", "매우 높다"]
     assert "options" not in by_no[1] and "followup" not in by_no[1]  # 공통 보기를 쓰는 문항은 번호와 글만
     assert (by_no[2]["followup"], by_no[4]["followup"]) == ({"values": [1], "label": "어떻게요?"}, {"values": [1], "label": "무엇인가요?"})
+
+
+def test_interview_sheet_endpoint(client, login_as):
+    """면담 기록지 주소 (F23-b): 로그인한 상담사에게만, 면담 기록지가 있는 검사만. 받은 것으로 화면이 기록지를 그린다."""
+    me = login_as("test@school.kr")
+
+    response = client.get("/api/assessments/p4_screener/interview-sheet", headers=me)
+    assert response.status_code == 200
+    sheet = response.json()
+    assert (sheet["assessment_id"], sheet["title"], len(sheet["items"])) == ("p4_screener", "P4 Screener 면담 기록지", 4)
+    assert sheet["items"][3]["options"] == [{"label": "아니오", "risk": True, "followup": None}, {"label": "예", "risk": False, "followup": "무엇인가요?"}]
+    assert sheet["shade_note"] and sheet["gate_note"] and sheet["questions_title"] == "네 가지 선별 질문"
+
+    missing = client.get("/api/assessments/gad_7/interview-sheet", headers=me)
+    assert (missing.status_code, missing.json()["detail"]) == (404, "면담 기록지가 없는 검사입니다.")
+    assert client.get("/api/assessments/nope/interview-sheet", headers=me).status_code == 404
+    assert client.get("/api/assessments/p4_screener/interview-sheet").status_code == 401
+    assert client.get("/api/assessments/p4_screener/sheet", headers=me).status_code == 404  # 사진으로 읽는 검사지는 여전히 없다
 
 
 def test_p4_result_has_a_risk_category_and_no_total(client, login_as, db):

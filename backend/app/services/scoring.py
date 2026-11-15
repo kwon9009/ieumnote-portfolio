@@ -122,6 +122,8 @@ def check_definition(definition: dict[str, Any]) -> None:
         problems.append("문항마다 보기가 다른 검사는 종이(면담)로만 실시함: administration을 ['paper']로 둔다")
     if own_options and method == "sum":
         problems.append("문항마다 보기가 다른 검사는 위험 구분 채점(category)만 지원함")
+    if definition.get("interview_sheet") is not None:
+        problems.extend(_interview_sheet_problems(definition))
     if method == "category":
         problems.extend(_category_problems(definition, numbers))
     elif method != "sum":
@@ -399,6 +401,38 @@ def _category(definition: dict[str, Any], values: dict[int, int]) -> dict[str, A
         if any(condition["item_no"] not in values for condition in conditions):
             return None
     return None
+
+
+def _interview_sheet_problems(definition: dict[str, Any]) -> list[str]:
+    """면담 기록지의 글(interview_sheet, F23-b)이 갖춰졌는가. 상담사가 종이로 뽑아 손으로 적는 양식에 찍히는 글이다.
+    면담형이고 위험 구분으로 채점하는 검사에만 둔다. 제목, 먼저 묻는 질문과 그 아래 한 줄, 질문 묶음의 이름, 음영의 뜻은 빈칸 아닌 글자다.
+    위험 구분 표는 열 이름과 줄(구분 이름 + 열 수만큼의 칸)이고, 줄의 이름은 채점의 위험 구분과 하나씩 맞아야 한다(표와 채점이 다른 이름을 쓰지 않게)."""
+    sheet = definition["interview_sheet"]
+    if not isinstance(sheet, dict):
+        return ["면담 기록지(interview_sheet)는 글 묶음이어야 함"]
+    problems = []
+    if definition.get("interview") is not True or scoring_method(definition) != "category":
+        problems.append("면담 기록지는 면담형(interview)이고 위험 구분으로 채점(category)하는 검사에만 둠")
+    empty = [key for key in ("title", "gate", "gate_note", "questions_title", "shade_note")
+             if not isinstance(sheet.get(key), str) or not sheet[key].strip()]
+    if empty:
+        problems.append(f"면담 기록지에 비어 있는 글이 있음: {empty}")
+    table = sheet.get("table") if isinstance(sheet.get("table"), dict) else {}
+    columns = table.get("columns") if isinstance(table.get("columns"), list) else []
+    rows = table.get("rows") if isinstance(table.get("rows"), list) else []
+    named = all(isinstance(table.get(key), str) and table[key].strip() for key in ("head", "group"))
+    if not named or not columns or not all(isinstance(column, str) and column.strip() for column in columns):
+        problems.append("면담 기록지의 위험 구분 표에는 표 머리(head, group)와 열 이름(columns)이 있어야 함")
+    shaped = all(isinstance(row, dict) and isinstance(row.get("cells"), list) and len(row["cells"]) == len(columns)
+                 and all(isinstance(cell, str) for cell in row["cells"]) for row in rows)
+    if not shaped:
+        problems.append("면담 기록지의 위험 구분 표의 줄마다 칸(cells)이 열 수만큼 있어야 함")
+    listed = sorted(str(row.get("label")) for row in rows if isinstance(row, dict))
+    categories = sorted(str(category.get("label")) for category in definition.get("scoring", {}).get("categories") or []
+                        if isinstance(category, dict))
+    if listed != categories:
+        problems.append(f"면담 기록지의 위험 구분 표의 줄 {listed}이 채점의 위험 구분 {categories}과 다름")
+    return problems
 
 
 def _category_problems(definition: dict[str, Any], numbers: list) -> list[str]:

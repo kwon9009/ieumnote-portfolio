@@ -113,6 +113,7 @@ class BuiltinListItem(BaseModel):
     item_count: int
     has_crisis_item: bool
     printable: bool
+    interview_sheet: bool = False  # 손으로 적는 면담 기록지를 뽑을 수 있는가 (F23-b). 검사 관리 화면의 비고에 '면담 기록지 인쇄'
     status: str
 
 

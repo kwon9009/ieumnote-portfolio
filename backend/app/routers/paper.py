@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import get_current_counselor, get_open_run, usable_assessments
 from ..models import Assessment, AssessmentRun, Counselor
-from ..schemas.paper import ScanResult, SheetLayout
-from ..services.paper import SheetError, is_printable, read_sheet, sheet_layout
+from ..schemas.paper import InterviewSheet, ScanResult, SheetLayout
+from ..services.paper import SheetError, has_interview_sheet, interview_sheet, is_printable, read_sheet, sheet_layout
 
 router = APIRouter()
 
@@ -28,6 +28,21 @@ def read_sheet_layout(
     if not is_printable(assessment.definition):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="인쇄용 검사지가 없는 검사입니다.")
     return sheet_layout(assessment.definition)
+
+
+@router.get("/assessments/{assessment_id}/interview-sheet", response_model=InterviewSheet)
+def read_interview_sheet(
+    assessment_id: str,
+    counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """면담 기록지 (F23-b): 화면이 이대로 그려 인쇄한다. 쓸 수 없는 검사나 면담 기록지가 없는 검사면 404."""
+    assessment = usable_assessments(db, counselor).filter(Assessment.id == assessment_id).first()
+    if assessment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="사용할 수 있는 검사가 아닙니다.")
+    if not has_interview_sheet(assessment.definition):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="면담 기록지가 없는 검사입니다.")
+    return interview_sheet(assessment.definition)
 
 
 @router.post("/runs/{run_id}/scan", response_model=ScanResult)

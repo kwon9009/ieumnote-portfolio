@@ -20,7 +20,7 @@ from ..database import get_db
 from ..deps import get_current_counselor
 from ..models import Assessment, AssessmentRun, AuditLog, Counselor
 from ..schemas.registry import ImportOut, RegistryIn, RegistryListOut, RegistryOut
-from ..services.paper import is_printable
+from ..services.paper import has_interview_sheet, is_printable
 from ..services.registry import (MAX_BYTES, RegistrationError, WorkbookError, build_definition, check_registration, new_id, parse_workbook, registry_out, run_count,
                                  structure, template_workbook)
 from ..services.scoring import is_crisis_item
@@ -86,7 +86,7 @@ def list_registry(
         "builtin": [{
             "id": one.id, "name": one.name, "full_name": one.definition.get("full_name"), "topic": one.definition.get("topic"), "target": one.definition.get("target"),
             "item_count": len(one.definition["items"]), "has_crisis_item": any(is_crisis_item(one.definition, item["no"]) for item in one.definition["items"]),
-            "printable": is_printable(one.definition), "status": one.status,
+            "printable": is_printable(one.definition), "interview_sheet": has_interview_sheet(one.definition), "status": one.status,
         } for one in builtin],
         "registered": [{
             "id": one.id, "name": one.name, "topic": one.definition.get("topic"), "item_count": len(one.definition.get("items", [])),

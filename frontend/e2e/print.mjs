@@ -340,6 +340,41 @@ try {
     drawings.htp.title === "24px center" && drawings.htp.rows === 5 && drawings.kfd.rows === 3 && drawings.htp.signs === 0 && drawings.kfd.signs === 0
     && drawings.htp.fits && drawings.kfd.fits && drawings.htp.controls + drawings.kfd.controls === 0, drawings)
 
+  // 면담 기록지 (F23-b): 검사 시작 화면에서 P4 Screener를 고르면 '면담 기록지 인쇄' 버튼이 보이고, 인쇄에는 기록지만 찍힌다.
+  // 회색 바탕은 원판 양식의 음영 칸(위험 응답)뿐이고 배경 설정과 상관없이 찍힌다: 1번 예, 2번 예, 3번의 뒤 둘, 4번 아니오. 그래서 이름 칸에는 바탕이 없다.
+  // 덧붙여 적는 밑줄은 2번의 예와 4번의 예 옆에 하나씩, 위험 구분 표는 세 줄. 검사 기록지라 서명 줄은 없고 A4 한 장 안이다. 화면에서는 고르기만 하므로 아무것도 저장하지 않는다
+  await go(`${BASE}/assess`); await waitFor("document.querySelectorAll('.choice').length > 3")
+  await evaluate("[...document.querySelectorAll('.choice')].find((el) => el.innerText.includes('P4 Screener'))?.querySelector('input').click()")
+  const interviewReady = await waitFor("!!document.querySelector('.assess-sheet-print .interview-sheet')")
+  const interviewScreen = await evaluate(`({ buttons: [...document.querySelectorAll('.assess-start button.assess-sheet')].filter((one) => !one.disabled && one.getBoundingClientRect().height > 0).map((one) => one.innerText.trim()),
+    sheet: ${SHOWN}('.interview-sheet').length })`)
+  await printing(true)
+  const interview = interviewReady ? await evaluate(`(() => {
+    const sheet = document.querySelector('.interview-sheet')
+    const probe = document.createElement('div'); probe.style.height = '267mm'; document.body.append(probe); const page = probe.getBoundingClientRect().height; probe.remove()
+    const gray = (one) => getComputedStyle(one).backgroundColor !== 'rgba(0, 0, 0, 0)'
+    const options = (row) => [...row.querySelectorAll('.interview-sheet-option')]
+    const risky = [...sheet.querySelectorAll('.interview-sheet-option')].filter(gray)
+    return {
+      shaded: [...sheet.querySelectorAll('.interview-sheet-items tr')].map((row) => options(row).filter(gray).map((one) => one.innerText.trim()).join(', ')),
+      gate: options(sheet.querySelector('.interview-sheet-gate')).map((one) => one.innerText.trim() + (gray(one) ? ' 음영' : '')).join(', '),
+      exact: risky.every((one) => getComputedStyle(one).getPropertyValue('print-color-adjust') === 'exact'),
+      names: [...new Set([...sheet.querySelectorAll('th')].map((cell) => getComputedStyle(cell).backgroundColor))].join(' '),
+      blanks: [...sheet.querySelectorAll('.interview-sheet-items tr')].map((row) => row.querySelectorAll('.interview-sheet-followup .form-blank').length).join(''),
+      key: [...sheet.querySelectorAll('.interview-sheet-key tbody tr')].map((row) => row.querySelector('th').innerText.trim()).join(', '),
+      source: sheet.querySelector('.interview-sheet-source').innerText.includes('©Copyright 2010 Kurt Kroenke, MD.'),
+      signs: sheet.querySelectorAll('.doc-closing').length, fits: sheet.getBoundingClientRect().height <= page,
+      others: [...document.querySelectorAll('.assess-start > :not(.assess-sheet-print)')].filter((el) => el.getBoundingClientRect().height > 0).length
+        + ${SHOWN}('.app-main :is(button, input, select, textarea)').length + ${SHOWN}('.app-header > :not(.server-status[data-status=demo])').length,
+    }
+  })()`) : null
+  await printing(false)
+  check("면담 기록지 인쇄: 검사 시작 화면의 'P4 Screener 면담 기록지 인쇄' 버튼, 인쇄에는 기록지만, 회색 바탕은 위험 응답뿐(배경 설정과 상관없이 찍힘), 덧붙여 적는 밑줄 둘, 위험 구분 표, 출처와 저작권 줄, 서명 줄 없음, A4 한 장 안",
+    interview !== null && interviewScreen.buttons.join() === "P4 Screener 면담 기록지 인쇄" && interviewScreen.sheet === 0
+    && interview.shaded.join(" / ") === "예 / 예 / 어느 정도 있다, 매우 높다 / 아니오" && interview.gate === "아니오, 예" && interview.exact && interview.names === "rgba(0, 0, 0, 0)"
+    && interview.blanks === "0101" && interview.key === "최소 위험, 낮은 위험, 높은 위험" && interview.source && interview.signs === 0 && interview.fits && interview.others === 0,
+    { screen: interviewScreen, interview })
+
   // '인쇄' 버튼 (F22-j, 요구 사항 2026-11-15): 인쇄되는 화면마다 늘 보이는 버튼이 있다. Ctrl+P를 모르는 사람도 인쇄할 수 있게.
   // 케이스와 학생 화면은 범위를 고르는 창을 여는 버튼, 검사 결과와 내보내기 서류와 기록지는 바로 인쇄 창을 여는 버튼이다
   const buttons = { case: onScreen.printButton, student: looseScreen.printButton, result: resultScreen.printButton,

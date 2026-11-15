@@ -241,6 +241,7 @@ export type AssessmentListItem = {
     builtin: boolean        // 기본 제공 검사인가 (아니면 내가 등록한 검사)
     printable: boolean      // 인쇄용 검사지가 있는가 (F8) — 종이 실시를 고르면 '검사지 인쇄'
     interview: boolean      // 상담사가 묻고 바로 입력하는 면담형 검사인가 (F23-a, P4 Screener)
+    interview_sheet: boolean  // 손으로 적는 면담 기록지를 뽑을 수 있는가 (F23-b). 종이 실시를 고르면 '면담 기록지 인쇄'
     source: string | null   // 출처 · 사용 조건 한 줄 (F18-b) — 고른 검사 아래 작은 글자
     modes: ("onscreen" | "paper")[]   // 허용 실시 방식 (F18-c, 결정 89): 종이(면담)만인 검사는 화면 · 다른 기기 줄이 흐려지고 학급 실시 목록에서 빠진다
 }
@@ -267,6 +268,21 @@ export type SheetLayout = {
     row_top: number         // 첫 문항 줄의 위쪽 — 지시문 · 보기 이름이 길면 내려간다 (F18-d · e)
     items: { no: number; text: string; y: number }[]  // 문항과 그 줄의 가운데 y
     template_version: number
+}
+
+// GET /api/assessments/{id}/interview-sheet: 면담 기록지 (F23-b). 상담사가 종이로 뽑아 학생에게 묻고 손으로 적는다. 화면은 이대로 그려 인쇄한다
+export type InterviewSheetData = {
+    assessment_id: string
+    title: string
+    gate: string            // 번호 없이 먼저 묻는 질문
+    gate_options: string[]
+    gate_note: string       // 먼저 묻는 질문 아래 한 줄: 어느 답일 때 아래 질문을 묻는가
+    questions_title: string
+    // risk: 위험 응답(원판 양식의 음영 칸)이라 회색 바탕으로 찍는다. followup: 그 보기를 골랐을 때 덧붙여 적는 말의 물음
+    items: { no: number; text: string; options: { label: string; risk: boolean; followup: string | null }[] }[]
+    table: { head: string; group: string; columns: string[]; rows: { label: string; cells: string[] }[] }  // 위험 구분 표
+    shade_note: string      // 회색 바탕의 뜻
+    source: string          // 출처와 저작권 줄
 }
 
 // POST /api/runs/{id}/scan — 찍은 검사지를 읽은 결과. read = 하나만 표시 / blank = 표시 없음 / unclear = 둘 이상 (뒤의 둘은 값 없음, 상담사가 본다)
@@ -799,7 +815,7 @@ export type RegistryOut = Omit<RegistryIn, "items" | "visibility" | "status"> & 
     owner_name: string | null; mine: boolean; run_count: number; locked: boolean; created_at: string
 }
 export type RegistryList = {
-    builtin: { id: string; name: string; full_name: string | null; topic: string | null; target: string | null; item_count: number; has_crisis_item: boolean; printable: boolean; status: string }[]
+    builtin: { id: string; name: string; full_name: string | null; topic: string | null; target: string | null; item_count: number; has_crisis_item: boolean; printable: boolean; interview_sheet: boolean; status: string }[]
     registered: { id: string; name: string; topic: string | null; item_count: number; has_crisis_item: boolean; owner_name: string | null; mine: boolean; visibility: string; status: RegistryStatus; run_count: number; created_at: string }[]
 }
 export type ImportResult = { name: string | null; full_name: string | null; topic: string | null; target: string | null; minutes: number | null; instruction: string | null; scale: RegistryOption[]; items: RegistryItemIn[]; notes: string[] }

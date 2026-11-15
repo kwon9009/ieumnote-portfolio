@@ -11,6 +11,8 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from .scoring import is_risk_answer, options_of
+
 TEMPLATE_VERSION = 3  # 배치표가 바뀌면 올린다 — 검사지 바닥에 찍힌다. 배치가 바뀌면 표식 id도 새로 받아야 옛 검사지를 새 표로 읽지 않는다.
 # v2(F18-d): 지시문이 길면 첫 문항 줄이 내려간다(first_row_top).
 # v3(F18-e): 보기 이름 줄의 높이(header_height)와 문항 줄의 높이(row_height)를 글 길이로 계산한다 — GAD-7의 '2주 중 절반 이상 방해 받았다'가 세 줄로 접혀 첫 문항과 겹쳤고,
@@ -58,6 +60,45 @@ def is_printable(definition: dict) -> bool:
     return (definition.get("print_allowed") is True and isinstance(definition.get("print_marker_id"), int)
             and not any(item.get("options") for item in items)  # 문항마다 보기가 다른 검사(F23-a)는 이 검사지로 그리지 못한다(보기 열이 하나다)
             and len(items) <= MAX_ITEMS and first_row_top(definition) + row_height(definition) * len(items) <= ROWS_BOTTOM)  # 지시문 · 보기 이름이 길거나 문항이 길면 그만큼 덜 들어간다
+
+
+def has_interview_sheet(definition: dict) -> bool:
+    """면담 기록지를 뽑을 수 있는 검사인가 (F23-b): 정의에 기록지의 글(interview_sheet)이 있다. 지금은 P4 Screener 하나다."""
+    return isinstance(definition.get("interview_sheet"), dict)
+
+
+def interview_sheet(definition: dict) -> dict:
+    """면담 기록지에 찍을 것 (F23-b): 정의의 글에 문항과 보기를 붙인다. 화면이 이대로 그려 인쇄한다(InterviewSheet).
+    보기마다 위험 응답인지(원판 양식의 음영 칸, 채점의 위험 구분 조건에서 읽는다)와 그 보기를 골랐을 때 덧붙여 적는 말의 물음을 싣는다.
+    문항과 보기는 면담 입력 화면과 같은 곳(options_of)에서 읽으므로 종이에 적은 것을 그대로 옮겨 입력할 수 있다.
+    사진으로 읽는 검사지(sheet_layout)와 다르다: 학생에게 나눠 주지 않고 상담사가 묻고 적는다. 그래서 표식도 자리 숫자도 없다."""
+    if not has_interview_sheet(definition):
+        raise SheetError("면담 기록지가 없는 검사입니다.")
+    sheet = definition["interview_sheet"]
+    items = []
+    for item in definition["items"]:
+        followup = item.get("followup") or {}
+        items.append({
+            "no": item["no"],
+            "text": item["text"],
+            "options": [
+                {"label": option["label"], "risk": is_risk_answer(definition, item["no"], option["value"]),
+                 "followup": followup.get("label") if option["value"] in (followup.get("values") or []) else None}
+                for option in options_of(definition, item["no"])
+            ],
+        })
+    return {
+        "assessment_id": definition["id"],
+        "title": sheet["title"],
+        "gate": sheet["gate"],
+        "gate_options": [option["label"] for option in definition["scale"]],
+        "gate_note": sheet["gate_note"],
+        "questions_title": sheet["questions_title"],
+        "items": items,
+        "table": sheet["table"],
+        "shade_note": sheet["shade_note"],
+        "source": definition.get("print_source") or "",
+    }
 
 
 def sheet_instruction(definition: dict) -> str:

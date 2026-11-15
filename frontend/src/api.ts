@@ -5,7 +5,7 @@ import type { BackupsOut, CounselorCreateIn, CounselorRow, RestoreOut, SchoolRow
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, LockOut,
     TranscriptOut, TranscriptPage,
-    LogCreate, ScanResult, SheetLayout, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, SessionBrief, SessionCreate, SessionOut,
+    LogCreate, ScanResult, SheetLayout, InterviewSheetData, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, SessionBrief, SessionCreate, SessionOut,
     DrawingImageMeta, DrawingPart, DrawingRecord, DrawingRecordIn,
     NeisList, NeisQuery, LedgerOut, ResultsOut, SummaryOut, RecordOut, CertificateOut, FormKind, FormOut, FormSpec, SettingsOut, SchoolSettings, MySettings,
     RegistryIn, RegistryOut, RegistryList, ImportResult,
@@ -535,6 +535,11 @@ export async function fetchDrawingImage(imageId: number): Promise<string> {
 // 인쇄용 검사지 배치표 (F8): 인쇄 화면이 이대로 그린다. 인쇄용이 없는 검사면 서버가 404
 export function getSheet(assessmentId: string): Promise<SheetLayout> {
     return apiFetch<SheetLayout>(`/api/assessments/${assessmentId}/sheet`)
+}
+
+// 면담 기록지 (F23-b): 검사 시작 화면이 이대로 그려 인쇄한다. 면담 기록지가 없는 검사면 서버가 404
+export function getInterviewSheet(assessmentId: string): Promise<InterviewSheetData> {
+    return apiFetch<InterviewSheetData>(`/api/assessments/${assessmentId}/interview-sheet`)
 }
 
 // 찍은 검사지 읽기 (F8): 사진을 보내면 읽은 답을 돌려준다. 서버는 아무것도 저장하지 않는다 — 채점하기를 눌러야 평소처럼 저장된다. 못 읽으면 422(이유)

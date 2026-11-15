@@ -4444,6 +4444,10 @@ p.assess-sheet {
   font-size: calc(13.5px + var(--type-up));
 }
 
+.registry-remark {  /* 기본 제공 검사 표의 비고 (F23-b): 구절 사이에서만 줄이 바뀐다 */
+  white-space: nowrap;
+}
+
 .registry-status {
   font-size: calc(13.5px + var(--type-up));
   padding: 2px 8px;
@@ -5581,6 +5585,89 @@ p.assess-sheet {
   margin-right: 1.5mm;
   border: 1px solid currentColor;
   vertical-align: -0.4mm;
+}
+
+/* 면담 기록지 (F23-b, InterviewSheet): 검사 시작 화면이 숨겨 두고 인쇄 창에서만 찍는다. 차례와 내용은 원판 양식(P4 Screener의 Figure 1) 그대로이고,
+   제목 상자와 표의 선은 다른 서류와 같다. 이름 칸은 표마다 같은 폭이라 세로선이 이어진다(그림검사 기록지와 같은 14%).
+   회색 바탕은 원판의 음영 칸(위험 응답) 하나만 뜻한다. 그래서 이 기록지에서는 이름 칸의 옅은 바탕을 뺀다(맨 끝 인쇄 블록) */
+.interview-sheet {
+  color: #000;
+}
+.interview-sheet .form-table {
+  table-layout: fixed;
+  font-size: 11pt;
+}
+.interview-sheet .form-table th {
+  vertical-align: middle;
+}
+.interview-sheet-meta th,
+.interview-sheet-items th,
+.interview-sheet-key thead tr:first-child th:first-child {
+  width: 14%;
+}
+.interview-sheet .form-table td {
+  padding: 2.2mm 3mm;
+}
+.interview-sheet-meta td {
+  vertical-align: middle;
+}
+.interview-sheet-gate,
+.interview-sheet-key {
+  margin-top: 4mm;
+}
+.interview-sheet-text {
+  margin: 0;
+  line-height: 1.5;
+}
+.interview-sheet-answers {
+  margin: 2mm 0 0;
+  line-height: 1.9;
+}
+.interview-sheet-choice {
+  display: inline-block;
+  min-width: 30mm;  /* 문항마다 둘째 보기가 같은 자리에서 시작한다 */
+  margin-right: 3mm;
+  white-space: nowrap;
+}
+.interview-sheet-option {
+  display: inline-block;
+  padding: 0 2mm;
+  line-height: 1.6;
+}
+.interview-sheet-option[data-risk="true"] {  /* 원판의 음영 칸. 인쇄 창에서 '배경 그래픽'을 켜지 않아도 찍힌다(앞의 줄은 옛 브라우저용) */
+  background: #d9d9d9;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.interview-sheet-followup {
+  margin-left: 1mm;
+}
+.interview-sheet-followup .form-blank {
+  width: 66mm;
+}
+.interview-sheet-key th,
+.interview-sheet-key td {
+  text-align: center;
+}
+.interview-sheet .form-table.interview-sheet-key td {
+  height: 7mm;
+  padding: 1mm 3mm;
+  vertical-align: middle;
+}
+.interview-sheet-note {
+  margin: 2mm 0 0;
+  font-size: 9.5pt;
+}
+.interview-sheet > .interview-sheet-note {
+  margin-top: 3mm;
+}
+.interview-sheet-source {
+  margin: 1.5mm 0 0;
+  font-size: 8.5pt;
+  line-height: 1.45;
+}
+.interview-sheet .doc-section {
+  margin: 5mm 0 1.5mm;
 }
 
 /* 그림검사 기록 양식 (F18-d, 결정 90): 검사 · 방식 고르기, 그림 자리(종이마다 한 칸), 사후질문 탭과 예시 질문 */
@@ -7876,6 +7963,16 @@ p.assess-sheet {
 
   .form-table tr {
     break-inside: avoid;
+  }
+
+  /* 면담 기록지 (F23-b): A4 한 장(@page doc). 표의 오른쪽 선이 잘리지 않게 1px 들인다(다른 서류와 같다).
+     이 기록지에서 회색 바탕은 위험 응답만 뜻하므로 이름 칸의 바탕(위의 .form-table th)을 뺀다 */
+  .interview-sheet {
+    page: doc;
+    padding-right: 1px;
+  }
+  .interview-sheet .form-table th {
+    background: none;
   }
 
   /* 그림검사 기록지 (F18-c, F18-e): 버튼 줄을 빼고 A4 한 장(@page doc)으로 */

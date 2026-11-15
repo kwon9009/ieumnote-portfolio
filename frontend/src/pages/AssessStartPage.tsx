@@ -4,13 +4,14 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 import AssessmentSheet from "../components/AssessmentSheet"
 import DrawingRecordForm from "../components/DrawingRecordForm"
 import DrawingSheet from "../components/DrawingSheet"
+import InterviewSheet from "../components/InterviewSheet"
 import Modal from "../components/Modal"
-import { ApiError, createRunCode, getAssessments, getRoster, getSheet, getStudents, startRun } from "../api"
+import { ApiError, createRunCode, getAssessments, getInterviewSheet, getRoster, getSheet, getStudents, startRun } from "../api"
 import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, STUDENT_LIST, useGoBack } from "../back"
 import { KIND_FULL, KIND_LABEL, isDrawingKind } from "../drawing"
 import { seatText, studentLabel, studentMatches, todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
-import type { AssessmentListItem, DrawingKind, RunMode, SheetLayout } from "../types"
+import type { AssessmentListItem, DrawingKind, InterviewSheetData, RunMode, SheetLayout } from "../types"
 
 // 실시 방식 (DEV_FLOW 결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C, F7)은 반을 고르는 다른 화면(/assess/class)으로 가는 링크 한 줄
 // '다른 기기에서 실시'(F6, 결정 72)는 화면 실시(onscreen)를 학생 기기에서 여는 것 — 서버의 방식은 onscreen이고, 코드 화면으로 간다
@@ -61,6 +62,8 @@ function AssessStartPage() {
   const [recording, setRecording] = useState(false) // 그림검사 기록 양식이 열려 있는가 (F18-f)
   const [sheet, setSheet] = useState<SheetLayout | null>(null) // 종이 실시의 인쇄용 검사지(배치표) — 고른 검사의 것일 때만 쓴다
   const [sheetError, setSheetError] = useState("")
+  const [interviewSheet, setInterviewSheet] = useState<InterviewSheetData | null>(null) // 면담형 검사의 면담 기록지 (F23-b). 고른 검사의 것일 때만 쓴다
+  const [interviewSheetError, setInterviewSheetError] = useState<{ id: string; message: string } | null>(null) // 어느 검사의 기록지를 못 받았는가. 그 검사를 고른 동안만 보인다
   const drawingKind: DrawingKind | null = assessmentId.startsWith(DRAWING_PREFIX) && isDrawingKind(assessmentId.slice(DRAWING_PREFIX.length)) ? assessmentId.slice(DRAWING_PREFIX.length) as DrawingKind : null
   // 종이(면담)로만 실시하는 검사(F18-c, 결정 89)를 고르면 실시 방식을 종이로 — 화면 · 다른 기기 줄은 흐려진다
   const paperOnly = (assessments ?? []).some((one) => one.id === assessmentId && !one.modes.includes("onscreen"))
@@ -112,6 +115,19 @@ function AssessStartPage() {
       .catch((err) => { if (!stale) setSheetError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") })
     return () => { stale = true }
   }, [printableId])
+
+  // 면담 기록지가 있는 검사(P4 Screener)를 고르면 기록지에 찍을 것을 받아 둔다 (F23-b). 위의 검사지와 같은 방식이다: '면담 기록지 인쇄'가 이 화면에서 바로 인쇄 창을 연다
+  const interviewSheetId = mode === "paper" && assessments?.find((one) => one.id === assessmentId)?.interview_sheet ? assessmentId : ""
+  useEffect(() => {
+    if (interviewSheetId === "") {
+      return
+    }
+    let stale = false
+    getInterviewSheet(interviewSheetId)
+      .then((data) => { if (!stale) { setInterviewSheet(data); setInterviewSheetError(null) } })
+      .catch((err) => { if (!stale) setInterviewSheetError({ id: interviewSheetId, message: err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다." }) })
+    return () => { stale = true }
+  }, [interviewSheetId])
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -303,6 +319,12 @@ function AssessStartPage() {
                 <button type="button" className="line-button assess-sheet" disabled={sheet === null || sheet.assessment_id !== chosen.id} onClick={() => window.print()}>{chosen.name} 검사지 인쇄</button>
                 {sheetError && <span className="form-error">{sheetError}</span>}
               </>
+            ) : chosen.interview_sheet ? (
+              // 면담 기록지 (F23-b): 상담사가 종이로 뽑아 묻고 손으로 적은 뒤 '응답 입력 시작'으로 옮긴다. 학생을 골랐으면 이름과 실시일이 채워지고, 없으면 빈 양식
+              <>
+                <button type="button" className="line-button assess-sheet" disabled={interviewSheet === null || interviewSheet.assessment_id !== chosen.id} onClick={() => window.print()}>{chosen.name} 면담 기록지 인쇄</button>
+                {interviewSheetError?.id === chosen.id && <span className="form-error">{interviewSheetError.message}</span>}
+              </>
             ) : chosen.interview ? null : (   // 면담형 검사(F23-a)는 나눠 줄 종이가 없다. 위의 '상담사가 묻고 답을 입력합니다' 한 줄로 충분하다
               <p className="muted assess-sheet">{chosen.name}는 아직 인쇄용 검사지가 없습니다. 학교에서 쓰던 종이로 실시하고 응답을 입력하세요.</p>
             )
@@ -325,6 +347,12 @@ function AssessStartPage() {
       {mode === "paper" && chosen?.printable && sheet !== null && sheet.assessment_id === chosen.id && (
         <div className="assess-sheet-print" aria-hidden="true">
           <AssessmentSheet layout={sheet} who={student === null ? null : { name: student.name, seat: seatText(student.display_code), date: administeredOn }} />
+        </div>
+      )}
+      {/* 면담 기록지 (F23-b): 검사지와 같은 자리에 숨겨 두고 인쇄 창에서만 찍는다 */}
+      {mode === "paper" && chosen?.interview_sheet && interviewSheet !== null && interviewSheet.assessment_id === chosen.id && (
+        <div className="assess-sheet-print" aria-hidden="true">
+          <InterviewSheet sheet={interviewSheet} who={student === null ? null : { name: student.name, seat: seatText(student.display_code), date: administeredOn }} />
         </div>
       )}
       {/* 그림검사 기록지 — 검사지와 같은 자리에 숨겨 두고 인쇄 창에서만 찍는다. 새 탭을 열지 않는다 (F18-h, 결정 94) */}
