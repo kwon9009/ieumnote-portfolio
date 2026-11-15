@@ -124,6 +124,15 @@ class RunItemOut(BaseModel):
     history: list[PastChoiceOut]  # 바뀌기 전 답들 (먼저 고른 것부터)
 
 
+class NextInterview(BaseModel):
+    """위기 응답 뒤에 이어서 할 면담 검사 (F23-c, P4 Screener). 이 검사의 실시일 뒤에 그 학생에게 이미 채점까지 했으면 그 실시를 같이 준다."""
+    assessment_id: str
+    name: str
+    run_id: int | None  # 이미 한 면담 가운데 가장 최근 것. 없으면 None(화면이 '면담 시작'을 보인다)
+    band_label: str | None  # 그 면담의 위험 구분
+    administered_on: date | None  # 그 면담의 실시일
+
+
 class AlertOut(BaseModel):
     """이 검사에서 나온 위기 알림과 지금 상태. 알림은 지우지 않고, 답이 바뀌면 상태로 보여 준다."""
     id: int
@@ -136,6 +145,7 @@ class AlertOut(BaseModel):
     acknowledged_by: int | None  # 확인한 상담사 번호 (확인 처리 4-2)
     acknowledged_by_name: str | None  # 확인한 상담사 이름 — 화면에 '김서연 확인'
     acknowledged_at: datetime | None
+    next_interview: NextInterview | None = None  # 이 알림 뒤에 이어서 할 면담 검사 (F23-c). 위기 응답이 그대로인 알림에만
 
 
 class RunDetail(BaseModel):

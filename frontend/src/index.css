@@ -2707,6 +2707,18 @@ a.history-row:hover,
   color: var(--alert-check);
 }
 
+.result-alert-next {  /* 알림 뒤에 이어서 할 면담 (F23-c): 알림 글 아래 한 줄. 버튼 하나와, 이미 했으면 그 위험 구분과 날짜 */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 8px;
+}
+
+.result-alert-next .line-button {
+  text-decoration: none;  /* 버튼 모양의 링크라 밑줄을 긋지 않는다 */
+}
+
 /* 대시보드 위쪽의 작은 오류 줄 (내용은 그대로 두고 알려만 준다) */
 .dash-notice {
   margin: 12px 0 0;

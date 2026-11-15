@@ -129,6 +129,7 @@
     "item_no": 9,
     "min_response": 1,
     "action": "immediate_alert",
+    "next_interview": "p4_screener",
     "note": "9번 문항에 1점 이상 응답 시 총점과 무관하게 즉시 상담사 알림. 학생 화면에는 어떤 표시도 하지 않음(2026-09-10 확정). 상담사가 검사 후 직접 이야기"
   }
 }

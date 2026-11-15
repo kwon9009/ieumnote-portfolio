@@ -87,23 +87,18 @@ try {
   await click("document.querySelector('.assess-start button[type=submit]')", "응답 입력 시작")
   await waitFor("/^\\/runs\\/\\d+\\/paper$/.test(location.pathname) && !!document.querySelector('.paper-row[role=radiogroup]')")
   await sleep(300)
-  for (const key of ["1", "1", "0", "2", "1", "0", "1", "1", "0"]) await press(key)
+  for (const key of ["1", "1", "0", "2", "1", "0", "1", "1", "1"]) await press(key) // 9번(자해 생각)에 '며칠 동안': 위기 응답이라 결과에 P4 Screener 면담으로 가는 버튼이 생긴다 (F23-c)
   await click("document.querySelector('.paper-submit')", "채점")
   await waitFor("/^\\/runs\\/\\d+$/.test(location.pathname) && !!document.querySelector('.result-summary')")
   step("다른 학생 PHQ-A 종이 실시 · 채점", { path: await evaluate("location.pathname"), total: await evaluate("document.querySelector('.result-total')?.innerText.replace(/\\s+/g, ' ')") })
 
-  // 6. 결과 확인 → 머리의 학생 코드로 케이스
-  const resultHead = await evaluate("document.querySelector('.result-when')?.textContent")
-  await click("document.querySelector('.result-student')", "결과 머리의 학생 코드")
-  await waitFor("/^\\/cases\\/\\d+$/.test(location.pathname)")
-  step("결과 → 케이스", { when: resultHead, path: await evaluate("location.pathname"), latestRow: await evaluate("[...document.querySelector('.history-row:not(.history-head)').querySelectorAll(':scope > span')].map((s) => s.textContent.trim())") })
-  await shot("scenario-case.png")
-
-  // 6-b. 같은 학생에게 P4 Screener (면담형 검사, F23-a): 케이스 화면의 '검사 시작'에서 P4 Screener(종이 면담만)를 골라, 면담 입력에서 문항마다 보기를 눌러 고르고 채점한 뒤 결과의 위험 구분을 본다
-  await click("document.querySelector('.case-head .start-assessment')", "케이스 화면의 검사 시작")
-  await waitFor("location.pathname === '/assess' && !!document.querySelector('.picked-student')")
-  await click("[...document.querySelectorAll('.assess-start-columns fieldset')[0].querySelectorAll('.choice')].find((row) => row.querySelector('.choice-name').textContent === 'P4 Screener')", "P4 Screener")
-  await waitFor("!!document.querySelector('.assess-start-date input')") // 종이(면담)로만 실시하는 검사라 실시 방식이 종이로 바뀐다
+  // 5-b. 같은 학생에게 P4 Screener (면담형 검사, F23-a, F23-c): PHQ-A 결과의 위기 알림 아래 'P4 Screener 면담 시작'을 누르면 학생과 검사가 골라진 검사 시작 화면이 열린다.
+  // 면담 입력에서 문항마다 보기를 눌러 고르고 채점한 뒤 결과의 위험 구분을 본다
+  await waitFor("!!document.querySelector('.result-alert-next a')")
+  await click("document.querySelector('.result-alert-next a')", "위기 알림의 P4 Screener 면담 시작")
+  await waitFor("location.pathname === '/assess' && !!document.querySelector('.picked-student') && !!document.querySelector('.assess-start-date input')") // 종이(면담)로만 실시하는 검사라 실시 방식이 종이다
+  const preset = await evaluate("({ student: document.querySelector('.picked-student')?.innerText.trim(), assessment: [...document.querySelectorAll('.assess-start-columns fieldset')[0].querySelectorAll('.choice')].find((row) => row.querySelector('input').checked)?.querySelector('.choice-name').textContent })")
+  if (preset.assessment !== "P4 Screener" || !preset.student.includes("서도담")) throw new Error(`검사 시작 화면에 학생과 검사가 골라져 있지 않음: ${JSON.stringify(preset)}`)
   await click("document.querySelector('.assess-start button[type=submit]')", "응답 입력 시작")
   await waitFor("location.pathname.endsWith('/paper') && document.querySelectorAll('.interview-item').length === 4")
   await sleep(300) // 위의 종이 응답 단계와 같다: 개발 서버에서는 화면이 문항을 두 번 불러와, 뜨자마자 누른 것이 두 번째 불러오기에 덮인다
@@ -115,6 +110,13 @@ try {
   const category = await evaluate("document.querySelector('.result-category').innerText")
   if (category !== "낮은 위험") throw new Error(`P4 Screener의 위험 구분이 다름: ${category}`)
   step("같은 학생 P4 Screener 면담 입력과 채점", { path: await evaluate("location.pathname"), category })
+
+  // 6. 결과를 확인하고 머리의 학생 코드로 케이스에 간다. 검사 이력의 맨 위 줄이 방금 한 면담이다
+  const resultHead = await evaluate("document.querySelector('.result-when')?.textContent")
+  await click("document.querySelector('.result-student')", "결과 머리의 학생 코드")
+  await waitFor("/^\\/cases\\/\\d+$/.test(location.pathname) && !!document.querySelector('.history-row:not(.history-head)')")
+  step("결과에서 케이스로", { when: resultHead, path: await evaluate("location.pathname"), latestRow: await evaluate("[...document.querySelector('.history-row:not(.history-head)').querySelectorAll(':scope > span')].map((s) => s.textContent.trim())") })
+  await shot("scenario-case.png")
 
   // 7. 로그아웃
   await click(byText(".account button", "로그아웃"), "로그아웃") // 머리말 첫 단추는 '알림'(F2) — 글자로 찾는다

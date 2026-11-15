@@ -374,6 +374,23 @@ function RunResultPage() {
                         ? `${alert.acknowledged_by_name ?? "상담사"} 확인, ${dateText(alert.acknowledged_at, detail.started_at)} ${clockText(alert.acknowledged_at)}`
                         : <>미확인 <button type="button" className="line-button ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인</button></>}
                     </span>
+                    {/* 이어서 할 면담 (F23-c): 자해 생각 문항(PHQ-A와 PHQ-9의 9번)의 위기 응답이면 P4 Screener 면담으로 바로 간다. 학생과 검사가 골라진 검사 시작 화면이 열린다.
+                        이미 면담을 했으면 그 결과로 가는 버튼과 위험 구분을 보인다. 알림 하나에 할 일 하나이고 알림 글 아래에 둔다(Carbon의 actionable notification) */}
+                    {alert.next_interview && (
+                      <span className="result-alert-next">
+                        {alert.next_interview.run_id === null ? (
+                          <Link className="line-button" to={`/assess?student=${detail.student.id}&assessment=${alert.next_interview.assessment_id}`}>{alert.next_interview.name} 면담 시작</Link>
+                        ) : (
+                          <>
+                            <Link className="line-button" to={`/runs/${alert.next_interview.run_id}`}>{alert.next_interview.name} 면담 결과</Link>
+                            <span>
+                              {alert.next_interview.band_label ?? "구분 없음"}
+                              {alert.next_interview.administered_on !== null && `, ${dateText(alert.next_interview.administered_on, detail.started_at)}`}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    )}
                   </span>
                 </li>
               ))}

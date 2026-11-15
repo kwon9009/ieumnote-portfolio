@@ -3,6 +3,7 @@ from datetime import date, datetime, time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..core.clock import now_kst
@@ -17,7 +18,7 @@ from ..services.student_rows import latest_case_of, student_brief
 from .drawings import record_out as drawing_out  # 그림검사 기록 한 건을 화면용으로 (F18-d)
 from .external import result_out  # 외부 검사 결과 한 건을 화면용으로 (F10)
 from ..services.scoring import (InvalidResponses, category_guidance, check_answer, check_item, counted_items, is_crisis_answer,
-                                is_crisis_item, is_risk_answer, item_score, options_of, score, scoring_method)
+                                is_crisis_item, is_risk_answer, item_score, next_interview_of, options_of, score, scoring_method)
 
 router = APIRouter()
 
@@ -269,6 +270,27 @@ def _item_out(definition: dict, labels: dict[int, str], item: dict, saved: dict 
     }
 
 
+def _next_interview(db: Session, counselor: Counselor, run: AssessmentRun, alert: dict) -> dict | None:
+    """위기 응답 알림 뒤에 이어서 할 면담 검사 (F23-c). 셋이 모두 맞을 때만 준다: 그 문항의 위기 규칙에 면담 검사가 적혀 있다(PHQ-A와 PHQ-9의 9번에 P4 Screener),
+    위기 응답이 그대로다(건너뛰었거나 답을 낮춘 알림이 아니다), 이 상담사가 그 검사를 쓸 수 있다.
+    이 검사의 실시일 뒤에 그 학생에게 그 면담을 이미 채점까지 했으면 가장 최근 것을 같이 준다. 화면은 '면담 시작' 대신 그 결과로 가는 링크를 보인다."""
+    if alert["source"] != "assessment_item" or alert["level"] != "crisis":
+        return None
+    target_id = next_interview_of(run.assessment.definition, alert["item_no"])
+    target = find_usable_assessment(db, counselor, target_id) if target_id is not None else None
+    if target is None:
+        return None
+    done = (
+        db.query(AssessmentRun)
+        .filter(AssessmentRun.student_id == run.student_id, AssessmentRun.assessment_id == target.id, AssessmentRun.finished_at.is_not(None))
+        .filter(func.date(AssessmentRun.started_at) >= run.started_at.date().isoformat())  # 실시일끼리 비교한다(종이 실시의 시각은 00:00이다)
+        .order_by(*newest_first())
+        .first()
+    )
+    return {"assessment_id": target.id, "name": target.name, "run_id": done.id if done else None,
+            "band_label": done.band_label if done else None, "administered_on": done.started_at.date() if done else None}
+
+
 @router.get("/runs/{run_id}", response_model=RunDetail)
 def read_run(
     run: Annotated[AssessmentRun, Depends(get_my_run)],
@@ -316,6 +338,8 @@ def read_run(
         "alerts": [{**alert_out(definition, alert, saved.get(alert.item_no)), "acknowledged_by_name": names.get(alert.acknowledged_by)}
                    for alert in alerts],
     }
+    for alert in result["alerts"]:
+        alert["next_interview"] = _next_interview(db, counselor, run, alert)  # 위기 응답 뒤에 이어서 할 면담 (F23-c)
     db.add(AuditLog(counselor_id=counselor.id, action="view_run", target_type="run", target_id=run.id))  # 열람 기록
     db.commit()
     return result

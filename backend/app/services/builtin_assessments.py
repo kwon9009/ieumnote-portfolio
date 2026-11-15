@@ -10,7 +10,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from ..models import Assessment
-from .scoring import DefinitionError, check_definition
+from .scoring import DefinitionError, check_definition, next_interviews
 
 ASSESSMENTS_DIR = Path(__file__).resolve().parents[3] / "data" / "assessments"  # 저장소의 data/assessments
 
@@ -30,6 +30,12 @@ def read_definitions(directory: Path = ASSESSMENTS_DIR) -> list[dict]:
         definitions.append(definition)
     if not definitions:
         raise DefinitionError(f"검사 정의 파일이 없음: {directory}")
+    # 위기 응답 뒤에 이어서 할 면담 검사(F23-c)는 이 폴더에 있는 면담형 검사여야 한다. 파일 하나만 봐서는 알 수 없어 다 읽은 뒤에 본다
+    interviews = {definition["id"] for definition in definitions if definition.get("interview") is True}
+    for definition in definitions:
+        missing = [target for target in next_interviews(definition) if target not in interviews]
+        if missing:
+            raise DefinitionError(f"{definition['id']}: 이어서 할 면담 검사가 없거나 면담형이 아님 {missing}")
     return definitions
 
 

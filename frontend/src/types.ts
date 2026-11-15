@@ -374,6 +374,9 @@ export type AlertOut = {
     acknowledged_by: number | null  // 확인한 상담사 번호 (확인 처리 4-2)
     acknowledged_by_name: string | null // 확인한 상담사 이름
     acknowledged_at: string | null
+    // 이 알림 뒤에 이어서 할 면담 검사 (F23-c, P4 Screener). 위기 응답이 그대로인 알림에만 있다.
+    // run_id: 이 검사 뒤에 그 학생에게 이미 채점까지 한 면담(가장 최근 것). 없으면 null이고 화면은 '면담 시작'을 보인다
+    next_interview: { assessment_id: string; name: string; run_id: number | null; band_label: string | null; administered_on: string | null } | null
 }
 
 export type RunDetail = {

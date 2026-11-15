@@ -157,6 +157,10 @@ def check_definition(definition: dict[str, Any]) -> None:
             problems.append(f"모르는 위기 규칙: {rule.get('trigger')}")
             continue
         ruled.add(rule.get("item_no"))
+        # 이어서 할 면담 검사(next_interview, F23-c): 다른 검사의 id. 그 검사가 있고 면담형인지는 정의 파일을 모두 읽은 뒤에 본다(builtin_assessments)
+        target = rule.get("next_interview")
+        if "next_interview" in rule and (not isinstance(target, str) or not target.strip() or target == definition.get("id")):
+            problems.append(f"위기 규칙의 이어서 할 면담 검사(next_interview)는 다른 검사의 id여야 함: {target!r}")
         if rule.get("item_no") not in numbers:
             problems.append(f"위기 규칙의 문항이 검사에 없음: {rule.get('item_no')}")
         allowed = _option_values(definition, rule.get("item_no")) if rule.get("item_no") in numbers else set(options)
@@ -249,6 +253,20 @@ def category_guidance(definition: dict[str, Any], label: str | None) -> str | No
         if category.get("label") == label:
             return category.get("guidance")
     return None
+
+
+def next_interview_of(definition: dict[str, Any], no: int | None) -> str | None:
+    """그 문항의 위기 응답 뒤에 이어서 할 면담 검사의 id (F23-c). 위기 규칙에 next_interview가 적혀 있을 때만.
+    PHQ-A와 PHQ-9의 9번(자해 생각)에 P4 Screener를 적어 두었다. P4의 원 논문은 자해 생각을 묻는 질문에 '예'라고 답한 사람에게 네 가지를 이어서 물었다."""
+    for rule in _crisis_rules(definition):
+        if rule.get("item_no") == no and isinstance(rule.get("next_interview"), str):
+            return rule["next_interview"]
+    return None
+
+
+def next_interviews(definition: dict[str, Any]) -> list[str]:
+    """위기 규칙이 가리키는 면담 검사의 id들 (F23-c). 정의 파일을 모두 읽은 뒤 그 검사가 있는지 확인하는 데 쓴다."""
+    return [rule["next_interview"] for rule in _crisis_rules(definition) if isinstance(rule.get("next_interview"), str)]
 
 
 def is_crisis_item(definition: dict[str, Any], no: int) -> bool:
