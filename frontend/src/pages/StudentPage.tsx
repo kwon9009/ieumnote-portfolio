@@ -11,12 +11,13 @@ import LogForm from "../components/LogForm"
 import Modal from "../components/Modal"
 import Pager from "../components/Pager"
 import QuickNoteForm, { quickNoteSummary } from "../components/QuickNoteForm"
+import PrintRange from "../components/PrintRange"
 import { RunTable } from "../components/RunHistory"
 import StudentInfo from "../components/StudentInfo"
 import { dateText, nowISO, studentLabel, timeText, todayISO } from "../format"
 import { NOTE_KIND_LABEL } from "../labels"
 import { pageCount, pageSlice } from "../paging"
-import type { NoteOut, StudentBrief, StudentRuns } from "../types"
+import type { NoteOut, PrintSpan, StudentBrief, StudentRuns } from "../types"
 
 const STUDENT_PARENTS = [HOME, STUDENT_LIST, SCHEDULE, CASE, RESULT, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f)
 const NOTES_PAGE = 10 // 기록은 열 건씩 쪽으로 (F18-g)
@@ -45,6 +46,7 @@ function StudentPage() {
   const noteKind = kindParam === "guardian" || kindParam === "teacher" || kindParam === "other" ? kindParam : undefined
   const [notesVersion, setNotesVersion] = useState(0) // 저장할 때마다 1씩 — 기록 목록을 다시 받는다 (결정 64: 일지는 일정 주소로 저장된다)
   const [notesPage, setNotesPage] = useState(0) // 기록 쪽 (0부터)
+  const [printSpan, setPrintSpan] = useState<PrintSpan>(null) // 인쇄 창에서 고른 기간 (F22-j). null이면 전부
   const notesTop = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -119,13 +121,14 @@ function StudentPage() {
     <section className="case">
       <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       {/* 인쇄할 때만 나오는 서류 (F22-h): 화면에는 보이지 않는다. 종이에는 아래의 화면 대신 이 양식과 검사 이력의 표가 찍힌다 */}
-      {notes !== null && <CaseSheet student={data.student} notes={notes} />}
+      {notes !== null && <CaseSheet student={data.student} notes={notes} span={printSpan} />}
       <div className="case-head">
         <h2>{data.student.name}</h2>
         <span className="muted student-seat">{data.student.display_code}</span>
         <ConcernTag student={data.student} />
         <ConsentTag student={data.student} />
         <button type="button" className="line-button student-info-button" aria-expanded={editingStudent} onClick={() => setEditingStudent((open) => !open)}>학생 정보</button>
+        <PrintRange onSpan={setPrintSpan} />
         <Link className="fill-button start-assessment" to={`/assess?student=${data.student.id}`}>검사 시작</Link>
       </div>
       {editingStudent && (
@@ -183,7 +186,7 @@ function StudentPage() {
           </div>
         )}
       </div>
-      <RunTable runs={data.runs} external={data.external_results} drawings={data.drawing_records} studentId={data.student.id} onChanged={reloadRuns} />
+      <RunTable runs={data.runs} external={data.external_results} drawings={data.drawing_records} studentId={data.student.id} onChanged={reloadRuns} span={printSpan} />
     </section>
   )
 }

@@ -1,6 +1,7 @@
 // F4-4-b: 인쇄 자동 검사. 인쇄 규칙이 index.css 끝의 @media print 한 곳에만 있는지(visibility 없음, 그 밖의 @media는 모두 screen),
 // 인쇄 모드(CDP Emulation.setEmulatedMedia: 종이에 찍지 않고 인쇄용 CSS만 켠다)로 케이스와 학생 화면은 화면 대신 인쇄용 서류로(상담일지와 검사 이력 전부),
-// 결과 화면도 화면 대신 인쇄용 서류로(문항 전부), 홈, 학생 목록, 월간 일정은 빈 종이로,
+// 결과 화면도 화면 대신 인쇄용 서류로(문항 전부), 실적 내보내기의 서류와 그림검사 기록지는 같은 모양으로(제출하는 행정 서류와 상담 서류의 맨 아래에 확인서와 같은 맺음 부분),
+// 인쇄되는 화면마다 '인쇄' 버튼, 홈, 학생 목록, 월간 일정은 빈 종이로,
 // 잠금 중엔 잠금 창만 나오는지 본다. seed 바로 뒤의 서버에서 돌린다(확인 안 한 위기 응답 알림이 있어야 한다). 기록은 고치지 않는다(접속기록에 로그인과 잠금 줄만 남는다).
 // 환경변수: BASE, EDGE, PROFILE, DEMO_PASSWORD (scenario.mjs와 같음)
 import { spawn } from "node:child_process"
@@ -48,6 +49,26 @@ const count = (selectors) => evaluate(`Object.fromEntries(${JSON.stringify(selec
 // 인쇄에 남으면 안 되는 것: 버튼과 링크 버튼(버튼 종류 클래스), 입력 양식, 입력창, 페이지 번호, 선택 버튼, 준비 중, 지운 일지, 헤더(시연 표시만 남는다)
 const CONTROLS = `[...${SHOWN}('.app-main :is(button, .fill-button, .line-button, .link-button, form, input, textarea, .pager, .chip, .soon-item, .discarded-notes, li.note-discarded)'),
   ...${SHOWN}('.app-header > :not(.server-status[data-status=demo])')].map((el) => el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0] + ' ' + el.textContent.trim().slice(0, 12))`
+// 맺음 부분이 든 줄이 그 서류의 마지막 표의 마지막 줄인가 (F22-j). scope는 서류나 표의 선택자다
+const END_ROW = `((scope) => {
+  const row = ${SHOWN}('.doc-end-row').find((one) => one.closest(scope))
+  if (!row || row !== row.parentElement.lastElementChild || !row.querySelector('.doc-signs')) return false
+  for (let next = row.closest('table').nextElementSibling; next; next = next.nextElementSibling) if (next.tagName === 'TABLE' && next.getBoundingClientRect().height > 0) return false
+  return true
+})`
+// 맺음 부분에 적힌 것: 날짜, 서명 줄의 칸들(이름표, 이름, '(서명)'), 학교장의 줄. 칸을 나눈 표가 아니라 글 줄이다(요구 사항 2026-11-15: 상담 사실 확인서처럼)
+const SIGNS = `((block) => block ? { date: block.querySelector('.doc-date')?.textContent ?? '', lines: [...block.querySelectorAll('.doc-sign-lines > span')].map((cell) => cell.textContent).join('|'),
+  head: block.querySelector('.doc-head')?.textContent ?? '' } : null)`
+// 맺음 부분의 모양: 줄의 종류와 차례, 줄마다의 정렬과 글자 크기와 굵기와 위아래 여백. 서명란이 있는 서류는 모두 확인서와 같아야 한다(요구 사항 2026-11-15)
+const CLOSING_LOOK = `(() => {
+  const box = ${SHOWN}('.doc-closing').pop()
+  if (!box) return null
+  const one = (sel) => { const el = box.querySelector(sel); if (!el) return ''; const s = getComputedStyle(el); return [s.textAlign, s.fontSize, s.fontWeight, s.marginTop, s.marginBottom, s.color].join(' ') }
+  return { kids: [...box.children].map((el) => el.className).join(), date: one('.doc-date'), lines: one('.doc-sign-lines') + ' ' + getComputedStyle(box.querySelector('.doc-sign-lines')).justifyContent,
+    mark: one('.doc-sign-mark'), head: one('.doc-head'), headText: box.querySelector('.doc-head')?.textContent ?? '' }
+})()`
+const now = new Date(), todayWords = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`
+const PRINT_BUTTONS = (scope) => `[...document.querySelectorAll('${scope} button')].filter((one) => one.innerText.trim() === '인쇄' && one.getBoundingClientRect().height > 0).length`
 
 try {
   let targets; for (let i = 0; i < 60; i++) { try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); break } catch { await sleep(250) } }
@@ -67,6 +88,9 @@ try {
   check("로그인 → 홈", await waitFor("location.pathname === '/' && !!document.querySelector('.dash-columns .memo-form')", 15000))  // 홈엔 표가 없다(결정 60). 메모 양식이 뜨면 다 그려진 것이다('내일 N건' 줄은 F22-e에서 뺐다)
 
   const students = (await api("GET", "/api/students")).body
+  const me = (await api("GET", "/api/auth/me")).body
+  const signLines = `상담사|${me.name}|(서명)`
+  const headLine = `${(await api("GET", "/api/settings")).body.school.name} 학교장 (직인)`.trim()   // 학교장의 줄: 학교 설정의 학교 이름, 직인 자리
   const haru = students.find((row) => row.display_code === "2-1-07")
   const caseUrl = `${BASE}/cases/${haru.latest_case.id}`
   const caseReady = "!!document.querySelector('.case-side .history-title') && !!document.querySelector('.trend-chart') && !!document.querySelector('.note-list')"
@@ -79,14 +103,88 @@ try {
   const history = (await api("GET", `/api/students/${haru.id}/runs`)).body
   const rowTotal = history.runs.length + history.external_results.length + history.drawing_records.length
   await go(caseUrl); await waitFor(caseReady)
-  const onScreen = await evaluate(`({ notes: ${SHOWN}('.note-list:not(#discarded-notes) > li.note').length, rows: ${SHOWN}('.history-row:not(.history-head)').length, sheet: ${SHOWN}('.case-sheet, .history-sheet').length })`)
+  const onScreen = await evaluate(`({ notes: ${SHOWN}('.note-list:not(#discarded-notes) > li.note').length, rows: ${SHOWN}('.history-row:not(.history-head)').length, sheet: ${SHOWN}('.case-sheet, .history-sheet').length, printButton: ${SHOWN}('.case-head .print-button').length })`)
   await printing(true)
-  const onPaper = await evaluate(`({ entries: ${SHOWN}('.case-sheet-entry').length, rows: ${SHOWN}('.history-sheet tbody tr').length, screenParts: ${SHOWN}('.case-head, .case-main, .note-list, .history-rows, .pager').length })`)
+  const onPaper = await evaluate(`({ entries: ${SHOWN}('.case-sheet-entry').length, rows: ${SHOWN}('.history-sheet tbody tr:not(.doc-end-row)').length, screenParts: ${SHOWN}('.case-head, .case-main, .note-list, .history-rows, .pager').length,
+    endRow: ${END_ROW}('.history-sheet'),
+    whens: [...document.querySelectorAll('.case-sheet-entry')].map((entry) => [...entry.querySelectorAll('th')].find((th) => th.textContent === '상담일시')?.nextElementSibling.textContent ?? ''),
+    dates: [...document.querySelectorAll('.history-sheet tbody tr:not(.doc-end-row)')].map((row) => row.cells[0].textContent),
+    values: [...document.querySelectorAll('.case-sheet-entry')].map((entry) => ['상담회기', '상담방법', '상담대상', '상담유형', '상담영역', '상담주제']
+      .map((name) => [...entry.querySelectorAll('th')].find((th) => th.textContent === name)?.nextElementSibling.textContent ?? '?').join('|')),
+    labels: [...document.querySelectorAll('.case-sheet-entry')[0]?.querySelectorAll('th') ?? []].map((th) => th.textContent).join(','), signs: ${SHOWN}('.doc-signs').map((block) => ${SIGNS}(block)) })`)
   await printing(false)
   check("케이스 화면: 상담일지와 검사 이력은 한 페이지에 열 건까지, 인쇄용 서류는 보이지 않음", onScreen.notes === Math.min(noteTotal, 10) && onScreen.rows === Math.min(rowTotal, 10) && onScreen.sheet === 0, { noteTotal, rowTotal, onScreen })
   check("케이스 인쇄: 화면 대신 서류가 찍히고 상담일지와 검사 이력이 전부 실림", noteTotal > 0 && rowTotal > 0 && onPaper.entries === noteTotal && onPaper.rows === rowTotal && onPaper.screenParts === 0, { noteTotal, rowTotal, onPaper })
+  // 일지의 칸은 교육부 Wee 가이드 [서식 4] 상담 일지(예시)의 칸이고(학생별 상담기록과 같다), 서류의 맨 아래에 맺음 부분이 하나 있다.
+  // 확인서와 같은 꼴이다: 인쇄한 날짜, 상담사의 서명 줄, 학교장의 줄과 직인 자리 (F22-j)
+  check("케이스 인쇄: 일지의 칸이 서식 4의 칸(상담회기, 상담일시, 상담방법, 상담대상, 상담유형, 상담영역, 상담주제, 상담내용, 향후계획)이고 맨 아래에 맺음 부분(날짜, 상담사의 서명 줄, 학교장과 직인)",
+    onPaper.labels === "상담회기,상담일시,상담방법,상담대상,상담유형,상담영역,상담주제,상담내용,향후계획" && onPaper.signs.length === 1 && onPaper.signs[0].date === todayWords && onPaper.signs[0].lines === signLines
+    && onPaper.signs[0].head === headLine, { labels: onPaper.labels, signs: onPaper.signs, todayWords, headLine })
+  // 종이의 일지와 검사 이력은 시간순이다(화면의 목록은 최근 것부터). 학생별 상담기록, 공식 대장 예시와 같은 순서다 (F22-j)
+  const ascending = (list) => list.length > 1 && list.every((value, index) => index === 0 || list[index - 1] <= value)
+  check("케이스 인쇄: 상담일지와 검사 이력은 시간순(화면의 목록은 최근 것부터)", ascending(onPaper.whens) && ascending(onPaper.dates),
+    { whens: onPaper.whens.map((when) => when.slice(0, 13)), dates: onPaper.dates })
+  // 일지 칸에 적는 말(본인, 대면, 자동으로 만드는 상담주제 문장)은 화면이 따로 만든다(labels.ts의 FORM4_TARGET, FORM4_METHOD, autoLine).
+  // 서버가 학생별 상담기록에 적는 값(services/exports.py)과 어긋나지 않는지 본다. 읽기만 한다
+  const record = (await api("GET", `/api/exports/record/${haru.id}`)).body
+  const sameAsRecord = record.notes.filter((note) => note.case_id === haru.latest_case.id).map((note) => [
+    note.session_no !== null ? `${note.session_no}회기` : note.pre_intake ? "접수 전 기록" : note.target === "본인" ? "-" : `${note.target} 상담`,
+    note.method, note.target, note.group ?? "-", note.neis_type ?? "", note.topic ?? ""].join("|"))
+  check("케이스 인쇄: 일지 칸의 값(회기, 방법, 대상, 유형, 영역, 주제)이 서버가 학생별 상담기록에 적는 값과 같음",
+    sameAsRecord.length === noteTotal && JSON.stringify(onPaper.values) === JSON.stringify(sameAsRecord), { paper: onPaper.values.slice(0, 3), record: sameAsRecord.slice(0, 3) })
 
-  // 케이스 ②: 지운 일지를 펼친 채로 인쇄한다. 서류의 제목, 인적사항 표, 구역의 제목 띠, 일지, 검사 이력의 표, 그래프는 남고 버튼과 지운 일지는 빠진다
+  // 기간을 골라 인쇄 (F22-j, 요구 사항 2026-11-15): '인쇄' 버튼의 창에서 기간을 고르면 종이에는 그 기간의 일지만 실린다. 창은 종이에 찍히지 않고, 창을 닫으면 전부로 돌아간다.
+  // 인쇄 창을 실제로 열지 않게 window.print를 세는 함수로 바꿔 둔다(이 페이지에서만)
+  const noteDays = detail.notes.map((note) => note.held_at.slice(0, 10)).sort()
+  const spanFrom = noteDays[Math.floor(noteDays.length / 2)], spanTo = noteDays[noteDays.length - 1]
+  const inSpan = noteDays.filter((day) => day >= spanFrom && day <= spanTo).length
+  await evaluate("window.print = () => { window.printCalls = (window.printCalls || 0) + 1 }")
+  await evaluate("document.querySelector('.print-button').click()")
+  await waitFor("!!document.querySelector('.print-range')")
+  await evaluate("[...document.querySelectorAll('.print-range .chip')].find((chip) => chip.innerText.trim() === '기간').click()")
+  await waitFor("!!document.querySelector('.print-range input[aria-label=시작]')")
+  await fill(".print-range input[aria-label=시작]", spanFrom); await fill(".print-range input[aria-label=끝]", spanTo)
+  await evaluate("document.querySelector('.print-range .fill-button').click()"); await sleep(300)
+  await printing(true)
+  const ranged = await evaluate(`({ entries: ${SHOWN}('.case-sheet-entry').length, calls: window.printCalls || 0, window: ${SHOWN}('.print-range').length, charts: ${SHOWN}('.trend-chart').length })`)
+  await printing(false)
+  await evaluate("[...document.querySelectorAll('.print-range .line-button')].find((button) => button.innerText.trim() === '닫기').click()"); await sleep(300)
+  await printing(true)
+  const afterClose = await evaluate(`${SHOWN}('.case-sheet-entry').length`)
+  await printing(false)
+  check("케이스 인쇄: 기간을 고르면 그 기간의 상담일지만 실리고 고르는 창은 찍히지 않음, 창을 닫으면 전부로 돌아감",
+    inSpan > 0 && inSpan < noteTotal && ranged.entries === inSpan && ranged.calls === 1 && ranged.window === 0 && ranged.charts === 0 && afterClose === noteTotal, { spanFrom, spanTo, inSpan, ranged, afterClose })
+
+  // '사례개념화 포함' (F22-j, 결정 2026-11-15): 사례개념화를 적어 둔 케이스에서만 인쇄 창에 체크가 보인다. 고르기 전에는 전체면 싣고 기간이면 뺀다.
+  // 직접 고르면 그 값을 따르고, 창을 닫으면 서류는 다시 전부를 싣는다. seed의 케이스에는 사례개념화가 없어 체크가 보이지 않는 것만 본다.
+  // heavy.mjs로 자료를 넣은 뒤에 돌리면 체크의 동작까지 본다. 창은 앞에서 고른 '기간' 그대로 열린다
+  const written = Object.values(detail.formulation ?? {}).some((value) => typeof value === "string" && value.trim() !== "")
+  const paperFormulation = async () => {
+    await printing(true)
+    const shown = await evaluate(`({ bar: ${SHOWN}('.case-sheet-bar').filter((bar) => bar.textContent === '사례개념화').length, entries: ${SHOWN}('.case-sheet-entry').length })`)
+    await printing(false)
+    return shown
+  }
+  const pressPrint = async () => { await evaluate("document.querySelector('.print-range .fill-button').click()"); await sleep(300) }
+  const closeWindow = async () => { await evaluate("[...document.querySelectorAll('.print-range .line-button')].find((button) => button.innerText.trim() === '닫기').click()"); await sleep(300) }
+  const box = "document.querySelector('.print-range input[type=checkbox]')"
+  await evaluate("document.querySelector('.print-button').click()"); await waitFor("!!document.querySelector('.print-range')")
+  const option = await evaluate(`({ box: !!${box}, checked: ${box}?.checked ?? null })`)
+  if (written) {
+    await pressPrint(); const periodOff = await paperFormulation()
+    await evaluate(`${box}.click()`); await pressPrint(); const periodOn = await paperFormulation()
+    await evaluate("[...document.querySelectorAll('.print-range .chip')].find((chip) => chip.innerText.trim() === '전체').click()")
+    await evaluate(`${box}.click()`); await pressPrint(); const wholeOff = await paperFormulation()
+    await closeWindow(); const closed = await paperFormulation()
+    check("케이스 인쇄: '사례개념화 포함'을 고르기 전에는 기간 인쇄에서 빠지고, 켜면 기간 인쇄에도 실리고, 끄면 전체 인쇄에서도 빠짐. 창을 닫으면 다시 전부",
+      option.box && option.checked === false && periodOff.bar === 0 && periodOn.bar === 1 && periodOn.entries === inSpan && wholeOff.bar === 0 && wholeOff.entries === noteTotal
+      && closed.bar === 1 && closed.entries === noteTotal, { option, periodOff, periodOn, wholeOff, closed })
+  } else {
+    await closeWindow()
+    check("케이스 인쇄: 사례개념화를 적지 않은 케이스의 인쇄 창에는 '사례개념화 포함'이 보이지 않음", !option.box, option)
+  }
+
+  // 케이스 ②: 지운 일지를 펼친 채로 인쇄한다. 서류의 제목, 인적사항 표, 구역의 제목, 일지, 검사 이력의 표, 그래프는 남고 버튼과 지운 일지는 빠진다
   await go(caseUrl); await waitFor(caseReady)
   await evaluate("document.querySelector('.discarded-notes > button')?.click()")
   const opened = await waitFor("!!document.getElementById('discarded-notes')", 5000)
@@ -101,9 +199,9 @@ try {
   })()`)
   const caseControls = await evaluate(CONTROLS)
   check(`케이스 인쇄: 1단(화면은 ${screenGrid === "grid" ? "2단" : screenGrid})`, screenGrid === "grid" && caseState.grid !== "grid", caseState.grid)
-  check("케이스 인쇄: 서류의 제목, 표, 구역의 제목 띠, 일지, 검사 이력의 표, 그래프가 남음", Object.values(caseShown).every((n) => n > 0), caseShown)
+  check("케이스 인쇄: 서류의 제목, 표, 구역의 제목, 일지, 검사 이력의 표, 그래프가 남음", Object.values(caseShown).every((n) => n > 0), caseShown)
   check("케이스 인쇄(지운 일지 펼친 채): 버튼 · 링크 버튼 · 입력 양식 · 선택 버튼 · 준비 중 · 지운 일지 · 헤더가 빠짐", opened && caseControls.length === 0, { opened, caseControls })
-  check("케이스 인쇄: 인적사항 표에 이름, 학년-반-번호, 상담 기간, 위험도가 적히고 이름 칸의 회색 바탕은 배경 설정과 상관없이 찍힘", caseState.cells["이름"] === haru.name && caseState.cells["학년-반-번호"] === "2-1-07"
+  check("케이스 인쇄: 인적사항 표에 학생명, 학년/반, 상담 기간, 위험도가 적히고 이름 칸의 회색 바탕은 배경 설정과 상관없이 찍힘", caseState.cells["학생명"] === haru.name && caseState.cells["학년/반"] === "2-1 (7번)"
     && caseState.cells["상담 기간"].startsWith(`${detail.opened_at.slice(0, 10)}~`) && ["위기", "주의", "관찰", "일반"].includes(caseState.cells["위험도"]) && caseState.back !== "rgba(0, 0, 0, 0)" && caseState.exact === "exact", caseState)
   await printing(false)
 
@@ -120,7 +218,7 @@ try {
   const loose = students.find((row) => row.display_code === "2-3-11")
   const looseTotal = (await api("GET", `/api/students/${loose.id}/notes`)).body.length
   await go(`${BASE}/students/${loose.id}`); await waitFor("!!document.querySelector('.note-list')")
-  const looseScreen = await evaluate(`({ notes: ${SHOWN}('.note-list > li.note').length, sheet: ${SHOWN}('.case-sheet').length })`)
+  const looseScreen = await evaluate(`({ notes: ${SHOWN}('.note-list > li.note').length, sheet: ${SHOWN}('.case-sheet').length, printButton: ${SHOWN}('.case-head .print-button').length })`)
   await printing(true)
   const loosePaper = await evaluate(`({ title: ${SHOWN}('.case-sheet-title').length, entries: ${SHOWN}('.case-sheet-entry').length, screenParts: ${SHOWN}('.case-head, .quick-notes, .history-rows, .pager').length, controls: ${CONTROLS} })`)
   await printing(false)
@@ -133,12 +231,15 @@ try {
   const crisisRun = runs.find((run) => run.alert_level === "crisis")
   const run = (await api("GET", `/api/runs/${crisisRun.id}`)).body
   await go(`${BASE}/runs/${crisisRun.id}`); await waitFor("!!document.querySelector('.result-flag') && !!document.querySelector('.result-items')")
-  const resultScreen = await evaluate(`({ sheet: ${SHOWN}('.result-sheet').length, items: ${SHOWN}('.result-item').length })`)
+  const resultScreen = await evaluate(`({ sheet: ${SHOWN}('.result-sheet').length, items: ${SHOWN}('.result-item').length, printButton: ${SHOWN}('.result-head .print-button').length })`)
+  // 결과 화면의 '인쇄' 버튼 (F22-j, 요구 사항 2026-11-15): 누르면 인쇄 창이 열린다. 실제로 열지 않게 세는 함수로 바꿔 둔다(이 페이지에서만)
+  await evaluate("window.print = () => { window.printCalls = (window.printCalls || 0) + 1 }; document.querySelector('.result-head .print-button')?.click()")
+  const resultPrintCalls = await evaluate("window.printCalls || 0")
   await printing(true)
   const resultShown = await count([".case-sheet-title", ".case-sheet-table", ".case-sheet-bar", ".result-sheet-items tbody tr", ".result-sheet-note"])
   const resultPaper = await evaluate(`(() => {
     const cells = Object.fromEntries([...document.querySelectorAll('.result-sheet > .case-sheet-table:not(.result-sheet-items) th')].map((th) => [th.textContent, th.nextElementSibling.textContent]))
-    return { cells, rows: ${SHOWN}('.result-sheet-items tbody tr').length, crisisRows: ${SHOWN}('.result-sheet-items tr[data-alert="crisis"]').length,
+    return { cells, rows: ${SHOWN}('.result-sheet-items tbody tr:not(.doc-end-row)').length, signs: ${SHOWN}('.doc-signs').length, crisisRows: ${SHOWN}('.result-sheet-items tr[data-alert="crisis"]').length,
       alertLines: [...document.querySelectorAll('.result-sheet-alert')].map((line) => line.textContent).filter((text) => text.includes('미확인') || text.includes(' 확인 ')).length,
       screenParts: ${SHOWN}('.result-head, .result-summary, .result-items-block, .result-foot').length }
   })()`)
@@ -147,9 +248,104 @@ try {
   check("결과 화면: 문항은 그대로 보이고 인쇄용 서류는 보이지 않음", resultScreen.sheet === 0 && resultScreen.items === run.items.length, resultScreen)
   check("결과 인쇄: 화면 대신 서류가 찍히고 문항이 전부 실림, 제목과 표와 안내 글이 남고 버튼은 빠짐", Object.values(resultShown).every((n) => n > 0) && resultPaper.rows === run.items.length
     && resultPaper.screenParts === 0 && resultControls.length === 0, { resultShown, rows: resultPaper.rows, screenParts: resultPaper.screenParts, resultControls })
-  check("결과 인쇄: 표에 이름, 검사, 연도까지 적은 실시일, 총점이 적히고 알림마다 확인했는지가 글자로 적힘, 위기 응답 문항의 줄 표시", resultPaper.cells["이름"] === haru.name && resultPaper.cells["검사"] === run.assessment.name
-    && resultPaper.cells["실시일"].startsWith(`${run.started_at.slice(0, 4)}년`) && resultPaper.cells["총점"].startsWith(`${run.total_score} / ${run.max_score}`)
-    && resultPaper.alertLines === run.alerts.length && run.alerts.length > 0 && resultPaper.crisisRows > 0, resultPaper)
+  // 검사 결과는 검사 쪽 서류라 서명 줄을 두지 않는다(요구 사항 2026-11-15: 제출하는 행정 서류와 상담 서류에만)
+  check("결과 인쇄: 표에 성명, 검사, 연도까지 적은 검사일시, 총점이 적히고 알림마다 확인했는지가 글자로 적힘, 위기 응답 문항의 줄 표시, 서명 줄은 없음", resultPaper.cells["성명"] === haru.name && resultPaper.cells["검사"] === run.assessment.name
+    && resultPaper.cells["검사일시"].startsWith(`${run.started_at.slice(0, 4)}년`) && resultPaper.cells["총점"].startsWith(`${run.total_score} / ${run.max_score}`)
+    && resultPaper.alertLines === run.alerts.length && run.alerts.length > 0 && resultPaper.crisisRows > 0 && resultPaper.signs === 0, resultPaper)
+
+  // 실적 내보내기의 서류 다섯 (F22-j): 어느 서류나 같은 모양으로 찍힌다. 제목은 가운데에 같은 크기(18pt는 24px), 이름 칸과 표 머리는 회색 바탕에 가운데다(배경 설정과 상관없이 찍힌다).
+  // 상담관리대장, 검사 결과, 실적 집계, 학생별 상담기록의 맨 아래에는 맺음 부분(인쇄한 날짜, 상담사의 서명 줄, 학교장과 직인)이 있다.
+  // 상담 사실 확인서도 같은 부품이고 맨 위에 확인 문구가 더 있다(확인자 서명, 학교장 직인은 공식 예시의 자리다).
+  // 제목은 상자 안에 있고 학교 서류에는 상자 안에 학교 이름이 적힌다(확인서는 맨 아래에 학교장 이름으로 내므로 적지 않는다). 자료를 만들지 않는다(기간에 줄이 없어도 서류는 그려진다)
+  const docs = {}
+  for (const tab of ["ledger", "results", "summary", "record", "certificate"]) {
+    await go(`${BASE}/exports?tab=${tab}${tab === "record" || tab === "certificate" ? `&student=${haru.id}` : ""}`)
+    await waitFor("!!document.querySelector('.ledger-sheet .form-table, .doc-sheet .form-table')")
+    const printButton = await evaluate(PRINT_BUTTONS(".export-actions"))
+    await printing(true)
+    docs[tab] = await evaluate(`(() => {
+      const title = ${SHOWN}('.sheet-title')[0], label = ${SHOWN}('.form-table th')[0], signs = ${SHOWN}('.doc-signs')[0]
+      const t = title ? getComputedStyle(title) : null, l = label ? getComputedStyle(label) : null
+      return { title: t ? t.fontSize + ' ' + t.textAlign : '', label: l ? l.backgroundColor + ' ' + l.textAlign + ' ' + l.getPropertyValue('print-color-adjust') : '',
+        signs: ${SIGNS}(signs), endRow: ${END_ROW}('.ledger-sheet, .doc-sheet'), look: ${CLOSING_LOOK},
+        closing: [...document.querySelectorAll('.certificate-sheet .doc-end-row .doc-closing > *')].map((line) => line.className).join(),
+        marks: ${SHOWN}('.doc-sign-mark').map((mark) => mark.textContent), controls: ${CONTROLS}.length,
+        boxed: !!title && title.parentElement.classList.contains('doc-title') && getComputedStyle(title.parentElement).borderTopWidth !== '0px', school: ${SHOWN}('.doc-title-school').map((name) => name.textContent).join() }
+    })()`)
+    docs[tab].printButton = printButton
+    await printing(false)
+  }
+  const looks = Object.values(docs)
+  check("내보내기 서류 인쇄: 다섯 서류의 제목이 상자 안 가운데에 같은 크기이고 이름 칸은 회색 바탕에 가운데(배경 설정과 상관없이 찍힘), 버튼은 빠짐",
+    looks.every((doc) => doc.title === "24px center" && doc.boxed && doc.label === "rgb(236, 236, 236) center exact" && doc.controls === 0)
+    && ["ledger", "results", "summary", "record"].every((tab) => docs[tab].school !== "") && docs.certificate.school === "", docs)
+  const signed = ["ledger", "results", "summary", "record"].every((tab) => docs[tab].signs?.date === todayWords && docs[tab].signs.lines === signLines && docs[tab].signs.head === headLine)
+  check("내보내기 서류 인쇄: 대장, 검사 결과, 실적 집계, 학생별 상담기록의 맨 아래에 맺음 부분(날짜, 상담사 이름과 '(서명)', 학교장과 '(직인)'), 확인서에도 공식 예시의 자리대로 '(서명)'과 '(직인)'",
+    signed && docs.certificate.signs === null && looks.every((doc) => doc.marks.join() === "(서명),(직인)"), { me: me.name, todayWords, headLine, docs })
+  // 서명란이 있는 서류의 맺음 부분은 확인서의 것과 같은 모양이다 (F22-j, 요구 사항 2026-11-15: 확인서의 서명란처럼 통일).
+  // 같은 부품(DocClosing)이라 줄의 종류와 차례(날짜, 서명 줄, 학교장의 줄), 줄마다의 정렬과 글자 크기와 굵기와 여백이 같다. 확인서만 맨 위에 확인 문구가 있다
+  const base = docs.certificate.look
+  const sameLook = ["ledger", "results", "summary", "record"].every((tab) => { const look = docs[tab].look
+    return look && look.kids === "doc-date,doc-sign-lines,doc-head" && look.date === base.date && look.lines === base.lines && look.mark === base.mark && look.head === base.head && look.headText === base.headText })
+  check("서명란이 있는 서류의 맺음 부분이 확인서와 같은 모양: 날짜(가운데), 서명 줄(오른쪽), 학교장의 줄(가운데 굵은 글자와 직인). 확인서만 확인 문구가 더 있음",
+    base !== null && base.kids === "doc-confirm,doc-date,doc-sign-lines,doc-head" && base.headText === headLine && sameLook,
+    { certificate: base, others: Object.fromEntries(["ledger", "results", "summary", "record"].map((tab) => [tab, docs[tab].look])) })
+  // 맺음 부분은 서류의 마지막 표의 마지막 줄이다 (F22-j): 표 뒤에 따로 두면 표가 페이지 끝에서 끝날 때 맺음 부분만 다음 장에 홀로 남는다
+  // (여러 장에 걸친 표 뒤의 상자를 브라우저가 표의 마지막 줄과 같이 넘기지 못한다. 줄과 줄은 같이 넘긴다)
+  // 상담 사실 확인서는 맺음 부분(확인 문구, 날짜, 확인자, 학교장)이 한 덩어리로 표의 마지막 줄에 있다
+  check("맺음 부분은 마지막 표의 마지막 줄: 케이스의 검사 이력, 대장, 검사 결과 목록, 실적 집계, 학생별 상담기록. 확인서도 맺음 부분이 한 덩어리로 표의 마지막 줄에",
+    onPaper.endRow && ["ledger", "results", "summary", "record"].every((tab) => docs[tab].endRow) && docs.certificate.closing === "doc-confirm,doc-date,doc-sign-lines,doc-head",
+    { case: onPaper.endRow, docs: Object.fromEntries(Object.entries(docs).map(([tab, doc]) => [tab, doc.endRow])), closing: docs.certificate.closing })
+
+  // 학생별 상담기록의 기간 (F22-j): 기간을 고르면 그 기간의 일지만 받아 싣고, 서류에 기간이 적힌다. 전체가 처음 값이다
+  await go(`${BASE}/exports?tab=record&student=${haru.id}`)
+  await waitFor("!!document.querySelector('.record-sheet .session-table, .record-sheet .muted')")
+  const wholeRecord = await evaluate("({ sessions: document.querySelectorAll('.record-sheet .session-table').length, period: [...document.querySelectorAll('.record-sheet th')].some((th) => th.textContent === '기간'), seat: [...document.querySelectorAll('.record-sheet th')].find((th) => th.textContent === '학년/반')?.nextElementSibling.textContent ?? '' })")
+  // '사례개념화 포함' (F22-j, 결정 2026-11-15): 사례개념화가 실린 기록에서만 체크가 보인다(처음 값은 실음). 끄면 사례개념화의 표가 빠진다.
+  // 다른 상담 도구의 비전자문서(내담자별 상담기록)가 같은 체크로 고르게 한다. seed에는 사례개념화가 없어 체크가 보이지 않는 것만 본다
+  const recordWritten = record.cases.some((one) => one.formulation)
+  const caseTables = "document.querySelectorAll('.record-case .doc-table').length", recordBox = "document.querySelector('.exports .export-options input[type=checkbox]')"
+  const recordOption = { box: await evaluate(`!!${recordBox}`), checked: await evaluate(`${recordBox}?.checked ?? null`), before: await evaluate(caseTables) }
+  if (recordOption.box) {
+    await evaluate(`${recordBox}.click()`); await sleep(200); recordOption.after = await evaluate(caseTables)
+    await evaluate(`${recordBox}.click()`); await sleep(200)
+  }
+  check("학생별 상담기록: 사례개념화가 실린 기록에서만 '사례개념화 포함'이 보이고(처음 값은 실음), 끄면 사례개념화의 표가 빠짐",
+    recordOption.box === recordWritten && (!recordWritten || (recordOption.checked === true && recordOption.after < recordOption.before)), { recordWritten, recordOption })
+  await evaluate("[...document.querySelectorAll('.export-period .chip')].find((chip) => chip.innerText.trim() === '직접').click()")
+  await waitFor("!!document.querySelector('.export-period input[aria-label=시작]')")
+  await fill(".export-period input[aria-label=시작]", spanFrom); await fill(".export-period input[aria-label=끝]", spanTo)
+  await waitFor("[...document.querySelectorAll('.record-sheet th')].some((th) => th.textContent === '기간')")
+  const partRecord = await evaluate("({ sessions: document.querySelectorAll('.record-sheet .session-table').length, period: [...document.querySelectorAll('.record-sheet th')].find((th) => th.textContent === '기간')?.nextElementSibling.textContent ?? '' })")
+  check("학생별 상담기록: 기간을 고르면 그 기간의 일지만 실리고 서류에 기간이 적힘(전체가 처음 값), 학년/반은 케이스 서류와 같은 꼴",
+    !wholeRecord.period && wholeRecord.sessions >= partRecord.sessions && partRecord.sessions > 0 && partRecord.period === `${spanFrom}~${spanTo}` && wholeRecord.seat === "2-1 (7번)", { wholeRecord, partRecord })
+
+  // 그림검사 기록지 (F22-j): 다른 서류와 같은 모양이고(가운데 제목, 이름 칸이 있는 표의 줄) A4 한 장의 높이(여백 15mm를 뺀 267mm) 안이다.
+  // 검사 기록지라 서명 줄은 두지 않는다(요구 사항 2026-11-15)
+  const drawings = {}
+  for (const kind of ["htp", "kfd"]) {
+    await go(`${BASE}/forms/drawing/${kind}`); await waitFor("!!document.querySelector('.drawing-boxes')")
+    const printButton = await evaluate(PRINT_BUTTONS(".drawing-form"))
+    await printing(true)
+    drawings[kind] = await evaluate(`(() => {
+      const form = document.querySelector('.drawing-form'), t = getComputedStyle(form.querySelector('h2'))
+      const probe = document.createElement('div'); probe.style.height = '267mm'; document.body.append(probe); const page = probe.getBoundingClientRect().height; probe.remove()
+      return { title: t.fontSize + ' ' + t.textAlign, rows: ${SHOWN}('.drawing-boxes tr').length, signs: ${SHOWN}('.drawing-form .doc-signs').length,
+        height: Math.round(form.getBoundingClientRect().height), page: Math.round(page), fits: form.getBoundingClientRect().height <= page, controls: ${CONTROLS}.length }
+    })()`)
+    drawings[kind].printButton = printButton
+    await printing(false)
+  }
+  check("그림검사 기록지 인쇄: 가운데 제목, 적는 칸은 표의 줄(HTP 다섯, KFD 셋), 서명 줄 없음, A4 한 장 안, 버튼은 빠짐",
+    drawings.htp.title === "24px center" && drawings.htp.rows === 5 && drawings.kfd.rows === 3 && drawings.htp.signs === 0 && drawings.kfd.signs === 0
+    && drawings.htp.fits && drawings.kfd.fits && drawings.htp.controls + drawings.kfd.controls === 0, drawings)
+
+  // '인쇄' 버튼 (F22-j, 요구 사항 2026-11-15): 인쇄되는 화면마다 늘 보이는 버튼이 있다. Ctrl+P를 모르는 사람도 인쇄할 수 있게.
+  // 케이스와 학생 화면은 범위를 고르는 창을 여는 버튼, 검사 결과와 내보내기 서류와 기록지는 바로 인쇄 창을 여는 버튼이다
+  const buttons = { case: onScreen.printButton, student: looseScreen.printButton, result: resultScreen.printButton,
+    ...Object.fromEntries(Object.entries(docs).map(([tab, doc]) => [tab, doc.printButton])), htp: drawings.htp.printButton, kfd: drawings.kfd.printButton }
+  check("인쇄되는 화면마다 보이는 '인쇄' 버튼: 케이스, 학생, 검사 결과(누르면 인쇄 창), 내보내기 서류 다섯, 그림검사 기록지",
+    Object.values(buttons).every((n) => n === 1) && resultPrintCalls === 1, { buttons, resultPrintCalls })
 
   // 홈 · 학생 목록 · 월간 일정: 빈 종이 — 학생 이름 · 위험도 명단이 종이로 남지 않게(화면이 다 뜬 뒤, 본문이 하나도 보이지 않는다)
   const blank = {}

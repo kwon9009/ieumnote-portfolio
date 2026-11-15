@@ -3,10 +3,11 @@ import { Link } from "react-router"
 
 import { ApiError, getStudentRuns } from "../api"
 import { KIND_LABEL, drawingSummary } from "../drawing"
-import { dateText, todayISO } from "../format"
+import { dateText, inSpan, todayISO } from "../format"
 import { ALERT_LEVEL_LABEL, MODE_SHORT_LABEL } from "../labels"
 import { pageCount, pageSlice } from "../paging"
-import type { DrawingRecord, ExternalResult, RunSummary, StudentRuns } from "../types"
+import type { DrawingRecord, ExternalResult, PrintSpan, RunSummary, StudentRuns } from "../types"
+import DocSigns, { DocEndRow } from "./DocSigns"
 import DrawingRecordForm from "./DrawingRecordForm"
 import ExternalResultForm from "./ExternalResultForm"
 import Modal from "./Modal"
@@ -19,12 +20,13 @@ import TrendChart from "./TrendChart"
 type Row = { key: string; date: string; run?: RunSummary; external?: ExternalResult; drawing?: DrawingRecord }
 const ROWS_PAGE = 10 // 이력은 열 줄씩 쪽으로 (F18-g) — 추이 그래프는 전체를 그린다
 
-export function RunTable({ runs, external = [], drawings = [], studentId, onChanged }: {
+export function RunTable({ runs, external = [], drawings = [], studentId, onChanged, span }: {
   runs: RunSummary[]
   external?: ExternalResult[]
   drawings?: DrawingRecord[]
   studentId: number
   onChanged?: () => void // 외부 검사 결과 · 그림검사 기록을 적거나 고치거나 지운 뒤 — 부모가 이력을 다시 받는다
+  span?: PrintSpan // 인쇄 창에서 고른 기간 (F22-j). 종이의 표에만 적용된다
 }) {
   const [adding, setAdding] = useState<"external" | "drawing" | null>(null)
   const [editing, setEditing] = useState<ExternalResult | null>(null)
@@ -36,6 +38,7 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
     ...external.map((one) => ({ key: `ext-${one.id}`, date: one.administered_on, external: one })),
     ...drawings.map((one) => ({ key: `drw-${one.id}`, date: one.tested_on, drawing: one })),
   ].sort((a, b) => b.date.localeCompare(a.date)), [runs, external, drawings])
+  const printed = rows.filter((row) => inSpan(row.date, span)).reverse() // 종이에 실을 줄: 시간순(화면의 목록은 최근 것부터다)
   const count = pageCount(rows.length, ROWS_PAGE)
   const now = Math.min(page, count - 1) // 줄이 줄어 쪽이 없어졌으면 마지막 쪽
 
@@ -53,7 +56,7 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
   }
 
   return (
-    <section className="history">
+    <section className="history" data-span={span ? "true" : undefined}>
       <div className="history-title">
         <h3>검사 이력</h3>
         <button type="button" className="line-button" onClick={() => setAdding("external")}>외부 검사 결과 기록</button>
@@ -96,14 +99,15 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
         </div>
       )}
       {/* 인쇄할 때만 나오는 표 (F22-h): 화면의 줄은 열 줄씩 페이지로 나뉘지만 종이에는 이력을 전부 싣고, 실시일은 연도까지 적는다.
-          케이스와 학생 화면의 인쇄용 서류(CaseSheet)와 같은 모양이다. 화면에는 보이지 않는다 */}
-      {rows.length > 0 && (
+          케이스와 학생 화면의 인쇄용 서류(CaseSheet)와 같은 모양이다. 화면에는 보이지 않는다. 인쇄 창에서 기간을 고르면 그 기간의 줄만 싣는다 (F22-j) */}
+      {rows.length > 0 && printed.length === 0 && <p className="history-sheet case-sheet-empty">이 기간에 실시한 검사가 없습니다.</p>}
+      {printed.length > 0 && (
         <table className="form-table case-sheet-table history-sheet">
           <thead>
             <tr><th>실시일</th><th>검사</th><th>점수</th><th>비고</th></tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {printed.map((row) => (
               <tr key={row.key}>
                 <td className="nowrap">{row.date}</td>
                 {row.run && (
@@ -129,9 +133,13 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
                 )}
               </tr>
             ))}
+            {/* 서류의 맨 아래: 날짜와 상담사, 학교장의 서명 줄 (F22-j). 표의 마지막 줄로 둔다(표가 페이지 끝에서 끝나도 맺음 부분만 다음 장에 홀로 남지 않는다) */}
+            <DocEndRow span={4} />
           </tbody>
         </table>
       )}
+      {/* 표가 없으면(검사 이력이 없거나 고른 기간에 없으면) 맺음 부분을 따로 둔다. 화면에는 보이지 않는다 */}
+      {printed.length === 0 && <DocSigns />}
       {(adding === "drawing" || editingDrawing !== null) && (
         <Modal labelledBy="drawing-record-title" onClose={close} className="form-modal drawing-modal">
           <DrawingRecordForm
@@ -191,7 +199,7 @@ function RunNote({ run }: { run: RunSummary }) {
 
 // 케이스 화면용: 그 학생의 검사 이력(실시한 검사 + 외부 검사 결과)을 불러와 표로 그린다 (학생 화면은 같은 주소를 직접 불러 RunTable만 쓴다)
 // 케이스 화면이 일지를 저장해 다시 그려져도, studentId가 그대로면 다시 불러오지 않는다. 외부 검사 결과를 적으면 다시 받는다
-function RunHistory({ studentId }: { studentId: number }) {
+function RunHistory({ studentId, span }: { studentId: number; span?: PrintSpan }) {
   const [data, setData] = useState<StudentRuns | null>(null) // null = 아직 불러오는 중
   const [error, setError] = useState("")
   const [version, setVersion] = useState(0)
@@ -213,7 +221,7 @@ function RunHistory({ studentId }: { studentId: number }) {
   if (data === null) {
     return <p className="muted">불러오는 중…</p>
   }
-  return <RunTable runs={data.runs} external={data.external_results} drawings={data.drawing_records} studentId={studentId} onChanged={() => setVersion((count) => count + 1)} />
+  return <RunTable runs={data.runs} external={data.external_results} drawings={data.drawing_records} studentId={studentId} onChanged={() => setVersion((count) => count + 1)} span={span} />
 }
 
 export default RunHistory

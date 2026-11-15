@@ -66,6 +66,11 @@ export function todayISO(): string {
     return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`
 }
 
+// 날짜를 서류에 적는 말로: "2026-11-15"를 "2026년 11월 15일"로. 서류의 맺음 부분과 상담 사실 확인서가 같이 쓴다 (F22-j)
+export function dateWords(iso: string): string {
+    return `${iso.slice(0, 4)}년 ${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일`
+}
+
 // 지금 시각을 "2026-10-23T14:30"로 — 일시 입력칸의 기본값, '시각이 지났는가' 비교 (문자열 비교로 충분하다). 이 PC의 시각 = 한국 시간
 export function nowISO(): string {
     const now = new Date()
@@ -76,6 +81,12 @@ export function nowISO(): string {
 // 학생을 부르는 한 줄: '2-1-07 강하루' — 자리(학년-반-번호)가 앞, 이름이 뒤. 이름만 따로 쓰지 않는다(동명이인) (4-9)
 export function studentLabel(student: { display_code: string; name: string }): string {
     return `${student.display_code} ${student.name}`
+}
+
+// 서류와 검사지의 학년/반 칸: "2-1-07"을 "2-1 (7번)"으로 (F22-j: 검사 시작 화면에 있던 것을 서류들이 같이 쓰게 옮겼다)
+export function seatText(code: string): string {
+    const [grade, room, number] = code.split("-")
+    return number === undefined ? code : `${grade}-${room} (${Number(number)}번)`
 }
 
 // 학생 코드 '2-1-07' → [2, 1, 7] (학년 · 반 · 번호) — 코드는 자리에서 만든 것이라(4-9) 거꾸로 읽어도 된다. 학생 목록의 학년 · 반 고르기(F4-2)도 쓴다
@@ -143,4 +154,14 @@ export function weekEndOf(isoDate: string): string {
 export function schoolYearOf(iso: string): number {
     const year = Number(iso.slice(0, 4))
     return Number(iso.slice(5, 7)) >= 3 ? year : year - 1
+}
+
+// 날짜("2026-11-14")가 인쇄할 범위 안인가 (F22-j). 범위가 없으면 늘 참
+export function inSpan(date: string, span: { start: string; end: string } | null | undefined): boolean {
+    return span === null || span === undefined || (date >= span.start && date <= span.end)
+}
+
+// 학년도의 날짜 범위 (F22-j): 3월 1일부터 다음 해 2월 말일까지. 윤년이면 2월 29일이 끝이다
+export function schoolYearRange(year: number): { start: string; end: string } {
+    return { start: `${year}-03-01`, end: `${year + 1}-02-${new Date(year + 1, 2, 0).getDate()}` }
 }

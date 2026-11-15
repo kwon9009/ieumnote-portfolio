@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
+import DocSigns, { DocEndRow } from "./DocSigns"
+import DocTitle from "./DocTitle"
 import FormEditor from "./FormEditor"
 import Pager from "./Pager"
 import StudentPick from "./StudentPick"
 import { ApiError, getForm, getRecord } from "../api"
-import { clockText, todayISO } from "../format"
+import { clockText, schoolYearOf, schoolYearRange, seatText, todayISO } from "../format"
 import { pageCount } from "../paging"
 import { FORMULATION_FIELDS, STATUS_LABEL } from "../labels"
 import type { CaseStatus, FormField, FormOut, FormSource, Formulation, RecordNote, RecordOut, StudentListItem } from "../types"
@@ -24,6 +26,16 @@ export function form4When(heldAt: string, minutes: number | null): string {
   if (minutes === null) return start
   const end = new Date(d.getTime() + minutes * 60_000)
   return `${start}~${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}`
+}
+
+// 표의 세로선 자리 (F22-j): 이름 칸, 짧은 값, 이름 칸, 긴 값(상담일시). 표마다 같은 폭이라 세로선이 위아래로 이어진다.
+// 폭은 index.css의 .record-col-label과 .record-col-short가 정한다. 케이스와 검사 결과의 인쇄용 서류도 같은 자리를 쓴다
+export function RecordColumns() {
+  return (
+    <colgroup>
+      <col className="record-col-label" /><col className="record-col-short" /><col className="record-col-label" /><col />
+    </colgroup>
+  )
 }
 
 function sessionLabel(note: RecordNote): string {
@@ -73,6 +85,41 @@ export function layoutRows(fields: FormField[], sources: Record<string, FormSour
   return rows
 }
 
+// 회기 하나의 줄들 (F22-j): 학생별 상담기록과 케이스 화면의 인쇄용 서류(CaseSheet)가 같이 쓴다. 칸의 이름과 순서는 양식(서식 4의 칸)을 따른다
+export function SessionRows({ note, rows }: { note: RecordNote; rows: FormField[][] }) {
+  return (
+    <>
+      {rows.map((line, r) => (
+        <tr key={r}>
+          {line.length === 2 ? (
+            <>
+              <th>{line[0].label}</th><td>{cellOf(note, line[0].source)}</td>
+              <th>{line[1].label}</th><td>{cellOf(note, line[1].source)}</td>
+            </>
+          ) : (
+            <>
+              <th>{line[0].label}</th>
+              <td colSpan={3} className={line[0].source !== null && TEXT.has(line[0].source) ? "doc-text" : undefined}>{cellOf(note, line[0].source)}</td>
+            </>
+          )}
+        </tr>
+      ))}
+    </>
+  )
+}
+
+// 기록에 실을 기간 (F22-j, 요구 사항 2026-11-15: 날짜별로 필요한 부분만 인쇄): 전체(처음 값), 이번 학년도, 지난 학년도, 직접. 상담 사실 확인서의 기간과 같은 셈이다
+type Span = "all" | "this" | "last" | "custom"
+const SPANS: [Span, string][] = [["all", "전체"], ["this", "이번 학년도"], ["last", "지난 학년도"], ["custom", "직접"]]
+
+function spanRange(span: Span, today: string, custom: { start: string; end: string }): { start: string; end: string } | null {
+  const year = schoolYearOf(today)
+  if (span === "all") return null
+  if (span === "this") return { start: `${year}-03-01`, end: today }
+  if (span === "last") return schoolYearRange(year - 1)
+  return custom
+}
+
 const NOTES_PAGE = 10 // 화면 한 쪽의 일지 수 (F20-c). 일지는 전부 그려 두고 다른 쪽은 숨긴다(data-offpage) — 인쇄는 문서 전체
 
 function RecordExport() {
@@ -83,8 +130,13 @@ function RecordExport() {
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState("")
   const [page, setPage] = useState(0) // 일지의 지금 쪽 (0부터). 학생을 바꾸면 첫 쪽으로
+  const [span, setSpan] = useState<Span>("all")
+  const [custom, setCustom] = useState({ start: "", end: "" })
+  const [formulation, setFormulation] = useState(true) // '사례개념화 포함' (F22-j, 결정 2026-11-15: 다른 상담 도구의 비전자문서처럼 체크로 고른다)
   const notesTop = useRef<HTMLDivElement>(null)
-  const onPick = useCallback((one: StudentListItem | null) => setStudent(one), [])
+  const range = spanRange(span, today, custom)
+  const rangeKey = range === null ? "" : `${range.start}|${range.end}`
+  const rangeValid = range === null || (range.start !== "" && range.end !== "" && range.end >= range.start)
 
   useEffect(() => {
     getForm("record").then(setForm).catch((err) => setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."))
@@ -96,14 +148,18 @@ function RecordExport() {
       setData(null)
       return
     }
+    if (!rangeValid) {
+      return // 직접 고르는 날짜를 다 적을 때까지는 앞의 기록을 그대로 둔다
+    }
+    const [start, end] = rangeKey === "" ? [undefined, undefined] : rangeKey.split("|")
     let stale = false
     setData(null)
     setError("")
-    getRecord(student.id)
+    getRecord(student.id, start, end)
       .then((body) => { if (!stale) setData(body) })
       .catch((err) => { if (!stale) setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") })
     return () => { stale = true }
-  }, [student])
+  }, [student, rangeKey, rangeValid])
 
   const fields = form?.spec.groups[0]?.fields.filter((field) => field.show) ?? []
   const rows = form === null ? [] : layoutRows(fields, form.sources)
@@ -113,7 +169,26 @@ function RecordExport() {
   return (
     <>
       <h3>학생별 상담기록</h3>
-      <StudentPick onPick={onPick} />
+      <StudentPick onPick={setStudent} />
+      {student !== null && (
+        <div className="export-period" role="group" aria-label="기간">
+          {SPANS.map(([key, label]) => (
+            <button key={key} type="button" className="chip" aria-pressed={span === key} onClick={() => setSpan(key)}>{label}</button>
+          ))}
+          {span === "custom" && (
+            <span className="export-custom">
+              <input type="date" aria-label="시작" value={custom.start} max={custom.end || undefined} onChange={(e) => setCustom({ ...custom, start: e.target.value })} />
+              ~
+              <input type="date" aria-label="끝" value={custom.end} min={custom.start || undefined} onChange={(e) => setCustom({ ...custom, end: e.target.value })} />
+            </span>
+          )}
+        </div>
+      )}
+      {data?.cases.some((one) => one.formulation) && (
+        <div className="export-options">
+          <label><input type="checkbox" checked={formulation} onChange={(e) => setFormulation(e.target.checked)} /> 사례개념화 포함</label>
+        </div>
+      )}
       {error && <p className="form-error">{error}</p>}
       {student !== null && (data === null || form === null) && !error && <p className="muted">불러오는 중…</p>}
       {data !== null && form !== null && (
@@ -125,12 +200,16 @@ function RecordExport() {
           </div>
           {editing && <FormEditor form={form} onChange={setForm} onClose={() => setEditing(false)} />}
           <div className="doc-sheet record-sheet">
-            <h4 className="sheet-title">{form.spec.title}</h4>
+            <DocTitle><h4 className="sheet-title">{form.spec.title}</h4></DocTitle>
             <table className="form-table doc-table">
+              <RecordColumns />
               <tbody>
-                <tr><th>학생명</th><td>{data.student.name}</td><th>학년/반</th><td>{data.student.seat}</td></tr>
+                {/* 학년/반은 케이스 서류, 검사지와 같은 꼴로 번호까지 적는다 (F22-j). 밖에 내는 확인서는 공식 예시대로 학년과 반만 적는다 */}
+                <tr><th>학생명</th><td>{data.student.name}</td><th>학년/반</th><td>{seatText(data.student.display_code)}</td></tr>
                 <tr><th>성별</th><td>{data.student.gender ?? ""}</td><th>생년월일</th><td>{data.student.birth_date ?? ""}</td></tr>
-                <tr><th>담당</th><td>{data.student.counselor_name ?? ""}</td><th>출력일</th><td>{today}</td></tr>
+                {/* 인쇄한 날짜는 맨 아래의 맺음 부분에 적는다. 그래서 출력일 칸을 두지 않는다 */}
+                <tr><th>담당</th><td colSpan={3}>{data.student.counselor_name ?? ""}</td></tr>
+                {data.start !== null && data.end !== null && <tr><th>기간</th><td colSpan={3}>{data.start}~{data.end}</td></tr>}
               </tbody>
             </table>
             {data.cases.map((one) => (
@@ -138,17 +217,18 @@ function RecordExport() {
                 <h5 className="doc-section">
                   상담 {one.case_no ?? ""} <span className="muted">({STATUS_LABEL[one.status as CaseStatus] ?? one.status}, {one.opened_at.slice(0, 10)}{one.closed_at ? ` ~ ${one.closed_at.slice(0, 10)}` : " ~"})</span>
                 </h5>
-                {one.formulation && (
+                {one.formulation && formulation && (
                   <table className="form-table doc-table">
+                    <RecordColumns />
                     <tbody>
                       {FORMULATION_FIELDS.filter(([key]) => one.formulation?.[key as keyof Formulation]).map(([key, label]) => (
-                        <tr key={key}><th>{label}</th><td className="doc-text">{one.formulation?.[key as keyof Formulation]}</td></tr>
+                        <tr key={key}><th>{label}</th><td colSpan={3} className="doc-text">{one.formulation?.[key as keyof Formulation]}</td></tr>
                       ))}
                     </tbody>
                   </table>
                 )}
                 {one.summary && (
-                  <table className="form-table doc-table"><tbody><tr><th>종결 요약</th><td className="doc-text">{one.summary}</td></tr></tbody></table>
+                  <table className="form-table doc-table"><RecordColumns /><tbody><tr><th>종결 요약</th><td colSpan={3} className="doc-text">{one.summary}</td></tr></tbody></table>
                 )}
               </section>
             ))}
@@ -156,25 +236,16 @@ function RecordExport() {
             <div ref={notesTop} tabIndex={-1} />  {/* 쪽을 넘기면 일지의 처음으로 올린다(Pager의 top) */}
             {data.notes.map((note, index) => (
               <table key={note.id} className="form-table doc-table session-table" data-offpage={index < shown * NOTES_PAGE || index >= (shown + 1) * NOTES_PAGE ? "true" : undefined}>
+                <RecordColumns />
                 <tbody>
-                  {rows.map((line, r) => (
-                    <tr key={r}>
-                      {line.length === 2 ? (
-                        <>
-                          <th>{line[0].label}</th><td>{cellOf(note, line[0].source)}</td>
-                          <th>{line[1].label}</th><td>{cellOf(note, line[1].source)}</td>
-                        </>
-                      ) : (
-                        <>
-                          <th>{line[0].label}</th>
-                          <td colSpan={3} className={line[0].source !== null && TEXT.has(line[0].source) ? "doc-text" : undefined}>{cellOf(note, line[0].source)}</td>
-                        </>
-                      )}
-                    </tr>
-                  ))}
+                  <SessionRows note={note} rows={rows} />
+                  {/* 종이의 맺음 부분: 마지막 일지의 표에 마지막 줄로 둔다(맺음 부분만 다음 장에 홀로 남지 않게). 화면에서는 숨긴다 */}
+                  {index === data.notes.length - 1 && <DocEndRow span={4} />}
                 </tbody>
               </table>
             ))}
+            {/* 화면의 맺음 부분: 미리보기의 맨 아래에 늘 보인다(마지막 일지가 다른 쪽에 있어도). 종이에는 일지가 없을 때만 이것이 찍힌다 */}
+            <div className={data.notes.length > 0 ? "doc-signs-screen" : undefined}><DocSigns /></div>
           </div>
           <Pager page={shown} count={count} onPage={setPage} label="상담일지 쪽" top={notesTop} />
         </>

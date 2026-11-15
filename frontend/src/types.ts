@@ -910,3 +910,6 @@ export type SystemState = {
 export type BackupFileRow = { name: string; at: string; kind: string; size: number }
 export type BackupsOut = { folder: string; default: boolean; drives: { drive: string; label: string }[]; files: BackupFileRow[] }
 export type RestoreOut = { slug: string; name: string; restarting: boolean }
+
+// 인쇄할 범위 (F22-j): 케이스와 학생 화면의 '인쇄' 버튼의 창에서 고른 기간. null이면 전체
+export type PrintSpan = { start: string; end: string } | null

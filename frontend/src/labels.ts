@@ -86,6 +86,16 @@ export const NOTE_HEAD_LABEL: Record<NoteKind, string> = {
     other: "기타 기록",
 }
 
+// 교육부 Wee 가이드 [서식 4] 상담 일지(예시)의 칸에 적는 말 (F22-j): 케이스 화면의 인쇄용 서류가 학생별 상담기록과 같은 말을 쓰게 한다.
+// 서버가 학생별 상담기록에 적는 값과 같아야 한다(backend/app/services/exports.py의 FORM4_TARGET, METHOD_LABEL, auto_line). 어긋나면 e2e/print.mjs의 값 비교 검사가 잡는다
+export const FORM4_TARGET: Record<NoteKind, string> = { student: "본인", guardian: "보호자", teacher: "담임교사", other: "기타" }
+export const FORM4_METHOD: Record<NoteMethod, string> = { in_person: "대면", phone: "비대면(전화)", online: "비대면(온라인)" }
+
+// 상담주제를 적지 않았을 때의 자동 문장: '학업 관련 개인상담'
+export function autoLine(group: string, neisType: string): string {
+    return ["개인상담", "집단상담", "교원 자문", "프로그램 운영"].includes(group) ? `${neisType} 관련 ${group}` : `${group} - ${neisType}`
+}
+
 // 방법 (models.py SessionNote.method, F9-a) — 나이스 상담매체의 화면 말. 나이스에 나가는 값(면담 · 전화상담 · 사이버상담)은 data/neis_types.json
 export const NOTE_METHOD_LABEL: Record<NoteMethod, string> = {
     in_person: "대면",

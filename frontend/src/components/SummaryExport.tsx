@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
 
+import { DocEndRow } from "./DocSigns"
+import DocTitle from "./DocTitle"
 import PeriodPicker, { usePeriod } from "./PeriodPicker"
 import { ApiError, downloadSummaryFile, getSummary } from "../api"
 import { ALERT_LEVEL_LABEL } from "../labels"
@@ -59,7 +61,7 @@ function SummaryExport() {
             <button type="button" className="line-button" disabled={busy} onClick={download}>엑셀 다운로드</button>
           </div>
           <div className="doc-sheet summary-sheet">
-            <h4 className="sheet-title">{data.title}</h4>
+            <DocTitle><h4 className="sheet-title">{data.title}</h4></DocTitle>
             <table className="form-table summary-table summary-lines">
               <thead>
                 <tr><th>대분류</th><th>중분류</th><th>상담구분</th><th>건수</th><th>인원</th><th>시간(분)</th></tr>
@@ -88,11 +90,10 @@ function SummaryExport() {
             </table>
             <table className="form-table summary-table summary-counts">
               <tbody>
-                <tr><th>학생 상담</th><td className="num">{data.student_sessions}회</td></tr>
-                <tr><th>보호자 상담</th><td className="num">{data.guardian_sessions}회</td></tr>
-                <tr><th>상담한 학생</th><td className="num">{data.students}명</td></tr>
-                <tr><th>나이스에 올린 줄</th><td className="num">{data.uploaded}</td></tr>
-                <tr><th>채울 줄</th><td className="num">{data.fill}</td></tr>
+                {/* 이름 칸과 값 칸을 둘씩 한 줄에 (F22-j): 다른 서류의 표와 같은 꼴 */}
+                <tr><th>학생 상담</th><td className="num">{data.student_sessions}회</td><th>보호자 상담</th><td className="num">{data.guardian_sessions}회</td></tr>
+                <tr><th>상담한 학생</th><td className="num">{data.students}명</td><th>나이스에 올린 줄</th><td className="num">{data.uploaded}</td></tr>
+                <tr><th>채울 줄</th><td className="num" colSpan={3}>{data.fill}</td></tr>
               </tbody>
             </table>
             <table className="form-table summary-table summary-tests">
@@ -105,6 +106,7 @@ function SummaryExport() {
                 ))}
                 <tr><td>외부 검사 결과</td><td className="num">{data.external}</td><td></td></tr>
                 <tr><td>그림검사 기록</td><td className="num">{data.drawings}</td><td></td></tr>
+                <DocEndRow span={3} />
               </tbody>
             </table>
           </div>

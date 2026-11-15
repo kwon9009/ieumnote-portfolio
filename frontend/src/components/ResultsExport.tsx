@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
 
+import { DocEndRow } from "./DocSigns"
+import DocTitle from "./DocTitle"
 import Pager from "./Pager"
 import PeriodPicker, { usePeriod } from "./PeriodPicker"
 import { ApiError, downloadResultsFile, getResults } from "../api"
@@ -74,7 +76,7 @@ function ResultsExport() {
             <button type="button" className="line-button" disabled={busy} onClick={download}>엑셀 다운로드</button>
           </div>
           <div className="ledger-sheet results-sheet" ref={sheetTop} tabIndex={-1}>
-            <h4 className="sheet-title">{data.title}</h4>
+            <DocTitle><h4 className="sheet-title">{data.title}</h4></DocTitle>
             <table className="form-table results-table">
               <thead>
                 <tr><th>연번</th><th>실시일</th><th>학년-반-번호</th><th>이름</th><th>검사</th><th>방식</th><th>총점</th><th>수준</th><th>{ALERT_LEVEL_LABEL.crisis}</th></tr>
@@ -97,6 +99,7 @@ function ResultsExport() {
                     <td className="nowrap">{row.crisis ? "있음" : ""}</td>
                   </tr>
                 ))}
+                <DocEndRow span={9} />
               </tbody>
             </table>
           </div>

@@ -14,12 +14,13 @@ import NoteForm from "../components/NoteForm"
 import NoteGap from "../components/NoteGap"
 import LogForm, { type LogTarget } from "../components/LogForm"
 import Modal from "../components/Modal"
+import PrintRange from "../components/PrintRange"
 import { confirmLeave, useDraft } from "../draft"
 import StudentInfo from "../components/StudentInfo"
 import { clockText, dateText, nowISO, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
-import { NOTE_HEAD_LABEL, NOTE_KIND_LABEL, NOTE_METHOD_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL, TRANSCRIPT_LINK_LABEL } from "../labels"
-import type { CaseDetail, CaseUpdate, NoteOut, RiskLevel, ScheduleItemOut, ScheduleStatus } from "../types"
+import { FORMULATION_FIELDS, NOTE_HEAD_LABEL, NOTE_KIND_LABEL, NOTE_METHOD_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL, TRANSCRIPT_LINK_LABEL } from "../labels"
+import type { CaseDetail, CaseUpdate, NoteOut, PrintSpan, RiskLevel, ScheduleItemOut, ScheduleStatus } from "../types"
 
 const NOTES_PAGE = 10 // 상담일지는 열 건씩 쪽으로 (F18-g) — 회기 전에 다시 읽는 것은 지난 몇 번이고, 긴 상담도 화면이 끝없이 길어지지 않게. 쪽 번호는 목록 아래(Pager)
 
@@ -53,6 +54,8 @@ function CaseView({ caseId }: { caseId: string }) {
   const [scheduleCount, setScheduleCount] = useState(0) // 일정을 잡거나 취소할 때마다 1씩 — 다음 일정을 다시 받는다
   const [upcomingError, setUpcomingError] = useState("") // 다음 일정을 못 받아 왔거나 취소가 실패한 이유 — '없음'으로 보이면 겹쳐 잡을 수 있어 따로 보인다
   const [notesPage, setNotesPage] = useState(0) // 상담일지 쪽 (0부터)
+  const [printSpan, setPrintSpan] = useState<PrintSpan>(null) // 인쇄 창에서 고른 기간 (F22-j). null이면 전부
+  const [printFormulation, setPrintFormulation] = useState(true) // 인쇄 창의 '사례개념화 포함' (F22-j). 서류에만 적용된다
   const [revealId, setRevealId] = useState<number | null>(null) // 방금 저장 · 되살린 일지 — 다른 쪽에 있으면(옛 날짜) 그 쪽을 보인다: 저장한 일지가 뒤쪽에 숨지 않게. 쪽을 넘기면 푼다
   const notesTop = useRef<HTMLDivElement>(null)
 
@@ -193,7 +196,7 @@ function CaseView({ caseId }: { caseId: string }) {
     <section className="case case-wide">
       <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       {/* 인쇄할 때만 나오는 서류 (F22-h): 화면에는 보이지 않는다. 종이에는 아래의 화면 대신 이 양식과 검사 이력의 표가 찍힌다 */}
-      <CaseSheet student={detail.student} detail={detail} upcoming={upcoming} notes={detail.notes} sessions={sessions} />
+      <CaseSheet student={detail.student} detail={detail} upcoming={upcoming} notes={detail.notes} sessions={sessions} span={printSpan} formulation={printFormulation} />
 
       <div className="case-head">
         <h2>{detail.student.name}</h2>
@@ -203,6 +206,8 @@ function CaseView({ caseId }: { caseId: string }) {
         <NoteGap student={detail.student} lastNoteAt={lastSessionAt} today={todayISO()} full />
         <ConsentTag student={detail.student} />
         <button type="button" className="line-button student-info-button" aria-expanded={editingStudent} onClick={() => setEditingStudent((open) => !open)}>학생 정보</button>
+        {/* 사례개념화를 적어 둔 케이스만 인쇄 창에서 '사례개념화 포함'을 고른다 */}
+        <PrintRange onSpan={setPrintSpan} onFormulation={FORMULATION_FIELDS.some(([key]) => (detail.formulation?.[key] ?? "").trim() !== "") ? setPrintFormulation : undefined} />
         {closed ? (
           <span className="risk" data-risk={detail.risk_level}>{RISK_LABEL[detail.risk_level]}</span>
         ) : (
@@ -340,7 +345,7 @@ function CaseView({ caseId }: { caseId: string }) {
         {/* 오른쪽 열(좁으면 아래) — 검사는 케이스가 아니라 학생에게 붙는다: 그 학생의 점수 추이(4-3) + 검사 이력 전체(2-5 ③-b).
             케이스와 이어 읽는 내용이라 따로 된 영역(aside)이 아니라 div */}
         <div className="case-side">
-          <RunHistory studentId={detail.student.id} />
+          <RunHistory studentId={detail.student.id} span={printSpan} />
         </div>
       </div>
     </section>

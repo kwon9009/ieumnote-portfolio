@@ -2,11 +2,13 @@ import { Fragment, useCallback, useEffect, useState } from "react"
 import type { ReactNode } from "react"
 import { Link } from "react-router"
 
+import { DocClosing, DocEndRow } from "./DocSigns"
+import DocTitle from "./DocTitle"
 import FormEditor from "./FormEditor"
 import StudentPick from "./StudentPick"
 import { whenText } from "./LedgerExport"
 import { ApiError, getCertificate, getForm, getMe } from "../api"
-import { schoolYearOf, todayISO } from "../format"
+import { dateWords, schoolYearOf, schoolYearRange, todayISO } from "../format"
 import { useSettings } from "../settings"
 import type { CertificateOut, FormField, FormGroup, FormOut, StudentListItem } from "../types"
 
@@ -21,12 +23,8 @@ type Period = "this" | "last" | "custom"
 function rangeOf(period: Period, today: string, custom: { start: string; end: string }): { start: string; end: string } {
   const year = schoolYearOf(today)
   if (period === "this") return { start: `${year}-03-01`, end: today }
-  if (period === "last") return { start: `${year - 1}-03-01`, end: `${year}-02-28` }
+  if (period === "last") return schoolYearRange(year - 1)   // 윤년의 2월 29일까지 든다 (F22-j, 전에는 2월 28일로 적어 두었다)
   return custom
-}
-
-function dateWords(iso: string): string {
-  return `${iso.slice(0, 4)}년 ${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일`
 }
 
 // 주요상담내용의 기본 글 — 회기 수와 상담구분만('개인상담 5회(학업, 대인관계), 보호자 상담 1회'). 상담사가 고쳐 쓸 수 있다
@@ -141,6 +139,14 @@ function CertificateExport() {
   const typed = groups.flatMap((group) => group.fields.map((field, index) => ({ group, index, field })))
     .filter(({ field }) => field.show && field.source !== null && TYPED.has(field.source))
   const extra = groups.flatMap((group) => group.fields.map((field, index) => ({ group, index, field }))).filter(({ field }) => field.show && field.source === null)
+  // 맺음 부분 (F22-j): 확인 문구, 날짜, 확인자, 학교장을 한 덩어리로 묶는다. 페이지 사이에서 갈라져 '학교장'만 다음 장에 남지 않게 한다.
+  // 상담 확인 내용의 표가 있으면 그 표의 마지막 줄로 둔다(표의 마지막 줄과 같이 넘어간다, DocEndRow).
+  // 다른 서류의 맺음 부분과 같은 부품이다(DocClosing). 여기에는 확인 문구와 고른 날짜, 확인자의 이름을 넣는다.
+  // 학교장의 자리에는 직인을 찍는다: 부산광역시교육청 가이드의 상담 확인서(예시, 외부 제출용)가 '학교장 (직인)'이라 적는다
+  const closing = (
+    <DocClosing confirm={texts.confirm} date={dateWords(date)} signer={texts.signer || "확인자"} name={confirmer} head={texts.head ? `${school} ${texts.head}`.trim() : ""} />
+  )
+  const hasContent = content?.fields.some((field) => field.show) ?? false
 
   return (
     <>
@@ -195,7 +201,7 @@ function CertificateExport() {
           </div>
           {editing && <FormEditor form={form} onChange={setForm} onClose={() => setEditing(false)} />}
           <div className="doc-sheet certificate-sheet">
-            <h4 className="sheet-title">{form.spec.title}</h4>
+            <DocTitle school={false}><h4 className="sheet-title">{form.spec.title}</h4></DocTitle>
             {person.fields.some((field) => field.show) && (
               <>
                 <p className="doc-section">{person.label}</p>
@@ -216,7 +222,7 @@ function CertificateExport() {
                 </table>
               </>
             )}
-            {content.fields.some((field) => field.show) && (
+            {hasContent && (
               <>
                 <p className="doc-section">{content.label}</p>
                 <table className="form-table doc-table doc-table-2">
@@ -232,14 +238,12 @@ function CertificateExport() {
                         </td>
                       </tr>
                     ))}
+                    <DocEndRow span={2} signs={false}>{closing}</DocEndRow>
                   </tbody>
                 </table>
               </>
             )}
-            {texts.confirm && <p className="doc-confirm">{texts.confirm}</p>}
-            <p className="doc-date">{dateWords(date)}</p>
-            <p className="doc-sign">{texts.signer || "확인자"} {confirmer} <span className="muted">(서명)</span></p>
-            {texts.head && <p className="doc-head">{school} {texts.head}</p>}
+            {!hasContent && closing}
           </div>
         </>
       )}

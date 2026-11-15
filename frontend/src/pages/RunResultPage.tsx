@@ -3,9 +3,10 @@ import { Link, useLocation, useNavigate, useParams } from "react-router"
 
 import { ackAlert, ApiError, deleteRun, getRun } from "../api"
 import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, useGoBack } from "../back"
-import { Columns } from "../components/CaseSheet"
-import { form4When } from "../components/RecordExport"
-import { clockText, dateText, studentLabel, timeText, todayISO, weekdayText } from "../format"
+import { DocEndRow } from "../components/DocSigns"
+import DocTitle from "../components/DocTitle"
+import { RecordColumns, form4When } from "../components/RecordExport"
+import { clockText, dateText, seatText, studentLabel, timeText, todayISO, weekdayText } from "../format"
 import { ALERT_LEVEL_LABEL, MODE_LABEL } from "../labels"
 import type { AlertLevel, PastChoice, RunDetail, RunItemOut, RunMode } from "../types"
 
@@ -66,6 +67,7 @@ function sheetWhen(detail: RunDetail): string {
 // 인쇄할 때만 나오는 서류 (F22-i): 결과 화면을 인쇄하면 화면 대신 이 양식이 찍힌다. 케이스의 서류(CaseSheet)와 같은 모양이다.
 // 제목은 가운데, 비슷한 항목은 표 하나로 묶는다(누구의 어떤 검사인지, 결과, 문항별 응답). 이름 칸은 가운데에 옅은 바탕이고 세로선은 표마다 같은 자리다.
 // 칸의 이름은 결과 화면과 실적 내보내기의 검사 결과 파일에 있는 말 그대로다. 날짜는 연도까지 적는다.
+// 맨 위 표의 성명, 학년/반, 검사일시는 교육부 Wee 가이드 [서식 7] 심리평가 보고서(예시)의 칸 이름이다 (F22-j).
 // 화면에서는 숨기고(index.css의 화면 규칙 21번) 종이에서는 화면 쪽을 뺀다(인쇄 블록의 끝)
 function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }: {
   detail: RunDetail
@@ -77,18 +79,18 @@ function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }:
   const finishedAt = detail.finished_at
   return (
     <div className="case-sheet result-sheet">
-      <h2 className="case-sheet-title">검사 결과</h2>
+      <DocTitle><h2 className="case-sheet-title">검사 결과</h2></DocTitle>
       <table className="form-table case-sheet-table">
-        <Columns />
+        <RecordColumns />
         <tbody>
-          <tr><th>이름</th><td>{detail.student.name}</td><th>학년-반-번호</th><td>{detail.student.display_code}</td></tr>
+          <tr><th>성명</th><td>{detail.student.name}</td><th>학년/반</th><td>{seatText(detail.student.display_code)}</td></tr>
           <tr><th>검사</th><td>{detail.assessment.name}</td><th>방식</th><td>{MODE_LABEL[detail.mode]}</td></tr>
-          <tr><th>실시일</th><td>{sheetWhen(detail)}</td><th>출력일</th><td>{todayISO()}</td></tr>
+          <tr><th>출력일</th><td>{todayISO()}</td><th>검사일시</th><td>{sheetWhen(detail)}</td></tr>
           {detail.mode === "paper" && finishedAt !== null && <tr><th>입력</th><td colSpan={3}>{form4When(finishedAt, null)}</td></tr>}
         </tbody>
       </table>
       <table className="form-table case-sheet-table">
-        <Columns />
+        <RecordColumns />
         <tbody>
           {finishedAt === null && <tr><th>총점</th><td colSpan={3}>실시 중, {seenCount} / {detail.items.length}문항</td></tr>}
           {finishedAt !== null && detail.total_score === null && <tr><th>총점</th><td colSpan={3}>없음, 무응답 {skippedCount}개</td></tr>}
@@ -133,7 +135,7 @@ function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }:
 
       <h3 className="case-sheet-bar">문항별 응답</h3>
       <table className="form-table case-sheet-table result-sheet-items">
-        {/* 문항과 응답 사이의 세로선은 위 표의 세로선(왼쪽에서 70%)과 같은 자리에 선다 */}
+        {/* 문항과 응답 사이의 세로선은 위 표의 세로선(왼쪽에서 62%)과 같은 자리에 선다 */}
         <colgroup>
           <col /><col className="result-sheet-answer" /><col className="result-sheet-score" />
         </colgroup>
@@ -154,9 +156,11 @@ function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }:
               <td>{scoreText(item)}</td>
             </tr>
           ))}
+          {/* 묶음 문항의 안내 글은 표의 마지막 줄로 둔다: 표 뒤에 따로 두면 표가 페이지 끝에서 끝날 때 다음 장에 홀로 남는다 (DocEndRow).
+              서명 줄은 두지 않는다(요구 사항 2026-11-15: 검사 쪽 서류에는 넣지 않는다) */}
+          {groupNote && <DocEndRow span={3} signs={false}><p className="result-sheet-note">{groupNote}{GROUP_NOTE}</p></DocEndRow>}
         </tbody>
       </table>
-      {groupNote && <p className="result-sheet-note">{groupNote}{GROUP_NOTE}</p>}
     </div>
   )
 }
@@ -292,6 +296,8 @@ function RunResultPage() {
         {headline && (
           <span className="result-flag" data-level={headline}>{ALERT_LEVEL_LABEL[headline]}</span>
         )}
+        {/* 인쇄 버튼 (F22-j, 요구 사항 2026-11-15): 인쇄되는 화면에는 늘 보이는 버튼을 둔다. Ctrl+P를 모르는 사람도 인쇄할 수 있게 */}
+        <button type="button" className="line-button print-button" onClick={() => window.print()}>인쇄</button>
       </div>
 
       {/* 제출 전: 지금까지의 답. 화면 실시면 이어서 실시(저장된 답부터, 2-5 ②-b), 종이면 이어서 입력(2-6) */}

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
 
+import { DocEndRow } from "./DocSigns"
+import DocTitle from "./DocTitle"
 import FormEditor from "./FormEditor"
 import Pager from "./Pager"
 import PeriodPicker, { usePeriod } from "./PeriodPicker"
@@ -152,7 +154,7 @@ function LedgerExport() {
           </div>
           {editing && <FormEditor form={form} onChange={changeForm} onClose={() => setEditing(false)} />}
           <div className="ledger-sheet" ref={sheetTop} tabIndex={-1}>
-            <h4 className="sheet-title">{data.title}</h4>
+            <DocTitle><h4 className="sheet-title">{data.title}</h4></DocTitle>
             <table className="form-table ledger-table">
               <thead>
                 {heads.map((cells, r) => (
@@ -174,6 +176,7 @@ function LedgerExport() {
                     ))}
                   </tr>
                 ))}
+                <DocEndRow span={fields.length} />
               </tbody>
             </table>
           </div>

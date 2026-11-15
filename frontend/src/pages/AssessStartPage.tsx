@@ -8,7 +8,7 @@ import Modal from "../components/Modal"
 import { ApiError, createRunCode, getAssessments, getRoster, getSheet, getStudents, startRun } from "../api"
 import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, STUDENT_LIST, useGoBack } from "../back"
 import { KIND_FULL, KIND_LABEL, isDrawingKind } from "../drawing"
-import { seatOf, studentLabel, studentMatches, todayISO } from "../format"
+import { seatText, studentLabel, studentMatches, todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
 import type { AssessmentListItem, DrawingKind, RunMode, SheetLayout } from "../types"
 
@@ -33,12 +33,6 @@ const PARENTS = [HOME, STUDENT_LIST, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   /
 
 // 고르기 목록의 한 줄: 내 담당 학생(위험도)과 담당 없는 학생('담당 없음' — 검사를 시작하면 내 학생이 된다, 결정 17). 다른 선생님의 학생은 목록에 없다(서버가 404)
 type Candidate = { id: number; display_code: string; name: string; meta: string }
-
-// 검사지 머리글의 학년/반: '2-1-07' → '2-1 (7번)'
-function seatText(code: string): string {
-  const [grade, classNo, number] = seatOf(code)
-  return `${grade}-${classNo} (${number}번)`
-}
 
 // 검사 시작 화면(⑩): 학생 · 검사 · 실시 방식을 고르고 시작한다 (design/AssessStart.dc.html)
 // 두 길로 들어온다 — 케이스 · 학생 목록에서(/assess?student=12: 학생이 정해진 채로) / 위쪽 메뉴의 '검사 시작'(/assess: 학생부터 고른다)
