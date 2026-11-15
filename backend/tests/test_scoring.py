@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.services.scoring import (DefinitionError, InvalidResponses, check_answer, check_definition, check_item,
-                                  counted_items, is_crisis_answer, is_crisis_item, score)
+                                  counted_items, is_crisis_answer, is_crisis_item, options_of, score)
 
 ASSESSMENTS_DIR = Path(__file__).resolve().parents[2] / "data" / "assessments"  # 저장소의 data/assessments
 ALL_IDS = sorted(path.stem for path in ASSESSMENTS_DIR.glob("*.json"))  # 검사 정의 파일이 늘면 아래 시험이 자동으로 늘어난다
@@ -218,21 +218,19 @@ def test_every_crisis_rule_fires_at_its_threshold(assessment_id):
     """검사마다 위기 시험: 위기 문항에 기준 값을 넣으면 반드시 위기, 기준보다 낮으면 위기가 아니다.
     위기 규칙이 빠지거나 바뀌면 이 시험이 실패한다 (외부 의견 '위기 감지 누락'에 대한 답의 첫 겹)."""
     definition = load(assessment_id)
-    options = sorted(option["value"] for option in definition["scale"])
     rules = definition.get("crisis_rule") or []
     rules = rules if isinstance(rules, list) else [rules]
 
     for rule in rules:
-        values = {item["no"]: options[0] for item in definition["items"]}  # 나머지는 모두 가장 낮은 값
-        values[rule["item_no"]] = rule["min_response"]
-        result = score(definition, [{"no": no, "value": value} for no, value in values.items()])
-        assert rule["item_no"] in result.crisis_items
-
-        lower = [v for v in options if v < rule["min_response"]]
-        if lower:
-            values[rule["item_no"]] = lower[-1]
-            result = score(definition, [{"no": no, "value": value} for no, value in values.items()])
-            assert rule["item_no"] not in result.crisis_items
+        no = rule["item_no"]
+        options = sorted(option["value"] for option in options_of(definition, no))  # 그 문항의 보기 (문항마다 보기가 다른 검사, F23-a)
+        lowest = {item["no"]: min(option["value"] for option in options_of(definition, item["no"])) for item in definition["items"]}  # 나머지는 모두 가장 낮은 값
+        # 위기 값: 기준 값 이상(min_response)이거나 값 목록(values, F23-a). 나머지 보기는 위기가 아니다
+        firing = rule["values"] if "values" in rule else [v for v in options if v >= rule["min_response"]]
+        assert firing, f"{assessment_id} {no}번: 위기 값이 하나도 없음"
+        for value in options:
+            result = score(definition, [{"no": other, "value": value if other == no else low} for other, low in lowest.items()])
+            assert (no in result.crisis_items) == (value in firing), f"{assessment_id} {no}번 문항에 {value}"
 
 
 # ── 응답 하나씩 (2-4 ②: 문항마다 저장할 때) ─────────────────────

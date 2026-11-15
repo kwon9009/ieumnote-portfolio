@@ -99,6 +99,23 @@ try {
   step("결과 → 케이스", { when: resultHead, path: await evaluate("location.pathname"), latestRow: await evaluate("[...document.querySelector('.history-row:not(.history-head)').querySelectorAll(':scope > span')].map((s) => s.textContent.trim())") })
   await shot("scenario-case.png")
 
+  // 6-b. 같은 학생에게 P4 Screener (면담형 검사, F23-a): 케이스 화면의 '검사 시작'에서 P4 Screener(종이 면담만)를 골라, 면담 입력에서 문항마다 보기를 눌러 고르고 채점한 뒤 결과의 위험 구분을 본다
+  await click("document.querySelector('.case-head .start-assessment')", "케이스 화면의 검사 시작")
+  await waitFor("location.pathname === '/assess' && !!document.querySelector('.picked-student')")
+  await click("[...document.querySelectorAll('.assess-start-columns fieldset')[0].querySelectorAll('.choice')].find((row) => row.querySelector('.choice-name').textContent === 'P4 Screener')", "P4 Screener")
+  await waitFor("!!document.querySelector('.assess-start-date input')") // 종이(면담)로만 실시하는 검사라 실시 방식이 종이로 바뀐다
+  await click("document.querySelector('.assess-start button[type=submit]')", "응답 입력 시작")
+  await waitFor("location.pathname.endsWith('/paper') && document.querySelectorAll('.interview-item').length === 4")
+  await sleep(300) // 위의 종이 응답 단계와 같다: 개발 서버에서는 화면이 문항을 두 번 불러와, 뜨자마자 누른 것이 두 번째 불러오기에 덮인다
+  for (const [item, option] of [[0, 1], [1, 0], [2, 0], [3, 1]]) { // 1번 예, 2번 아니오, 3번 전혀 없다, 4번 예: 원판의 Lower(낮은 위험)
+    await click(`document.querySelectorAll('.interview-item')[${item}].querySelectorAll('.interview-option input')[${option}]`, `P4 ${item + 1}번`)
+  }
+  await click("document.querySelector('.paper-submit')", "채점")
+  await waitFor("!!document.querySelector('.result-category')")
+  const category = await evaluate("document.querySelector('.result-category').innerText")
+  if (category !== "낮은 위험") throw new Error(`P4 Screener의 위험 구분이 다름: ${category}`)
+  step("같은 학생 P4 Screener 면담 입력과 채점", { path: await evaluate("location.pathname"), category })
+
   // 7. 로그아웃
   await click(byText(".account button", "로그아웃"), "로그아웃") // 머리말 첫 단추는 '알림'(F2) — 글자로 찾는다
   if (!(await waitFor("location.pathname === '/login'"))) throw new Error("로그아웃 뒤 로그인 화면으로 가지 않음") // F2 뒤 '알림'을 눌러도 통과하던 단계

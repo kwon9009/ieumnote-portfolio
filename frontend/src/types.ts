@@ -240,6 +240,7 @@ export type AssessmentListItem = {
     has_crisis_item: boolean    // 위기 문항이 있는가
     builtin: boolean        // 기본 제공 검사인가 (아니면 내가 등록한 검사)
     printable: boolean      // 인쇄용 검사지가 있는가 (F8) — 종이 실시를 고르면 '검사지 인쇄'
+    interview: boolean      // 상담사가 묻고 바로 입력하는 면담형 검사인가 (F23-a, P4 Screener)
     source: string | null   // 출처 · 사용 조건 한 줄 (F18-b) — 고른 검사 아래 작은 글자
     modes: ("onscreen" | "paper")[]   // 허용 실시 방식 (F18-c, 결정 89): 종이(면담)만인 검사는 화면 · 다른 기기 줄이 흐려지고 학급 실시 목록에서 빠진다
 }
@@ -293,13 +294,21 @@ export type RunOut = {
     finished_at: string | null  // 비어 있으면 아직 제출 전
 }
 
+// 입력 화면의 문항 한 줄 (schemas/run.py의 FormItem). options와 followup은 면담형 검사(P4 Screener, F23-a)에서만 온다
+export type RunFormItem = {
+    no: number
+    text: string
+    options?: { value: number; label: string }[]    // 이 문항만의 보기. 없으면 공통 보기(RunForm.options)
+    followup?: { values: number[]; label: string }  // 이 값들 가운데 하나를 고르면 물음(label) 아래에 한 줄을 적는다
+}
+
 // GET /api/runs/{id}/form의 응답 (schemas/run.py의 RunForm) — 학생 검사 화면용 문항
 // 검사 이름 · 점수 구간 · 위기 규칙 · 위기 문항 표시는 서버가 일부러 보내지 않는다
 export type RunForm = {
     run_id: number
     instruction: string     // 예: "지난 2주 동안, 다음과 같은 문제들로 인해 얼마나 자주 방해를 받았나요?"
     options: { value: number; label: string }[]  // 모든 문항이 같은 보기 (예: 0 "전혀 없음")
-    items: { no: number; text: string }[]
+    items: RunFormItem[]
     // 이미 저장한 답 (문항 번호순) — 새로고침 · 뒤로 가기 뒤에 이어서 열려고 (2-5 ②-b). 처음 열면 빈 목록
     answers: { no: number; value: number | null; skipped: boolean; note: string | null }[]
 }
@@ -328,6 +337,7 @@ export type RunItemOut = {
     score: number | null    // 이 문항의 점수 (채점 엔진과 같은 계산)
     group: string | null    // 묶음 이름 (F19-b): 원판에서 한 문항 안의 여러 진술(CATS-2 9번 등), 같은 이름끼리 가장 높은 점수 하나만 총점에
     counted: boolean        // 이 줄의 점수가 총점에 들어갔는가. 묶음에서는 한 줄만 참, 나머지는 괄호로 보인다
+    risk: boolean           // 위험 구분 채점(F23-a)에서 구분을 올리는 응답인가 (원판 양식의 음영 칸)
     note: string | null     // 학생이 덧붙인 한 줄
     answered_at: string | null
     history: PastChoice[]   // 바뀌기 전 답들 (먼저 고른 것부터)
@@ -353,12 +363,12 @@ export type AlertOut = {
 export type RunDetail = {
     id: number
     student: StudentBrief & { case_id: number | null }  // case_id: 머리의 학생 코드 → 케이스 링크 (4-4)
-    assessment: { id: string; name: string; full_name: string | null; version: string; cutoff: number | null; source: string | null }  // cutoff: 절단점 — 추이 그래프의 기준선 (4-3)
+    assessment: { id: string; name: string; full_name: string | null; version: string; cutoff: number | null; scoring: "sum" | "category"; source: string | null }  // cutoff: 절단점(추이 그래프의 기준선, 4-3). scoring: 채점 방식(F23-a)
     mode: RunMode
     started_at: string
     finished_at: string | null  // 비어 있으면 제출 전 — 지금까지의 답만
     total_score: number | null  // 제출 전이거나 산출 불가면 null
-    max_score: number
+    max_score: number | null   // 위험 구분 채점(F23-a)은 점수 범위가 없다
     total_prorated: boolean     // 건너뛴 문항이 있어 비례 환산한 총점인가 — 화면에 '환산'을 꼭 표시
     band_label: string | null   // 예: "중간 수준"
     band_guidance: string | null    // 예: "상담 개입 검토 (절단점 10 이상)"
@@ -373,12 +383,12 @@ export type RunDetail = {
 // 검사 이력의 한 줄 (schemas/run.py의 RunSummary) — 결과(RunDetail)의 요약. 문항별 응답은 결과 화면에서
 export type RunSummary = {
     id: number
-    assessment: { id: string; name: string; full_name: string | null; version: string; cutoff: number | null; source: string | null }  // cutoff: 절단점 — 추이 그래프의 기준선 (4-3)
+    assessment: { id: string; name: string; full_name: string | null; version: string; cutoff: number | null; scoring: "sum" | "category"; source: string | null }  // cutoff: 절단점(추이 그래프의 기준선, 4-3). scoring: 채점 방식(F23-a)
     mode: RunMode
     started_at: string
     finished_at: string | null  // 비어 있으면 제출 전
     total_score: number | null
-    max_score: number
+    max_score: number | null   // 위험 구분 채점(F23-a)은 점수 범위가 없다
     total_prorated: boolean
     band_label: string | null
     crisis_flag: boolean

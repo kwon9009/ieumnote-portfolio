@@ -77,6 +77,7 @@ function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }:
   skippedCount: number
 }) {
   const finishedAt = detail.finished_at
+  const categorical = detail.assessment.scoring === "category" // 위험 구분 채점 (F23-a, P4 Screener): 총점 대신 구분, 점수 대신 위험 응답
   return (
     <div className="case-sheet result-sheet">
       <DocTitle><h2 className="case-sheet-title">검사 결과</h2></DocTitle>
@@ -92,8 +93,9 @@ function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }:
       <table className="form-table case-sheet-table">
         <RecordColumns />
         <tbody>
-          {finishedAt === null && <tr><th>총점</th><td colSpan={3}>실시 중, {seenCount} / {detail.items.length}문항</td></tr>}
-          {finishedAt !== null && detail.total_score === null && <tr><th>총점</th><td colSpan={3}>없음, 무응답 {skippedCount}개</td></tr>}
+          {finishedAt === null && <tr><th>{categorical ? "위험 구분" : "총점"}</th><td colSpan={3}>실시 중, {seenCount} / {detail.items.length}문항</td></tr>}
+          {finishedAt !== null && categorical && <tr><th>위험 구분</th><td colSpan={3}>{detail.band_label ?? `없음, 무응답 ${skippedCount}개`}</td></tr>}
+          {finishedAt !== null && !categorical && detail.total_score === null && <tr><th>총점</th><td colSpan={3}>없음, 무응답 {skippedCount}개</td></tr>}
           {finishedAt !== null && detail.total_score !== null && (
             <tr>
               <th>총점</th>
@@ -140,7 +142,7 @@ function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }:
           <col /><col className="result-sheet-answer" /><col className="result-sheet-score" />
         </colgroup>
         <thead>
-          <tr><th>문항</th><th>응답</th><th>점수</th></tr>
+          <tr><th>문항</th><th>응답</th><th>{categorical ? "위험 응답" : "점수"}</th></tr>
         </thead>
         <tbody>
           {detail.items.map((item) => (
@@ -153,7 +155,7 @@ function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }:
                 {item.history.length > 0 && <span className="doc-session">바꾸기 전의 답: {item.history.map(pastText).join(", ")}</span>}
               </td>
               <td>{answerText(item, detail.mode)}</td>
-              <td>{scoreText(item)}</td>
+              <td>{categorical ? (item.risk ? "해당" : "") : scoreText(item)}</td>
             </tr>
           ))}
           {/* 묶음 문항의 안내 글은 표의 마지막 줄로 둔다: 표 뒤에 따로 두면 표가 페이지 끝에서 끝날 때 다음 장에 홀로 남는다 (DocEndRow).
@@ -274,6 +276,8 @@ function RunResultPage() {
       : "") // 입력 전이면 머리엔 날짜 · 방식만 — 상태는 아래 '실시 중' 한 줄에
     : `${timeText(detail.started_at)}${finishedAt !== null ? `부터 ${timeText(finishedAt)}까지` : " 시작"}`
 
+  const categorical = detail.assessment.scoring === "category" // 위험 구분 채점 (F23-a): 총점 자리에 구분 이름, 점수 칸에 위험 응답(원판 양식의 음영 칸)
+
   return (
     <section className="result">
       {/* '돌아가기'는 제목 줄 위에 (F22-e): 케이스, 학생 등록, 검사 시작 화면과 같은 자리 */}
@@ -328,8 +332,12 @@ function RunResultPage() {
       <div className="result-summary">
         {finishedAt !== null && (
         <div className="result-card">
-          <h3 className="result-label">총점</h3>
-          {detail.total_score !== null ? (
+          <h3 className="result-label">{categorical ? "위험 구분" : "총점"}</h3>
+          {categorical ? (
+            detail.band_label !== null
+              ? <p className="result-total"><span className="result-category" data-crisis={detail.crisis_flag}>{detail.band_label}</span></p>
+              : <p className="result-small">구분 없음, 무응답 {skippedCount}개</p>
+          ) : detail.total_score !== null ? (
             <>
               <p className="result-total">
                 <span className="result-total-number" data-crisis={detail.crisis_flag}>{detail.total_score}</span>
@@ -384,9 +392,9 @@ function RunResultPage() {
       </div>
       )}
 
-      <div className="result-items-block">
+      <div className="result-items-block" data-scoring={detail.assessment.scoring}>
         <h3 className="result-label">문항별 응답</h3>
-        <div className="result-row result-row-head"><span>문항</span><span>응답</span><span>점수</span></div>
+        <div className="result-row result-row-head"><span>문항</span><span>응답</span><span>{categorical ? "위험 응답" : "점수"}</span></div>
         <ol className="result-items">
           {detail.items.map((item, index) => (
             // data-alert : 이 문항에 알림이 있으면 그 상태(crisis · check) — 위기면 줄 전체를 점토색으로
@@ -400,7 +408,7 @@ function RunResultPage() {
                   {item.crisis_item && <span className="badge-crisis">위기 문항</span>}
                 </span>
                 <span className="result-answer" data-status={item.status}>{answerText(item, detail.mode)}</span>
-                <span className="result-score" data-counted={item.score !== null && !item.counted ? "no" : undefined}>{scoreText(item)}</span>
+                <span className="result-score" data-counted={item.score !== null && !item.counted ? "no" : undefined}>{categorical ? (item.risk ? "해당" : "") : scoreText(item)}</span>
               </div>
               {/* 학생의 말은 그 문항 줄 안에 (화면 표기 규칙 2026-09-10) */}
               {item.note && (

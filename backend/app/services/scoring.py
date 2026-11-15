@@ -9,6 +9,10 @@
 그 가운데 가장 높은 점수만 센다 — CATS-2의 9번(진술 넷) · 10번 · 15번처럼 원판이 "Only count the highest score"라고 정한 문항.
 화면과 종이 입력은 진술마다 따로 묻고(문항 번호도 따로), 총점만 묶어서 센다.
 결과 화면은 묶음에서 총점에 들어간 진술 한 줄에만 점수를 적고 나머지는 괄호로 보인다(counted_items, F19-b).
+
+위험 구분 채점(F23-a, P4 Screener): 점수를 더하지 않고 응답의 조합으로 구분 하나를 정하는 검사가 있다(scoring.method가 "category").
+총점은 없고(None) 구분 이름이 band_label에 들어간다. 문항마다 보기가 다를 수 있고(item.options, 없으면 공통 보기 scale),
+위기 규칙은 기준 값 이상(min_response) 말고도 값 목록(values)으로 걸 수 있다(P4의 4번은 '아니오'가 위험 응답이다).
 """
 import math
 from dataclasses import dataclass
@@ -41,8 +45,20 @@ def score(definition: dict[str, Any], responses: list[dict[str, Any]]) -> ScoreR
     """응답을 채점한다. 응답은 [{"no": 1, "value": 2}, {"no": 9, "skipped": true}, ...] 모양 (다른 칸, 예: "note"는 무시한다).
     모든 문항이 '답함' 또는 '건너뜀'이어야 한다 — 아예 빠진 문항(아직 안 본 문항)이 있으면 거부한다."""
     values, skipped = _checked_values(definition, responses)  # {문항 번호: 응답 값}, [건너뛴 문항]
-    item_scores = {no: item_score(definition, no, values[no]) for no in sorted(values)}
     crisis_items = _crisis_items(definition, values)  # 답한 문항으로 판단 — 건너뛴 위기 문항은 저장 단계에서 따로 알린다
+    if scoring_method(definition) == "category":  # 위험 구분 채점(F23-a): 총점과 문항 점수가 없다
+        category = _category(definition, values)
+        return ScoreResult(
+            total=None,
+            band_label=category["label"] if category else None,
+            band_guidance=category.get("guidance", "") if category else None,
+            crisis=bool(crisis_items),
+            crisis_items=crisis_items,
+            item_scores={},
+            skipped_items=skipped,
+            prorated=False,
+        )
+    item_scores = {no: item_score(definition, no, values[no]) for no in sorted(values)}
     total, prorated = _total_with_missing(definition, item_scores, skipped)
     band = _band(definition, total) if total is not None else None
     return ScoreResult(
@@ -83,8 +99,33 @@ def check_definition(definition: dict[str, Any]) -> None:
     unit_count = len(_units(definition))  # 채점 단위 수 — 묶음은 하나로
 
     scoring = definition.get("scoring", {})
-    if scoring.get("method") != "sum":
-        problems.append(f"지원하지 않는 채점 방식: {scoring.get('method')}")
+    method = scoring.get("method")
+    # 문항마다의 보기(F23-a): 값은 겹치지 않는 정수, 이름은 빈칸 아닌 글자, 둘 이상. 학생 화면과 인쇄용 검사지는 공통 보기 하나만 그리므로 종이(면담) 전용 검사에만 둔다
+    own_options = [item for item in definition.get("items", []) if item.get("options") is not None]
+    for item in own_options:
+        own = item["options"] if isinstance(item["options"], list) else []
+        own_values = [option.get("value") if isinstance(option, dict) else None for option in own]
+        named = all(isinstance(option, dict) and isinstance(option.get("label"), str) and option["label"].strip() for option in own)
+        if len(own) < 2 or not all(_is_int(v) for v in own_values) or len(set(own_values)) != len(own_values) or not named:
+            problems.append(f"{item.get('no')}번 문항의 보기는 겹치지 않는 정수 값과 이름이 둘 이상이어야 함: {own_values}")
+    # 덧붙여 적는 말의 물음(followup, F23-a): 그 문항의 보기 값 가운데 몇을 골랐을 때 물음(label) 아래에 한 줄을 적는다(P4의 '어떻게요?', '무엇인가요?')
+    for item in definition.get("items", []):
+        followup = item.get("followup")
+        if followup is None:
+            continue
+        listed = followup.get("values") if isinstance(followup, dict) else None
+        label = followup.get("label") if isinstance(followup, dict) else None
+        if (not isinstance(listed, list) or not listed or not set(listed) <= _option_values(definition, item.get("no"))
+                or not isinstance(label, str) or not label.strip()):
+            problems.append(f"{item.get('no')}번 문항의 덧붙이는 말(followup)은 그 문항의 보기 값 목록과 물음이 있어야 함: {followup!r}")
+    if own_options and administration_modes(definition) != ["paper"]:
+        problems.append("문항마다 보기가 다른 검사는 종이(면담)로만 실시함: administration을 ['paper']로 둔다")
+    if own_options and method == "sum":
+        problems.append("문항마다 보기가 다른 검사는 위험 구분 채점(category)만 지원함")
+    if method == "category":
+        problems.extend(_category_problems(definition, numbers))
+    elif method != "sum":
+        problems.append(f"지원하지 않는 채점 방식: {method}")
     elif options and numbers:
         lowest, highest = unit_count * min(options), unit_count * max(options)
         if (scoring.get("min_score"), scoring.get("max_score")) != (lowest, highest):
@@ -116,7 +157,14 @@ def check_definition(definition: dict[str, Any]) -> None:
         ruled.add(rule.get("item_no"))
         if rule.get("item_no") not in numbers:
             problems.append(f"위기 규칙의 문항이 검사에 없음: {rule.get('item_no')}")
-        if rule.get("min_response") not in options:
+        allowed = _option_values(definition, rule.get("item_no")) if rule.get("item_no") in numbers else set(options)
+        if "values" in rule:  # 값 목록으로 거는 규칙(F23-a): 그 문항의 보기 안의 값만, min_response와 같이 쓰지 않는다
+            listed = rule["values"]
+            if not isinstance(listed, list) or not listed or not all(_is_int(v) for v in listed) or not set(listed) <= allowed:
+                problems.append(f"위기 규칙의 값이 {rule.get('item_no')}번 문항의 보기에 없음: {listed!r}")
+            if "min_response" in rule:
+                problems.append(f"위기 규칙에 values와 min_response를 함께 둘 수 없음: {rule.get('item_no')}번 문항")
+        elif rule.get("min_response") not in allowed:
             problems.append(f"위기 규칙의 기준 값이 보기에 없음: {rule.get('min_response')}")
     if flagged != ruled:
         problems.append(f"문항의 crisis_flag {sorted(flagged)}와 위기 규칙의 문항 {sorted(ruled)}이 다름")
@@ -127,6 +175,8 @@ def check_definition(definition: dict[str, Any]) -> None:
         method = missing_rule.get("method") if isinstance(missing_rule, dict) else None
         if method not in ("none", "prorate"):
             problems.append(f"모르는 무응답 규칙: {method!r}")
+        elif method == "prorate" and scoring.get("method") == "category":
+            problems.append("위험 구분 채점에는 비례 환산(prorate)을 쓸 수 없음")
         elif method == "prorate":
             max_missing = missing_rule.get("max_missing")
             if not _is_int(max_missing) or not 1 <= max_missing < len(numbers):
@@ -149,7 +199,7 @@ def check_item(definition: dict[str, Any], no: Any) -> None:
 def check_answer(definition: dict[str, Any], no: Any, value: Any) -> None:
     """응답 하나를 확인한다 (문항마다 저장할 때, 2-4 ②). 틀리면 InvalidResponses — score()와 같은 문구."""
     check_item(definition, no)
-    if not _is_int(value) or value not in {option["value"] for option in definition["scale"]}:
+    if not _is_int(value) or value not in _option_values(definition, no):
         raise InvalidResponses(f"{no}번 문항의 응답이 보기에 없음: {value!r}")
 
 
@@ -165,6 +215,40 @@ def administration_modes(definition: dict[str, Any]) -> list[str]:
     return [mode for mode in ADMINISTRATION_MODES if mode in modes]
 
 
+def scoring_method(definition: dict[str, Any]) -> str | None:
+    """채점 방식: "sum"(문항 점수의 합과 구간) 또는 "category"(응답의 조합으로 정하는 위험 구분, F23-a)."""
+    return definition.get("scoring", {}).get("method")
+
+
+def options_of(definition: dict[str, Any], no: int) -> list[dict[str, Any]]:
+    """문항의 보기 (F23-a): 문항에 options가 있으면 그것, 없으면 검사의 공통 보기(scale).
+    P4 Screener의 3번처럼 한 문항만 보기가 다른 검사가 있다. 응답 확인, 보기 이름, 위기 규칙 확인이 모두 이 함수로 보기를 읽는다."""
+    item = next((item for item in definition.get("items", []) if item.get("no") == no), None)
+    own = item.get("options") if item is not None else None
+    return own if isinstance(own, list) and own else definition["scale"]
+
+
+def _option_values(definition: dict[str, Any], no: int) -> set:
+    return {option.get("value") for option in options_of(definition, no) if isinstance(option, dict)}
+
+
+def is_risk_answer(definition: dict[str, Any], no: int, value: int) -> bool:
+    """위험 구분 채점에서 이 응답이 구분을 올리는 응답인가 (F23-a): 어느 구분의 조건에든 그 문항의 그 값이 있으면 참.
+    원판 P4 양식의 음영 칸("Shaded (Risk) Response")이다. 결과 화면이 문항마다 '위험 응답'을 적는 데 쓴다. 점수를 더하는 채점에서는 늘 거짓."""
+    if scoring_method(definition) != "category":
+        return False
+    return any(condition["item_no"] == no and value in condition["values"]
+               for category in definition["scoring"].get("categories", []) for condition in category.get("any") or [])
+
+
+def category_guidance(definition: dict[str, Any], label: str | None) -> str | None:
+    """위험 구분 채점에서 구분 이름의 안내 글 (결과 화면의 '권고'). 구분이 없으면(답하지 않은 문항이 있으면) None."""
+    for category in definition.get("scoring", {}).get("categories", []):
+        if category.get("label") == label:
+            return category.get("guidance")
+    return None
+
+
 def is_crisis_item(definition: dict[str, Any], no: int) -> bool:
     """위기 규칙이 걸린 문항인가 (예: PHQ-A 9번). 이 문항을 건너뛰면 상담사에게 '확인 권장'을 알린다 (2-4 ②-b)."""
     return any(rule.get("item_no") == no for rule in _crisis_rules(definition))
@@ -176,7 +260,7 @@ def item_score(definition: dict[str, Any], no: int, value: int) -> int:
     위기 규칙은 역채점과 상관없이 학생이 고른 값 그대로 본다(is_crisis_answer)."""
     item = next((item for item in definition["items"] if item["no"] == no), None)
     if item is not None and item.get("reverse") is True:
-        values = [option["value"] for option in definition["scale"]]
+        values = [option["value"] for option in options_of(definition, no)]
         return min(values) + max(values) - value
     return value
 
@@ -187,7 +271,12 @@ def is_crisis_answer(definition: dict[str, Any], no: int, value: int) -> bool:
     for rule in _crisis_rules(definition):
         if rule.get("trigger") != "item_response":
             raise DefinitionError(f"모르는 위기 규칙: {rule.get('trigger')}")
-        if rule["item_no"] == no and value >= rule["min_response"]:
+        if rule["item_no"] != no:
+            continue
+        if "values" in rule:  # 값 목록(F23-a): 낮은 값이 위험 응답인 문항(P4의 4번 '아니오')
+            if value in rule["values"]:
+                return True
+        elif value >= rule["min_response"]:
             return True
     return False
 
@@ -197,7 +286,6 @@ def _checked_values(definition: dict[str, Any], responses: Any) -> tuple[dict[in
     if not isinstance(responses, list):
         raise InvalidResponses("응답은 문항별 목록이어야 합니다.")
     numbers = [item["no"] for item in definition["items"]]
-    options = {option["value"] for option in definition["scale"]}
 
     values: dict[int, int] = {}
     skipped: list[int] = []
@@ -219,7 +307,7 @@ def _checked_values(definition: dict[str, Any], responses: Any) -> tuple[dict[in
             else:
                 skipped.append(no)
             continue
-        if not _is_int(value) or value not in options:
+        if not _is_int(value) or value not in _option_values(definition, no):
             problems.append(f"{no}번 문항의 응답이 보기에 없음: {value!r}")
             continue
         values[no] = value
@@ -296,6 +384,56 @@ def _prorated(definition: dict[str, Any], item_scores: dict[int, int]) -> int:
     answered = _unit_scores(definition, item_scores)
     exact = Fraction(sum(answered) * len(_units(definition)), len(answered))
     return math.floor(exact + Fraction(1, 2))
+
+
+def _category(definition: dict[str, Any], values: dict[int, int]) -> dict[str, Any] | None:
+    """위험 구분 (F23-a): 구분을 무거운 것부터 차례로 본다. 조건(any) 가운데 하나라도 맞으면 그 구분이다.
+    맞지 않았는데 그 조건이 가리키는 문항 가운데 답하지 않은 것이 있으면 구분하지 않는다(None): 더 무거운 구분이 아니라고 말할 수 없어서다.
+    마지막 구분은 조건이 없고 나머지 전부를 받는다. P4 Screener의 표가 이 꼴이다(Higher: 3번이나 4번이 위험 응답, Lower: 1번이나 2번이 위험 응답, Minimal: 둘 다 아님)."""
+    for category in definition["scoring"]["categories"]:
+        conditions = category.get("any")
+        if conditions is None:
+            return category
+        if any(condition["item_no"] in values and values[condition["item_no"]] in condition["values"] for condition in conditions):
+            return category
+        if any(condition["item_no"] not in values for condition in conditions):
+            return None
+    return None
+
+
+def _category_problems(definition: dict[str, Any], numbers: list) -> list[str]:
+    """위험 구분 채점의 정의 확인: 구분은 둘 이상, 이름은 겹치지 않고, 마지막 구분만 조건이 없으며, 조건은 검사에 있는 문항과 그 문항의 보기 값을 가리킨다.
+    점수 범위, 구간, 절단점, 역채점, 묶음은 두지 않는다(점수를 더하지 않는 채점이다)."""
+    problems: list[str] = []
+    scoring = definition.get("scoring", {})
+    categories = scoring.get("categories")
+    if not isinstance(categories, list) or len(categories) < 2 or not all(isinstance(category, dict) for category in categories):
+        return ["위험 구분(categories)은 둘 이상이어야 함"]
+    labels = [category.get("label") for category in categories]
+    if not all(isinstance(label, str) and label.strip() for label in labels) or len(set(labels)) != len(labels):
+        problems.append(f"위험 구분의 이름은 비어 있지 않고 서로 달라야 함: {labels}")
+    for index, category in enumerate(categories):
+        conditions = category.get("any")
+        if index == len(categories) - 1:
+            if conditions is not None:
+                problems.append("마지막 위험 구분에는 조건(any)을 두지 않음: 나머지 전부를 받는다")
+            continue
+        if not isinstance(conditions, list) or not conditions:
+            problems.append(f"위험 구분 '{category.get('label')}'에 조건(any)이 없음: 마지막 구분만 조건이 없다")
+            continue
+        for condition in conditions:
+            no = condition.get("item_no") if isinstance(condition, dict) else None
+            listed = condition.get("values") if isinstance(condition, dict) else None
+            if no not in numbers:
+                problems.append(f"위험 구분 '{category.get('label')}'의 조건이 가리키는 문항이 검사에 없음: {no!r}")
+            elif not isinstance(listed, list) or not listed or not set(listed) <= _option_values(definition, no):
+                problems.append(f"위험 구분 '{category.get('label')}'의 조건 값이 {no}번 문항의 보기에 없음: {listed!r}")
+    for key in ("min_score", "max_score", "bands", "cutoff"):
+        if scoring.get(key) is not None:
+            problems.append(f"위험 구분 채점에는 {key}를 두지 않음")
+    if any(item.get("reverse") or item.get("group") for item in definition.get("items", [])):
+        problems.append("위험 구분 채점에는 역채점과 묶음을 쓰지 않음")
+    return problems
 
 
 def _band(definition: dict[str, Any], total: int) -> dict[str, Any]:

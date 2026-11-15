@@ -240,7 +240,8 @@ def test_empty_is_null_only_for_free_text_and_json(client, login_as, db, tmp_pat
 def test_short_values_have_one_ciphertext_length_per_column(db, tmp_path):
     """결정 32: 값이 몇 가지뿐인 칸은 값마다 암호문 길이가 같다 — 길이로 '위기' · '자살위험' · '2점 응답'을 알 수 없게.
     알림 내용은 실제 알림 만드는 함수로: 두 검사의 모든 보기 · 무응답, 화면 실시와 작년 종이 실시(연도 꼬리)"""
-    bands = [band["label"] for path in ASSESSMENTS_DIR.glob("*.json") for band in json.loads(path.read_text(encoding="utf-8"))["scoring"]["bands"]]
+    scorings = [json.loads(path.read_text(encoding="utf-8"))["scoring"] for path in ASSESSMENTS_DIR.glob("*.json")]
+    bands = [band["label"] for scoring in scorings for band in scoring.get("bands", []) + scoring.get("categories", [])]   # 위험 구분의 이름(F23-a)도 같은 칸에 들어간다
     values = {
         "cases.risk_level": ["none", "watch", "elevated", "crisis"],
         "students.concern_group": [None, "general", "priority"],

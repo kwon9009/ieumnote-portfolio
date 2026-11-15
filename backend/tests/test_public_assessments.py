@@ -5,7 +5,7 @@ from app.services.scoring import check_definition, score
 
 def test_definitions_are_official_korean_and_valid():
     by_id = {definition["id"]: definition for definition in read_definitions()}
-    assert set(by_id) == {"cats_2", "gad_7", "pc_ptsd_5", "phq_9", "phq_a"}
+    assert set(by_id) == {"cats_2", "gad_7", "p4_screener", "pc_ptsd_5", "phq_9", "phq_a"}   # F23-a: P4 Screener(저자 허락, 자체 번역, 종이 면담만)
     for definition in by_id.values():
         check_definition(definition)
     assert by_id["phq_9"]["items"][0]["text"] == "일 또는 여가 활동을 하는 데 흥미나 즐거움을 느끼지 못함"   # Pfizer PHQ9_Korean for Korea 그대로

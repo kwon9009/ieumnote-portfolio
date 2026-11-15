@@ -75,7 +75,7 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
               <span>{dateText(row.run.started_at, todayISO())}</span>
               {/* 긴 검사 이름은 두 줄까지만 보이고 전체는 마우스를 올리면 뜬다. 칸의 폭은 줄마다 같다 (F22-f) */}
               <span><span className="history-name" title={row.run.assessment.name}>{row.run.assessment.name}</span></span>
-              <span><b className="history-score">{row.run.total_score ?? "-"}</b> {bandText(row.run)}</span>
+              <span><ScoreText run={row.run} /></span>
               <span className="history-note"><RunNote run={row.run} /></span>
             </Link>
           ) : row.external ? (
@@ -113,7 +113,7 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
                 {row.run && (
                   <>
                     <td>{row.run.assessment.name}</td>
-                    <td><b className="history-score">{row.run.total_score ?? "-"}</b> {bandText(row.run)}</td>
+                    <td><ScoreText run={row.run} /></td>
                     <td><span className="history-note"><RunNote run={row.run} /></span></td>
                   </>
                 )}
@@ -182,7 +182,16 @@ function bandText(run: RunSummary): string {
   if (run.band_label !== null) {
     return run.band_label
   }
-  return run.finished_at === null ? "실시 중" : "총점 없음"
+  if (run.finished_at === null) {
+    return "실시 중"
+  }
+  return run.assessment.scoring === "category" ? "구분 없음" : "총점 없음"
+}
+
+// '점수' 칸: 총점과 구간 이름. 위험 구분 채점(F23-a, P4 Screener)은 총점이 없어 구분 이름만 적는다
+function ScoreText({ run }: { run: RunSummary }) {
+  const nameOnly = run.assessment.scoring === "category" && run.band_label !== null
+  return <>{!nameOnly && <b className="history-score">{run.total_score ?? "-"}</b>} {bandText(run)}</>
 }
 
 // '비고' 칸: 알림의 지금 상태(문항 번호와 함께) · 환산 · 제출 전이면 어디까지 했는지

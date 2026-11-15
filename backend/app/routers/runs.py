@@ -16,8 +16,8 @@ from ..services.run_summary import (acknowledger_names, administered_suffix, ale
 from ..services.student_rows import latest_case_of, student_brief
 from .drawings import record_out as drawing_out  # 그림검사 기록 한 건을 화면용으로 (F18-d)
 from .external import result_out  # 외부 검사 결과 한 건을 화면용으로 (F10)
-from ..services.scoring import (InvalidResponses, check_answer, check_item, counted_items, is_crisis_answer, is_crisis_item, item_score,
-                                score)
+from ..services.scoring import (InvalidResponses, category_guidance, check_answer, check_item, counted_items, is_crisis_answer,
+                                is_crisis_item, is_risk_answer, item_score, options_of, score, scoring_method)
 
 router = APIRouter()
 
@@ -56,8 +56,10 @@ def add_crisis_alert(db: Session, run: AssessmentRun, no: int, value: int) -> No
     답을 위기 아님으로 바꿔도 지우지 않는다 — 위기 응답을 한 번이라도 했다는 사실은 상담사가 알아야 한다.
     대신 결과 화면이 응답 기록(history)을 보고 '답 바뀜'으로 낮춰 보여 준다 (2-4 ③).
     """
-    label = next(option["label"] for option in run.assessment.definition["scale"] if option["value"] == value)
-    _add_alert(db, run, no, "assessment_item", f"{run.assessment.name} {no}번 문항 {label}({value}점){administered_suffix(run)}")
+    definition = run.assessment.definition
+    label = next(option["label"] for option in options_of(definition, no) if option["value"] == value)  # 그 문항의 보기 이름 (F23-a)
+    points = f"({value}점)" if scoring_method(definition) == "sum" else ""  # 위험 구분 채점은 점수가 없어 보기 이름만 적는다
+    _add_alert(db, run, no, "assessment_item", f"{run.assessment.name} {no}번 문항 {label}{points}{administered_suffix(run)}")
 
 
 def add_skip_alert(db: Session, run: AssessmentRun, no: int) -> None:
@@ -65,6 +67,21 @@ def add_skip_alert(db: Session, run: AssessmentRun, no: int) -> None:
     그 문항에 이미 알림이 있으면(위기 응답을 했다가 건너뛴 경우) 더하지 않는다 — 한 문항에 알림을 겹쳐 쌓지 않게."""
     if db.query(RiskAlert).filter(RiskAlert.run_id == run.id, RiskAlert.item_no == no).first() is None:
         _add_alert(db, run, no, "crisis_item_skipped", f"{run.assessment.name} {no}번 문항 무응답{administered_suffix(run)}")
+
+
+def _labels(definition: dict, no: int) -> dict[int, str]:
+    """문항의 보기 값마다의 이름. 문항만의 보기가 있으면 그것으로 (F23-a)."""
+    return {option["value"]: option["label"] for option in options_of(definition, no)}
+
+
+def _form_item(item: dict) -> dict:
+    """입력 화면용 문항 한 줄: 번호와 글. 문항만의 보기(options)와 덧붙여 적는 말의 물음(followup)은 있을 때만 싣는다 (F23-a, 종이 면담 전용 검사)."""
+    out: dict = {"no": item["no"], "text": item["text"]}
+    if item.get("options"):
+        out["options"] = [{"value": option["value"], "label": option["label"]} for option in item["options"]]
+    if item.get("followup"):
+        out["followup"] = {"values": item["followup"]["values"], "label": item["followup"]["label"]}
+    return out
 
 
 def _choice_of(saved: dict) -> dict:
@@ -119,7 +136,7 @@ def start_run(
     return run
 
 
-@router.get("/runs/{run_id}/form", response_model=RunForm)
+@router.get("/runs/{run_id}/form", response_model=RunForm, response_model_exclude_unset=True)  # exclude_unset: 문항만의 보기와 덧붙이는 말이 없는 문항은 번호와 글만 나간다(F23-a)
 def read_run_form(run: Annotated[AssessmentRun, Depends(get_open_run)]):
     """학생 화면용 문항. 정의를 통째로 넘기지 않고, 안내문 · 보기 · 문항 글만 골라 새로 만든다. 제출한 검사면 409.
 
@@ -132,7 +149,7 @@ def read_run_form(run: Annotated[AssessmentRun, Depends(get_open_run)]):
         "run_id": run.id,
         "instruction": definition["instruction"],
         "options": [{"value": option["value"], "label": option["label"]} for option in definition["scale"]],
-        "items": [{"no": item["no"], "text": item["text"]} for item in definition["items"]],
+        "items": [_form_item(item) for item in definition["items"]],
         "answers": [
             {"no": saved["no"], "value": saved.get("value"), "skipped": bool(saved.get("skipped")), "note": saved.get("note")}
             for saved in run.responses or []
@@ -242,9 +259,10 @@ def _item_out(definition: dict, labels: dict[int, str], item: dict, saved: dict 
         "status": status_,
         "value": saved["value"] if answered else None,
         "label": labels.get(saved["value"]) if answered else None,
-        "score": item_score(definition, item["no"], saved["value"]) if answered else None,  # 채점 엔진과 같은 문항 점수
+        "score": item_score(definition, item["no"], saved["value"]) if answered and scoring_method(definition) == "sum" else None,  # 채점 엔진과 같은 문항 점수. 위험 구분 채점(F23-a)은 문항 점수가 없다
         "group": item.get("group"),  # 묶음 이름: 같은 이름끼리 채점 단위 하나 (CATS-2 9번의 진술 넷 등). 보통 검사는 없음
         "counted": item["no"] in counted,  # 이 줄의 점수가 총점에 들어갔는가 (답하지 않은 줄은 거짓)
+        "risk": answered and is_risk_answer(definition, item["no"], saved["value"]),  # 위험 구분을 올리는 응답 (F23-a)
         "note": saved.get("note") if saved else None,
         "answered_at": saved.get("at") if saved else None,
         "history": [_past_choice_out(labels, old) for old in saved.get("history", [])] if saved else [],
@@ -263,12 +281,17 @@ def read_run(
     열면 열람 기록을 한 줄 남긴다(view_run) — 검사 결과도 민감정보라서 (1-6과 같은 원칙). 404면 여기까지 오지 않으니 기록도 없다.
     """
     definition = run.assessment.definition
-    labels = {option["value"]: option["label"] for option in definition["scale"]}
+    scoring = definition["scoring"]
+    summed = scoring_method(definition) == "sum"  # 위험 구분 채점(F23-a)이면 거짓: 총점, 점수 범위, 문항 점수가 없다
     saved = {entry["no"]: entry for entry in (run.responses or [])}
     # 총점에 들어간 줄(F19-b): 묶음(CATS-2 9번 등)은 가장 높은 점수의 진술 하나만. 채점 엔진과 같은 규칙(counted_items)이라 총점과 어긋나지 않는다
-    item_scores = {no: item_score(definition, no, entry["value"]) for no, entry in saved.items() if entry.get("skipped") is not True}
-    counted = set(counted_items(definition, item_scores))
-    band = next((band for band in definition["scoring"]["bands"] if band["label"] == run.band_label), None)
+    item_scores = {no: item_score(definition, no, entry["value"]) for no, entry in saved.items() if entry.get("skipped") is not True} if summed else {}
+    counted = set(counted_items(definition, item_scores)) if summed else set()
+    if summed:
+        band = next((band for band in scoring["bands"] if band["label"] == run.band_label), None)
+        guidance = band.get("guidance") if band else None
+    else:
+        guidance = category_guidance(definition, run.band_label)  # 위험 구분의 안내 글
     alerts = db.query(RiskAlert).filter(RiskAlert.run_id == run.id).order_by(RiskAlert.created_at, RiskAlert.id).all()
     names = acknowledger_names(db, alerts)  # 확인한 상담사 이름 (4-2)
     latest_case = latest_case_of(run.student)  # 머리의 학생 코드 → 케이스 링크 (4-4). 케이스가 없으면 학생 화면으로
@@ -277,19 +300,19 @@ def read_run(
         "student": {**student_brief(run.student), "case_id": latest_case.id if latest_case else None},
         "assessment": {"id": run.assessment.id, "name": run.assessment.name,
                        "full_name": definition.get("full_name"), "version": run.assessment.version,
-                           "cutoff": definition["scoring"].get("cutoff"),
+                           "cutoff": scoring.get("cutoff"), "scoring": "sum" if summed else "category",
                            "source": definition.get("print_source") or run.assessment.license_note},
         "mode": run.mode,
         "started_at": run.started_at,
         "finished_at": run.finished_at,
         "total_score": run.total_score,
-        "max_score": definition["scoring"]["max_score"],
+        "max_score": scoring.get("max_score"),
         "total_prorated": total_prorated(run),
         "band_label": run.band_label,
-        "band_guidance": band.get("guidance") if band else None,
-        "cutoff_note": definition["scoring"].get("cutoff_note"),
+        "band_guidance": guidance,
+        "cutoff_note": scoring.get("cutoff_note") or scoring.get("basis_note"),  # basis_note: 위험 구분 채점의 근거와 한계 한 줄 (F23-a)
         "crisis_flag": run.crisis_flag,
-        "items": [_item_out(definition, labels, item, saved.get(item["no"]), counted) for item in definition["items"]],
+        "items": [_item_out(definition, _labels(definition, item["no"]), item, saved.get(item["no"]), counted) for item in definition["items"]],
         "alerts": [{**alert_out(definition, alert, saved.get(alert.item_no)), "acknowledged_by_name": names.get(alert.acknowledged_by)}
                    for alert in alerts],
     }
@@ -329,12 +352,13 @@ def list_student_runs(
             "assessment": {"id": run.assessment.id, "name": run.assessment.name,
                            "full_name": definition.get("full_name"), "version": run.assessment.version,
                            "cutoff": definition["scoring"].get("cutoff"),
+                           "scoring": "category" if scoring_method(definition) == "category" else "sum",
                            "source": definition.get("print_source") or run.assessment.license_note},
             "mode": run.mode,
             "started_at": run.started_at,
             "finished_at": run.finished_at,
             "total_score": run.total_score,
-            "max_score": definition["scoring"]["max_score"],
+            "max_score": definition["scoring"].get("max_score"),
             "total_prorated": total_prorated(run),
             "band_label": run.band_label,
             "crisis_flag": run.crisis_flag,

@@ -22,8 +22,8 @@ type Series = { assessment: RunSummary["assessment"]; max: number; runs: RunSumm
 function seriesOf(runs: RunSummary[]): Series[] {
   const byAssessment = new Map<string, Series>()
   for (const run of [...runs].reverse()) {
-    if (run.finished_at === null || run.total_score === null) {
-      continue
+    if (run.finished_at === null || run.total_score === null || run.max_score === null) {
+      continue   // 총점이 없는 실시는 그리지 않는다. 위험 구분 채점(F23-a, P4 Screener)은 점수가 없어 늘 여기서 빠진다
     }
     const series = byAssessment.get(run.assessment.id) ?? { assessment: run.assessment, max: run.max_score, runs: [] }
     series.runs.push(run)

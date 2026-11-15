@@ -303,7 +303,7 @@ function AssessStartPage() {
                 <button type="button" className="line-button assess-sheet" disabled={sheet === null || sheet.assessment_id !== chosen.id} onClick={() => window.print()}>{chosen.name} 검사지 인쇄</button>
                 {sheetError && <span className="form-error">{sheetError}</span>}
               </>
-            ) : (
+            ) : chosen.interview ? null : (   // 면담형 검사(F23-a)는 나눠 줄 종이가 없다. 위의 '상담사가 묻고 답을 입력합니다' 한 줄로 충분하다
               <p className="muted assess-sheet">{chosen.name}는 아직 인쇄용 검사지가 없습니다. 학교에서 쓰던 종이로 실시하고 응답을 입력하세요.</p>
             )
           )}

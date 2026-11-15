@@ -21,12 +21,13 @@ function PaperEntryPage() {
   const [run, setRun] = useState<RunDetail | null>(null) // 학생 코드 · 검사 이름 · 실시 방식
   const [form, setForm] = useState<RunForm | null>(null) // 안내문 · 보기 · 문항 (+ 이미 저장한 답)
   const [entries, setEntries] = useState<Record<number, Entry>>({}) // 문항 번호 → 입력
+  const [notes, setNotes] = useState<Record<number, string>>({}) // 문항 번호마다 덧붙여 적은 말 (면담형 검사의 '어떻게요?', '무엇인가요?', F23-a)
   const [loadError, setLoadError] = useState("")
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false) // 보내는 중이면 버튼을 잠근다
   const [deleting, setDeleting] = useState(false) // 이 실시를 지우는 중
   const [savedCount, setSavedCount] = useState(0) // 채점하기 도중 서버에 저장된 답 수 — 중간에 실패하면 0이 아니다
-  const rowRefs = useRef<(HTMLDivElement | null)[]>([]) // 문항 줄들 — 숫자 키를 누르면 다음 줄로 초점을 옮기려고
+  const rowRefs = useRef<(HTMLElement | null)[]>([]) // 문항 줄들. 숫자 키를 누르면 다음 줄로 초점을 옮기려고
   const submitRef = useRef<HTMLButtonElement | null>(null) // 마지막 문항 다음은 '채점하기'
   const [scan, setScan] = useState<ScanResult | null>(null) // 찍은 검사지를 읽은 결과 — 편 사진과 읽은 답 (F8)
   const [scanning, setScanning] = useState(false)
@@ -57,6 +58,7 @@ function PaperEntryPage() {
           }
         }
         setEntries(restored)
+        setNotes(Object.fromEntries(loaded.answers.filter((saved) => saved.note).map((saved) => [saved.no, saved.note ?? ""])))
         setForm(loaded)
       } catch (err) {
         setLoadError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
@@ -85,6 +87,9 @@ function PaperEntryPage() {
   const missing = form.items.filter((item) => entries[item.no] === undefined) // 아직 입력하지 않은 문항
   const firstEmpty = form.items.findIndex((item) => entries[item.no] === undefined) // 처음 열 때 초점을 둘 줄
   const columns = `minmax(0, 1fr) repeat(${form.options.length + 1}, 72px)` // 문항 글 + 보기마다 한 칸 + 빈칸
+  // 면담형 검사 (F23-a, P4 Screener): 문항마다 보기가 다르거나 덧붙여 적는 말이 있다. 표 대신 문항마다 보기를 줄로 늘어놓는다
+  const interview = form.items.some((item) => item.options !== undefined || item.followup !== undefined)
+  const followed = (item: RunForm["items"][number]) => { const entry = entries[item.no]; return item.followup !== undefined && typeof entry === "number" && item.followup.values.includes(entry) }
   const stored = Math.max(form.answers.length, savedCount) // 서버에 이미 저장된 답 — 하나라도 있으면 지울 수 없다(서버가 409). 열 때 복원한 답 + 이번에 저장된 답
   const scanStatus: Record<number, ScanAnswer["status"]> = Object.fromEntries((scan?.answers ?? []).map((answer) => [answer.no, answer.status])) // 문항 → 사진에서 어떻게 읽혔나
   const readCount = (scan?.answers ?? []).filter((answer) => answer.status === "read").length
@@ -194,7 +199,8 @@ function PaperEntryPage() {
     try {
       for (const item of form.items) { // 한 문항씩 차례로 — 동시에 보내면 서버가 응답 목록을 서로 덮어쓸 수 있다
         const entry = entries[item.no]
-        await saveAnswer(runId, item.no, entry === "skip" ? { skipped: true, note: "" } : { value: entry, note: "" })
+        const note = followed(item) ? (notes[item.no] ?? "").trim() : "" // 덧붙여 적은 말은 그 물음이 열린 응답일 때만 보낸다
+        await saveAnswer(runId, item.no, entry === "skip" ? { skipped: true, note: "" } : { value: entry, note })
         setSavedCount((count) => count + 1) // 여기서 실패하면 앞 문항들은 서버에 남아 있다 — 그러면 '이 실시 지우기'는 숨긴다
       }
       await submitRun(runId) // 채점 · 위기 판단은 서버가 (화면 실시와 같은 엔진)
@@ -205,22 +211,53 @@ function PaperEntryPage() {
     }
   }
 
+  // 면담형 검사의 문항들: 문항 글 아래에 그 문항의 보기와 무응답을 한 줄로 나란히(종이 응답 입력의 표와 같은 방향), 물음이 열리면 한 줄 적는 칸
+  const interviewItems = interview && form.items.map((item, index) => {
+    const entry = entries[item.no]
+    return (
+      <fieldset key={item.no} className="interview-item" ref={(element) => { rowRefs.current[index] = element }}>
+        <legend>{item.no}. {item.text}</legend>
+        <div className="interview-options">
+          {(item.options ?? form.options).map((option, optionIndex) => (
+            <label key={option.value} className="interview-option" data-selected={entry === option.value}>
+              <input type="radio" name={`paper-${item.no}`} checked={entry === option.value} onChange={() => choose(item.no, option.value)} autoFocus={index === firstEmpty && optionIndex === 0} />
+              {option.label}
+            </label>
+          ))}
+          <label className="interview-option" data-selected={entry === "skip"}>
+            <input type="radio" name={`paper-${item.no}`} checked={entry === "skip"} onChange={() => choose(item.no, "skip")} />
+            무응답
+          </label>
+        </div>
+        {item.followup !== undefined && followed(item) && (
+          <label className="interview-followup">
+            {item.followup.label}
+            <input value={notes[item.no] ?? ""} maxLength={200} onChange={(event) => setNotes((current) => ({ ...current, [item.no]: event.target.value }))} />
+          </label>
+        )}
+      </fieldset>
+    )
+  })
+
   return (
     <section className="paper">
       {/* '돌아가기'는 제목 줄 위에 (F22-e) */}
       <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       <div className="paper-head">
         <h2>
-          <span className="result-student">{studentLabel(run.student)}</span> {run.assessment.name} 종이 응답 입력
+          <span className="result-student">{studentLabel(run.student)}</span> {run.assessment.name} {interview ? "면담 입력" : "종이 응답 입력"}
         </h2>
         {/* 실시일(학생이 종이에 답한 날, 4-2-b)은 본문 크기로 — 몰아서 입력할 때 날짜가 잘못 들어간 걸 여기서 알아채게 */}
         <span className="paper-date">실시일 {dateText(run.started_at)}</span>
       </div>
       {/* 학생용 안내문 · 긴 설명은 두지 않는다 — 머리글 줄에 키와 보기 이름이 같이 있다 (4-2-d) */}
-      <p className="paper-hint">숫자 키로 입력하면 다음 문항으로 넘어갑니다. 무응답은 − 키, 문항 이동은 ↑ ↓ 키</p>
+      {!interview && <p className="paper-hint">숫자 키로 입력하면 다음 문항으로 넘어갑니다. 무응답은 − 키, 문항 이동은 ↑ ↓ 키</p>}
+      {/* 면담형 검사 (F23-a): 상담사가 읽고 묻는 안내문과 출처를 문항 위에 둔다. 출처와 저작권 줄은 P4 Screener 사용 허락의 조건이다 */}
+      {interview && <p className="interview-instruction">{form.instruction}</p>}
+      {interview && run.assessment.source && <p className="choice-source">{run.assessment.source}</p>}
 
       {/* 찍은 검사지로 채우기 (F8): 이음노트가 인쇄한 검사지를 찍어 올리면 읽은 답이 아래 칸에 들어간다. 사진은 저장되지 않는다 */}
-      <div className="paper-scan">
+      {!interview && <div className="paper-scan">
         <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={handlePhoto} />
         <button type="button" className="line-button" onClick={() => fileRef.current?.click()} disabled={scanning || saving}>
           {scanning ? "읽는 중…" : scan ? "다른 사진으로 다시 인식" : "사진으로 자동 입력"}
@@ -231,10 +268,11 @@ function PaperEntryPage() {
           </span>
         )}
         {scanError && <span className="form-error">{scanError}</span>}
-      </div>
+      </div>}
 
       <div className="paper-columns">
       <div className="paper-entry">
+      {interview ? interviewItems : <>
       {/* 머리글: 위 줄은 누를 키(이끼색), 아래 줄은 보기 이름 */}
       <div className="paper-row paper-row-head" style={{ gridTemplateColumns: columns }}>
         <span>문항</span>
@@ -286,6 +324,7 @@ function PaperEntryPage() {
           </div>
         )
       })}
+      </>}
       </div>
       {scan && (
         // 편 사진 위에 읽은 표시: 읽은 문항은 고른 동그라미에 이끼색 테, 확인할 문항은 그 줄 동그라미 모두에 점토색 테

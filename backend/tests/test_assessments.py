@@ -26,11 +26,12 @@ def test_builtin_assessments_are_listed_with_what_the_start_screen_needs(client,
 
     assert response.status_code == 200
     by_id = {row["id"]: row for row in response.json()}
-    assert sorted(by_id) == ["cats_2", "gad_7", "pc_ptsd_5", "phq_9", "phq_a"]   # F18-b: PHQ-9(한국어 공식판) · F18-c: PC-PTSD-5(자체 번역, 종이만) · F19-a: CATS-2(자체 번역)
+    assert sorted(by_id) == ["cats_2", "gad_7", "p4_screener", "pc_ptsd_5", "phq_9", "phq_a"]   # F18-b: PHQ-9(한국어 공식판), F18-c: PC-PTSD-5(자체 번역, 종이만), F19-a: CATS-2(자체 번역), F23-a: P4 Screener(저자 허락, 면담만)
     assert {key: by_id["phq_a"][key] for key in ("name", "topic", "item_count", "minutes", "has_crisis_item", "builtin")} == {
         "name": "PHQ-A", "topic": "우울", "item_count": 9, "minutes": 5, "has_crisis_item": True, "builtin": True}
     assert (by_id["gad_7"]["item_count"], by_id["gad_7"]["has_crisis_item"]) == (7, False)
-    assert set(by_id["phq_a"]) == {"id", "name", "full_name", "topic", "item_count", "minutes", "has_crisis_item", "builtin", "printable", "source", "modes"}
+    assert set(by_id["phq_a"]) == {"id", "name", "full_name", "topic", "item_count", "minutes", "has_crisis_item", "builtin", "printable", "interview", "source", "modes"}
+    assert [row["id"] for row in by_id.values() if row["interview"]] == ["p4_screener"]   # 면담형 검사(F23-a): 상담사가 묻고 바로 입력한다
     assert (by_id["gad_7"]["printable"], by_id["phq_9"]["printable"], by_id["phq_a"]["printable"]) == (True, True, True)  # 인쇄용 검사지(F8): PHQ-A도 인쇄(F18-c, 결정 89 — 바닥글에 '자체 번역')
     assert (by_id["phq_a"]["modes"], by_id["pc_ptsd_5"]["modes"]) == (["onscreen", "paper"], ["paper"])   # 허용 실시 방식(F18-c)
     assert "Pfizer" in by_id["gad_7"]["source"] and by_id["phq_9"]["has_crisis_item"] is True   # 출처 한 줄(F18-b) · PHQ-9 9번 위기 문항
@@ -49,4 +50,4 @@ def test_only_usable_assessments_are_listed(client, login_as, db):
 
     rows = client.get("/api/assessments", headers=login_as("test@school.kr")).json()
 
-    assert [(row["id"], row["builtin"]) for row in rows] == [("cats_2", True), ("pc_ptsd_5", True), ("phq_9", True), ("phq_a", True), ("my_scale", False)]
+    assert [(row["id"], row["builtin"]) for row in rows] == [("cats_2", True), ("p4_screener", True), ("pc_ptsd_5", True), ("phq_9", True), ("phq_a", True), ("my_scale", False)]

@@ -56,6 +56,7 @@ def is_printable(definition: dict) -> bool:
     """인쇄용 검사지를 만들 수 있는 검사인가: 정의 파일이 허용했고(print_allowed, 결정 29 ② — 한국어판 · 사용 조건을 확인한 검사만), 표식 id가 있고, 한 장에 들어간다."""
     items = definition.get("items", [])
     return (definition.get("print_allowed") is True and isinstance(definition.get("print_marker_id"), int)
+            and not any(item.get("options") for item in items)  # 문항마다 보기가 다른 검사(F23-a)는 이 검사지로 그리지 못한다(보기 열이 하나다)
             and len(items) <= MAX_ITEMS and first_row_top(definition) + row_height(definition) * len(items) <= ROWS_BOTTOM)  # 지시문 · 보기 이름이 길거나 문항이 길면 그만큼 덜 들어간다
 
 

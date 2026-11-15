@@ -40,10 +40,18 @@ class FormOption(BaseModel):
     label: str  # 예: "며칠 동안"
 
 
+class FormFollowup(BaseModel):
+    """덧붙여 적는 말의 물음 (F23-a): 이 값들 가운데 하나를 골랐으면 물음 아래에 한 줄을 적는다. P4 Screener의 '어떻게요?', '무엇인가요?'"""
+    values: list[int]
+    label: str
+
+
 class FormItem(BaseModel):
     """문항 하나 — 번호와 글만. 위기 문항 표시(crisis_flag)는 일부러 없다."""
     no: int
     text: str
+    options: list[FormOption] | None = None  # 이 문항만의 보기 (F23-a). 없으면 공통 보기(RunForm.options)를 쓴다
+    followup: FormFollowup | None = None  # 덧붙여 적는 말의 물음 (F23-a). 종이(면담) 입력 화면이 쓴다
 
 
 class FormAnswer(BaseModel):
@@ -87,6 +95,7 @@ class AssessmentBrief(BaseModel):
     full_name: str | None
     version: str
     cutoff: int | None  # 절단점(개입 검토 기준) — 추이 그래프의 기준선 (4-3). 정의에 없으면 비어 있음
+    scoring: Literal["sum", "category"] = "sum"  # 채점 방식 (F23-a): category면 총점 없이 위험 구분(band_label)만 있다
     source: str | None  # 출처 · 사용 조건 한 줄 (F18-b, 결정 88) — 결과 머리 아래 작은 글자
 
 
@@ -109,6 +118,7 @@ class RunItemOut(BaseModel):
     score: int | None
     group: str | None  # 묶음 이름 (F19-b): 원판에서 한 문항 안의 여러 진술(CATS-2 9번 등). 같은 이름끼리 가장 높은 점수 하나만 총점에
     counted: bool  # 이 줄의 점수가 총점에 들어갔는가. 묶음에서는 한 줄만 참이고 나머지 줄의 점수는 화면에 괄호로 보인다
+    risk: bool = False  # 위험 구분 채점(F23-a)에서 구분을 올리는 응답인가 (원판 양식의 음영 칸). 점수를 더하는 검사는 늘 거짓
     note: str | None  # 학생이 덧붙인 한 줄
     answered_at: datetime | None  # 지금 답을 고른 시각
     history: list[PastChoiceOut]  # 바뀌기 전 답들 (먼저 고른 것부터)
@@ -136,8 +146,8 @@ class RunDetail(BaseModel):
     mode: str
     started_at: datetime
     finished_at: datetime | None  # 비어 있으면 아직 제출 전 — 지금까지의 응답만
-    total_score: int | None  # 제출 전이거나 산출 불가면 비어 있음
-    max_score: int
+    total_score: int | None  # 제출 전이거나 산출 불가면 비어 있음. 위험 구분 채점(F23-a)은 늘 비어 있다
+    max_score: int | None  # 위험 구분 채점은 점수 범위가 없다
     total_prorated: bool  # 건너뛴 문항이 있어 비례 환산한 총점인가 — 화면에 '환산'이라고 꼭 표시
     band_label: str | None
     band_guidance: str | None  # 구간 안내 (상담사용, 예: "상담 개입 검토 (절단점 10 이상)")
@@ -156,8 +166,8 @@ class RunSummary(BaseModel):
     mode: str
     started_at: datetime
     finished_at: datetime | None  # 비어 있으면 아직 제출 전
-    total_score: int | None  # 제출 전이거나 산출 불가면 비어 있음
-    max_score: int
+    total_score: int | None  # 제출 전이거나 산출 불가면 비어 있음. 위험 구분 채점(F23-a)은 늘 비어 있다
+    max_score: int | None  # 위험 구분 채점은 점수 범위가 없다
     total_prorated: bool  # 비례 환산한 총점인가 — 결과 화면과 같은 계산
     band_label: str | None
     crisis_flag: bool  # 최종 답 기준 위기 여부
