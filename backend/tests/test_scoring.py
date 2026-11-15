@@ -228,8 +228,10 @@ def test_every_crisis_rule_fires_at_its_threshold(assessment_id):
         # 위기 값: 기준 값 이상(min_response)이거나 값 목록(values, F23-a). 나머지 보기는 위기가 아니다
         firing = rule["values"] if "values" in rule else [v for v in options if v >= rule["min_response"]]
         assert firing, f"{assessment_id} {no}번: 위기 값이 하나도 없음"
+        # 먼저 묻는 질문이 있는 검사 (F23-e, P4 Screener): 이어서 묻는 답(번호 0)이 있어야 문항을 채점한다
+        first = [{"no": 0, "value": definition["gate"]["continue_values"][0]}] if definition.get("gate") else []
         for value in options:
-            result = score(definition, [{"no": other, "value": value if other == no else low} for other, low in lowest.items()])
+            result = score(definition, first + [{"no": other, "value": value if other == no else low} for other, low in lowest.items()])
             assert (no in result.crisis_items) == (value in firing), f"{assessment_id} {no}번 문항에 {value}"
 
 

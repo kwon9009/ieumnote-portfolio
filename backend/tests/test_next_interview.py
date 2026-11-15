@@ -77,6 +77,8 @@ def run(client, headers, assessment_id, answers, *, code="2-1-07", administered_
     started = client.post("/api/runs", json=body, headers=headers)
     assert started.status_code == 201, started.text
     run_id = started.json()["id"]
+    if definition(assessment_id).get("gate"):  # 먼저 묻는 질문이 있는 검사 (F23-e, P4 Screener): '예'라고 답하고 문항으로 간다
+        assert client.put(f"/api/runs/{run_id}/gate", json={"value": 1}, headers=headers).status_code == 204
     count = len(definition(assessment_id)["items"])
     for no in range(1, count + 1):
         value = answers.get(no, 0)

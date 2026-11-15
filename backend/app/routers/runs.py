@@ -11,14 +11,14 @@ from ..database import get_db
 from ..deps import claim_student, get_current_counselor, get_my_run, get_my_student, get_open_run, mine_or_unassigned, usable_assessments  # get_open_run: '내 학생의 검사'이고 아직 제출 전일 때만 (아니면 404 · 409)
 from ..models import Assessment, AssessmentRun, AuditLog, Counselor, DrawingRecord, ExternalResult, RiskAlert, RunCode, Student
 from ..services.scoring import administration_modes
-from ..schemas.run import AnswerIn, RunCreate, RunDetail, RunForm, RunOut, StudentRuns
-from ..services.run_summary import (acknowledger_names, administered_suffix, alert_out, newest_first, saved_answer,
-                                    total_prorated)  # 결과 · 이력 · 대시보드가 같이 쓰는 요약 계산
+from ..schemas.run import AnswerIn, GateIn, RunCreate, RunDetail, RunForm, RunOut, StudentRuns
+from ..services.run_summary import (acknowledger_names, administered_suffix, alert_out, newest_first, saved_answer, seen_count,
+                                    total_prorated)  # 결과와 이력, 대시보드가 같이 쓰는 요약 계산
 from ..services.student_rows import latest_case_of, student_brief
 from .drawings import record_out as drawing_out  # 그림검사 기록 한 건을 화면용으로 (F18-d)
 from .external import result_out  # 외부 검사 결과 한 건을 화면용으로 (F10)
-from ..services.scoring import (InvalidResponses, category_guidance, check_answer, check_item, counted_items, is_crisis_answer,
-                                is_crisis_item, is_risk_answer, item_score, next_interview_of, options_of, score, scoring_method)
+from ..services.scoring import (GATE_NO, InvalidResponses, category_guidance, check_answer, check_gate_answer, check_item, counted_items, gate_stopped,
+                                is_crisis_answer, is_crisis_item, is_risk_answer, item_score, next_interview_of, options_of, score, scoring_method)
 
 router = APIRouter()
 
@@ -146,16 +146,62 @@ def read_run_form(run: Annotated[AssessmentRun, Depends(get_open_run)]):
     이미 저장한 답도 함께 준다 — 새로고침하거나 뒤로 갔다 와도 이어서 열 수 있게 (2-5 ②-b). 학생이 고른 것 그대로만.
     """
     definition = run.assessment.definition
-    return {
+    on_screen = run.mode != "paper"
+    # 화면 실시의 학생 화면에는 학생에게 하는 말을 보인다 (F23-e): 정의에 instruction_self가 있으면 그것을(빈 글이면 안내문 없이 문항만), 없으면 instruction을
+    instruction = definition["instruction_self"] if on_screen and "instruction_self" in definition else definition["instruction"]
+    form = {
         "run_id": run.id,
-        "instruction": definition["instruction"],
+        "instruction": instruction,
         "options": [{"value": option["value"], "label": option["label"]} for option in definition["scale"]],
         "items": [_form_item(item) for item in definition["items"]],
         "answers": [
             {"no": saved["no"], "value": saved.get("value"), "skipped": bool(saved.get("skipped")), "note": saved.get("note")}
-            for saved in run.responses or []
+            for saved in run.responses or [] if saved["no"] != GATE_NO  # 먼저 묻는 질문의 응답은 아래 gate에 따로 싣는다
         ],
     }
+    # 먼저 묻는 질문 (F23-e): 문항보다 먼저 묻는다. 화면 실시의 학생 화면과 종이 응답 입력 화면이 함께 쓴다. 이미 저장한 답이 있으면 같이 준다(이어서 열 때).
+    # 이어서 묻는 값이 아니면 문항을 묻지 않고 제출한다. 그 실시도 기록으로 남는다
+    gate = definition.get("gate")
+    if gate is not None:
+        saved_gate = saved_answer(run, GATE_NO)
+        form["gate"] = {"text": gate["text"], "continue_values": gate["continue_values"], "value": saved_gate["value"] if saved_gate else None}
+    return form
+
+
+def _keep_answer(run: AssessmentRun, no: int, choice: dict, note: str) -> None:
+    """응답 하나를 응답 목록에 넣는다. 같은 번호가 있으면 바꾸고, 바뀌기 전 답은 기록(history)에 남긴다. 커밋은 부른 쪽이 한다.
+    문항의 응답(save_answer)과 먼저 묻는 질문의 응답(save_gate, 번호 0)이 같이 쓴다."""
+    previous = next((saved for saved in (run.responses or []) if saved["no"] == no), None)
+    answer = {"no": no, **choice}
+    if previous is not None and _choice_of(previous) == choice:
+        answer["at"] = previous.get("at")  # 같은 답을 다시 보냄(한 줄만 고친 경우 등): 고른 시각은 처음 그대로
+        history = previous.get("history", [])
+    else:
+        answer["at"] = now_kst().isoformat()  # 이 답을 고른 시각 (한국 시간). 문항별로 걸린 시간을 볼 수 있다
+        history = [*previous.get("history", []), {**_choice_of(previous), "at": previous.get("at")}] if previous else []
+    if history:
+        answer["history"] = history  # 바뀌기 전 답들: 종이 검사지의 '지운 흔적'
+    if note:
+        answer["note"] = note
+    others = [saved for saved in (run.responses or []) if saved["no"] != no]
+    run.responses = sorted([*others, answer], key=lambda saved: saved["no"])  # 새 목록으로 바꿔 넣어야 JSON 칸의 변경이 DB에 반영된다
+
+
+@router.put("/runs/{run_id}/gate", status_code=status.HTTP_204_NO_CONTENT)
+def save_gate(
+    gate_in: GateIn,
+    run: Annotated[AssessmentRun, Depends(get_open_run)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """먼저 묻는 질문의 응답을 저장한다 (F23-e, P4 Screener의 "자신을 실제로 해치려는 생각을 한 적이 있습니까?"). 다시 보내면 바꾸고 바뀌기 전 답은 기록에 남는다.
+    이어서 묻는 보기가 아니면 화면은 문항을 묻지 않고 제출한다. 그 실시도 지우지 않고 기록으로 남긴다(요구 사항 2026-11-16):
+    학생이 그날 '아니요'라고 답했다는 것을 나중에 볼 수 있어야 한다. 돌려주는 것은 204뿐이다(학생 화면 무반응 원칙)."""
+    try:
+        check_gate_answer(run.assessment.definition, gate_in.value)
+    except InvalidResponses as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error))
+    _keep_answer(run, GATE_NO, {"value": gate_in.value}, "")
+    db.commit()
 
 
 @router.put("/runs/{run_id}/answers/{no}", status_code=status.HTTP_204_NO_CONTENT)
@@ -181,21 +227,7 @@ def save_answer(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error))
 
     choice = {"skipped": True} if answer_in.skipped else {"value": answer_in.value}  # 이번에 고른 것
-    previous = next((saved for saved in (run.responses or []) if saved["no"] == no), None)
-    answer = {"no": no, **choice}
-    if previous is not None and _choice_of(previous) == choice:
-        answer["at"] = previous.get("at")  # 같은 답을 다시 보냄(한 줄만 고친 경우 등) — 고른 시각은 처음 그대로
-        history = previous.get("history", [])
-    else:
-        answer["at"] = now_kst().isoformat()  # 이 답을 고른 시각 (한국 시간) — 문항별로 걸린 시간을 볼 수 있다
-        history = [*previous.get("history", []), {**_choice_of(previous), "at": previous.get("at")}] if previous else []
-    if history:
-        answer["history"] = history  # 바뀌기 전 답들 — 종이 검사지의 '지운 흔적'
-    note = (answer_in.note or "").strip()
-    if note:
-        answer["note"] = note
-    others = [saved for saved in (run.responses or []) if saved["no"] != no]
-    run.responses = sorted([*others, answer], key=lambda saved: saved["no"])  # 새 목록으로 바꿔 넣어야 JSON 칸의 변경이 DB에 반영된다
+    _keep_answer(run, no, choice, (answer_in.note or "").strip())
 
     if answer_in.skipped:
         if is_crisis_item(definition, no):
@@ -214,6 +246,7 @@ def submit_run(
 
     결과 저장과 위기 알림은 한 번에 커밋한다. 모든 문항이 '답함' 또는 '건너뜀'이어야 하고, 아직 안 본 문항이 있으면 422.
     건너뛴 문항이 있으면 총점 · 구간은 비워 둔다(산출 불가) — 채점 엔진 규칙.
+    먼저 묻는 질문에서 마친 실시(F23-e)는 문항 응답이 없어도 제출된다. 총점과 구분 없이 그 응답을 적은 말이 결과로 남는다.
     """
     definition = run.assessment.definition
     try:
@@ -270,10 +303,27 @@ def _item_out(definition: dict, labels: dict[int, str], item: dict, saved: dict 
     }
 
 
+def _gate_out(definition: dict, saved: dict | None, finished: bool) -> dict | None:
+    """결과 화면의 먼저 묻는 질문 한 줄 (F23-e): 질문 글, 고른 보기, 고른 시각, 바뀌기 전 답들. 그런 질문이 없는 검사는 None.
+    이 응답을 저장하기 전(F23-e 전)에 채점한 실시에는 응답이 없다. 그때는 '예'라고 답한 학생만 입력했으므로 줄을 보이지 않는다(None)."""
+    gate = definition.get("gate")
+    if gate is None or (saved is None and finished):
+        return None
+    labels = {option["value"]: option["label"] for option in definition["scale"]}
+    return {
+        "text": gate["text"],
+        "status": "answered" if saved is not None else "unanswered",
+        "value": saved["value"] if saved else None,
+        "label": labels.get(saved["value"]) if saved else None,
+        "answered_at": saved.get("at") if saved else None,
+        "history": [_past_choice_out(labels, old) for old in saved.get("history", [])] if saved else [],
+    }
+
+
 def _next_interview(db: Session, counselor: Counselor, run: AssessmentRun, alert: dict) -> dict | None:
     """위기 응답 알림 뒤에 이어서 할 면담 검사 (F23-c). 셋이 모두 맞을 때만 준다: 그 문항의 위기 규칙에 면담 검사가 적혀 있다(PHQ-A와 PHQ-9의 9번에 P4 Screener),
     위기 응답이 그대로다(건너뛰었거나 답을 낮춘 알림이 아니다), 이 상담사가 그 검사를 쓸 수 있다.
-    이 검사의 실시일 뒤에 그 학생에게 그 면담을 이미 채점까지 했으면 가장 최근 것을 같이 준다. 화면은 '면담 시작' 대신 그 결과로 가는 링크를 보인다."""
+    이 검사의 실시일 뒤에 그 학생에게 그 면담을 이미 채점까지 했으면 가장 최근 것을 같이 준다. 화면은 '검사 시작' 대신 그 결과로 가는 링크를 보인다."""
     if alert["source"] != "assessment_item" or alert["level"] != "crisis":
         return None
     target_id = next_interview_of(run.assessment.definition, alert["item_no"])
@@ -335,6 +385,8 @@ def read_run(
         "cutoff_note": scoring.get("cutoff_note") or scoring.get("basis_note"),  # basis_note: 위험 구분 채점의 근거와 한계 한 줄 (F23-a)
         "crisis_flag": run.crisis_flag,
         "items": [_item_out(definition, _labels(definition, item["no"]), item, saved.get(item["no"]), counted) for item in definition["items"]],
+        "gate": _gate_out(definition, saved.get(GATE_NO), run.finished_at is not None),  # 먼저 묻는 질문과 그 응답 (F23-e)
+        "stopped": gate_stopped(definition, run.responses),  # 그 질문에서 마친 실시인가: 문항을 묻지 않았다
         "alerts": [{**alert_out(definition, alert, saved.get(alert.item_no)), "acknowledged_by_name": names.get(alert.acknowledged_by)}
                    for alert in alerts],
     }
@@ -388,7 +440,7 @@ def list_student_runs(
             "crisis_flag": run.crisis_flag,
             "alert_level": "crisis" if "crisis" in levels else ("check" if levels else None),  # 위기 > 확인 권장 > 없음
             "alert_items": sorted({alert["item_no"] for alert in alerts if alert["item_no"] is not None}),
-            "seen_count": len(run.responses or []),
+            "seen_count": seen_count(run),
             "item_count": len(definition["items"]),
         })
     # 밖에서 실시한 검사의 결과(F10)도 같은 응답에 — 최근 실시일 먼저. 기록한 상담사 이름은 한 번에 찾는다

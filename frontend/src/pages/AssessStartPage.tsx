@@ -62,14 +62,16 @@ function AssessStartPage() {
   const [recording, setRecording] = useState(false) // 그림검사 기록 양식이 열려 있는가 (F18-f)
   const [sheet, setSheet] = useState<SheetLayout | null>(null) // 종이 실시의 인쇄용 검사지(배치표) — 고른 검사의 것일 때만 쓴다
   const [sheetError, setSheetError] = useState("")
-  const [interviewSheet, setInterviewSheet] = useState<InterviewSheetData | null>(null) // 면담형 검사의 면담 기록지 (F23-b). 고른 검사의 것일 때만 쓴다
-  const [interviewSheetError, setInterviewSheetError] = useState<{ id: string; message: string } | null>(null) // 어느 검사의 기록지를 못 받았는가. 그 검사를 고른 동안만 보인다
+  const [interviewSheet, setInterviewSheet] = useState<InterviewSheetData | null>(null) // 면담형 검사의 면담 검사지 (F23-b). 고른 검사의 것일 때만 쓴다
+  const [interviewSheetError, setInterviewSheetError] = useState<{ id: string; message: string } | null>(null) // 어느 검사의 면담 검사지를 못 받았는가. 그 검사를 고른 동안만 보인다
   const drawingKind: DrawingKind | null = assessmentId.startsWith(DRAWING_PREFIX) && isDrawingKind(assessmentId.slice(DRAWING_PREFIX.length)) ? assessmentId.slice(DRAWING_PREFIX.length) as DrawingKind : null
   // 종이(면담)로만 실시하는 검사(F18-c, 결정 89)를 고르면 실시 방식을 종이로 — 화면 · 다른 기기 줄은 흐려진다
   const paperOnly = (assessments ?? []).some((one) => one.id === assessmentId && !one.modes.includes("onscreen"))
   useEffect(() => {
     if (paperOnly && mode !== "paper") setMode("paper")
   }, [paperOnly, mode])
+  // 상담사 옆에서만 실시하는 검사(F23-e, P4 Screener)를 고르면 다른 기기 줄이 흐려진다. 다른 기기를 골라 둔 채였으면 고르는 순간 화면 실시로 옮긴다(아래 검사 고르기)
+  const supervised = (assessments ?? []).some((one) => one.id === assessmentId && one.supervised)
 
   // 처음 그려진 뒤(그리고 ?student= 가 바뀌면): 내 학생 목록과 검사 목록을 함께 불러온다
   useEffect(() => {
@@ -116,7 +118,7 @@ function AssessStartPage() {
     return () => { stale = true }
   }, [printableId])
 
-  // 면담 기록지가 있는 검사(P4 Screener)를 고르면 기록지에 찍을 것을 받아 둔다 (F23-b). 위의 검사지와 같은 방식이다: '면담 기록지 인쇄'가 이 화면에서 바로 인쇄 창을 연다
+  // 면담 검사지가 있는 검사(P4 Screener)를 고르면 검사지에 찍을 것을 받아 둔다 (F23-b). 위의 검사지와 같은 방식이다: '검사지 인쇄'가 이 화면에서 바로 인쇄 창을 연다
   const interviewSheetId = mode === "paper" && assessments?.find((one) => one.id === assessmentId)?.interview_sheet ? assessmentId : ""
   useEffect(() => {
     if (interviewSheetId === "") {
@@ -234,7 +236,10 @@ function AssessStartPage() {
                 name="assessment"
                 value={assessment.id}
                 checked={assessment.id === assessmentId}
-                onChange={() => setAssessmentId(assessment.id)}
+                onChange={() => {
+                  setAssessmentId(assessment.id)
+                  if (assessment.supervised && mode === "remote") setMode("onscreen") // 상담사 옆에서만 실시하는 검사는 다른 기기에서 열 수 없다 (F23-e)
+                }}
               />
               <span className="choice-name">{assessment.name}</span>
               <span className="choice-meta">
@@ -282,7 +287,7 @@ function AssessStartPage() {
                 name="mode"
                 value={option.mode}
                 checked={option.mode === mode}
-                disabled={paperOnly && option.mode !== "paper"}
+                disabled={(paperOnly && option.mode !== "paper") || (supervised && option.mode === "remote")}
                 onChange={() => setMode(option.mode)}
               />
               <span className="choice-body">
@@ -292,6 +297,7 @@ function AssessStartPage() {
             </label>
           ))}
           {paperOnly && <p className="choice-source">이 검사는 종이(면담)로만 실시합니다. 상담사가 묻고 답을 입력합니다.</p>}
+          {supervised && <p className="choice-source">이 검사는 상담사 옆에서만 실시합니다.</p>}
           {mode === "paper" && (
             // 종이 입력만: 학생이 종이에 답한 날. 이 날짜가 검사 이력 · 추이 그래프 · 위기 알림 글의 '실시일'이 된다 (4-2-b)
             // label은 이름만("실시일"), 안내는 aria-describedby로 — 낭독기가 칸 이름을 안내문까지 길게 읽지 않게
@@ -320,12 +326,12 @@ function AssessStartPage() {
                 {sheetError && <span className="form-error">{sheetError}</span>}
               </>
             ) : chosen.interview_sheet ? (
-              // 면담 기록지 (F23-b): 상담사가 종이로 뽑아 묻고 손으로 적은 뒤 '응답 입력 시작'으로 옮긴다. 학생을 골랐으면 이름과 실시일이 채워지고, 없으면 빈 양식
+              // 면담 검사지 (F23-b): 상담사가 종이로 뽑아 묻고 손으로 적은 뒤 '응답 입력 시작'으로 옮긴다. 학생을 골랐으면 이름과 실시일이 채워지고, 없으면 빈 양식
               <>
-                <button type="button" className="line-button assess-sheet" disabled={interviewSheet === null || interviewSheet.assessment_id !== chosen.id} onClick={() => window.print()}>{chosen.name} 면담 기록지 인쇄</button>
+                <button type="button" className="line-button assess-sheet" disabled={interviewSheet === null || interviewSheet.assessment_id !== chosen.id} onClick={() => window.print()}>{chosen.name} 검사지 인쇄</button>
                 {interviewSheetError?.id === chosen.id && <span className="form-error">{interviewSheetError.message}</span>}
               </>
-            ) : chosen.interview ? null : (   // 면담형 검사(F23-a)는 나눠 줄 종이가 없다. 위의 '상담사가 묻고 답을 입력합니다' 한 줄로 충분하다
+            ) : chosen.interview ? null : (   // 검사지가 없는 면담형 검사(F23-a)는 뽑을 종이가 없다. 위의 한 줄로 충분하다
               <p className="muted assess-sheet">{chosen.name}는 아직 인쇄용 검사지가 없습니다. 학교에서 쓰던 종이로 실시하고 응답을 입력하세요.</p>
             )
           )}
@@ -349,7 +355,7 @@ function AssessStartPage() {
           <AssessmentSheet layout={sheet} who={student === null ? null : { name: student.name, seat: seatText(student.display_code), date: administeredOn }} />
         </div>
       )}
-      {/* 면담 기록지 (F23-b): 검사지와 같은 자리에 숨겨 두고 인쇄 창에서만 찍는다 */}
+      {/* 면담 검사지 (F23-b): 검사지와 같은 자리에 숨겨 두고 인쇄 창에서만 찍는다 */}
       {mode === "paper" && chosen?.interview_sheet && interviewSheet !== null && interviewSheet.assessment_id === chosen.id && (
         <div className="assess-sheet-print" aria-hidden="true">
           <InterviewSheet sheet={interviewSheet} who={student === null ? null : { name: student.name, seat: seatText(student.display_code), date: administeredOn }} />

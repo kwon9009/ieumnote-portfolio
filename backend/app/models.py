@@ -72,7 +72,7 @@ class Student(Base):
     # 학생정서·행동특성검사 결과 (4-9-d): 케이스 위험도(우리 판단)와 출처가 다른 공식 검사라 학생에 붙는 별도 칸.
     # concern_group = general(일반관리군) · priority(우선관리군) · 비면 해당 없음. suicide_risk = 같은 검사의 자살위험군 표시
     concern_group: Mapped[str | None] = mapped_column(EncryptedValue("students.concern_group", str), default=_none)
-    suicide_risk: Mapped[bool] = mapped_column(EncryptedValue("students.suicide_risk", bool, nullable=False), default=False,  # 둘 다 암호화 — 비어 있음 · 아니오도 암호문(결정 32)
+    suicide_risk: Mapped[bool] = mapped_column(EncryptedValue("students.suicide_risk", bool, nullable=False), default=False,  # 둘 다 암호화 — 비어 있음 · 아니요도 암호문(결정 32)
                                                server_default=text("0"))  # DB 선언(DEFAULT 0)과 맞춘 것 — 앱이 쓴 행은 늘 암호문, 원문 SQL로 넣은 시험 행만 평문 '0'
     # 연락처 묶음 (F9-a2-②, 결정 54) — 전부 암호 칸: 전화번호 · 관계 · 기관 · 메모는 자유 글(결정 25 · 31)과 같은 성격이고 SQL이 거르지 않는다.
     # 상담확인서 · 의뢰서 · 위기 명단 · 정행특 대장(F9-b)이 전부 여기서 나온다. 비어 있으면 NULL(자유 글 칸과 같게)

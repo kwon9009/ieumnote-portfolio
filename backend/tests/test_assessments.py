@@ -31,9 +31,9 @@ def test_builtin_assessments_are_listed_with_what_the_start_screen_needs(client,
         "name": "PHQ-A", "topic": "우울", "item_count": 9, "minutes": 5, "has_crisis_item": True, "builtin": True}
     assert (by_id["gad_7"]["item_count"], by_id["gad_7"]["has_crisis_item"]) == (7, False)
     assert set(by_id["phq_a"]) == {"id", "name", "full_name", "topic", "item_count", "minutes", "has_crisis_item", "builtin", "printable", "interview", "interview_sheet",
-                                   "source", "modes"}
+                                   "source", "modes", "supervised"}
     assert [row["id"] for row in by_id.values() if row["interview"]] == ["p4_screener"]   # 면담형 검사(F23-a): 상담사가 묻고 바로 입력한다
-    assert [row["id"] for row in by_id.values() if row["interview_sheet"]] == ["p4_screener"]   # 면담 기록지(F23-b): 종이로 뽑아 손으로 적는 양식
+    assert [row["id"] for row in by_id.values() if row["interview_sheet"]] == ["p4_screener"]   # 면담 검사지(F23-b): 종이로 뽑아 손으로 적는 양식
     assert (by_id["gad_7"]["printable"], by_id["phq_9"]["printable"], by_id["phq_a"]["printable"]) == (True, True, True)  # 인쇄용 검사지(F8): PHQ-A도 인쇄(F18-c, 결정 89 — 바닥글에 '자체 번역')
     assert (by_id["phq_a"]["modes"], by_id["pc_ptsd_5"]["modes"]) == (["onscreen", "paper"], ["paper"])   # 허용 실시 방식(F18-c)
     assert "Pfizer" in by_id["gad_7"]["source"] and by_id["phq_9"]["has_crisis_item"] is True   # 출처 한 줄(F18-b) · PHQ-9 9번 위기 문항

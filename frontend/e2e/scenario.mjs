@@ -92,24 +92,28 @@ try {
   await waitFor("/^\\/runs\\/\\d+$/.test(location.pathname) && !!document.querySelector('.result-summary')")
   step("다른 학생 PHQ-A 종이 실시 · 채점", { path: await evaluate("location.pathname"), total: await evaluate("document.querySelector('.result-total')?.innerText.replace(/\\s+/g, ' ')") })
 
-  // 5-b. 같은 학생에게 P4 Screener (면담형 검사, F23-a, F23-c): PHQ-A 결과의 위기 알림 아래 'P4 Screener 면담 시작'을 누르면 학생과 검사가 골라진 검사 시작 화면이 열린다.
-  // 면담 입력에서 문항마다 보기를 눌러 고르고 채점한 뒤 결과의 위험 구분을 본다
+  // 5-b. 같은 학생에게 P4 Screener (면담형 검사, F23-a, F23-c): PHQ-A 결과의 위기 알림 아래 'P4 Screener 검사 시작'을 누르면 학생과 검사가 골라진 검사 시작 화면이 열린다.
+  // 응답 입력 화면에서 먼저 묻는 질문에 '예'를 고르면 네 문항이 열린다(F23-e). 문항마다 보기를 눌러 고르고 채점한 뒤 결과의 위험 구분을 본다
   await waitFor("!!document.querySelector('.result-alert-next a')")
-  await click("document.querySelector('.result-alert-next a')", "위기 알림의 P4 Screener 면담 시작")
-  await waitFor("location.pathname === '/assess' && !!document.querySelector('.picked-student') && !!document.querySelector('.assess-start-date input')") // 종이(면담)로만 실시하는 검사라 실시 방식이 종이다
+  await click("document.querySelector('.result-alert-next a')", "위기 알림의 P4 Screener 검사 시작")
+  await waitFor("location.pathname === '/assess' && !!document.querySelector('.picked-student')")
+  await click("[...document.querySelectorAll('.choice-mode')].find((row) => row.innerText.includes('종이 실시'))", "종이 실시") // 화면 실시도 되는 검사다(F23-e). 이 시나리오는 상담사가 묻고 입력하는 길로 간다
+  await waitFor("!!document.querySelector('.assess-start-date input')")
   const preset = await evaluate("({ student: document.querySelector('.picked-student')?.innerText.trim(), assessment: [...document.querySelectorAll('.assess-start-columns fieldset')[0].querySelectorAll('.choice')].find((row) => row.querySelector('input').checked)?.querySelector('.choice-name').textContent })")
   if (preset.assessment !== "P4 Screener" || !preset.student.includes("서도담")) throw new Error(`검사 시작 화면에 학생과 검사가 골라져 있지 않음: ${JSON.stringify(preset)}`)
   await click("document.querySelector('.assess-start button[type=submit]')", "응답 입력 시작")
-  await waitFor("location.pathname.endsWith('/paper') && document.querySelectorAll('.interview-item').length === 4")
+  await waitFor("location.pathname.endsWith('/paper') && document.querySelectorAll('.interview-item').length === 1") // 처음에는 먼저 묻는 질문만 보인다
   await sleep(300) // 위의 종이 응답 단계와 같다: 개발 서버에서는 화면이 문항을 두 번 불러와, 뜨자마자 누른 것이 두 번째 불러오기에 덮인다
-  for (const [item, option] of [[0, 1], [1, 0], [2, 0], [3, 1]]) { // 1번 예, 2번 아니오, 3번 전혀 없다, 4번 예: 원판의 Lower(낮은 위험)
-    await click(`document.querySelectorAll('.interview-item')[${item}].querySelectorAll('.interview-option input')[${option}]`, `P4 ${item + 1}번`)
+  await click("document.querySelector('.interview-item').querySelectorAll('.interview-option input')[1]", "P4 첫 질문에 예")
+  if (!(await waitFor("document.querySelectorAll('.interview-item').length === 5"))) throw new Error("먼저 묻는 질문에 '예'를 골라도 네 문항이 열리지 않음")
+  for (const [item, option] of [[1, 1], [2, 0], [3, 0], [4, 1]]) { // 1번 예, 2번 아니요, 3번 전혀 없다, 4번 예: 원판의 Lower(낮은 위험)
+    await click(`document.querySelectorAll('.interview-item')[${item}].querySelectorAll('.interview-option input')[${option}]`, `P4 ${item}번`)
   }
   await click("document.querySelector('.paper-submit')", "채점")
   await waitFor("!!document.querySelector('.result-category')")
   const category = await evaluate("document.querySelector('.result-category').innerText")
   if (category !== "낮은 위험") throw new Error(`P4 Screener의 위험 구분이 다름: ${category}`)
-  step("같은 학생 P4 Screener 면담 입력과 채점", { path: await evaluate("location.pathname"), category })
+  step("같은 학생 P4 Screener 응답 입력과 채점", { path: await evaluate("location.pathname"), category })
 
   // 6. 결과를 확인하고 머리의 학생 코드로 케이스에 간다. 검사 이력의 맨 위 줄이 방금 한 면담이다
   const resultHead = await evaluate("document.querySelector('.result-when')?.textContent")

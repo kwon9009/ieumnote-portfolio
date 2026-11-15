@@ -8,17 +8,32 @@ import DocTitle from "../components/DocTitle"
 import { RecordColumns, form4When } from "../components/RecordExport"
 import { clockText, dateText, seatText, studentLabel, timeText, todayISO, weekdayText } from "../format"
 import { ALERT_LEVEL_LABEL, MODE_LABEL } from "../labels"
-import type { AlertLevel, PastChoice, RunDetail, RunItemOut, RunMode } from "../types"
+import type { AlertLevel, PastChoice, RunDetail, RunGate, RunItemOut, RunMode } from "../types"
 
 // 문항 한 줄의 '응답' 칸: 고른 보기 이름, 아니면 무응답 · 아직 안 봄(화면 실시 중) · 미입력(종이 입력 중)
-function answerText(item: RunItemOut, mode: RunMode): string {
+function answerText(item: RunItemOut, mode: RunMode, stopped: boolean): string {
   if (item.status === "answered") {
     return item.label ?? ""
   }
   if (item.status === "skipped") {
     return "무응답"
   }
+  if (stopped && item.no > 0) {
+    return "묻지 않음" // 먼저 묻는 질문에서 마친 실시 (F23-e): 이 문항은 묻지 않았다
+  }
   return mode === "paper" ? "미입력" : "아직 안 봄"
+}
+
+// 먼저 묻는 질문 (F23-e, P4 Screener)을 문항 줄과 같은 모양의 한 줄로 만든다. 번호는 0으로 두고 화면은 번호를 적지 않는다.
+// 문항별 응답의 표가 이 줄을 맨 위에 둔다(화면과 서류가 같은 줄을 쓴다). 고른 답과 바꾼 기록이 문항과 같은 꼴로 보인다
+function gateRow(gate: RunGate): RunItemOut {
+  return { no: 0, text: gate.text, crisis_item: false, status: gate.status, value: gate.value, label: gate.label, score: null,
+    group: null, counted: false, risk: false, note: null, answered_at: gate.answered_at, history: gate.history }
+}
+
+// 문항별 응답에 그릴 줄: 먼저 묻는 질문이 있으면 그 줄을 맨 위에
+function resultRows(detail: RunDetail): RunItemOut[] {
+  return detail.gate ? [gateRow(detail.gate), ...detail.items] : detail.items
 }
 
 // 바뀌기 전 답 하나: "며칠 동안 09:12"
@@ -145,16 +160,16 @@ function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }:
           <tr><th>문항</th><th>응답</th><th>{categorical ? "위험 응답" : "점수"}</th></tr>
         </thead>
         <tbody>
-          {detail.items.map((item) => (
+          {resultRows(detail).map((item) => (
             // data-alert : 이 문항에 알림이 있으면 그 상태. 위기 응답이 그대로인 줄은 종이에서 굵은 글자로
             <tr key={item.no} data-alert={alertLevel[item.no]}>
               <td>
-                {item.no}. {item.text}
+                {item.no > 0 && `${item.no}. `}{item.text}
                 {item.crisis_item && <span className="result-sheet-tag">위기 문항</span>}
                 {item.note && <span className="doc-session">{`학생의 말: "${item.note}"`}</span>}
                 {item.history.length > 0 && <span className="doc-session">바꾸기 전의 답: {item.history.map(pastText).join(", ")}</span>}
               </td>
-              <td>{answerText(item, detail.mode)}</td>
+              <td>{answerText(item, detail.mode, detail.stopped)}</td>
               <td>{categorical ? (item.risk ? "해당" : "") : scoreText(item)}</td>
             </tr>
           ))}
@@ -277,6 +292,7 @@ function RunResultPage() {
     : `${timeText(detail.started_at)}${finishedAt !== null ? `부터 ${timeText(finishedAt)}까지` : " 시작"}`
 
   const categorical = detail.assessment.scoring === "category" // 위험 구분 채점 (F23-a): 총점 자리에 구분 이름, 점수 칸에 위험 응답(원판 양식의 음영 칸)
+  const rows = resultRows(detail) // 문항별 응답의 줄: 먼저 묻는 질문(F23-e)이 있으면 맨 위에
 
   return (
     <section className="result">
@@ -317,7 +333,7 @@ function RunResultPage() {
             <button type="button" className="fill-button" onClick={() => navigate(`/runs/${detail.id}/paper`, { replace: location.key !== "default" })}>이어서 입력</button>
           )}
           {/* 답이 하나도 없으면 잘못 시작한 실시일 수 있다 — 지울 수 있게 (4-2-c) */}
-          {seenCount === 0 && (
+          {seenCount === 0 && detail.gate?.status !== "answered" && (
             <button type="button" className="line-button" disabled={deleting} onClick={remove}>
               {deleting ? "지우는 중…" : "이 검사 삭제"}
             </button>
@@ -379,10 +395,10 @@ function RunResultPage() {
                     {alert.next_interview && (
                       <span className="result-alert-next">
                         {alert.next_interview.run_id === null ? (
-                          <Link className="line-button" to={`/assess?student=${detail.student.id}&assessment=${alert.next_interview.assessment_id}`}>{alert.next_interview.name} 면담 시작</Link>
+                          <Link className="line-button" to={`/assess?student=${detail.student.id}&assessment=${alert.next_interview.assessment_id}`}>{alert.next_interview.name} 검사 시작</Link>
                         ) : (
                           <>
-                            <Link className="line-button" to={`/runs/${alert.next_interview.run_id}`}>{alert.next_interview.name} 면담 결과</Link>
+                            <Link className="line-button" to={`/runs/${alert.next_interview.run_id}`}>{alert.next_interview.name} 검사 결과</Link>
                             <span>
                               {alert.next_interview.band_label ?? "구분 없음"}
                               {alert.next_interview.administered_on !== null && `, ${dateText(alert.next_interview.administered_on, detail.started_at)}`}
@@ -413,18 +429,18 @@ function RunResultPage() {
         <h3 className="result-label">문항별 응답</h3>
         <div className="result-row result-row-head"><span>문항</span><span>응답</span><span>{categorical ? "위험 응답" : "점수"}</span></div>
         <ol className="result-items">
-          {detail.items.map((item, index) => (
+          {rows.map((item, index) => (
             // data-alert : 이 문항에 알림이 있으면 그 상태(crisis · check) — 위기면 줄 전체를 점토색으로
             // data-group-start / data-group-end : 묶음의 첫 줄과 끝 줄 — 이어진 두 묶음(9~12, 13~14)이 한 덩어리로 보이지 않게 위아래 틈을 둔다
             <li key={item.no} className="result-item" data-alert={alertLevel[item.no]} data-group={item.group ?? undefined}
-              data-group-start={(item.group && detail.items[index - 1]?.group !== item.group) || undefined}
-              data-group-end={(item.group && detail.items[index + 1]?.group !== item.group) || undefined}>
+              data-group-start={(item.group && rows[index - 1]?.group !== item.group) || undefined}
+              data-group-end={(item.group && rows[index + 1]?.group !== item.group) || undefined}>
               <div className="result-row">
                 <span>
-                  {item.no}. {item.text}
+                  {item.no > 0 && `${item.no}. `}{item.text}
                   {item.crisis_item && <span className="badge-crisis">위기 문항</span>}
                 </span>
-                <span className="result-answer" data-status={item.status}>{answerText(item, detail.mode)}</span>
+                <span className="result-answer" data-status={item.status}>{answerText(item, detail.mode, detail.stopped)}</span>
                 <span className="result-score" data-counted={item.score !== null && !item.counted ? "no" : undefined}>{categorical ? (item.risk ? "해당" : "") : scoreText(item)}</span>
               </div>
               {/* 학생의 말은 그 문항 줄 안에 (화면 표기 규칙 2026-09-10) */}

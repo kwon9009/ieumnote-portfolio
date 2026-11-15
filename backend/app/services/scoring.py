@@ -12,7 +12,11 @@
 
 위험 구분 채점(F23-a, P4 Screener): 점수를 더하지 않고 응답의 조합으로 구분 하나를 정하는 검사가 있다(scoring.method가 "category").
 총점은 없고(None) 구분 이름이 band_label에 들어간다. 문항마다 보기가 다를 수 있고(item.options, 없으면 공통 보기 scale),
-위기 규칙은 기준 값 이상(min_response) 말고도 값 목록(values)으로 걸 수 있다(P4의 4번은 '아니오'가 위험 응답이다).
+위기 규칙은 기준 값 이상(min_response) 말고도 값 목록(values)으로 걸 수 있다(P4의 4번은 '아니요'가 위험 응답이다).
+
+먼저 묻는 질문(gate, F23-e, P4 Screener): 번호 없이 문항보다 먼저 묻는 질문이 있는 검사가 있다. 그 응답은 응답 목록에 번호 0(GATE_NO)으로 담는다.
+이어서 묻는 보기(continue_values)가 아니면 문항을 묻지 않고 마친다. 그 실시도 기록으로 남긴다(요구 사항 2026-11-16):
+총점과 위험 구분은 없고, band_label에는 그 응답을 적은 말(gate.stop.label)이 들어간다.
 """
 import math
 from dataclasses import dataclass
@@ -27,6 +31,9 @@ class InvalidResponses(ValueError):
 
 class DefinitionError(ValueError):
     """검사 정의(JSON) 자체가 잘못됐다 — 학생 응답이 아니라 우리 쪽 실수."""
+
+
+GATE_NO = 0  # 먼저 묻는 질문(gate)의 응답을 응답 목록에 담는 번호. 문항 번호는 1부터라 겹치지 않는다
 
 
 @dataclass(frozen=True)
@@ -44,6 +51,17 @@ class ScoreResult:
 def score(definition: dict[str, Any], responses: list[dict[str, Any]]) -> ScoreResult:
     """응답을 채점한다. 응답은 [{"no": 1, "value": 2}, {"no": 9, "skipped": true}, ...] 모양 (다른 칸, 예: "note"는 무시한다).
     모든 문항이 '답함' 또는 '건너뜀'이어야 한다 — 아예 빠진 문항(아직 안 본 문항)이 있으면 거부한다."""
+    gate = definition.get("gate")
+    if gate is not None:  # 먼저 묻는 질문이 있는 검사 (F23-e): 그 응답을 떼어 내고 본다
+        answer, responses = _split_gate(definition, responses)
+        if answer not in gate["continue_values"]:
+            # 문항을 묻지 않고 마친 실시: 구분하지 않고 그 응답을 적은 말을 결과로 둔다.
+            # 답을 바꾸기 전에 저장된 문항 응답이 남아 있을 수 있어 있는 것만 확인하고, 위기 응답은 그대로 본다
+            values, skipped = _checked_values(definition, responses, partial=True)
+            crisis_items = _crisis_items(definition, values)
+            stop = gate["stop"]
+            return ScoreResult(total=None, band_label=stop["label"], band_guidance=stop.get("guidance", ""), crisis=bool(crisis_items),
+                               crisis_items=crisis_items, item_scores={}, skipped_items=skipped, prorated=False)
     values, skipped = _checked_values(definition, responses)  # {문항 번호: 응답 값}, [건너뛴 문항]
     crisis_items = _crisis_items(definition, values)  # 답한 문항으로 판단 — 건너뛴 위기 문항은 저장 단계에서 따로 알린다
     if scoring_method(definition) == "category":  # 위험 구분 채점(F23-a): 총점과 문항 점수가 없다
@@ -100,7 +118,7 @@ def check_definition(definition: dict[str, Any]) -> None:
 
     scoring = definition.get("scoring", {})
     method = scoring.get("method")
-    # 문항마다의 보기(F23-a): 값은 겹치지 않는 정수, 이름은 빈칸 아닌 글자, 둘 이상. 학생 화면과 인쇄용 검사지는 공통 보기 하나만 그리므로 종이(면담) 전용 검사에만 둔다
+    # 문항마다의 보기(F23-a): 값은 겹치지 않는 정수, 이름은 빈칸 아닌 글자, 둘 이상. 학생 화면은 그 문항의 보기를 그린다(F23-e). 사진으로 읽는 인쇄용 검사지는 공통 보기 하나만 그리므로 이런 검사에는 만들지 않는다(is_printable)
     own_options = [item for item in definition.get("items", []) if item.get("options") is not None]
     for item in own_options:
         own = item["options"] if isinstance(item["options"], list) else []
@@ -118,8 +136,32 @@ def check_definition(definition: dict[str, Any]) -> None:
         if (not isinstance(listed, list) or not listed or not set(listed) <= _option_values(definition, item.get("no"))
                 or not isinstance(label, str) or not label.strip()):
             problems.append(f"{item.get('no')}번 문항의 덧붙이는 말(followup)은 그 문항의 보기 값 목록과 물음이 있어야 함: {followup!r}")
-    if own_options and administration_modes(definition) != ["paper"]:
-        problems.append("문항마다 보기가 다른 검사는 종이(면담)로만 실시함: administration을 ['paper']로 둔다")
+    # 상담사 옆에서만 실시하는 검사(supervised, F23-e): 화면 실시는 되지만 다른 기기(코드)와 학급 실시는 열 수 없다.
+    # 학생에게 보이는 안내문(instruction_self)은 화면 실시의 학생 화면에만 쓴다. 없으면 instruction을 그대로 보인다
+    if "supervised" in definition and not isinstance(definition["supervised"], bool):
+        problems.append(f"상담사 옆에서만 실시하는지(supervised)는 참 또는 거짓이어야 함: {definition['supervised']!r}")
+    if "instruction_self" in definition and not isinstance(definition["instruction_self"], str):
+        problems.append("학생에게 보이는 안내문(instruction_self)은 글이어야 함. 빈 글이면 학생 화면에 안내문을 두지 않는다")
+    # 먼저 묻는 질문(gate, F23-e): 번호 없이 문항보다 먼저 묻는다(P4의 "자신을 실제로 해치려는 생각을 한 적이 있습니까?"). 공통 보기로 답한다.
+    # 이어서 문항을 묻는 보기 값(continue_values)이 아니면 거기서 마친다. 그 실시도 기록으로 남기므로 결과에 적을 말(stop.label)과 안내 글(stop.guidance)이 있어야 한다.
+    # 원판에는 그 경우의 위험 구분이 없어서 구분 이름과 겹치지 않는 말이어야 한다.
+    # 위험 구분 채점이고 상담사 옆에서만 실시하는 검사에만 둔다: 다른 기기와 학급 실시의 주소에는 이 질문의 응답을 받는 곳이 없다
+    gate = definition.get("gate")
+    if gate is not None:
+        text = gate.get("text") if isinstance(gate, dict) else None
+        passing = gate.get("continue_values") if isinstance(gate, dict) else None
+        if (not isinstance(text, str) or not text.strip() or not isinstance(passing, list) or not passing
+                or not all(_is_int(value) for value in passing) or not set(passing) < set(options)):
+            problems.append(f"먼저 묻는 질문(gate)에는 글과, 이어서 문항을 묻는 보기 값(continue_values)이 있어야 함. 값은 공통 보기의 일부여야 함: {gate!r}")
+        stop = gate.get("stop") if isinstance(gate, dict) else None
+        label = stop.get("label") if isinstance(stop, dict) else None
+        guidance = stop.get("guidance", "") if isinstance(stop, dict) else None
+        categories = scoring.get("categories") if isinstance(scoring.get("categories"), list) else []
+        taken = [category.get("label") for category in categories if isinstance(category, dict)]
+        if not isinstance(label, str) or not label.strip() or label in taken or not isinstance(guidance, str):
+            problems.append(f"먼저 묻는 질문(gate)의 stop에는 문항을 묻지 않고 마친 실시의 결과에 적을 말(label)이 있어야 함. 구분 이름과 겹치면 안 됨: {stop!r}")
+        if method != "category" or definition.get("supervised") is not True:
+            problems.append("먼저 묻는 질문(gate)은 위험 구분 채점(category)이고 상담사 옆에서만 실시하는(supervised) 검사에만 둠")
     if own_options and method == "sum":
         problems.append("문항마다 보기가 다른 검사는 위험 구분 채점(category)만 지원함")
     if definition.get("interview_sheet") is not None:
@@ -249,6 +291,9 @@ def is_risk_answer(definition: dict[str, Any], no: int, value: int) -> bool:
 
 def category_guidance(definition: dict[str, Any], label: str | None) -> str | None:
     """위험 구분 채점에서 구분 이름의 안내 글 (결과 화면의 '권고'). 구분이 없으면(답하지 않은 문항이 있으면) None."""
+    stop = (definition.get("gate") or {}).get("stop") or {}
+    if label is not None and stop.get("label") == label:  # 먼저 묻는 질문에서 마친 실시 (F23-e): 구분이 아니라 그 응답을 적은 말이다
+        return stop.get("guidance")
     for category in definition.get("scoring", {}).get("categories", []):
         if category.get("label") == label:
             return category.get("guidance")
@@ -267,6 +312,12 @@ def next_interview_of(definition: dict[str, Any], no: int | None) -> str | None:
 def next_interviews(definition: dict[str, Any]) -> list[str]:
     """위기 규칙이 가리키는 면담 검사의 id들 (F23-c). 정의 파일을 모두 읽은 뒤 그 검사가 있는지 확인하는 데 쓴다."""
     return [rule["next_interview"] for rule in _crisis_rules(definition) if isinstance(rule.get("next_interview"), str)]
+
+
+def is_supervised(definition: dict[str, Any]) -> bool:
+    """상담사 옆에서만 실시하는 검사인가 (F23-e, P4 Screener). 화면 실시는 상담사의 PC에서 학생이 직접 답하는 것까지만 된다.
+    다른 기기에서 여는 코드와 학급 실시는 서버가 거절한다. 저자의 허락이 상담사와 일대일로 마주한 자리까지이기 때문이다."""
+    return definition.get("supervised") is True
 
 
 def is_crisis_item(definition: dict[str, Any], no: int) -> bool:
@@ -293,7 +344,7 @@ def is_crisis_answer(definition: dict[str, Any], no: int, value: int) -> bool:
             raise DefinitionError(f"모르는 위기 규칙: {rule.get('trigger')}")
         if rule["item_no"] != no:
             continue
-        if "values" in rule:  # 값 목록(F23-a): 낮은 값이 위험 응답인 문항(P4의 4번 '아니오')
+        if "values" in rule:  # 값 목록(F23-a): 낮은 값이 위험 응답인 문항(P4의 4번 '아니요')
             if value in rule["values"]:
                 return True
         elif value >= rule["min_response"]:
@@ -301,8 +352,37 @@ def is_crisis_answer(definition: dict[str, Any], no: int, value: int) -> bool:
     return False
 
 
-def _checked_values(definition: dict[str, Any], responses: Any) -> tuple[dict[int, int], list[int]]:
-    """응답을 하나씩 확인해서 ({문항 번호: 응답 값}, [건너뛴 문항])으로 돌려준다. 문제는 전부 모아 한 번에 알린다."""
+def check_gate_answer(definition: dict[str, Any], value: Any) -> None:
+    """먼저 묻는 질문의 응답 하나를 확인한다(저장할 때와 채점할 때). 그런 질문이 없는 검사이거나 공통 보기에 없는 값이면 InvalidResponses."""
+    if definition.get("gate") is None:
+        raise InvalidResponses("먼저 묻는 질문이 없는 검사입니다.")
+    if not _is_int(value) or value not in [option["value"] for option in definition["scale"]]:
+        raise InvalidResponses(f"먼저 묻는 질문의 응답이 보기에 없음: {value!r}")
+
+
+def gate_stopped(definition: dict[str, Any], responses: list[dict[str, Any]] | None) -> bool:
+    """먼저 묻는 질문에서 마치는 실시인가: 그 질문에 이어서 묻는 보기가 아닌 답이 저장돼 있다. 결과 화면이 문항 줄에 '묻지 않음'을 적는 데 쓴다."""
+    gate = definition.get("gate")
+    saved = next((entry for entry in (responses or []) if entry.get("no") == GATE_NO), None)
+    return gate is not None and saved is not None and saved.get("value") not in gate["continue_values"]
+
+
+def _split_gate(definition: dict[str, Any], responses: Any) -> tuple[int, list[Any]]:
+    """응답 목록에서 먼저 묻는 질문의 응답(번호 0)을 떼어 낸다. (그 응답 값, 나머지 응답)을 돌려준다.
+    그 응답이 없거나 보기에 없는 값이면 InvalidResponses: 문항을 물어야 했는지 알 수 없어 채점하지 않는다."""
+    if not isinstance(responses, list):
+        raise InvalidResponses("응답은 문항별 목록이어야 합니다.")
+    mine = [response for response in responses if isinstance(response, dict) and response.get("no") == GATE_NO]
+    rest = [response for response in responses if not (isinstance(response, dict) and response.get("no") == GATE_NO)]
+    if len(mine) != 1:
+        raise InvalidResponses("먼저 묻는 질문의 응답이 빠짐" if not mine else "먼저 묻는 질문의 응답이 두 번 들어옴")
+    check_gate_answer(definition, mine[0].get("value"))
+    return mine[0]["value"], rest
+
+
+def _checked_values(definition: dict[str, Any], responses: Any, partial: bool = False) -> tuple[dict[int, int], list[int]]:
+    """응답을 하나씩 확인해서 ({문항 번호: 응답 값}, [건너뛴 문항])으로 돌려준다. 문제는 전부 모아 한 번에 알린다.
+    partial이면 빠진 문항이 있어도 된다(먼저 묻는 질문에서 마친 실시)."""
     if not isinstance(responses, list):
         raise InvalidResponses("응답은 문항별 목록이어야 합니다.")
     numbers = [item["no"] for item in definition["items"]]
@@ -333,7 +413,7 @@ def _checked_values(definition: dict[str, Any], responses: Any) -> tuple[dict[in
         values[no] = value
 
     missing = [no for no in numbers if no not in seen]
-    if missing:
+    if missing and not partial:
         problems.append("응답이 빠진 문항: " + ", ".join(f"{no}번" for no in missing))
     if problems:
         raise InvalidResponses(" / ".join(problems))
@@ -422,34 +502,17 @@ def _category(definition: dict[str, Any], values: dict[int, int]) -> dict[str, A
 
 
 def _interview_sheet_problems(definition: dict[str, Any]) -> list[str]:
-    """면담 기록지의 글(interview_sheet, F23-b)이 갖춰졌는가. 상담사가 종이로 뽑아 손으로 적는 양식에 찍히는 글이다.
-    면담형이고 위험 구분으로 채점하는 검사에만 둔다. 제목, 먼저 묻는 질문과 그 아래 한 줄, 질문 묶음의 이름, 음영의 뜻은 빈칸 아닌 글자다.
-    위험 구분 표는 열 이름과 줄(구분 이름 + 열 수만큼의 칸)이고, 줄의 이름은 채점의 위험 구분과 하나씩 맞아야 한다(표와 채점이 다른 이름을 쓰지 않게)."""
+    """면담 검사지의 글(interview_sheet, F23-b, F23-e)이 갖춰졌는가. 검사지에만 찍히는 글이다: 제목과, 먼저 묻는 질문 아래의 한 줄.
+    먼저 묻는 질문 자체는 정의의 gate에서 읽으므로 gate가 있어야 한다. 문항과 보기는 items에서 읽는다."""
     sheet = definition["interview_sheet"]
     if not isinstance(sheet, dict):
-        return ["면담 기록지(interview_sheet)는 글 묶음이어야 함"]
+        return ["면담 검사지(interview_sheet)는 글 묶음이어야 함"]
     problems = []
-    if definition.get("interview") is not True or scoring_method(definition) != "category":
-        problems.append("면담 기록지는 면담형(interview)이고 위험 구분으로 채점(category)하는 검사에만 둠")
-    empty = [key for key in ("title", "gate", "gate_note", "questions_title", "shade_note")
-             if not isinstance(sheet.get(key), str) or not sheet[key].strip()]
+    if definition.get("interview") is not True or not isinstance(definition.get("gate"), dict):
+        problems.append("면담 검사지는 면담형(interview)이고 먼저 묻는 질문(gate)이 있는 검사에만 둠")
+    empty = [key for key in ("title", "gate_note") if not isinstance(sheet.get(key), str) or not sheet[key].strip()]
     if empty:
-        problems.append(f"면담 기록지에 비어 있는 글이 있음: {empty}")
-    table = sheet.get("table") if isinstance(sheet.get("table"), dict) else {}
-    columns = table.get("columns") if isinstance(table.get("columns"), list) else []
-    rows = table.get("rows") if isinstance(table.get("rows"), list) else []
-    named = all(isinstance(table.get(key), str) and table[key].strip() for key in ("head", "group"))
-    if not named or not columns or not all(isinstance(column, str) and column.strip() for column in columns):
-        problems.append("면담 기록지의 위험 구분 표에는 표 머리(head, group)와 열 이름(columns)이 있어야 함")
-    shaped = all(isinstance(row, dict) and isinstance(row.get("cells"), list) and len(row["cells"]) == len(columns)
-                 and all(isinstance(cell, str) for cell in row["cells"]) for row in rows)
-    if not shaped:
-        problems.append("면담 기록지의 위험 구분 표의 줄마다 칸(cells)이 열 수만큼 있어야 함")
-    listed = sorted(str(row.get("label")) for row in rows if isinstance(row, dict))
-    categories = sorted(str(category.get("label")) for category in definition.get("scoring", {}).get("categories") or []
-                        if isinstance(category, dict))
-    if listed != categories:
-        problems.append(f"면담 기록지의 위험 구분 표의 줄 {listed}이 채점의 위험 구분 {categories}과 다름")
+        problems.append(f"면담 검사지에 비어 있는 글이 있음: {empty}")
     return problems
 
 

@@ -537,7 +537,7 @@ export function getSheet(assessmentId: string): Promise<SheetLayout> {
     return apiFetch<SheetLayout>(`/api/assessments/${assessmentId}/sheet`)
 }
 
-// 면담 기록지 (F23-b): 검사 시작 화면이 이대로 그려 인쇄한다. 면담 기록지가 없는 검사면 서버가 404
+// 면담 검사지 (F23-b): 검사 시작 화면이 이대로 그려 인쇄한다. 면담 검사지가 없는 검사면 서버가 404
 export function getInterviewSheet(assessmentId: string): Promise<InterviewSheetData> {
     return apiFetch<InterviewSheetData>(`/api/assessments/${assessmentId}/interview-sheet`)
 }
@@ -573,6 +573,15 @@ export function saveAnswer(runId: string, no: number, answer: AnswerIn): Promise
 }
 
 // 제출(204): 채점은 서버가 한다. 점수도 위기 여부도 돌아오지 않는다 (학생 화면 무반응 원칙)
+// 먼저 묻는 질문의 응답 저장(204) (F23-e, P4 Screener): 번호 없이 문항보다 먼저 묻는 질문의 답. 다시 보내면 서버가 바꾸고 바뀌기 전 답을 기록에 남긴다
+export function saveGate(runId: string, value: number): Promise<void> {
+    return apiFetch<void>(`/api/runs/${runId}/gate`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value }),
+    })
+}
+
 export function submitRun(runId: string): Promise<void> {
     return apiFetch<void>(`/api/runs/${runId}/submit`, { method: "POST" })
 }

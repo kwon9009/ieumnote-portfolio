@@ -9,7 +9,7 @@ from ..deps import get_current_counselor, usable_assessments  # usable_assessmen
 from ..models import Assessment, Counselor
 from ..schemas.assessment import AssessmentListItem
 from ..services.paper import has_interview_sheet, is_printable
-from ..services.scoring import administration_modes, is_crisis_item
+from ..services.scoring import administration_modes, is_crisis_item, is_supervised
 
 router = APIRouter()
 
@@ -37,7 +37,8 @@ def list_assessments(
             "builtin": assessment.owner_id is None,
             "printable": is_printable(assessment.definition),  # 인쇄용 검사지가 있는가 (F8) — 종이 실시 줄의 '검사지 인쇄'
             "interview": assessment.definition.get("interview") is True,  # 면담형 검사 (F23-a)
-            "interview_sheet": has_interview_sheet(assessment.definition),  # 면담 기록지가 있는가 (F23-b): 검사 시작 화면의 '면담 기록지 인쇄'
+            "supervised": is_supervised(assessment.definition),  # 상담사 옆에서만 실시하는 검사 (F23-e): 다른 기기 줄이 흐려지고 학급 실시 목록에서 빠진다
+            "interview_sheet": has_interview_sheet(assessment.definition),  # 면담 검사지가 있는가 (F23-b): 검사 시작 화면의 '검사지 인쇄'
             "source": assessment.definition.get("print_source") or assessment.license_note,  # 출처 · 사용 조건 한 줄 (F18-b) — 고른 검사 아래 작은 글자
             "modes": administration_modes(assessment.definition),  # 허용 실시 방식 (F18-c)
         }

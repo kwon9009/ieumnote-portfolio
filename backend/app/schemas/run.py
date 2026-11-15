@@ -63,6 +63,19 @@ class FormAnswer(BaseModel):
     note: str | None  # 덧붙인 한 줄
 
 
+class FormGate(BaseModel):
+    """먼저 묻는 질문 (F23-e, P4 Screener): 문항보다 먼저 묻는다(화면 실시의 학생 화면과 종이 응답 입력 화면).
+    공통 보기로 답하고, continue_values가 아니면 문항을 묻지 않고 제출한다."""
+    text: str
+    continue_values: list[int]
+    value: int | None = None  # 이미 저장한 답. 처음 열면 비어 있다
+
+
+class GateIn(BaseModel):
+    """먼저 묻는 질문의 응답 (PUT /api/runs/{run_id}/gate). 공통 보기의 값 하나. 건너뛸 수 없다."""
+    value: StrictInt
+
+
 class RunForm(BaseModel):
     """학생 화면용 문항. 검사 이름 · 점수 구간 · 위기 규칙 · 상담사 안내는 일부러 담지 않는다."""
     run_id: int
@@ -70,6 +83,7 @@ class RunForm(BaseModel):
     options: list[FormOption]  # 모든 문항이 같은 보기를 쓴다
     items: list[FormItem]
     answers: list[FormAnswer]  # 이미 저장한 답 (문항 번호순). 처음 열면 빈 목록
+    gate: FormGate | None = None  # 먼저 묻는 질문 (F23-e). 그런 질문이 있는 검사에만 있다
 
 
 class AnswerIn(BaseModel):
@@ -124,11 +138,21 @@ class RunItemOut(BaseModel):
     history: list[PastChoiceOut]  # 바뀌기 전 답들 (먼저 고른 것부터)
 
 
+class RunGateOut(BaseModel):
+    """결과의 먼저 묻는 질문 한 줄 (F23-e). 번호가 없고 문항 줄들 위에 놓인다."""
+    text: str
+    status: Literal["answered", "unanswered"]  # 답함, 아직 안 봄(제출 전)
+    value: int | None
+    label: str | None  # 예: "아니요"
+    answered_at: datetime | None
+    history: list[PastChoiceOut]  # 바뀌기 전 답들
+
+
 class NextInterview(BaseModel):
     """위기 응답 뒤에 이어서 할 면담 검사 (F23-c, P4 Screener). 이 검사의 실시일 뒤에 그 학생에게 이미 채점까지 했으면 그 실시를 같이 준다."""
     assessment_id: str
     name: str
-    run_id: int | None  # 이미 한 면담 가운데 가장 최근 것. 없으면 None(화면이 '면담 시작'을 보인다)
+    run_id: int | None  # 이미 한 면담 가운데 가장 최근 것. 없으면 None(화면이 '검사 시작'을 보인다)
     band_label: str | None  # 그 면담의 위험 구분
     administered_on: date | None  # 그 면담의 실시일
 
@@ -164,6 +188,8 @@ class RunDetail(BaseModel):
     cutoff_note: str | None
     crisis_flag: bool  # 최종 답 기준 위기 여부 — 답이 바뀐 알림은 alerts에서 본다
     items: list[RunItemOut]
+    gate: RunGateOut | None = None  # 먼저 묻는 질문과 그 응답 (F23-e). 그런 질문이 없는 검사와, 그 응답을 저장하기 전에 채점한 실시는 비어 있다
+    stopped: bool = False  # 먼저 묻는 질문에서 마친 실시인가. 참이면 문항을 묻지 않았고 band_label은 구분이 아니라 그 응답을 적은 말이다
     alerts: list[AlertOut]
 
 

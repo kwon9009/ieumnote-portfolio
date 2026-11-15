@@ -129,11 +129,15 @@ def test_form_has_only_instruction_options_and_items(client, login_as, assessmen
     assert response.status_code == 200
     form = response.json()
     # 정해 둔 칸 말고는 하나도 없다 (crisis_flag · scoring · bands · guidance · name ...). 처음 열면 저장한 답이 없어 답의 칸은 아직 없다
-    # 문항만의 보기(options)와 덧붙여 적는 말의 물음(followup)은 그런 문항이 있는 검사에서만 나간다 (F23-a, 종이 면담 전용인 P4 Screener).
+    # 문항만의 보기(options)와 덧붙여 적는 말의 물음(followup)은 그런 문항이 있는 검사에서만 나간다 (F23-a, P4 Screener).
     # 위기 문항 표시와 채점 규칙은 그때도 나가지 않는다
     extra = {"followup", "values"} if any(item.get("followup") for item in definition["items"]) else set()
+    if definition.get("gate"):  # 먼저 묻는 질문 (F23-e, P4 Screener): 화면 실시와 종이 응답 입력에 모두 간다. 저장한 답(value)도 함께
+        extra |= {"gate", "continue_values"}
     assert keys_in(form) == (FORM_KEYS - {"skipped", "note"}) | extra
-    assert (form["run_id"], form["instruction"]) == (run_id, definition["instruction"])
+    # 화면 실시의 학생 화면에는 학생에게 하는 말이 간다 (F23-e): 따로 적어 둔 검사(P4 Screener의 instruction_self)만 다르다
+    shown = definition["instruction_self"] if mode == "onscreen" and "instruction_self" in definition else definition["instruction"]
+    assert (form["run_id"], form["instruction"]) == (run_id, shown)
     assert form["options"] == [{"value": option["value"], "label": option["label"]} for option in definition["scale"]]
     assert form["items"] == [{"no": item["no"], "text": item["text"], **{key: item[key] for key in ("options", "followup") if key in item}} for item in definition["items"]]
     assert form["answers"] == []

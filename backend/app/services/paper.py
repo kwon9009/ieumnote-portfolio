@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from .scoring import is_risk_answer, options_of
+from .scoring import options_of
 
 TEMPLATE_VERSION = 3  # 배치표가 바뀌면 올린다 — 검사지 바닥에 찍힌다. 배치가 바뀌면 표식 id도 새로 받아야 옛 검사지를 새 표로 읽지 않는다.
 # v2(F18-d): 지시문이 길면 첫 문항 줄이 내려간다(first_row_top).
@@ -63,17 +63,17 @@ def is_printable(definition: dict) -> bool:
 
 
 def has_interview_sheet(definition: dict) -> bool:
-    """면담 기록지를 뽑을 수 있는 검사인가 (F23-b): 정의에 기록지의 글(interview_sheet)이 있다. 지금은 P4 Screener 하나다."""
+    """면담 검사지를 뽑을 수 있는 검사인가 (F23-b): 정의에 검사지의 글(interview_sheet)이 있다. 지금은 P4 Screener 하나다."""
     return isinstance(definition.get("interview_sheet"), dict)
 
 
 def interview_sheet(definition: dict) -> dict:
-    """면담 기록지에 찍을 것 (F23-b): 정의의 글에 문항과 보기를 붙인다. 화면이 이대로 그려 인쇄한다(InterviewSheet).
-    보기마다 위험 응답인지(원판 양식의 음영 칸, 채점의 위험 구분 조건에서 읽는다)와 그 보기를 골랐을 때 덧붙여 적는 말의 물음을 싣는다.
-    문항과 보기는 면담 입력 화면과 같은 곳(options_of)에서 읽으므로 종이에 적은 것을 그대로 옮겨 입력할 수 있다.
-    사진으로 읽는 검사지(sheet_layout)와 다르다: 학생에게 나눠 주지 않고 상담사가 묻고 적는다. 그래서 표식도 자리 숫자도 없다."""
+    """면담 검사지에 찍을 것 (F23-b, F23-e): 정의의 글에 먼저 묻는 질문과 문항, 보기를 붙인다. 화면이 이대로 그려 인쇄한다(InterviewSheet).
+    학생이 직접 답하는 검사지 모양이다: 문항마다 번호, 글, 응답 칸. 덧붙여 적는 말의 물음이 걸린 보기에는 그 물음을 싣는다(화면이 그 문항 아래에 적는 줄을 둔다).
+    문항과 보기는 응답 입력 화면과 같은 곳(options_of)에서 읽으므로 종이에 적은 것을 그대로 옮겨 입력할 수 있다.
+    사진으로 읽는 검사지(sheet_layout)와 다르다: 표식도 자리 숫자도 없고, 상담사가 종이를 보고 입력한다."""
     if not has_interview_sheet(definition):
-        raise SheetError("면담 기록지가 없는 검사입니다.")
+        raise SheetError("인쇄용 검사지가 없는 검사입니다.")
     sheet = definition["interview_sheet"]
     items = []
     for item in definition["items"]:
@@ -82,21 +82,17 @@ def interview_sheet(definition: dict) -> dict:
             "no": item["no"],
             "text": item["text"],
             "options": [
-                {"label": option["label"], "risk": is_risk_answer(definition, item["no"], option["value"]),
-                 "followup": followup.get("label") if option["value"] in (followup.get("values") or []) else None}
+                {"label": option["label"], "followup": followup.get("label") if option["value"] in (followup.get("values") or []) else None}
                 for option in options_of(definition, item["no"])
             ],
         })
     return {
         "assessment_id": definition["id"],
         "title": sheet["title"],
-        "gate": sheet["gate"],
+        "gate": definition["gate"]["text"],
         "gate_options": [option["label"] for option in definition["scale"]],
         "gate_note": sheet["gate_note"],
-        "questions_title": sheet["questions_title"],
         "items": items,
-        "table": sheet["table"],
-        "shade_note": sheet["shade_note"],
         "source": definition.get("print_source") or "",
     }
 

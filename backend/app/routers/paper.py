@@ -36,12 +36,12 @@ def read_interview_sheet(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """면담 기록지 (F23-b): 화면이 이대로 그려 인쇄한다. 쓸 수 없는 검사나 면담 기록지가 없는 검사면 404."""
+    """면담 검사지 (F23-b): 화면이 이대로 그려 인쇄한다. 쓸 수 없는 검사나 면담 검사지가 없는 검사면 404."""
     assessment = usable_assessments(db, counselor).filter(Assessment.id == assessment_id).first()
     if assessment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="사용할 수 있는 검사가 아닙니다.")
     if not has_interview_sheet(assessment.definition):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="면담 기록지가 없는 검사입니다.")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="인쇄용 검사지가 없는 검사입니다.")
     return interview_sheet(assessment.definition)
 
 

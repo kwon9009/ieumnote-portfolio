@@ -21,6 +21,7 @@ from ..models import AssessmentRun, AuditLog, ClassSession, Counselor, RunCode
 from ..schemas.remote import GoIn, GoOut, RunCodeOut
 from ..schemas.run import AnswerIn, RunForm
 from . import runs
+from ..services.scoring import is_supervised   # 상담사 옆에서만 실시하는 검사 (F23-e)
 
 router = APIRouter()
 
@@ -61,6 +62,8 @@ def create_run_code(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="화면 실시만 다른 기기에서 열 수 있습니다.")
     if run.finished_at is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 제출한 검사입니다.")
+    if is_supervised(run.assessment.definition):   # 상담사 옆에서만 실시하는 검사 (F23-e)
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="이 검사는 상담사 옆에서만 실시합니다. 다른 기기에서 열 수 없습니다.")
     old = db.query(RunCode).filter(RunCode.run_id == run.id).first()
     if old is not None:
         db.delete(old)

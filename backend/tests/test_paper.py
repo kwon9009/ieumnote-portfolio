@@ -119,7 +119,7 @@ def test_long_instruction_moves_the_rows_down_and_can_make_a_sheet_unprintable()
     ptsd = sheet_layout(DEFINITIONS["pc_ptsd_5"])
     assert _instruction_lines(ptsd["instruction"]) == 6 and "\n" in ptsd["instruction"] and len(ptsd["items"]) == 5   # 지시문 두 단락 = 3 + 3줄로 추정(실제 인쇄는 5줄, 한 줄 여유)
     assert ptsd["row_top"] == pytest.approx(INSTRUCTION_TOP + 6 * INSTRUCTION_LINE + HEADER_GAP + ptsd["header_height"], abs=0.11) and 80 < ptsd["row_top"] < 90
-    assert ptsd["header_height"] == pytest.approx(4.4 + 3.75 + 1.5)   # '아니오' · '예'는 한 줄
+    assert ptsd["header_height"] == pytest.approx(4.4 + 3.75 + 1.5)   # '아니요' · '예'는 한 줄
     assert is_printable({**GAD, "items": GAD["items"] * 2}) and not is_printable({**GAD, "instruction": "가" * 1200, "items": GAD["items"] * 2})   # 14문항은 되지만 지시문 30줄과는 한 장에 안 들어간다
 
 
@@ -127,7 +127,7 @@ def test_row_height_and_text_width_follow_the_items_and_the_options():
     """F18-e: 문항이 길어 두세 줄로 접히면 그 검사지의 모든 줄이 같이 높아진다(줄 간격이 고르게). 보기가 둘이면 글 칸이 넓어 덜 접힌다. 그만큼 한 장에 덜 들어간다."""
     phq9, ptsd, phq_a = sheet_layout(DEFINITIONS["phq_9"]), sheet_layout(DEFINITIONS["pc_ptsd_5"]), sheet_layout(PHQ)
     assert phq9["row_height"] == 19.0 and phq_a["row_height"] == 14.0 and ptsd["row_height"] == 14.0   # PHQ-9 8번은 세 줄, PHQ-A · PC-PTSD-5는 두 줄 문항이 있다
-    assert ptsd["text_width"] == 148.5 > phq9["text_width"] == 114.5   # 보기 둘(아니오 · 예) → 글 칸이 34mm 더 넓다
+    assert ptsd["text_width"] == 148.5 > phq9["text_width"] == 114.5   # 보기 둘(아니요 · 예) → 글 칸이 34mm 더 넓다
     assert [round(b["y"] - a["y"], 2) for a, b in zip(phq9["items"], phq9["items"][1:])] == [19.0] * 8
     assert phq9["items"][-1]["y"] + 9.5 <= 268 and ptsd["items"][-1]["y"] < 160
     assert row_height({**GAD, "items": [{"no": 1, "text": "가" * 80}]}) == 19.0 and text_width(GAD) == 114.5

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..core.clock import now_kst
 from ..models import AssessmentRun, Counselor, RiskAlert, Student
-from .scoring import is_crisis_answer
+from .scoring import GATE_NO, is_crisis_answer
 
 
 def newest_first() -> tuple:
@@ -31,6 +31,11 @@ def administered_suffix(run: AssessmentRun) -> str:
 def saved_answer(run: AssessmentRun, no: int | None) -> dict[str, Any] | None:
     """그 문항에 저장된 응답 (없으면 None)."""
     return next((entry for entry in (run.responses or []) if entry["no"] == no), None)
+
+
+def seen_count(run: AssessmentRun) -> int:
+    """답했거나 건너뛴 문항 수. 먼저 묻는 질문의 응답(번호 0, F23-e)은 문항이 아니라서 세지 않는다."""
+    return len([entry for entry in (run.responses or []) if entry["no"] != GATE_NO])
 
 
 def total_prorated(run: AssessmentRun) -> bool:

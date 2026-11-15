@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react"
 import { useNavigate, useParams } from "react-router"
 
-import { ApiError, clearTakeToken, getMe, getRunForm, getSavedEmail, login, saveAnswer, submitRun, takeAnswer, takeForm, takeSubmit } from "../api"
+import { ApiError, clearTakeToken, getMe, getRunForm, getSavedEmail, login, saveAnswer, saveGate, submitRun, takeAnswer, takeForm, takeSubmit } from "../api"
 import { endTestMode, startTestMode } from "../testMode"
 import type { AnswerIn, RunForm } from "../types"
 
@@ -20,7 +20,11 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
   const { runId = "" } = useParams() // 주소 /runs/:runId/take의 값 (글자). 학생 기기(/take)에선 비어 있다 — 토큰이 실시를 가리킨다
   const [form, setForm] = useState<RunForm | null>(null) // null = 아직 불러오는 중
   const [loadError, setLoadError] = useState("")
-  const [step, setStep] = useState<"intro" | "items" | "done">("intro") // 첫 안내 → 문항들 → 마침
+  const [step, setStep] = useState<"intro" | "gate" | "items" | "done">("intro") // 차례: 첫 안내, (먼저 묻는 질문), 문항들, 마침
+  // 먼저 묻는 질문 (F23-e, P4 Screener): 문항보다 먼저 묻고, '다음'을 누를 때 서버에 저장한다. 이어서 묻는 보기가 아니면 문항을 묻지 않고 제출한다.
+  // 그 실시도 기록으로 남는다(요구 사항 2026-11-16). 학생이 보는 마침 화면과 선생님 확인 뒤의 화면은 다른 검사와 같다.
+  // 상담사 옆에서만 실시하는 검사에만 있는 질문이라 학생 기기(device)의 길은 없다
+  const [gateValue, setGateValue] = useState<number | null>(null)
   const [index, setIndex] = useState(0) // 지금 문항의 순서 (0부터)
   const [drafts, setDrafts] = useState<Record<number, Draft>>({}) // 문항 번호 → 고른 것. 이전 문항으로 돌아가도 남아 있게
   const [saving, setSaving] = useState(false) // 보내는 중이면 버튼을 잠근다 (두 번 보내지 않게)
@@ -42,11 +46,17 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
           restored[saved.no] = { value: saved.value, note: saved.note ?? "" } // 건너뛴 문항은 value가 null
         }
         setDrafts(restored)
+        const savedGate = loaded.gate?.value ?? null // 먼저 묻는 질문에 이미 저장한 답 (F23-e)
+        setGateValue(savedGate)
         if (loaded.answers.length > 0) {
           const savedNos = new Set(loaded.answers.map((saved) => saved.no)) // Set : 같은 값이 없는 묶음 — has()로 들어 있는지 빨리 본다
           const firstOpen = loaded.items.findIndex((item) => !savedNos.has(item.no)) // 없으면 -1
           setIndex(firstOpen === -1 ? loaded.items.length - 1 : firstOpen) // 다 저장했는데 제출 전이면 마지막 문항
           setStep("items") // 이미 시작한 검사 — 첫 안내는 건너뛴다
+        }
+        if (loaded.gate && savedGate !== null) {
+          // 먼저 묻는 질문에 답한 검사: 이어서 묻는 답이면 문항부터 연다. 아니면(제출이 끊긴 경우) 그 질문을 다시 보이고 '다음'으로 제출한다
+          setStep(loaded.gate.continue_values.includes(savedGate) ? "items" : "gate")
         }
         setForm(loaded)
       } catch (err) {
@@ -116,11 +126,60 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
       <TakeFrame onExit={openExit}>
         <div className="take-body">
           <p className="take-question">천천히 읽고, 지금 내 마음에 가장 가까운 것을 골라 주세요.</p>
-          <p className="take-text">모두 {form.items.length}문항이고, 한 문항씩 나와요.</p>
+          {/* 먼저 묻는 질문이 있는 검사는 그 답에 따라 문항 수가 달라져서 수를 말하지 않는다 */}
+          <p className="take-text">{form.gate ? "한 문항씩 나와요." : `모두 ${form.items.length}문항이고, 한 문항씩 나와요.`}</p>
           <div className="take-nav">
-            <button type="button" className="take-primary" onClick={() => setStep("items")}>시작할게요</button>
+            <button type="button" className="take-primary" onClick={() => setStep(form.gate ? "gate" : "items")}>시작할게요</button>
           </div>
         </div>
+      </TakeFrame>
+    )
+  }
+
+  if (step === "gate" && form.gate) {
+    // 먼저 묻는 질문: 원판 양식의 차례대로 문항보다 먼저 묻는다. 번호가 없고 건너뛸 수 없다. '다음'을 누르면 답을 저장한다.
+    // 이어서 묻는 보기가 아니면 문항을 묻지 않고 제출한다. 학생이 보는 마침 화면은 어느 쪽이든 같다
+    const gate = form.gate
+    const handleGate = async (event: SubmitEvent<HTMLFormElement>) => {
+      event.preventDefault()
+      if (gateValue === null) {
+        return
+      }
+      setError("")
+      setSaving(true)
+      try {
+        await saveGate(runId, gateValue)
+        if (gate.continue_values.includes(gateValue)) {
+          setStep("items")
+        } else {
+          await submitRun(runId)
+          setStep("done")
+        }
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      } finally {
+        setSaving(false)
+      }
+    }
+    return (
+      <TakeFrame onExit={openExit}>
+        <form className="take-body" onSubmit={handleGate}>
+          <fieldset disabled={saving}>
+            <legend className="take-question">{gate.text}</legend>
+            <div className="take-options">
+              {form.options.map((option) => (
+                <label key={option.value} className="take-option" data-selected={option.value === gateValue}>
+                  <input type="radio" name="gate" checked={option.value === gateValue} onChange={() => setGateValue(option.value)} />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {error && <p className="form-error">{error}</p>}
+          <div className="take-nav">
+            <button type="submit" className="take-primary" disabled={gateValue === null || saving}>다음</button>
+          </div>
+        </form>
       </TakeFrame>
     )
   }
@@ -129,6 +188,10 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
   const item = form.items[index]
   const draft = drafts[item.no] ?? EMPTY_DRAFT // 처음 보는 문항이면 빈 것
   const last = index === form.items.length - 1
+  // 문항마다 보기가 다른 검사 (F23-e, P4 Screener): 그 문항의 보기를 그린다. 없으면 공통 보기
+  const options = item.options ?? form.options
+  // 덧붙여 적는 말의 물음 (F23-e): 그 문항에서 정해진 보기를 고르면 한 줄 칸 위에 그 물음이 보인다(P4의 '어떻게요?', '무엇인가요?'). 적지 않아도 넘어간다
+  const asked = item.followup !== undefined && draft.value !== null && item.followup.values.includes(draft.value) ? item.followup.label : null
 
   // 이 문항에서 고른 것을 바꿔 넣는다 — 화면에만. 서버에는 '다음'을 누를 때
   function keep(next: Draft) {
@@ -180,19 +243,23 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
   // '이전 문항': 돌아가기만 — 지금 문항에서 고른 것은 보내지 않고 화면에 남겨 둔다
   function goPrevious() {
     setError("")
-    setIndex(index - 1)
+    if (index === 0) {
+      setStep("gate") // 첫 문항에서는 먼저 묻는 질문으로 돌아간다 (F23-e). 거기서 고른 답이 그대로 보인다
+    } else {
+      setIndex(index - 1)
+    }
   }
 
   return (
     <TakeFrame count={`${index + 1} / ${form.items.length}`} progress={(index + 1) / form.items.length} onExit={openExit}>
       <form className="take-body" onSubmit={handleNext}>
-        <p className="take-instruction">{form.instruction}</p>
+        {form.instruction !== "" && <p className="take-instruction">{form.instruction}</p>}  {/* 안내문이 없는 검사(P4 Screener, F23-e)는 문항만 보인다 */}
         {/* fieldset + legend : 보기 묶음에 문항 글을 이름으로 붙인다 — 화면 낭독기가 문항을 읽은 뒤 보기를 읽는다
             disabled : 보내는 동안은 안의 보기 · 넘어가기를 모두 잠근다. 다음 문항을 고른다고 누른 것이 아직 화면에 있는 이 문항의 답을 바꾸지 않게 */}
         <fieldset disabled={saving}>
           <legend className="take-question">{item.text}</legend>
           <div className="take-options">
-            {form.options.map((option) => (
+            {options.map((option) => (
               <label key={option.value} className="take-option" data-selected={option.value === draft.value}>
                 <input
                   type="radio"
@@ -206,11 +273,14 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
             <button type="button" className="take-skip" onClick={handleSkip}>이 문항은 넘어갈게요</button>
           </div>
         </fieldset>
+        {/* 물음은 칸 위에 글로 둔다: 칸 안의 흐린 글(placeholder)은 적기 시작하면 사라져 무엇을 물었는지 남지 않는다(GOV.UK Design System의 text input 지침) */}
+        {asked !== null && <label className="take-followup" htmlFor="take-note">{asked}</label>}
         <input
+          id="take-note"
           type="text"
           className="take-note"
-          aria-label="이 질문에 덧붙이고 싶은 말"
-          placeholder="덧붙이고 싶은 말 (안 써도 괜찮아요)"
+          aria-label={asked === null ? "이 질문에 덧붙이고 싶은 말" : undefined}
+          placeholder={asked !== null ? "안 써도 괜찮아요" : "덧붙이고 싶은 말 (안 써도 괜찮아요)"}
           maxLength={200} // 서버와 같은 한도
           value={draft.note}
           onChange={(e) => keep({ ...draft, note: e.target.value })}
@@ -218,7 +288,7 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
         />
         {error && <p className="form-error">{error}</p>}
         <div className="take-nav">
-          {index > 0 && (
+          {(index > 0 || form.gate) && (
             <button type="button" className="link-button" onClick={goPrevious} disabled={saving}>← 이전 문항</button>
           )}
           <button type="submit" className="take-primary" disabled={draft.value === null || saving}>

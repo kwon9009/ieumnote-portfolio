@@ -42,7 +42,7 @@ function AssessmentsPage() {
                   <td>{one.target ?? ""}</td>
                   {/* 비고: 구절마다 한 덩어리라 좁은 화면에서도 구절 안에서는 줄이 바뀌지 않는다 (F23-b) */}
                   <td>
-                    {[one.has_crisis_item && "위기 문항 포함", one.printable && "검사지 인쇄", one.interview_sheet && "면담 기록지 인쇄"]
+                    {[one.has_crisis_item && "위기 문항 포함", (one.printable || one.interview_sheet) && "검사지 인쇄"]
                       .filter((remark): remark is string => typeof remark === "string")
                       .map((remark, index) => <Fragment key={remark}>{index > 0 && ", "}<span className="registry-remark">{remark}</span></Fragment>)}
                   </td>

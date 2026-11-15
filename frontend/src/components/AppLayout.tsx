@@ -131,7 +131,7 @@ function AppLayout() {
         return () => window.removeEventListener("beforeunload", warn)
     }, [])
 
-    // 메뉴로 다른 화면에 갈 때 적던 글이 있으면 묻는다 — 아니오면 그대로 머문다
+    // 메뉴로 다른 화면에 갈 때 적던 글이 있으면 묻는다 — 아니요면 그대로 머문다
     function leaveGuard(event: MouseEvent<HTMLAnchorElement>) {
         if (!confirmLeave()) {
             event.preventDefault()

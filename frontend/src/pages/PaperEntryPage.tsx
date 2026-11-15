@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 
-import { ApiError, deleteRun, getRun, getRunForm, saveAnswer, scanSheet, submitRun } from "../api"
+import { ApiError, deleteRun, getRun, getRunForm, saveAnswer, saveGate, scanSheet, submitRun } from "../api"
 import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, useGoBack } from "../back"
 import { dateText, studentLabel } from "../format"
 import type { RunDetail, RunForm, ScanAnswer, ScanResult } from "../types"
@@ -22,6 +22,7 @@ function PaperEntryPage() {
   const [form, setForm] = useState<RunForm | null>(null) // 안내문 · 보기 · 문항 (+ 이미 저장한 답)
   const [entries, setEntries] = useState<Record<number, Entry>>({}) // 문항 번호 → 입력
   const [notes, setNotes] = useState<Record<number, string>>({}) // 문항 번호마다 덧붙여 적은 말 (면담형 검사의 '어떻게요?', '무엇인가요?', F23-a)
+  const [gate, setGate] = useState<number | null>(null) // 먼저 묻는 질문의 응답 (F23-e, P4 Screener). 그런 질문이 없는 검사는 늘 비어 있다
   const [loadError, setLoadError] = useState("")
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false) // 보내는 중이면 버튼을 잠근다
@@ -58,6 +59,7 @@ function PaperEntryPage() {
           }
         }
         setEntries(restored)
+        setGate(loaded.gate?.value ?? null)
         setNotes(Object.fromEntries(loaded.answers.filter((saved) => saved.note).map((saved) => [saved.no, saved.note ?? ""])))
         setForm(loaded)
       } catch (err) {
@@ -84,13 +86,16 @@ function PaperEntryPage() {
   }
 
   // ── 여기부터는 입력하는 중 (위에서 return하지 않았으면 run · form이 있다) ──
-  const missing = form.items.filter((item) => entries[item.no] === undefined) // 아직 입력하지 않은 문항
+  // 먼저 묻는 질문 (F23-e): 이어서 묻는 답을 골라야 아래 문항을 입력한다. 다른 답이면 문항 없이 채점한다(그 실시도 기록으로 남는다)
+  const open = form.gate == null || (gate !== null && form.gate.continue_values.includes(gate))
+  const gateMissing = form.gate != null && gate === null
+  const missing = open ? form.items.filter((item) => entries[item.no] === undefined) : [] // 아직 입력하지 않은 문항
   const firstEmpty = form.items.findIndex((item) => entries[item.no] === undefined) // 처음 열 때 초점을 둘 줄
   const columns = `minmax(0, 1fr) repeat(${form.options.length + 1}, 72px)` // 문항 글 + 보기마다 한 칸 + 빈칸
   // 면담형 검사 (F23-a, P4 Screener): 문항마다 보기가 다르거나 덧붙여 적는 말이 있다. 표 대신 문항마다 보기를 줄로 늘어놓는다
   const interview = form.items.some((item) => item.options !== undefined || item.followup !== undefined)
   const followed = (item: RunForm["items"][number]) => { const entry = entries[item.no]; return item.followup !== undefined && typeof entry === "number" && item.followup.values.includes(entry) }
-  const stored = Math.max(form.answers.length, savedCount) // 서버에 이미 저장된 답 — 하나라도 있으면 지울 수 없다(서버가 409). 열 때 복원한 답 + 이번에 저장된 답
+  const stored = Math.max(form.answers.length + (form.gate?.value != null ? 1 : 0), savedCount) // 서버에 이미 저장된 답(먼저 묻는 질문의 답도 센다). 하나라도 있으면 지울 수 없다(서버가 409). 열 때 복원한 답과 이번에 저장된 답
   const scanStatus: Record<number, ScanAnswer["status"]> = Object.fromEntries((scan?.answers ?? []).map((answer) => [answer.no, answer.status])) // 문항 → 사진에서 어떻게 읽혔나
   const readCount = (scan?.answers ?? []).filter((answer) => answer.status === "read").length
   const checkCount = (scan?.answers.length ?? 0) - readCount // 상담사가 볼 문항 (표시 없음 · 둘 이상)
@@ -189,15 +194,24 @@ function PaperEntryPage() {
     if (form === null) {
       return
     }
-    if (missing.length > 0) {
-      setError(`아직 입력하지 않은 문항: ${missing.map((item) => `${item.no}번`).join(", ")}`)
-      focusRow(firstEmpty)
+    if (gateMissing || missing.length > 0) {
+      setError(`아직 입력하지 않은 문항: ${[...(gateMissing ? ["첫 질문"] : []), ...missing.map((item) => `${item.no}번`)].join(", ")}`)
+      if (!gateMissing) {
+        focusRow(firstEmpty)
+      }
       return
     }
     setError("")
     setSaving(true)
     try {
+      if (form.gate && gate !== null) {
+        await saveGate(runId, gate) // 먼저 묻는 질문의 응답부터 보낸다
+        setSavedCount((count) => count + 1)
+      }
       for (const item of form.items) { // 한 문항씩 차례로 — 동시에 보내면 서버가 응답 목록을 서로 덮어쓸 수 있다
+        if (!open) {
+          break // 먼저 묻는 질문에서 마친 입력: 문항은 보내지 않는다
+        }
         const entry = entries[item.no]
         const note = followed(item) ? (notes[item.no] ?? "").trim() : "" // 덧붙여 적은 말은 그 물음이 열린 응답일 때만 보낸다
         await saveAnswer(runId, item.no, entry === "skip" ? { skipped: true, note: "" } : { value: entry, note })
@@ -239,13 +253,28 @@ function PaperEntryPage() {
     )
   })
 
+  // 먼저 묻는 질문 (F23-e): 번호 없이 문항들 위에 둔다. 무응답은 없다(답이 없으면 문항을 물어야 했는지 알 수 없다)
+  const gateField = form.gate && (
+    <fieldset className="interview-item">
+      <legend>{form.gate.text}</legend>
+      <div className="interview-options">
+        {form.options.map((option, optionIndex) => (
+          <label key={option.value} className="interview-option" data-selected={gate === option.value}>
+            <input type="radio" name="paper-gate" checked={gate === option.value} onChange={() => { setGate(option.value); setError("") }} autoFocus={gate === null && optionIndex === 0} />
+            {option.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+
   return (
     <section className="paper">
       {/* '돌아가기'는 제목 줄 위에 (F22-e) */}
       <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       <div className="paper-head">
         <h2>
-          <span className="result-student">{studentLabel(run.student)}</span> {run.assessment.name} {interview ? "면담 입력" : "종이 응답 입력"}
+          <span className="result-student">{studentLabel(run.student)}</span> {run.assessment.name} {interview ? "응답 입력" : "종이 응답 입력"}
         </h2>
         {/* 실시일(학생이 종이에 답한 날, 4-2-b)은 본문 크기로 — 몰아서 입력할 때 날짜가 잘못 들어간 걸 여기서 알아채게 */}
         <span className="paper-date">실시일 {dateText(run.started_at)}</span>
@@ -272,7 +301,7 @@ function PaperEntryPage() {
 
       <div className="paper-columns">
       <div className="paper-entry">
-      {interview ? interviewItems : <>
+      {interview ? <>{gateField}{open && interviewItems}</> : <>
       {/* 머리글: 위 줄은 누를 키(이끼색), 아래 줄은 보기 이름 */}
       <div className="paper-row paper-row-head" style={{ gridTemplateColumns: columns }}>
         <span>문항</span>
@@ -346,7 +375,7 @@ function PaperEntryPage() {
       </div>
 
       <div className="paper-actions">
-        <span className="muted">{form.items.length - missing.length} / {form.items.length}문항 입력</span>
+        {open && <span className="muted">{form.items.length - missing.length} / {form.items.length}문항 입력</span>}
         <button ref={submitRef} type="button" className="fill-button paper-submit" onClick={handleSubmit} disabled={saving || deleting}>
           {saving ? "채점하는 중…" : "채점"}
         </button>

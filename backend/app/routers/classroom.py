@@ -19,7 +19,7 @@ from ..schemas.classroom import JoinIn, SessionBrief, SessionCreate, SessionOut
 from ..schemas.remote import GoOut
 from .remote import fresh_code
 
-from ..services.scoring import administration_modes   # 허용 실시 방식 (F18-c)
+from ..services.scoring import administration_modes, is_supervised   # 허용 실시 방식 (F18-c), 상담사 옆에서만 실시하는 검사 (F23-e)
 
 router = APIRouter()
 
@@ -94,6 +94,8 @@ def create_session(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="사용할 수 있는 검사가 아닙니다.")
     if "onscreen" not in administration_modes(assessment.definition):   # 종이(면담)로만 하는 검사 (F18-c, 결정 89)
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="이 검사는 종이(면담)로만 실시합니다. 학급 실시를 열 수 없습니다.")
+    if is_supervised(assessment.definition):   # 상담사 옆에서만 실시하는 검사 (F23-e)
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="이 검사는 상담사 옆에서만 실시합니다. 학급 실시를 열 수 없습니다.")
     year = current_school_year()
     if db.query(Student).filter(Student.school_year == year, Student.grade == body.grade, Student.class_no == body.class_no).count() == 0:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{body.grade}학년 {body.class_no}반의 명단이 없습니다. 학생 목록에서 명단(CSV)을 먼저 올려 주세요.")
