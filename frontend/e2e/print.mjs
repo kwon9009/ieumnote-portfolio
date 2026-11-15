@@ -2,6 +2,7 @@
 // 인쇄 모드(CDP Emulation.setEmulatedMedia: 종이에 찍지 않고 인쇄용 CSS만 켠다)로 케이스와 학생 화면은 화면 대신 인쇄용 서류로(상담일지와 검사 이력 전부),
 // 결과 화면도 화면 대신 인쇄용 서류로(문항 전부), 실적 내보내기의 서류와 그림검사 기록지는 같은 모양으로(제출하는 행정 서류와 상담 서류의 맨 아래에 확인서와 같은 맺음 부분),
 // 인쇄되는 화면마다 '인쇄' 버튼, 홈, 학생 목록, 월간 일정은 빈 종이로,
+// 여백이 있는 종이에 쪽 구분 표시의 상자가 있고 인쇄 창의 '머리글과 바닥글'을 켜도 브라우저의 날짜와 주소가 찍히지 않는지(F23-d),
 // 잠금 중엔 잠금 창만 나오는지 본다. seed 바로 뒤의 서버에서 돌린다(확인 안 한 위기 응답 알림이 있어야 한다). 기록은 고치지 않는다(접속기록에 로그인과 잠금 줄만 남는다).
 // 환경변수: BASE, EDGE, PROFILE, DEMO_PASSWORD (scenario.mjs와 같음)
 import { spawn } from "node:child_process"
@@ -32,6 +33,16 @@ check("index.css: @media print는 하나 · 파일 맨 끝 · 안에 visibility 
 const others = medias.filter((m) => !/\bprint\b/.test(m.query))
 check(`index.css: 그 밖의 @media ${others.length}개는 모두 screen(화면 전용 배치 — 인쇄엔 닿지 않는다)`, others.length > 0 && others.every((m) => /^screen\b/.test(m.query)), others.map((m) => m.query))
 
+// 종이의 틀 (F23-d): 여백이 있는 종이는 위 여백에 쪽 구분 표시의 상자, 아래 여백에 빈 상자를 둔다. 같은 가장자리에 우리 상자가 있으면 브라우저가 머리글과 바닥글을 찍지 않는다.
+// 상자는 이름 없는 @page에 한 번 적고(이름 있는 페이지에도 적용된다), 첫 쪽은 한 쪽짜리 서류에 아무것도 찍지 않는 셈법을 쓴다. 상자를 끄는 곳은 여백이 0인 검사지뿐이다
+const pageRules = [...css.matchAll(/@page([^{]*)[{]/g)].map((m) => ({ name: m[1].trim(), body: blockAt(m.index).replace(/ +/g, " ") }))
+const marginBox = (name, box) => { const body = pageRules.find((rule) => rule.name === name)?.body ?? "", at = body.indexOf(`@${box}`); return at < 0 ? "" : body.slice(at, body.indexOf("}", at) + 1) }
+check("index.css: 여백이 있는 종이는 위 여백에 쪽 구분 표시('(3쪽 중 1쪽)', 한 쪽짜리에는 없음), 아래 여백에 빈 상자. 상자를 끄는 곳은 여백이 0인 검사지뿐",
+  marginBox("", "top-right").includes('"(" counter(pages) "쪽 중 " counter(page) "쪽)"') && marginBox("", "bottom-center").includes('content: ""')
+  && marginBox(":first", "top-right").includes("counter(pages, page-mark-open) counter(pages, page-mark-total) counter(pages, page-mark-first)")
+  && pageRules.filter((rule) => rule.body.includes("content: none")).every((rule) => rule.body.includes("margin: 0;")),
+  pageRules.map((rule) => rule.name))
+
 // ── 브라우저: 1280 × 900(케이스가 2단인 폭)에서 화면을 띄운 뒤 인쇄 모드만 켜고 끈다
 spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdio: "ignore" })
 let ws, id = 0; const pending = new Map()
@@ -42,6 +53,17 @@ async function go(url) { await send("Page.navigate", { url }); await sleep(300);
 const fill = (selector, value) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
 const api = (method, path) => evaluate(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: { Authorization: 'Bearer ' + localStorage.getItem('ieumnote.token') } }).then(async (r) => ({ status: r.status, body: r.status === 204 ? null : await r.json() }))`)
 const printing = async (on) => { await send("Emulation.setEmulatedMedia", { media: on ? "print" : "" }); await sleep(200) }
+
+// 인쇄 창이 만드는 PDF를 받아 이름이 붙은 글꼴과 쪽수를 읽는다 (F23-d). 브라우저의 머리글과 바닥글(날짜, 제목, 주소, 쪽 번호)은 서류에 없는 글꼴로 찍힌다.
+// 그래서 '머리글과 바닥글'을 켠 것과 끈 것의 글꼴과 쪽수가 같으면 찍히지 않은 것이다. PDF는 늘 인쇄용 CSS로 만들어진다
+async function pdfLook(headerFooter) {
+  const res = await send("Page.printToPDF", { printBackground: false, preferCSSPageSize: true, displayHeaderFooter: headerFooter })
+  const data = Buffer.from(res.result.data, "base64").toString("latin1")
+  const fonts = [...new Set((data.match(/BaseFont ?.[A-Z]+.[A-Za-z0-9_-]+/g) ?? []).map((name) => name.split("+").pop()))].sort().join()
+  return { fonts, pages: data.split("/Type /Page").length - data.split("/Type /Pages").length }
+}
+const browserMarks = async () => { const on = await pdfLook(true), off = await pdfLook(false); return { on, off, clean: on.fonts === off.fonts && on.pages === off.pages } }
+const marks = {} // 서류마다 잰 것: 브라우저의 머리글과 바닥글이 찍히지 않았는가
 
 // 보이는가 = 상자 크기가 0이 아니다(display:none이면 0). SHOWN(선택자) → 보이는 요소들
 const SHOWN = `((sel) => [...document.querySelectorAll(sel)].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 }))`
@@ -112,6 +134,7 @@ try {
     values: [...document.querySelectorAll('.case-sheet-entry')].map((entry) => ['상담회기', '상담방법', '상담대상', '상담유형', '상담영역', '상담주제']
       .map((name) => [...entry.querySelectorAll('th')].find((th) => th.textContent === name)?.nextElementSibling.textContent ?? '?').join('|')),
     labels: [...document.querySelectorAll('.case-sheet-entry')[0]?.querySelectorAll('th') ?? []].map((th) => th.textContent).join(','), signs: ${SHOWN}('.doc-signs').map((block) => ${SIGNS}(block)) })`)
+  marks.case = await browserMarks()
   await printing(false)
   check("케이스 화면: 상담일지와 검사 이력은 한 페이지에 열 건까지, 인쇄용 서류는 보이지 않음", onScreen.notes === Math.min(noteTotal, 10) && onScreen.rows === Math.min(rowTotal, 10) && onScreen.sheet === 0, { noteTotal, rowTotal, onScreen })
   check("케이스 인쇄: 화면 대신 서류가 찍히고 상담일지와 검사 이력이 전부 실림", noteTotal > 0 && rowTotal > 0 && onPaper.entries === noteTotal && onPaper.rows === rowTotal && onPaper.screenParts === 0, { noteTotal, rowTotal, onPaper })
@@ -244,6 +267,7 @@ try {
       screenParts: ${SHOWN}('.result-head, .result-summary, .result-items-block, .result-foot').length }
   })()`)
   const resultControls = await evaluate(CONTROLS)
+  marks.result = await browserMarks()
   await printing(false)
   check("결과 화면: 문항은 그대로 보이고 인쇄용 서류는 보이지 않음", resultScreen.sheet === 0 && resultScreen.items === run.items.length, resultScreen)
   check("결과 인쇄: 화면 대신 서류가 찍히고 문항이 전부 실림, 제목과 표와 안내 글이 남고 버튼은 빠짐", Object.values(resultShown).every((n) => n > 0) && resultPaper.rows === run.items.length
@@ -273,6 +297,12 @@ try {
         boxed: !!title && title.parentElement.classList.contains('doc-title') && getComputedStyle(title.parentElement).borderTopWidth !== '0px', school: ${SHOWN}('.doc-title-school').map((name) => name.textContent).join() }
     })()`)
     docs[tab].printButton = printButton
+    marks[tab] = await browserMarks()
+    if (tab === "certificate") { // 대조: 여백의 상자를 끄면 브라우저의 머리글과 바닥글이 찍힌다. 이 검사가 그것을 잡아낸다는 뜻이다
+      await evaluate("document.head.insertAdjacentHTML('beforeend', '<style id=no-page-boxes>@page { @top-right { content: none; } @bottom-center { content: none; } } @page :first { @top-right { content: none; } }</style>')")
+      marks.control = await browserMarks()
+      await evaluate("document.getElementById('no-page-boxes').remove()")
+    }
     await printing(false)
   }
   const looks = Object.values(docs)
@@ -368,12 +398,17 @@ try {
         + ${SHOWN}('.app-main :is(button, input, select, textarea)').length + ${SHOWN}('.app-header > :not(.server-status[data-status=demo])').length,
     }
   })()`) : null
+  marks.interview = await browserMarks()
   await printing(false)
   check("면담 기록지 인쇄: 검사 시작 화면의 'P4 Screener 면담 기록지 인쇄' 버튼, 인쇄에는 기록지만, 회색 바탕은 위험 응답뿐(배경 설정과 상관없이 찍힘), 덧붙여 적는 밑줄 둘, 위험 구분 표, 출처와 저작권 줄, 서명 줄 없음, A4 한 장 안",
     interview !== null && interviewScreen.buttons.join() === "P4 Screener 면담 기록지 인쇄" && interviewScreen.sheet === 0
     && interview.shaded.join(" / ") === "예 / 예 / 어느 정도 있다, 매우 높다 / 아니오" && interview.gate === "아니오, 예" && interview.exact && interview.names === "rgba(0, 0, 0, 0)"
     && interview.blanks === "0101" && interview.key === "최소 위험, 낮은 위험, 높은 위험" && interview.source && interview.signs === 0 && interview.fits && interview.others === 0,
     { screen: interviewScreen, interview })
+
+  // 브라우저의 머리글과 바닥글 (F23-d): 인쇄 창의 '머리글과 바닥글'은 처음부터 켜져 있다. 켠 채로 찍어도 서류에 날짜, 제목, 주소, 쪽 번호가 붙지 않아야 한다
+  check("인쇄 창의 '머리글과 바닥글'을 켜도 브라우저의 날짜, 제목, 주소, 쪽 번호가 찍히지 않음: 케이스, 검사 결과, 내보내기 서류 다섯, 면담 기록지(여백의 상자를 끄면 찍힘)",
+    ["case", "result", "ledger", "record", "certificate", "results", "summary", "interview"].every((name) => marks[name]?.clean === true) && marks.control?.clean === false, marks)
 
   // '인쇄' 버튼 (F22-j, 요구 사항 2026-11-15): 인쇄되는 화면마다 늘 보이는 버튼이 있다. Ctrl+P를 모르는 사람도 인쇄할 수 있게.
   // 케이스와 학생 화면은 범위를 고르는 창을 여는 버튼, 검사 결과와 내보내기 서류와 기록지는 바로 인쇄 창을 여는 버튼이다

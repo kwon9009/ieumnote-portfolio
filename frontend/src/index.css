@@ -4203,12 +4203,34 @@ p.assess-sheet {
 @page sheet {
   size: A4 portrait;
   margin: 0;
+  @top-right { content: none; }  /* 여백이 없는 종이라 쪽 구분 표시를 두지 않는다. 여백이 0이면 브라우저의 머리글과 바닥글도 찍히지 않는다 */
+  @bottom-center { content: none; }
 }
 
 /* 종이의 틀 (F22-j): 서류는 세로 A4 아니면 가로 A4이고 여백은 모두 15mm다. 검사지만 따로다(위의 @page sheet. 사진으로 읽는 자리를 맞춘 것이라 손대지 않는다) */
-@page {  /* 이름 없는 페이지: 케이스와 검사 결과의 서류 */
+/* 쪽 구분 표시 (F23-d, 결정 123): 서류가 2쪽 이상이면 쪽마다 오른쪽 위에 "(3쪽 중 1쪽)"처럼 찍는다. 시행규칙 별표 4의 '3. 쪽'이 정한 표시다. 한 쪽짜리 서류에는 찍지 않는다.
+   위와 아래 여백에 우리 상자를 두면, 브라우저가 인쇄 창의 '머리글과 바닥글'로 찍던 날짜, 제목, 주소, 쪽 번호가 찍히지 않는다(Chrome과 Edge 131부터. 그 전 판은 전과 같이 찍힌다).
+   아래 셈법 셋은 첫 쪽에서 쓴다. 전체 쪽수(pages)가 1이면 빈 글을, 2 이상이면 글을 낸다. 셋을 이으면 한 쪽짜리에는 빈 글, 여러 쪽이면 "(4쪽 중 1쪽)"이 된다 */
+@counter-style page-mark-open { system: fixed 1; symbols: ""; fallback: page-mark-open-rest; }  /* 1이면 빈 글, 아니면 "(" */
+@counter-style page-mark-open-rest { system: cyclic; symbols: "("; }
+@counter-style page-mark-total { system: fixed 1; symbols: ""; fallback: decimal; }  /* 1이면 빈 글, 아니면 그 수 */
+@counter-style page-mark-first { system: fixed 1; symbols: ""; fallback: page-mark-first-rest; }  /* 1이면 빈 글, 아니면 "쪽 중 1쪽)" */
+@counter-style page-mark-first-rest { system: cyclic; symbols: "쪽 중 1쪽)"; }
+
+@page {  /* 이름 없는 페이지: 케이스와 검사 결과의 서류. 아래 두 상자는 이름 있는 페이지(wide, doc)에도 그대로 적용된다 */
   size: A4 portrait;
   margin: 15mm;
+  @top-right {
+    content: "(" counter(pages) "쪽 중 " counter(page) "쪽)";
+    font: 9pt/1.2 "Pretendard", "Malgun Gothic", sans-serif;
+    vertical-align: bottom;
+    padding-bottom: 1.5mm;
+  }
+  @bottom-center { content: ""; }  /* 빈 상자: 아래 여백을 우리가 쓴다고 알려서 브라우저의 주소와 쪽 번호를 막는다 */
+}
+
+@page :first {  /* 첫 쪽: 한 쪽짜리 서류면 아무것도 찍지 않는다 */
+  @top-right { content: counter(pages, page-mark-open) counter(pages, page-mark-total) counter(pages, page-mark-first); }
 }
 
 @page wide {  /* 상담관리대장, 검사 결과: 가로 A4 */
