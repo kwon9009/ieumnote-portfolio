@@ -89,6 +89,18 @@ def test_student_device_opens_once_answers_and_submits(client, login_as, db):
     assert actions[:2] == ["create_code", "open_code"]
 
 
+def test_student_device_form_has_the_same_shape_as_the_onscreen_form(client, login_as):
+    """학생 기기의 문항(/api/take/form)은 화면 실시의 문항(/api/runs/{id}/form)과 똑같이 나간다 (F23-h).
+    없는 칸(문항만의 보기, 덧붙여 적는 물음, 먼저 묻는 질문)을 학생 기기 쪽만 null로 채워 보내던 때,
+    화면이 그 null을 '물음이 있다'로 읽어 다른 기기 실시와 학급 실시에서 보기를 고르는 순간 학생 기기의 화면이 비었다."""
+    me = login_as(ME)
+    run_id = start(client, me)
+    take = take_headers(client, make_code(client, me, run_id)["code"])
+    device = client.get("/api/take/form", headers=take).json()
+    assert device == client.get(f"/api/runs/{run_id}/form", headers=me).json()
+    assert all(set(item) == {"no", "text"} for item in device["items"]) and "gate" not in device  # 번호와 글만. null로 채운 칸이 없다
+
+
 def test_take_token_cannot_reach_counselor_routes_and_vice_versa(client, login_as):
     me = login_as(ME)
     run_id = start(client, me)

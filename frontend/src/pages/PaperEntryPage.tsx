@@ -93,8 +93,8 @@ function PaperEntryPage() {
   const firstEmpty = form.items.findIndex((item) => entries[item.no] === undefined) // 처음 열 때 초점을 둘 줄
   const columns = `minmax(0, 1fr) repeat(${form.options.length + 1}, 72px)` // 문항 글 + 보기마다 한 칸 + 빈칸
   // 면담형 검사 (F23-a, P4 Screener): 문항마다 보기가 다르거나 덧붙여 적는 말이 있다. 표 대신 문항마다 보기를 줄로 늘어놓는다
-  const interview = form.items.some((item) => item.options !== undefined || item.followup !== undefined)
-  const followed = (item: RunForm["items"][number]) => { const entry = entries[item.no]; return item.followup !== undefined && typeof entry === "number" && item.followup.values.includes(entry) }
+  const interview = form.items.some((item) => item.options != null || item.followup != null) // != null : 칸이 없는 것과 null을 함께 거른다 (F23-h)
+  const followed = (item: RunForm["items"][number]) => { const entry = entries[item.no]; return item.followup != null && typeof entry === "number" && item.followup.values.includes(entry) }
   const stored = Math.max(form.answers.length + (form.gate?.value != null ? 1 : 0), savedCount) // 서버에 이미 저장된 답(먼저 묻는 질문의 답도 센다). 하나라도 있으면 지울 수 없다(서버가 409). 열 때 복원한 답과 이번에 저장된 답
   const scanStatus: Record<number, ScanAnswer["status"]> = Object.fromEntries((scan?.answers ?? []).map((answer) => [answer.no, answer.status])) // 문항 → 사진에서 어떻게 읽혔나
   const readCount = (scan?.answers ?? []).filter((answer) => answer.status === "read").length
@@ -243,7 +243,7 @@ function PaperEntryPage() {
             무응답
           </label>
         </div>
-        {item.followup !== undefined && followed(item) && (
+        {item.followup != null && followed(item) && (
           <label className="interview-followup">
             {item.followup.label}
             <input value={notes[item.no] ?? ""} maxLength={200} onChange={(event) => setNotes((current) => ({ ...current, [item.no]: event.target.value }))} />

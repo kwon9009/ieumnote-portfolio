@@ -191,7 +191,9 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
   // 문항마다 보기가 다른 검사 (F23-e, P4 Screener): 그 문항의 보기를 그린다. 없으면 공통 보기
   const options = item.options ?? form.options
   // 덧붙여 적는 말의 물음 (F23-e): 그 문항에서 정해진 보기를 고르면 한 줄 칸 위에 그 물음이 보인다(P4의 '어떻게요?', '무엇인가요?'). 적지 않아도 넘어간다
-  const asked = item.followup !== undefined && draft.value !== null && item.followup.values.includes(draft.value) ? item.followup.label : null
+  // 물음이 없는 문항은 그 칸이 오지 않거나 null로 온다. 둘 다 없는 것으로 읽는다 (F23-h: null을 있는 것으로 읽어, 학생 기기에서 보기를 고르면 화면이 비었다)
+  const followup = item.followup ?? null
+  const asked = followup !== null && draft.value !== null && followup.values.includes(draft.value) ? followup.label : null
 
   // 이 문항에서 고른 것을 바꿔 넣는다 — 화면에만. 서버에는 '다음'을 누를 때
   function keep(next: Draft) {

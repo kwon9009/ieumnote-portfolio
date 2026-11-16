@@ -121,9 +121,13 @@ def open_code(body: GoIn, request: Request, db: Annotated[Session, Depends(get_d
     return {"kind": "run", "access_token": create_take_token(code.run_id, code.key, expires_utc), "expires_at": code.expires_at}
 
 
-@router.get("/take/form", response_model=RunForm)
+@router.get("/take/form", response_model=RunForm, response_model_exclude_unset=True)  # exclude_unset: 화면 실시의 문항 주소와 같은 모양으로 내보낸다(F23-h)
 def take_form(run: Annotated[AssessmentRun, Depends(get_take_open_run)]):
-    """학생 기기용 문항 — 화면 실시와 같은 내용(점수 · 위기 표시 없음)."""
+    """학생 기기용 문항. 화면 실시와 같은 내용이다(점수와 위기 표시 없음).
+
+    모양도 화면 실시의 주소(runs.read_run_form)와 같아야 한다: 없는 칸(문항만의 보기, 덧붙여 적는 물음, 먼저 묻는 질문)은 null로 채우지 않고 뺀다.
+    한쪽만 null로 채워 보내던 때, 학생 검사 화면이 그 null을 '물음이 있다'로 읽어 학생 기기에서 보기를 고르는 순간 화면이 비었다 (F23-h).
+    """
     return runs.read_run_form(run)
 
 

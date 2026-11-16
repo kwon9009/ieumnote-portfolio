@@ -308,12 +308,13 @@ export type RunOut = {
     finished_at: string | null  // 비어 있으면 아직 제출 전
 }
 
-// 입력 화면과 학생 화면의 문항 한 줄 (schemas/run.py의 FormItem). options와 followup은 문항마다 보기가 다른 검사(P4 Screener, F23-a, F23-e)에서만 온다
+// 입력 화면과 학생 화면의 문항 한 줄 (schemas/run.py의 FormItem). options와 followup은 문항마다 보기가 다른 검사(P4 Screener, F23-a, F23-e)에서만 온다.
+// 없는 문항은 그 칸이 오지 않는다. 형에는 null도 적어 둔다 (F23-h): 서버가 빈 칸을 null로 채워 보내도 화면이 '있음'으로 읽지 않게, 쓰는 곳마다 컴파일러가 확인하게 한다
 export type RunFormItem = {
     no: number
     text: string
-    options?: { value: number; label: string }[]    // 이 문항만의 보기. 없으면 공통 보기(RunForm.options)
-    followup?: { values: number[]; label: string }  // 이 값들 가운데 하나를 고르면 물음(label) 아래에 한 줄을 적는다
+    options?: { value: number; label: string }[] | null    // 이 문항만의 보기. 없으면 공통 보기(RunForm.options)
+    followup?: { values: number[]; label: string } | null  // 이 값들 가운데 하나를 고르면 물음(label) 아래에 한 줄을 적는다
 }
 
 // GET /api/runs/{id}/form의 응답 (schemas/run.py의 RunForm) — 학생 검사 화면용 문항
