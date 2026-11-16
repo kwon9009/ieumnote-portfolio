@@ -12,9 +12,18 @@ import type { InterviewSheetData } from "../types"
 // 서명 줄은 두지 않는다(요구 사항 2026-11-15: 검사지와 검사 기록지에는 넣지 않는다).
 export type InterviewWho = { name: string; seat: string; date: string }
 
-// 응답 칸 하나: 표시하는 네모 칸과 그 아래 보기의 이름
+// 응답 칸 하나: 표시하는 네모 칸과 그 아래 보기의 이름.
+// 이름이 두 낱말 이상이면 마지막 낱말을 아랫줄에 둔다(사용자 리뷰 2026-11-16): 한 줄에 들어가는 이름과 꺾이는 이름이 한 문항에 섞이면
+// 칸마다 네모와 글의 높이가 어긋난다. 3번의 세 보기가 모두 두 줄이 된다(전혀 / 없다, 어느 정도 / 있다, 매우 / 높다).
+// 다른 상담 도구의 양식 화면에서도 세 보기가 두 줄씩이다
 function Answer({ label }: { label: string }) {
-  return <td className="interview-sheet-answer"><span className="form-box" />{label}</td>
+  const cut = label.lastIndexOf(" ")
+  return (
+    <td className="interview-sheet-answer">
+      <span className="form-box" />
+      {cut < 0 ? label : <>{label.slice(0, cut)}<br />{label.slice(cut + 1)}</>}
+    </td>
+  )
 }
 
 function InterviewSheet({ sheet, who }: {

@@ -95,7 +95,7 @@ async function record(name) {
   const shot = await send("Page.captureScreenshot", { format: "png" })
   writeFileSync(`${OUT}/${TAG}-${name}.png`, Buffer.from(shot.result.data, "base64"))
   await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false }); await sleep(150)
-  rows.push({ name, ...m })
+  rows.push({ name, ...m, title: await evaluate("document.title"), tab: await evaluate("document.querySelector('.export-tabs [aria-pressed=true]')?.innerText.trim() ?? null") })
   console.log(`${name.padEnd(16)} 시작 ${String(m.x ?? "-").padStart(4)}px  넘침 ${m.overflowX}  대비 미달 ${m.contrast.length}  꺾인 글자 ${m.broken.length}${TOUCH ? `  작은 곳 ${m.small.length}` : ""}`)
 }
 
@@ -160,6 +160,14 @@ try {
   check("글자 대비 4.5:1 이상(일부러 흐리게 둔 곳은 빼고)", rows.every((r) => r.contrast.length === 0), rows.flatMap((r) => r.contrast.map((c) => `${r.name}: ${c}`)))
   check("글자가 어색하게 꺾이지 않는다(버튼과 짧은 링크는 한 줄, 붙임표가 든 이름은 붙임표에서 갈리지 않음)", rows.every((r) => r.broken.length === 0), rows.flatMap((r) => r.broken.map((b) => `${r.name}: ${b}`)))
   if (TOUCH) check(`누르는 곳의 높이 ${MIN}px 이상, 폭 24px 이상`, rows.every((r) => r.small.length === 0), rows.flatMap((r) => r.small.map((s) => `${r.name}: ${s}`)))
+  // 탭의 제목 (F23-f, WCAG 2.2의 2.4.2): 화면마다 그 화면의 이름이 먼저 오고 제품 이름이 뒤에 온다. 학생의 이름과 코드는 넣지 않는다(방문 기록, 작업 표시줄, PDF 파일 이름에 남는다).
+  // 실적 내보내기에서 서류를 고르면(둘째 탭부터) 그 서류의 이름이다: 탭에 적힌 말과 같아야 한다
+  const TITLE = { login: "로그인", home: "홈", schedule: "일정", students: "학생 목록", register: "학생 등록", case: "상담 및 검사 기록", student: "상담 및 검사 기록",
+    "assess-start": "검사 시작", "class-start": "학급 실시", result: "검사 결과", exports: "실적 내보내기", settings: "설정", me: "내 정보", assessments: "검사 관리", "assessment-new": "검사 등록", planned: "준비 중인 기능" }
+  const people = students.flatMap((one) => [one.name, one.display_code])
+  const wrongTitle = (r) => !r.title.endsWith(" - 이음노트") || (TITLE[r.name] !== undefined && r.title !== `${TITLE[r.name]} - 이음노트`) || people.some((word) => r.title.includes(word))
+    || (r.name.startsWith("exports-") && r.title !== `${r.tab} - 이음노트`)
+  check("탭의 제목이 화면마다 그 화면의 이름이고(실적 내보내기는 고른 서류의 이름) 학생의 이름과 코드가 없다", !rows.some(wrongTitle), rows.filter(wrongTitle).map((r) => `${r.name}: ${r.title}`))
   if (AXE) {
     const found = new Map()
     for (const r of rows) for (const v of r.axe || []) { const key = v.split(" ").slice(0, 2).join(" "); found.set(key, (found.get(key) || 0) + 1) }

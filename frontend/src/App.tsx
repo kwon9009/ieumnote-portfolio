@@ -3,6 +3,7 @@ import { Link, Route, Routes } from "react-router"
 import AppLayout from "./components/AppLayout"
 import RequireLogin from "./components/RequireLogin"
 import TestModeGuard from "./components/TestModeGuard"
+import { usePageTitle } from "./pageTitle"
 import AssessStartPage from "./pages/AssessStartPage"
 import DrawingFormPage from "./pages/DrawingFormPage"
 import AssessmentEditPage from "./pages/AssessmentEditPage"
@@ -30,6 +31,7 @@ import SetupPage from "./pages/SetupPage"
 
 // 주소 ↔ 화면 표. 로그인 화면은 누구나, 나머지는 문지기(RequireLogin)를 지나야 들어간다
 function App() {
+  usePageTitle() // 주소가 바뀌면 브라우저 탭의 제목을 그 화면의 이름으로 바꾼다 (F23-f)
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
