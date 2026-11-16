@@ -1,6 +1,7 @@
 import { Link, Route, Routes } from "react-router"
 
 import AppLayout from "./components/AppLayout"
+import ErrorBoundary from "./components/ErrorBoundary"
 import RequireLogin from "./components/RequireLogin"
 import TestModeGuard from "./components/TestModeGuard"
 import { usePageTitle } from "./pageTitle"
@@ -8,7 +9,7 @@ import AssessStartPage from "./pages/AssessStartPage"
 import DrawingFormPage from "./pages/DrawingFormPage"
 import AssessmentEditPage from "./pages/AssessmentEditPage"
 import AssessmentsPage from "./pages/AssessmentsPage"
-import AssessTakePage from "./pages/AssessTakePage"
+import AssessTakePage, { TakeTrouble } from "./pages/AssessTakePage"
 import CasePage from "./pages/CasePage"
 import ClassSessionPage from "./pages/ClassSessionPage"
 import ExportsPage from "./pages/ExportsPage"
@@ -38,15 +39,16 @@ function App() {
       <Route path="/setup" element={<SetupPage />} />
       <Route path="/restore" element={<RestorePage />} />  {/* 백업 파일에서 복원 (F16-c): 설치 직후 첫 등록 대신 */}  {/* 첫 등록 (F16): 상담사가 하나도 없을 때만 — 로그인 화면이 보낸다 */}
       {/* 학생 기기의 입구와 검사 화면 (F6): 로그인 없이 — 코드로 받은 실시 토큰만 쓴다 */}
-      <Route path="/go" element={<GoPage />} />
-      <Route path="/take" element={<AssessTakePage device />} />
+      {/* 학생이 보는 화면은 그리다 오류가 나면 화면째로 학생용 안내를 보인다 (F23-j). 전에는 화면이 통째로 비었다 */}
+      <Route path="/go" element={<ErrorBoundary fallback={<TakeTrouble device />}><GoPage /></ErrorBoundary>} />
+      <Route path="/take" element={<ErrorBoundary fallback={<TakeTrouble device />}><AssessTakePage device /></ErrorBoundary>} />
 
       {/* path 없는 Route: 주소를 차지하지 않고, 안쪽 화면들을 바깥에서 감싸기만 한다 */}
       <Route element={<RequireLogin />}>
         {/* 이 탭이 검사 중이면 문지기(TestModeGuard)가 그 검사 화면 말고는 열지 않는다 — 상담사 화면도, 다른 실시의 검사 화면도 */}
         <Route element={<TestModeGuard />}>
           {/* 학생 검사 화면(⑦): 상담사 틀(AppLayout) 밖에 둔다 — 머리말의 메뉴 · 이름 · 로그아웃이 보이지 않는다 */}
-          <Route path="/runs/:runId/take" element={<AssessTakePage />} />
+          <Route path="/runs/:runId/take" element={<ErrorBoundary fallback={<TakeTrouble />}><AssessTakePage /></ErrorBoundary>} />
           <Route element={<AppLayout />}>
             <Route path="/" element={<DashboardPage />} />  {/* 홈 = 대시보드 (P4 4-1): 로그인하면 오늘 먼저 볼 것 */}
             <Route path="/schedule" element={<SchedulePage />} />  {/* 월간 일정 (4-11) */}

@@ -6298,6 +6298,7 @@ p.assess-sheet {
   .registry,
   .registry-list,
   .planned,
+  .trouble,
   .settings,
   .code-page,
   .paper,
@@ -7189,6 +7190,16 @@ p.assess-sheet {
 
   .planned > h2 {
     margin-bottom: 16px;
+  }
+
+  /* 화면을 열지 못했을 때의 안내 (F23-j): 제목, 한 줄, 버튼 */
+  .trouble > h2 {
+    margin-bottom: 8px;
+  }
+
+  .trouble > p {
+    margin: 0 0 16px;
+    color: var(--ink-muted);
   }
 
   /* 종이 응답 입력, 코드 화면, 학급 실시 현황: 제목 줄 아래 선을 빼고 다른 화면과 같은 간격으로 */

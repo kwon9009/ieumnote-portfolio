@@ -421,4 +421,30 @@ function TestModeEnded({ runId }: { runId: string }) {
   )
 }
 
+// 학생이 보는 화면(검사 화면, 코드를 넣는 화면)을 그리다 오류가 났을 때 그 화면 대신 보이는 안내 (F23-j). App.tsx의 오류 경계가 쓴다.
+// 화면이 통째로 비는 대신 학생이 할 일을 알린다. '다시 열기'로 새로 불러오면 '다음'으로 넘긴 답 다음부터 이어진다.
+// 상담사 PC의 화면 실시(device가 아님)에서는 '종료는 선생님만'을 그대로 둔다. 이 탭은 검사 모드라서, 그 길이 없으면 상담사 화면으로 돌아갈 수 없다
+export function TakeTrouble({ device = false }: { device?: boolean }) {
+  const navigate = useNavigate()
+  const [exiting, setExiting] = useState(false) // '선생님 확인'(비밀번호) 칸을 열었는가
+  if (exiting) {
+    return (
+      <TakeFrame>
+        <CounselorExit finished={false} onCancel={() => setExiting(false)} onUnlocked={() => navigate("/students", { replace: true })} />
+      </TakeFrame>
+    )
+  }
+  return (
+    <TakeFrame onExit={device ? undefined : () => setExiting(true)}>
+      <div className="take-body" role="alert">
+        <p className="take-question">화면에 문제가 생겼어요.</p>
+        <p className="take-text">선생님께 알려 주세요. 다시 열면 하던 곳부터 이어져요.</p>
+        <div className="take-nav">
+          <button type="button" className="take-primary" onClick={() => window.location.reload()}>다시 열기</button>
+        </div>
+      </div>
+    </TakeFrame>
+  )
+}
+
 export default AssessTakePage

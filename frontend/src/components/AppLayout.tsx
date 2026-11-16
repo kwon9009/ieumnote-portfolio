@@ -8,6 +8,7 @@ import { confirmLeave, hasDraft } from "../draft"
 import { loadSettings } from "../settings"
 import type { CounselorOut, PendingAlerts } from "../types"
 import AlertsMenu from "./AlertsMenu"
+import ErrorBoundary, { ScreenTrouble } from "./ErrorBoundary"
 import ManageMenu from "./ManageMenu"
 import ServerCheck from "./ServerCheck"
 import ToastProvider from "./Toast"
@@ -205,7 +206,10 @@ function AppLayout() {
           )}
         </div>
         {/* 학생 목록 · 상담 화면 등이 이 자리에 들어간다. 홈은 알림 수(context)를 받아 바뀌면 다시 불러온다 */}
-        <Outlet context={alertsContext} />
+        {/* 화면 하나를 그리다 오류가 나면 이 자리에만 안내를 보인다 (F23-j). 사이드바는 그대로라 다른 메뉴로 갈 수 있고, 주소가 바뀌면 안내를 걷는다 */}
+        <ErrorBoundary resetKey={pathname} fallback={<ScreenTrouble />}>
+          <Outlet context={alertsContext} />
+        </ErrorBoundary>
       </main>
       </ToastProvider>
     </div>
