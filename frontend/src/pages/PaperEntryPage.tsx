@@ -25,6 +25,7 @@ function PaperEntryPage() {
   const [gate, setGate] = useState<number | null>(null) // 먼저 묻는 질문의 응답 (F23-e, P4 Screener). 그런 질문이 없는 검사는 늘 비어 있다
   const [loadError, setLoadError] = useState("")
   const [error, setError] = useState("")
+  const [asked, setAsked] = useState(false) // '채점'을 눌렀는데 빠진 문항이 있었는가 (F23-m). 그 뒤로는 지금 빠져 있는 문항을 그때그때 적어 보인다
   const [saving, setSaving] = useState(false) // 보내는 중이면 버튼을 잠근다
   const [deleting, setDeleting] = useState(false) // 이 실시를 지우는 중
   const [savedCount, setSavedCount] = useState(0) // 채점하기 도중 서버에 저장된 답 수 — 중간에 실패하면 0이 아니다
@@ -90,6 +91,11 @@ function PaperEntryPage() {
   const open = form.gate == null || (gate !== null && form.gate.continue_values.includes(gate))
   const gateMissing = form.gate != null && gate === null
   const missing = open ? form.items.filter((item) => entries[item.no] === undefined) : [] // 아직 입력하지 않은 문항
+  // '채점'을 눌렀는데 빠진 문항이 있었으면 그 뒤로는 지금 빠져 있는 문항을 적어 보인다 (F23-m).
+  // 전에는 누른 순간의 글이 그대로 남아, 빠진 문항을 채운 뒤에도 '아직 입력하지 않은 문항: 4번'이 '4 / 4문항 입력' 옆에 보였다
+  const missingText = asked && (gateMissing || missing.length > 0)
+    ? `아직 입력하지 않은 문항: ${[...(gateMissing ? ["첫 질문"] : []), ...missing.map((item) => `${item.no}번`)].join(", ")}`
+    : ""
   const firstEmpty = form.items.findIndex((item) => entries[item.no] === undefined) // 처음 열 때 초점을 둘 줄
   const columns = `minmax(0, 1fr) repeat(${form.options.length + 1}, 72px)` // 문항 글 + 보기마다 한 칸 + 빈칸
   // 면담형 검사 (F23-a, P4 Screener): 문항마다 보기가 다르거나 덧붙여 적는 말이 있다. 표 대신 문항마다 보기를 줄로 늘어놓는다
@@ -195,12 +201,14 @@ function PaperEntryPage() {
       return
     }
     if (gateMissing || missing.length > 0) {
-      setError(`아직 입력하지 않은 문항: ${[...(gateMissing ? ["첫 질문"] : []), ...missing.map((item) => `${item.no}번`)].join(", ")}`)
+      setAsked(true) // 빠진 문항을 적은 줄이 보인다(위의 missingText)
+      setError("")
       if (!gateMissing) {
         focusRow(firstEmpty)
       }
       return
     }
+    setAsked(false)
     setError("")
     setSaving(true)
     try {
@@ -389,7 +397,7 @@ function PaperEntryPage() {
           <span className="muted">채점이 끊겼습니다. 다시 채점해 주세요</span>
         )}
       </div>
-      {error && <p className="form-error">{error}</p>}
+      {(missingText || error) && <p className="form-error">{missingText || error}</p>}
     </section>
   )
 }
