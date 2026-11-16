@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react"
-import { useNavigate, useParams } from "react-router"
+import { Navigate, useNavigate, useParams } from "react-router"
 
-import { ApiError, clearTakeToken, getMe, getRunForm, getSavedEmail, login, saveAnswer, saveGate, submitRun, takeAnswer, takeForm, takeSubmit } from "../api"
+import { ApiError, clearTakeToken, getMe, getRunForm, getSavedEmail, getTakeToken, login, saveAnswer, saveGate, submitRun, takeAnswer, takeForm, takeSubmit } from "../api"
 import { endTestMode, startTestMode } from "../testMode"
 import type { AnswerIn, RunForm } from "../types"
 
@@ -31,10 +31,17 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
   const [error, setError] = useState("")
   const [exiting, setExiting] = useState(false) // '선생님 확인'(비밀번호) 칸을 열었는가
   const [ended, setEnded] = useState(false) // 비밀번호가 맞아 검사 모드를 끝냈는가
+  // 학생 기기의 표시(실시 토큰)가 없거나 더는 통하지 않아 코드를 넣는 화면으로 보내야 하는가 (F23-k). null이면 아니다. notice는 그 화면에 보일 까닭
+  // 전에는 "선생님께 새 코드를 받아 주세요"라는 글만 남고 새 코드를 넣을 곳이 없었다(/go를 다시 열어도 남은 표시 때문에 이 화면으로 돌아왔다)
+  const [lost, setLost] = useState<{ notice?: string } | null>(null)
 
   // 처음 그려진 뒤 한 번: 문항(과 이미 저장한 답)을 불러온다
   useEffect(() => {
     async function load() {
+      if (device && getTakeToken() === null) {
+        setLost({}) // 코드를 넣지 않고 이 주소를 연 기기. 서버에 묻지 않고 코드를 넣는 화면으로 보낸다
+        return
+      }
       try {
         const loaded = device ? await takeForm() : await getRunForm(runId)
         if (!device) {
@@ -62,6 +69,10 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
       } catch (err) {
         if (err instanceof ApiError && err.status === 409) {
           setStep("done") // 이미 제출한 검사 (마친 뒤 새로고침 등) — 마친 화면을 그대로 보여 준다
+        } else if (device && err instanceof ApiError && err.status === 401) {
+          // 표시가 통하지 않는다(코드를 다시 만들었거나 시간이 지났다). 이 탭의 표시를 지우고 코드를 넣는 화면으로 보낸다 (F23-k)
+          clearTakeToken()
+          setLost({ notice: err.message })
         } else {
           setLoadError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
         }
@@ -86,6 +97,10 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
 
   const openExit = device ? undefined : () => setExiting(true) // 학생 기기엔 '종료는 선생님만'이 없다 — 상담사 PC가 따로 있다
 
+  if (lost !== null) {
+    // Navigate : 그려지는 순간 그 주소로 옮긴다. state는 옮겨 간 화면이 useLocation().state로 받는다. replace라서 '뒤로'로 이 화면에 돌아오지 않는다
+    return <Navigate to="/go" replace state={lost} />
+  }
   if (ended) {
     return <TestModeEnded runId={runId} />
   }
@@ -222,7 +237,13 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
         setIndex(index + 1)
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      if (device && err instanceof ApiError && err.status === 401) {
+        // 답하는 도중에 표시가 끊겼다. 불러올 때와 같이 코드를 넣는 화면으로 보낸다. 새 코드를 넣으면 '다음'으로 넘긴 답 다음부터 이어진다 (F23-k)
+        clearTakeToken()
+        setLost({ notice: err.message })
+      } else {
+        setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      }
     } finally {
       setSaving(false)
     }

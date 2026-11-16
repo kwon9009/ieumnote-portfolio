@@ -1,10 +1,11 @@
 // 화면 실시 흐름 (F23-g): 학생이 보는 검사 화면을 처음부터 끝까지 사람처럼 눌러 본다. 기준에 못 미치면 종료 코드 1.
-// 길 넷을 차례로 간다. 모두 seed의 한 학생(3-3-21 류한결)에게 검사 시작 화면에서 '화면 실시'로 시작한다.
+// 길 다섯을 차례로 간다. 모두 seed의 한 학생(3-3-21 류한결)에게 검사 시작 화면에서 '화면 실시'로 시작한다.
 //  1. GAD-7: 안내, 문항 일곱, 검사 모드의 잠금과 이어서 하기(도중에 주소로 다른 화면에 가 본다), 마친 화면, 선생님 확인(틀린 비밀번호와 맞는 비밀번호), 결과의 총점
 //  2. P4 Screener, 첫 질문에 '아니요': 문항을 묻지 않고 마치고, 그 실시가 기록으로 남는다(요구 사항 2026-11-16)
 //  3. P4 Screener, 첫 질문에 '예': 문항 넷과 덧붙여 적는 말, 결과의 위험 구분
 //  4. P4 Screener, '예'로 답하다가 첫 질문으로 돌아가 '아니요'로 바꿈: 앞서 한 답과 바꾼 기록이 남는다
-// 실시 넷을 남긴다(위기 응답은 고르지 않아 알림은 생기지 않는다). seed 직후의 DB가 기준이고, 이 PC의 개발 서버에서만 돌린다.
+//  5. GAD-7, '이 문항은 넘어갈게요'(F23-k): 건너뛴 문항으로 돌아가 답하기, 건너뛴 채로 이어서 하기, 마지막 문항을 건너뛰고 마치기, 결과의 '무응답'과 총점 없음
+// 실시 다섯을 남긴다(위기 응답은 고르지 않아 알림은 생기지 않는다). seed 직후의 DB가 기준이고, 이 PC의 개발 서버에서만 돌린다.
 import { spawn } from "node:child_process"
 import { rmSync } from "node:fs"
 import { resolve } from "node:path"
@@ -17,7 +18,7 @@ const NOTE = "화면 실시 흐름 점검" // 덧붙여 적는 칸에 넣는 글
 const STOPPED = "자해 생각 없다고 답함" // 첫 질문에 '아니요'라고 답한 실시의 이름(data/assessments/p4_screener.json의 gate.stop.label)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const host = new URL(BASE).hostname
-if (host !== "127.0.0.1" && host !== "localhost") { console.log("이 PC의 개발 서버에서만 돌립니다(실시 넷을 남깁니다). BASE:", BASE); process.exit(1) } // heavy.mjs와 같은 규칙
+if (host !== "127.0.0.1" && host !== "localhost") { console.log("이 PC의 개발 서버에서만 돌립니다(실시 다섯을 남깁니다). BASE:", BASE); process.exit(1) } // heavy.mjs와 같은 규칙
 try { rmSync(PROFILE, { recursive: true, force: true }) } catch { /* 앞 실행의 Edge가 아직 잡고 있으면 그대로 쓴다 */ }
 spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdio: "ignore" })
 let ws, id = 0, total = 0, passed = 0; const pending = new Map(), errors = []
@@ -36,6 +37,7 @@ const lines = (selector) => evaluate(`(() => { const el = document.querySelector
 const pick = (label) => press(`${byText(".take-option", label)}?.querySelector('input')`, `보기 ${label}`) // 보기 하나를 고른다
 const next = () => press("document.querySelector('.take-nav .take-primary')", "다음") // '시작할게요', '다음', '다 마쳤어요'
 const previous = () => press(byText(".take-nav .link-button", "← 이전 문항"), "이전 문항")
+const skip = () => press("document.querySelector('.take-skip')", "이 문항은 넘어갈게요")
 const counted = (text) => waitFor(`document.querySelector('.take-count')?.innerText === ${JSON.stringify(text)}`) // 그 문항이 뜰 때까지
 const look = () => evaluate(`({ count: document.querySelector('.take-count')?.innerText ?? null, question: document.querySelector('.take-question')?.innerText ?? null,
   options: [...document.querySelectorAll('.take-option')].map((o) => o.innerText.trim() + (o.querySelector('input').checked ? ' (고름)' : '')), skip: !!document.querySelector('.take-skip'),
@@ -65,7 +67,7 @@ async function unlock(password) {
 async function result() {
   await press(byText(".take-ended .take-primary", "결과 보기"), "결과 보기")
   if (!(await waitFor("!location.pathname.endsWith('/take') && !!document.querySelector('.result-items .result-answer')"))) throw new Error("결과 화면이 열리지 않음")
-  return evaluate(`({ category: document.querySelector('.result-category')?.innerText ?? null, total: document.querySelector('.result-total-number')?.innerText ?? null,
+  return evaluate(`({ category: document.querySelector('.result-category')?.innerText ?? null, total: document.querySelector('.result-total-number')?.innerText ?? null, small: document.querySelector('.result-small')?.innerText ?? null,
     rows: [...document.querySelectorAll('.result-items > li')].map((li) => ({ answer: li.querySelector('.result-answer').innerText.trim(), note: li.querySelector('.result-note-text')?.innerText ?? null, history: li.querySelector('.result-history')?.innerText ?? null })) })`)
 }
 
@@ -164,7 +166,31 @@ try {
   check("문항에 답하다가 첫 질문으로 돌아가면 앞서 고른 답이 보이고, '아니요'로 바꾼 실시에는 앞서 한 답과 바꾼 기록이 남는다",
     again1.options.join() === "아니요,예 (고름)" && againGate.options.join() === "아니요,예 (고름)" && changed.category === STOPPED && changed.rows.map((row) => row.answer).join() === "아니요,예,묻지 않음,묻지 않음,묻지 않음"
     && (changed.rows[0].history ?? "").includes("예") && after.length === before + 4, { again1: again1.options, againGate: againGate.options, changed, runs: after.length - before })
-  check("이 흐름에서 위기 알림이 생기지 않았고 화면 오류가 없다", after.slice(0, 4).every((run) => run.alert_level === null) && errors.length === 0, { alerts: after.slice(0, 4).map((run) => run.alert_level), errors: errors.slice(0, 3) })
+
+  // 5. GAD-7, 건너뛰기 (F23-k): 1번은 보기를 골랐다가 건너뛰고 돌아가서 답한다. 2번과 마지막 7번은 건너뛴 채로 마친다
+  await start("GAD-7")
+  await next(); await counted("1 / 7")
+  await press("document.querySelectorAll('.take-option input')[1]", "GAD-7 1번"); const chosen = await look()
+  await skip(); await counted("2 / 7"); await previous(); await counted("1 / 7"); const emptied = await look()
+  check("'이 문항은 넘어갈게요'를 누르면 골라 둔 보기를 지우고 다음 문항으로 넘어간다(돌아가 보면 고른 것이 없고 '다음'이 잠겨 있다)",
+    chosen.skip === true && chosen.options.filter((option) => option.endsWith("(고름)")).length === 1 && emptied.options.every((option) => !option.endsWith("(고름)")) && emptied.locked === true, { chosen: chosen.options, emptied })
+  await press("document.querySelectorAll('.take-option input')[2]", "GAD-7 1번 다시"); await next(); await counted("2 / 7")
+  await skip(); await counted("3 / 7")
+  await go("/students") // 화면을 새로 불러온다. 건너뛴 2번도 저장한 문항이므로 3번부터 이어져야 한다
+  await waitFor("location.pathname.endsWith('/take') && !!document.querySelector('.take-nav .take-primary')"); await sleep(500)
+  const reopened = await look()
+  if (reopened.count !== "3 / 7") { check("건너뛴 문항도 저장되어, 새로 불러오면 그 다음 문항부터 이어진다", false, reopened); throw new Error("검사 화면이 3번 문항으로 이어지지 않아 여기서 멈춥니다") }
+  for (const index of [2, 3, 4, 5]) { await counted(`${index + 1} / 7`); await press("document.querySelectorAll('.take-option input')[0]", `GAD-7 ${index + 1}번`); await next() }
+  await counted("7 / 7"); const lastItem = await look(); await skip()
+  await waitFor("!document.querySelector('.take-option') && !!document.querySelector('.take-body .take-text')")
+  const skippedDone = await lines(".take-body")
+  check("건너뛴 문항도 저장되어 새로 불러오면 그 다음 문항부터 이어지고, 마지막 문항을 건너뛰어도 검사를 마친다", reopened.count === "3 / 7" && lastItem.button === "다 마쳤어요" && lastItem.locked === true && skippedDone === done, { reopened: reopened.count, lastItem, skippedDone })
+  await unlock(PASSWORD)
+  const skipped = await result(), last = await history()
+  check("결과에서 건너뛴 문항은 '무응답', 돌아가서 답한 문항은 그 답과 바꾼 기록으로 보이고, 총점은 내지 않는다(GAD-7은 무응답 규칙이 없어 한 문항만 건너뛰어도 총점이 없다)",
+    skipped.total === null && skipped.small === "총점 없음, 무응답 2개" && skipped.rows.map((row) => row.answer).join() === "2주 중 절반 이상 방해 받았다,무응답,전혀 방해 받지 않았다,전혀 방해 받지 않았다,전혀 방해 받지 않았다,전혀 방해 받지 않았다,무응답"
+    && (skipped.rows[0].history ?? "").includes("무응답") && last.length === before + 5, { skipped, runs: last.length - before })
+  check("이 흐름에서 위기 알림이 생기지 않았고 화면 오류가 없다", last.slice(0, 5).every((run) => run.alert_level === null) && errors.length === 0, { alerts: last.slice(0, 5).map((run) => run.alert_level), errors: errors.slice(0, 3) })
   console.log(`\n${passed}/${total} checks passed`)
   if (passed !== total) process.exitCode = 1
 } catch (err) {

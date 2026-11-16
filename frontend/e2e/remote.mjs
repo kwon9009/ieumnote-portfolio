@@ -1,7 +1,10 @@
 // 학생 기기로 하는 실시의 흐름 (F23-i): 다른 기기에서 실시와 학급 실시를 상담사 PC와 학생 기기 두 창으로 처음부터 끝까지 눌러 본다. 기준에 못 미치면 종료 코드 1.
 // 학생 기기는 상담사 로그인이 없는 따로 떨어진 창이고 휴대폰 크기(390x844, 터치)다. 안내 글의 '태블릿, 휴대폰, 옆 PC' 가운데 가장 좁은 화면이다.
 //  1. 다른 기기에서 실시: seed의 한 학생(3-3-21 류한결)에게 GAD-7. 코드 발급, 학생 기기에서 /go에 코드, 문항 일곱, 상담사 화면의 진행 표시, 제출 뒤 결과, 쓴 코드는 다시 안 열림
+//     도중에 상담사가 코드를 다시 만든다(F23-k): 학생 기기는 까닭과 함께 코드를 넣는 화면으로 돌아가고, 새 코드를 넣으면 넘긴 답 다음부터 이어진다
 //  2. 학급 실시: 그 학생의 반(3학년 3반)에 GAD-7 세션. 세션 코드, 출석번호 고르기, 문항 일곱, 상담사 화면의 그 학생 줄, 제출한 번호는 다시 못 고름, 닫은 세션의 코드
+//     도중에 같은 기기에서 /go를 다시 연다(F23-k, 다음 학생이 그 자리에 앉은 경우): 앞의 검사가 이어서 열리지 않는다. 세션 코드와 번호를 다시 넣으면 이어진다
+//  끝으로 코드 없이 /take를 연다(F23-k): 코드를 넣는 화면으로 간다
 // 학생 기기의 화면마다 가로 넘침과 누르는 곳의 크기(높이 40px, 폭 24px. 결정 99)를 잰다.
 // 실시 둘과 닫은 세션 하나를 남긴다(위기 응답은 고르지 않아 알림은 생기지 않는다). seed 직후의 DB가 기준이고, 이 PC의 개발 서버에서만 돌린다.
 import { spawn } from "node:child_process"
@@ -23,6 +26,8 @@ function check(name, ok, detail = "") { total++; if (ok) passed++; console.log(`
 const byText = (selector, text) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((el) => el.innerText.trim() === ${JSON.stringify(text)})`
 const authed = (path) => `fetch(${JSON.stringify(path)}, { headers: { Authorization: 'Bearer ' + localStorage.getItem('ieumnote.token') } }).then((r) => r.json())`
 const PRIMARY = "document.querySelector('.take-nav .take-primary')" // 학생 화면의 '시작할게요', '다음', '다 마쳤어요'
+const KEPT = "sessionStorage.getItem('ieumnote.take') !== null" // 학생 기기의 탭에 실시 표시(토큰)가 남아 있는가. 이름은 src/api.ts의 TAKE_KEY
+const CODE_SCREEN = "location.pathname === '/go' && !!document.querySelector('.go-code')" // 코드를 넣는 화면인가
 
 // 창 하나(또는 브라우저 자체)에 붙어 그 창에서 쓰는 동작들을 돌려준다. 이 검사는 창 둘을 함께 다룬다
 async function connect(url) {
@@ -118,14 +123,31 @@ try {
   const opened = await phone.waitFor(`location.pathname === '/take' && !!${PRIMARY}`); await sleep(500) // 개발 서버에서는 화면이 문항을 두 번 불러온다
   const intro = { text: await phone.lines(".take-body"), exit: await phone.evaluate("!!document.querySelector('.take-exit')"), menu: await phone.evaluate("document.querySelectorAll('.app-nav, .app-header').length") }; await size("안내")
   check("학생 기기: 6자리가 아닌 코드는 그 자리에서 알리고, 맞는 코드를 치면 상담사 메뉴와 '종료는 선생님만'이 없는 검사 화면이 열린다", short === "숫자 6자리를 입력해 주세요." && opened && (intro.text ?? "").includes("모두 7문항") && !intro.exit && intro.menu === 0, { short, opened, intro })
-  let following = false
-  await answer("다른 기기에서 실시", [1, 2, 0, 3, 1, 0, 2], async () => { following = await desk.waitFor("document.querySelector('.code-status')?.innerText.startsWith('답하는 중, 2 / 7문항')", 9000) }) // 더하면 9. 상담사 화면은 3초마다 묻는다
-  check("상담사의 코드 화면이 학생의 진행을 따라간다('답하는 중, 2 / 7문항')", following, await desk.lines(".code-status"))
+  let current = issued.code // 지금 살아 있는 코드. 도중에 다시 만들면 바뀐다
+  await answer("다른 기기에서 실시", [1, 2, 0, 3, 1, 0, 2], async () => { // 더하면 9. 상담사 화면은 3초마다 묻는다
+    const following = await desk.waitFor("document.querySelector('.code-status')?.innerText.startsWith('답하는 중, 2 / 7문항')", 9000)
+    check("상담사의 코드 화면이 학생의 진행을 따라간다('답하는 중, 2 / 7문항')", following, await desk.lines(".code-status"))
+    // 상담사가 코드를 다시 만든다. 학생 기기의 표시는 그 순간부터 통하지 않는다 (F23-k)
+    await desk.press(byText(".code-actions .line-button", "코드 재발급"), "코드 재발급")
+    await desk.waitFor(`(() => { const now = (document.querySelector('.code-big')?.innerText ?? '').split(' ').join(''); return now.length === 6 && now !== ${JSON.stringify(issued.code)} })()`)
+    current = ((await desk.lines(".code-big")) ?? "").split(" ").join("")
+    await phone.waitFor("document.querySelector('.take-count')?.innerText === '3 / 7'")
+    await phone.press("document.querySelectorAll('.take-option input')[0]", "3번 문항의 보기"); await phone.press(PRIMARY, "다음")
+    const back = await phone.waitFor(CODE_SCREEN, 5000)
+    const cut = { back, notice: await phone.lines(".take-body .form-error"), kept: await phone.evaluate(KEPT) }; if (back) await size("코드가 끊긴 뒤")
+    check("상담사가 코드를 다시 만들면, 답하던 학생 기기는 까닭과 함께 코드를 넣는 화면으로 돌아가고 그 기기에 앞의 표시가 남지 않는다", back && cut.notice === "코드의 시간이 지났어요. 선생님께 새 코드를 받아 주세요." && cut.kept === false, { ...cut, screen: await phone.lines(".take-body") })
+    if (!back) throw new Error("학생 기기가 코드를 넣는 화면으로 돌아가지 않아 여기서 멈춥니다")
+    await phone.fill(".go-code", current); await phone.press(PRIMARY, "시작할게요") // 돌아온 그 화면에 새 코드를 넣는다
+    const again = await phone.waitFor("location.pathname === '/take' && !!document.querySelector('.take-count')"); await sleep(500) // 개발 서버에서는 화면이 문항을 두 번 불러온다
+    const resumed = { again, count: await phone.lines(".take-count"), picked: await phone.evaluate("document.querySelectorAll('.take-option input:checked').length") }
+    check("그 화면에 새 코드를 넣으면 넘긴 답 다음 문항부터 이어진다(안내부터 다시 하지 않는다)", again && resumed.count === "3 / 7" && resumed.picked === 0, resumed)
+    if (resumed.count !== "3 / 7") throw new Error("새 코드로 검사가 3번 문항부터 이어지지 않아 여기서 멈춥니다")
+  })
   const done = await phone.lines(".take-body"); await size("마친 화면")
   const moved = await desk.waitFor("!location.pathname.endsWith('/code') && !!document.querySelector('.result-total-number')", 10000)
   const score = await desk.lines(".result-total-number")
   check("학생 기기의 마친 화면에는 점수가 없고, 상담사 화면은 제출과 함께 결과로 넘어가 총점을 보인다", done === "다 마쳤어요. 끝까지 해 줘서 고마워요. / 기기를 선생님께 돌려주세요." && moved && score === "9", { done, moved, score })
-  await enter(issued.code); await phone.waitFor("!!document.querySelector('.take-body .form-error')")
+  await enter(current); await phone.waitFor("!!document.querySelector('.take-body .form-error')")
   const reused = await phone.lines(".take-body .form-error")
   check("한 번 연 코드는 다시 열리지 않는다", (reused ?? "").startsWith("이미"), reused)
 
@@ -150,7 +172,22 @@ try {
   if (!(await phone.waitFor(`location.pathname === '/take' && !!${PRIMARY}`))) throw new Error("출석번호를 골라도 검사 화면이 열리지 않음")
   await sleep(500)
   let joined = null
-  await answer("학급 실시", [0, 1, 0, 1, 0, 1, 0], async () => { await desk.waitFor(`(${ROW} ?? '').includes('답하는 중, 2 / 7문항')`, 15000); joined = await row() }) // 더하면 3
+  await answer("학급 실시", [0, 1, 0, 1, 0, 1, 0], async () => { // 더하면 3
+    await desk.waitFor(`(${ROW} ?? '').includes('답하는 중, 2 / 7문항')`, 15000); joined = await row()
+    // 같은 기기에서 /go를 다시 연다. 도중에 떠난 학생의 자리에 다음 학생이 앉아 주소를 친 경우와 같다 (F23-k). 전에는 앞 학생의 검사가 이어서 열렸다
+    await phone.go("/go"); const fresh = await phone.waitFor(CODE_SCREEN, 5000)
+    const restart = { fresh, path: await phone.evaluate("location.pathname"), kept: await phone.evaluate(KEPT), screen: await phone.lines(".take-body") }
+    check("검사 도중에 같은 기기에서 /go를 다시 열면 앞의 검사가 이어서 열리지 않고 코드를 넣는 화면이 나온다(그 기기에 앞의 표시가 남지 않는다)", fresh && restart.kept === false && !(restart.screen ?? "").includes("/ 7"), restart)
+    if (!fresh) throw new Error("학생 기기에 코드를 넣는 화면이 나오지 않아 여기서 멈춥니다")
+    // 그 학생이 돌아온 경우: 세션 코드와 자기 번호를 다시 넣는다
+    await phone.fill(".go-code", session.code); await phone.press(PRIMARY, "시작할게요"); await phone.waitFor("!!document.querySelector('.go-numbers')")
+    const mine = await seat()
+    await phone.press(byText(".go-number", NUMBER), `출석번호 ${NUMBER}`)
+    const again = await phone.waitFor("location.pathname === '/take' && !!document.querySelector('.take-count')"); await sleep(500)
+    const rejoined = { again, seat: mine?.status ?? null, count: await phone.lines(".take-count") }
+    check("그 학생이 세션 코드와 자기 번호를 다시 넣으면 넘긴 답 다음 문항부터 이어진다", again && rejoined.seat === "joined" && rejoined.count === "3 / 7", rejoined)
+    if (rejoined.count !== "3 / 7") throw new Error("번호를 다시 골라도 검사가 3번 문항부터 이어지지 않아 여기서 멈춥니다")
+  })
   const submitted = await desk.waitFor("!!document.querySelector('.class-row[data-status=done] a')", 15000)
   const finished = { row: await row(), status: await desk.lines(".code-status") }
   check("번호를 고르면 검사 화면이 열리고, 상담사 화면의 그 학생 줄이 '답하는 중'에서 '제출'과 점수로 바뀐다", (joined ?? "").includes("답하는 중, 2 / 7문항") && submitted && (finished.row ?? "").includes("제출") && (finished.row ?? "").includes("3 정상 수준") && finished.status.startsWith("제출 1 / 참여 1"), { joined, finished })
@@ -162,6 +199,10 @@ try {
   await enter(session.code); await phone.waitFor("!!document.querySelector('.take-body .form-error')")
   const refused = await phone.lines(".take-body .form-error")
   check("세션을 닫으면 그 코드로는 새로 들어올 수 없다", closed.startsWith("닫은 세션입니다") && (refused ?? "").startsWith("코드가 맞지 않거나 시간이 지났어요"), { closed, refused })
+  // 코드를 넣지 않은 기기가 검사 화면의 주소를 바로 연 경우 (F23-k). 전에는 서버의 영어 문구만 보였다
+  await phone.go("/take"); const direct = await phone.waitFor(CODE_SCREEN, 5000)
+  const bare = await phone.lines(".take-body")
+  check("코드 없이 검사 화면의 주소(/take)를 열면 코드를 넣는 화면으로 간다", direct && (bare ?? "").startsWith("선생님이 알려 준 코드를 넣어 주세요."), { path: await phone.evaluate("location.pathname"), screen: bare })
 
   const bad = sizes.filter((one) => one.overflow > 0 || one.small.length > 0)
   check(`학생 기기의 화면 ${sizes.length}곳(휴대폰 ${PHONE.width}x${PHONE.height}, 터치)이 옆으로 넘치지 않고, 누르는 곳은 높이 40px에 폭 24px 이상이다`, bad.length === 0, bad.map((one) => `${one.screen}: 넘침 ${one.overflow}px ${one.small.join(", ")}`).join(" | "))
