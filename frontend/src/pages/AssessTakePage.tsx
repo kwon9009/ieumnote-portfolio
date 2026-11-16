@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react"
 import { Navigate, useNavigate, useParams } from "react-router"
 
-import { ApiError, clearTakeToken, getMe, getRunForm, getSavedEmail, getTakeToken, login, saveAnswer, saveGate, submitRun, takeAnswer, takeForm, takeSubmit } from "../api"
+import { ApiError, clearTakeToken, getMe, getRunForm, getSavedEmail, getTakeToken, login, saveAnswer, saveGate, submitRun, takeAnswer, takeForm, takeStatus, takeSubmit } from "../api"
 import { endTestMode, startTestMode } from "../testMode"
 import type { AnswerIn, RunForm } from "../types"
 
@@ -9,6 +9,8 @@ import type { AnswerIn, RunForm } from "../types"
 type Draft = { value: number | null; note: string }
 
 const EMPTY_DRAFT: Draft = { value: null, note: "" }
+
+const TAKE_POLL_MS = 15_000 // 학생 기기가 '이 검사를 아직 해도 되는가'를 묻는 간격 (F23-l)
 
 // 학생 검사 화면(⑦) '마음 체크인' — design/AssessNote.dc.html (시안의 문답형 말투는 쓰지 않는다, 결정 98. 문항을 그대로 보이고 보기에서 고른다)
 // 상담사 틀(AppLayout) 밖이라 메뉴가 없다. 위기 응답에도 화면은 똑같이 넘어간다 — 서버가 점수 · 위기 여부를 보내지 않으므로
@@ -94,6 +96,41 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
     window.addEventListener("beforeunload", warn)
     return () => window.removeEventListener("beforeunload", warn) // 화면을 떠나거나 다 마치면 떼어 낸다
   }, [answering])
+
+  // 학생 기기 (F23-l, 결정 134): 이 검사를 아직 해도 되는지 15초마다, 그리고 가려졌던 탭이 다시 보일 때 서버에 묻는다.
+  // 상담사가 학급 세션을 닫았거나 코드를 다시 만들었으면(401) 학생이 아무것도 누르지 않아도 이 화면을 닫고 코드를 넣는 화면으로 보낸다.
+  // 서버가 거절하는 것만으로는 모자라다: 화면에 떠 있는 문항과 '이전 문항'으로 보이는 답은 이 탭에 그대로 남아,
+  // 검사 화면을 띄워 둔 채 떠난 학생의 답을 다음 학생이 넘겨 볼 수 있다. 화면이 닫히면 그 답도 이 탭에서 사라진다.
+  // 연결이 끊겨 묻지 못한 것은 넘어간다(다음에 다시 묻는다)
+  const watching = device && form !== null && step !== "done" && lost === null
+  useEffect(() => {
+    if (!watching) {
+      return
+    }
+    let stale = false // 이 화면을 떠난 뒤에 도착한 응답은 버린다
+    async function ask() {
+      try {
+        await takeStatus()
+      } catch (err) {
+        if (!stale && err instanceof ApiError && err.status === 401) {
+          clearTakeToken()
+          setLost({ notice: err.message })
+        }
+      }
+    }
+    function whenShown() {
+      if (document.visibilityState === "visible") {
+        ask()
+      }
+    }
+    const timer = setInterval(ask, TAKE_POLL_MS)
+    document.addEventListener("visibilitychange", whenShown)
+    return () => {
+      stale = true
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange", whenShown)
+    }
+  }, [watching])
 
   const openExit = device ? undefined : () => setExiting(true) // 학생 기기엔 '종료는 선생님만'이 없다 — 상담사 PC가 따로 있다
 

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Query, Session
 
 from .core.security import decode_access_token, decode_take_token
 from .database import get_db
-from .models import Assessment, AssessmentRun, AuditLog, Case, Counselor, Memo, RiskAlert, SessionNote, Student, RunCode
+from .models import Assessment, AssessmentRun, AuditLog, Case, ClassSession, Counselor, Memo, RiskAlert, SessionNote, Student, RunCode
 
 # 요청 머리말(Authorization: Bearer <로그인 토큰>)에서 토큰을 꺼내는 도구
 # 토큰이 아예 없으면 401. tokenUrl은 /docs의 Authorize 버튼이 로그인할 주소
@@ -182,17 +182,31 @@ def get_open_run(run: Annotated[AssessmentRun, Depends(get_my_run)]) -> Assessme
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 제출한 검사입니다.")
     return run
 
+# 상담사가 학급 세션을 닫은 뒤 학생 기기가 받는 문구 (F23-l). 학생 화면은 이 글을 코드를 넣는 화면에 보인다
+TAKE_SESSION_CLOSED = "검사 시간이 끝났어요. 지금까지 답한 것은 저장되어 있어요. 다 못 했으면 선생님께 말해 주세요."
+
+
 def get_take_run(
         token: Annotated[str, Depends(oauth2_scheme)],
         db: Annotated[Session, Depends(get_db)],
 ) -> AssessmentRun:
-    """학생 기기의 실시 토큰(F6)으로 그 실시를 돌려준다. 코드를 다시 만들었거나(옛 코드 줄이 없다) 시간이 지났으면 401 — 학생 말투로."""
+    """학생 기기의 실시 토큰(F6)으로 그 실시를 돌려준다. 코드를 다시 만들었거나(옛 코드 줄이 없다) 시간이 지났으면 401이다. 문구는 학생 말투로.
+
+    학급 실시(F7)의 세션을 상담사가 닫았으면 그것도 401이다 (F23-l, 결정 134): '세션 닫기'가 답하던 학생의 화면까지 끝낸다.
+    전에는 닫은 뒤에도 세션 만료(연 지 3시간)까지 통해서, 검사 화면을 띄워 둔 채 떠난 컴퓨터실 PC를 다음 학생이 그대로 이어 볼 수 있었다.
+    저장한 답은 그대로 남는다. 그 실시는 상담사가 자기 화면에서 이어서 마칠 수 있다(화면 실시의 주소, routers/runs.py).
+    """
     claims = decode_take_token(token)
     code = db.query(RunCode).filter(RunCode.run_id == claims[0]).first() if claims is not None else None
     if code is None or code.key != claims[1]:  # 코드를 다시 만들면 key가 바뀐다 — 옛 토큰은 여기서 걸린다
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="코드의 시간이 지났어요. 선생님께 새 코드를 받아 주세요.",
                             headers={"WWW-Authenticate": "Bearer"})
-    return code.run
+    run = code.run
+    if run.session_id is not None:  # 학급 실시로 만든 실시: 그 세션이 닫혔는지 요청마다 본다
+        session = db.get(ClassSession, run.session_id)
+        if session is not None and session.closed_at is not None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=TAKE_SESSION_CLOSED, headers={"WWW-Authenticate": "Bearer"})
+    return run
 
 
 def get_take_open_run(run: Annotated[AssessmentRun, Depends(get_take_run)]) -> AssessmentRun:

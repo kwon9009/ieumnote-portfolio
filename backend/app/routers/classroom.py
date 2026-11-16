@@ -141,7 +141,11 @@ def close_session(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """세션 닫기: 더는 참여하지 못한다. 답하던 학생은 제출까지는 된다(실시 토큰은 세션 만료까지)."""
+    """세션 닫기: 더는 참여하지 못하고, 답하던 학생의 화면도 끝난다 (F23-l, 결정 134. 전에는 답하던 학생은 제출까지 됐다).
+
+    여기서는 닫은 시각만 적는다. 학생 기기의 요청은 그때부터 deps.get_take_run이 거절한다(학생 기기는 15초마다 묻다가 스스로 닫힌다).
+    저장한 답은 남고, 마치지 못한 실시는 상담사가 그 실시의 기록에서 '이어서 실시'로 마칠 수 있다.
+    """
     if session.closed_at is None:
         session.closed_at = now_kst()
         db.add(AuditLog(counselor_id=counselor.id, action="close_session", target_type="session", target_id=session.id))

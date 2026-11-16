@@ -955,6 +955,12 @@ export function takeSubmit(): Promise<void> {
     return takeFetch<void>("/api/take/submit", { method: "POST" })
 }
 
+// 학생 기기가 이 검사를 아직 해도 되는지 묻는다 (F23-l). 안 되면 401이고 문구는 서버의 것이다:
+// 코드를 다시 만들었거나, 시간이 지났거나, 상담사가 학급 세션을 닫았다
+export function takeStatus(): Promise<{ finished: boolean }> {
+    return takeFetch<{ finished: boolean }>("/api/take/status")
+}
+
 // ── 축어록 (F12, 결정 23) ──
 // 화면 한 번에: 회기 · 학생 · 녹음 동의 · 엔진 상태 · 축어록(없으면 null). 변환 중엔 3초마다 다시 부른다
 export function getTranscriptPage(noteId: number | string): Promise<TranscriptPage> {

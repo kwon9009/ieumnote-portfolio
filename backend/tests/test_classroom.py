@@ -128,11 +128,62 @@ def test_wrong_numbers_other_counselors_students_and_closed_sessions(client, log
     assert closed.status_code == 200 and closed.json()["closed_at"] is not None
     assert join(client, session["code"], 8).status_code == 404  # 닫힌 뒤 새 참여는 안 된다
     assert client.post("/api/go", json={"code": session["code"]}).status_code == 404
-    assert client.get("/api/take/form", headers=nine).status_code == 200  # 답하던 학생은 제출까지 된다
+    cut = client.get("/api/take/form", headers=nine)  # 답하던 학생의 화면도 끝난다 (F23-l, 결정 134. 전에는 제출까지 됐다)
+    assert cut.status_code == 401 and cut.json()["detail"].startswith("검사 시간이 끝났어요")
     assert client.get("/api/class-sessions", headers=me).json() == []
     assert client.post(f"/api/class-sessions/{session['id']}/close", headers=me).status_code == 200  # 또 닫아도 그대로
     actions = [row.action for row in db.query(AuditLog).filter(AuditLog.target_type == "session").order_by(AuditLog.id).all()]
     assert actions == ["create_session", "close_session"]
+
+
+def test_closing_the_session_ends_the_screens_of_students_still_answering(client, login_as, db, class_2_1):
+    """'세션 닫기'는 답하던 학생의 화면까지 끝낸다 (F23-l, 결정 134): 그 학생 기기의 요청은 모두 401이고, 저장한 답은 남는다.
+    마친 학생의 결과는 그대로이고, 마치지 못한 실시는 상담사가 화면 실시의 주소로 이어서 마친다."""
+    me = login_as(ME)
+    session = open_session(client, me)
+    haru = take_headers(client, session["code"], 7)  # 끝까지 하고 제출하는 학생
+    nine = take_headers(client, session["code"], 9)  # 세 문항까지 답한 학생
+    for no in range(1, 8):
+        assert client.put(f"/api/take/answers/{no}", json={"value": 1}, headers=haru).status_code == 204
+    assert client.post("/api/take/submit", headers=haru).status_code == 204
+    for no in range(1, 4):
+        assert client.put(f"/api/take/answers/{no}", json={"value": 2}, headers=nine).status_code == 204
+    assert client.get("/api/take/status", headers=nine).json() == {"finished": False}  # 닫기 전에는 통한다
+    assert client.post(f"/api/class-sessions/{session['id']}/close", headers=me).status_code == 200
+    for method, path, body in (("GET", "/api/take/status", None), ("GET", "/api/take/form", None), ("PUT", "/api/take/answers/4", {"value": 2}), ("POST", "/api/take/submit", None)):
+        refused = client.request(method, path, json=body, headers=nine)
+        assert refused.status_code == 401 and refused.json()["detail"] == "검사 시간이 끝났어요. 지금까지 답한 것은 저장되어 있어요. 다 못 했으면 선생님께 말해 주세요.", (path, refused.text)
+    rows = {row["number"]: row for row in client.get(f"/api/class-sessions/{session['id']}", headers=me).json()["rows"]}
+    assert (rows[7]["status"], rows[7]["total_score"]) == ("done", 7)  # 마친 학생의 결과는 그대로
+    assert (rows[9]["status"], rows[9]["seen_count"]) == ("joined", 3)  # 거절된 4번 답은 저장되지 않았고, 앞의 셋은 남았다
+    run_id = rows[9]["run_id"]
+    form = client.get(f"/api/runs/{run_id}/form", headers=me)  # 상담사가 자기 화면에서 이어서 연다
+    assert form.status_code == 200 and [saved["no"] for saved in form.json()["answers"]] == [1, 2, 3]
+    for no in range(4, 8):
+        assert client.put(f"/api/runs/{run_id}/answers/{no}", json={"value": 0}, headers=me).status_code == 204
+    assert client.post(f"/api/runs/{run_id}/submit", headers=me).status_code == 204
+    rows = {row["number"]: row for row in client.get(f"/api/class-sessions/{session['id']}", headers=me).json()["rows"]}
+    assert (rows[9]["status"], rows[9]["total_score"]) == ("done", 6)
+    assert client.get(f"/api/runs/{run_id}", headers=me).json()["mode"] == "class"  # 방식은 학급 실시 그대로 남는다
+
+
+def test_closing_a_session_leaves_other_runs_alone(client, login_as, db, class_2_1):
+    """세션을 닫아도 다른 세션의 학생과, 코드로 연 '다른 기기에서 실시'는 그대로 이어진다 (F23-l)."""
+    me = login_as(ME)
+    first = open_session(client, me)
+    eight = take_headers(client, first["code"], 8)
+    second = open_session(client, me, grade=2, class_no=1)  # 같은 반에 연 다른 세션
+    nine = take_headers(client, second["code"], 9)
+    haru = db.query(Student).filter(Student.name == "강하루").one()
+    run = client.post("/api/runs", json={"student_id": haru.id, "assessment_id": "gad_7", "mode": "onscreen"}, headers=me).json()
+    code = client.post(f"/api/runs/{run['id']}/code", headers=me).json()["code"]
+    device = {"Authorization": f"Bearer {client.post('/api/go', json={'code': code}).json()['access_token']}"}
+    assert client.post(f"/api/class-sessions/{first['id']}/close", headers=me).status_code == 200
+    assert client.get("/api/take/status", headers=eight).status_code == 401  # 닫은 세션의 학생
+    assert client.get("/api/take/status", headers=nine).json() == {"finished": False}  # 열려 있는 세션의 학생
+    assert client.get("/api/take/status", headers=device).json() == {"finished": False}  # 세션과 상관없는 실시
+    assert client.put("/api/take/answers/1", json={"value": 1}, headers=nine).status_code == 204
+    assert client.put("/api/take/answers/1", json={"value": 1}, headers=device).status_code == 204
 
 
 def test_crisis_answer_in_class_alerts_the_session_counselor(client, login_as, db, class_2_1):

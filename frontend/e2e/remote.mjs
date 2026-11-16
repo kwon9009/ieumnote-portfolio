@@ -4,9 +4,12 @@
 //     도중에 상담사가 코드를 다시 만든다(F23-k): 학생 기기는 까닭과 함께 코드를 넣는 화면으로 돌아가고, 새 코드를 넣으면 넘긴 답 다음부터 이어진다
 //  2. 학급 실시: 그 학생의 반(3학년 3반)에 GAD-7 세션. 세션 코드, 출석번호 고르기, 문항 일곱, 상담사 화면의 그 학생 줄, 제출한 번호는 다시 못 고름, 닫은 세션의 코드
 //     도중에 같은 기기에서 /go를 다시 연다(F23-k, 다음 학생이 그 자리에 앉은 경우): 앞의 검사가 이어서 열리지 않는다. 세션 코드와 번호를 다시 넣으면 이어진다
+//  3. 답하다 자리를 뜬 학생과 '세션 닫기'(F23-l, 결정 134): 세션을 하나 더 열어 그 학생이 두 문항에 답한 채 멈춘다. 상담사가 세션을 닫는다.
+//     닫기 전에 그 번호를 알리며 묻는지, 학생 기기가 아무것도 누르지 않아도 검사 화면을 닫는지, 상담사 화면의 그 줄이 '마치지 못함'이 되어
+//     그 실시의 기록으로 이어지는지, 거기서 '이어서 실시'로 끝까지 마칠 수 있는지를 본다
 //  끝으로 코드 없이 /take를 연다(F23-k): 코드를 넣는 화면으로 간다
 // 학생 기기의 화면마다 가로 넘침과 누르는 곳의 크기(높이 40px, 폭 24px. 결정 99)를 잰다.
-// 실시 둘과 닫은 세션 하나를 남긴다(위기 응답은 고르지 않아 알림은 생기지 않는다). seed 직후의 DB가 기준이고, 이 PC의 개발 서버에서만 돌린다.
+// 실시 셋과 닫은 세션 둘을 남긴다(위기 응답은 고르지 않아 알림은 생기지 않는다). seed 직후의 DB가 기준이고, 이 PC의 개발 서버에서만 돌린다.
 import { spawn } from "node:child_process"
 import { rmSync } from "node:fs"
 import { resolve } from "node:path"
@@ -18,7 +21,7 @@ const STUDENT = "3-3-21 류한결", GRADE = "3", CLASS = "3", NUMBER = "21" // t
 const PHONE = { width: 390, height: 844 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const host = new URL(BASE).hostname
-if (host !== "127.0.0.1" && host !== "localhost") { console.log("이 PC의 개발 서버에서만 돌립니다(실시 둘과 세션 하나를 남깁니다). BASE:", BASE); process.exit(1) } // heavy.mjs와 같은 규칙
+if (host !== "127.0.0.1" && host !== "localhost") { console.log("이 PC의 개발 서버에서만 돌립니다(실시 셋과 세션 둘을 남깁니다). BASE:", BASE); process.exit(1) } // heavy.mjs와 같은 규칙
 try { rmSync(PROFILE, { recursive: true, force: true }) } catch { /* 앞 실행의 Edge가 아직 잡고 있으면 그대로 쓴다 */ }
 spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdio: "ignore" })
 let total = 0, passed = 0
@@ -32,12 +35,12 @@ const CODE_SCREEN = "location.pathname === '/go' && !!document.querySelector('.g
 // 창 하나(또는 브라우저 자체)에 붙어 그 창에서 쓰는 동작들을 돌려준다. 이 검사는 창 둘을 함께 다룬다
 async function connect(url) {
   const ws = new WebSocket(url); await new Promise((r) => ws.addEventListener("open", r))
-  let id = 0; const pending = new Map(), errors = []
+  let id = 0; const pending = new Map(), errors = [], dialogs = []
   const send = (method, params = {}) => new Promise((done) => { const n = ++id; pending.set(n, done); ws.send(JSON.stringify({ id: n, method, params })) })
   ws.addEventListener("message", (e) => {
     const m = JSON.parse(e.data)
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id) }
-    if (m.method === "Page.javascriptDialogOpening") send("Page.handleJavaScriptDialog", { accept: true }) // '세션을 닫을까요?'와 화면을 떠날 때 브라우저가 묻는 창
+    if (m.method === "Page.javascriptDialogOpening") { dialogs.push(m.params.message); send("Page.handleJavaScriptDialog", { accept: true }) } // '세션을 닫을까요?'와 화면을 떠날 때 브라우저가 묻는 창. 물은 글은 적어 둔다
     if (m.method === "Runtime.exceptionThrown") errors.push(JSON.stringify(m.params.exceptionDetails).slice(0, 200))
   })
   const evaluate = async (expr) => (await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value
@@ -46,7 +49,7 @@ async function connect(url) {
   const fill = (selector, value) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   const press = async (finder, label) => { if (!(await evaluate(`(() => { const el = ${finder}; if (!el || el.disabled) return false; el.click(); return true })()`))) throw new Error(`누를 것을 못 찾음: ${label}`) }
   const lines = (selector) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); return el ? el.innerText.split(String.fromCharCode(10)).map((s) => s.trim()).filter(Boolean).join(' / ') : null })()`)
-  return { send, evaluate, waitFor, go, fill, press, lines, errors }
+  return { send, evaluate, waitFor, go, fill, press, lines, errors, dialogs }
 }
 
 // 학생 기기의 화면 하나를 잰다: 옆으로 넘친 폭, 누르기에 작은 곳(링크, 버튼, 입력 칸, 보기 한 줄)
@@ -152,12 +155,21 @@ try {
   check("한 번 연 코드는 다시 열리지 않는다", (reused ?? "").startsWith("이미"), reused)
 
   // 2. 학급 실시
-  await desk.go("/assess/class"); await desk.waitFor("document.querySelectorAll('.class-pick select').length === 2"); await sleep(300)
   const choose = (index, value) => desk.evaluate(`(() => { const el = document.querySelectorAll('.class-pick select')[${index}]; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('change', { bubbles: true })) })()`)
-  await choose(0, GRADE); await sleep(200); await choose(1, CLASS); await sleep(200)
-  await desk.press(`${byText(".class-start .choice-name", "GAD-7")}?.closest('.choice').querySelector('input')`, "GAD-7")
-  await desk.press("document.querySelector('.class-start button[type=submit]')", "세션 열기")
-  await desk.waitFor("location.pathname.startsWith('/class/') && !!document.querySelector('.code-big')")
+  // 학급 실시를 여는 화면에서 반과 검사를 골라 세션을 연다. 세션 화면이 뜨면 돌아온다
+  const openSession = async () => {
+    await desk.go("/assess/class"); await desk.waitFor("document.querySelectorAll('.class-pick select').length === 2"); await sleep(300)
+    await choose(0, GRADE); await sleep(200); await choose(1, CLASS); await sleep(200)
+    await desk.press(`${byText(".class-start .choice-name", "GAD-7")}?.closest('.choice').querySelector('input')`, "GAD-7")
+    await desk.press("document.querySelector('.class-start button[type=submit]')", "세션 열기")
+    await desk.waitFor("location.pathname.startsWith('/class/') && !!document.querySelector('.code-big')")
+  }
+  // '세션 닫기'를 누른다. 돌려주는 것은 닫기 전에 브라우저 창으로 물은 글이다
+  const closeSession = async () => {
+    await desk.press(byText(".code-actions .line-button", "세션 닫기"), "세션 닫기"); await desk.waitFor("document.querySelector('.code-status')?.innerText.startsWith('닫은 세션')")
+    return desk.dialogs.at(-1) ?? ""
+  }
+  await openSession()
   // 상담사 화면에서 그 학생의 줄에 적힌 글. 이 화면은 5초마다 진행을 묻는다
   const ROW = `([...document.querySelectorAll('.class-row:not(.class-row-head)')].find((one) => one.firstElementChild.innerText.trim() === ${JSON.stringify(NUMBER)})?.innerText.split(String.fromCharCode(10)).map((s) => s.trim()).filter(Boolean).join(' / ') ?? null)`
   const row = () => desk.evaluate(ROW)
@@ -194,11 +206,54 @@ try {
   await enter(session.code); await phone.waitFor("!!document.querySelector('.go-numbers')")
   const again = await seat()
   check("제출한 번호는 흐리게 보이고 다시 고를 수 없다", again !== null && again.status === "done" && again.disabled, again)
-  await desk.press(byText(".code-actions .line-button", "세션 닫기"), "세션 닫기"); await desk.waitFor("document.querySelector('.code-status')?.innerText.startsWith('닫은 세션')")
+  const plain = await closeSession() // 답하는 학생이 없을 때의 물음
   const closed = await desk.lines(".code-status")
   await enter(session.code); await phone.waitFor("!!document.querySelector('.take-body .form-error')")
   const refused = await phone.lines(".take-body .form-error")
   check("세션을 닫으면 그 코드로는 새로 들어올 수 없다", closed.startsWith("닫은 세션입니다") && (refused ?? "").startsWith("코드가 맞지 않거나 시간이 지났어요"), { closed, refused })
+
+  // 3. 답하다 자리를 뜬 학생과 '세션 닫기' (F23-l, 결정 134). 세션을 하나 더 열어 같은 학생이 두 문항에 답한 채 멈춘다(보기의 자리 3은 3점)
+  await openSession()
+  const second = ((await desk.lines(".code-big")) ?? "").split(" ").join("")
+  await enter(second); await phone.waitFor("!!document.querySelector('.go-numbers')")
+  await phone.press(byText(".go-number", NUMBER), `출석번호 ${NUMBER}`)
+  if (!(await phone.waitFor(`location.pathname === '/take' && !!${PRIMARY}`))) throw new Error("둘째 세션에서 검사 화면이 열리지 않음")
+  await sleep(500); await phone.press(PRIMARY, "시작할게요")
+  for (const index of [0, 1]) {
+    await phone.waitFor(`document.querySelector('.take-count')?.innerText === '${index + 1} / 7'`)
+    await phone.press("document.querySelectorAll('.take-option input')[3]", `${index + 1}번 문항의 보기`); await phone.press(PRIMARY, "다음")
+  }
+  await phone.waitFor("document.querySelector('.take-count')?.innerText === '3 / 7'")
+  await desk.waitFor(`(${ROW} ?? '').includes('답하는 중, 2 / 7문항')`, 15000)
+  const named = await closeSession() // 답하는 학생이 있을 때의 물음
+  check("'세션 닫기'는 아직 답하는 학생이 있으면 그 번호를 알리며 묻는다(없으면 번호 없이 묻는다)", !plain.includes("답하는 학생") && plain.startsWith("세션을 닫을까요?") && named.includes(`(${NUMBER}번)`) && named.includes("검사 화면도 닫힙니다"), { plain, named })
+  const gone = await phone.waitFor(CODE_SCREEN, 25000) // 학생 기기에서는 아무것도 누르지 않는다. 검사 화면이 15초마다 서버에 묻는다
+  const left = { gone, notice: await phone.lines(".take-body .form-error"), kept: await phone.evaluate(KEPT) }; if (gone) await size("세션이 닫힌 뒤")
+  check("세션을 닫으면, 답하다 자리를 뜬 학생의 기기는 아무것도 누르지 않아도 검사 화면이 닫히고 그 기기에 표시가 남지 않는다", gone && (left.notice ?? "").startsWith("검사 시간이 끝났어요") && left.kept === false, { ...left, screen: await phone.lines(".take-body") })
+  const LINK = "document.querySelector('.class-row[data-status=joined] a')"
+  await desk.waitFor(`!!${LINK}`, 8000)
+  const unfinished = { row: await row(), href: await desk.evaluate(`${LINK}?.getAttribute('href') ?? null`) }
+  check("상담사 화면의 그 학생 줄은 '마치지 못함'이 되고 그 실시의 기록으로 이어진다", unfinished.row === `${NUMBER} / ${STUDENT.split(" ")[1]} / 마치지 못함, 2 / 7문항` && /^[/]runs[/][0-9]+$/.test(unfinished.href ?? ""), unfinished)
+  if (unfinished.href === null) throw new Error("마치지 못한 학생의 줄에 기록으로 가는 링크가 없어 여기서 멈춥니다")
+  // 상담사가 그 기록에서 '이어서 실시'로 마저 한다(상담사 PC의 화면 실시). 남은 다섯 문항은 0점짜리 보기로 답한다
+  await desk.press(LINK, "마치지 못한 학생의 줄"); await desk.waitFor("location.pathname.startsWith('/runs/') && !!document.querySelector('.result-open')")
+  const open = await desk.lines(".result-open")
+  if (!(open ?? "").includes("이어서 실시")) { check("그 기록의 '이어서 실시'를 누르면 넘긴 답 다음 문항부터 이어지고, 끝까지 하면 결과가 나온다", false, { open }); throw new Error("마치지 못한 학급 실시의 기록에 '이어서 실시'가 없어 여기서 멈춥니다") }
+  await desk.press(byText(".result-open .fill-button", "이어서 실시"), "이어서 실시")
+  await desk.waitFor("location.pathname.endsWith('/take') && !!document.querySelector('.take-count')"); await sleep(500)
+  const continued = await desk.lines(".take-count")
+  for (const index of [2, 3, 4, 5, 6]) {
+    await desk.waitFor(`document.querySelector('.take-count')?.innerText === '${index + 1} / 7'`)
+    await desk.press("document.querySelectorAll('.take-option input')[0]", `${index + 1}번 문항의 보기`); await desk.press(PRIMARY, "다음")
+  }
+  await desk.waitFor("!document.querySelector('.take-option') && !!document.querySelector('.take-body .take-text')")
+  await desk.press("document.querySelector('.take-exit')", "종료는 선생님만"); await desk.waitFor("!!document.querySelector('.take-password')")
+  await desk.fill(".take-password", PASSWORD); await desk.press(PRIMARY, "확인"); await desk.waitFor("!!document.querySelector('.take-ended')")
+  await desk.press(byText(".take-ended .take-primary", "결과 보기"), "결과 보기")
+  const scored = await desk.waitFor("!location.pathname.endsWith('/take') && !!document.querySelector('.result-total-number')", 10000)
+  const sum = await desk.lines(".result-total-number")
+  check("그 기록의 '이어서 실시'를 누르면 넘긴 답 다음 문항부터 이어지고, 끝까지 하면 결과가 나온다", open === "실시 중, 2 / 7문항 / 이어서 실시" && continued === "3 / 7" && scored && sum === "6", { open, continued, scored, sum })
+
   // 코드를 넣지 않은 기기가 검사 화면의 주소를 바로 연 경우 (F23-k). 전에는 서버의 영어 문구만 보였다
   await phone.go("/take"); const direct = await phone.waitFor(CODE_SCREEN, 5000)
   const bare = await phone.lines(".take-body")

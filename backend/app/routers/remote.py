@@ -145,5 +145,6 @@ def take_submit(run: Annotated[AssessmentRun, Depends(get_take_open_run)], db: A
 
 @router.get("/take/status")
 def take_status(run: Annotated[AssessmentRun, Depends(get_take_run)]):
-    """학생 기기가 '아직 유효한가'만 묻는다 (제출한 뒤에도 401이 아니라 200)."""
+    """학생 기기가 '이 검사를 아직 해도 되는가'만 묻는다. 검사 화면이 15초마다 부른다 (F23-l).
+    코드를 다시 만들었거나, 시간이 지났거나, 상담사가 학급 세션을 닫았으면 401이고 학생 기기는 검사 화면을 닫는다. 제출한 실시는 200이다."""
     return {"finished": run.finished_at is not None}

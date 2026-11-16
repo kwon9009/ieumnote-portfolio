@@ -320,11 +320,12 @@ function RunResultPage() {
         <button type="button" className="line-button print-button" onClick={() => window.print()}>인쇄</button>
       </div>
 
-      {/* 제출 전: 지금까지의 답. 화면 실시면 이어서 실시(저장된 답부터, 2-5 ②-b), 종이면 이어서 입력(2-6) */}
+      {/* 제출 전: 지금까지의 답. 화면 실시면 이어서 실시(저장된 답부터, 2-5 ②-b), 종이면 이어서 입력(2-6).
+          학급 실시에서 마치지 못한 실시도 이어서 실시로 마친다 (F23-l): 세션이 끝나면 학생 기기에서는 더 답할 수 없으니 상담사 옆에서 마저 한다 */}
       {finishedAt === null && (
         <div className="result-open">
           <p>실시 중, {seenCount} / {detail.items.length}문항</p>
-          {detail.mode === "onscreen" && (
+          {(detail.mode === "onscreen" || detail.mode === "class") && (
             // replace : 결과 화면이 검사 화면 바로 뒤에 남지 않게 — 검사 모드를 마친 뒤 뒤로 가기 한 번에 점수가 보이면 안 된다 ('이어서 입력'과 같게)
             <button type="button" className="fill-button" onClick={() => navigate(`/runs/${detail.id}/take`, { replace: location.key !== "default" })}>이어서 실시</button>
           )}
