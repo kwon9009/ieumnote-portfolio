@@ -1265,13 +1265,18 @@ a {
   border: none;
   background: none;
   font: inherit;
-  color: var(--ink-faint);
+  color: var(--ink-muted);  /* 누를 수 있는 글자는 바탕과 4.5:1 이상 (F23-i, 결정 99). 전에는 아주 흐린 글자(1.97:1)였다 */
   cursor: pointer;
 }
 
 .take-exit:hover {
-  color: var(--ink-muted);
+  color: var(--ink);
   text-decoration: underline;
+}
+
+/* 띠가 없는 화면(코드를 넣는 화면, 검사 모드를 마친 화면): 카드가 창의 맨 위에 붙지 않게 띠의 높이만큼 띄운다. 검사 화면으로 넘어가도 카드가 같은 자리에 있다 (F23-i) */
+.take-page > .take-card:first-child {
+  margin-top: 45px;
 }
 
 .take-card {
@@ -1416,12 +1421,12 @@ legend.take-question {
   background: none;
   font: inherit;
   font-size: calc(12.5px + var(--type-up));
-  color: var(--ink-faint);
+  color: var(--ink-muted);  /* 학생이 누를 수 있는 글자다. 아주 흐린 글자(2.11:1)에서 4.5:1 이상으로 (F23-i, 결정 99) */
   cursor: pointer;
 }
 
 .take-skip:hover {
-  color: var(--ink-muted);
+  color: var(--ink);
 }
 
 /* 보내는 동안(fieldset disabled): 눌러도 반응이 없다는 것을 손가락 모양으로도 알린다 */
@@ -1454,6 +1459,13 @@ legend.take-question {
   outline: none;
   border-bottom-color: var(--moss);
   box-shadow: 0 1px 0 var(--moss);  /* 밑줄을 두 겹으로 — 지금 쓰는 칸이 어디인지 보이게 */
+}
+
+/* 칸 안의 안내 글: 브라우저의 기본 회색은 이 종이색 위에서 4.30:1이라 흐린 먹으로 정해 둔다 (F23-i) */
+.take-note::placeholder,
+.take-password::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
 }
 
 .take-password {
@@ -1506,11 +1518,11 @@ legend.take-question {
   padding: 16px 48px 22px;
   border-top: 1px solid var(--line-mid);
   font-size: calc(12px + var(--type-up));
-  color: var(--ink-faint);
+  color: var(--ink-muted);  /* 학생이 읽어야 하는 안내다. 아주 흐린 글자(2.11:1)에서 4.5:1 이상으로 (F23-i, 결정 99) */
 }
 
 .take-phone {
-  color: var(--ink-muted);
+  color: var(--ink);  /* 전화번호는 안내 글보다 한 단계 진하게 */
   white-space: nowrap;
 }
 
@@ -3694,6 +3706,35 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   /* F22-c: 그림검사 기록 창의 탭(집, 나무, 사람). 자기 모양이라 버튼 종류 규칙을 받지 못해 높이가 35px였다 */
   .drawing-tab {
     min-height: 40px;
+  }
+
+  /* F23-i: 학생 검사 화면. 학생의 휴대폰과 태블릿에서도 누르는 곳은 40px 이상, 적는 칸은 44px(결정 63, 99).
+     '종료는 선생님만 할 수 있어요'는 17px, '이 문항은 넘어갈게요'는 19px, 한 줄 칸과 비밀번호 칸은 38px였다.
+     위쪽 띠는 종료 버튼이 없는 학생 기기에서도 높이가 같게 최소 높이를 준다. 넘어가기는 위 여백을 높이로 바꿔 글자가 있던 자리에 그대로 둔다 */
+  .take-bar {
+    min-height: 40px;
+    padding-block: 4px;
+  }
+
+  .take-exit {
+    min-height: 40px;
+    padding: 0 4px;
+  }
+
+  .take-page > .take-card:first-child {
+    margin-top: 48px;  /* 위의 띠 높이(40px에 위아래 4px)와 같게 */
+  }
+
+  .take-skip {
+    min-height: 40px;
+    margin-top: 0;
+    padding: 0 2px;
+  }
+
+  .take-note,
+  .take-password {
+    box-sizing: border-box;
+    min-height: 44px;
   }
 }
 

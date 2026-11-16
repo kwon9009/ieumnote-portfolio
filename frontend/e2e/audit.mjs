@@ -2,6 +2,7 @@
 // 화면마다 본문이 시작하는 자리, 가로 넘침, 글자 대비(WCAG 4.5:1), 글자가 어색하게 꺾인 곳, 손가락 기기에서 누르는 곳의 크기를 재고, 기준에 못 미치면 종료 코드 1.
 // AXE에 axe.min.js 경로를 주면 접근성 규칙(axe-core)도 함께 돌려 목록만 보여 준다(저장소에는 넣지 않았다. 받는 곳은 README).
 // 읽기만 한다: 창과 양식을 열어 보지만 저장은 누르지 않는다. seed 직후의 DB가 기준이다(2-1-07 학생의 케이스와 검사 결과를 연다).
+// 하나만 다르다 (F23-i): 학생 검사 화면을 재려면 실시가 있어야 해서, 이 PC의 개발 서버에서는 실시 하나를 만들어 열고 다 잰 뒤 지운다. 다른 주소(시연 서버)에서는 그 화면을 건너뛴다.
 import { spawn } from "node:child_process"
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
@@ -150,6 +151,19 @@ try {
   await go("/assessments"); await sleep(900); await record("assessments")
   await go("/assessments/new"); await sleep(900); await record("assessment-new")
   await go("/planned"); await sleep(500); await record("planned")
+  // 학생이 보는 화면 (F23-i): 코드를 넣는 화면과 검사 화면도 상담사 화면과 같은 기준(넘침, 글자 대비, 누르는 곳의 크기)으로 잰다.
+  // 검사 화면을 열면 이 탭이 검사 모드가 되므로 '종료는 선생님만'에 비밀번호를 넣어 끝낸다. 그 창과 끝난 뒤의 화면도 잰다
+  await go("/go"); await waitFor("!!document.querySelector('.go-code')"); await record("go")
+  if (["127.0.0.1", "localhost"].includes(new URL(BASE).hostname)) {
+    const bearer = "headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('ieumnote.token') }"
+    const made = await evaluate(`fetch('/api/runs', { method: 'POST', ${bearer}, body: JSON.stringify({ student_id: ${haru.id}, assessment_id: 'gad_7', mode: 'onscreen' }) }).then((r) => r.json())`)
+    if (!made?.id) throw new Error("학생 검사 화면을 잴 실시를 만들지 못했습니다")
+    await go(`/runs/${made.id}/take`); await waitFor("!!document.querySelector('.take-nav .take-primary')"); await sleep(500); await record("take-intro")
+    await evaluate("document.querySelector('.take-nav .take-primary').click()"); await waitFor("!!document.querySelector('.take-option')"); await record("take-item")
+    await evaluate("document.querySelector('.take-exit').click()"); await waitFor("!!document.querySelector('.take-password')"); await record("take-exit")
+    await fill(".take-password", PASSWORD); await evaluate("document.querySelector('.take-nav .take-primary').click()"); await waitFor("!!document.querySelector('.take-ended')"); await record("take-ended")
+    await evaluate(`fetch('/api/runs/${made.id}', { method: 'DELETE', ${bearer} }).then((r) => r.status)`) // 답을 저장하지 않은 실시라 지울 수 있다
+  } else console.log("학생 검사 화면은 건너뜁니다. 실시를 만들었다가 지워야 해서 이 PC의 개발 서버에서만 잽니다")
 
   // 판정: 못 미친 줄을 그 아래에 화면 이름과 함께 보여 준다(열두 줄까지)
   const failed = []
@@ -163,7 +177,8 @@ try {
   // 탭의 제목 (F23-f, WCAG 2.2의 2.4.2): 화면마다 그 화면의 이름이 먼저 오고 제품 이름이 뒤에 온다. 학생의 이름과 코드는 넣지 않는다(방문 기록, 작업 표시줄, PDF 파일 이름에 남는다).
   // 실적 내보내기에서 서류를 고르면(둘째 탭부터) 그 서류의 이름이다: 탭에 적힌 말과 같아야 한다
   const TITLE = { login: "로그인", home: "홈", schedule: "일정", students: "학생 목록", register: "학생 등록", case: "상담 및 검사 기록", student: "상담 및 검사 기록",
-    "assess-start": "검사 시작", "class-start": "학급 실시", result: "검사 결과", exports: "실적 내보내기", settings: "설정", me: "내 정보", assessments: "검사 관리", "assessment-new": "검사 등록", planned: "준비 중인 기능" }
+    "assess-start": "검사 시작", "class-start": "학급 실시", result: "검사 결과", exports: "실적 내보내기", settings: "설정", me: "내 정보", assessments: "검사 관리", "assessment-new": "검사 등록", planned: "준비 중인 기능",
+    go: "마음 체크인", "take-intro": "마음 체크인", "take-item": "마음 체크인", "take-exit": "마음 체크인", "take-ended": "마음 체크인" }
   const people = students.flatMap((one) => [one.name, one.display_code])
   const wrongTitle = (r) => !r.title.endsWith(" - 이음노트") || (TITLE[r.name] !== undefined && r.title !== `${TITLE[r.name]} - 이음노트`) || people.some((word) => r.title.includes(word))
     || (r.name.startsWith("exports-") && r.title !== `${r.tab} - 이음노트`)
