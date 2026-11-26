@@ -87,16 +87,24 @@ try {
   await click("document.querySelector('.assess-start button[type=submit]')", "응답 입력 시작")
   await waitFor("/^\\/runs\\/\\d+\\/paper$/.test(location.pathname) && !!document.querySelector('.paper-row[role=radiogroup]')")
   await sleep(300)
-  for (const key of ["1", "1", "0", "2", "1", "0", "1", "1", "1"]) await press(key) // 9번(자해 생각)에 '며칠 동안': 위기 응답이라 결과에 P4 Screener 면담으로 가는 버튼이 생긴다 (F23-c)
+  for (const key of ["1", "1", "0", "2", "1", "0", "1", "1", "1"]) await press(key) // 9번(자해 생각)에 '며칠 동안': 위기 응답이라 결과의 알림 줄에 '확인' 버튼이 생긴다 (F24-a)
   await click("document.querySelector('.paper-submit')", "채점")
   await waitFor("/^\\/runs\\/\\d+$/.test(location.pathname) && !!document.querySelector('.result-summary')")
   step("다른 학생 PHQ-A 종이 실시 · 채점", { path: await evaluate("location.pathname"), total: await evaluate("document.querySelector('.result-total')?.innerText.replace(/\\s+/g, ' ')") })
 
-  // 5-b. 같은 학생에게 P4 Screener (면담형 검사, F23-a, F23-c): PHQ-A 결과의 위기 알림 아래 'P4 Screener 검사 시작'을 누르면 학생과 검사가 골라진 검사 시작 화면이 열린다.
+  // 5-b. 같은 학생에게 P4 Screener (면담형 검사, F23-a). 결과 화면의 알림 줄에는 '단계, 미확인'과 줄 끝의 '확인' 버튼 하나만 있다(F24-a, 결정 136: 면담으로 가는 버튼을 뺐다).
+  // 그래서 메뉴 '검사 시작'에서 같은 학생과 P4 Screener를 고른다.
   // 응답 입력 화면에서 먼저 묻는 질문에 '예'를 고르면 네 문항이 열린다(F23-e). 문항마다 보기를 눌러 고르고 채점한 뒤 결과의 위험 구분을 본다
-  await waitFor("!!document.querySelector('.result-alert-next a')")
-  await click("document.querySelector('.result-alert-next a')", "위기 알림의 P4 Screener 검사 시작")
-  await waitFor("location.pathname === '/assess' && !!document.querySelector('.picked-student')")
+  await waitFor("!!document.querySelector('.result-alerts li')")
+  const alertRow = await evaluate("(() => { const li = document.querySelector('.result-alerts li'); return { buttons: [...li.querySelectorAll('button, a')].map((el) => el.innerText.trim()).join(), last: li.lastElementChild.className, text: li.querySelector('.result-alert-level')?.textContent ?? '' } })()")
+  if (alertRow.buttons !== "확인" || !alertRow.last.includes("ack-button") || !alertRow.text.endsWith(", 미확인")) throw new Error(`결과 화면의 알림 줄이 '단계, 미확인'과 줄 끝의 '확인' 버튼 하나가 아님: ${JSON.stringify(alertRow)}`)
+  await click(byText(".app-nav a", "검사 시작"), "메뉴 검사 시작")
+  await waitFor("location.pathname === '/assess' && !!document.querySelector('.assess-start .student-search')")
+  await fill(".assess-start .student-search", "서도담")
+  await waitFor(`!!${byText(".student-pick-list .choice-name", "3-2-12 서도담")}`)
+  await click(byText(".student-pick-list .choice-name", "3-2-12 서도담"), "학생 고르기")
+  await waitFor("!!document.querySelector('.picked-student')")
+  await click("[...document.querySelectorAll('.assess-start-columns fieldset')[0].querySelectorAll('.choice')].find((row) => row.querySelector('.choice-name').textContent === 'P4 Screener')", "P4 Screener")
   await click("[...document.querySelectorAll('.choice-mode')].find((row) => row.innerText.includes('종이 실시'))", "종이 실시") // 화면 실시도 되는 검사다(F23-e). 이 시나리오는 상담사가 묻고 입력하는 길로 간다
   await waitFor("!!document.querySelector('.assess-start-date input')")
   const preset = await evaluate("({ student: document.querySelector('.picked-student')?.innerText.trim(), assessment: [...document.querySelectorAll('.assess-start-columns fieldset')[0].querySelectorAll('.choice')].find((row) => row.querySelector('input').checked)?.querySelector('.choice-name').textContent })")
@@ -126,7 +134,7 @@ try {
   await click(byText(".account button", "로그아웃"), "로그아웃") // 머리말 첫 단추는 '알림'(F2) — 글자로 찾는다
   if (!(await waitFor("location.pathname === '/login'"))) throw new Error("로그아웃 뒤 로그인 화면으로 가지 않음") // F2 뒤 '알림'을 눌러도 통과하던 단계
   step("로그아웃", { path: await evaluate("location.pathname") })
-  console.log(`\n합계 ${clicks}회 클릭, 키 입력 9회(종이 응답), 글 입력 4칸(이메일, 비밀번호, 일지, 학생 찾기)`)
+  console.log(`\n합계 ${clicks}회 클릭, 키 입력 9회(종이 응답), 글 입력 5칸(이메일, 비밀번호, 일지, 학생 찾기 두 번)`)
 } catch (err) {
   console.error(err)
   process.exitCode = 1 // 실패하면 종료 코드 1 — CI · 사람이 알아채게

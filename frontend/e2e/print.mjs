@@ -342,13 +342,33 @@ try {
   }
   check("학생별 상담기록: 사례개념화가 실린 기록에서만 '사례개념화 포함'이 보이고(처음 값은 실음), 끄면 사례개념화의 표가 빠짐",
     recordOption.box === recordWritten && (!recordWritten || (recordOption.checked === true && recordOption.after < recordOption.before)), { recordWritten, recordOption })
-  await evaluate("[...document.querySelectorAll('.export-period .chip')].find((chip) => chip.innerText.trim() === '직접').click()")
-  await waitFor("!!document.querySelector('.export-period input[aria-label=시작]')")
-  await fill(".export-period input[aria-label=시작]", spanFrom); await fill(".export-period input[aria-label=끝]", spanTo)
-  await waitFor("[...document.querySelectorAll('.record-sheet th')].some((th) => th.textContent === '기간')")
+  // 기간은 버튼 셋(전체, 이번 학년도, 지난 학년도)과 그 옆에 늘 보이는 날짜 칸 둘이다 (F24-a, 결정 138: '직접' 버튼만 없앴다). 처음에는 전체가 눌려 있고 날짜 칸에는 첫 일지의 날짜와 오늘이 적혀 있다
+  const periodReady = await waitFor("!!document.querySelector('.export-period input[aria-label=시작]')", 4000)
+  const periodBox = await evaluate("({ chips: [...document.querySelectorAll('.export-period .chip')].map((chip) => chip.innerText.trim() + (chip.getAttribute('aria-pressed') === 'true' ? '(고름)' : '')).join(), dates: [...document.querySelectorAll('.export-period input[type=date]')].map((input) => input.value) })")
+  if (periodReady) {   // 날짜 칸이 처음부터 보이지 않는 화면이면 고르지 않고 내려가, 아래 판정이 실패로 찍힌다
+    await fill(".export-period input[aria-label=시작]", spanFrom); await fill(".export-period input[aria-label=끝]", spanTo)
+    await waitFor("[...document.querySelectorAll('.record-sheet th')].some((th) => th.textContent === '기간')")
+  }
   const partRecord = await evaluate("({ sessions: document.querySelectorAll('.record-sheet .session-table').length, period: [...document.querySelectorAll('.record-sheet th')].find((th) => th.textContent === '기간')?.nextElementSibling.textContent ?? '' })")
-  check("학생별 상담기록: 기간을 고르면 그 기간의 일지만 실리고 서류에 기간이 적힘(전체가 처음 값), 학년/반은 케이스 서류와 같은 꼴",
-    !wholeRecord.period && wholeRecord.sessions >= partRecord.sessions && partRecord.sessions > 0 && partRecord.period === `${spanFrom}~${spanTo}` && wholeRecord.seat === "2-1 (7번)", { wholeRecord, partRecord })
+  check("학생별 상담기록: 기간은 버튼 셋(전체가 처음 값, '직접' 없음)과 늘 보이는 날짜 칸 둘(첫 일지의 날짜부터), 날짜를 고치면 그 기간의 일지만 실리고 서류에 기간이 적힘, 학년/반은 케이스 서류와 같은 꼴",
+    periodReady && periodBox.chips === "전체(고름),이번 학년도,지난 학년도" && periodBox.dates.length === 2 && periodBox.dates.every((value) => value !== "") && periodBox.dates[0] <= periodBox.dates[1]
+      && !wholeRecord.period && wholeRecord.sessions >= partRecord.sessions && partRecord.sessions > 0 && partRecord.period === `${spanFrom}~${spanTo}` && wholeRecord.seat === "2-1 (7번)", { periodBox, wholeRecord, partRecord })
+
+  // 나이스 업로드 파일의 고르기 (F24-a, 결정 138): 상태 필터 '미업로드'(처음에 켜짐)와 기간 버튼 둘(지난 달, 이번 달), 늘 보이는 날짜 칸 둘이다. '직접' 버튼은 없다.
+  // 버튼은 날짜 칸을 그 달의 첫날과 끝날로 채우고 '미업로드'는 켜진 그대로다(이미 올린 내역이 파일에 다시 들어가지 않게). 조회만 하고 기록은 고치지 않는다
+  await go(`${BASE}/exports?tab=neis`)
+  const neisReady = await waitFor("!!document.querySelector('.export-period input[aria-label=시작]')", 6000)
+  const neisLook = "({ names: [...document.querySelectorAll('.export-period .chip')].map((chip) => chip.innerText.trim()).join(), on: [...document.querySelectorAll('.export-period .chip[aria-pressed=true]')].map((chip) => chip.innerText.trim()).join(), dates: [...document.querySelectorAll('.export-period input[type=date]')].map((input) => input.value) })"
+  const neisFirst = await evaluate(neisLook)
+  const lastMonth = await evaluate("(() => { const now = new Date(), iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return [iso(new Date(now.getFullYear(), now.getMonth() - 1, 1)), iso(new Date(now.getFullYear(), now.getMonth(), 0))] })()")
+  if (neisReady) {   // 날짜 칸이 처음부터 보이지 않는 화면이면 누르지 않고 내려가, 아래 판정이 실패로 찍힌다
+    await evaluate("[...document.querySelectorAll('.export-period .chip')].find((chip) => chip.innerText.trim() === '지난 달')?.click()")
+    await waitFor(`document.querySelector('.export-period input[aria-label=시작]')?.value === '${lastMonth[0]}'`, 4000); await sleep(300)
+  }
+  const neisLast = await evaluate(neisLook)
+  check("나이스 업로드 파일: 고르는 것은 '미업로드'(처음에 켜짐)와 기간 버튼 둘(지난 달, 이번 달, '직접' 없음), 늘 보이는 날짜 칸 둘. '지난 달'을 누르면 날짜 칸이 그 달의 첫날과 끝날이 되고 '미업로드'는 켜진 그대로",
+    neisReady && neisFirst.names === "미업로드,지난 달,이번 달" && neisFirst.on.split(",")[0] === "미업로드" && neisFirst.dates.length === 2 && neisFirst.dates.every((value) => value !== "")
+      && neisLast.on === "미업로드,지난 달" && neisLast.dates.join() === lastMonth.join(), { neisFirst, neisLast, lastMonth })
 
   // 그림검사 기록지 (F22-j): 다른 서류와 같은 모양이고(가운데 제목, 이름 칸이 있는 표의 줄) A4 한 장의 높이(여백 15mm를 뺀 267mm) 안이다.
   // 검사 기록지라 서명 줄은 두지 않는다(요구 사항 2026-11-15)

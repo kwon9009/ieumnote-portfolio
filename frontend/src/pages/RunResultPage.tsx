@@ -378,37 +378,25 @@ function RunResultPage() {
           ) : (
             <ul className="result-alerts">
               {detail.alerts.map((alert) => (
-                <li key={alert.id} id={`alert-${alert.id}`} tabIndex={-1} data-level={alert.level}>
+                <li key={alert.id} id={`alert-${alert.id}`} tabIndex={-1} data-level={alert.level} data-acked={alert.acknowledged_at !== null}>
                   <span className="result-clock">{clockText(alert.created_at)}</span>
                   <span>
                     {alert.detail}
+                    {/* 단계와 확인 처리(4-2)를 한 줄에 적는다 (F24-a, 결정 136): '위기 응답, 미확인' 또는 '위기 응답, 누가 확인, 언제'. 홈 알림 목록의 줄(AlertRow)과 같은 꼴 */}
                     <span className="result-alert-level">
-                      {ALERT_LEVEL_LABEL[alert.level]}{alert.answer_changed && ", 답 바뀜"}
-                    </span>
-                    {/* 확인 처리(4-2): 누가 · 언제 확인했는지, 아직이면 확인하기 */}
-                    <span className="result-alert-ack">
-                      {alert.acknowledged_at !== null
-                        ? `${alert.acknowledged_by_name ?? "상담사"} 확인, ${dateText(alert.acknowledged_at, detail.started_at)} ${clockText(alert.acknowledged_at)}`
-                        : <>미확인 <button type="button" className="line-button ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인</button></>}
-                    </span>
-                    {/* 이어서 할 면담 (F23-c): 자해 생각 문항(PHQ-A와 PHQ-9의 9번)의 위기 응답이면 P4 Screener 면담으로 바로 간다. 학생과 검사가 골라진 검사 시작 화면이 열린다.
-                        이미 면담을 했으면 그 결과로 가는 버튼과 위험 구분을 보인다. 알림 하나에 할 일 하나이고 알림 글 아래에 둔다(Carbon의 actionable notification) */}
-                    {alert.next_interview && (
-                      <span className="result-alert-next">
-                        {alert.next_interview.run_id === null ? (
-                          <Link className="line-button" to={`/assess?student=${detail.student.id}&assessment=${alert.next_interview.assessment_id}`}>{alert.next_interview.name} 검사 시작</Link>
-                        ) : (
-                          <>
-                            <Link className="line-button" to={`/runs/${alert.next_interview.run_id}`}>{alert.next_interview.name} 검사 결과</Link>
-                            <span>
-                              {alert.next_interview.band_label ?? "구분 없음"}
-                              {alert.next_interview.administered_on !== null && `, ${dateText(alert.next_interview.administered_on, detail.started_at)}`}
-                            </span>
-                          </>
-                        )}
+                      {ALERT_LEVEL_LABEL[alert.level]}{alert.answer_changed && ", 답 바뀜"},{" "}
+                      <span className="result-alert-ack">
+                        {alert.acknowledged_at !== null
+                          ? `${alert.acknowledged_by_name ?? "상담사"} 확인, ${dateText(alert.acknowledged_at, detail.started_at)} ${clockText(alert.acknowledged_at)}`
+                          : "미확인"}
                       </span>
-                    )}
+                    </span>
                   </span>
+                  {/* 아직이면 '확인' 버튼을 줄의 끝에 둔다 (F24-a, 결정 136). 알림 한 줄에 버튼은 이것 하나: 이어서 할 면담(P4 Screener)으로 가는 버튼은 뺐다(요구 사항 2026-11-26).
+                      서버는 알림에 next_interview를 그대로 싣는다. 면담은 메뉴의 '검사 시작'에서 연다 */}
+                  {alert.acknowledged_at === null && (
+                    <button type="button" className="line-button ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인</button>
+                  )}
                 </li>
               ))}
             </ul>

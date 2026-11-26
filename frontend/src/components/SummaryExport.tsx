@@ -12,7 +12,7 @@ import type { SummaryOut } from "../types"
 // 학생 · 보호자 상담 횟수 · 상담한 학생 수 · 올린 줄 · 채울 줄, 내 학생의 검사별 실시 · 위기 응답 수, 외부 검사 결과 수. 새 분류 · 그래프 · 공시 화면은 없다(결정 75, 조사 7-5).
 // 수만 보이는 화면이라 열람 기록은 없고, 엑셀만 기록한다. 세로 A4 장 하나
 function SummaryExport() {
-  const { period, setPeriod, custom, setCustom, range, valid } = usePeriod("last")
+  const { range, valid, picker } = usePeriod("last")
   const [data, setData] = useState<SummaryOut | null>(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
@@ -50,7 +50,7 @@ function SummaryExport() {
   return (
     <>
       <h3>실적 집계</h3>
-      <PeriodPicker period={period} onPeriod={setPeriod} custom={custom} onCustom={setCustom} />
+      <PeriodPicker {...picker} />
       <p className="export-note">공식 실적 통계는 나이스 상담현황에서 만들어집니다. 이 집계는 나이스에 올린 줄과 대조하거나 상담 실적 수를 셀 때 씁니다.</p>
       {error && <p className="form-error">{error}</p>}
       {data === null && !error && <p className="muted">불러오는 중…</p>}

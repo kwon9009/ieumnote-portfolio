@@ -13,8 +13,8 @@ import type { FormField, FormOut, LedgerOut, LedgerRow } from "../types"
 
 // 상담관리대장 (F9-b-②, 결정 41 · 56 · 75): 「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.80 서식(예시) 그대로 —
 // 연번 · 상담 일시 · NEIS 상담현황 상담제목 · 내담자((학교)-학년-반 · 성명) · 상담주제(중분류 · 상담구분) · 상담의견 · 조치계획. 대분류 '상담'(개인상담 · 학부모상담)만.
-// 월 단위 결재 붙임이라 기간 버튼은 지난 달이 기본(기간 선택 부품은 PeriodPicker — 검사 결과 · 실적 집계와 같다). 화면의 표가 곧 인쇄되는 장이고(가로 A4), 엑셀도 같은 줄. '이름 가리기'는 다른 사람에게 보여 줄 때만.
-// '결재 올림'은 이 기간의 끝 날짜를 표시해 두는 것 — 다음 대장이 어디서 시작하는지 잊지 않게. 학교 이름은 학교 설정(F14-a) — 서버가 '(학교)-학년-반'에 붙인다. 학기 기간도 설정의 2학기 시작일.
+// 월 단위 결재 붙임이라 기간의 처음 값은 지난 달(기간 버튼과 날짜 칸은 PeriodPicker — 검사 결과 · 실적 집계와 같다. F24-a에서 '직접' 버튼을 없애고 날짜 칸을 늘 보이게 했다). 화면의 표가 곧 인쇄되는 장이고(가로 A4), 엑셀도 같은 줄. '이름 가리기'는 다른 사람에게 보여 줄 때만.
+// '결재 상신'(F24-a에서 '결재 올림'을 업무 말로 바꿨다. 서버의 이름은 ledger_until 그대로)은 이 기간의 끝 날짜를 표시해 두는 것 — 다음 대장이 어디서 시작하는지 잊지 않게. 학교 이름은 학교 설정(F14-a) — 서버가 '(학교)-학년-반'에 붙인다. 학기 기간도 설정의 2학기 시작일.
 // 칸은 양식(F9-b-④, FormEditor)을 따른다 — 이름 · 순서 · 보임 · 빈 칸 · 윗줄 묶음. 엑셀도 같은 양식(서버)
 const WEEKDAY = "일월화수목금토"
 const NOWRAP = new Set(["when", "title", "seat", "name", "group", "target", "method", "minutes", "case_no"])
@@ -71,7 +71,7 @@ export function headerRows(fields: FormField[]): HeadCell[][] {
 const PAGE = 20 // 화면 한 쪽 (F20-c, 사용자 피드백 2026-11-10). 줄은 전부 그려 두고 다른 쪽의 줄은 숨긴다(data-offpage) — 인쇄 · 엑셀 · 연번은 대장 전체 그대로
 
 function LedgerExport() {
-  const { today, period, setPeriod, custom, setCustom, range } = usePeriod("last")   // 기간 선택은 검사 결과 · 실적 집계와 같은 부품 (F9-c)
+  const { today, range, picker } = usePeriod("last")   // 기간 버튼과 날짜 칸은 검사 결과 · 실적 집계와 같은 부품 (F9-c, F24-a)
   const [hideNames, setHideNames] = useState(false)
   const [data, setData] = useState<LedgerOut | null>(null)
   const [form, setForm] = useState<FormOut | null>(null)
@@ -136,10 +136,10 @@ function LedgerExport() {
   return (
     <>
       <h3>상담관리대장</h3>
-      <PeriodPicker period={period} onPeriod={setPeriod} custom={custom} onCustom={setCustom} />
+      <PeriodPicker {...picker} />
       <div className="export-options">
         <label><input type="checkbox" checked={hideNames} onChange={(e) => setHideNames(e.target.checked)} /> 이름 숨김</label>
-        {data?.ledger_until && <span className="muted">마지막 결재 올림: {dateText(data.ledger_until, today)}까지</span>}
+        {data?.ledger_until && <span className="muted">마지막 결재 상신: {dateText(data.ledger_until, today)}까지</span>}
       </div>
       {error && <p className="form-error">{error}</p>}
       {(data === null || form === null) && !error && <p className="muted">불러오는 중…</p>}
@@ -148,7 +148,7 @@ function LedgerExport() {
           <div className="export-actions">
             <button type="button" className="fill-button" disabled={busy} onClick={() => window.print()}>인쇄</button>
             <button type="button" className="line-button" disabled={busy} onClick={() => run(() => downloadLedgerFile(range.start, range.end, hideNames))}>엑셀 다운로드</button>
-            <button type="button" className="line-button" disabled={busy || data.ledger_until === range.end} onClick={() => run(submit)}>결재 올림 ({dateText(range.end, today)}까지)</button>
+            <button type="button" className="line-button" disabled={busy || data.ledger_until === range.end} onClick={() => run(submit)}>결재 상신 ({dateText(range.end, today)}까지)</button>
             <button type="button" className="line-button" disabled={busy} aria-expanded={editing} onClick={() => setEditing(!editing)}>양식 수정</button>
             {!form.is_default && !editing && <span className="muted">수정된 양식</span>}
           </div>

@@ -150,9 +150,11 @@ try {
   const runs = (await api(`/api/students/${haru.id}/runs`)).runs
   const crisisRun = runs.find((run) => run.alert_level === "crisis")
   await go(`${BASE}/runs/${crisisRun.id}`); await waitFor("!!document.querySelector('.result-flag')")
-  const result = await evaluate(`({ flag: document.querySelector('.result-flag')?.textContent, levels: [...document.querySelectorAll('.result-alerts li')].map((li) => [li.dataset.level, li.querySelector('.result-alert-level')?.textContent ?? '', li.querySelector('.result-alert-ack')?.textContent ?? '']) })`)
-  check("결과 화면: 머리 표시 · 알림 카드의 단계 글자, 미확인 줄엔 '미확인'", result.flag === LEVEL.crisis && result.levels.length > 0
-    && result.levels.every(([level, text, ack]) => text.startsWith(LEVEL[level]) && (ack.startsWith("미확인") ? ack.endsWith("확인") : ack.includes("확인,"))), result)
+  // 알림 줄 (F24-a, 결정 136): 단계와 확인 처리가 한 줄('위기 응답, 미확인'), 버튼은 줄 끝의 '확인' 하나. 확인한 줄은 '단계, 누가 확인, 언제'이고 버튼이 없다
+  const result = await evaluate(`({ flag: document.querySelector('.result-flag')?.textContent, levels: [...document.querySelectorAll('.result-alerts li')].map((li) => [li.dataset.level, li.querySelector('.result-alert-level')?.textContent ?? '', li.querySelector('.result-alert-ack')?.textContent ?? '', [...li.querySelectorAll('button, a')].map((el) => el.innerText.trim()).join(), li.lastElementChild.classList.contains('ack-button')]) })`)
+  check("결과 화면: 머리 표시, 알림 줄은 '단계, 미확인'과 줄 끝의 '확인' 버튼 하나(확인한 줄은 버튼 없이 누가 언제 확인했는지)", result.flag === LEVEL.crisis && result.levels.length > 0
+    && result.levels.every(([level, text, ack, buttons, last]) => text.startsWith(LEVEL[level]) && text.endsWith(`, ${ack}`)
+      && (ack === "미확인" ? buttons === "확인" && last : ack.includes("확인,") && buttons === "" && !last)), result)
   await go(`${BASE}/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.history-title') && !!document.querySelector('.trend-chart')")
   const history = await evaluate(`({ notes: [...document.querySelectorAll('.history-note [data-level]')].map((note) => [note.dataset.level, note.textContent]),
     dots: document.querySelectorAll('.trend-point[data-crisis="true"]').length, rings: document.querySelectorAll('.trend-point[data-crisis="true"] .trend-ring').length, allRings: document.querySelectorAll('.trend-ring').length })`)

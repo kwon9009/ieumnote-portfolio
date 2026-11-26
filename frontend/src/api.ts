@@ -826,7 +826,7 @@ export function markNeisUploaded(keys: string[], uploaded: boolean): Promise<{ u
     return apiFetch<{ updated: number }>("/api/exports/neis/uploaded", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keys, uploaded }) })
 }
 
-// 상담관리대장 (F9-b-②): 기간의 줄(열람 기록이 남는다) · 엑셀 · '결재 올림'
+// 상담관리대장 (F9-b-②): 기간의 줄(열람 기록이 남는다) · 엑셀 · '결재 상신'(화면의 이름. 앞 이름은 '결재 올림')
 export function getLedger(start: string, end: string): Promise<LedgerOut> {
     return apiFetch<LedgerOut>(`/api/exports/ledger?${new URLSearchParams({ start, end })}`)
 }

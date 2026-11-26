@@ -7,6 +7,8 @@ import DocTitle from "./DocTitle"
 import FormEditor from "./FormEditor"
 import StudentPick from "./StudentPick"
 import { whenText } from "./LedgerExport"
+import { PeriodDates, sameRange } from "./PeriodPicker"
+import type { Range } from "./PeriodPicker"
 import { ApiError, getCertificate, getForm, getMe } from "../api"
 import { dateWords, schoolYearOf, schoolYearRange, todayISO } from "../format"
 import { useSettings } from "../settings"
@@ -18,13 +20,14 @@ import type { CertificateOut, FormField, FormGroup, FormOut, StudentListItem } f
 // 학교 이름은 학교 설정(F14-a)에서 — 비어 있으면 설정으로 가는 링크 한 줄. 대전광역시교육청 양식은 웹에 없어 공통 양식을 쓴다(2026-11-04).
 // 칸 · 문구는 양식(F9-b-④, FormEditor)을 따른다 — 적는 칸(요청 기관 · 장소 · 주요상담내용 · 참고사항)과 더한 빈 칸은 종이에 찍히지 않는 칸에서 적는다
 const TYPED = new Set(["request", "place", "summary", "note"])   // 상담사가 적는 자료 칸
-type Period = "this" | "last" | "custom"
+// 기간: 버튼(이번 학년도, 지난 학년도)과 그 옆에 늘 보이는 날짜 칸 (F24-a, 결정 138: '직접' 버튼만 없앴다). 처음 값은 이번 학년도.
+// 버튼은 날짜 칸을 그 기간으로 채우는 지름길이고, 날짜를 손으로 고치면 그 기간으로 조회한다
+type Preset = "this" | "last"
+const PRESETS: [Preset, string][] = [["this", "이번 학년도"], ["last", "지난 학년도"]]
 
-function rangeOf(period: Period, today: string, custom: { start: string; end: string }): { start: string; end: string } {
+function presetRange(preset: Preset, today: string): Range {
   const year = schoolYearOf(today)
-  if (period === "this") return { start: `${year}-03-01`, end: today }
-  if (period === "last") return schoolYearRange(year - 1)   // 윤년의 2월 29일까지 든다 (F22-j, 전에는 2월 28일로 적어 두었다)
-  return custom
+  return preset === "this" ? { start: `${year}-03-01`, end: today } : schoolYearRange(year - 1)   // 윤년의 2월 29일까지 든다 (F22-j)
 }
 
 // 주요상담내용의 기본 글 — 회기 수와 상담구분만('개인상담 5회(학업, 대인관계), 보호자 상담 1회'). 상담사가 고쳐 쓸 수 있다
@@ -58,8 +61,7 @@ function pairs<T>(items: T[]): T[][] {
 function CertificateExport() {
   const today = todayISO()
   const [student, setStudent] = useState<StudentListItem | null>(null)
-  const [period, setPeriod] = useState<Period>("this")
-  const [custom, setCustom] = useState({ start: `${schoolYearOf(today)}-03-01`, end: today })
+  const [choice, setChoice] = useState<Preset | Range>("this")   // 버튼으로 고른 기간이거나 손으로 고친 날짜
   const [data, setData] = useState<CertificateOut | null>(null)
   const [form, setForm] = useState<FormOut | null>(null)
   const [editing, setEditing] = useState(false)
@@ -72,7 +74,7 @@ function CertificateExport() {
   const [confirmer, setConfirmer] = useState("")
   const onPick = useCallback((one: StudentListItem | null) => setStudent(one), [])
 
-  const range = rangeOf(period, today, custom)
+  const range = typeof choice === "string" ? presetRange(choice, today) : choice
   const rangeKey = `${range.start}|${range.end}`
 
   useEffect(() => {
@@ -155,16 +157,10 @@ function CertificateExport() {
       {student !== null && form !== null && (
         <>
           <div className="export-period" role="group" aria-label="기간">
-            <button type="button" className="chip" aria-pressed={period === "this"} onClick={() => setPeriod("this")}>이번 학년도</button>
-            <button type="button" className="chip" aria-pressed={period === "last"} onClick={() => setPeriod("last")}>지난 학년도</button>
-            <button type="button" className="chip" aria-pressed={period === "custom"} onClick={() => setPeriod("custom")}>직접</button>
-            {period === "custom" && (
-              <span className="export-custom">
-                <input type="date" aria-label="시작" value={custom.start} max={custom.end || undefined} onChange={(e) => setCustom({ ...custom, start: e.target.value })} />
-                ~
-                <input type="date" aria-label="끝" value={custom.end} min={custom.start || undefined} onChange={(e) => setCustom({ ...custom, end: e.target.value })} />
-              </span>
-            )}
+            {PRESETS.map(([key, label]) => (
+              <button key={key} type="button" className="chip" aria-pressed={typeof choice === "string" ? choice === key : sameRange(choice, presetRange(key, today))} onClick={() => setChoice(key)}>{label}</button>
+            ))}
+            <PeriodDates range={range} onRange={setChoice} />
           </div>
           {school === "" && <p className="muted export-note">학교 이름이 비어 있습니다. <Link to="/settings">설정</Link></p>}
           <div className="doc-fields">

@@ -9,7 +9,7 @@
   "license_confirmed": false,
   "print_allowed": true,
   "print_marker_id": 24,
-  "print_source": "PHQ-A (Johnson, Harris, Spitzer, Williams 2002, Pfizer PHQ Screeners 공개), 한국어 문항: 원판 자체 번역(국내 미검증)",
+  "print_source": "PHQ-A (Johnson, Harris, Spitzer, Williams 2002, Pfizer PHQ Screeners 공개), 한국어 문항: 원판 자체 번역",
   "target": "만 12-18세",
   "instruction": "지난 2주 동안, 다음과 같은 문제들로 인해 얼마나 자주 방해를 받았나요?",
   "timeframe_days": 14,

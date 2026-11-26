@@ -17,7 +17,7 @@ const PAGE = 20 // 화면 한 쪽 (F20-a). 줄은 전부 그려 두고 다른 �
 // 화면 표가 곧 인쇄되는 장(가로 A4)이고 엑셀도 같은 줄(엑셀은 학년 · 반 · 번호를 따로 — 정렬하기 쉽게). 답하는 중인 실시는 수만 보이고 파일엔 없다.
 // 이름을 누르면 학생 화면, 검사 이름을 누르면 결과 화면
 function ResultsExport() {
-  const { period, setPeriod, custom, setCustom, range, valid } = usePeriod("this")
+  const { range, valid, picker } = usePeriod("this")
   const [hideNames, setHideNames] = useState(false)
   const [data, setData] = useState<ResultsOut | null>(null)
   const [error, setError] = useState("")
@@ -62,7 +62,7 @@ function ResultsExport() {
   return (
     <>
       <h3>검사 결과</h3>
-      <PeriodPicker period={period} onPeriod={setPeriod} custom={custom} onCustom={setCustom} />
+      <PeriodPicker {...picker} />
       <div className="export-options">
         <label><input type="checkbox" checked={hideNames} onChange={(e) => setHideNames(e.target.checked)} /> 이름 숨김</label>
         {data !== null && data.unfinished > 0 && <span className="muted results-unfinished">답하는 중인 실시는 빠집니다</span>}

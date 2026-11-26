@@ -4,6 +4,8 @@ import DocSigns, { DocEndRow } from "./DocSigns"
 import DocTitle from "./DocTitle"
 import FormEditor from "./FormEditor"
 import Pager from "./Pager"
+import { PeriodDates, sameRange } from "./PeriodPicker"
+import type { Range } from "./PeriodPicker"
 import StudentPick from "./StudentPick"
 import { ApiError, getForm, getRecord } from "../api"
 import { clockText, schoolYearOf, schoolYearRange, seatText, todayISO } from "../format"
@@ -108,16 +110,24 @@ export function SessionRows({ note, rows }: { note: RecordNote; rows: FormField[
   )
 }
 
-// 기록에 실을 기간 (F22-j, 요구 사항 2026-11-15: 날짜별로 필요한 부분만 인쇄): 전체(처음 값), 이번 학년도, 지난 학년도, 직접. 상담 사실 확인서의 기간과 같은 셈이다
-type Span = "all" | "this" | "last" | "custom"
-const SPANS: [Span, string][] = [["all", "전체"], ["this", "이번 학년도"], ["last", "지난 학년도"], ["custom", "직접"]]
+// 기록에 실을 기간 (F22-j, 요구 사항 2026-11-15: 날짜별로 필요한 부분만 인쇄): 버튼(전체, 이번 학년도, 지난 학년도)과 그 옆에 늘 보이는 날짜 칸 (F24-a, 결정 138: '직접' 버튼만 없앴다).
+// 전체(처음 값)일 때는 서류에 기간 줄이 없고 날짜 칸에는 첫 일지의 날짜와 오늘을 적어 둔다. 날짜를 손으로 고치면 그 기간만 싣고, 두 칸을 모두 비우면 다시 전체다
+type Preset = "all" | "this" | "last"
+const PRESETS: [Preset, string][] = [["all", "전체"], ["this", "이번 학년도"], ["last", "지난 학년도"]]
 
-function spanRange(span: Span, today: string, custom: { start: string; end: string }): { start: string; end: string } | null {
+function presetRange(preset: Preset, today: string): Range | null {
   const year = schoolYearOf(today)
-  if (span === "all") return null
-  if (span === "this") return { start: `${year}-03-01`, end: today }
-  if (span === "last") return schoolYearRange(year - 1)
-  return custom
+  if (preset === "all") return null
+  return preset === "this" ? { start: `${year}-03-01`, end: today } : schoolYearRange(year - 1)
+}
+
+function wholeSpan(notes: RecordNote[], today: string): Range {
+  if (notes.length === 0) {
+    return { start: "", end: "" }
+  }
+  const days = notes.map((note) => note.held_at.slice(0, 10)).sort()
+  const last = days[days.length - 1]
+  return { start: days[0], end: last > today ? last : today }
 }
 
 const NOTES_PAGE = 10 // 화면 한 쪽의 일지 수 (F20-c). 일지는 전부 그려 두고 다른 쪽은 숨긴다(data-offpage) — 인쇄는 문서 전체
@@ -130,11 +140,10 @@ function RecordExport() {
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState("")
   const [page, setPage] = useState(0) // 일지의 지금 쪽 (0부터). 학생을 바꾸면 첫 쪽으로
-  const [span, setSpan] = useState<Span>("all")
-  const [custom, setCustom] = useState({ start: "", end: "" })
+  const [choice, setChoice] = useState<Preset | Range>("all") // 버튼으로 고른 기간이거나 손으로 고친 날짜. 처음은 전체
+  const range = typeof choice === "string" ? presetRange(choice, today) : choice // null이면 전체
   const [formulation, setFormulation] = useState(true) // '사례개념화 포함' (F22-j, 결정 2026-11-15: 다른 상담 도구의 비전자문서처럼 체크로 고른다)
   const notesTop = useRef<HTMLDivElement>(null)
-  const range = spanRange(span, today, custom)
   const rangeKey = range === null ? "" : `${range.start}|${range.end}`
   const rangeValid = range === null || (range.start !== "" && range.end !== "" && range.end >= range.start)
 
@@ -165,6 +174,13 @@ function RecordExport() {
   const rows = form === null ? [] : layoutRows(fields, form.sources)
   const count = pageCount(data?.notes.length ?? 0, NOTES_PAGE)
   const shown = Math.min(page, count - 1)
+  // 날짜 칸에 적을 기간: 고른 것이 있으면 그것, 없으면 받아 온 전체 기록의 기간(받기 전에는 칸을 그리지 않는다)
+  const shownSpan = range ?? (data !== null ? wholeSpan(data.notes, today) : null)
+  const pressed = (key: Preset) => {
+    if (typeof choice === "string") return choice === key
+    const preset = presetRange(key, today)
+    return preset !== null && sameRange(choice, preset)
+  }
 
   return (
     <>
@@ -172,16 +188,10 @@ function RecordExport() {
       <StudentPick onPick={setStudent} />
       {student !== null && (
         <div className="export-period" role="group" aria-label="기간">
-          {SPANS.map(([key, label]) => (
-            <button key={key} type="button" className="chip" aria-pressed={span === key} onClick={() => setSpan(key)}>{label}</button>
+          {PRESETS.map(([key, label]) => (
+            <button key={key} type="button" className="chip" aria-pressed={pressed(key)} onClick={() => setChoice(key)}>{label}</button>
           ))}
-          {span === "custom" && (
-            <span className="export-custom">
-              <input type="date" aria-label="시작" value={custom.start} max={custom.end || undefined} onChange={(e) => setCustom({ ...custom, start: e.target.value })} />
-              ~
-              <input type="date" aria-label="끝" value={custom.end} min={custom.start || undefined} onChange={(e) => setCustom({ ...custom, end: e.target.value })} />
-            </span>
-          )}
+          {shownSpan !== null && <PeriodDates range={shownSpan} onRange={(next) => setChoice(next.start === "" && next.end === "" ? "all" : next)} />}
         </div>
       )}
       {data?.cases.some((one) => one.formulation) && (

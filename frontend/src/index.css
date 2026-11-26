@@ -2719,23 +2719,15 @@ a.history-row:hover,
   margin-left: auto;  /* 시각 줄 끝으로 */
 }
 
-.result-alert-ack {
-  display: block;
-  margin-top: 4px;
-  font-size: calc(13px + var(--type-up));
+/* 결과 화면의 알림 줄 (F24-a, 결정 136): 확인 처리는 단계와 한 줄에 적고('위기 응답, 미확인'), '확인' 버튼은 줄의 끝 셋째 칸에 세로 가운데로.
+   셋째 칸은 버튼이 있을 때만 생긴다(확인한 줄은 글 칸이 끝까지 간다). 확인한 뒤의 글은 먹색으로 낮춘다 */
+.result-alerts li > .ack-button {
+  grid-column: 3;
+  align-self: center;
+}
+
+.result-alerts li[data-acked="true"] .result-alert-ack {
   color: var(--alert-check);
-}
-
-.result-alert-next {  /* 알림 뒤에 이어서 할 면담 (F23-c): 알림 글 아래 한 줄. 버튼 하나와, 이미 했으면 그 위험 구분과 날짜 */
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  margin-top: 8px;
-}
-
-.result-alert-next .line-button {
-  text-decoration: none;  /* 버튼 모양의 링크라 밑줄을 긋지 않는다 */
 }
 
 /* 대시보드 위쪽의 작은 오류 줄 (내용은 그대로 두고 알려만 준다) */
@@ -4332,6 +4324,15 @@ p.assess-sheet {
   font-size: calc(14.5px + var(--type-up));
 }
 
+/* 나이스 업로드 파일 탭 (F24-a): 상태 필터('미업로드') 옆의 기간 묶음(버튼 둘과 날짜 칸). 종류가 다른 필터라 사이를 한 칸 더 띄운다 */
+.export-period-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+}
+
 .export-period input[type="date"] {
   font: inherit;
   font-size: calc(14.5px + var(--type-up));
@@ -4397,10 +4398,6 @@ p.assess-sheet {
 
 .export-table tr[data-uploaded="true"] td {
   color: var(--ink-muted);
-}
-
-.export-line[data-auto="true"] {
-  color: var(--ink-soft);
 }
 
 .export-issue {
