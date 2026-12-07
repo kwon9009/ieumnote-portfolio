@@ -8,6 +8,7 @@ import { TrashIcon } from "../components/Icon"
 import Pager from "../components/Pager"
 import LogForm from "../components/LogForm"
 import Modal from "../components/Modal"
+import ScheduleLog from "../components/ScheduleLog"
 import ScheduleRow, { scheduleLinks } from "../components/ScheduleRow"
 import { clockText, dateText, dayHeading, dayText, nowISO, studentLabel, timeText, weekdayText } from "../format"
 import { pageCount, pageSlice } from "../paging"
@@ -302,6 +303,12 @@ function TodayBlock({ todays, today, students, onChanged }: {
     return () => clearInterval(timer)
   }, [])
   const rowOf = new Map(students.map((row) => [row.id, row]))
+  const [logItem, setLogItem] = useState<ScheduleItemOut | null>(null) // '상담일지 작성'을 누른 일정 (F25-e). 이 화면의 창에서 쓴다
+  // 그 학생의 진행 중 상담(없으면 null). 양식이 상담 시간과 상담구분의 기본값을 지난 일지에서 가져온다
+  const openCaseOf = (item: ScheduleItemOut) => {
+    const latest = item.student ? rowOf.get(item.student.id)?.latest_case : null
+    return latest && latest.status !== "closed" ? latest.id : null
+  }
 
   // 줄에 붙는 링크(학생 코드 · 일지 쓰기 · 검사 시작)는 월간 화면과 같은 규칙 — components/ScheduleRow.scheduleLinks (4-7 · 4-11)
   const linksFor = (item: ScheduleItemOut) => scheduleLinks(item, item.student ? rowOf.get(item.student.id) : undefined, now)
@@ -351,10 +358,27 @@ function TodayBlock({ todays, today, students, onChanged }: {
           />
         </Modal>
       )}
+      {logItem && (
+        // 예정 일정의 상담일지를 이 화면에서 쓴다 (F25-e, 결정 145). 전에는 케이스 화면으로 옮겨 가서 썼다
+        <Modal labelledBy="schedule-log-title" onClose={() => setLogItem(null)} className="form-modal">
+          <ScheduleLog
+            key={logItem.id}
+            item={logItem}
+            caseId={openCaseOf(logItem)}
+            titleId="schedule-log-title"
+            onSaved={() => {
+              if (logItem.student) toast(`${studentLabel(logItem.student)} 상담일지를 저장했습니다.`)
+              setLogItem(null)
+              onChanged()
+            }}
+            onCancel={() => setLogItem(null)}
+          />
+        </Modal>
+      )}
       {error && <p className="form-error">{error}</p>}
       {todays.length === 0
         ? <p className="muted">오늘 일정이 없습니다.</p>
-        : <ul className="schedule-list">{todays.map((item) => <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} onDone={finishWithNeis} />)}</ul>}
+        : <ul className="schedule-list">{todays.map((item) => <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} onDone={finishWithNeis} onLog={setLogItem} />)}</ul>}
     </div>
   )
 }

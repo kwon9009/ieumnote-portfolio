@@ -7,8 +7,9 @@ import { confirmLeave } from "../draft"
 import Modal from "../components/Modal"
 import Pager from "../components/Pager"
 import LogForm from "../components/LogForm"
+import ScheduleLog from "../components/ScheduleLog"
 import ScheduleRow, { byDay, scheduleHead, scheduleLinks } from "../components/ScheduleRow"
-import { clockText, dayHeading, monthCells, monthText, nowISO, scheduleRange, shiftDate, shiftMonth, todayISO, weekdayText } from "../format"
+import { clockText, dayHeading, monthCells, monthText, nowISO, scheduleRange, shiftDate, shiftMonth, studentLabel, todayISO, weekdayText } from "../format"
 import { STUDENT_KINDS } from "../labels"
 import { pageCount, pageSlice } from "../paging"
 import { useToast } from "../toast"
@@ -32,6 +33,8 @@ function SchedulePage() {
   const [loaded, setLoaded] = useState<{ month: string; items: ScheduleItemOut[] } | null>(null) // 받아 둔 달의 일정 (취소 빼고). 달을 넘기는 동안엔 전 달 것이 남는다 — 날짜로 찾으니 섞이지 않는다
   const [students, setStudents] = useState<StudentListItem[]>([]) // 줄의 학생 코드 · 일지 쓰기가 갈 케이스, 일정 추가의 학생 고르기 — 들어올 때 한 번만(부를 때마다 열람 기록이 남으므로)
   const [openDay, setOpenDay] = useState<string | null>(null) // 창을 연 날짜 — 칸을 누를 때만 열린다
+  // 예정 일정의 '상담일지 작성' (F25-e, 결정 145): 화면을 옮기지 않고 여기서 쓴다. 날짜 창 안에서 눌렀으면 그 창 안에, 지난 일정 목록에서 눌렀으면 새 창에 양식이 열린다
+  const [logItem, setLogItem] = useState<ScheduleItemOut | null>(null)
   const [addingDay, setAddingDay] = useState<string | null>(null) // 일정 추가 칸을 연 날짜 — 창을 닫으면 저절로 닫힌다
   const toast = useToast() // 다른 날로 옮긴 일정은 이 창에서 사라지니 잠깐 뜨는 알림으로 알린다. 창은 그 날에 머문다 (F1 검토: 한 날의 일정을 여러 개 옮길 때 창이 따라가면 불편하다)
   const [loadError, setLoadError] = useState("")
@@ -97,12 +100,14 @@ function SchedulePage() {
   function openDayWindow(day: string) {
     setOpenDay(day)
     setAddingDay(null)
+    setLogItem(null)
     setError("")
   }
 
   function closeDay() {
     setOpenDay(null)
     setAddingDay(null)
+    setLogItem(null)
     setError("")
   }
 
@@ -139,6 +144,17 @@ function SchedulePage() {
   const activeDay = openDay !== null && cells.includes(openDay) ? openDay : null // 주소로 달이 바뀌면 전 달의 창은 닫힌다
   const dayItems = activeDay ? (byDate.get(activeDay) ?? []) : []
   const adding = addingDay !== null && addingDay === activeDay
+  // 그 학생의 진행 중 상담(없으면 null). 양식이 상담 시간과 상담구분의 기본값을 지난 일지에서 가져온다
+  const openCaseOf = (item: ScheduleItemOut) => {
+    const latest = item.student ? rowOf.get(item.student.id)?.latest_case : null
+    return latest && latest.status !== "closed" ? latest.id : null
+  }
+  function logSaved(item: ScheduleItemOut) {
+    if (item.student) toast(`${studentLabel(item.student)} 상담일지를 저장했습니다.`)
+    setLogItem(null)
+    setVersion((count) => count + 1)
+  }
+  const writing = logItem !== null && activeDay !== null // 날짜 창 안에서 일지를 쓰는 중
   const range = scheduleRange(today)
   const canAdd = activeDay !== null && activeDay >= range.min.slice(0, 10) && activeDay <= range.max.slice(0, 10) // 지난 날짜에도 일정 추가 (결정 30 — 깜빡 못 적은 상담을 그 날에)
   const isLate = (item: ScheduleItemOut) => item.status === "planned" && item.starts_at.slice(0, 10) < today && STUDENT_KINDS.includes(item.kind) // 날짜가 지났는데 아직 '예정' — 위 '지난 일정' 칸과 같은 기준 · 같은 신호(점토색)
@@ -209,7 +225,7 @@ function SchedulePage() {
           {byDay(pageSlice(overdueList, overdueNow, OVERDUE_PAGE)).map(([day, dayItems]) => (
             <Fragment key={day}>
               <p className="schedule-day">{dayHeading(day, today)}</p>
-              <ul className="schedule-list">{dayItems.map((item) => <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} />)}</ul>
+              <ul className="schedule-list">{dayItems.map((item) => <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} onLog={setLogItem} />)}</ul>
             </Fragment>
           ))}
           <Pager page={overdueNow} count={overdueCount} onPage={setOverduePage} label="지난 일정 쪽" />
@@ -222,13 +238,23 @@ function SchedulePage() {
       )}
       </aside>
       </div>
+      {logItem && activeDay === null && (
+        // 지난 일정 목록에서 누른 '상담일지 작성' (F25-e): 이 화면의 창으로 연다
+        <Modal labelledBy="schedule-log-title" onClose={() => setLogItem(null)} className="form-modal">
+          <ScheduleLog key={logItem.id} item={logItem} caseId={openCaseOf(logItem)} titleId="schedule-log-title" onSaved={() => logSaved(logItem)} onCancel={() => setLogItem(null)} />
+        </Modal>
+      )}
       {ready && activeDay && (
-        <Modal labelledBy="calendar-day-title" onClose={closeDay} onEscape={adding ? () => setAddingDay(null) : closeDay} className="calendar-day">
+        <Modal labelledBy="calendar-day-title" onClose={closeDay} onEscape={writing ? () => setLogItem(null) : adding ? () => setAddingDay(null) : closeDay} className="calendar-day">
           <div className="dash-label modal-head">
             <h3 id="calendar-day-title">{dayHeading(activeDay, today)}</h3>
-            {canAdd && !adding && <button type="button" className="line-button" onClick={() => setAddingDay(activeDay)}>상담일지 추가</button>}
+            {canAdd && !adding && !writing && <button type="button" className="line-button" onClick={() => setAddingDay(activeDay)}>상담일지 추가</button>}
             <button type="button" className="line-button modal-close" onClick={() => { if (confirmLeave()) closeDay() }}>닫기</button>
           </div>
+          {writing && logItem && (
+            // 날짜 창 안에서 그 일정의 일지를 쓴다 (F25-e). 창을 하나 더 띄우지 않는다(창 위의 창은 Esc와 초점이 엉킨다)
+            <ScheduleLog key={logItem.id} item={logItem} caseId={openCaseOf(logItem)} titleId="schedule-log-title" onSaved={() => logSaved(logItem)} onCancel={() => setLogItem(null)} />
+          )}
           {adding && (
             <LogForm
               students={students}
@@ -243,7 +269,7 @@ function SchedulePage() {
           ) : (
             <ul className="schedule-list">
               {dayItems.map((item) => (
-                <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} onMove={move} onDone={finishWithNeis} />
+                <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} onMove={move} onDone={finishWithNeis} onLog={(target) => { setAddingDay(null); setLogItem(target) }} />
               ))}
             </ul>
           )}

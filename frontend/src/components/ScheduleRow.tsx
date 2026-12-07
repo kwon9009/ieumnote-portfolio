@@ -18,6 +18,8 @@ export type RowLinks = { code?: string; log?: string; assess?: string } // 학�
 // 줄에 붙는 링크 (4-7). 학생 코드 → 케이스(없으면 학생 화면) — 띠 · 표와 같은 규칙 (4-4).
 // '일지 쓰기' → 시각이 지난 개인상담 · 보호자 상담 일정에만: 진행 중 케이스의 일지 칸을 그 일정의 시각으로 연다(케이스가 없거나 종결이면 학생 화면 = 접수 — ?schedule=&at=는 접수를 거쳐도 따라간다).
 //   보호자 상담은 ?kind=guardian — 일지 구분이 '보호자 상담'으로 열려 회기로 세어지지 않는다 (4-10, 결정 18).
+//   F25-e(결정 145)부터 홈과 일정 화면은 이 링크로 옮겨 가지 않고 그 화면의 창에서 쓴다(ScheduleRow의 onLog, components/ScheduleLog).
+//   링크의 주소는 '쓸 수 있는 일정인가'의 표시로 남고, onLog를 주지 않은 곳에서는 전처럼 링크로 그린다
 // '검사 시작' → 시각이 된 재검사 일정에만: 학생 · 검사를 고른 채로 검사 시작 화면
 export function scheduleLinks(item: ScheduleItemOut, row: StudentListItem | undefined, now: string): RowLinks {
   if (!row) {
@@ -90,10 +92,11 @@ function defaultMinutes(item: ScheduleItemOut): string {
   return "45"
 }
 
-function ScheduleRow({ item, links, onStatus, onMove, onDone }: {
+function ScheduleRow({ item, links, onStatus, onMove, onDone, onLog }: {
   item: ScheduleItemOut
   links: RowLinks
   onStatus: (item: ScheduleItemOut, status: ScheduleStatus) => void
+  onLog?: (item: ScheduleItemOut) => void // '상담일지 작성'을 이 화면에서 연다 (F25-e, 결정 145). 주지 않으면 전처럼 케이스 화면으로 가는 링크다
   onMove?: (item: ScheduleItemOut, startsAt: string) => Promise<void> // 시각 옮기기 (4-11) — 실패하면 던진다(서버 문구가 줄 아래에)
   onDone?: (item: ScheduleItemOut, fields: ScheduleNeisFields) => Promise<void> // 학생 없는 일정의 완료 — 나이스 한 줄과 함께 (F9-a2-①a). 실패하면 던진다
 }) {
@@ -221,7 +224,10 @@ function ScheduleRow({ item, links, onStatus, onMove, onDone }: {
                 전엔 넷이 한 줄에 눌려 '상담일지 작성'과 '검사 시작'의 글자가 두 줄로 꺾였다(지난 일정 목록에서 검사가 붙은 일정) */}
             {(links.log || links.assess) && (
               <span className="schedule-action-set">
-                {links.log && <Link to={links.log}>상담일지 작성</Link>}
+                {/* 상담일지 작성 (F25-e): 화면을 옮기지 않고 창으로 연다. 창을 여는 것이라 링크가 아니라 버튼이다(모양은 옆의 링크와 같다) */}
+                {links.log && (onLog
+                  ? <button type="button" className="link-button" aria-haspopup="dialog" onClick={() => onLog(item)}>상담일지 작성</button>
+                  : <Link to={links.log}>상담일지 작성</Link>)}
                 {links.assess && <Link to={links.assess}>검사 시작</Link>}
               </span>
             )}
