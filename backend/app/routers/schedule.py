@@ -10,9 +10,10 @@ from ..database import get_db
 from ..deps import claim_student, get_current_counselor, get_my_student, mine_or_unassigned, usable_assessments
 from ..models import Assessment, Case, Counselor, ScheduleItem, SessionNote, Student
 from ..schemas.note import NoteCreate, NoteOut
-from ..schemas.schedule import LogCreate, ScheduleCreate, ScheduleItemOut, ScheduleUpdate
+from ..schemas.schedule import HolidayOut, LogCreate, ScheduleCreate, ScheduleItemOut, ScheduleUpdate
 from ..models import AuditLog
 from ..services.cases import start_case
+from ..services.holidays import holidays_between
 from ..services.neis import check_schedule_neis
 from ..services.schedules import program_default_group, schedule_out
 from .notes import new_note
@@ -69,6 +70,18 @@ def list_schedule(
         .all()
     )
     return [schedule_out(item) for item in items]
+
+
+@router.get("/holidays", response_model=list[HolidayOut])
+def list_holidays(
+    _counselor: Annotated[Counselor, Depends(get_current_counselor)],
+    start: Annotated[date, Query(alias="from")],
+    end: Annotated[date, Query(alias="to")],
+):
+    """달력에 표시할 공휴일 (F25-c, 결정 144): from부터 to까지(양 끝 포함), 날짜순. 기간은 일정 조회와 같이 두 달 안. 학생 기록이 아니라 열람 기록은 없다."""
+    if end < start or (end - start).days > RANGE_MAX_DAYS:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="기간은 두 달 안에서만 조회할 수 있습니다.")
+    return [HolidayOut(date=day, name=name) for day, name in holidays_between(start, end)]
 
 
 @router.post("/schedule", status_code=status.HTTP_201_CREATED, response_model=ScheduleItemOut)

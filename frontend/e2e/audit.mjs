@@ -138,6 +138,10 @@ try {
   const caseNotes = (await evaluate(authed(`/api/cases/${haru.latest_case.id}`)))?.notes ?? []
   const talk = caseNotes.find((note) => !note.pre_intake)
   if (talk) { await go(`/notes/${talk.id}/transcript`); await waitFor("!!document.querySelector('.transcript-page h2')"); await record("transcript") }
+  // 축어록이 있는 회기도 잰다 (F25-c). 위의 회기는 seed 직후에는 축어록이 있는 회기지만, 다른 검사가 지나간 뒤에는 축어록이 없는 새 회기다.
+  // 그래서 묶음으로 돌릴 때 검수 화면('확인함' 표시)이 빠져 있었다
+  const kept = caseNotes.find((note) => !note.pre_intake && note.transcript_status && note.id !== talk?.id)
+  if (kept) { await go(`/notes/${kept.id}/transcript`); await waitFor("!!document.querySelector('.transcript-page h2')"); await record("transcript-kept") }
   if (noCase) { await go(`/students/${noCase.id}`); await waitFor("!!document.querySelector('.history')"); await record("student") }
   await clickText("button, a", "학생 정보"); await sleep(600); await record("student-info")
   await go(`/assess?student=${haru.id}`); await waitFor("!!document.querySelector('.picked-student')"); await record("assess-start")

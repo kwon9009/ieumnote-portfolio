@@ -168,10 +168,32 @@ try {
   const items = month.items ?? month
   const today = await evaluate("(() => { const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 10) })()")
   const lateOf = (day) => items.filter((item) => item.starts_at.slice(0, 10) === day && item.status === "planned" && day < today && item.kind === "student").length
-  const cells = await evaluate(`[...document.querySelectorAll('.calendar-cell')].map((cell) => ({ day: cell.dataset.day, label: cell.getAttribute('aria-label'), marks: cell.querySelectorAll('.calendar-date svg, .calendar-date span').length,
+  const cells = await evaluate(`[...document.querySelectorAll('.calendar-cell')].map((cell) => ({ day: cell.dataset.day, label: cell.getAttribute('aria-label'), marks: cell.querySelectorAll('.calendar-date svg, .calendar-date span:not(.calendar-holiday)').length,
     lines: cell.querySelectorAll('.calendar-item').length, kinds: [...cell.querySelectorAll('.calendar-item')].filter((line) => line.querySelector(':scope > .kind-emoji')).length }))`)
   const wrong = cells.filter((cell) => { const late = lateOf(cell.day); return cell.marks > 0 || cell.label.includes(`지난 일정 ${late}건`) !== late > 0 || cell.kinds !== cell.lines })
   check(`월간 일정: 칸 이름의 '지난 일정 N건' = 지난 일정(${cells.filter((cell) => lateOf(cell.day) > 0).length}칸 — 숨은 줄까지), 날짜엔 표시 없음, 칸 줄마다 종류 이모지`, cells.length > 27 && cells.some((cell) => lateOf(cell.day) > 0) && wrong.length === 0, wrong)
+
+  // 공휴일 (F25-c, 결정 144): 2026년 10월을 연다. 개천절(토요일), 그 대체 휴일(월요일), 한글날이 있는 달이다. 이름은 네이버 달력과 같게 적는다.
+  // 공휴일 칸에는 날짜 숫자와 이름이 붉은 글자로 있고, 칸의 이름(낭독기)에도 그 이름이 있다. 다른 칸에는 표시가 없다.
+  // 날짜 창을 열면 제목 옆에 그 이름이 있다. 위의 '날짜엔 표시 없음'은 공휴일 이름을 빼고 센다(경고 표시를 두지 않는다는 뜻이다)
+  await go(`${BASE}/schedule?month=2026-10`); await waitFor("document.querySelectorAll('.calendar-cell[data-holiday=\"true\"]').length > 0", 6000)
+  const holidayCells = await evaluate(`(() => { const probe = document.createElement('span'); probe.style.color = 'var(--holiday)'; document.body.append(probe); const red = getComputedStyle(probe).color; probe.remove()
+    return [...document.querySelectorAll('.calendar-cell')].filter((cell) => cell.dataset.day.startsWith('2026-10')).map((cell) => { const name = cell.querySelector('.calendar-holiday'), date = cell.querySelector('.calendar-date')
+      return { day: cell.dataset.day.slice(8), holiday: cell.dataset.holiday, name: name ? name.textContent : null, red: getComputedStyle(date).color === red && (!name || getComputedStyle(name).color === red), label: cell.getAttribute('aria-label') } }) })()`)
+  const HOLIDAYS_2026_10 = { "03": ["개천절", "개천절"], "05": ["대체 휴일", "대체 휴일"], "09": ["한글날", "한글날"] }   // 날짜: [칸의 글자, 전체 이름]
+  const holidayWrong = (holidayCells ?? []).filter((cell) => { const want = HOLIDAYS_2026_10[cell.day]
+    return want ? !(cell.holiday === "true" && cell.name === want[0] && cell.red && cell.label.includes(`, ${want[1]}`)) : !(cell.holiday === "false" && cell.name === null && !cell.red) })
+  await evaluate("document.querySelector('.calendar-cell[data-day=\"2026-10-05\"]')?.click()"); await waitFor("!!document.querySelector('#calendar-day-title')", 4000)
+  const dayTitle = await evaluate("document.querySelector('#calendar-day-title')?.textContent ?? null")
+  // 추석의 앞뒤 날(2026년 9월 24일과 26일)은 이름 없이 붉은 숫자만이고 칸의 이름(낭독기)에는 '공휴일'이 있다. 당일(25일)에만 '추석'이 있다
+  await go(`${BASE}/schedule?month=2026-09`); await waitFor("document.querySelectorAll('.calendar-cell[data-holiday=\"true\"]').length > 0", 6000)
+  const chuseok = await evaluate(`(() => { const probe = document.createElement('span'); probe.style.color = 'var(--holiday)'; document.body.append(probe); const red = getComputedStyle(probe).color; probe.remove()
+    return ['24', '25', '26'].map((no) => { const cell = document.querySelector('.calendar-cell[data-day="2026-09-' + no + '"]'), name = cell ? cell.querySelector('.calendar-holiday') : null, date = cell ? cell.querySelector('.calendar-date') : null
+      return { day: no, holiday: cell ? cell.dataset.holiday : null, name: name ? name.textContent : null, red: !!date && getComputedStyle(date).color === red, label: cell ? cell.getAttribute('aria-label') : '' } }) })()`)
+  const chuseokOk = (chuseok ?? []).length === 3 && chuseok.every((cell) => cell.holiday === "true" && cell.red)
+    && chuseok[0].name === null && chuseok[0].label.includes(", 공휴일") && chuseok[1].name === "추석" && chuseok[1].label.includes(", 추석") && chuseok[2].name === null && chuseok[2].label.includes(", 공휴일")
+  check("월간 일정: 공휴일 칸에 붉은 숫자와 이름(2026년 10월의 개천절, 대체 휴일, 한글날), 칸의 이름과 날짜 창의 제목에도 그 이름, 다른 칸에는 표시 없음. 추석의 앞뒤 날은 이름 없이 붉은 숫자만",
+    (holidayCells ?? []).length === 31 && holidayWrong.length === 0 && (dayTitle ?? "").endsWith(" 대체 휴일") && chuseokOk, { holidayWrong, dayTitle, chuseok })
 
   // 결과 화면(위기 응답 실시) · 케이스의 검사 이력과 추이: 단계 글자, 미확인이면 '미확인', 위기 회차 고리 수 = 위기 점 수
   const students = await api("/api/students")

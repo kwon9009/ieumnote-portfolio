@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from "react"
 import { useSearchParams } from "react-router"
 
-import { ApiError, getSchedule, getStudents, updateSchedule } from "../api"
+import { ApiError, getHolidays, getSchedule, getStudents, updateSchedule } from "../api"
 import { KindIcon } from "../components/Icon"
 import { confirmLeave } from "../draft"
 import Modal from "../components/Modal"
@@ -87,6 +87,16 @@ function SchedulePage() {
     return () => { stale = true }
   }, [month, version])
 
+  // 공휴일 (F25-c, 결정 144): 이 달 격자의 첫 칸부터 마지막 칸까지 서버에 묻는다. 받은 날은 날짜로 찾으니 달을 넘겨도 모아 둔다(앞뒤 달의 칸이 바로 보인다).
+  // 못 받으면 표시만 없고 일정은 그대로 보인다
+  const [holidays, setHolidays] = useState<Map<string, string>>(() => new Map())
+  useEffect(() => {
+    const range = monthCells(month)
+    getHolidays(range[0], range[range.length - 1])
+      .then((list) => setHolidays((known) => new Map([...known, ...list.map((one) => [one.date, one.name] as const)])))
+      .catch(() => {})
+  }, [month])
+
   // 주소의 ?month= 를 바꿔 쓴다(replace) — 뒤로 가기가 달마다 멈추지 않고 이 화면에 오기 전으로
   function setMonthParam(next: string) {
     setSearchParams(next === thisMonth ? {} : { month: next }, { replace: true })
@@ -143,6 +153,7 @@ function SchedulePage() {
   const byDate = new Map(byDay(loaded?.items ?? []))
   const activeDay = openDay !== null && cells.includes(openDay) ? openDay : null // 주소로 달이 바뀌면 전 달의 창은 닫힌다
   const dayItems = activeDay ? (byDate.get(activeDay) ?? []) : []
+  const activeHoliday = activeDay ? holidays.get(activeDay) : undefined // 날짜 창의 제목 옆에 적는다 (F25-c)
   const adding = addingDay !== null && addingDay === activeDay
   // 그 학생의 진행 중 상담(없으면 null). 양식이 상담 시간과 상담구분의 기본값을 지난 일지에서 가져온다
   const openCaseOf = (item: ScheduleItemOut) => {
@@ -183,6 +194,7 @@ function SchedulePage() {
           {cells.map((day, index) => {
             const list = byDate.get(day) ?? []
             const late = list.filter(isLate).length // '+n' 뒤에 숨은 줄까지 센다 — 칸 이름(낭독기)의 '지난 일정 N건' (F4-4)
+            const holiday = holidays.get(day) // 공휴일이면 그 이름 (F25-c). 빈 글자면 이름 없이 붉은 숫자만 그린다(설날과 추석의 앞뒤 날, 네이버 달력과 같게)
             return (
               <button
                 type="button"
@@ -193,12 +205,15 @@ function SchedulePage() {
                 data-today={day === today}
                 data-selected={day === activeDay}
                 data-weekend={index % 7 >= 5}
+                data-holiday={holiday !== undefined}
                 aria-current={day === today ? "date" : undefined}
                 aria-haspopup="dialog"
-                aria-label={`${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일 ${weekdayText(day)}${list.length > 0 ? `, 일정 ${list.length}건` : ""}${late > 0 ? `, 지난 일정 ${late}건` : ""}`}
+                aria-label={`${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일 ${weekdayText(day)}${holiday !== undefined ? `, ${holiday || "공휴일"}` : ""}${list.length > 0 ? `, 일정 ${list.length}건` : ""}${late > 0 ? `, 지난 일정 ${late}건` : ""}`}
                 onClick={() => openDayWindow(day)}
               >
-                <span className="calendar-date">{Number(day.slice(8, 10))}</span>
+                {/* 공휴일은 날짜 옆에 이름을 적는다 (F25-c). 이름은 네이버 달력과 같게 적는다: 설날과 추석의 앞뒤 날은 이름 없이 붉은 숫자만이고,
+                    그 칸의 이름(낭독기)에는 '공휴일'이 들어간다 */}
+                <span className="calendar-date">{Number(day.slice(8, 10))}{holiday && <> <span className="calendar-holiday">{holiday}</span></>}</span>
                 {list.slice(0, CELL_LINES).map((item) => (
                   <span key={item.id} className="calendar-item" data-status={item.status} data-late={isLate(item)}>
                     {/* 칸이 좁아 뒤가 잘리므로 이름을 앞에, 자리(학년-반-번호)는 뒤에 흐리게 (F22-b). 전엔 자리가 앞이라 '2-1-…'만 보이고 이름이 안 보였다.
@@ -247,7 +262,7 @@ function SchedulePage() {
       {ready && activeDay && (
         <Modal labelledBy="calendar-day-title" onClose={closeDay} onEscape={writing ? () => setLogItem(null) : adding ? () => setAddingDay(null) : closeDay} className="calendar-day">
           <div className="dash-label modal-head">
-            <h3 id="calendar-day-title">{dayHeading(activeDay, today)}</h3>
+            <h3 id="calendar-day-title">{dayHeading(activeDay, today)}{activeHoliday && <> <span className="calendar-holiday">{activeHoliday}</span></>}</h3>
             {canAdd && !adding && !writing && <button type="button" className="line-button" onClick={() => setAddingDay(activeDay)}>상담일지 추가</button>}
             <button type="button" className="line-button modal-close" onClick={() => { if (confirmLeave()) closeDay() }}>닫기</button>
           </div>

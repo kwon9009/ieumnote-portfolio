@@ -65,6 +65,7 @@
   --clay: #8E5349;        /* 점토: 위기와 경고 */
   --clay-soft: #F5E4DA;   /* 옅은 점토: '위기 문항 포함' 표시 바탕 */
   --clay-line: #E0C7BA;   /* 점토 테두리: 위기 띠 (design/CrisisMoment.dc.html) */
+  --holiday: #B93A32;     /* 달력의 공휴일 (F25-c, 결정 144). 위기와 경고의 점토색과 구별되는 붉은색. 흰 바탕과 오늘 칸 바탕에서 글자 대비 5:1 이상 */
 
   /* 위험도 글자색 (design/Main.dc.html 학생 목록 시안) */
   --risk-crisis: var(--clay);   /* 위기 */
@@ -3180,6 +3181,41 @@ a.history-row:hover,
   color: var(--ink-faint);
 }
 
+/* 공휴일 (F25-c, 결정 144): 날짜 숫자와 그 옆의 이름을 붉게 적는다. 색의 근거는 월력요항의 주의사항 "달력에 일요일을 비롯한 관공서의 공휴일은 적색으로 표기"다.
+   이름이 함께 있어 색만으로 알리지 않는다(이름 없이 붉은 숫자만 적는 설날과 추석의 앞뒤 날은 칸의 이름(낭독기)에 '공휴일'이 있다). 다른 달의 칸은 다른 날짜처럼 흐리게 둔다. 토요일과 일요일의 색은 바꾸지 않았다(공휴일 표시만 더했다).
+   이름은 숫자 옆에 들어가면 옆에, 안 들어가면 숫자 아래 줄로 내려간다('부처님 오신 날'이 1440px 화면의 칸에서 숫자 옆에 5px 모자랐다).
+   이름은 네이버 달력과 같게 적는다(신정, 성탄절, 대체 휴일). 한 줄보다 긴 이름은 뒤가 줄임표로 잘린다:
+   2040년까지의 표에서는 두 공휴일이 겹친 날('추석, 개천절')이 좁은 칸에 놓일 때뿐이다 */
+.calendar-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 5px;
+}
+
+.calendar-holiday {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: calc(13px + var(--type-up));
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--holiday);
+}
+
+.calendar-cell[data-holiday="true"]:not([data-other="true"]) .calendar-date {
+  color: var(--holiday);
+}
+
+.calendar-cell[data-other="true"] .calendar-holiday {
+  color: inherit;
+}
+
+.calendar-day .calendar-holiday {  /* 날짜 창의 제목 옆 */
+  font-size: calc(14px + var(--type-up));
+  font-weight: 400;
+}
+
 .calendar-item {
   overflow: hidden;
   font-size: calc(14px + var(--type-up));
@@ -3722,7 +3758,8 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   .app-main .registry label:has(input[type="checkbox"]),
   .app-main .registry label:has(input[type="radio"]),
   .app-main .registry input[type="file"],
-  .app-main .transcript-upload input[type="file"] {  /* 축어록 화면의 '녹음 파일' 칸 (F25-a): 화면 측정에 이 화면을 넣자 높이 25px로 드러났다 */
+  .app-main .transcript-upload input[type="file"],  /* 축어록 화면의 '녹음 파일' 칸 (F25-a): 화면 측정에 이 화면을 넣자 높이 25px로 드러났다 */
+  .app-main .utterance-check {  /* 축어록 검수의 '확인함' 표시 (F25-c): 축어록이 있는 회기를 측정하자 높이 26px로 드러났다 */
     padding-block: 9px;
   }
 
@@ -6683,6 +6720,10 @@ p.assess-sheet {
     .calendar-date,
     .calendar-item {
       font-size: 14px;
+    }
+
+    .calendar-holiday {  /* 공휴일 이름도 함께 줄인다 (F25-c) */
+      font-size: 13px;
     }
 
     .calendar-cell {

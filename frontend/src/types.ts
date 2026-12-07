@@ -609,6 +609,12 @@ export type ScheduleItemOut = {
     note_id: number | null          // 짝이 되는 상담일지 (결정 64) — 없으면 아직 안 쓴 일정
 }
 
+// 달력에 표시할 공휴일 하루 (F25-c, 결정 144). 서버가 규정의 규칙과 data/holidays.json으로 계산해 준다
+export type HolidayOut = {
+    date: string                    // 2026-10-03
+    name: string                    // 개천절, 대체 휴일. 빈 글자면 이름 없이 쉬는 날로만 표시한다(설날과 추석의 앞뒤 날)
+}
+
 export type MemoOut = {
     id: number
     content: string

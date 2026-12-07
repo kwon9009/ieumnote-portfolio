@@ -1,5 +1,5 @@
 """일정 스키마 (4-6). 대시보드 '오늘 · 내일 일정'과 케이스 화면 '다음 일정'이 같은 모양(ScheduleItemOut)을 쓴다."""
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, NaiveDatetime, StringConstraints, model_validator
@@ -97,3 +97,9 @@ class ScheduleUpdate(BaseModel):
     minutes: Minutes | None = None
     headcount: Headcount | None = None
     neis_line: NeisLine | None = None   # ""는 비우기
+
+
+class HolidayOut(BaseModel):
+    """달력에 표시할 공휴일 하루 (F25-c): 날짜와 이름. 이름은 services/holidays.py가 정한다"""
+    date: date
+    name: str

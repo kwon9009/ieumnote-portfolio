@@ -5,7 +5,7 @@ import type { BackupsOut, CounselorCreateIn, CounselorRow, RestoreOut, SchoolRow
     NoteOut, NoteUpdate, PendingAlerts, RosterItem, RunDetail, RunForm, RunMode, RunOut, ScheduleCreate, ScheduleItemOut, ScheduleUpdate,
     StudentCreate, StudentDetail, StudentListItem, StudentRuns, StudentUpdate, TokenOut, LockOut,
     TranscriptOut, TranscriptPage,
-    LogCreate, ScanResult, SheetLayout, InterviewSheetData, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, SessionBrief, SessionCreate, SessionOut,
+    LogCreate, ScanResult, SheetLayout, InterviewSheetData, ExternalResult, ExternalResultIn, RunCodeOut, GoOut, HolidayOut, SessionBrief, SessionCreate, SessionOut,
     DrawingImageMeta, DrawingPart, DrawingRecord, DrawingRecordIn,
     NeisList, NeisQuery, LedgerOut, ResultsOut, SummaryOut, RecordOut, CertificateOut, FormKind, FormOut, FormSpec, SettingsOut, SchoolSettings, MySettings,
     RegistryIn, RegistryOut, RegistryList, ImportResult,
@@ -670,6 +670,11 @@ export function updateSchedule(itemId: number, changes: ScheduleUpdate): Promise
 // 기간 조회 (4-11): from 0시부터 to 23:59까지 내 일정, 취소 빼고, 시각순 — 월간 화면이 격자 첫 칸~마지막 칸으로 부른다 (두 달 상한, 서버 422)
 export function getSchedule(from: string, to: string): Promise<ScheduleItemOut[]> {
     return apiFetch<ScheduleItemOut[]>(`/api/schedule?from=${from}&to=${to}`)
+}
+
+// 달력의 공휴일 (F25-c, 결정 144): 그 기간의 공휴일을 날짜순으로. 월간 화면이 일정과 같은 기간으로 부른다
+export function getHolidays(from: string, to: string): Promise<HolidayOut[]> {
+    return apiFetch<HolidayOut[]>(`/api/holidays?from=${from}&to=${to}`)
 }
 
 // 이 학생의 예정 일정 — 오늘 0시부터, 가까운 순 (케이스 화면의 '다음 일정')
