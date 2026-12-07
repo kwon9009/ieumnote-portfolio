@@ -459,7 +459,7 @@ try {
     await go(`${BASE}${path}`)
     if (!(await waitFor(`!!document.querySelector(${JSON.stringify(ready)})`))) { blank[path] = "안 뜸"; continue }
     await printing(true)
-    // 시연 서버의 '시연용, 가상 데이터' 표시는 본문이 아니다. 종이에 남는 것이 맞으니 세지 않는다(F22-h: 시연 서버에서 돌리면 이 검사만 실패했다)
+    // 시연 서버의 '베타 테스트' 표시는 본문이 아니다. 종이에 남는 것이 맞으니 세지 않는다(F22-h: 시연 서버에서 돌리면 이 검사만 실패했다)
     blank[path] = await evaluate(`${SHOWN}('.app-main *').filter((el) => !el.closest('.app-notices')).length`)
     await printing(false)
   }
@@ -470,7 +470,7 @@ try {
   if (health?.env === "demo") {
     await go(caseUrl); await waitFor("!!document.querySelector('.server-status')")
     await printing(true)
-    check("시연 서버 인쇄: '시연용 · 가상 데이터' 표시가 남음", (await evaluate(`${SHOWN}('.server-status[data-status=demo]').length`)) === 1)
+    check("시연 서버 인쇄: '베타 테스트' 표시가 남음", (await evaluate(`${SHOWN}('.server-status[data-status=demo]').length`)) === 1)
     await printing(false)
   } else {
     console.log(`  (시연 표시: 서버가 ${health?.env ?? "?"} — demo일 때만 본다)`)

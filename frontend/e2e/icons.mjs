@@ -107,6 +107,12 @@ try {
 
   // 홈: 게이지(진행 중 줄만, 막대 높이로 센 칸 수 = 위험도) · 알림 줄의 단계 글자 · 머리말 '알림' 단추(위기 응답이면 수 배지 점토색 · 이름에 수, 글자 뱃지 없음)
   await auditMarks("홈")
+  // 홈 메모 줄의 삭제 버튼 (F25-a, 결정 139): 글자 '지우기' 대신 휴지통 그림 하나. 버튼의 이름(aria-label)과 마우스 설명(title)이 있고, 그림은 낭독기에 숨기며 CSS로 그린다
+  const memoButtons = await evaluate(`[...document.querySelectorAll('.memo > button')].map((b) => { const icon = b.querySelector('.trash-icon'), q = b.getBoundingClientRect(); return {
+    text: b.innerText.trim(), label: b.getAttribute('aria-label') ?? '', title: b.getAttribute('title') ?? '', hidden: icon ? icon.getAttribute('aria-hidden') : null,
+    drawn: icon ? getComputedStyle(icon, '::before').content : null, w: Math.round(q.width), h: Math.round(q.height) } })`)
+  check("홈 메모: 삭제 버튼은 휴지통 그림 하나(글자 없음), 이름과 마우스 설명이 있고 그림은 낭독기에 숨김", memoButtons.length > 0
+    && memoButtons.every((b) => b.text === "" && b.label.startsWith("메모 삭제: ") && b.title === "삭제" && b.hidden === "true" && (b.drawn ?? "").length > 2 && b.drawn !== "none" && b.w === b.h), memoButtons)
   // 학생 목록 (F18-g, 결정 93): 다른 상담 도구의 내담자 목록처럼 여덟 칸의 글자 표다. 위험도 게이지와 이모지는 없고, 관심군과 자살위험은 종류마다 다른 글자로 알린다(색만으로 알리지 않는다)
   await go(`${BASE}/students`); await waitFor("document.querySelectorAll('.students .student-table tbody tr').length > 0"); await sleep(400)
   const table = await evaluate(`(() => { const t = document.querySelector('.students .student-table'); return {
@@ -160,6 +166,16 @@ try {
     dots: document.querySelectorAll('.trend-point[data-crisis="true"]').length, rings: document.querySelectorAll('.trend-point[data-crisis="true"] .trend-ring').length, allRings: document.querySelectorAll('.trend-ring').length })`)
   check("케이스 검사 이력: 비고의 단계 글자", history.notes.length > 0 && history.notes.every(([level, text]) => text.endsWith(LEVEL[level])), history.notes)
   check("추이 그래프: 위기 응답 회차마다 바깥 고리(다른 점엔 없음)", history.dots > 0 && history.rings === history.dots && history.allRings === history.dots, history)
+
+  // 축어록 화면의 돌아가기 (F25-a, 결정 141): 케이스 화면의 일지 줄에서 '축어록'으로 들어가고, 제목 위의 '← 돌아가기'로 그 케이스 화면에 돌아온다.
+  // 전에는 이 화면에 돌아가기 버튼이 없어 위쪽의 작은 학생 이름 링크가 유일한 길이었다
+  const casePath = `/cases/${haru.latest_case.id}`
+  await evaluate("document.querySelector('.note .note-transcript')?.click()")
+  const onTranscript = await waitFor("location.pathname.endsWith('/transcript') && !!document.querySelector('.transcript-page h2')", 6000)
+  const backText = await evaluate("document.querySelector('.transcript-page > .link-button:first-child')?.innerText.trim() ?? null")
+  await evaluate("document.querySelector('.transcript-page > .link-button:first-child')?.click()")
+  const returned = await waitFor(`location.pathname === '${casePath}'`, 6000)
+  check("축어록 화면: 제목 위에 '← 돌아가기'가 있고, 누르면 들어온 케이스 화면으로 돌아간다", onTranscript && backText === "← 돌아가기" && returned, { onTranscript, backText, path: await evaluate("location.pathname") })
 
   console.log(`\n${passed}/${total} checks passed`)
 } catch (err) {

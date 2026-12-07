@@ -134,6 +134,10 @@ try {
   if (!haru?.latest_case) throw new Error("2-1-07 학생의 케이스가 없습니다. seed 직후의 DB에서 돌려 주세요")
   await go(`/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.note-list, .note-form')"); await waitFor("!!document.querySelector('.history')"); await record("case")
   await clickText(".notes-head button", "상담일지 추가"); await waitFor("!!document.querySelector('.modal form')", 4000); await record("case-log")
+  // 축어록 화면 (F25-a): 일지 줄의 '축어록'에서 여는 화면도 같은 기준으로 잰다. 전에는 이 검사가 들르지 않았다
+  const caseNotes = (await evaluate(authed(`/api/cases/${haru.latest_case.id}`)))?.notes ?? []
+  const talk = caseNotes.find((note) => !note.pre_intake)
+  if (talk) { await go(`/notes/${talk.id}/transcript`); await waitFor("!!document.querySelector('.transcript-page h2')"); await record("transcript") }
   if (noCase) { await go(`/students/${noCase.id}`); await waitFor("!!document.querySelector('.history')"); await record("student") }
   await clickText("button, a", "학생 정보"); await sleep(600); await record("student-info")
   await go(`/assess?student=${haru.id}`); await waitFor("!!document.querySelector('.picked-student')"); await record("assess-start")

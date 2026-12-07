@@ -42,7 +42,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', 480))
 SESSION_MAX_MINUTES = int(os.getenv('SESSION_MAX_MINUTES', 1440))
 
 # ── P5-1: 실행 환경 ──
-# dev(개발 PC) | demo(시연 서버 — 가상 데이터, 화면에 '시연용' 표시) | prod(설치형). API 문서(/docs)는 dev에서만 연다
+# dev(개발 PC) | demo(시연 서버 — 가상 데이터, 화면에 '베타 테스트' 표시) | prod(설치형). API 문서(/docs)는 dev에서만 연다
 # 비어 있으면 prod — 닫힌 쪽이 기본(/docs 닫힘 · seed 거부). 개발 PC의 .env에 APP_ENV=dev 를 적는다
 APP_ENV = os.getenv("APP_ENV", "prod")
 if APP_ENV not in ("dev", "demo", "prod"):

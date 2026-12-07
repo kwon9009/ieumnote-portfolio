@@ -192,7 +192,7 @@ function AppLayout() {
       </header>
 
       <main className="app-main">
-        {/* 알림 줄: 서버 끊김 · 시연용 표시, DB 이상(F5-2b, 결정 46 — 상한 DB는 학생을 빠뜨린 채 보일 수 있다), 복구 전 화면(F5-2c). 글이 없으면 줄도 없다(:empty) */}
+        {/* 알림 줄: 서버 끊김 · 시연 서버의 '베타 테스트' 표시, DB 이상(F5-2b, 결정 46 — 상한 DB는 학생을 빠뜨린 채 보일 수 있다), 복구 전 화면(F5-2c). 글이 없으면 줄도 없다(:empty) */}
         <div className="app-notices">
           <ServerCheck />
           {pending?.backup_attention === "db" && (

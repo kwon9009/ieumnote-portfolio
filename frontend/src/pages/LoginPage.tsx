@@ -69,7 +69,7 @@ function LoginPage() {
           </button>
         </form>
       </section>
-      <ServerCheck />
+      <ServerCheck notice />
     </main>
   )
 }

@@ -70,7 +70,7 @@ def run(bulk: int = 0) -> None:
     db.add(SchoolSetting(id=1, name="이음중학교", wee="Wee클래스", second_term_from="09-01", periods=json.dumps(DEFAULT_PERIODS), updated_by=seoyeon.id, updated_at=now_kst()))
 
     # ── 학생 10명 — 자리(학년-반-번호)와 가상 이름. 코드 '2-1-07'은 저장하지 않고 자리에서 계산된다 (4-9) ──
-    #    이름은 전부 지어낸 것(시연 뱃지 '가상 데이터'). 실제 학생 명단은 정식으로 쓰기 전까지 어디에도 넣지 않는다
+    #    이름은 전부 지어낸 것. 실제 학생 명단은 정식으로 쓰기 전까지 어디에도 넣지 않는다
     school_year = current_school_year()
 
     def student(seat: str, name: str, counselor: Counselor, *, birth: str | None = None, consent: tuple[str, str] | None = None) -> Student:

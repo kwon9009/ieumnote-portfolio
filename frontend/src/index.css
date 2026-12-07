@@ -114,7 +114,7 @@ body {
   color: var(--clay);
 }
 
-/* 시연 서버(APP_ENV=demo): 가상 데이터라는 표시 — 머리말 · 로그인 화면에 늘 */
+/* 시연 서버(APP_ENV=demo): '베타 테스트' 표시 — 머리말 · 로그인 화면에 늘 (F25-a, 전에는 '시연용, 가상 데이터') */
 .server-status[data-status="demo"] {
   display: inline-block;  /* 로그인 화면에선 블록을 상속해 폼 너비의 막대가 되던 것 */
   padding: 2px 8px;
@@ -287,7 +287,7 @@ body {
   }
 }
 
-/* 알림 줄 (내용 맨 위): 서버 끊김 · 시연용 표시 · DB 이상 · 복구 전 화면 — 사이드바를 접어도 보인다. 글이 없으면 줄도 없다 */
+/* 알림 줄 (내용 맨 위): 서버 끊김 · 시연 서버의 표시 · DB 이상 · 복구 전 화면 — 사이드바를 접어도 보인다. 글이 없으면 줄도 없다 */
 .app-notices {
   display: flex;
   flex-wrap: wrap;
@@ -336,6 +336,17 @@ a {
   display: block;  /* span은 원래 글줄 안에 끼는 상자라, 한 줄을 다 차지하게 바꿔 맨 아래에 둔다 */
   margin-top: 24px;
   font-size: calc(14px + var(--type-up));
+}
+
+.login-page .server-status[data-status="demo"] {
+  display: inline-block;  /* '베타 테스트' 표시는 글자 폭만큼만 (F25-a): 줄을 다 채우면 빈 입력창처럼 보인다 */
+}
+
+/* 시연 서버의 로그인 화면: '베타 테스트' 표시 아래의 한 줄 (F25-a, 결정 140) */
+.server-note {
+  margin: 8px 0 0;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-muted);
 }
 
 .login {
@@ -616,6 +627,19 @@ a {
 .kind-emoji[data-kind="program"]::before,
 .kind-emoji[data-kind="admin"]::before {
   content: "📋";  /* 검사가 붙은 일정 · 프로그램 · 행정 업무: 검사지 · 서류 — 앞의 학생 · 제목 글자로 갈린다 */
+}
+
+/* 홈 메모 줄의 삭제 버튼에 그리는 휴지통 그림 (F25-a, 결정 139, components/Icon.tsx의 TrashIcon): 화면 글꼴의 이모지 한 자를 CSS로 그린다(일정 종류 그림과 같다).
+   이 이모지는 옅은 회색이라 흰 바탕에서 잘 안 보인다. 글자색에 가깝게 짙게 한다(버튼이 하는 일을 이 그림 하나가 말하므로 바탕과 3:1 이상이어야 한다).
+   버튼의 크기(.trash-only)는 화면 전체 손질 구역에 있다 */
+.trash-icon::before {
+  content: "🗑️";
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  filter: grayscale(1) brightness(0.5) contrast(1.6);
+}
+
+.trash-only .trash-icon {
+  font-size: calc(16px + var(--type-up));
 }
 
 /* 위험도 게이지: 4칸 막대(위기 4 · 주의 3 · 관찰 2 · 일반 1), 빈 칸은 바닥 눈금. 색은 위험도 글자색 그대로 */
@@ -3691,7 +3715,8 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
   .app-main .registry label:has(input[type="checkbox"]),
   .app-main .registry label:has(input[type="radio"]),
-  .app-main .registry input[type="file"] {
+  .app-main .registry input[type="file"],
+  .app-main .transcript-upload input[type="file"] {  /* 축어록 화면의 '녹음 파일' 칸 (F25-a): 화면 측정에 이 화면을 넣자 높이 25px로 드러났다 */
     padding-block: 9px;
   }
 
@@ -6111,6 +6136,17 @@ p.assess-sheet {
     font-size: calc(14px + var(--type-up));
   }
 
+  /* 그림만 있는 삭제 버튼 (F25-a, 결정 139, 홈 메모 줄): 폭이 줄 안 버튼의 높이와 같은 정사각형이다(터치 화면에서는 40px).
+     높이는 위의 줄 안 버튼 규칙을 그대로 따르고, 여백만 없앤다. 그 규칙 뒤에 적어야 이긴다(선택자의 무게가 같다) */
+  .app-main .line-button.trash-only {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--control-sm);
+    padding: 0;
+    line-height: 1;
+  }
+
   /* '확인' 버튼은 색을 채운다(알림 목록은 이끼색, 위기 띠는 점토색). 위의 보통 버튼 규칙에 지지 않게 다시 적는다 */
   :is(.app-main, .header-panel) .ack-button {
     border-color: var(--moss);
@@ -6349,7 +6385,7 @@ p.assess-sheet {
   }
 
   /* '돌아가기'는 제목 위에 작게 */
-  .app-main :is(.case, .result, .register, .paper, .code-page, .assess-start-head) > .link-button:first-child {
+  .app-main :is(.case, .result, .register, .paper, .code-page, .assess-start-head, .transcript-page) > .link-button:first-child {
     align-self: flex-start;
     margin-bottom: 2px;
     padding: 0;
@@ -6358,7 +6394,7 @@ p.assess-sheet {
     text-decoration: none;
   }
 
-  .app-main :is(.case, .result, .register, .paper, .code-page, .assess-start-head) > .link-button:first-child:hover {
+  .app-main :is(.case, .result, .register, .paper, .code-page, .assess-start-head, .transcript-page) > .link-button:first-child:hover {
     color: var(--moss-deep);
     text-decoration: underline;
   }
@@ -7733,9 +7769,12 @@ p.assess-sheet {
 }
 
 @media screen and (min-width: 1440px) {
-  /* 넓은 PC: 메뉴와 여백을 한 단계 넉넉하게 */
+  /* 넓은 PC: 메뉴와 여백을 한 단계 넉넉하게.
+     메뉴 폭은 256px (F25-a, 결정 142, 전에는 224px): 왼쪽 메뉴가 좁아 내용이 필요 이상으로 넓어 보인다는 지적(2026-12-04)에 따라 넓혔다.
+     값의 근거: IBM Carbon UI shell의 left panel "width 256 / 16", Tabler `$sidebar-width: 16rem`, Ant Design ProLayout의 siderWidth 256, GitHub Primer PageLayout의 pane small 256px.
+     접은 폭 64px은 그대로다(Tabler의 접은 폭 4rem, ProLayout의 collapsedWidth 64와 같다). 1440px보다 좁은 화면은 208px 그대로 둔다(내용이 2단인 화면의 폭을 지키려고) */
   .app-shell {
-    --nav-w: 224px;
+    --nav-w: 256px;
   }
 
   .app-main {
@@ -7843,7 +7882,7 @@ p.assess-sheet {
     min-height: 40px;
   }
 
-  .app-main :is(.case, .result, .register, .paper, .code-page, .assess-start-head) > .link-button:first-child {
+  .app-main :is(.case, .result, .register, .paper, .code-page, .assess-start-head, .transcript-page) > .link-button:first-child {
     padding: 10px 4px;
   }
 
@@ -7903,7 +7942,7 @@ p.assess-sheet {
    화면 전용 배치(@media 폭 조건)에는 screen을 붙인다. 새 인쇄물을 만들면 인쇄 규칙을 그 부품 옆이 아니라 여기에 더한다.
    케이스와 학생 화면은 화면 대신 인쇄용 서류(CaseSheet, 이 블록의 끝)를 찍고, 검사 결과 화면은 보이는 기록 그대로 1단으로 찍는다.
    홈, 학생 목록, 월간 일정 같은 다른 화면은 빈 종이다(학생 명단이 종이로 남지 않게).
-   조작하는 것(버튼, 선택 버튼, 페이지 번호, 입력 양식), 준비 중, 지운 일지, 사이드바는 빼고 '시연용, 가상 데이터' 표시는 남긴다.
+   조작하는 것(버튼, 선택 버튼, 페이지 번호, 입력 양식), 준비 중, 지운 일지, 사이드바는 빼고 시연 서버의 '베타 테스트' 표시는 남긴다.
    상담일지와 검사 이력은 화면에서 페이지로 나뉘어도 종이에는 전부 찍힌다(F22-h, 결정 2026-11-13).
    숨김은 상담사 화면(.app-main)에만 건다. !important는 안전장치다. 지금도 :is()가 목록에서 가장 센 선택자의 우선순위(0,2,0)를 받아 .note-form{display:flex} 같은 화면 규칙을 이기지만,
    나중에 더 센 화면 규칙이 와도 숨김이 지지 않게 한다. 그 (0,2,0)은 .link-button:not(.notes-more)에서 온다. .notes-more는 지금은 없는 옛 버튼 이름이지만 지우면 우선순위가 내려가니 그대로 둔다.

@@ -4,6 +4,7 @@ import { Link, useOutletContext } from "react-router"
 import { ackAlert, ApiError, createMemo, deleteMemo, getDashboard, updateMemo, updateSchedule } from "../api"
 import type { AlertsContext } from "../components/AppLayout"
 import Clamp from "../components/Clamp"
+import { TrashIcon } from "../components/Icon"
 import Pager from "../components/Pager"
 import LogForm from "../components/LogForm"
 import Modal from "../components/Modal"
@@ -254,12 +255,13 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
             <Clamp lines={3} className="memo-text" labelFor={`memo-${memo.id}`}>{memo.content}</Clamp>
             <button
               type="button"
-              className="line-button"
+              className="line-button trash-only"
               disabled={busyId === memo.id}
               onClick={() => remove(memo)}
-              aria-label={`메모 지우기: ${memo.content}`} // 스크린 리더에 어느 메모인지 — 보이는 글자 '지우기'는 그대로
+              aria-label={`메모 삭제: ${memo.content}`} // 화면 낭독기에 어느 메모인지 알린다. 보이는 것은 휴지통 그림 하나다 (F25-a)
+              title="삭제"
             >
-              지우기
+              <TrashIcon />
             </button>
           </li>
         ))}

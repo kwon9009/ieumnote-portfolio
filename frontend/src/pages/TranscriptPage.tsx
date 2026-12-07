@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 
 import { ApiError, confirmTranscript, createTypedTranscript, deleteTranscript, deleteTranscriptAudio, fetchTranscriptAudio, getTranscriptPage, retryTranscript, saveTranscript, summarizeTranscript, updateNote, uploadTranscriptAudio } from "../api"
+import { CASE, STUDENT, useGoBack } from "../back"
 import { useDraft } from "../draft"
 import { dateText, studentLabel, timeText, todayISO } from "../format"
 import { NOTE_HEAD_LABEL, SPEAKER_LABEL, TRANSCRIPT_STATUS_LABEL } from "../labels"
@@ -31,6 +32,8 @@ function stamp(iso: string | null): string {
   return iso ? `${dateText(iso, todayISO())} ${timeText(iso)}` : ""
 }
 
+const TRANSCRIPT_PARENTS = [CASE, STUDENT]   // 돌아가기가 갈 수 있는 앞 화면: 축어록은 케이스나 학생 화면의 일지 줄에서 연다 (F25-a)
+
 function TranscriptPage() {
   const { noteId } = useParams()
   const navigate = useNavigate()
@@ -53,6 +56,9 @@ function TranscriptPage() {
   const transcript = page?.transcript ?? null
   const status = transcript?.status ?? null
   const working = status === "queued" || status === "running"
+  // 이 축어록이 달린 일지가 있는 화면: 케이스가 있으면 케이스, 없으면 학생 화면. 돌아가기의 기본 자리이고 '학생 정보' 링크가 가는 곳이다
+  const back = page === null ? "/students" : page.note.case_id !== null ? `/cases/${page.note.case_id}` : `/students/${page.student.id}`
+  const goBack = useGoBack(TRANSCRIPT_PARENTS, back)   // 다른 화면과 같은 '돌아가기' (F25-a). 전에는 위쪽의 작은 학생 이름 링크가 돌아가는 유일한 길이었다
 
   function take(data: PageData) {
     setPage(data)
@@ -204,15 +210,21 @@ function TranscriptPage() {
   }
 
   if (page === null) {
-    return <section className="transcript-page">{error ? <p className="form-error">{error}</p> : <p className="muted">불러오는 중…</p>}</section>
+    return (
+      <section className="transcript-page">
+        <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
+        {error ? <p className="form-error">{error}</p> : <p className="muted">불러오는 중…</p>}
+      </section>
+    )
   }
 
-  const back = page.note.case_id !== null ? `/cases/${page.note.case_id}` : `/students/${page.student.id}`
   const title = page.session !== null ? `${page.session}회기 축어록` : `${NOTE_HEAD_LABEL[page.note.kind]} 축어록`
   const left = rows.filter((row) => row.flag && !row.done).length
 
   return (
     <section className="transcript-page">
+      {/* '돌아가기'는 제목 줄 위에: 케이스, 결과, 학생 등록 화면과 같은 자리와 같은 모양 (F25-a) */}
+      <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       <p className="transcript-head">
         <Link to={back}>{studentLabel(page.student)}</Link> {dateText(page.note.held_at, todayISO())} {timeText(page.note.held_at)}
       </p>

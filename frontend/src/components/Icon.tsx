@@ -10,6 +10,13 @@ export function KindIcon({ kind, relation, test }: { kind: ScheduleKind; relatio
   return <span className="kind-emoji" data-kind={kind} data-relation={kind === "student" ? relation ?? "student" : undefined} data-test={test ? "true" : undefined} aria-hidden="true" />
 }
 
+// 홈 메모 줄의 삭제 버튼에 그리는 휴지통 그림 (F25-a, 결정 139): 글자 '지우기' 대신 이 그림만 둔다(버튼에 class="trash-only").
+// 버튼의 이름은 aria-label이 말하고, 마우스를 올리면 title의 '삭제'가 뜬다. 다른 화면의 '삭제' 버튼은 글자 그대로다.
+// 그림은 index.css의 .trash-icon 한 곳에서 CSS로 그린다(일정 종류 그림과 같다). 소스에는 이모지를 두지 않는다
+export function TrashIcon() {
+  return <span className="trash-icon" aria-hidden="true" />
+}
+
 // 위험도 게이지: 4칸 막대 중 위기 4 · 주의 3 · 관찰 2 · 일반 1칸이 선다(높이도 칸마다 커진다). 빈 칸은 바닥 눈금 — 색이 아니라 모양으로도 읽힌다
 const GAUGE_BARS: Record<RiskLevel, number> = { crisis: 4, elevated: 3, watch: 2, none: 1 }
 const BAR_HEIGHTS = [5, 8, 11, 14]
