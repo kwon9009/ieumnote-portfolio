@@ -1,7 +1,7 @@
 ﻿# 이음노트 윈도 설치 파일 만들기 (F16 · F16-b) — 개발 PC에서 한 번. PowerShell에서 저장소 어디서든:
 #   powershell -ExecutionPolicy Bypass -File deploy\windows\build_release.ps1 [-Version 2026.11.05] [-Zip] [-SkipBuild] [-InstallerOnly]
 # 결과: release\ieumnote-setup-<버전>.exe (Inno Setup 6.3 이상 또는 7 필요 — https://jrsoftware.org/isdl.php) · 묶음 폴더 release\ieumnote-win-<버전>\ · (-Zip) 같은 이름의 zip.
-# 묶음 = 코드 + 빌드한 화면 + 내장 파이썬(python.org 임베더블 3.12 + requirements.txt 패키지) + AI 엔진(llama.cpp 서버, F16-d) + 부팅 파일(ieumnote.py). 상담사 PC엔 파이썬 · 올라마를 따로 깔지 않는다.
+# 묶음 = 코드 + 자료 폴더(data) + 빌드한 화면 + 내장 파이썬(python.org 임베더블 3.12 + requirements.txt 패키지) + AI 엔진(llama.cpp 서버, F16-d) + 부팅 파일(ieumnote.py). 상담사 PC엔 파이썬 · 올라마를 따로 깔지 않는다.
 # F16-b: 실행기(tkinter)가 없어져 tcl/tk를 넣지 않는다 — 묶음이 더 작다.
 # DB · .env · 백업 · 음성 · 모델은 넣지 않는다(학교 자료는 설치한 PC의 %LOCALAPPDATA%\ieumnote 에 생긴다).
 # -SkipBuild: frontend\dist 가 최신이면 npm run build 생략. -InstallerOnly: 이미 만든 묶음 폴더로 설치 파일만 다시(Inno Setup을 나중에 깔았을 때) — -Version 을 안 주면 가장 최근 묶음 폴더.
@@ -54,6 +54,13 @@ if ($InstallerOnly) {
     foreach ($name in @("app", "alembic")) {
         robocopy (Join-Path $repo "backend\$name") (Join-Path $out "backend\$name") /E /XD __pycache__ .pytest_cache /NFL /NDL /NJH /NJS | Out-Null
         if ($LASTEXITCODE -ge 8) { throw "복사 실패: backend\$name" }
+    }
+    # 자료 폴더 (F25-d): 기본 제공 검사(data\assessments), 나이스 분류 목록, 공휴일 표. 서버는 backend 옆의 data 폴더에서 읽는다.
+    # 이 폴더가 없으면 서버가 시작할 때 검사 정의를 읽지 못해 서지 않는다(F18-b부터. 전에는 묶음에 넣지 않았다)
+    robocopy (Join-Path $repo "data") (Join-Path $out "data") /E /NFL /NDL /NJH /NJS | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "복사 실패: data" }
+    foreach ($need in @("data\assessments\phq_a.json", "data\neis_types.json", "data\holidays.json")) {
+        if (-not (Test-Path (Join-Path $out $need))) { throw "묶음에 자료 파일이 없습니다: $need" }
     }
     Copy-Item (Join-Path $repo "backend\alembic.ini") (Join-Path $out "backend")
     Copy-Item (Join-Path $repo "backend\requirements.txt") (Join-Path $out "backend")
