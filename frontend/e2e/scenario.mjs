@@ -75,7 +75,7 @@ try {
   step("상담일지 작성", { count: await evaluate("document.querySelectorAll('.note-list:not(#discarded-notes) > li.note').length") })
 
   // 5. 다른 학생에게 PHQ-A (종이) — 케이스 화면의 '검사 시작'은 이 학생용이라, 메뉴 '검사 시작'에서 다른 학생을 고른다
-  await click(byText(".app-nav a", "검사 시작"), "메뉴 검사 시작")
+  await click(byText(".app-nav a", "개인 검사"), "메뉴 개인 검사")
   await waitFor("location.pathname === '/assess' && !!document.querySelector('.assess-start .student-search')")
   await fill(".assess-start .student-search", "서도담") // 이름을 쳐야 목록이 나온다 (F22-e): 학생이 옆에서 보는 화면에 명단을 늘어놓지 않는다
   await waitFor(`!!${byText(".student-pick-list .choice-name", "서도담 3-2-12")}`)
@@ -98,7 +98,7 @@ try {
   await waitFor("!!document.querySelector('.result-alerts li')")
   const alertRow = await evaluate("(() => { const li = document.querySelector('.result-alerts li'); return { buttons: [...li.querySelectorAll('button, a')].map((el) => el.innerText.trim()).join(), last: li.lastElementChild.className, text: li.querySelector('.result-alert-level')?.textContent ?? '' } })()")
   if (alertRow.buttons !== "확인" || !alertRow.last.includes("ack-button") || !alertRow.text.endsWith(", 미확인")) throw new Error(`결과 화면의 알림 줄이 '단계, 미확인'과 줄 끝의 '확인' 버튼 하나가 아님: ${JSON.stringify(alertRow)}`)
-  await click(byText(".app-nav a", "검사 시작"), "메뉴 검사 시작")
+  await click(byText(".app-nav a", "개인 검사"), "메뉴 개인 검사")
   await waitFor("location.pathname === '/assess' && !!document.querySelector('.assess-start .student-search')")
   await fill(".assess-start .student-search", "서도담")
   await waitFor(`!!${byText(".student-pick-list .choice-name", "서도담 3-2-12")}`)

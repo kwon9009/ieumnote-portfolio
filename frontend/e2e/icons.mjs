@@ -226,6 +226,89 @@ try {
   // 학생 표기의 순서 (F25-b, 결정 143): 들른 화면마다 모은 것을 한 번에 판정한다. 네 화면 모두에서 표기를 하나 이상 봤어야 한다
   check("화면의 학생 표기는 이름이 앞, 자리(학년-반-번호)가 뒤(홈, 알림 창, 검사 결과, 축어록)", labelRows.length === 4 && labelRows.every((row) => row.count > 0 && row.bad.length === 0), labelRows)
 
+  // 왼쪽 메뉴 (F25-f, 결정 146): 링크와 묶음(학생, 검사, 서류) 두 단계. 창 크기를 바꿔 가며 보고, 이 브라우저에 기억한 값(메뉴 접기, 접은 묶음)은 볼 때마다 지운다.
+  // 이 검사가 파일의 맨 끝이다(창 크기와 터치 환경을 바꾼 채로 끝난다)
+  const size = async (width, height) => { await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); await sleep(250) }
+  const fresh = async (path) => { await evaluate("localStorage.removeItem('ieumnote.nav'); localStorage.removeItem('ieumnote.navgroups')"); await go(`${BASE}${path}`); await waitFor("!!document.querySelector('.app-nav')"); await sleep(400) }
+  const MENU = `(() => {
+    const seen = (el) => { const q = el.getBoundingClientRect(); return q.width > 0 && q.height > 0 }
+    const nav = document.querySelector('.app-nav')
+    const tops = [...nav.querySelectorAll(':scope > ul > li')].map((li) => { const head = li.querySelector(':scope > .nav-group-head'), sub = li.querySelector(':scope > ul')
+      return head ? { group: head.textContent.trim(), key: head.dataset.nav, expanded: head.getAttribute('aria-expanded'), on: head.dataset.current, hidden: sub.hidden, height: Math.round(head.getBoundingClientRect().height),
+        items: [...sub.querySelectorAll('a')].map((a) => a.textContent.trim()), shown: [...sub.querySelectorAll('a')].filter(seen).length } : { link: li.querySelector(':scope > a').textContent.trim() } })
+    const fly = nav.querySelector('.nav-flyout'), box = fly ? fly.getBoundingClientRect() : null
+    return { path: location.pathname + location.search, shell: document.querySelector('.app-shell').dataset.nav, tops, current: [...nav.querySelectorAll('a[aria-current="page"]')].map((a) => a.textContent.trim()),
+      active: [...nav.querySelectorAll('a.active')].map((a) => a.textContent.trim()), scroll: nav.scrollHeight - nav.clientHeight, saved: localStorage.getItem('ieumnote.navgroups'), focus: document.activeElement?.dataset?.nav ?? null,
+      fly: fly ? { fixed: getComputedStyle(fly).position === 'fixed', left: Math.round(box.left), navRight: Math.round(document.querySelector('.app-header').getBoundingClientRect().right), bottom: Math.round(box.bottom), win: innerHeight,
+        links: [...fly.querySelectorAll('a')].filter(seen).map((a) => a.innerText.trim()), heights: [...fly.querySelectorAll('a')].map((a) => Math.round(a.getBoundingClientRect().height)) } : null }
+  })()`
+  const menu = () => evaluate(MENU)
+  const group = (m, name) => m.tops.find((one) => one.group === name) ?? {}
+  const pressHead = async (key) => { await evaluate(`document.querySelector('.nav-group-head[data-nav="${key}"]').click()`); await sleep(300) }
+  const pressLink = async (scope, text) => { await evaluate(`[...document.querySelectorAll(${JSON.stringify(scope)})].find((a) => a.textContent.trim() === ${JSON.stringify(text)}).click()`); await sleep(700) }
+  const NAV_ITEMS = { 학생: ["학생 목록", "학생 등록"], 검사: ["개인 검사", "학급 검사", "검사 관리"], 서류: ["나이스 업로드", "상담관리대장", "상담기록과 확인서", "검사 결과", "실적 집계"] }
+  const NAV_SHAPE = JSON.stringify([{ link: "홈" }, { link: "일정" }, ...Object.entries(NAV_ITEMS).map(([name, items]) => ({ group: name, items })), { link: "설정" }])
+  const shape = (m) => JSON.stringify(m.tops.map((one) => (one.group ? { group: one.group, items: one.items } : { link: one.link })))
+  const open = (m, name) => { const one = group(m, name); return one.expanded === "true" && one.hidden === false && one.shown === NAV_ITEMS[name].length }
+  const shut = (m, name) => { const one = group(m, name); return one.expanded === "false" && one.hidden === true && one.shown === 0 }
+
+  await size(1440, 900); await fresh("/")
+  const roomy = await menu()
+  check("왼쪽 메뉴: 링크와 묶음 두 단계(홈, 일정, 학생, 검사, 서류, 설정). 넉넉한 창(1440x900)에서는 모두 펼쳐져 있고 메뉴가 굴러가지 않는다. 지금 화면의 링크 하나에만 aria-current",
+    roomy.shell === "open" && shape(roomy) === NAV_SHAPE && Object.keys(NAV_ITEMS).every((name) => open(roomy, name)) && roomy.scroll <= 0 && JSON.stringify(roomy.current) === '["홈"]' && JSON.stringify(roomy.active) === '["홈"]', roomy)
+
+  await size(1440, 810); await fresh("/")
+  const low = await menu()
+  check("왼쪽 메뉴: 낮은 창(1440x810)에서는 처음에 서류만 접혀 있고 메뉴가 굴러가지 않는다", open(low, "학생") && open(low, "검사") && shut(low, "서류") && low.scroll <= 0 && low.saved === null, low)
+
+  // 접어 둔 묶음(서류)의 화면에 주소로 들어가면 펼쳐지고, 메뉴로 다른 묶음에 가면 다시 접힌다. 탭이나 안쪽 화면도 제 메뉴가 켜진다
+  await go(`${BASE}/exports?tab=certificate`); await waitFor("!!document.querySelector('.export-tabs')"); await sleep(400)
+  const inDocs = await menu()
+  await pressLink(".app-nav a", "학생 목록")
+  const inStudents = await menu()
+  await go(`${BASE}${casePath}`); await waitFor("!!document.querySelector('.history-title')"); await sleep(300)
+  const inCase = await menu()
+  await pressLink(".app-nav a", "학급 검사")
+  const inClass = await menu()
+  check("왼쪽 메뉴: 접어 둔 묶음의 화면에 들어가면 펼쳐지고 나가면 다시 접힌다. 탭(확인서)과 안쪽 화면(케이스)도 제 메뉴가 켜진다",
+    open(inDocs, "서류") && JSON.stringify(inDocs.current) === '["상담기록과 확인서"]' && inStudents.path === "/students" && shut(inStudents, "서류") && JSON.stringify(inStudents.current) === '["학생 목록"]'
+    && JSON.stringify(inCase.current) === '["학생 목록"]' && inClass.path === "/assess/class" && JSON.stringify(inClass.current) === '["학급 검사"]',
+    { inDocs: [inDocs.current, group(inDocs, "서류")], inStudents: [inStudents.path, inStudents.current, group(inStudents, "서류")], inCase: inCase.current, inClass: [inClass.path, inClass.current] })
+
+  // 지금 화면이 든 묶음을 접으면 링크가 숨고(보조 기술도 닿지 않는다) 이름 줄이 켜진다. 접은 묶음은 이 브라우저에 기억한다
+  await pressHead("tests")
+  const folded = await menu()
+  await pressHead("tests")
+  const unfolded = await menu()
+  check("왼쪽 메뉴: 묶음의 이름을 누르면 접히고(링크는 숨고, 지금 화면이 그 안이면 이름 줄이 켜진다) 다시 누르면 펴진다. 접은 묶음을 기억한다",
+    shut(folded, "검사") && group(folded, "검사").on === "true" && JSON.parse(folded.saved ?? "[]").includes("tests") && open(unfolded, "검사") && group(unfolded, "검사").on === "false" && !JSON.parse(unfolded.saved ?? "[]").includes("tests"),
+    { folded: [group(folded, "검사"), folded.saved], unfolded: [group(unfolded, "검사"), unfolded.saved] })
+
+  // 접힌 메뉴(그림만): 묶음의 그림을 누르면 하위 메뉴가 옆에 창으로 뜬다. Esc로 닫히면 초점이 그 그림으로 돌아가고, 창의 링크를 누르면 그 화면으로 가며 창이 닫힌다
+  await evaluate("document.querySelector('.nav-toggle').click()"); await sleep(300)
+  await pressHead("tests")
+  const flyOpen = await menu()
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(300)
+  const flyEsc = await menu()
+  await pressHead("docs"); await pressLink(".nav-flyout a", "실적 집계")
+  const flyGone = await menu()
+  await pressHead("docs"); await pressLink(".nav-flyout a", "검사 결과")   // 같은 화면의 다른 탭: 주소의 앞부분이 그대로여도 창이 닫혀야 한다
+  const flySame = await menu()
+  check("왼쪽 메뉴: 접힌 메뉴에서 묶음의 그림을 누르면 하위 메뉴가 옆에 창으로 뜨고(글자가 보인다), Esc로 닫히면 초점이 그 그림으로 돌아가며, 창의 링크를 누르면 그 화면으로 가고 창이 닫힌다",
+    flyOpen.shell === "closed" && !!flyOpen.fly && flyOpen.fly.fixed && flyOpen.fly.left >= flyOpen.fly.navRight && flyOpen.fly.bottom <= flyOpen.fly.win && JSON.stringify(flyOpen.fly.links) === JSON.stringify(NAV_ITEMS["검사"])
+    && group(flyOpen, "검사").expanded === "true" && flyEsc.fly === null && flyEsc.focus === "tests" && flyGone.path === "/exports?tab=summary" && flyGone.fly === null && group(flyGone, "서류").on === "true"
+    && flySame.path === "/exports?tab=results" && flySame.fly === null,
+    { flyOpen: flyOpen.fly, esc: [flyEsc.fly, flyEsc.focus], gone: [flyGone.path, flyGone.fly, group(flyGone, "서류").on], same: [flySame.path, flySame.fly] })
+
+  // 손가락으로 누르는 기기(태블릿 세로): 묶음의 그림과 하위 메뉴 창의 줄이 44px 이상
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 }); await size(820, 1180); await fresh("/")
+  await pressHead("docs")
+  const touch = await menu()
+  check("왼쪽 메뉴: 손가락으로 누르는 기기에서는 처음에 접힌 메뉴이고, 묶음의 그림과 하위 메뉴 창의 줄이 44px 이상",
+    touch.shell === "closed" && touch.tops.filter((one) => one.group).every((one) => one.height >= 44) && !!touch.fly && touch.fly.heights.length === 5 && touch.fly.heights.every((h) => h >= 44),
+    { heads: touch.tops.filter((one) => one.group).map((one) => one.height), fly: touch.fly })
+  await evaluate("localStorage.removeItem('ieumnote.nav'); localStorage.removeItem('ieumnote.navgroups')")
+
   console.log(`\n${passed}/${total} checks passed`)
 } catch (err) {
   console.error("ERROR", err)

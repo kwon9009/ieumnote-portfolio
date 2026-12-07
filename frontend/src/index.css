@@ -223,8 +223,6 @@ body {
 /* 메뉴 그림 (F4-4 사용자 리뷰: 선 그림 대신 컬러 이모지 — 일정 종류 그림처럼 여기 한 곳) */
 .app-nav a[data-nav="home"]::before { content: "🏠"; }
 .app-nav a[data-nav="schedule"]::before { content: "📅"; }
-.app-nav a[data-nav="students"]::before { content: "👥"; }
-.app-nav a[data-nav="assess"]::before { content: "📝"; }
 .app-header .account [data-nav="alerts"]::before { content: "🔔"; }
 .app-header .account [data-nav="manage"]::before { content: "👤"; }
 .app-header .account [data-nav="lock"]::before { content: "🔒"; }
@@ -6075,15 +6073,7 @@ p.assess-sheet {
     font-weight: 700;
   }
 
-  .app-nav a[data-nav="exports"]::before { content: "📤"; }
-  .app-nav a[data-nav="assessments"]::before { content: "📋"; }
   .app-nav a[data-nav="settings"]::before { content: "⚙️"; }
-
-  .app-nav .nav-gap {  /* 메뉴 묶음 사이의 선: 날마다 하는 일과 가끔 하는 일을 가른다 */
-    height: 1px;
-    margin: 8px 6px;
-    background: var(--line-soft);
-  }
 
   .app-header .account {
     border-top-color: var(--line-soft);
@@ -7892,6 +7882,160 @@ p.assess-sheet {
 @media screen and (max-width: 1099px) {
   .app-main .student-table .student-name a {
     max-width: 6em;
+  }
+}
+
+/* 왼쪽 메뉴의 묶음 (F25-f, 결정 146): 링크와 묶음(학생, 검사, 서류) 두 단계. 부품은 NavMenu.tsx.
+   따른 문서: KRDS 사이드 메뉴("메뉴의 계층 구조를 명확하게 구분하여 표현한다.", 방법으로 "들여쓰기, 배경 구분 등의 방식"을 든다),
+   IBM Carbon UI shell left panel("Sub-menus are denoted with a chevron and expand when clicked, pushing the other items down in the panel.").
+   하위 링크는 그림 없이 윗줄의 글자에 맞춰 들여쓴다(링크 줄의 빈 ::before 칸이 그 들여쓰기다). 묶음의 이름 줄은 링크 줄과 같은 모양의 버튼이고 오른쪽 끝에 꺾쇠가 있다.
+   목록이 화면보다 길면 메뉴만 굴러가고, 아래의 알림, 이름, 잠금, 로그아웃은 제자리에 있다 */
+@media screen {
+  .app-nav {
+    flex: 1 1 auto;
+    min-height: 88px;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+  }
+
+  .app-nav ul,
+  .app-nav .nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .app-nav ul[hidden] {
+    display: none;
+  }
+
+  /* 묶음의 이름 줄: 값은 링크 줄(.app-nav a)과 같게 둔다. 링크 줄의 값을 바꾸면 여기도 함께 바꾼다 */
+  .app-nav .nav-group-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font: inherit;
+    font-size: calc(15px + var(--type-up));
+    font-weight: 500;
+    color: var(--ink-soft);
+    text-align: left;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .app-nav .nav-group-head::before {
+    content: "";
+    flex: none;
+    width: 1.45em;
+    font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+    font-size: calc(17px + var(--type-up));
+    text-align: center;
+  }
+
+  .app-nav .nav-group-head[data-nav="students"]::before { content: "👥"; }
+  .app-nav .nav-group-head[data-nav="tests"]::before { content: "📝"; }
+  .app-nav .nav-group-head[data-nav="docs"]::before { content: "📁"; }
+
+  /* 꺾쇠: 접혀 있으면 아래를, 펼쳐져 있으면 위를 본다 */
+  .app-nav .nav-group-head::after {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin-left: auto;
+    margin-right: 4px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .app-nav .nav-group-head[aria-expanded="true"]::after {
+    transform: translateY(1px) rotate(-135deg);
+  }
+
+  .app-nav .nav-group-head:hover {
+    background: rgb(93 114 84 / 0.1);
+    color: var(--moss-deep);
+  }
+
+  /* 접힌 묶음(또는 접힌 메뉴)에 지금 화면이 있으면 이름 줄을 켜 둔다: 어디에 있는지 보이게 */
+  .app-nav .nav-group-head[data-current="true"] {
+    background: var(--moss-soft);
+    color: var(--moss-deep);
+    font-weight: 700;
+  }
+
+  /* 하위 링크: 맨 위 줄보다 조금 낮고 가는 글자. :where로 우선순위를 링크 줄과 같게 두어, 손가락으로 누르는 기기에서는 맨 끝의 규칙(44px)이 이긴다 */
+  .app-nav :where(.nav-sub) a {
+    min-height: 36px;
+    font-weight: 400;
+  }
+
+  /* 접힌 메뉴: 묶음도 그림만. 누르면 하위 메뉴가 옆에 창으로 뜬다 */
+  .app-shell[data-nav="closed"] .app-nav .nav-group-head {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .app-shell[data-nav="closed"] .app-nav .nav-group-head::after {
+    content: none;
+  }
+
+  /* 하위 메뉴 창을 연 그림은 눌린 채로 보인다(알림, 이름 버튼과 같게) */
+  .app-shell[data-nav="closed"] .app-nav .nav-group-head[aria-expanded="true"] {
+    background: rgb(93 114 84 / 0.1);
+    color: var(--moss-deep);
+  }
+
+  /* 하위 메뉴 창: 알림 창, 관리 창과 같은 틀(.header-panel)이고 누른 그림의 높이에서 열린다(자리는 NavMenu가 잰다) */
+  .app-nav .nav-flyout {
+    bottom: auto;
+    width: max-content;
+    min-width: 184px;
+    padding: 8px;
+  }
+
+  .app-nav .nav-flyout-title {
+    padding: 4px 12px 6px;
+    font-size: calc(13px + var(--type-up));
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+
+  .app-shell[data-nav="closed"] .app-nav .nav-flyout a {
+    justify-content: flex-start;
+    padding: 0 12px;
+  }
+
+  .app-shell[data-nav="closed"] .app-nav .nav-flyout .nav-label {
+    display: inline;
+  }
+
+  .app-nav .nav-flyout a::before {
+    content: none;
+  }
+}
+
+@media screen and (min-width: 1200px) {
+  .app-nav .nav-group-head {
+    min-height: 42px;
+  }
+}
+
+@media screen and (pointer: coarse) {
+  .app-nav .nav-group-head {
+    min-height: 44px;
   }
 }
 

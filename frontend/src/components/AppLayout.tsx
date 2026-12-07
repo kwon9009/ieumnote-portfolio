@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react"
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router"
+import { Outlet, useLocation, useNavigate } from "react-router"
 
 import { recordVisit } from "../back"
 
@@ -10,6 +10,7 @@ import type { CounselorOut, PendingAlerts } from "../types"
 import AlertsMenu from "./AlertsMenu"
 import ErrorBoundary, { ScreenTrouble } from "./ErrorBoundary"
 import ManageMenu from "./ManageMenu"
+import NavMenu, { type NavGroupKey } from "./NavMenu"
 import ServerCheck from "./ServerCheck"
 import ToastProvider from "./Toast"
 
@@ -44,9 +45,10 @@ function samePending(a: PendingAlerts, b: PendingAlerts): boolean {
 }
 
 // 사이드바에서 여는 창 — 한 번에 하나만(F5-2b: 키보드로 알림 창을 연 채 이름을 눌러도 두 창이 겹치지 않게)
-type HeaderPanel = "alerts" | "manage"
+// 접힌 메뉴에서 묶음의 그림을 누르면 뜨는 하위 메뉴 창도 여기에 든다 (F25-f)
+type HeaderPanel = "alerts" | "manage" | `nav-${NavGroupKey}`
 
-// 로그인한 뒤의 공통 틀 (결정 69, 다른 상담 도구처럼): 왼쪽 세로 사이드바(로고, 메뉴 넷, 아래에 알림 · 이름('관리' 창) · 잠금 · 로그아웃, 접고 펼치기) + 오른쪽 내용(Outlet).
+// 로그인한 뒤의 공통 틀 (결정 69, 다른 상담 도구처럼): 왼쪽 세로 사이드바(로고, 메뉴(NavMenu), 아래에 알림 · 이름('관리' 창) · 잠금 · 로그아웃, 접고 펼치기) + 오른쪽 내용(Outlet).
 // 서버 끊김 · DB 이상 · 복구 전 화면 알림은 내용 맨 위 한 줄 — 사이드바를 접어도 보이게. 클래스 이름(.app-header, .app-nav, .account)은 전 머리말 때 그대로
 function AppLayout() {
     const navigate = useNavigate() // 코드에서 다른 주소로 이동할 때 쓰는 함수
@@ -68,6 +70,8 @@ function AppLayout() {
     const openPanel = panelOn !== null && panelOn.path === pathname ? panelOn.which : null
     const openAlerts = useCallback((open: boolean) => setPanelOn(open ? { which: "alerts", path: pathname } : null), [pathname])
     const openManage = useCallback((open: boolean) => setPanelOn(open ? { which: "manage", path: pathname } : null), [pathname])
+    const openFlyout = useCallback((key: NavGroupKey | null) => setPanelOn(key === null ? null : { which: `nav-${key}`, path: pathname }), [pathname])
+    const flyout = openPanel !== null && openPanel !== "alerts" && openPanel !== "manage" ? openPanel.slice(4) as NavGroupKey : null
 
     // 틀이 처음 그려진 뒤 한 번: 내가 누구인지 서버에 묻는다
     useEffect(() => {
@@ -145,6 +149,9 @@ function AppLayout() {
     function toggleNav() {
         const next = !navOpen
         setNavOpen(next)
+        if (flyout !== null) {
+            setPanelOn(null) // 하위 메뉴 창은 접힌 메뉴의 것이다. 메뉴를 펼치면 걷는다
+        }
         try {
             localStorage.setItem(NAV_KEY, next ? "open" : "closed")
         } catch {
@@ -167,20 +174,9 @@ function AppLayout() {
           <span className="brand nav-label">이음노트</span>
           <button type="button" className="link-button nav-toggle" aria-expanded={navOpen} aria-label={navTitle} title={navTitle} onClick={toggleNav}>☰</button>
         </div>
-        {/* NavLink : 지금 주소와 맞으면 class="active"가 붙는 링크 — 어느 메뉴에 있는지 색으로 보인다. 그림은 data-nav 값마다 index.css(::before)가 그린다 — 링크 글자엔 안 들어가고, 이모지는 소스에 두지 않는다 */}
-        <nav className="app-nav" aria-label="주 메뉴">  {/* 이름 — 홈에 쪽 번호(nav)가 여럿 생겨(F4-2) 낭독기 목록에서 구별되게 */}
-          <NavLink to="/" end data-nav="home" title="홈" onClick={leaveGuard}><span className="nav-label">홈</span></NavLink>  {/* end : 정확히 "/"일 때만 active — 아니면 모든 주소에서 켜진다 */}
-          <NavLink to="/schedule" data-nav="schedule" title="일정" onClick={leaveGuard}><span className="nav-label">일정</span></NavLink>  {/* 월간 일정 (4-11) — 홈 다음이 시간 축. 메뉴는 4개 상한 */}
-          {/* 케이스 화면은 학생 목록에서 들어가는 화면이라 그 메뉴를 켜 둔다 (F22-e): 어느 메뉴 아래에 있는지 보이게 */}
-          <NavLink to="/students" data-nav="students" title="학생 목록" onClick={leaveGuard} className={({ isActive }) => (isActive || pathname.startsWith("/cases/") ? "active" : "")}><span className="nav-label">학생 목록</span></NavLink>
-          <NavLink to="/assess" data-nav="assess" title="검사 시작" onClick={leaveGuard}><span className="nav-label">검사 시작</span></NavLink>
-          {/* 가끔 하는 일 (F22-e): 전엔 이름 버튼의 '관리' 창 안에 있어 두 번 눌러야 했다. 자주 쓰는 화면은 모두 왼쪽 메뉴에 둔다(요구 사항 2026-11-13, 메뉴 넷 상한은 없앴다).
-              선 하나로 날마다 하는 일(위 넷)과 가른다 */}
-          <span className="nav-gap" aria-hidden="true" />
-          <NavLink to="/exports" data-nav="exports" title="실적 내보내기" onClick={leaveGuard}><span className="nav-label">실적 내보내기</span></NavLink>
-          <NavLink to="/assessments" data-nav="assessments" title="검사 관리" onClick={leaveGuard}><span className="nav-label">검사 관리</span></NavLink>
-          <NavLink to="/settings" data-nav="settings" title="설정" onClick={leaveGuard}><span className="nav-label">설정</span></NavLink>
-        </nav>
+        {/* 메뉴 (F25-f): 링크와 묶음(학생, 검사, 서류) 두 단계. 지금 화면의 링크에는 class="active"가 붙는다. 그림은 data-nav 값마다 index.css(::before)가 그린다.
+            링크 글자에는 안 들어가고, 이모지는 소스에 두지 않는다. 자주 쓰는 화면은 모두 왼쪽 메뉴에 둔다(요구 사항 2026-11-13) */}
+        <NavMenu navOpen={navOpen} flyout={flyout} onFlyout={openFlyout} onLeave={leaveGuard} />
         <div className="account">
           <AlertsMenu pending={pending} onChanged={refreshPending} open={openPanel === "alerts"} onOpen={openAlerts} />  {/* 알림 버튼 + 창 (F2, 피드백 ①) */}
           {me && (
