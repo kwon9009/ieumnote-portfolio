@@ -5,7 +5,7 @@
 //  2. 읽기: GAD-7 검사지의 동그라미 위에 표시를 얹어 그림으로 만들고, 응답 입력 화면의 '사진으로 자동 입력'에 올린다.
 //     평면 그림, 기울여 찍은 것처럼 만든 그림, 한 줄을 비우고 한 줄에 둘을 표시한 그림, 다른 검사의 검사지를 차례로 올린다.
 //     읽은 답이 표시와 같은지, 못 정한 줄을 알리는지, 다른 검사지를 받지 않는지, 빠진 문항을 알리는 줄, 채점한 총점을 본다
-// 그림은 OUT 폴더(기본 e2e/out)에 sheet-이름.png로 남는다. seed의 한 학생(3-3-21 류한결)에게 종이 실시 하나를 남기므로 이 PC의 개발 서버에서만 돌린다.
+// 그림은 OUT 폴더(기본 e2e/out)에 sheet-이름.png로 남는다. seed의 한 학생(류한결 3-3-21)에게 종이 실시 하나를 남기므로 이 PC의 개발 서버에서만 돌린다.
 import { spawn } from "node:child_process"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
@@ -13,7 +13,7 @@ const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Applicat
 const PORT = 9376, BASE = process.env.BASE || "http://localhost:5173"
 const PROFILE = resolve(process.env.PROFILE || "e2e/profiles/sheet"), OUT = resolve(process.env.OUT || "e2e/out") // 절대 경로로 바꿔 넘긴다. 상대 경로면 Edge가 뜨자마자 꺼진다
 const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!" // seed 계정 비밀번호
-const STUDENT = "3-3-21 류한결" // take.mjs, remote.mjs와 같은 학생
+const STUDENT = "류한결 3-3-21" // take.mjs, remote.mjs와 같은 학생
 const READ = "GAD-7" // 읽기를 해 보는 검사. 보기의 값이 0부터 3까지라 보기의 자리와 값이 같다
 const MARKS = { 1: [1], 2: [2], 3: [0], 4: [3], 5: [1], 6: [0], 7: [2] } // 문항마다 칠할 보기의 값. 더하면 9
 const DOUBT = { ...MARKS, 3: [], 4: [3, 1] } // 3번은 비우고 4번에는 둘을 칠한다
@@ -152,7 +152,7 @@ try {
   if (!sheets.some((one) => one.name === READ)) throw new Error(`${READ}의 검사지가 없음. 검사지가 있는 검사: ${sheets.map((one) => one.name).join(", ")}`)
 
   await go("/assess"); await waitFor("!!document.querySelector('.assess-start .student-search')")
-  await fill(".assess-start .student-search", STUDENT.split(" ")[1]); await waitFor(`!!${byText(".student-pick-list .choice-name", STUDENT)}`)
+  await fill(".assess-start .student-search", STUDENT.split(" ")[0]); await waitFor(`!!${byText(".student-pick-list .choice-name", STUDENT)}`)
   await press(byText(".student-pick-list .choice-name", STUDENT), "학생 고르기"); await waitFor("!!document.querySelector('.picked-student')")
 
   // 1. 인쇄: 검사지마다 인쇄 매체로 바꿔 재고, PDF의 쪽수를 본다. 읽기에서 '다른 검사의 검사지'로 쓸 그림도 하나 남긴다

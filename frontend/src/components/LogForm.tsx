@@ -1,13 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from "react"
 
 import { ApiError, createSchedule, getAssessments, getNeisTypes, updateSchedule, writeScheduleLog } from "../api"
-import { nowISO, scheduleRange, studentLabel, todayISO } from "../format"
+import { nowISO, scheduleRange, todayISO } from "../format"
 import { NOTE_KIND_LABEL, NOTE_METHOD_LABEL, SCHEDULE_KIND_LABEL } from "../labels"
 import type { AssessmentListItem, DraftOut, LogCreate, NeisTypes, NoteKind, NoteMethod, NoteOut, ScheduleItemOut, ScheduleKind } from "../types"
 import { confirmLeave, useDraft } from "../draft"
 import { periodsOf, useSettings } from "../settings"
 import AiDraft from "./AiDraft"
 import { namesInLine } from "./NoteForm"
+import StudentLabel from "./StudentLabel"
 import StudentSearch from "./StudentSearch"
 
 // 상담일지 추가 (결정 64, 다른 상담 도구와 같은 한 양식): 일정과 일지를 한 번에 적는다.
@@ -201,7 +202,7 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
 
   return (
     <form className="note-form schedule-form log-form" onSubmit={handleSubmit}>
-      <h3 id={titleId}>{heading}{quick && fixedStudent && <> <span className="muted">{studentLabel(fixedStudent)}</span></>}</h3>
+      <h3 id={titleId}>{heading}{quick && fixedStudent && <> <span className="muted"><StudentLabel student={fixedStudent} /></span></>}</h3>
       {!fixedKind && (
         <div className="schedule-form-row">
           <label>
@@ -214,7 +215,7 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
           {isStudent && <StudentSearch students={options} value={studentId} onChange={setStudentId} />}
         </div>
       )}
-      {fixedStudent && !quick && <p className="schedule-form-student">학생 <b>{studentLabel(fixedStudent)}</b></p>}
+      {fixedStudent && !quick && <p className="schedule-form-student">학생 <b><StudentLabel student={fixedStudent} /></b></p>}
       {isStudent && (
         <fieldset className="note-kind">
           <legend>관계</legend>

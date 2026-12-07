@@ -126,8 +126,8 @@ def test_create_on_a_seat_that_is_already_mine_or_someone_elses_is_409(client, l
     mine = client.post("/api/students", json={"name": "강하루", "grade": 2, "class_no": 1, "number": 7}, headers=me)
     others = client.post("/api/students", json={"name": "문소율", "grade": 1, "class_no": 1, "number": 2}, headers=me)
 
-    assert (mine.status_code, mine.json()["detail"]) == (409, "이미 등록한 학생입니다: 2-1-07 강하루")
-    assert (others.status_code, others.json()["detail"]) == (409, "다른상담사 선생님이 담당하는 학생입니다: 1-1-02 문소율")
+    assert (mine.status_code, mine.json()["detail"]) == (409, "이미 등록한 학생입니다: 강하루 2-1-07")
+    assert (others.status_code, others.json()["detail"]) == (409, "다른상담사 선생님이 담당하는 학생입니다: 문소율 1-1-02")
     assert db.query(AuditLog).filter(AuditLog.action.in_(["create_student", "claim_student", "update_student"])).count() == 0
 
 
@@ -138,7 +138,7 @@ def test_create_rejects_a_taken_seat_but_allows_the_same_seat_next_year(client, 
     taken = client.post("/api/students", json={"name": "다른이", "grade": 2, "class_no": 1, "number": 7}, headers=me)
     next_year = client.post("/api/students", json={"name": "다른이", "grade": 2, "class_no": 1, "number": 7, "school_year": current_school_year() + 1}, headers=me)
 
-    assert (taken.status_code, taken.json()["detail"]) == (409, "이미 있는 자리입니다: 2-1-07 강하루")
+    assert (taken.status_code, taken.json()["detail"]) == (409, "이미 있는 자리입니다: 강하루 2-1-07")
     assert next_year.status_code == 201
 
 
@@ -178,7 +178,7 @@ def test_update_rejects_moving_onto_a_taken_seat(client, login_as, db):
 
     response = client.patch(f"/api/students/{uju.id}", json={"grade": 2, "class_no": 1, "number": 7}, headers=me)
 
-    assert (response.status_code, response.json()["detail"]) == (409, "이미 있는 자리입니다: 2-1-07 강하루")
+    assert (response.status_code, response.json()["detail"]) == (409, "이미 있는 자리입니다: 강하루 2-1-07")
     assert student_named(db, "정우주").display_code == "2-3-11"  # 그대로
 
 

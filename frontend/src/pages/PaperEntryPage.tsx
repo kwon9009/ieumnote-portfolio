@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router"
 
 import { ApiError, deleteRun, getRun, getRunForm, saveAnswer, saveGate, scanSheet, submitRun } from "../api"
 import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, useGoBack } from "../back"
-import { dateText, studentLabel } from "../format"
+import StudentLabel from "../components/StudentLabel"
+import { dateText } from "../format"
 import type { RunDetail, RunForm, ScanAnswer, ScanResult } from "../types"
 
 // 한 문항의 입력: 고른 보기 번호, 또는 "skip"(빈칸 — 학생이 답하지 않음). 아직 입력하지 않은 문항은 칸 자체가 없다
@@ -282,7 +283,7 @@ function PaperEntryPage() {
       <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       <div className="paper-head">
         <h2>
-          <span className="result-student">{studentLabel(run.student)}</span> {run.assessment.name} {interview ? "응답 입력" : "종이 응답 입력"}
+          <span className="result-student"><StudentLabel student={run.student} /></span> {run.assessment.name} {interview ? "응답 입력" : "종이 응답 입력"}
         </h2>
         {/* 실시일(학생이 종이에 답한 날, 4-2-b)은 본문 크기로 — 몰아서 입력할 때 날짜가 잘못 들어간 걸 여기서 알아채게 */}
         <span className="paper-date">실시일 {dateText(run.started_at)}</span>

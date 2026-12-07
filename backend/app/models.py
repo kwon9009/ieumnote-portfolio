@@ -55,7 +55,7 @@ class Student(Base):
     보호는 이름 유무가 아니라 접근 제한(담당만) · 열람 기록 · 자리 비움 잠금 · AI에 이름 안 보내기(결정 21)에서 나온다.
     """
     __tablename__ = "students"
-    # 같은 학년도의 같은 자리는 한 명. 이름은 유니크가 아니다(동명이인은 흔하다) — 그래서 화면도 이름만 따로 쓰지 않고 늘 '2-1-07 강하루' 한 묶음으로
+    # 같은 학년도의 같은 자리는 한 명. 이름은 유니크가 아니다(동명이인은 흔하다) — 그래서 화면도 이름만 따로 쓰지 않고 늘 '강하루 2-1-07' 한 묶음으로
     __table_args__ = (UniqueConstraint("school_year", "grade", "class_no", "number", name="uq_students_seat"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -10,6 +10,7 @@ import LogForm from "../components/LogForm"
 import Modal from "../components/Modal"
 import ScheduleLog from "../components/ScheduleLog"
 import ScheduleRow, { scheduleLinks } from "../components/ScheduleRow"
+import StudentLabel from "../components/StudentLabel"
 import { clockText, dateText, dayHeading, dayText, nowISO, studentLabel, timeText, weekdayText } from "../format"
 import { pageCount, pageSlice } from "../paging"
 import { useToast } from "../toast"
@@ -139,7 +140,7 @@ function CrisisBand({ banner, today, busy, onAck }: { banner: CrisisBanner; toda
       <span className="crisis-band-text">
         {/* 학생 코드는 케이스로 (케이스가 없으면 학생 화면으로) — 알림 → 결과 → 케이스를 돌지 않게 (4-4) */}
         <Link className="crisis-band-student" to={alert.case_id !== null ? `/cases/${alert.case_id}` : `/students/${alert.student_id}`}>
-          <b>{studentLabel(alert)}</b>
+          <b><StudentLabel student={alert} /></b>
         </Link>
         {", "}{alert.detail}, {dayText(alert.created_at, today)} {timeText(alert.created_at)}
       </span>

@@ -73,11 +73,11 @@ def create_student(
     taken = find_seat(db, school_year, body.grade, body.class_no, body.number)
     if taken is not None:
         if not same_name(taken.name, body.name):
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 있는 자리입니다: {taken.display_code} {taken.name}")
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 있는 자리입니다: {taken.name} {taken.display_code}")
         if taken.counselor_id == counselor.id:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 등록한 학생입니다: {taken.display_code} {taken.name}")
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 등록한 학생입니다: {taken.name} {taken.display_code}")
         if taken.counselor_id is not None:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{taken.counselor.name} 선생님이 담당하는 학생입니다: {taken.display_code} {taken.name}")
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{taken.counselor.name} 선생님이 담당하는 학생입니다: {taken.name} {taken.display_code}")
         student = taken
         claim_student(db, student, counselor)  # 명단의 학생을 내 담당으로 (기록 claim_student) — 같은 순간 다른 상담사가 먼저 맡았으면 404
         student.name = body.name  # 공백만 다른 이름은 적은 대로
@@ -119,7 +119,7 @@ def update_student(
     seat = {key: changes[key] if changes.get(key) is not None else getattr(student, key) for key in ("school_year", "grade", "class_no", "number")}
     taken = find_seat(db, seat["school_year"], seat["grade"], seat["class_no"], seat["number"], exclude_id=student.id)
     if taken is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 있는 자리입니다: {taken.display_code} {taken.name}")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 있는 자리입니다: {taken.name} {taken.display_code}")
     for key in ("name", "school_year", "grade", "class_no", "number"):
         if changes.get(key) is not None:
             setattr(student, key, changes[key])

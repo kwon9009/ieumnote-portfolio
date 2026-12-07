@@ -76,7 +76,7 @@ class StudentListItem(BaseModel):
     next_schedule_at: datetime | None  # 앞으로 잡힌 가장 가까운 일정
 
 class StudentBrief(BaseModel):
-    """다른 모양 안에 함께 싣는 학생 기본 정보 (케이스 상세 등). 화면은 늘 '2-1-07 강하루' 한 묶음으로 보인다 (format.studentLabel)."""
+    """다른 모양 안에 함께 싣는 학생 기본 정보 (케이스 상세 등). 화면은 늘 '강하루 2-1-07' 한 묶음으로 보인다 (format.studentLabel)."""
     id: int
     display_code: str
     name: str

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 
-import { studentLabel, studentMatches } from "../format"
+import { studentMatches } from "../format"
+import StudentLabel from "./StudentLabel"
 
 // 양식 안에서 학생 고르기 (F22-f): 학생이 수백 명이면 선택 상자가 수백 줄이 되어 찾기 어렵다.
 // 이름이나 코드를 쳐야 목록이 나온다(검사 시작과 서류의 학생 고르기와 같은 방식, 결정 105).
@@ -26,7 +27,7 @@ function StudentSearch({ students, value, onChange }: {
       <div className="student-finder">
         <span className="student-finder-label">학생</span>
         <span className="pick-chosen">
-          <b className="pick-name">{studentLabel(picked)}</b>
+          <b className="pick-name"><StudentLabel student={picked} /></b>
           <button type="button" className="link-button" onClick={() => { onChange(""); setQuery("") }}>변경</button>
         </span>
       </div>
@@ -54,7 +55,7 @@ function StudentSearch({ students, value, onChange }: {
       {searching && (
         <ul className="pick-list">
           {matches.slice(0, SHOWN).map((one) => (
-            <li key={one.id}><button type="button" className="link-button" onClick={() => onChange(String(one.id))}>{studentLabel(one)}</button></li>
+            <li key={one.id}><button type="button" className="link-button" onClick={() => onChange(String(one.id))}><StudentLabel student={one} /></button></li>
           ))}
           {matches.length > SHOWN && <li className="muted">학생이 더 있습니다. 이름을 더 적어 주세요</li>}
           {matches.length === 0 && <li className="muted">맞는 학생이 없습니다.</li>}

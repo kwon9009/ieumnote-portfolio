@@ -78,8 +78,8 @@ try {
   await click(byText(".app-nav a", "검사 시작"), "메뉴 검사 시작")
   await waitFor("location.pathname === '/assess' && !!document.querySelector('.assess-start .student-search')")
   await fill(".assess-start .student-search", "서도담") // 이름을 쳐야 목록이 나온다 (F22-e): 학생이 옆에서 보는 화면에 명단을 늘어놓지 않는다
-  await waitFor(`!!${byText(".student-pick-list .choice-name", "3-2-12 서도담")}`)
-  await click(byText(".student-pick-list .choice-name", "3-2-12 서도담"), "학생 고르기")
+  await waitFor(`!!${byText(".student-pick-list .choice-name", "서도담 3-2-12")}`)
+  await click(byText(".student-pick-list .choice-name", "서도담 3-2-12"), "학생 고르기")
   await waitFor("!!document.querySelector('.picked-student')")
   await click("[...document.querySelectorAll('.assess-start-columns fieldset')[0].querySelectorAll('.choice')].find((row) => row.querySelector('.choice-name').textContent === 'PHQ-A')", "PHQ-A")
   await click("[...document.querySelectorAll('.choice-mode')].find((row) => row.innerText.includes('종이 실시'))", "종이 실시")
@@ -101,8 +101,8 @@ try {
   await click(byText(".app-nav a", "검사 시작"), "메뉴 검사 시작")
   await waitFor("location.pathname === '/assess' && !!document.querySelector('.assess-start .student-search')")
   await fill(".assess-start .student-search", "서도담")
-  await waitFor(`!!${byText(".student-pick-list .choice-name", "3-2-12 서도담")}`)
-  await click(byText(".student-pick-list .choice-name", "3-2-12 서도담"), "학생 고르기")
+  await waitFor(`!!${byText(".student-pick-list .choice-name", "서도담 3-2-12")}`)
+  await click(byText(".student-pick-list .choice-name", "서도담 3-2-12"), "학생 고르기")
   await waitFor("!!document.querySelector('.picked-student')")
   await click("[...document.querySelectorAll('.assess-start-columns fieldset')[0].querySelectorAll('.choice')].find((row) => row.querySelector('.choice-name').textContent === 'P4 Screener')", "P4 Screener")
   await click("[...document.querySelectorAll('.choice-mode')].find((row) => row.innerText.includes('종이 실시'))", "종이 실시") // 화면 실시도 되는 검사다(F23-e). 이 시나리오는 상담사가 묻고 입력하는 길로 간다

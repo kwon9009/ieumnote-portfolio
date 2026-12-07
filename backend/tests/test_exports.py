@@ -57,7 +57,7 @@ def test_rows_are_my_live_notes_and_done_schedules_only(client, login_as, db):
     assert f"note:{other_kind['id']}" not in keys and f"note:{gone['id']}" not in keys
     assert f"schedule:{planned['id']}" not in keys and f"schedule:{other['id']}" not in keys
     first, second, third = listing["rows"]
-    assert (first["who"], first["student_label"], first["category"], first["group"], first["neis_type"], first["headcount"], first["grade"], first["method"]) == ("학생 본인", "2-1-07 강하루", "상담", "개인상담", "학업", 1, 2, "면담")
+    assert (first["who"], first["student_label"], first["category"], first["group"], first["neis_type"], first["headcount"], first["grade"], first["method"]) == ("학생 본인", "강하루 2-1-07", "상담", "개인상담", "학업", 1, 2, "면담")
     assert (first["line"], first["auto"], first["issues"], first["title"], first["uploaded_at"]) == ("학업 관련 개인상담", True, [], None, None)
     assert (second["who"], second["group"], second["category"], second["case_id"], second["student_id"]) == ("교사", "교원 자문", "자문", None, c11["id"])
     assert (third["who"], third["student_label"], third["category"], third["group"], third["headcount"], third["grade"], third["line"]) == ("행정 업무", "교직원 연수", "교육", "연수", 24, None, "연수 - 교직원 상담연수")

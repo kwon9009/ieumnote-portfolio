@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { Link } from "react-router"
 
 import { ApiError, getNeisTypes } from "../api"
@@ -7,6 +7,7 @@ import { NEIS_SCHEDULE_KINDS, SCHEDULE_KIND_LABEL, scheduleKindLabel } from "../
 import type { NeisTypes, ScheduleItemOut, ScheduleNeisFields, ScheduleStatus, StudentListItem } from "../types"
 import Clamp from "./Clamp"
 import { KindIcon } from "./Icon"
+import KeepWords from "./KeepWords"
 
 // 일정 한 줄 — 홈의 일정 블록(4-6 · 4-7)과 월간 일정 화면(4-11)이 같은 부품을 쓴다: 시각 · 학생(또는 제목) · 종류 · 메모,
 // 예정이면 일지 쓰기 · 검사 시작 · 완료 · 취소, 완료면 되돌리기. 어디서 눌러도 결과가 같다. '시각 옮기기'(onMove)는 월간 화면만 준다.
@@ -35,18 +36,12 @@ export function scheduleLinks(item: ScheduleItemOut, row: StudentListItem | unde
   }
 }
 
-// 줄의 굵은 앞부분: 학생이면 '2-1-07 강하루', 아니면 제목(없으면 종류). 월간 격자의 칸 줄도 같은 글자
+// 줄의 굵은 앞부분: 학생이면 '강하루 2-1-07', 아니면 제목(없으면 종류). 월간 격자의 칸 줄도 같은 글자
 export function scheduleHead(item: ScheduleItemOut): string {
   return item.student ? studentLabel(item.student) : (item.title ?? SCHEDULE_KIND_LABEL[item.kind] ?? item.kind)
 }
 
-// 붙임표가 든 낱말(GAD-7, 2-1-07)은 낱말째 묶어 붙임표에서 줄이 갈리지 않게 한다 (F22-d). 전엔 좁은 열에서 'GAD-'와 '7'로 갈렸다.
-// 낱말 사이에서는 평소처럼 줄이 바뀌므로 이름이 긴 검사도 옆으로 넘치지 않는다. 글자는 그대로다(복사하거나 글로 찾을 때 달라지지 않는다)
-function keepWords(text: string): ReactNode {
-  return text.split(" ").map((word, index) => (
-    <Fragment key={index}>{index > 0 && " "}{word.includes("-") ? <span className="keep-word">{word}</span> : word}</Fragment>
-  ))
-}
+// 붙임표가 든 낱말(GAD-7, 2-1-07)을 낱말째 묶는 일은 KeepWords 부품이 한다 (F22-d에 여기 있던 함수를 다른 화면도 쓰게 옮겼다, F25-b)
 
 // 시각순 목록을 날짜별로 묶는다 — [["2026-10-27", [그날 일정…]], …]
 export function byDay(items: ScheduleItemOut[]): [string, ScheduleItemOut[]][] {
@@ -215,7 +210,7 @@ function ScheduleRow({ item, links, onStatus, onMove, onDone, onLog }: {
     <li className="schedule-item" data-status={item.status}>
       <span className="schedule-time">{clockText(item.starts_at)}</span>
       <span className="schedule-body">
-        <span className="schedule-who"><KindIcon kind={item.kind} relation={item.relation} test={item.assessment_id !== null} />{links.code ? <Link to={links.code}><b>{keepWords(head)}</b></Link> : <b>{keepWords(head)}</b>}{what && <>{" "}{keepWords(what)}</>}</span>
+        <span className="schedule-who"><KindIcon kind={item.kind} relation={item.relation} test={item.assessment_id !== null} />{links.code ? <Link to={links.code}><b><KeepWords text={head} /></b></Link> : <b><KeepWords text={head} /></b>}{what && <>{" "}<KeepWords text={what} /></>}</span>
         {item.note && <Clamp lines={2} className="schedule-note">{item.note}</Clamp>}  {/* 긴 메모는 두 줄만 보이고 '더 보기'로 (F22-f) */}
         {item.status === "planned" && !moving && !finishing && (
           // 옮기는 · 완료 칸을 적는 동안엔 숨긴다 — '취소'가 둘 보이지 않게

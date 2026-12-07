@@ -13,7 +13,7 @@ const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Applicat
 const PORT = 9378, BASE = process.env.BASE || "http://localhost:5173"
 const PROFILE = resolve(process.env.PROFILE || "e2e/profiles/inplace") // 절대 경로로 바꿔 넘긴다. 상대 경로면 Edge가 뜨자마자 꺼진다
 const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!" // seed 계정 비밀번호
-const STUDENT = "3-3-21 류한결" // take.mjs, remote.mjs와 같은 학생
+const STUDENT = "류한결 3-3-21" // take.mjs, remote.mjs와 같은 학생
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const host = new URL(BASE).hostname
 if (host !== "127.0.0.1" && host !== "localhost") { console.log("이 PC의 개발 서버에서만 돌립니다(일정과 일지를 만듭니다). BASE:", BASE); process.exit(1) } // heavy.mjs와 같은 규칙
@@ -56,7 +56,7 @@ try {
   await fill("input[type=email]", "seoyeon@school.kr"); await fill("input[type=password]", PASSWORD)
   await press("document.querySelector('button[type=submit]')", "로그인")
   if (!(await waitFor("location.pathname === '/' && !!document.querySelector('.dash-columns')"))) throw new Error("로그인 뒤 홈이 안 열림")
-  const student = (await api("GET", "/api/students")).body.find((one) => `${one.display_code} ${one.name}` === STUDENT)
+  const student = (await api("GET", "/api/students")).body.find((one) => `${one.name} ${one.display_code}` === STUDENT)
   if (!student) throw new Error(`seed의 학생이 없음: ${STUDENT}`)
 
   // 제 일정 둘: 10분 전(자정 직후면 오늘 0시)과 어제 10시. 둘 다 보호자 상담

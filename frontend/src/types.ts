@@ -131,7 +131,7 @@ export type AiSummaryOut = { summary: string; sources: string[]; warnings: strin
 export type StudentBrief = {
     id: number
     display_code: string                // '2-1-07'
-    name: string                        // 화면은 늘 '2-1-07 강하루' 한 묶음 (format.studentLabel)
+    name: string                        // 화면은 늘 '강하루 2-1-07' 한 묶음 (format.studentLabel)
     grade: number
     concern_group: ConcernGroup | null  // 정서행동특성검사 관심군 — 케이스 위험도와 출처가 다른 별도 칸 (4-9-d)
     suicide_risk: boolean
@@ -790,7 +790,7 @@ export type NeisRow = {
     key: string                    // "note:12" · "schedule:7"
     held_at: string
     who: string                    // 학생 본인 · 보호자 · 교사 · 프로그램 · 행정 업무
-    student_label: string | null   // '2-1-07 강하루' 또는 일정 제목 — 상담사 화면에만, 파일엔 없다
+    student_label: string | null   // '강하루 2-1-07' 또는 일정 제목 — 상담사 화면에만, 파일엔 없다
     category: string | null
     group: string | null
     neis_type: string | null

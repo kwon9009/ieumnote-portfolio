@@ -4,7 +4,8 @@ import { Link, useNavigate, useParams } from "react-router"
 import { ApiError, confirmTranscript, createTypedTranscript, deleteTranscript, deleteTranscriptAudio, fetchTranscriptAudio, getTranscriptPage, retryTranscript, saveTranscript, summarizeTranscript, updateNote, uploadTranscriptAudio } from "../api"
 import { CASE, STUDENT, useGoBack } from "../back"
 import { useDraft } from "../draft"
-import { dateText, studentLabel, timeText, todayISO } from "../format"
+import StudentLabel from "../components/StudentLabel"
+import { dateText, timeText, todayISO } from "../format"
 import { NOTE_HEAD_LABEL, SPEAKER_LABEL, TRANSCRIPT_STATUS_LABEL } from "../labels"
 import type { AiSummaryOut, Segment, Speaker, TranscriptOut, TranscriptPage as PageData } from "../types"
 
@@ -226,7 +227,7 @@ function TranscriptPage() {
       {/* '돌아가기'는 제목 줄 위에: 케이스, 결과, 학생 등록 화면과 같은 자리와 같은 모양 (F25-a) */}
       <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       <p className="transcript-head">
-        <Link to={back}>{studentLabel(page.student)}</Link> {dateText(page.note.held_at, todayISO())} {timeText(page.note.held_at)}
+        <Link to={back}><StudentLabel student={page.student} /></Link> {dateText(page.note.held_at, todayISO())} {timeText(page.note.held_at)}
       </p>
       <h2>{title}</h2>
 

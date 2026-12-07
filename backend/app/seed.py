@@ -203,16 +203,16 @@ def run(bulk: int = 0) -> None:
     schedule(seoyeon, "student", 0, 16, student=s_a15, relation="guardian", note="전화")
     schedule(seoyeon, "program", 1, 11, title="2-3반 학급 검사", assessment_id="gad_7", note="4교시 컴퓨터실, 세션 코드 발급 예정")  # 내일
     schedule(seoyeon, "student", 2, 13, student=s_b09, assessment_id="gad_7", note="검사 결과로 자동 등록됨", source="retest_rule")
-    schedule(seoyeon, "admin", 2, 15, 30, title="Wee센터 연계 회의", note="3-1-15 윤새봄 의뢰 건")
+    schedule(seoyeon, "admin", 2, 15, 30, title="Wee센터 연계 회의", note="윤새봄 3-1-15 의뢰 건")
     schedule(seoyeon, "student", 7, 13, student=s_d19, assessment_id="phq_a", note="경미 → 4주 후", source="retest_rule")
     schedule(seoyeon, "student", 9, 13, student=s_b12, assessment_id="phq_a", note="중간 → 2주 후", source="retest_rule")
     schedule(jihun, "student", 0, 15, student=s_a02)  # 박지훈의 일정 — 김서연 대시보드에 보이면 안 된다
 
     # ── 메모 (대시보드 체크 목록 시안) ──
-    for content in ("3-1-15 윤새봄 보호자 연락처 바뀜, 다시 확인하기", "9월 첫 주 전 학년 WHO-5 체크인 일정 잡기", "상담실 검사지 A4 재고 확인"):
+    for content in ("윤새봄 3-1-15 보호자 연락처 바뀜, 다시 확인하기", "9월 첫 주 전 학년 WHO-5 체크인 일정 잡기", "상담실 검사지 A4 재고 확인"):
         db.add(Memo(counselor_id=seoyeon.id, content=content))
     db.add(Memo(counselor_id=seoyeon.id, content="개학 첫 주 체크인 검사 명단 정리", done_at=at(-1, 17)))  # 끝낸 메모 하나
-    db.add(Memo(counselor_id=jihun.id, content="1-1-02 문소율 담임 면담 요청"))  # 박지훈의 메모
+    db.add(Memo(counselor_id=jihun.id, content="문소율 1-1-02 담임 면담 요청"))  # 박지훈의 메모
 
     # 케이스 없는 학생의 '기록 한 줄' (F9-a2-①b, 결정 53) — 2-3-11 정우주: 담임이 와서 10분 상의. 케이스를 열지 않고 적어 두었다가 접수하면 그 케이스의 '접수 전 기록'으로 붙는다
     db.add(SessionNote(case_id=None, student_id=s_c11.id, pre_intake=True, counselor_id=seoyeon.id, kind="teacher", held_at=at(-3, 10, 10),

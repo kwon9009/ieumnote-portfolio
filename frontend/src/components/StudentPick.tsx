@@ -2,8 +2,9 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { ApiError, getStudents } from "../api"
-import { studentLabel, studentMatches } from "../format"
+import { studentMatches } from "../format"
 import type { StudentListItem } from "../types"
+import StudentLabel from "./StudentLabel"
 
 // 학생 고르기 (F9-b-③): 학생별 상담기록 · 상담 사실 확인서가 같은 틀 — 내 담당 학생 가운데 찾기 칸으로 고르고, 고른 학생은 주소(?student=)에 남는다.
 // 담당 학생 목록은 점수가 실려 열람 기록이 남는다(list_students) — 검사 시작 화면과 같다
@@ -49,7 +50,7 @@ function StudentPick({ onPick }: { onPick: (student: StudentListItem | null) => 
   if (picked !== null) {
     return (
       <div className="pick-chosen">
-        <span className="pick-name">{studentLabel(picked)}</span>
+        <span className="pick-name"><StudentLabel student={picked} /></span>
         <button type="button" className="link-button" onClick={() => choose(null)}>변경</button>
       </div>
     )
@@ -65,7 +66,7 @@ function StudentPick({ onPick }: { onPick: (student: StudentListItem | null) => 
       ) : searching && (
         <ul className="pick-list">
           {matches.slice(0, SHOWN).map((one) => (
-            <li key={one.id}><button type="button" className="link-button" onClick={() => choose(one)}>{studentLabel(one)}</button></li>
+            <li key={one.id}><button type="button" className="link-button" onClick={() => choose(one)}><StudentLabel student={one} /></button></li>
           ))}
           {matches.length > SHOWN && <li className="muted">학생이 더 있습니다. 이름을 더 적어 주세요</li>}
           {matches.length === 0 && <li className="muted">맞는 학생이 없습니다.</li>}

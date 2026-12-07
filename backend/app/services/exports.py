@@ -45,7 +45,7 @@ class NeisRow:
     key: str                      # "note:12" · "schedule:7"
     held_at: datetime
     who: str                      # 화면용: 학생 본인 · 보호자 · 교사 · 프로그램 · 행정 업무
-    student_label: str | None     # 화면용 '2-1-07 강하루' — 파일엔 안 들어간다
+    student_label: str | None     # 화면용 '강하루 2-1-07' — 파일엔 안 들어간다
     category: str | None
     group: str | None
     neis_type: str | None
@@ -126,7 +126,7 @@ def _note_row(note: SessionNote, names: list[str]) -> NeisRow:
         issues.append(ISSUE_NAME)
     student = note.student
     return NeisRow(
-        key=f"note:{note.id}", held_at=note.held_at, who=neis_service.KIND_LABEL[note.kind], student_label=f"{student.display_code} {student.name}",
+        key=f"note:{note.id}", held_at=note.held_at, who=neis_service.KIND_LABEL[note.kind], student_label=f"{student.name} {student.display_code}",
         category=kind["category"], group=group, neis_type=note.neis_type, headcount=1,
         school_year=note.school_year if note.school_year is not None else school_year_of(note.held_at.date()),
         grade=note.grade if note.grade is not None else student.grade, gender=GENDER_LABEL.get(student.gender or ""),

@@ -47,7 +47,7 @@ token = logged.access_token
 const students = await get("/api/students")
 const haru = students.find((s) => s.display_code === "2-1-07")
 const loose = students.find((s) => s.latest_case === null && s.display_code === "2-3-11") ?? students.find((s) => s.latest_case === null)
-if (!haru?.latest_case) { console.log("seed의 2-1-07 강하루(진행 중 케이스)가 없습니다. seed를 새로 한 뒤 돌리세요."); process.exit(1) }
+if (!haru?.latest_case) { console.log("seed의 강하루 2-1-07(진행 중 케이스)가 없습니다. seed를 새로 한 뒤 돌리세요."); process.exit(1) }
 const others = students.filter((s) => s.latest_case && s.id !== haru.id).slice(0, 60)
 const assessments = await get("/api/assessments")
 const byName = (name) => assessments.find((a) => a.name === name)

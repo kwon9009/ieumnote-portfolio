@@ -1,5 +1,5 @@
 // 화면 실시 흐름 (F23-g): 학생이 보는 검사 화면을 처음부터 끝까지 사람처럼 눌러 본다. 기준에 못 미치면 종료 코드 1.
-// 길 다섯을 차례로 간다. 모두 seed의 한 학생(3-3-21 류한결)에게 검사 시작 화면에서 '화면 실시'로 시작한다.
+// 길 다섯을 차례로 간다. 모두 seed의 한 학생(류한결 3-3-21)에게 검사 시작 화면에서 '화면 실시'로 시작한다.
 //  1. GAD-7: 안내, 문항 일곱, 검사 모드의 잠금과 이어서 하기(도중에 주소로 다른 화면에 가 본다), 마친 화면, 선생님 확인(틀린 비밀번호와 맞는 비밀번호), 결과의 총점
 //  2. P4 Screener, 첫 질문에 '아니요': 문항을 묻지 않고 마치고, 그 실시가 기록으로 남는다(요구 사항 2026-11-16)
 //  3. P4 Screener, 첫 질문에 '예': 문항 넷과 덧붙여 적는 말, 결과의 위험 구분
@@ -13,7 +13,7 @@ const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Applicat
 const PORT = 9370, BASE = process.env.BASE || "http://localhost:5173"
 const PROFILE = resolve(process.env.PROFILE || "e2e/profiles/take") // 절대 경로로 바꿔 넘긴다. 상대 경로면 Edge가 뜨자마자 꺼진다
 const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!" // seed 계정 비밀번호
-const STUDENT = "3-3-21 류한결" // 다른 자동 검사가 쓰지 않는 학생
+const STUDENT = "류한결 3-3-21" // 다른 자동 검사가 쓰지 않는 학생
 const NOTE = "화면 실시 흐름 점검" // 덧붙여 적는 칸에 넣는 글
 const STOPPED = "자해 생각 없다고 답함" // 첫 질문에 '아니요'라고 답한 실시의 이름(data/assessments/p4_screener.json의 gate.stop.label)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -47,7 +47,7 @@ const look = () => evaluate(`({ count: document.querySelector('.take-count')?.in
 // 검사 시작 화면에서 학생과 검사를 고르고 '화면 실시'로 시작한다. 학생 검사 화면의 안내가 뜨면 돌아온다
 async function start(assessment) {
   await go("/assess"); await waitFor("!!document.querySelector('.assess-start .student-search')")
-  await fill(".assess-start .student-search", STUDENT.split(" ")[1])
+  await fill(".assess-start .student-search", STUDENT.split(" ")[0])
   await waitFor(`!!${byText(".student-pick-list .choice-name", STUDENT)}`)
   await press(byText(".student-pick-list .choice-name", STUDENT), "학생 고르기"); await waitFor("!!document.querySelector('.picked-student')")
   await press(`${byText(".assess-start-columns .choice-name", assessment)}?.closest('.choice').querySelector('input')`, assessment)
@@ -88,7 +88,7 @@ try {
   await fill("input[type=email]", "seoyeon@school.kr"); await fill("input[type=password]", PASSWORD)
   await press("document.querySelector('button[type=submit]')", "로그인")
   if (!(await waitFor("location.pathname === '/' && !!document.querySelector('.dash-columns')"))) throw new Error("로그인 뒤 홈이 안 열림")
-  const student = (await evaluate(authed("/api/students"))).find((one) => `${one.display_code} ${one.name}` === STUDENT)
+  const student = (await evaluate(authed("/api/students"))).find((one) => `${one.name} ${one.display_code}` === STUDENT)
   if (!student) throw new Error(`seed의 학생이 없음: ${STUDENT}`)
   const history = async () => (await evaluate(authed(`/api/students/${student.id}/runs`))).runs
   const before = (await history()).length

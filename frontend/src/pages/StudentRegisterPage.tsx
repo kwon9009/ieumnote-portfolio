@@ -6,6 +6,7 @@ import { HOME, STUDENT_LIST, useGoBack } from "../back"
 import Modal from "../components/Modal"
 import StudentFields, { checkStudentValues, emptyStudentValues, toStudentBody, type StudentValues } from "../components/StudentFields"
 import { confirmLeave, useDraft } from "../draft"
+import StudentLabel from "../components/StudentLabel"
 import { schoolYearOf, studentLabel, todayISO } from "../format"
 import type { CsvResult, RosterItem } from "../types"
 
@@ -136,7 +137,7 @@ function StudentRegisterPage() {
     seatNote = (
       <p className="seat-note" role="status">
         {match.is_mine
-          ? <>이미 등록한 학생입니다: <Link to={`/students/${match.id}`}>{studentLabel(match)}</Link></>
+          ? <>이미 등록한 학생입니다: <Link to={`/students/${match.id}`}><StudentLabel student={match} /></Link></>
           : match.counselor_name !== null
             ? `${match.counselor_name} 선생님이 담당하는 학생입니다: ${studentLabel(match)}`
             : `명단에 있는 학생입니다: ${studentLabel(match)}. 등록하면 담당 학생이 됩니다.`}
@@ -235,7 +236,7 @@ function CsvConflicts({ conflicts }: { conflicts: CsvResult["conflicts"] }) {
     <>
       <ul className="csv-conflicts" ref={list}>
         {(all ? conflicts : conflicts.slice(0, CONFLICTS_SHOWN)).map((one) => (
-          <li key={one.line} tabIndex={-1}>{one.line}줄 {one.display_code} {one.name}: 그 자리에 이미 {one.existing_name} 학생이 있어 넣지 않습니다</li>
+          <li key={one.line} tabIndex={-1}>{one.line}줄 {one.name} {one.display_code}: 그 자리에 이미 {one.existing_name} 학생이 있어 넣지 않습니다</li>
         ))}
       </ul>
       {!all && conflicts.length > CONFLICTS_SHOWN && (

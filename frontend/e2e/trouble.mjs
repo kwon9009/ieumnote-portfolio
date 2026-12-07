@@ -11,7 +11,7 @@ const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Applicat
 const PORT = 9374, BASE = process.env.BASE || "http://localhost:5173"
 const PROFILE = resolve(process.env.PROFILE || "e2e/profiles/trouble") // 절대 경로로 바꿔 넘긴다. 상대 경로면 Edge가 뜨자마자 꺼진다
 const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!" // seed 계정 비밀번호
-const STUDENT = "3-3-21 류한결" // take.mjs, remote.mjs와 같은 학생
+const STUDENT = "류한결 3-3-21" // take.mjs, remote.mjs와 같은 학생
 const TROUBLE = "화면에 문제가 생겼어요. / 선생님께 알려 주세요. 다시 열면 하던 곳부터 이어져요. / 다시 열기" // 학생용 안내의 글
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const host = new URL(BASE).hostname
@@ -54,7 +54,7 @@ try {
   await fill("input[type=email]", "seoyeon@school.kr"); await fill("input[type=password]", PASSWORD)
   await press("document.querySelector('button[type=submit]')", "로그인")
   if (!(await waitFor("location.pathname === '/' && !!document.querySelector('.dash-columns')"))) throw new Error("로그인 뒤 홈이 안 열림")
-  const student = (await api("GET", "/api/students")).find((one) => `${one.display_code} ${one.name}` === STUDENT)
+  const student = (await api("GET", "/api/students")).find((one) => `${one.name} ${one.display_code}` === STUDENT)
   if (!student) throw new Error(`seed의 학생이 없음: ${STUDENT}`)
   // 화면 실시를 하나 만들고 그 문항의 응답을 받아 둔다. 보기를 뺀 것이 '뜻밖의 응답'이다(문항 화면이 보기를 그리다 죽는다)
   const start = async () => { const run = await api("POST", "/api/runs", { student_id: student.id, assessment_id: "gad_7", mode: "onscreen" }); made.push(run.id); return { id: run.id, broken: { ...(await api("GET", `/api/runs/${run.id}/form`)), options: null } } }

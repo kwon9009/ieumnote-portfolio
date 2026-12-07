@@ -78,9 +78,10 @@ export function nowISO(): string {
     return `${todayISO()}T${two(now.getHours())}:${two(now.getMinutes())}`
 }
 
-// 학생을 부르는 한 줄: '2-1-07 강하루' — 자리(학년-반-번호)가 앞, 이름이 뒤. 이름만 따로 쓰지 않는다(동명이인) (4-9)
+// 학생을 부르는 한 줄: '강하루 2-1-07'. 이름이 앞, 자리(학년-반-번호)가 뒤다 (F25-b, 결정 143. 전에는 '2-1-07 강하루'였다).
+// 학생 목록의 표, 학생 화면의 머리, 등록 양식, 서류의 칸이 모두 이름부터라 그 순서에 맞췄다. 이름만 따로 쓰지 않는다(동명이인) (4-9)
 export function studentLabel(student: { display_code: string; name: string }): string {
-    return `${student.display_code} ${student.name}`
+    return `${student.name} ${student.display_code}`
 }
 
 // 서류와 검사지의 학년/반 칸: "2-1-07"을 "2-1 (7번)"으로 (F22-j: 검사 시작 화면에 있던 것을 서류들이 같이 쓰게 옮겼다)

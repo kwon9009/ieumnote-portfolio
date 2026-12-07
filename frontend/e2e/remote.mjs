@@ -1,6 +1,6 @@
 // 학생 기기로 하는 실시의 흐름 (F23-i): 다른 기기에서 실시와 학급 실시를 상담사 PC와 학생 기기 두 창으로 처음부터 끝까지 눌러 본다. 기준에 못 미치면 종료 코드 1.
 // 학생 기기는 상담사 로그인이 없는 따로 떨어진 창이고 휴대폰 크기(390x844, 터치)다. 안내 글의 '태블릿, 휴대폰, 옆 PC' 가운데 가장 좁은 화면이다.
-//  1. 다른 기기에서 실시: seed의 한 학생(3-3-21 류한결)에게 GAD-7. 코드 발급, 학생 기기에서 /go에 코드, 문항 일곱, 상담사 화면의 진행 표시, 제출 뒤 결과, 쓴 코드는 다시 안 열림
+//  1. 다른 기기에서 실시: seed의 한 학생(류한결 3-3-21)에게 GAD-7. 코드 발급, 학생 기기에서 /go에 코드, 문항 일곱, 상담사 화면의 진행 표시, 제출 뒤 결과, 쓴 코드는 다시 안 열림
 //     도중에 상담사가 코드를 다시 만든다(F23-k): 학생 기기는 까닭과 함께 코드를 넣는 화면으로 돌아가고, 새 코드를 넣으면 넘긴 답 다음부터 이어진다
 //  2. 학급 실시: 그 학생의 반(3학년 3반)에 GAD-7 세션. 세션 코드, 출석번호 고르기, 문항 일곱, 상담사 화면의 그 학생 줄, 제출한 번호는 다시 못 고름, 닫은 세션의 코드
 //     도중에 같은 기기에서 /go를 다시 연다(F23-k, 다음 학생이 그 자리에 앉은 경우): 앞의 검사가 이어서 열리지 않는다. 세션 코드와 번호를 다시 넣으면 이어진다
@@ -17,7 +17,7 @@ const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Applicat
 const PORT = 9372, BASE = process.env.BASE || "http://localhost:5173"
 const PROFILE = resolve(process.env.PROFILE || "e2e/profiles/remote") // 절대 경로로 바꿔 넘긴다. 상대 경로면 Edge가 뜨자마자 꺼진다
 const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!" // seed 계정 비밀번호
-const STUDENT = "3-3-21 류한결", GRADE = "3", CLASS = "3", NUMBER = "21" // take.mjs와 같은 학생. 다른 자동 검사가 쓰지 않는다
+const STUDENT = "류한결 3-3-21", GRADE = "3", CLASS = "3", NUMBER = "21" // take.mjs와 같은 학생. 다른 자동 검사가 쓰지 않는다
 const PHONE = { width: 390, height: 844 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const host = new URL(BASE).hostname
@@ -105,11 +105,11 @@ try {
   await desk.fill("input[type=email]", "seoyeon@school.kr"); await desk.fill("input[type=password]", PASSWORD)
   await desk.press("document.querySelector('button[type=submit]')", "로그인")
   if (!(await desk.waitFor("location.pathname === '/' && !!document.querySelector('.dash-columns')"))) throw new Error("로그인 뒤 홈이 안 열림")
-  if (!(await desk.evaluate(authed("/api/students"))).some((one) => `${one.display_code} ${one.name}` === STUDENT)) throw new Error(`seed의 학생이 없음: ${STUDENT}`)
+  if (!(await desk.evaluate(authed("/api/students"))).some((one) => `${one.name} ${one.display_code}` === STUDENT)) throw new Error(`seed의 학생이 없음: ${STUDENT}`)
 
   // 1. 다른 기기에서 실시
   await desk.go("/assess"); await desk.waitFor("!!document.querySelector('.assess-start .student-search')")
-  await desk.fill(".assess-start .student-search", STUDENT.split(" ")[1]); await desk.waitFor(`!!${byText(".student-pick-list .choice-name", STUDENT)}`)
+  await desk.fill(".assess-start .student-search", STUDENT.split(" ")[0]); await desk.waitFor(`!!${byText(".student-pick-list .choice-name", STUDENT)}`)
   await desk.press(byText(".student-pick-list .choice-name", STUDENT), "학생 고르기"); await desk.waitFor("!!document.querySelector('.picked-student')")
   await desk.press(`${byText(".assess-start-columns .choice-name", "GAD-7")}?.closest('.choice').querySelector('input')`, "GAD-7")
   await desk.press("[...document.querySelectorAll('.choice-mode')].find((row) => row.innerText.includes('다른 기기에서 실시'))?.querySelector('input')", "다른 기기에서 실시")
@@ -174,12 +174,12 @@ try {
   const ROW = `([...document.querySelectorAll('.class-row:not(.class-row-head)')].find((one) => one.firstElementChild.innerText.trim() === ${JSON.stringify(NUMBER)})?.innerText.split(String.fromCharCode(10)).map((s) => s.trim()).filter(Boolean).join(' / ') ?? null)`
   const row = () => desk.evaluate(ROW)
   const session = { title: await desk.lines(".paper-head"), code: ((await desk.lines(".code-big")) ?? "").split(" ").join(""), status: await desk.lines(".code-status"), row: await row() }
-  check("학급 실시: 반과 검사를 골라 세션을 열면 세션 코드와 그 반의 명단이 보인다", session.title === `${GRADE}학년 ${CLASS}반 GAD-7 학급 실시` && /^[0-9]{6}$/.test(session.code) && session.status.startsWith("제출 0 / 참여 0") && session.row === `${NUMBER} / ${STUDENT.split(" ")[1]} / -`, session)
+  check("학급 실시: 반과 검사를 골라 세션을 열면 세션 코드와 그 반의 명단이 보인다", session.title === `${GRADE}학년 ${CLASS}반 GAD-7 학급 실시` && /^[0-9]{6}$/.test(session.code) && session.status.startsWith("제출 0 / 참여 0") && session.row === `${NUMBER} / ${STUDENT.split(" ")[0]} / -`, session)
 
   await enter(session.code); await phone.waitFor("!!document.querySelector('.go-numbers')"); await size("출석번호")
   const seat = () => phone.evaluate(`(() => { const el = ${byText(".go-number", NUMBER)}; return el ? { status: el.dataset.status, disabled: el.disabled, page: document.querySelector('.take-body').innerText } : null })()`)
   const numbers = await seat()
-  check("학생 기기: 세션 코드를 치면 출석번호를 고르는 화면이 나오고, 학생의 이름은 보이지 않는다", numbers !== null && numbers.status === "none" && !numbers.disabled && numbers.page.includes(`${GRADE}학년 ${CLASS}반 GAD-7`) && !numbers.page.includes(STUDENT.split(" ")[1]), numbers)
+  check("학생 기기: 세션 코드를 치면 출석번호를 고르는 화면이 나오고, 학생의 이름은 보이지 않는다", numbers !== null && numbers.status === "none" && !numbers.disabled && numbers.page.includes(`${GRADE}학년 ${CLASS}반 GAD-7`) && !numbers.page.includes(STUDENT.split(" ")[0]), numbers)
   await phone.press(byText(".go-number", NUMBER), `출석번호 ${NUMBER}`)
   if (!(await phone.waitFor(`location.pathname === '/take' && !!${PRIMARY}`))) throw new Error("출석번호를 골라도 검사 화면이 열리지 않음")
   await sleep(500)
@@ -233,7 +233,7 @@ try {
   const LINK = "document.querySelector('.class-row[data-status=joined] a')"
   await desk.waitFor(`!!${LINK}`, 8000)
   const unfinished = { row: await row(), href: await desk.evaluate(`${LINK}?.getAttribute('href') ?? null`) }
-  check("상담사 화면의 그 학생 줄은 '마치지 못함'이 되고 그 실시의 기록으로 이어진다", unfinished.row === `${NUMBER} / ${STUDENT.split(" ")[1]} / 마치지 못함, 2 / 7문항` && /^[/]runs[/][0-9]+$/.test(unfinished.href ?? ""), unfinished)
+  check("상담사 화면의 그 학생 줄은 '마치지 못함'이 되고 그 실시의 기록으로 이어진다", unfinished.row === `${NUMBER} / ${STUDENT.split(" ")[0]} / 마치지 못함, 2 / 7문항` && /^[/]runs[/][0-9]+$/.test(unfinished.href ?? ""), unfinished)
   if (unfinished.href === null) throw new Error("마치지 못한 학생의 줄에 기록으로 가는 링크가 없어 여기서 멈춥니다")
   // 상담사가 그 기록에서 '이어서 실시'로 마저 한다(상담사 PC의 화면 실시). 남은 다섯 문항은 0점짜리 보기로 답한다
   await desk.press(LINK, "마치지 못한 학생의 줄"); await desk.waitFor("location.pathname.startsWith('/runs/') && !!document.querySelector('.result-open')")

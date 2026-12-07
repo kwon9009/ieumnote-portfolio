@@ -61,7 +61,7 @@ function StudentRow({ row, today, onRecord }: { row: StudentListItem; today: str
 // '빠른 상담일지' (F9-a2-①b, 결정 53): 케이스 없는 학생 줄의 작은 버튼 — 누르면 빠른 상담일지 창. 어느 학생인지 읽어 주어 여러 줄의 같은 글자가 구분되게(스크린 리더)
 export function RecordButton({ student, onClick }: { student: { display_code: string; name: string }; onClick: () => void }) {
   return (
-    <button type="button" className="link-button record-button" aria-label={`${student.display_code} ${student.name} 빠른 상담일지`} onClick={onClick}>빠른 상담일지</button>
+    <button type="button" className="link-button record-button" aria-label={`${student.name} ${student.display_code} 빠른 상담일지`} onClick={onClick}>빠른 상담일지</button>
   )
 }
 

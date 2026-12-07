@@ -25,8 +25,10 @@ function sourceFiles(dir) {
   })
 }
 const srcDir = decodeURIComponent(SRC.pathname).replace(/^\/([A-Za-z]:)/, "$1")
-const svgElsewhere = [], iconProblems = [], wordsElsewhere = []
+const svgElsewhere = [], iconProblems = [], wordsElsewhere = [], orderProblems = []
 const labelValues = {} // labels.ts: 이름 → 값 목록
+// 학생을 부르는 글의 순서 (F25-b, 결정 143): 이름이 앞, 자리(학년-반-번호)가 뒤. 소스에서 자리 바로 뒤에 이름을 이어 쓴 곳이 없어야 한다
+const CODE_THEN_NAME = /display_code\}\s*\$?\{[^{}]*\bname\}/
 for (const file of sourceFiles(srcDir)) {
   const rel = file.slice(srcDir.length).replace(/\\/g, "/")
   const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
@@ -46,6 +48,12 @@ for (const file of sourceFiles(srcDir)) {
         if (attr("style")) iconProblems.push(`${where(node)} style`)
       }
     }
+    // 글 조각(`${a.display_code} ${a.name}`)과 화면 조각({a.display_code} {a.name})에서 자리 다음에 이름이 오는 곳
+    if (ts.isTemplateExpression(node) && CODE_THEN_NAME.test(node.getText(source))) orderProblems.push(where(node))
+    if (ts.isJsxElement(node) || ts.isJsxFragment(node)) {
+      const flat = node.children.map((child) => ts.isJsxExpression(child) ? `{${child.expression?.getText(source) ?? ""}}` : ts.isJsxText(child) ? child.text : "<>").join("")
+      if (CODE_THEN_NAME.test(flat)) orderProblems.push(where(node))
+    }
     const text = ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node) || ts.isJsxText(node) ? node.text : null
     if (text !== null && rel !== "labels.ts" && LEVEL_WORDS.some((word) => text.includes(word))) wordsElsewhere.push(where(node))
     if (text !== null && KIND_EMOJI.some((emoji) => text.includes(emoji))) svgElsewhere.push(`${where(node)} 이모지`)
@@ -59,6 +67,7 @@ for (const file of sourceFiles(srcDir)) {
 check(`소스: <svg>는 ${SVG_FILES.join(" · ")}에만, 일정 종류 이모지는 소스에 없음(index.css 한 곳)`, svgElsewhere.length === 0, svgElsewhere.join(" "))
 check("Icon.tsx: 그림(svg · 이모지 칸)은 모두 aria-hidden, <title> · 색 값 · style 없음(currentColor · none만)", iconProblems.length === 0, iconProblems.join(" | "))
 check("알림 단계 글자('위기 응답' · '확인 권장')는 labels.ts에만", wordsElsewhere.length === 0, wordsElsewhere.join(" "))
+check("소스: 학생을 부르는 글에서 자리(학년-반-번호) 바로 뒤에 이름을 이어 쓴 곳이 없다(이름이 앞)", orderProblems.length === 0, orderProblems.join(" "))
 const alertWords = labelValues.ALERT_LEVEL_LABEL ?? [], riskWords = labelValues.RISK_LABEL ?? []
 check("ALERT_LEVEL_LABEL과 RISK_LABEL의 글자가 겹치지 않는다", alertWords.length === 2 && riskWords.length === 4 && !alertWords.some((word) => riskWords.includes(word)), { alertWords, riskWords })
 
@@ -82,6 +91,18 @@ const MARK_AUDIT = `(() => {
     .map((mark) => (mark.dataset.kind ?? mark.parentElement.className) + ' ' + (mark.matches('.kind-emoji') ? drawn(mark) : ''))
   return { count: marks.length, kinds: [...new Set(marks.filter((mark) => mark.matches('.kind-emoji')).map((mark) => mark.dataset.kind + ' ' + drawn(mark)))], bad }
 })()`
+// 화면에 보이는 학생 표기 (F25-b, 결정 143): 자리(학년-반-번호)가 든 굵은 글자, 링크, 고른 학생의 이름표를 모아 '이름 자리' 순인지 본다.
+// 자리만 따로 적는 칸(학생 목록 표, 머리의 옅은 자리 글자)은 이름과 한 글자가 아니라 여기에 잡히지 않는다
+const LABEL_AUDIT = `(() => {
+  const SEAT = /[0-9]-[0-9]{1,2}-[0-9]{2}/, NAME_FIRST = /^[^0-9 ]+ [0-9]-[0-9]{1,2}-[0-9]{2}$/
+  const seen = (el) => { const q = el.getBoundingClientRect(); return q.width > 0 && q.height > 0 }
+  const texts = [...document.querySelectorAll('.schedule-who b, .alert-item b, .crisis-band b, .crisis-band-student, .result-student, .choice-name, .pick-name, .transcript-head a, .schedule-form-student b')]
+    .filter(seen).map((el) => el.textContent.trim()).filter((text) => SEAT.test(text))
+  return { count: texts.length, bad: texts.filter((text) => !NAME_FIRST.test(text)) }
+})()`
+const labelRows = []
+async function auditLabels(screen) { const r = await evaluate(LABEL_AUDIT); labelRows.push({ screen, count: r?.count ?? 0, bad: r?.bad ?? ["no result"] }) }
+
 async function auditMarks(screen) {
   const r = await evaluate(MARK_AUDIT)
   check(`${screen}: 그림 ${r?.count ?? "?"}개 모두 aria-hidden · 글자와 같이, 이모지는 CSS로(${r?.kinds?.join(" · ") ?? "?"})`, !!r && r.count > 0 && r.bad.length === 0, r?.bad ?? "no result")
@@ -107,6 +128,7 @@ try {
 
   // 홈: 게이지(진행 중 줄만, 막대 높이로 센 칸 수 = 위험도) · 알림 줄의 단계 글자 · 머리말 '알림' 단추(위기 응답이면 수 배지 점토색 · 이름에 수, 글자 뱃지 없음)
   await auditMarks("홈")
+  await auditLabels("홈")
   // 홈 메모 줄의 삭제 버튼 (F25-a, 결정 139): 글자 '지우기' 대신 휴지통 그림 하나. 버튼의 이름(aria-label)과 마우스 설명(title)이 있고, 그림은 낭독기에 숨기며 CSS로 그린다
   const memoButtons = await evaluate(`[...document.querySelectorAll('.memo > button')].map((b) => { const icon = b.querySelector('.trash-icon'), q = b.getBoundingClientRect(); return {
     text: b.innerText.trim(), label: b.getAttribute('aria-label') ?? '', title: b.getAttribute('title') ?? '', hidden: icon ? icon.getAttribute('aria-hidden') : null,
@@ -128,6 +150,7 @@ try {
   await evaluate("document.querySelector('.alerts-button').click()"); await waitFor("!!document.querySelector('.alerts-panel .alert-item')", 6000)
   const rows = await evaluate(`[...document.querySelectorAll('.alerts-panel .alert-item')].map((row) => [row.dataset.level, row.querySelector('.alert-when')?.textContent ?? ''])`)
   check("헤더 알림 창: 시각 줄이 단계 글자로 시작(위기 응답 · 확인 권장)", rows.length > 0 && rows.every(([level, when]) => when.startsWith(LEVEL[level])), rows)
+  await auditLabels("알림 창")
   await evaluate("document.querySelector('.alerts-panel .modal-close')?.click()"); await sleep(200)
   const alerts = await api("/api/alerts/pending")
   const button = await evaluate(`(() => { const btn = document.querySelector('.alerts-button'), count = btn?.querySelector('.alerts-count')
@@ -156,6 +179,7 @@ try {
   const runs = (await api(`/api/students/${haru.id}/runs`)).runs
   const crisisRun = runs.find((run) => run.alert_level === "crisis")
   await go(`${BASE}/runs/${crisisRun.id}`); await waitFor("!!document.querySelector('.result-flag')")
+  await auditLabels("검사 결과")
   // 알림 줄 (F24-a, 결정 136): 단계와 확인 처리가 한 줄('위기 응답, 미확인'), 버튼은 줄 끝의 '확인' 하나. 확인한 줄은 '단계, 누가 확인, 언제'이고 버튼이 없다
   const result = await evaluate(`({ flag: document.querySelector('.result-flag')?.textContent, levels: [...document.querySelectorAll('.result-alerts li')].map((li) => [li.dataset.level, li.querySelector('.result-alert-level')?.textContent ?? '', li.querySelector('.result-alert-ack')?.textContent ?? '', [...li.querySelectorAll('button, a')].map((el) => el.innerText.trim()).join(), li.lastElementChild.classList.contains('ack-button')]) })`)
   check("결과 화면: 머리 표시, 알림 줄은 '단계, 미확인'과 줄 끝의 '확인' 버튼 하나(확인한 줄은 버튼 없이 누가 언제 확인했는지)", result.flag === LEVEL.crisis && result.levels.length > 0
@@ -172,10 +196,13 @@ try {
   const casePath = `/cases/${haru.latest_case.id}`
   await evaluate("document.querySelector('.note .note-transcript')?.click()")
   const onTranscript = await waitFor("location.pathname.endsWith('/transcript') && !!document.querySelector('.transcript-page h2')", 6000)
+  await auditLabels("축어록")
   const backText = await evaluate("document.querySelector('.transcript-page > .link-button:first-child')?.innerText.trim() ?? null")
   await evaluate("document.querySelector('.transcript-page > .link-button:first-child')?.click()")
   const returned = await waitFor(`location.pathname === '${casePath}'`, 6000)
   check("축어록 화면: 제목 위에 '← 돌아가기'가 있고, 누르면 들어온 케이스 화면으로 돌아간다", onTranscript && backText === "← 돌아가기" && returned, { onTranscript, backText, path: await evaluate("location.pathname") })
+  // 학생 표기의 순서 (F25-b, 결정 143): 들른 화면마다 모은 것을 한 번에 판정한다. 네 화면 모두에서 표기를 하나 이상 봤어야 한다
+  check("화면의 학생 표기는 이름이 앞, 자리(학년-반-번호)가 뒤(홈, 알림 창, 검사 결과, 축어록)", labelRows.length === 4 && labelRows.every((row) => row.count > 0 && row.bad.length === 0), labelRows)
 
   console.log(`\n${passed}/${total} checks passed`)
 } catch (err) {

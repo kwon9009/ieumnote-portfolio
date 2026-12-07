@@ -12,7 +12,7 @@ class NeisRowOut(BaseModel):
     key: str                      # "note:12" · "schedule:7" — '올렸음' 표시에 쓴다
     held_at: datetime
     who: str                      # 학생 본인 · 보호자 · 교사 · 프로그램 · 행정 업무
-    student_label: str | None     # '2-1-07 강하루' 또는 일정 제목
+    student_label: str | None     # '강하루 2-1-07' 또는 일정 제목
     category: str | None
     group: str | None
     neis_type: str | None

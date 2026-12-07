@@ -7,6 +7,7 @@ import { nowISO } from "../format"
 import { NOTE_KIND_LABEL, NOTE_METHOD_LABEL } from "../labels"
 import type { NeisTypes, NoteKind, NoteMethod, NoteOut } from "../types"
 import { confirmLeave, useDraft } from "../draft"
+import KeepWords from "./KeepWords"
 import { namesInLine } from "./NoteForm"
 
 const QUICK_MINUTES = 10 // 기본 걸린 시간 — 복도 · 교무실에서 잠깐(담임 상의 · 보호자 전화). 회기(45분)는 케이스에서 쓴다
@@ -34,7 +35,7 @@ export function quickNoteSummary(note: NoteOut): string {
 function QuickNoteForm({ studentId, studentName, studentLabel, titleId, note, onSaved, onCancel }: {
   studentId: number | string
   studentName: string // 나이스 한 줄에 이름이 섞이면 경고 (F9-a)
-  studentLabel: string // 제목의 '2-1-07 강하루' — 어느 학생의 기록인지 창에서도 보이게
+  studentLabel: string // 제목의 '강하루 2-1-07' — 어느 학생의 기록인지 창에서도 보이게
   titleId?: string // 창(Modal)이 제목을 창 이름으로 읽게
   note?: NoteOut // 있으면 고치기
   onSaved: (saved: NoteOut) => void
@@ -95,7 +96,7 @@ function QuickNoteForm({ studentId, studentName, studentLabel, titleId, note, on
 
   return (
     <form className="note-form quick-note" onSubmit={handleSubmit}>
-      <h3 id={titleId}>{note ? "빠른 상담일지 수정" : "빠른 상담일지"} <span className="muted">{studentLabel}</span></h3>
+      <h3 id={titleId}>{note ? "빠른 상담일지 수정" : "빠른 상담일지"} <span className="muted"><KeepWords text={studentLabel} /></span></h3>
       <div className="quick-note-row">
         <label>
           일시

@@ -6,7 +6,8 @@ import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, useGoBack } from "../back
 import { DocEndRow } from "../components/DocSigns"
 import DocTitle from "../components/DocTitle"
 import { RecordColumns, form4When } from "../components/RecordExport"
-import { clockText, dateText, seatText, studentLabel, timeText, todayISO, weekdayText } from "../format"
+import StudentLabel from "../components/StudentLabel"
+import { clockText, dateText, seatText, timeText, todayISO, weekdayText } from "../format"
 import { ALERT_LEVEL_LABEL, MODE_LABEL } from "../labels"
 import type { AlertLevel, PastChoice, RunDetail, RunGate, RunItemOut, RunMode } from "../types"
 
@@ -304,7 +305,7 @@ function RunResultPage() {
         <h2>
           {/* 학생 코드는 케이스로 (케이스가 없으면 학생 화면으로) — 결과에서 바로 그 학생의 기록으로 (4-4) */}
           <Link className="result-student" to={detail.student.case_id !== null ? `/cases/${detail.student.case_id}` : `/students/${detail.student.id}`}>
-            {studentLabel(detail.student)}
+            <StudentLabel student={detail.student} />
           </Link>{" "}
           {detail.assessment.name} 결과
         </h2>

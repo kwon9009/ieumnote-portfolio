@@ -9,7 +9,8 @@ import Modal from "../components/Modal"
 import { ApiError, createRunCode, getAssessments, getInterviewSheet, getRoster, getSheet, getStudents, startRun } from "../api"
 import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, STUDENT_LIST, useGoBack } from "../back"
 import { KIND_FULL, KIND_LABEL, isDrawingKind } from "../drawing"
-import { seatText, studentLabel, studentMatches, todayISO } from "../format"
+import StudentLabel from "../components/StudentLabel"
+import { seatText, studentMatches, todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
 import type { AssessmentListItem, DrawingKind, InterviewSheetData, RunMode, SheetLayout } from "../types"
 
@@ -190,7 +191,7 @@ function AssessStartPage() {
         <legend>1. 학생</legend>
         {student !== null && !picking ? (
           <div className="picked-student">
-            <span className="choice-name">{studentLabel(student)}</span>
+            <span className="choice-name"><StudentLabel student={student} /></span>
             <button type="button" className="line-button" onClick={() => setPicking(true)}>다른 학생 선택</button>
           </div>
         ) : (
@@ -216,7 +217,7 @@ function AssessStartPage() {
                     // 접기는 onClick에서: 이미 고른 학생을 다시 누르면 값이 그대로라 onChange가 불리지 않는다
                     onClick={() => setPicking(false)}
                   />
-                  <span className="choice-name">{studentLabel(one)}</span>
+                  <span className="choice-name"><StudentLabel student={one} /></span>
                   <span className="choice-meta">{one.meta}</span>
                 </label>
               ))}
