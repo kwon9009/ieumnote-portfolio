@@ -7599,6 +7599,23 @@ p.assess-sheet {
     margin-left: 8px;
   }
 
+  /* 검사 고르기의 묶음 (F25-h, 결정 147): 주제 이름은 작은 굵은 글자이고 묶음 사이를 띄운다. 검사가 많을 때 나오는 찾기 칸은 학생 찾기 칸과 같은 모양이다 */
+  .app-main .choice-group + .choice-group {
+    margin-top: 8px;
+  }
+
+  .app-main .choice-group-title {
+    margin: 0 0 2px;
+    padding: 0 10px;
+    font-size: calc(13px + var(--type-up));
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+
+  .app-main .choice-search {
+    margin-bottom: 12px;
+  }
+
   /* 검사 이력: 칸의 폭을 줄마다 같게 두고, 긴 검사 이름은 두 줄까지만 보인다(전체 이름은 title로 뜨고, 누르면 결과 화면이다) */
   .history-name {
     display: -webkit-box;
@@ -7882,6 +7899,18 @@ p.assess-sheet {
 @media screen and (max-width: 1099px) {
   .app-main .student-table .student-name a {
     max-width: 6em;
+  }
+}
+
+/* 검사 고르기의 줄 높이 (F25-h, 결정 147): 마우스를 쓰는 PC에서는 묶음 안의 줄을 40px로 낮춘다(버튼과 입력창의 높이와 같다).
+   주제 제목이 더해져도 1440x810 창에서 시작 버튼까지 한 화면에 들어오게 하려는 것이다. 손가락으로 누르는 기기에서는 전과 같다(44px 이상) */
+@media screen and (pointer: fine) {
+  .app-main .choice-group .choice {
+    padding-block: 6px;
+  }
+
+  .app-main .choice-group .choice > input {
+    top: 13px;
   }
 }
 

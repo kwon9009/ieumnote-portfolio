@@ -2,6 +2,8 @@ import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useNavigate } from "react-router"
 
 import { ApiError, createClassSession, getAssessments, getClassSessions, getRoster } from "../api"
+import AssessmentChoices from "../components/AssessmentChoices"
+import { assessmentChoice } from "../format"
 import type { AssessmentListItem, RosterItem, SessionBrief } from "../types"
 
 // 학급 실시 열기 (F7, 결정 73): 반과 검사를 고르면 세션 코드가 생긴다. 컴퓨터실 PC마다 /go 에 코드를 치고 학생은 출석번호를 고른다.
@@ -110,13 +112,8 @@ function ClassStartPage() {
         <fieldset>
           <legend>2. 검사</legend>
           {/* 종이(면담)로만 하는 검사는 학급 실시 목록에 없다 (F18-c) */}
-          {assessments.filter((assessment) => assessment.modes.includes("onscreen") && !assessment.supervised).map((assessment) => (
-            <label key={assessment.id} className="choice" data-selected={assessment.id === assessmentId}>
-              <input type="radio" name="assessment" value={assessment.id} checked={assessment.id === assessmentId} onChange={() => setAssessmentId(assessment.id)} />
-              <span className="choice-name">{assessment.name}</span>
-              <span className="choice-meta">{[assessment.topic, `${assessment.item_count}문항`, assessment.minutes && `약 ${assessment.minutes}분`].filter(Boolean).join(", ")}{assessment.has_crisis_item && <span className="badge-crisis">위기 문항 포함</span>}</span>
-            </label>
-          ))}
+          {/* 주제마다 묶어 보인다. 검사 시작 화면과 같은 부품 (F25-h) */}
+          <AssessmentChoices choices={assessments.filter((assessment) => assessment.modes.includes("onscreen") && !assessment.supervised).map(assessmentChoice)} value={assessmentId} onChange={setAssessmentId} />
         </fieldset>
       </div>
       <div className="assess-start-actions">

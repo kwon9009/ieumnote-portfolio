@@ -229,6 +229,16 @@ export type NoteCreate = {
     neis_line: string | null
 }
 
+// 검사 고르기 목록의 한 줄 (F25-h, components/AssessmentChoices.tsx). 서버의 검사와 그림검사를 같은 꼴로 담는다
+export type AssessmentChoice = {
+    id: string              // 라디오의 값. 서버의 검사 id이거나 그림검사("drawing:htp")
+    name: string
+    group: string           // 묶음의 이름: 검사의 주제(우울, 불안), 주제가 없으면 '기타', 그림검사는 '그림검사'
+    meta: string            // 이름 옆의 작은 글자: "9문항, 약 5분"
+    crisis?: boolean        // 위기 문항이 있는 검사인가
+    words?: string          // 찾기 칸이 이름과 주제 말고 더 보는 글(검사의 긴 이름)
+}
+
 // GET /api/assessments의 한 줄 (schemas/assessment.py의 AssessmentListItem) — 검사 시작 화면에서 고르는 검사
 export type AssessmentListItem = {
     id: string              // 예: "phq_a" — 검사를 시작할 때 이 값을 보낸다

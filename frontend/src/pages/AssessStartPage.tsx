@@ -1,6 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 
+import AssessmentChoices from "../components/AssessmentChoices"
 import AssessmentSheet from "../components/AssessmentSheet"
 import DrawingRecordForm from "../components/DrawingRecordForm"
 import DrawingSheet from "../components/DrawingSheet"
@@ -10,9 +11,9 @@ import { ApiError, createRunCode, getAssessments, getInterviewSheet, getRoster, 
 import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, STUDENT_LIST, useGoBack } from "../back"
 import { KIND_FULL, KIND_LABEL, isDrawingKind } from "../drawing"
 import StudentLabel from "../components/StudentLabel"
-import { seatText, studentMatches, todayISO } from "../format"
+import { assessmentChoice, seatText, studentMatches, todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
-import type { AssessmentListItem, DrawingKind, InterviewSheetData, RunMode, SheetLayout } from "../types"
+import type { AssessmentChoice, AssessmentListItem, DrawingKind, InterviewSheetData, RunMode, SheetLayout } from "../types"
 
 // 실시 방식 (DEV_FLOW 결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C, F7)은 반을 고르는 다른 화면(/assess/class)으로 가는 링크 한 줄
 // '다른 기기에서 실시'(F6, 결정 72)는 화면 실시(onscreen)를 학생 기기에서 여는 것 — 서버의 방식은 onscreen이고, 코드 화면으로 간다
@@ -177,6 +178,18 @@ function AssessStartPage() {
   // 이름이나 학년-반을 쳐야 목록이 나온다 (F22-e, 요구 사항 2026-11-13). 학생이 옆에서 볼 수 있는 화면이라 처음부터 이름을 늘어놓지 않는다
   const searching = query.trim() !== ""
   const matches = searching ? students.filter((one) => studentMatches(one, query)) : [] // 이름 또는 자리('2-1' = 2학년 1반)
+  // 고를 검사: 서버의 검사와 그림검사(실시가 아니라 기록이라 이 화면의 상수)를 한 목록으로 (F25-h)
+  const choices: AssessmentChoice[] = [
+    ...assessments.map(assessmentChoice),
+    ...DRAWINGS.map((drawing) => ({ id: DRAWING_PREFIX + drawing.kind, name: `${KIND_LABEL[drawing.kind]} 그림검사`, group: "그림검사", meta: drawing.meta })),
+  ]
+
+  function pickAssessment(id: string) {
+    setAssessmentId(id)
+    if (mode === "remote" && assessments?.some((one) => one.id === id && one.supervised)) {
+      setMode("onscreen") // 상담사 옆에서만 실시하는 검사는 다른 기기에서 열 수 없다 (F23-e)
+    }
+  }
 
   return (
     <>
@@ -230,42 +243,8 @@ function AssessStartPage() {
         <fieldset>
           <legend>2. 검사</legend>
           {assessments.length === 0 && <p className="muted">쓸 수 있는 검사가 없습니다.</p>}
-          {assessments.map((assessment) => (
-            <label key={assessment.id} className="choice" data-selected={assessment.id === assessmentId}>
-              <input
-                type="radio"
-                name="assessment"
-                value={assessment.id}
-                checked={assessment.id === assessmentId}
-                onChange={() => {
-                  setAssessmentId(assessment.id)
-                  if (assessment.supervised && mode === "remote") setMode("onscreen") // 상담사 옆에서만 실시하는 검사는 다른 기기에서 열 수 없다 (F23-e)
-                }}
-              />
-              <span className="choice-name">{assessment.name}</span>
-              <span className="choice-meta">
-                {/* 예: "우울, 9문항, 약 5분" — 없는 칸은 빼고 잇는다 */}
-                {[assessment.topic, `${assessment.item_count}문항`, assessment.minutes && `약 ${assessment.minutes}분`, !assessment.builtin && "등록 검사"]
-                  .filter(Boolean).join(", ")}
-                {/* 표시는 설명 글 끝에 붙어 같이 흐른다 (F22-f): 좁은 칸에서 표시만 따로 한 줄을 쓰지 않게 */}
-                {assessment.has_crisis_item && <span className="badge-crisis">위기 문항 포함</span>}
-              </span>
-            </label>
-          ))}
-          {/* 그림검사 (F18-f): 채점이 아니라 기록 — 고르면 아래 실시 방식 대신 기록지 인쇄가 보인다 */}
-          {DRAWINGS.map((drawing) => (
-            <label key={drawing.kind} className="choice choice-drawing" data-selected={assessmentId === DRAWING_PREFIX + drawing.kind}>
-              <input
-                type="radio"
-                name="assessment"
-                value={DRAWING_PREFIX + drawing.kind}
-                checked={assessmentId === DRAWING_PREFIX + drawing.kind}
-                onChange={() => setAssessmentId(DRAWING_PREFIX + drawing.kind)}
-              />
-              <span className="choice-name">{KIND_LABEL[drawing.kind]} 그림검사</span>
-              <span className="choice-meta">{drawing.meta}</span>
-            </label>
-          ))}
+          {/* 주제마다 묶은 검사 목록 (F25-h). 그림검사(F18-f)는 채점이 아니라 기록이라 맨 끝의 묶음이다: 고르면 아래 실시 방식 대신 기록지 인쇄가 보인다 */}
+          <AssessmentChoices choices={choices} value={assessmentId} onChange={pickAssessment} />
           {/* 고른 검사의 출처 · 사용 조건 한 줄 (F18-b, 결정 88) — 공개 검사는 출처를 함께 보인다 */}
           {chosen?.source && <p className="choice-source">{chosen.source}</p>}
           {drawingKind !== null && <p className="choice-source">{KIND_FULL[drawingKind]}. 그림 사진과 물은 것을 기록합니다. 채점은 없습니다.</p>}

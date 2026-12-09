@@ -226,6 +226,55 @@ try {
   // 학생 표기의 순서 (F25-b, 결정 143): 들른 화면마다 모은 것을 한 번에 판정한다. 네 화면 모두에서 표기를 하나 이상 봤어야 한다
   check("화면의 학생 표기는 이름이 앞, 자리(학년-반-번호)가 뒤(홈, 알림 창, 검사 결과, 축어록)", labelRows.length === 4 && labelRows.every((row) => row.count > 0 && row.bad.length === 0), labelRows)
 
+  // 검사 고르기 (F25-h, 결정 147): 검사 시작과 학급 실시의 '2. 검사'가 주제마다 묶여 있고, 고를 것이 열 개가 되면 찾기 칸이 생긴다.
+  // 묶음마다 role="group"이고 이름(aria-labelledby)이 그 주제 글자다. 작은 글자에는 주제가 없다(묶음의 이름에 있다)
+  const CHOICES = `(() => { const box = document.querySelector('.assess-start-columns fieldset') ?? document.querySelector('.assess-start fieldset:last-of-type')
+    const groups = [...document.querySelectorAll('.assess-start .choice-group')].map((g) => { const title = g.querySelector('.choice-group-title')
+      return { title: title?.textContent ?? null, named: g.getAttribute('role') === 'group' && !!title && g.getAttribute('aria-labelledby') === title.id,
+        names: [...g.querySelectorAll('.choice-name')].map((el) => el.textContent.trim()), metas: [...g.querySelectorAll('.choice-meta')].map((el) => el.firstChild?.textContent ?? '') } })
+    return { groups, search: !!document.querySelector('.assess-start .choice-search'), radios: document.querySelectorAll('.assess-start .choice-group input[type=radio][name=assessment]').length,
+      loose: document.querySelectorAll('.assess-start-columns fieldset:first-of-type .choice').length - document.querySelectorAll('.assess-start-columns fieldset:first-of-type .choice-group .choice').length,
+      empty: [...document.querySelectorAll('.assess-start .muted')].map((el) => el.textContent.trim()), picked: document.querySelector('.assess-start .choice-group input:checked')?.value ?? null, box: !!box } })()`
+  const titles = (c) => c.groups.map((g) => `${g.title}: ${g.names.join(", ")}`)
+  const TOPICS = ["우울", "불안", "외상", "자살 위험"]
+  await go(`${BASE}/assess`); await waitFor("document.querySelectorAll('.assess-start .choice-group').length > 0", 8000); await sleep(300)
+  const startChoices = await evaluate(CHOICES)
+  await go(`${BASE}/assess/class`); await waitFor("document.querySelectorAll('.assess-start .choice-group').length > 0", 8000); await sleep(300)
+  const classChoices = await evaluate(CHOICES)
+  const WANT_START = ["우울: PHQ-9, PHQ-A", "불안: GAD-7", "외상: CATS-2, PC-PTSD-5", "자살 위험: P4 Screener", "그림검사: HTP 그림검사, KFD 그림검사"]
+  const WANT_CLASS = ["우울: PHQ-9, PHQ-A", "불안: GAD-7", "외상: CATS-2"]
+  const noTopic = (c) => c.groups.every((g) => g.metas.every((meta) => !TOPICS.some((topic) => meta.includes(topic))))
+  check("검사 고르기: 검사 시작과 학급 실시의 검사가 주제마다 묶여 있다(우울, 불안, 외상, 자살 위험, 그림검사 순). 묶음마다 이름이 있고, 여덟 개일 때는 찾기 칸이 없다",
+    JSON.stringify(titles(startChoices)) === JSON.stringify(WANT_START) && JSON.stringify(titles(classChoices)) === JSON.stringify(WANT_CLASS)
+    && [startChoices, classChoices].every((c) => c.groups.every((g) => g.named) && c.loose === 0 && !c.search && noTopic(c)) && startChoices.radios === 8 && classChoices.radios === 4,
+    { start: titles(startChoices), class: titles(classChoices), named: startChoices.groups.map((g) => g.named), loose: [startChoices.loose, classChoices.loose], search: [startChoices.search, classChoices.search], metas: startChoices.groups.map((g) => g.metas) })
+  // 검사를 둘 등록해 열 개로 만든다(하나는 주제 '정서', 하나는 주제 없음). 끝나면 사용 중지로 돌려 목록에서 뺀다(등록한 검사는 지울 수 없다)
+  const send2 = (method, path, body) => evaluate(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('ieumnote.token') }, body: ${JSON.stringify(JSON.stringify(body))} }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`)
+  const stamp = String(Date.now()).slice(-6)
+  const registryBody = (name, topic) => ({ name, topic, target: "중학생", minutes: 2, instruction: "지난 한 주를 떠올리며 고르세요.",
+    scale: [{ value: 0, label: "아니다" }, { value: 1, label: "그렇다" }], items: [{ text: "요즘 잠을 잘 잤다", reverse: false, crisis_min: null }, { text: "이유 없이 불안했다", reverse: false, crisis_min: null }],
+    bands: [{ min: 0, max: 0, label: "낮음", guidance: "관찰" }, { min: 1, max: 2, label: "높음", guidance: "상담 개입 검토" }], cutoff: 1, cutoff_note: "화면 검사용",
+    missing: { method: "none" }, license: { source: "own", basis: "화면 검사용 설문", confirmed: true }, visibility: "private", status: "active" })
+  const madeTests = []
+  for (const [name, topic] of [[`정서 살핌 ${stamp}`, "정서"], [`주제 없는 설문 ${stamp}`, null]]) { const made = await send2("POST", "/api/assessments/registry", registryBody(name, topic)); madeTests.push({ status: made.status, id: made.body?.id, name, topic }) }
+  const type = async (text) => { await fill(".assess-start .choice-search", text); await sleep(250) }
+  let ten = null, onlyAnxiety = null, keptPick = null, nothing = null
+  try {
+    await go(`${BASE}/assess`); await waitFor("!!document.querySelector('.assess-start .choice-search')", 8000); await sleep(300)
+    ten = await evaluate(CHOICES)
+    await type("불안"); onlyAnxiety = await evaluate(CHOICES)
+    await evaluate("document.querySelector('.assess-start .choice-group input[value=\"gad_7\"]').click()"); await type("우울"); keptPick = await evaluate(CHOICES)
+    await type("없는검사이름"); nothing = await evaluate(CHOICES)
+  } finally {
+    for (const one of madeTests) if (one.id) one.retired = (await send2("PUT", `/api/assessments/registry/${one.id}`, { ...registryBody(one.name, one.topic), status: "retired" })).status
+  }
+  check("검사 고르기: 고를 것이 열 개가 되면 찾기 칸이 생긴다. 주제를 치면 그 묶음만 남고(고른 검사는 맞지 않아도 남는다), 맞는 것이 없으면 그렇게 알린다. 등록한 검사는 제 주제나 '기타' 묶음에 든다",
+    madeTests.every((one) => one.status === 201 && one.retired === 200) && !!ten && ten.search && ten.radios === 10
+    && JSON.stringify(ten.groups.map((g) => g.title)) === JSON.stringify(["우울", "불안", "외상", "자살 위험", "정서", "기타", "그림검사"])
+    && JSON.stringify(titles(onlyAnxiety)) === JSON.stringify(["불안: GAD-7"]) && JSON.stringify(titles(keptPick)) === JSON.stringify(["우울: PHQ-9, PHQ-A", "불안: GAD-7"]) && keptPick.picked === "gad_7"
+    && JSON.stringify(titles(nothing)) === JSON.stringify(["불안: GAD-7"]) && nothing.empty.includes("찾는 검사가 없습니다."),
+    { made: madeTests, ten: ten && [ten.search, ten.radios, ten.groups.map((g) => g.title)], anxiety: onlyAnxiety && titles(onlyAnxiety), kept: keptPick && [titles(keptPick), keptPick.picked], nothing: nothing && [titles(nothing), nothing.empty] })
+
   // 왼쪽 메뉴 (F25-f, 결정 146): 링크와 묶음(학생, 검사, 서류) 두 단계. 창 크기를 바꿔 가며 보고, 이 브라우저에 기억한 값(메뉴 접기, 접은 묶음)은 볼 때마다 지운다.
   // 이 검사가 파일의 맨 끝이다(창 크기와 터치 환경을 바꾼 채로 끝난다)
   const size = async (width, height) => { await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); await sleep(250) }

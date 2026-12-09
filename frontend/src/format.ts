@@ -1,3 +1,5 @@
+import type { AssessmentChoice, AssessmentListItem } from "./types"
+
 // 서버 시각("2026-10-22T09:02:13", 한국 시간)을 화면 글자로. 결과 화면 · 검사 이력 · 대시보드가 같이 쓴다
 // 글자에서 바로 잘라 쓴다 — Date로 바꾸면 이 PC의 시간대가 끼어들 수 있어서
 
@@ -165,4 +167,16 @@ export function inSpan(date: string, span: { start: string; end: string } | null
 // 학년도의 날짜 범위 (F22-j): 3월 1일부터 다음 해 2월 말일까지. 윤년이면 2월 29일이 끝이다
 export function schoolYearRange(year: number): { start: string; end: string } {
     return { start: `${year}-03-01`, end: `${year + 1}-02-${new Date(year + 1, 2, 0).getDate()}` }
+}
+
+// 서버의 검사 한 줄을 검사 고르기 목록의 한 줄로 (F25-h). 묶음은 주제(없으면 '기타')이고, 작은 글자는 "9문항, 약 5분"처럼 없는 칸을 빼고 잇는다(주제는 묶음의 이름에 있다)
+export function assessmentChoice(one: AssessmentListItem): AssessmentChoice {
+    return {
+        id: one.id,
+        name: one.name,
+        group: one.topic || "기타",
+        meta: [`${one.item_count}문항`, one.minutes && `약 ${one.minutes}분`, !one.builtin && "등록 검사"].filter(Boolean).join(", "),
+        crisis: one.has_crisis_item,
+        words: one.full_name ?? "",
+    }
 }
