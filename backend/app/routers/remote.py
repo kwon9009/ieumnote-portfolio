@@ -101,11 +101,11 @@ def open_code(body: GoIn, request: Request, db: Annotated[Session, Depends(get_d
     now = now_kst()
     code = db.query(RunCode).filter(RunCode.code == digits, RunCode.expires_at > now).first() if len(digits) == 6 else None
     if code is None and len(digits) == 6:
-        from .classroom import class_label, open_session_by_code, session_numbers  # 학급 세션 코드인가 (F7) — 순환 import를 피해 여기서
+        from .classroom import class_name, open_session_by_code, session_numbers  # 학급 세션 코드인가 (F7) — 순환 import를 피해 여기서
         session = open_session_by_code(db, digits)
         if session is not None:
             login_guard.clear(guard_key)
-            return {"kind": "class", "class_label": class_label(session), "assessment_name": session.assessment.name, "numbers": session_numbers(db, session)}
+            return {"kind": "class", "class_label": class_name(session), "assessment_name": session.assessment.name, "numbers": session_numbers(db, session)}
     if code is None:
         login_guard.record_failure(guard_key)
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="코드가 맞지 않거나 시간이 지났어요. 선생님께 확인해 주세요.")

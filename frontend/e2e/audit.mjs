@@ -147,6 +147,12 @@ try {
   await go(`/assess?student=${haru.id}`); await waitFor("!!document.querySelector('.picked-student')"); await record("assess-start")
   await go("/assess"); await waitFor("!!document.querySelector('.assess-start .student-search')"); await fill(".assess-start .student-search", "강"); await sleep(400); await record("assess-search") // 이름을 쳐야 학생 목록이 나온다 (F22-e)
   await go("/assess/class"); await sleep(700); await record("class-start")
+  // 반을 고른 모습 (F25-i): 그 반의 학생 체크 목록도 같은 기준으로 잰다. 2학년 1반은 seed에서는 한 명이고 대량 자료에서는 한 반 전체다
+  for (const [index, value] of [[0, "2"], [1, "1"]]) {
+    await evaluate(`(() => { const el = document.querySelectorAll('.class-pick select')[${index}]; if (!el) return; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('change', { bubbles: true })) })()`); await sleep(250)
+  }
+  if (!(await waitFor("!!document.querySelector('.class-members')", 4000))) throw new Error("학급 실시 화면에서 2학년 1반을 골라도 학생 체크 목록이 나오지 않습니다")
+  await record("class-members")
   // 외부 검사 결과 화면 (F25-g): 처음 모습과, 학생을 골라 양식이 열린 모습
   await go("/external"); await waitFor("!!document.querySelector('.external-page .pick-search')"); await record("external")
   await fill(".external-page .pick-search", "강하"); await sleep(400); await clickText(".external-page .pick-list button", "강하루 2-1-07"); await waitFor("!!document.querySelector('.external-entry form')", 4000); await record("external-form")

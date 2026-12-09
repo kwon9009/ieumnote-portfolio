@@ -14,7 +14,7 @@ from ..core.clock import current_school_year, now_kst
 from ..core.security import create_take_token
 from ..database import get_db
 from ..deps import claim_student, get_current_counselor, usable_assessments
-from ..models import Assessment, AssessmentRun, AuditLog, ClassSession, Counselor, RunCode, Student
+from ..models import Assessment, AssessmentRun, AuditLog, ClassSession, ClassSessionStudent, Counselor, RunCode, Student
 from ..schemas.classroom import JoinIn, SessionBrief, SessionCreate, SessionOut
 from ..schemas.remote import GoOut
 from .remote import fresh_code
@@ -26,17 +26,32 @@ router = APIRouter()
 SESSION_LIFETIME = timedelta(hours=3)  # 한 반이 컴퓨터실에서 끝내기에 넉넉한 시간
 
 
-def class_label(session: ClassSession) -> str:
+def _picked_ids(db: Session, session: ClassSession) -> set[int]:
+    """이 세션에 고른 학생의 번호(id)들 (F25-i). 비어 있으면 반 전체다."""
+    return {row.student_id for row in db.query(ClassSessionStudent).filter(ClassSessionStudent.session_id == session.id).all()}
+
+
+def class_name(session: ClassSession) -> str:
+    """반의 이름: "2학년 1반". 학생 기기에는 이 이름만 보인다."""
     return f"{session.grade}학년 {session.class_no}반"
 
 
+def class_label(db: Session, session: ClassSession) -> str:
+    """상담사 화면에 보이는 세션의 이름: 반의 이름. 일부만 고른 세션이면 고른 수를 붙인다("2학년 1반 3명")."""
+    picked = len(_picked_ids(db, session))
+    return class_name(session) + (f" {picked}명" if picked else "")
+
+
 def _students_of(db: Session, session: ClassSession) -> list[Student]:
-    return (
+    """이 세션에 참여할 학생: 반 명단 순서. 일부만 고른 세션이면 고른 학생만 (F25-i)."""
+    students = (
         db.query(Student)
         .filter(Student.school_year == session.school_year, Student.grade == session.grade, Student.class_no == session.class_no)
         .order_by(Student.number)
         .all()
     )
+    picked = _picked_ids(db, session)
+    return [student for student in students if student.id in picked] if picked else students
 
 
 def _runs_of(db: Session, session: ClassSession) -> dict[int, AssessmentRun]:
@@ -65,7 +80,7 @@ def session_out(db: Session, session: ClassSession) -> dict:
         })
     return {
         "id": session.id, "code": session.code, "assessment_id": session.assessment_id, "assessment_name": session.assessment.name,
-        "school_year": session.school_year, "grade": session.grade, "class_no": session.class_no, "label": class_label(session),
+        "school_year": session.school_year, "grade": session.grade, "class_no": session.class_no, "label": class_label(db, session),
         "expires_at": session.expires_at, "closed_at": session.closed_at, "item_count": len(session.assessment.definition["items"]),
         "rows": rows, "joined": sum(1 for row in rows if row["status"] in ("joined", "done")), "done": sum(1 for row in rows if row["status"] == "done"),
     }
@@ -97,12 +112,25 @@ def create_session(
     if is_supervised(assessment.definition):   # 상담사 옆에서만 실시하는 검사 (F23-e)
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="이 검사는 상담사 옆에서만 실시합니다. 학급 실시를 열 수 없습니다.")
     year = current_school_year()
-    if db.query(Student).filter(Student.school_year == year, Student.grade == body.grade, Student.class_no == body.class_no).count() == 0:
+    roster = db.query(Student).filter(Student.school_year == year, Student.grade == body.grade, Student.class_no == body.class_no).all()
+    if not roster:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{body.grade}학년 {body.class_no}반의 명단이 없습니다. 학생 목록에서 명단(CSV)을 먼저 올려 주세요.")
+    # 일부만 고른 세션 (F25-i, 결정 149): 고른 학생은 모두 그 반의 학생이어야 한다. 반 전원을 골랐으면 반 전체로 연다(줄을 만들지 않는다)
+    picked: set[int] = set()
+    if body.student_ids is not None:
+        picked = set(body.student_ids)
+        if not picked:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시할 학생을 한 명 이상 선택해 주세요.")
+        if not picked <= {student.id for student in roster}:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"{body.grade}학년 {body.class_no}반의 학생이 아닌 학생이 선택되어 있습니다.")
+        if picked == {student.id for student in roster}:
+            picked = set()
     session = ClassSession(counselor_id=counselor.id, assessment_id=assessment.id, school_year=year, grade=body.grade, class_no=body.class_no,
                            code=fresh_code(db), expires_at=now_kst() + SESSION_LIFETIME)
     db.add(session)
     db.flush()
+    for student_id in sorted(picked):
+        db.add(ClassSessionStudent(session_id=session.id, student_id=student_id))
     db.add(AuditLog(counselor_id=counselor.id, action="create_session", target_type="session", target_id=session.id))
     db.commit()
     db.refresh(session)
@@ -190,6 +218,9 @@ def join_session(code: str, body: JoinIn, db: Annotated[Session, Depends(get_db)
     )
     if student is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="그 번호의 학생이 명단에 없어요. 선생님께 말해 주세요.")
+    picked = _picked_ids(db, session)
+    if picked and student.id not in picked:   # 일부만 고른 세션 (F25-i): 고르지 않은 번호는 화면의 목록에 없지만, 주소를 직접 불러도 막는다
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="이번 검사의 대상이 아닌 번호예요. 선생님께 말해 주세요.")
     if student.counselor_id not in (None, session.counselor_id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="다른 선생님 담당 학생이에요. 선생님께 말해 주세요.")
     run = db.query(AssessmentRun).filter(AssessmentRun.session_id == session.id, AssessmentRun.student_id == student.id).first()

@@ -7,9 +7,12 @@
 //  3. 답하다 자리를 뜬 학생과 '세션 닫기'(F23-l, 결정 134): 세션을 하나 더 열어 그 학생이 두 문항에 답한 채 멈춘다. 상담사가 세션을 닫는다.
 //     닫기 전에 그 번호를 알리며 묻는지, 학생 기기가 아무것도 누르지 않아도 검사 화면을 닫는지, 상담사 화면의 그 줄이 '마치지 못함'이 되어
 //     그 실시의 기록으로 이어지는지, 거기서 '이어서 실시'로 끝까지 마칠 수 있는지를 본다
+//  4. 반의 일부만 실시(F25-i, 결정 149): 그 반의 명단에 학생 둘(22번, 23번)을 올리고, 세 명 가운데 둘만 체크해 세션을 연다.
+//     학생 체크 목록의 처음 모습과 '전체'의 표시, 세션의 이름과 명단, 학생 기기의 번호 목록, 고르지 않은 번호가 주소를 직접 불러도 막히는지를 본다.
+//     그 앞에 다른 선생님 담당 학생이 있는 반(seed의 1학년 1반)을 골라, 그 학생이 체크 목록 밖의 한 줄로 나오는지도 본다
 //  끝으로 코드 없이 /take를 연다(F23-k): 코드를 넣는 화면으로 간다
 // 학생 기기의 화면마다 가로 넘침과 누르는 곳의 크기(높이 40px, 폭 24px. 결정 99)를 잰다.
-// 실시 셋과 닫은 세션 둘을 남긴다(위기 응답은 고르지 않아 알림은 생기지 않는다). seed 직후의 DB가 기준이고, 이 PC의 개발 서버에서만 돌린다.
+// 실시 셋과 닫은 세션 셋, 명단의 학생 둘(3학년 3반 22번과 23번, 담당 없음)을 남긴다(위기 응답은 고르지 않아 알림은 생기지 않는다). seed 직후의 DB가 기준이고, 이 PC의 개발 서버에서만 돌린다.
 import { spawn } from "node:child_process"
 import { rmSync } from "node:fs"
 import { resolve } from "node:path"
@@ -18,10 +21,11 @@ const PORT = 9372, BASE = process.env.BASE || "http://localhost:5173"
 const PROFILE = resolve(process.env.PROFILE || "e2e/profiles/remote") // 절대 경로로 바꿔 넘긴다. 상대 경로면 Edge가 뜨자마자 꺼진다
 const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!" // seed 계정 비밀번호
 const STUDENT = "류한결 3-3-21", GRADE = "3", CLASS = "3", NUMBER = "21" // take.mjs와 같은 학생. 다른 자동 검사가 쓰지 않는다
+const EXTRA = [{ number: "22", name: "모가온" }, { number: "23", name: "표다솜" }] // 4번에서 그 반의 명단에 올리는 학생 둘(담당 없음). 다시 돌리면 건너뛴다
 const PHONE = { width: 390, height: 844 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const host = new URL(BASE).hostname
-if (host !== "127.0.0.1" && host !== "localhost") { console.log("이 PC의 개발 서버에서만 돌립니다(실시 셋과 세션 둘을 남깁니다). BASE:", BASE); process.exit(1) } // heavy.mjs와 같은 규칙
+if (host !== "127.0.0.1" && host !== "localhost") { console.log("이 PC의 개발 서버에서만 돌립니다(실시 셋과 세션 셋, 명단의 학생 둘을 남깁니다). BASE:", BASE); process.exit(1) } // heavy.mjs와 같은 규칙
 try { rmSync(PROFILE, { recursive: true, force: true }) } catch { /* 앞 실행의 Edge가 아직 잡고 있으면 그대로 쓴다 */ }
 spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdio: "ignore" })
 let total = 0, passed = 0
@@ -253,6 +257,64 @@ try {
   const scored = await desk.waitFor("!location.pathname.endsWith('/take') && !!document.querySelector('.result-total-number')", 10000)
   const sum = await desk.lines(".result-total-number")
   check("그 기록의 '이어서 실시'를 누르면 넘긴 답 다음 문항부터 이어지고, 끝까지 하면 결과가 나온다", open === "실시 중, 2 / 7문항 / 이어서 실시" && continued === "3 / 7" && scored && sum === "6", { open, continued, scored, sum })
+
+  // 4. 반의 일부만 실시 (F25-i, 결정 149). 그 반의 명단에 학생 둘을 올린다(담당 없는 학생. 같은 자리와 이름이 이미 있으면 서버가 건너뛴다)
+  const csv = ["학년,반,번호,이름", ...EXTRA.map((one) => `${GRADE},${CLASS},${one.number},${one.name}`)].join("\n")
+  const uploaded = await desk.evaluate(`(() => { const form = new FormData(); form.append('file', new Blob([${JSON.stringify(csv)}], { type: 'text/csv' }), 'class.csv')
+    return fetch('/api/students/csv', { method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem('ieumnote.token') }, body: form }).then(async (r) => ({ status: r.status, body: await r.json() })) })()`)
+  if (uploaded?.status !== 200 || uploaded.body.added + uploaded.body.skipped !== EXTRA.length) throw new Error(`명단에 학생 둘을 올리지 못함: ${JSON.stringify(uploaded)}`)
+  await desk.go("/assess/class"); await desk.waitFor("document.querySelectorAll('.class-pick select').length === 2"); await sleep(300)
+  await desk.press(`${byText(".class-start .choice-name", "GAD-7")}?.closest('.choice').querySelector('input')`, "GAD-7")
+  // 학생 체크 목록의 지금 모습: 줄마다 체크(v 또는 -)와 이름, '전체'의 표시(all, some, none), 고른 수, 목록 아래의 알림 줄, '세션 열기'가 열려 있는가
+  const MEMBERS = `(() => { const box = document.querySelector('.class-members'), all = box?.querySelector('.class-member-all input')
+    return { rows: [...(box?.querySelectorAll('.class-members-list .class-member') ?? [])].map((row) => (row.querySelector('input').checked ? 'v ' : '- ') + row.innerText.trim()),
+      all: !all ? null : all.indeterminate ? 'some' : all.checked ? 'all' : 'none', count: box?.querySelector('.class-members-count')?.innerText ?? null,
+      other: box?.querySelector('.class-members-other')?.innerText ?? null, open: document.querySelector('.class-start button[type=submit]')?.disabled === false } })()`
+  const members = async () => { await sleep(150); return (await desk.evaluate(MEMBERS)) ?? { rows: [], all: null, count: null, other: null, open: false } }
+  const tick = (text) => desk.press(`[...document.querySelectorAll('.class-members-list .class-member')].find((row) => row.innerText.trim() === ${JSON.stringify(text)})?.querySelector('input')`, text)
+  const ticked = (state) => state.rows.filter((row) => row.startsWith("v ")).map((row) => row.slice(2))
+  // 다른 선생님 담당 학생이 있는 반(seed의 1학년 1반): 그 학생은 체크 목록에 넣지 않고 그 아래에 한 줄로 알린다. 고를 학생이 없으면 '세션 열기'가 잠긴다
+  const roster = await desk.evaluate(authed("/api/students/roster"))
+  const taken = (one) => !one.is_mine && one.counselor_name !== null, numberOf = (one) => Number(one.display_code.split("-")[2])
+  const theirs = roster.find(taken)
+  if (!theirs) throw new Error("다른 선생님 담당 학생이 명단에 없음(seed 직후의 DB에서 돌려 주세요)")
+  const mates = roster.filter((one) => one.grade === theirs.grade && one.class_no === theirs.class_no).sort((a, b) => numberOf(a) - numberOf(b))
+  await choose(0, String(theirs.grade)); await sleep(200); await choose(1, String(theirs.class_no)); await desk.waitFor("!!document.querySelector('.class-members')", 4000)
+  const apart = await members()
+  const expected = { rows: mates.filter((one) => !taken(one)).map((one) => `v ${numberOf(one)}번 ${one.name}`).join(), other: `다른 선생님 담당: ${mates.filter(taken).map((one) => `${numberOf(one)}번 ${one.name}`).join(", ")}` }
+  check("학급 실시: 다른 선생님 담당 학생은 체크 목록에 넣지 않고 그 아래에 한 줄로 알린다(고를 학생이 없는 반은 '세션 열기'가 잠긴다)",
+    apart.rows.join() === expected.rows && apart.other === expected.other && (apart.rows.length > 0 || (apart.all === "none" && apart.count === "0명 선택" && !apart.open)), { apart, expected })
+  await choose(0, GRADE); await sleep(200); await choose(1, CLASS); await desk.waitFor("!!document.querySelector('.class-members')", 4000)
+  const names = [`${NUMBER}번 ${STUDENT.split(" ")[0]}`, ...EXTRA.map((one) => `${one.number}번 ${one.name}`)] // 21번 류한결, 22번 모가온, 23번 표다솜
+  const first = await members()
+  const fresh = names.every((name) => first.rows.includes(`v ${name}`)) && ticked(first).length === first.rows.length && first.all === "all" && first.count === `${first.rows.length}명 선택` && first.open
+  check("학급 실시: 반을 고르면 그 반의 학생이 출석번호와 이름으로 모두 체크되어 나온다('전체'도 체크, 고른 수는 반의 인원)", fresh, first)
+  if (!fresh) throw new Error("반의 학생 체크 목록이 처음 모습대로 나오지 않아 여기서 멈춥니다")
+  await tick(names[2]); const minus = await members() // 한 명의 체크를 푼다
+  await desk.press("document.querySelector('.class-member-all input')", "전체"); const whole = await members() // 일부만 체크된 '전체'를 누르면 모두 체크된다
+  await desk.press("document.querySelector('.class-member-all input')", "전체"); const nobody = await members() // 한 번 더 누르면 모두 풀린다
+  await tick(names[0]); await tick(names[1]); const two = await members() // 두 명만 체크한다
+  check("체크를 풀면 '전체'가 일부 선택 표시가 되고 고른 수가 줄어든다. '전체'로 한꺼번에 체크하거나 풀고, 아무도 고르지 않으면 '세션 열기'가 잠긴다",
+    !ticked(minus).includes(names[2]) && minus.all === "some" && minus.count === `${first.rows.length - 1}명 선택` && minus.open && whole.all === "all" && ticked(whole).length === first.rows.length
+    && nobody.all === "none" && nobody.count === "0명 선택" && !nobody.open && ticked(two).join() === names.slice(0, 2).join() && two.all === "some" && two.count === "2명 선택" && two.open, { minus, whole, nobody, two })
+  if (ticked(two).join() !== names.slice(0, 2).join()) throw new Error("두 학생만 체크되지 않아 여기서 멈춥니다")
+  await desk.press("document.querySelector('.class-start button[type=submit]')", "세션 열기")
+  await desk.waitFor("location.pathname.startsWith('/class/') && !!document.querySelector('.code-big')")
+  const part = { path: await desk.evaluate("location.pathname"), title: await desk.lines(".paper-head"), code: ((await desk.lines(".code-big")) ?? "").split(" ").join(""), status: await desk.lines(".code-status"),
+    numbers: await desk.evaluate("[...document.querySelectorAll('.class-row:not(.class-row-head)')].map((one) => one.firstElementChild.innerText.trim())") }
+  const picked = [NUMBER, EXTRA[0].number].join() // 고른 두 번호
+  await desk.go("/assess/class"); await desk.waitFor("!!document.querySelector('.class-open li')", 4000)
+  const spaced = `${part.code.slice(0, 3)} ${part.code.slice(3)}`
+  const listed = await desk.evaluate(`[...document.querySelectorAll('.class-open li')].map((li) => li.innerText.trim()).find((line) => line.includes(${JSON.stringify(spaced)})) ?? null`)
+  check("일부만 골라 연 세션은 이름에 고른 수가 붙고('3학년 3반 2명'), 명단과 '진행 중인 학급 실시'의 줄에는 고른 학생만 센다",
+    part.title === `${GRADE}학년 ${CLASS}반 2명 GAD-7 학급 실시` && (part.status ?? "").startsWith("제출 0 / 참여 0 / 명단 2명") && (part.numbers ?? []).join() === picked && listed === `${GRADE}학년 ${CLASS}반 2명 GAD-7 제출 0 / 2, 코드 ${spaced}`, { ...part, listed })
+  await enter(part.code); await phone.waitFor("!!document.querySelector('.go-numbers')")
+  const shown = await phone.evaluate("({ numbers: [...document.querySelectorAll('.go-number')].map((el) => el.innerText.trim()), page: document.querySelector('.take-body')?.innerText ?? '' })")
+  // 고르지 않은 번호(23번)가 화면을 거치지 않고 주소를 직접 부른 경우
+  const barred = await phone.evaluate(`fetch('/api/class/${part.code}/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ number: ${EXTRA[1].number} }) }).then(async (r) => ({ status: r.status, detail: (await r.json()).detail }))`)
+  check("학생 기기: 번호 목록에는 고른 번호만 나오고(반의 이름에 인원은 붙지 않는다), 고르지 않은 번호는 주소를 직접 불러도 들어오지 못한다",
+    (shown?.numbers ?? []).join() === picked && shown.page.includes(`${GRADE}학년 ${CLASS}반 GAD-7`) && barred?.status === 404 && barred.detail === "이번 검사의 대상이 아닌 번호예요. 선생님께 말해 주세요.", { shown, barred })
+  await desk.go(part.path); await desk.waitFor("!!document.querySelector('.code-big')"); await closeSession()
 
   // 코드를 넣지 않은 기기가 검사 화면의 주소를 바로 연 경우 (F23-k). 전에는 서버의 영어 문구만 보였다
   await phone.go("/take"); const direct = await phone.waitFor(CODE_SCREEN, 5000)

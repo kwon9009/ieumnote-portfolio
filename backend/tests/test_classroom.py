@@ -2,7 +2,7 @@
 import pytest
 
 from app.core.clock import current_school_year
-from app.models import AssessmentRun, AuditLog, ClassSession, Counselor, RiskAlert, RunCode, Student
+from app.models import AssessmentRun, AuditLog, ClassSession, ClassSessionStudent, Counselor, RiskAlert, RunCode, Student
 from app.services.builtin_assessments import sync_builtin_assessments
 
 ME = "test@school.kr"
@@ -207,3 +207,47 @@ def test_session_codes_never_collide_with_run_codes(client, login_as, db, class_
     assert client.post("/api/go", json={"code": code}).json()["kind"] == "run"
     assert client.post("/api/go", json={"code": session["code"]}).json()["kind"] == "class"
     assert db.query(ClassSession).count() == 1
+
+
+def class_ids(db):
+    """2학년 1반 학생의 번호(id): 출석번호로 찾는다."""
+    return {student.number: student.id for student in db.query(Student).filter(Student.school_year == current_school_year(), Student.grade == 2, Student.class_no == 1).all()}
+
+
+def test_open_session_for_some_students_of_the_class(client, login_as, db, class_2_1):
+    """일부만 고른 세션 (F25-i, 결정 149): 고른 학생만 진행 현황과 학생 기기의 번호 목록에 있고, 고르지 않은 번호로는 참여하지 못한다."""
+    me = login_as(ME)
+    ids = class_ids(db)
+    response = client.post("/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1, "student_ids": [ids[9], ids[7]]}, headers=me)
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["label"] == "2학년 1반 2명"
+    assert [(row["number"], row["name"], row["status"]) for row in body["rows"]] == [(7, "강하루", "none"), (9, "새학생구", "none")]  # 반 명단의 순서 그대로
+    assert {(row.session_id, row.student_id) for row in db.query(ClassSessionStudent).all()} == {(body["id"], ids[7]), (body["id"], ids[9])}
+    brief = client.get("/api/class-sessions", headers=me).json()
+    assert [(one["label"], one["total"]) for one in brief] == [("2학년 1반 2명", 2)]
+    go = client.post("/api/go", json={"code": body["code"]}).json()
+    assert go["class_label"] == "2학년 1반" and go["numbers"] == [{"number": 7, "status": "none"}, {"number": 9, "status": "none"}]  # 학생 기기에는 반 이름과 고른 번호만
+    outside = join(client, body["code"], 8)  # 고르지 않은 번호: 화면의 목록에 없고, 주소를 직접 불러도 막힌다
+    assert outside.status_code == 404 and "대상이 아닌 번호" in outside.json()["detail"]
+    assert db.query(AssessmentRun).filter(AssessmentRun.session_id == body["id"]).count() == 0
+    assert db.query(Student).filter(Student.name == "새학생팔").one().counselor_id is None  # 참여하지 못했으니 담당도 그대로
+    assert join(client, body["code"], 9).status_code == 200
+    assert [(row["number"], row["status"]) for row in client.get(f"/api/class-sessions/{body['id']}", headers=me).json()["rows"]] == [(7, "none"), (9, "joined")]
+
+
+def test_picking_the_whole_class_or_nobody_or_outsiders(client, login_as, db, class_2_1):
+    """반 전원을 고르면 반 전체로 연다(고른 학생의 줄을 만들지 않는다). 한 명도 고르지 않았거나 그 반이 아닌 학생이 섞이면 422이고 세션은 생기지 않는다."""
+    me = login_as(ME)
+    ids = class_ids(db)
+    whole = client.post("/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1, "student_ids": list(ids.values())}, headers=me)
+    assert whole.status_code == 201, whole.text
+    assert whole.json()["label"] == "2학년 1반" and len(whole.json()["rows"]) == len(ids) == 4
+    assert db.query(ClassSessionStudent).count() == 0
+    nobody = client.post("/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1, "student_ids": []}, headers=me)
+    assert nobody.status_code == 422 and "한 명 이상" in nobody.json()["detail"]
+    outsider = db.query(Student).filter((Student.grade != 2) | (Student.class_no != 1)).first()
+    assert outsider is not None
+    mixed = client.post("/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1, "student_ids": [ids[7], outsider.id]}, headers=me)
+    assert mixed.status_code == 422 and "학생이 아닌 학생" in mixed.json()["detail"]
+    assert db.query(ClassSession).count() == 1 and db.query(ClassSessionStudent).count() == 0  # 열린 것은 반 전체 하나뿐

@@ -6,10 +6,11 @@ from pydantic import BaseModel, Field
 
 
 class SessionCreate(BaseModel):
-    """세션 열기: 검사와 반. 학년도는 올해."""
+    """세션 열기: 검사와 반. 학년도는 올해. 반의 일부만 실시하려면 그 학생들의 번호(id)를 함께 보낸다 (F25-i)."""
     assessment_id: str
     grade: int = Field(ge=1, le=6)
     class_no: int = Field(ge=1, le=50)
+    student_ids: list[int] | None = Field(default=None, max_length=200)  # 비우면 반 전체
 
 
 class SessionRow(BaseModel):
@@ -32,7 +33,7 @@ class SessionOut(BaseModel):
     school_year: int
     grade: int
     class_no: int
-    label: str  # "2학년 1반"
+    label: str  # "2학년 1반". 일부만 고른 세션이면 "2학년 1반 3명"
     expires_at: datetime
     closed_at: datetime | None
     item_count: int

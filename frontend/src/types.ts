@@ -772,7 +772,7 @@ export type GoOut = {
 
 // ── 학급 실시 (F7, schemas/classroom.py) ──
 
-export type SessionCreate = { assessment_id: string; grade: number; class_no: number }
+export type SessionCreate = { assessment_id: string; grade: number; class_no: number; student_ids?: number[] }   // student_ids: 반의 일부만 실시할 때 그 학생들 (F25-i). 비우면 반 전체
 
 export type SessionRow = {
     number: number
@@ -793,7 +793,7 @@ export type SessionOut = {
     school_year: number
     grade: number
     class_no: number
-    label: string
+    label: string           // "2학년 1반". 일부만 고른 세션이면 "2학년 1반 3명"
     expires_at: string
     closed_at: string | null
     item_count: number

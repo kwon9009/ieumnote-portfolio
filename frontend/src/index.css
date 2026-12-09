@@ -7644,6 +7644,55 @@ p.assess-sheet {
     margin-bottom: 12px;
   }
 
+  /* 학급 실시의 학생 체크 목록 (F25-i, 결정 149): 반을 고르면 그 반의 명단이 나온다. 맨 위 줄에 '전체' 체크 상자와 고른 수, 아래에 출석번호 순의 학생들.
+     체크 상자와 이름은 한 이름표(label)라 줄 어디를 눌러도 체크된다. 손가락으로 누르는 기기에서는 줄 높이 44px(파일 끝쪽의 규칙) */
+  .class-members {
+    margin-top: 16px;
+  }
+
+  .class-members-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .class-members-title {
+    font-size: calc(14px + var(--type-up));
+    font-weight: 500;
+    color: var(--ink-muted);
+  }
+
+  .class-members-count {
+    margin-left: auto;
+    font-size: calc(14px + var(--type-up));
+  }
+
+  .class-members-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 0 12px;
+  }
+
+  .app-main .class-member {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    font-size: calc(15px + var(--type-up));
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .app-main .class-members-other {
+    margin: 8px 0 0;
+    font-size: calc(14px + var(--type-up));
+  }
+
   /* 검사 이력: 칸의 폭을 줄마다 같게 두고, 긴 검사 이름은 두 줄까지만 보인다(전체 이름은 title로 뜨고, 누르면 결과 화면이다) */
   .history-name {
     display: -webkit-box;
@@ -8098,6 +8147,11 @@ p.assess-sheet {
 
 @media screen and (pointer: coarse) {
   .app-nav .nav-group-head {
+    min-height: 44px;
+  }
+
+  /* 학급 실시의 학생 체크 목록 (F25-i): 손가락으로 누르는 줄 */
+  .app-main .class-member {
     min-height: 44px;
   }
 }

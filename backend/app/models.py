@@ -305,6 +305,14 @@ class ClassSession(Base):
     assessment: Mapped["Assessment"] = relationship()
 
 
+class ClassSessionStudent(Base):
+    """학급 실시에 참여할 학생 (F25-i, 결정 149): 반의 일부만 골라 연 세션에만 줄이 있다. 줄이 없는 세션은 반 전체다(전부터 있던 세션도 그렇다)."""
+    __tablename__ = "class_session_students"
+
+    session_id: Mapped[int] = mapped_column(ForeignKey("class_sessions.id"), primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"), primary_key=True)
+
+
 class RiskAlert(Base):
     """위기 알림. "알림이 갔는가"(created_at)와 "사람이 확인했는가(acknowledged_*)를 따로 남긴다 - 확인 처리는 P4 4-2."""
     __tablename__ = "risk_alerts"
