@@ -1,4 +1,4 @@
-import type { AssessmentChoice, AssessmentListItem } from "./types"
+import type { AssessmentChoice, AssessmentListItem, ExternalResult } from "./types"
 
 // 서버 시각("2026-10-22T09:02:13", 한국 시간)을 화면 글자로. 결과 화면 · 검사 이력 · 대시보드가 같이 쓴다
 // 글자에서 바로 잘라 쓴다 — Date로 바꾸면 이 PC의 시간대가 끼어들 수 있어서
@@ -179,4 +179,13 @@ export function assessmentChoice(one: AssessmentListItem): AssessmentChoice {
         crisis: one.has_crisis_item,
         words: one.full_name ?? "",
     }
+}
+
+// 외부 검사 결과의 점수 미리 보기 (F10): 척도 셋까지 적고 더 있으면 '외 N'. 검사 이력과 외부 검사 결과 화면(F25-g)이 함께 쓴다
+export function scorePreview(one: Pick<ExternalResult, "scores">): string {
+    if (one.scores.length === 0) {
+        return "-"
+    }
+    const shown = one.scores.slice(0, 3).map((score) => `${score.scale} ${score.value}`.trim()).join(", ")
+    return one.scores.length > 3 ? `${shown} 외 ${one.scores.length - 3}` : shown
 }

@@ -458,6 +458,9 @@ export type ExternalResult = {
     created_at: string
 }
 
+// 외부 검사 결과 화면에서 다음 학생에게 이어 주는 값 (F25-g): 앞에 적은 검사명, 실시일, 기관
+export type ExternalPreset = Pick<ExternalResult, "test_name" | "administered_on" | "agency">
+
 // 새로 적기 · 고치기에 보내는 내용 (ExternalResultIn)
 export type ExternalResultIn = {
     test_name: string

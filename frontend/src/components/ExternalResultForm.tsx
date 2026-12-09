@@ -4,7 +4,7 @@ import { ApiError, createExternalResult, deleteExternalResult, updateExternalRes
 import { confirmLeave, useDraft } from "../draft"
 import { todayISO } from "../format"
 import { EXTERNAL_AGENCIES, EXTERNAL_TESTS } from "../labels"
-import type { ExternalResult, ExternalResultIn, ScaleScore } from "../types"
+import type { ExternalPreset, ExternalResult, ExternalResultIn, ScaleScore } from "../types"
 
 // 외부 검사 결과 (F10, ⑨): MMPI-A처럼 문항을 전산에 넣을 수 없는 검사, Wee센터 심층평가의 결과를 기록한다 — 검사명, 실시일, 기관, 척도 점수, 해석 요약.
 // 새로 적기와 고치기가 같은 양식. 고치기엔 '지우기'도 있다(되살리기 없음 — 접속기록엔 남는다). 척도 점수는 한 줄에 하나, 척도와 점수를 띄어 적는다
@@ -30,17 +30,20 @@ function parseScores(text: string): { scores: ScaleScore[]; error: string } {
   return { scores, error: "" }
 }
 
-function ExternalResultForm({ titleId, studentId, initial, onSaved, onDeleted, onCancel }: {
+function ExternalResultForm({ titleId, studentId, initial, preset, inline, onSaved, onDeleted, onCancel }: {
   titleId: string
   studentId: number
   initial?: ExternalResult // 있으면 고치기
+  preset?: ExternalPreset | null // 새로 적을 때 미리 채울 검사명, 실시일, 기관 (F25-g): 외부 검사 결과 화면에서 앞에 적은 값을 다음 학생에게 이어 준다
+  inline?: boolean // 창이 아니라 화면에 놓인 양식인가 (F25-g). 열리면 처음 적을 칸에 초점을 둔다(창은 Modal이 초점을 잡는다)
   onSaved: (saved: ExternalResult) => void
   onDeleted?: () => void
   onCancel: () => void
 }) {
-  const [testName, setTestName] = useState(initial?.test_name ?? "")
-  const [administeredOn, setAdministeredOn] = useState(initial?.administered_on ?? todayISO())
-  const [agency, setAgency] = useState(initial?.agency ?? "")
+  const [testName, setTestName] = useState(initial?.test_name ?? preset?.test_name ?? "")
+  const [administeredOn, setAdministeredOn] = useState(initial?.administered_on ?? preset?.administered_on ?? todayISO())
+  const [agency, setAgency] = useState(initial?.agency ?? preset?.agency ?? "")
+  const filled = initial === undefined && !!preset // 검사명, 실시일, 기관이 미리 채워졌는가. 그러면 처음 적을 칸은 척도 점수다
   const [scores, setScores] = useState(initial ? scoresText(initial.scores) : "")
   const [summary, setSummary] = useState(initial?.summary ?? "")
   const [error, setError] = useState("")
@@ -87,7 +90,7 @@ function ExternalResultForm({ titleId, studentId, initial, onSaved, onDeleted, o
       <div className="external-grid">
         <label>
           검사명
-          <input list="external-tests" value={testName} required maxLength={100} placeholder="예: MMPI-A" onChange={(e) => setTestName(e.target.value)} />
+          <input list="external-tests" value={testName} required maxLength={100} placeholder="예: MMPI-A" autoFocus={inline && !filled} onChange={(e) => setTestName(e.target.value)} />
           <datalist id="external-tests">
             {EXTERNAL_TESTS.map((name) => <option key={name} value={name} />)}
           </datalist>
@@ -106,7 +109,7 @@ function ExternalResultForm({ titleId, studentId, initial, onSaved, onDeleted, o
       </div>
       <label>
         척도 점수
-        <textarea value={scores} rows={4} placeholder={"한 줄에 하나, 척도와 점수를 띄어서\n예: D(우울) 71\nPt(강박) 68"} onChange={(e) => setScores(e.target.value)} />
+        <textarea value={scores} rows={4} placeholder={"한 줄에 하나, 척도와 점수를 띄어서\n예: D(우울) 71\nPt(강박) 68"} autoFocus={inline && filled} onChange={(e) => setScores(e.target.value)} />
       </label>
       <label>
         해석 요약

@@ -9,10 +9,11 @@ import StudentLabel from "./StudentLabel"
 type Brief = { id: number; name: string; display_code: string }
 const SHOWN = 8
 
-function StudentSearch({ students, value, onChange }: {
+function StudentSearch({ students, value, onChange, focus = false }: {
   students: Brief[]
   value: string // 고른 학생의 id(글자). 안 골랐으면 빈 글자
   onChange: (id: string) => void
+  focus?: boolean // 찾기 칸이 나타날 때 초점을 둔다 (F25-g): 외부 검사 결과 화면에서 저장한 뒤 바로 다음 학생을 치게
 }) {
   const [query, setQuery] = useState("")
   const box = useRef<HTMLInputElement>(null)
@@ -50,7 +51,7 @@ function StudentSearch({ students, value, onChange }: {
     <div className="student-finder">
       <label>
         학생
-        <input ref={box} className="pick-search schedule-student" placeholder="이름이나 코드(2-1-07)" value={query} autoComplete="off" onChange={(e) => setQuery(e.target.value)} onKeyDown={onKey} />
+        <input ref={box} className="pick-search schedule-student" placeholder="이름이나 코드(2-1-07)" value={query} autoComplete="off" autoFocus={focus} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKey} />
       </label>
       {searching && (
         <ul className="pick-list">

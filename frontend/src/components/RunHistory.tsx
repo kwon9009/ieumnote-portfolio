@@ -3,7 +3,7 @@ import { Link } from "react-router"
 
 import { ApiError, getStudentRuns } from "../api"
 import { KIND_LABEL, drawingSummary } from "../drawing"
-import { dateText, inSpan, todayISO } from "../format"
+import { dateText, inSpan, scorePreview, todayISO } from "../format"
 import { ALERT_LEVEL_LABEL, MODE_SHORT_LABEL } from "../labels"
 import { pageCount, pageSlice } from "../paging"
 import type { DrawingRecord, ExternalResult, PrintSpan, RunSummary, StudentRuns } from "../types"
@@ -169,14 +169,6 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
 }
 
 // 외부 검사의 점수 칸: 척도 셋까지 "D(우울) 71, Pt(강박) 68", 더 있으면 "외 N"
-function scorePreview(one: ExternalResult): string {
-  if (one.scores.length === 0) {
-    return "-"
-  }
-  const shown = one.scores.slice(0, 3).map((score) => `${score.scale} ${score.value}`.trim()).join(", ")
-  return one.scores.length > 3 ? `${shown} 외 ${one.scores.length - 3}` : shown
-}
-
 // 점수 옆의 수준: 구간 이름. 없으면 왜 없는지 — 아직 실시 중이거나, 무응답이 많아 총점 없음
 function bandText(run: RunSummary): string {
   if (run.band_label !== null) {

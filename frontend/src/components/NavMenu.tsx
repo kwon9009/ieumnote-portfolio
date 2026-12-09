@@ -37,6 +37,7 @@ const MENU: (Leaf | Group)[] = [
     key: "tests", label: "검사", items: [
       { key: "assess", to: "/assess", label: "개인 검사", on: (path) => path === "/assess" },
       { key: "assess-class", to: "/assess/class", label: "학급 검사", on: (path) => path === "/assess/class" || path.startsWith("/class/") },
+      { key: "external", to: "/external", label: "외부 검사 결과", on: (path) => path === "/external" },
       { key: "assessments", to: "/assessments", label: "검사 관리", on: (path) => path === "/assessments" || path.startsWith("/assessments/") },
     ],
   },
@@ -55,7 +56,7 @@ const MENU: (Leaf | Group)[] = [
 const GROUPS_KEY = "ieumnote.navgroups" // 접어 둔 묶음의 이름들. 이 브라우저에 기억한다
 
 // 모두 펼친 메뉴가 굴리지 않고 들어가는 창 높이(px): 마우스를 쓰는 PC와 손가락으로 누르는 기기(줄이 44px). 메뉴의 줄 높이(index.css)나 줄 수를 바꾸면 함께 바꾼다(e2e/icons.mjs가 잰다)
-const FITS_ALL = { fine: 900, coarse: 1000 }
+const FITS_ALL = { fine: 940, coarse: 1050 }
 
 // 처음에 접어 둘 묶음. 사용자가 접거나 편 기록이 있으면 그대로 따른다.
 // 기록이 없으면 KRDS 사이드 메뉴의 기준대로다: "만약 모든 수준의 메뉴를 표시하였을 때 목록이 사이드 메뉴 영역을 벗어나지 않으며 간결하다면 기본으로 모든 메뉴가 보이도록 표현할 수 있다."

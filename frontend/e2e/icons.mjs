@@ -295,15 +295,15 @@ try {
   const group = (m, name) => m.tops.find((one) => one.group === name) ?? {}
   const pressHead = async (key) => { await evaluate(`document.querySelector('.nav-group-head[data-nav="${key}"]').click()`); await sleep(300) }
   const pressLink = async (scope, text) => { await evaluate(`[...document.querySelectorAll(${JSON.stringify(scope)})].find((a) => a.textContent.trim() === ${JSON.stringify(text)}).click()`); await sleep(700) }
-  const NAV_ITEMS = { 학생: ["학생 목록", "학생 등록"], 검사: ["개인 검사", "학급 검사", "검사 관리"], 서류: ["나이스 업로드", "상담관리대장", "상담기록과 확인서", "검사 결과", "실적 집계"] }
+  const NAV_ITEMS = { 학생: ["학생 목록", "학생 등록"], 검사: ["개인 검사", "학급 검사", "외부 검사 결과", "검사 관리"], 서류: ["나이스 업로드", "상담관리대장", "상담기록과 확인서", "검사 결과", "실적 집계"] }
   const NAV_SHAPE = JSON.stringify([{ link: "홈" }, { link: "일정" }, ...Object.entries(NAV_ITEMS).map(([name, items]) => ({ group: name, items })), { link: "설정" }])
   const shape = (m) => JSON.stringify(m.tops.map((one) => (one.group ? { group: one.group, items: one.items } : { link: one.link })))
   const open = (m, name) => { const one = group(m, name); return one.expanded === "true" && one.hidden === false && one.shown === NAV_ITEMS[name].length }
   const shut = (m, name) => { const one = group(m, name); return one.expanded === "false" && one.hidden === true && one.shown === 0 }
 
-  await size(1440, 900); await fresh("/")
+  await size(1440, 960); await fresh("/")
   const roomy = await menu()
-  check("왼쪽 메뉴: 링크와 묶음 두 단계(홈, 일정, 학생, 검사, 서류, 설정). 넉넉한 창(1440x900)에서는 모두 펼쳐져 있고 메뉴가 굴러가지 않는다. 지금 화면의 링크 하나에만 aria-current",
+  check("왼쪽 메뉴: 링크와 묶음 두 단계(홈, 일정, 학생, 검사, 서류, 설정). 넉넉한 창(1440x960)에서는 모두 펼쳐져 있고 메뉴가 굴러가지 않는다. 지금 화면의 링크 하나에만 aria-current",
     roomy.shell === "open" && shape(roomy) === NAV_SHAPE && Object.keys(NAV_ITEMS).every((name) => open(roomy, name)) && roomy.scroll <= 0 && JSON.stringify(roomy.current) === '["홈"]' && JSON.stringify(roomy.active) === '["홈"]', roomy)
 
   await size(1440, 810); await fresh("/")

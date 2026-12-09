@@ -6366,6 +6366,7 @@ p.assess-sheet {
   .register,
   .registry,
   .registry-list,
+  .external-page,
   .planned,
   .trouble,
   .settings,
@@ -7226,6 +7227,33 @@ p.assess-sheet {
     border-top: 0;
   }
 
+  /* 외부 검사 결과 화면 (F25-g, 결정 148): 왼쪽에 학생 찾기와 양식, 오른쪽에 이번에 기록한 결과. 폭 1200px 아래에서는 위아래로 놓인다.
+     양식은 학생 화면의 창과 같은 부품이고, 화면에 놓였으므로 창처럼 바탕과 여백을 걷는다 */
+  .external-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .app-main .external-entry .note-form {
+    margin: 16px 0 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .app-main .external-saved > h3 {
+    margin: 0 0 10px;
+    font-size: calc(16px + var(--type-up));
+    font-weight: 700;
+  }
+
+  /* 이번에 기록한 결과의 줄: 학생, 검사, 점수, 실시일과 기관, 줄 끝의 '수정' 버튼. 칸의 폭은 줄마다 같다(표 머리와 줄이 맞게 내용의 길이로 잡지 않는다) */
+  .external-saved .history-row {
+    grid-template-columns: minmax(120px, 1.1fr) minmax(72px, 1fr) minmax(0, 1.3fr) minmax(0, 1.1fr) 64px;  /* 폭을 글자 크기(em)로 잡지 않는다: 표 머리와 줄의 글자 크기가 달라 칸이 어긋난다 */
+    align-items: center;
+  }
+
   /* 17. 검사 관리, 검사 등록, 준비 중 */
   .registry-list {
     display: flex;
@@ -8059,6 +8087,12 @@ p.assess-sheet {
 @media screen and (min-width: 1200px) {
   .app-nav .nav-group-head {
     min-height: 42px;
+  }
+
+  /* 외부 검사 결과 화면 (F25-g): 넓은 화면에서는 양식과 이번에 기록한 결과가 나란히 */
+  .external-columns {
+    grid-template-columns: minmax(360px, 560px) minmax(0, 1fr);
+    gap: 32px;
   }
 }
 

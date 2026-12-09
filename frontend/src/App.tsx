@@ -7,6 +7,7 @@ import TestModeGuard from "./components/TestModeGuard"
 import { usePageTitle } from "./pageTitle"
 import AssessStartPage from "./pages/AssessStartPage"
 import DrawingFormPage from "./pages/DrawingFormPage"
+import ExternalResultsPage from "./pages/ExternalResultsPage"
 import AssessmentEditPage from "./pages/AssessmentEditPage"
 import AssessmentsPage from "./pages/AssessmentsPage"
 import AssessTakePage, { TakeTrouble } from "./pages/AssessTakePage"
@@ -58,6 +59,7 @@ function App() {
             <Route path="/cases/:caseId" element={<CasePage />} />
             <Route path="/assess" element={<AssessStartPage />} />
             <Route path="/assess/class" element={<ClassStartPage />} />  {/* 학급 실시 열기 (F7) */}
+            <Route path="/external" element={<ExternalResultsPage />} />  {/* 외부 검사 결과 (F25-g): 메뉴에서 열어 학생을 찾아 적는다 */}
             <Route path="/forms/drawing/:kind" element={<DrawingFormPage />} />  {/* 그림검사 기록지 인쇄 (F18-c) — 외부 검사 결과 기록의 링크 */}
             <Route path="/class/:sessionId" element={<ClassSessionPage />} />  {/* 학급 실시 진행 현황 (F7) */}
             <Route path="/runs/:runId" element={<RunResultPage />} />

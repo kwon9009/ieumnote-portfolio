@@ -108,6 +108,57 @@ try {
     inDay?.dayWindow === true && inDay.modals === 1 && inDay.student === `학생 ${STUDENT}` && inDay.startsAt === stamp(past) && !headButtons.includes("상담일지 추가") && afterEsc.dayWindow && !afterEsc.form, { inDay, headButtons, afterEsc })
   check("적던 양식을 닫을 때는 먼저 묻는다(취소와 Esc에서 한 번씩)", asked.length === 2 && asked.every((text) => text.includes("나갈까요")), asked)
 
+  // 4. 외부 검사 결과 화면 (F25-g, 결정 148): 메뉴에서 열어 학생을 찾아 그 화면에서 적는다(창도 화면 이동도 없다). 저장하면 찾기 칸이 비워져 초점을 받고,
+  //    다음 학생의 양식에는 앞에 적은 검사명, 실시일, 기관이 채워져 있다. 이번에 적은 결과는 목록에 남고 '수정'이 고치는 창을 연다. 적은 결과 둘은 끝에 지운다
+  const EXT = `(() => { const page = document.querySelector('.external-page'), form = page?.querySelector('.external-entry form'), value = (sel) => form?.querySelector(sel)?.value ?? null
+    return { path: location.pathname, modal: !!document.querySelector('.modal'), query: page?.querySelector('.pick-search')?.value ?? null, searchFocused: document.activeElement === page?.querySelector('.pick-search'),
+      chosen: page?.querySelector('.pick-chosen .pick-name')?.textContent ?? null,
+      form: form ? { test: value('input[list=external-tests]'), date: value('input[type=date]'), agency: value('input[list=external-agencies]'), focus: form.contains(document.activeElement) ? document.activeElement.tagName : null } : null,
+      rows: [...(page?.querySelectorAll('.external-saved .history-row:not(.history-head)') ?? [])].map((row) => [...row.children].map((cell) => cell.innerText.trim())),
+      toast: [...document.querySelectorAll('.toast')].map((el) => el.innerText) } })()`
+  const pickStudent = async (text, name) => { await fill(".external-page .pick-search", text); await sleep(250)
+    await press(`[...document.querySelectorAll('.external-page .pick-list button')].find((el) => el.innerText.trim() === ${JSON.stringify(name)})`, `학생 ${name}`); await sleep(350) }
+  const extIds = []
+  const OTHER = "서도담 3-2-12", TEST = "화면검사용 외부 검사", AGENCY = "화면검사 기관"
+  // 서버에 남은 기록: 그 학생의 외부 검사 결과 가운데 이 검사가 적은 것(검사명으로 찾는다). 찾은 번호는 끝에 지운다
+  const keptOf = async (name) => { const one = (await api("GET", "/api/students/roster")).body.find((row) => `${row.name} ${row.display_code}` === name)
+    const mine = (await api("GET", `/api/students/${one.id}/runs`)).body.external_results.filter((ext) => ext.test_name === TEST)
+    for (const ext of mine) if (!extIds.includes(ext.id)) extIds.push(ext.id)
+    return mine.map((ext) => `${ext.agency} ${ext.scores.map((s) => `${s.scale} ${s.value}`).join()}`) }
+  try {
+    await press("[...document.querySelectorAll('.app-nav a')].find((el) => el.textContent.trim() === '외부 검사 결과')", "메뉴의 외부 검사 결과")
+    await waitFor("!!document.querySelector('.external-page .pick-search')"); await sleep(300)
+    const opened = await evaluate(EXT)
+    await pickStudent(STUDENT.split(" ")[0], STUDENT)
+    const first = await evaluate(EXT)
+    check("외부 검사 결과 화면: 메뉴에서 열면 학생 찾기 칸에 초점이 있고, 학생을 고르면 그 화면에 양식이 열린다(창도 화면 이동도 없다)",
+      opened.path === "/external" && opened.searchFocused && !opened.modal && opened.rows.length === 0 && first.path === "/external" && !first.modal && first.chosen === STUDENT && first.form?.focus === "INPUT" && first.form.test === "", { opened, first })
+    await fill(".external-entry input[list=external-tests]", TEST); await fill(".external-entry input[list=external-agencies]", AGENCY); await fill(".external-entry textarea", "T 61")
+    await press("document.querySelector('.external-entry button[type=submit]')", "저장"); await waitFor("document.querySelectorAll('.external-saved .history-row:not(.history-head)').length === 1"); await sleep(300)
+    const afterFirst = await evaluate(EXT), keptFirst = await keptOf(STUDENT)
+    check("외부 검사 결과 화면: 저장하면 화면은 그대로이고 목록에 줄이 생기며, 찾기 칸이 비워져 초점을 받는다. 서버에도 그 학생의 기록으로 남는다",
+      afterFirst.path === "/external" && afterFirst.form === null && afterFirst.query === "" && afterFirst.searchFocused && afterFirst.rows.length === 1 && afterFirst.rows[0][0] === STUDENT && afterFirst.rows[0][1] === TEST
+      && afterFirst.toast.some((text) => text.includes(`${STUDENT} 외부 검사 결과를 저장했습니다.`)) && keptFirst.length === 1 && keptFirst[0] === `${AGENCY} T 61`, { afterFirst, keptFirst })
+    if (afterFirst.form !== null || afterFirst.query !== "") throw new Error("저장한 뒤 학생 찾기 칸으로 돌아오지 않아 다음 학생을 고를 수 없음")   // 위의 판정이 실패를 적은 뒤에 멈춘다
+    await pickStudent(OTHER.split(" ")[0], OTHER)
+    const second = await evaluate(EXT)
+    await fill(".external-entry textarea", "T 48")
+    await press("document.querySelector('.external-entry button[type=submit]')", "저장"); await waitFor("document.querySelectorAll('.external-saved .history-row:not(.history-head)').length === 2"); await sleep(300)
+    const afterSecond = await evaluate(EXT), keptSecond = await keptOf(OTHER)
+    check("외부 검사 결과 화면: 다음 학생의 양식에는 앞에 적은 검사명, 실시일, 기관이 채워져 있고 초점은 척도 점수에 있다. 저장하면 최근 것이 목록의 위에 온다",
+      second.chosen === OTHER && second.form?.test === TEST && second.form.agency === AGENCY && second.form.date === first.form.date && second.form.focus === "TEXTAREA"
+      && afterSecond.rows.length === 2 && afterSecond.rows[0][0] === OTHER && afterSecond.rows[1][0] === STUDENT && keptSecond.length === 1 && keptSecond[0] === `${AGENCY} T 48`, { second, afterSecond, keptSecond })
+    await press("document.querySelector('.external-saved .history-row:not(.history-head) .line-button')", "첫 줄의 수정"); await waitFor("!!document.querySelector('.modal #external-result-title')"); await sleep(300)
+    const editOpen = await evaluate("({ title: document.querySelector('.modal #external-result-title')?.innerText.trim(), test: document.querySelector('.modal input[list=external-tests]')?.value, scores: document.querySelector('.modal textarea')?.value })")
+    await fill(".modal textarea", "T 50"); await press("document.querySelector('.modal button[type=submit]')", "수정 창의 저장"); await waitFor("!document.querySelector('.modal')"); await sleep(300)
+    const afterEdit = await evaluate(EXT)
+    check("외부 검사 결과 화면: 줄 끝의 '수정'이 그 결과를 고치는 창을 열고, 저장하면 목록의 그 줄이 바뀐다",
+      editOpen.title === "외부 검사 결과 수정" && editOpen.test === TEST && editOpen.scores === "T 48" && afterEdit.path === "/external" && !afterEdit.modal && afterEdit.rows[0][2] === "T 50" && afterEdit.rows[1][2] === "T 61", { editOpen, afterEdit })
+  } finally {
+    for (const name of [STUDENT, OTHER]) { try { await keptOf(name) } catch { /* 도중에 멈췄어도 적은 결과는 치우려 해 본다 */ } }
+    for (const extId of extIds) await api("DELETE", `/api/external-results/${extId}`)
+  }
+
   console.log(`\n${passed}/${total} checks passed`)
   if (passed !== total) process.exitCode = 1
 } catch (err) {

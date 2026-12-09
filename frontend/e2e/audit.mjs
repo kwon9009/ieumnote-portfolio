@@ -147,6 +147,9 @@ try {
   await go(`/assess?student=${haru.id}`); await waitFor("!!document.querySelector('.picked-student')"); await record("assess-start")
   await go("/assess"); await waitFor("!!document.querySelector('.assess-start .student-search')"); await fill(".assess-start .student-search", "강"); await sleep(400); await record("assess-search") // 이름을 쳐야 학생 목록이 나온다 (F22-e)
   await go("/assess/class"); await sleep(700); await record("class-start")
+  // 외부 검사 결과 화면 (F25-g): 처음 모습과, 학생을 골라 양식이 열린 모습
+  await go("/external"); await waitFor("!!document.querySelector('.external-page .pick-search')"); await record("external")
+  await fill(".external-page .pick-search", "강하"); await sleep(400); await clickText(".external-page .pick-list button", "강하루 2-1-07"); await waitFor("!!document.querySelector('.external-entry form')", 4000); await record("external-form")
   const history = await evaluate(authed(`/api/students/${haru.id}/runs`))
   const run = (history.runs ?? []).find((r) => r.finished_at) // 채점까지 끝난 실시
   if (run) { await go(`/runs/${run.id}`); await sleep(900); await record("result") }
@@ -188,7 +191,7 @@ try {
   // 탭의 제목 (F23-f, WCAG 2.2의 2.4.2): 화면마다 그 화면의 이름이 먼저 오고 제품 이름이 뒤에 온다. 학생의 이름과 코드는 넣지 않는다(방문 기록, 작업 표시줄, PDF 파일 이름에 남는다).
   // 실적 내보내기에서 서류를 고르면(둘째 탭부터) 그 서류의 이름이다: 탭에 적힌 말과 같아야 한다
   const TITLE = { login: "로그인", home: "홈", schedule: "일정", students: "학생 목록", register: "학생 등록", case: "상담 및 검사 기록", student: "상담 및 검사 기록",
-    "assess-start": "검사 시작", "class-start": "학급 실시", result: "검사 결과", exports: "실적 내보내기", settings: "설정", me: "내 정보", assessments: "검사 관리", "assessment-new": "검사 등록", planned: "준비 중인 기능",
+    "assess-start": "검사 시작", "class-start": "학급 실시", external: "외부 검사 결과", "external-form": "외부 검사 결과", result: "검사 결과", exports: "실적 내보내기", settings: "설정", me: "내 정보", assessments: "검사 관리", "assessment-new": "검사 등록", planned: "준비 중인 기능",
     go: "마음 체크인", "take-intro": "마음 체크인", "take-item": "마음 체크인", "take-exit": "마음 체크인", "take-ended": "마음 체크인" }
   const people = students.flatMap((one) => [one.name, one.display_code])
   const wrongTitle = (r) => !r.title.endsWith(" - 이음노트") || (TITLE[r.name] !== undefined && r.title !== `${TITLE[r.name]} - 이음노트`) || people.some((word) => r.title.includes(word))
