@@ -89,3 +89,30 @@ def bulk_rows(path) -> list[tuple]:
 def test_bulk_school_is_the_same_for_the_same_count(tmp_path):
     """같은 수면 같은 데이터 — 화면을 손질하기 전과 뒤를 같은 학교로 잴 수 있게."""
     assert bulk_rows(tmp_path / "one.db") == bulk_rows(tmp_path / "two.db")
+
+
+def test_demo_school_fills_the_class_lists_and_keeps_the_home_as_it_was(client, login_as, db):
+    """시연 학교 (F25-j): 반 명단은 빈 자리에만 넣고, 학급 실시에 참여한 학생은 그 상담사의 담당이 된다.
+    위기 알림은 확인함이고 새 일정은 사흘 뒤부터라 홈의 위기 띠와 미확인 수는 그대로다. 다른 계정의 명단에는 그 학생들이 없다."""
+    sync_builtin_assessments(db)
+    db.commit()  # 아래의 홈 요청이 접속기록을 쓴다. 열어 둔 쓰기가 있으면 잠긴다
+    me = db.query(Counselor).filter_by(email="test@school.kr").one()
+    today = now_kst().date()
+    before = client.get("/api/dashboard", headers=login_as("test@school.kr")).json()
+    mine_before = db.query(Student).filter(Student.counselor_id == me.id).count()
+    last_item = max((item.id for item in db.query(ScheduleItem)), default=0)
+
+    made = seed.add_demo_school(db, me, today)
+    db.commit()
+    home = client.get("/api/dashboard", headers=login_as("test@school.kr")).json()
+
+    seats = sum(sum(sizes) for sizes in seed.DEMO_CLASS_SIZES.values())
+    assert made["seats"] == seats == db.query(Student).count() and made["cases"] == 4  # 있던 학생 여섯은 모두 그 반 안의 자리다
+    assert db.query(Student).filter(Student.counselor_id == me.id).count() == mine_before + made["joined"]
+    runs = db.query(AssessmentRun).filter(AssessmentRun.mode == "class").all()
+    assert len(runs) == made["joined"] and all(run.session_id is not None and run.finished_at.date() < today for run in runs)
+    assert (home["banner"], home["counts"]["unacked_alerts"]) == (before["banner"], before["counts"]["unacked_alerts"])
+    assert len(home["students"]) == len(before["students"]) + made["joined"]
+    assert min(item.starts_at.date() for item in db.query(ScheduleItem).filter(ScheduleItem.id > last_item)) >= today + timedelta(days=3)
+    theirs = client.get("/api/students/roster", headers=login_as("other@school.kr")).json()
+    assert len(theirs) == seats - mine_before - made["joined"] and all(row["is_mine"] or row["counselor_name"] is None for row in theirs)

@@ -23,7 +23,7 @@ class GoIn(BaseModel):
 class NumberOut(BaseModel):
     """학급 실시(F7)의 출석번호 하나와 상태 — 이름은 없다."""
     number: int
-    status: Literal["none", "joined", "done", "other"]
+    status: Literal["none", "joined", "done"]
 
 
 class GoOut(BaseModel):

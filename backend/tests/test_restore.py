@@ -28,7 +28,7 @@ from app.core.clock import now_kst
 from app.core.security import create_access_token
 from app.database import Base, get_db, make_engine
 from app.models import (Assessment, AssessmentRun, AuditLog, Case, Counselor, ExternalResult, Memo, RiskAlert, ScheduleItem, SessionNote,
-                        Student)
+                        Student, StudentEnrollment)
 
 BACKEND = Path(__file__).resolve().parents[1]
 HEAD = restores.code_head()[0]
@@ -447,6 +447,25 @@ def test_seat_of_the_day_is_not_a_hand_edit(made, capsys):
         con.execute("UPDATE session_notes SET school_year = 2026, grade = 2, class_no = 4 WHERE id = 1")
     code, out = run(capsys, backup, db_file=db_file)
     assert code == 0 and "4 복구하면 바뀌는 것: 없음" in out and "고친 일지" not in out
+
+
+def test_enrollment_lines_follow_the_student_lines(made, capsys):
+    """학적 이력 (F25-l): 등록과 자리 바뀜으로 생긴 줄은 학생마다의 줄('새로 등록', '자리')이 이미 알리므로 표 이름으로 따로 알리지 않는다.
+    손으로 적는 값(재학이 아닌 상태, 날짜)이 달라졌을 때만 '학적 이력 바뀜'으로 알린다"""
+    db_file, backup, _ = made
+    with edit(db_file) as session:
+        session.add(Student(name="새학생", school_year=2026, grade=1, class_no=9, number=1, created_at=datetime(2026, 10, 30, 9)))
+        session.query(Student).filter_by(name="강하루").one().number = 30
+    code, out = run(capsys, backup, db_file=db_file)
+    assert code == 0 and "새로 등록" in out and "자리 " in out
+    assert "학적 이력" not in out and "student_enrollments" not in out
+
+    with edit(db_file) as session:
+        dam = session.query(Student).filter_by(name="서도담").one()
+        line = session.query(StudentEnrollment).filter_by(student_id=dam.id).one()
+        line.status, line.ended_on = "transferred", date(2026, 10, 30)
+    code, out = run(capsys, backup, db_file=db_file)
+    assert code == 0 and "학적 이력 바뀜" in out
 
 
 def test_preview_of_an_old_step_backup_leaves_no_plain_copy(made, old_db, tmp_path, capsys):

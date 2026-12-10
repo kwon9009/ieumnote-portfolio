@@ -742,7 +742,7 @@ export async function openCode(code: string): Promise<GoOut> {
     return body
 }
 
-// 학급 실시(F7): 출석번호를 고르면 그 학생의 실시 토큰 — 이미 제출한 번호 · 다른 선생님 학생이면 409, 명단에 없으면 404
+// 학급 실시(F7): 출석번호를 고르면 그 학생의 실시 토큰 — 이미 제출한 번호면 409, 명단에 없으면 404
 export async function joinClass(code: string, number: number): Promise<void> {
     const res = await fetch(`/api/class/${code}/join`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ number }) })
     if (!res.ok) {

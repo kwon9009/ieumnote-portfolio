@@ -30,7 +30,7 @@ function ExternalResultsPage() {
   useEffect(() => {
     let stale = false
     getRoster()
-      .then((rows) => { if (!stale) setStudents(rows.filter((one) => one.is_mine || one.counselor_name === null)) })
+      .then((rows) => { if (!stale) setStudents(rows) })
       .catch((err) => { if (!stale) setLoadError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") })
     return () => { stale = true }
   }, [])

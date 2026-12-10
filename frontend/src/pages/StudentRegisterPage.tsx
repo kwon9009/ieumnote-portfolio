@@ -33,6 +33,7 @@ function StudentRegisterPage() {
   useDraft(touched)
   const [match, setMatch] = useState<RosterItem | null>(null) // 명단에서 찾은 같은 자리의 학생 (없으면 null)
   const [oneError, setOneError] = useState("")
+  const [seatHidden, setSeatHidden] = useState(false) // 다른 계정의 학생이 앉은 자리라 서버가 이름 없이 거절했다. 내 학생 목록에는 없으니 검색 링크를 붙이지 않는다 (F25-j)
   const [saving, setSaving] = useState(false)
   const filledName = useRef("") // 명단에서 채워 준 이름 — 상담사가 고쳐 쓴 이름은 다시 덮어쓰지 않는다
   // 명단 올리기
@@ -61,7 +62,7 @@ function StudentRegisterPage() {
           }
           const found = rows.find((one) => one.display_code === seat) ?? null
           setMatch(found)
-          if (found !== null && found.counselor_name === null) {
+          if (found !== null && !found.is_mine) {
             setValues((current) => (current.name.trim() === "" || current.name === filledName.current ? { ...current, name: found.name } : current))
             filledName.current = found.name
           }
@@ -78,6 +79,7 @@ function StudentRegisterPage() {
     event.preventDefault()
     const problem = checkStudentValues(values)
     setOneError(problem)
+    setSeatHidden(false)
     if (problem) {
       return
     }
@@ -88,6 +90,7 @@ function StudentRegisterPage() {
       navigate(`/students/${created.id}`) // 바로 그 학생 화면 — 접수 · 검사 시작이 거기 있다 (케이스가 있으면 케이스 화면이 받는다)
     } catch (err) {
       setOneError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") // 같은 자리면 서버의 409 문구("이미 있는 자리입니다: 2-1-07 강하루")가 그대로
+      setSeatHidden(err instanceof ApiError && err.status === 409 && match === null) // 명단에서 찾지 못한 자리인데 서버는 차 있다고 답했다
       setSaving(false)
     }
   }
@@ -131,16 +134,14 @@ function StudentRegisterPage() {
     }
   }
 
-  // 자리 줄 아래 한 줄: 명단에서 찾은 학생 — 담당 없는 명단 학생 · 이미 내 학생 · 다른 선생님 학생
+  // 자리 줄 아래 한 줄: 명단에서 찾은 학생. 이미 내 학생이거나 담당 없는 명단 학생(다른 계정의 학생은 명단에 오지 않는다, F25-j)
   let seatNote: ReactNode = null
   if (match !== null) {
     seatNote = (
       <p className="seat-note" role="status">
         {match.is_mine
           ? <>이미 등록한 학생입니다: <Link to={`/students/${match.id}`}><StudentLabel student={match} /></Link></>
-          : match.counselor_name !== null
-            ? `${match.counselor_name} 선생님이 담당하는 학생입니다: ${studentLabel(match)}`
-            : `명단에 있는 학생입니다: ${studentLabel(match)}. 등록하면 담당 학생이 됩니다.`}
+          : `명단에 있는 학생입니다: ${studentLabel(match)}. 등록하면 담당 학생이 됩니다.`}
       </p>
     )
   }
@@ -162,7 +163,7 @@ function StudentRegisterPage() {
 
       <form className="note-form register-one" onSubmit={registerOne} onChange={() => setTouched(true)}>
         <StudentFields values={values} onChange={(patch) => setValues((current) => ({ ...current, ...patch }))} seatNote={seatNote} />
-        {oneError && <p className="form-error">{oneError} <Link to="/students">학생 목록에서 검색</Link></p>}
+        {oneError && <p className="form-error">{oneError}{!seatHidden && <> <Link to="/students">학생 목록에서 검색</Link></>}</p>}
         <div className="note-form-buttons">
           <button type="submit" className="fill-button" disabled={saving}>{saving ? "등록 중…" : "등록"}</button>
           <button type="button" className="line-button" onClick={() => { if (confirmLeave()) goBack() }} disabled={saving}>취소</button>

@@ -1,4 +1,4 @@
-"""학급 실시 (F7, 결정 73): 세션 열기 · 세션 코드로 번호 고르기 · 실시 생성과 담당 · 진행 현황 · 중복 · 다른 선생님 학생 · 닫기 · 위기 알림이 세션 상담사에게."""
+"""학급 실시 (F7, 결정 73): 세션 열기 · 세션 코드로 번호 고르기 · 실시 생성과 담당 · 진행 현황 · 중복 · 다른 계정의 학생(명단에 없다, F25-j) · 닫기 · 위기 알림이 세션 상담사에게."""
 import pytest
 
 from app.core.clock import current_school_year
@@ -17,7 +17,7 @@ def builtin_assessments(db):
 
 @pytest.fixture
 def class_2_1(db):
-    """2학년 1반: 강하루(내 학생, 7번) + 담당 없는 둘(8 · 9번) + 다른 선생님 학생(10번)."""
+    """2학년 1반: 강하루(내 학생, 7번) + 담당 없는 둘(8 · 9번) + 다른 계정의 학생(10번). 10번은 내 명단에도 번호 목록에도 없어야 한다 (F25-j)."""
     other = db.query(Student).filter(Student.name == "문소율").one().counselor_id
     for number, name, counselor_id in ((8, "새학생팔", None), (9, "새학생구", None), (10, "남의학생", other)):
         db.add(Student(name=name, school_year=current_school_year(), grade=2, class_no=1, number=number, counselor_id=counselor_id))
@@ -28,6 +28,10 @@ def open_session(client, headers, assessment_id="gad_7", grade=2, class_no=1):
     response = client.post("/api/class-sessions", json={"assessment_id": assessment_id, "grade": grade, "class_no": class_no}, headers=headers)
     assert response.status_code == 201, response.text
     return response.json()
+
+
+def session_counselor(db, session_id):
+    return db.get(ClassSession, session_id).counselor_id
 
 
 def join(client, code, number):
@@ -45,7 +49,8 @@ def test_open_session_lists_the_class_by_number(client, login_as, db, class_2_1)
     me = login_as(ME)
     body = open_session(client, me)
     assert body["label"] == "2학년 1반" and body["assessment_name"] == "GAD-7" and len(body["code"]) == 6 and body["closed_at"] is None
-    assert [(row["number"], row["name"], row["status"]) for row in body["rows"]] == [(7, "강하루", "none"), (8, "새학생팔", "none"), (9, "새학생구", "none"), (10, "남의학생", "other")]
+    assert [(row["number"], row["name"], row["status"]) for row in body["rows"]] == [(7, "강하루", "none"), (8, "새학생팔", "none"), (9, "새학생구", "none")]
+    assert "남의학생" not in str(body)  # 다른 계정의 학생은 명단에 없다 (F25-j, 결정 150)
     assert (body["joined"], body["done"], body["item_count"]) == (0, 0, 7)
     assert client.get(f"/api/class-sessions/{body['id']}", headers=me).json()["code"] == body["code"]
     assert [one["label"] for one in client.get("/api/class-sessions", headers=me).json()] == ["2학년 1반"]
@@ -65,7 +70,7 @@ def test_go_with_a_session_code_shows_numbers_without_names(client, login_as, cl
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["kind"] == "class" and body["access_token"] is None and body["class_label"] == "2학년 1반" and body["assessment_name"] == "GAD-7"
-    assert body["numbers"] == [{"number": 7, "status": "none"}, {"number": 8, "status": "none"}, {"number": 9, "status": "none"}, {"number": 10, "status": "other"}]
+    assert body["numbers"] == [{"number": 7, "status": "none"}, {"number": 8, "status": "none"}, {"number": 9, "status": "none"}]  # 다른 계정의 학생(10번)은 번호 목록에 없다
     assert "강하루" not in str(body) and all(set(one) == {"number", "status"} for one in body["numbers"])  # 이름은 가지 않는다
 
 
@@ -111,7 +116,7 @@ def test_answers_submit_and_the_counselor_sees_progress_and_scores(client, login
     assert client.post("/api/go", json={"code": session["code"]}).json()["numbers"][0] == {"number": 7, "status": "done"}
     assert client.get(f"/api/runs/{rows[7]['run_id']}", headers=me).json()["mode"] == "class"
     brief = client.get("/api/class-sessions", headers=me).json()[0]
-    assert (brief["done"], brief["total"]) == (1, 4)
+    assert (brief["done"], brief["total"]) == (1, 3)  # 다른 계정의 학생(10번)은 세지 않는다
 
 
 def test_wrong_numbers_other_counselors_students_and_closed_sessions(client, login_as, db, class_2_1):
@@ -119,8 +124,9 @@ def test_wrong_numbers_other_counselors_students_and_closed_sessions(client, log
     session = open_session(client, me)
     missing = join(client, session["code"], 55)
     assert missing.status_code == 404 and missing.json()["detail"].startswith("그 번호의 학생이 명단에 없어요")
-    other = join(client, session["code"], 10)
-    assert other.status_code == 409 and other.json()["detail"].startswith("다른 선생님 담당 학생이에요")
+    other = join(client, session["code"], 10)  # 다른 계정의 학생: 명단에 없는 번호와 똑같이 답한다 (F25-j)
+    assert (other.status_code, other.json()["detail"]) == (missing.status_code, missing.json()["detail"])
+    assert db.query(Student).filter(Student.name == "남의학생").one().counselor_id != session_counselor(db, session["id"])  # 담당도 바뀌지 않았다
     assert join(client, "000000", 7).status_code == 404
     assert join(client, session["code"], 0).status_code == 422
     nine = take_headers(client, session["code"], 9)
@@ -240,9 +246,10 @@ def test_picking_the_whole_class_or_nobody_or_outsiders(client, login_as, db, cl
     """반 전원을 고르면 반 전체로 연다(고른 학생의 줄을 만들지 않는다). 한 명도 고르지 않았거나 그 반이 아닌 학생이 섞이면 422이고 세션은 생기지 않는다."""
     me = login_as(ME)
     ids = class_ids(db)
-    whole = client.post("/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1, "student_ids": list(ids.values())}, headers=me)
+    mine = [ids[7], ids[8], ids[9]]  # 내게 보이는 반 전원. 10번은 다른 계정의 학생이라 내 명단에 없다 (F25-j)
+    whole = client.post("/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1, "student_ids": mine}, headers=me)
     assert whole.status_code == 201, whole.text
-    assert whole.json()["label"] == "2학년 1반" and len(whole.json()["rows"]) == len(ids) == 4
+    assert whole.json()["label"] == "2학년 1반" and len(whole.json()["rows"]) == len(mine) == len(ids) - 1
     assert db.query(ClassSessionStudent).count() == 0
     nobody = client.post("/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1, "student_ids": []}, headers=me)
     assert nobody.status_code == 422 and "한 명 이상" in nobody.json()["detail"]
@@ -250,4 +257,6 @@ def test_picking_the_whole_class_or_nobody_or_outsiders(client, login_as, db, cl
     assert outsider is not None
     mixed = client.post("/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1, "student_ids": [ids[7], outsider.id]}, headers=me)
     assert mixed.status_code == 422 and "학생이 아닌 학생" in mixed.json()["detail"]
+    hidden = client.post("/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1, "student_ids": [ids[7], ids[10]]}, headers=me)
+    assert (hidden.status_code, hidden.json()["detail"]) == (mixed.status_code, mixed.json()["detail"])  # 다른 계정의 학생을 섞어도 그 반이 아닌 학생과 똑같이 답한다
     assert db.query(ClassSession).count() == 1 and db.query(ClassSessionStudent).count() == 0  # 열린 것은 반 전체 하나뿐

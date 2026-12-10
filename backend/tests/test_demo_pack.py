@@ -47,6 +47,26 @@ def test_pack_adds_without_wiping(client, db, login_as):
         assert client.get(path, headers=headers).status_code == 200, path
 
 
+def test_pack_joins_the_classes_that_have_a_roster(client, db):
+    """학교에 반 명단이 있으면(seed의 시연 학교, F25-j) 묶음의 학생은 그 반들의 끝 번호 뒤에 들어간다. 한두 명뿐인 반이 따로 생기지 않는다."""
+    from app import seed
+
+    sync_builtin_assessments(db)
+    me, other = (db.query(Counselor).filter(Counselor.email == email).one() for email in ("test@school.kr", "other@school.kr"))
+    seed.add_demo_school(db, me, now_kst().date())
+    classes = {(grade, class_no): size for grade, sizes in seed.DEMO_CLASS_SIZES.items() for class_no, size in enumerate(sizes, start=1)}
+    before = {s.id for s in db.query(Student)}
+
+    made = demo_pack.add_pack(db, other, students=30, rng_seed=3)
+    db.commit()
+
+    added = [s for s in db.query(Student) if s.id not in before]
+    assert made["students"] == len(added) == 30 and all(s.counselor_id == other.id for s in added)
+    assert all((s.grade, s.class_no) in classes and s.number > classes[(s.grade, s.class_no)] for s in added)  # 명단이 있는 반의 끝 번호 뒤
+    seats = [(s.grade, s.class_no, s.number) for s in db.query(Student)]
+    assert len(seats) == len(set(seats)) and {(grade, class_no) for grade, class_no, _ in seats} == set(classes)  # 새 반은 생기지 않았다
+
+
 def test_cli(db, monkeypatch, capsys):
     monkeypatch.setattr(demo_pack, "SessionLocal", sessionmaker(bind=db.get_bind()))
     assert demo_pack.main(["nobody@school.kr"]) == 2 and "없는 상담사" in capsys.readouterr().out

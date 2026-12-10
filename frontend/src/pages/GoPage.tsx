@@ -101,12 +101,12 @@ function GoPage() {
             <p className="take-question">{session.class_label} {session.assessment_name}. 자기 출석번호를 골라 주세요.</p>
             <div className="go-numbers">
               {(session.numbers ?? []).map((one) => (
-                <button key={one.number} type="button" className="go-number" data-status={one.status} disabled={busy || one.status === "done" || one.status === "other"} onClick={() => pick(one.number)}>
+                <button key={one.number} type="button" className="go-number" data-status={one.status} disabled={busy || one.status === "done"} onClick={() => pick(one.number)}>
                   {one.number}
                 </button>
               ))}
             </div>
-            <p className="take-text muted">흐린 번호는 이미 제출했거나 고를 수 없는 번호예요. 내 번호가 없으면 선생님께 말해 주세요.</p>
+            <p className="take-text muted">흐린 번호는 이미 제출한 번호예요. 내 번호가 없으면 선생님께 말해 주세요.</p>
             {error && <p className="form-error">{error}</p>}
             <div className="take-nav">
               <button type="button" className="link-button" onClick={() => { setSession(null); setError("") }} disabled={busy}>← 코드 다시 입력</button>

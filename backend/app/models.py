@@ -10,7 +10,7 @@
 """
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, event, func, select, text
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, event, func, inspect, select, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -50,6 +50,7 @@ class Counselor(Base):
 
 class Student(Base):
     """학생 한 명 = 한 행 = 한 타임라인. 해가 바뀌어도 행을 새로 만들지 않고 자리(학년도 · 학년 · 반 · 번호)만 갱신한다 (4-9, 결정 10).
+    지난 학년도의 자리는 학적 이력(StudentEnrollment)에 한 줄씩 남는다 (F25-l, 결정 152).
 
     실명 · 학년도 · 학년 · 반 · 번호까지만 둔다 — 연락처 · 주민번호 칸은 없다(최소 수집). 생년월일은 선택(만 14세 판정 · 진급 때 같은 학생 잇기).
     보호는 이름 유무가 아니라 접근 제한(담당만) · 열람 기록 · 자리 비움 잠금 · AI에 이름 안 보내기(결정 21)에서 나온다.
@@ -101,6 +102,57 @@ class Student(Base):
         return self.birth_date is not None and age_on(self.birth_date, now_kst().date()) < 14
 
 
+class StudentEnrollment(Base):
+    """학생의 학적 이력: 학생 한 명에 학년도마다 한 줄 (F25-l, 결정 152). 그해의 자리(학년, 반, 번호)와 상태, 다닌 기간.
+
+    학생 표의 자리는 '지금' 하나뿐이라 진급하면 덮어쓰였다. 지난해의 자리를 이 표가 맡는다(연도별 검색, 그해 같은 반이던 학생 찾기).
+    지금 자리의 학년도 줄은 학생 표와 늘 같은 값이다. 앱의 어느 길로 학생을 넣거나 자리를 고쳐도 아래의 두 이벤트가 맞춘다.
+    """
+    __tablename__ = "student_enrollments"
+    __table_args__ = (
+        UniqueConstraint("student_id", "school_year", name="uq_student_enrollments_year"),   # 한 학생에 학년도마다 한 줄
+        Index("ix_student_enrollments_class", "school_year", "grade", "class_no"),           # 그해 그 반의 학생 찾기
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    school_year: Mapped[int] = mapped_column(Integer)
+    grade: Mapped[int] = mapped_column(Integer)
+    class_no: Mapped[int] = mapped_column(Integer)
+    number: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(12), default="enrolled", server_default=text("'enrolled'"))   # enrolled(재학), transferred(전출), withdrawn(자퇴), graduated(졸업)
+    started_on: Mapped[date | None] = mapped_column(Date)   # 비어 있으면 그 학년도의 처음부터 (전입한 날을 적는 칸)
+    ended_on: Mapped[date | None] = mapped_column(Date)     # 비어 있으면 끝까지 (전출, 자퇴, 졸업한 날을 적는 칸)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+SEAT_KEYS = ("school_year", "grade", "class_no", "number")
+
+
+@event.listens_for(Student, "after_insert")
+def _enroll_new_student(_mapper, connection, student: Student) -> None:
+    """학생이 생기면 그 학년도의 학적 줄을 만든다 (F25-l). 등록, 명단(CSV), 가상 자료, 시험 도우미 어느 길로 넣어도 같다."""
+    connection.execute(StudentEnrollment.__table__.insert().values(student_id=student.id, **{key: getattr(student, key) for key in SEAT_KEYS}))
+
+
+@event.listens_for(Student, "after_update")
+def _follow_seat_change(_mapper, connection, student: Student) -> None:
+    """학생의 자리가 바뀌면 그 학년도의 학적 줄에 옮겨 적는다 (F25-l). 자리가 그대로인 저장(메모, 동의 등)에서는 아무것도 하지 않는다.
+
+    같은 학년도 안에서 고치면 그 줄의 자리만 바뀐다(번호를 잘못 넣은 것을 바로잡는 경우).
+    학년도가 커지면(진급) 앞 학년도의 줄은 그대로 남고 새 학년도의 줄이 생긴다.
+    학년도가 작아지면(잘못 올린 해를 되돌림) 지금 자리보다 늦은 학년도의 줄을 지운다: 지금 자리가 늘 가장 늦은 학년도다."""
+    if not any(inspect(student).attrs[key].history.has_changes() for key in SEAT_KEYS):
+        return
+    rows = StudentEnrollment.__table__
+    mine = rows.c.student_id == student.id
+    seat = {"grade": student.grade, "class_no": student.class_no, "number": student.number}
+    connection.execute(rows.delete().where(mine, rows.c.school_year > student.school_year))
+    kept = connection.execute(rows.update().where(mine, rows.c.school_year == student.school_year).values(**seat))
+    if kept.rowcount == 0:
+        connection.execute(rows.insert().values(student_id=student.id, school_year=student.school_year, **seat))
+
+
 class Case(Base):
     __tablename__ = "cases"
     # 학생당 진행 중(종결 아님) 케이스는 하나 — 접수 요청 둘이 같은 순간에 와도 DB가 둘째를 막는다 (4-5 검토). 종결한 케이스는 여럿 둘 수 있다
@@ -115,8 +167,6 @@ class Case(Base):
     status: Mapped[str] = mapped_column(String(20), default="open")  # open | monitoring | closed
     risk_level: Mapped[str] = mapped_column(EncryptedValue("cases.risk_level", str, nullable=False), default="none")  # none | watch | elevated | crisis — 암호화(결정 32)
     summary: Mapped[str | None] = mapped_column(EncryptedText("cases.summary"))
-    case_no: Mapped[str | None] = mapped_column(String(12), unique=True)  # 고유번호 '2026-001'(학년도-순번) — 상담을 시작할 때 자동 (결정 65, 다른 상담 도구와 같다). 나이스 상담제목 · 서식에 쓴다
-    formulation: Mapped[dict | None] = mapped_column(EncryptedJSON("cases.formulation"))  # 사례개념화 아홉 칸 {personal, route, presenting, prior, family, impression, tests, strengths, goals} — 암호 JSON (결정 65)
     case_no: Mapped[str | None] = mapped_column(String(12), unique=True)  # 고유번호 '2026-001'(학년도-순번) — 상담을 시작할 때 자동 (결정 65, 다른 상담 도구와 같다). 나이스 상담제목 · 서식에 쓴다
     formulation: Mapped[dict | None] = mapped_column(EncryptedJSON("cases.formulation"))  # 사례개념화 아홉 칸 {personal, route, presenting, prior, family, impression, tests, strengths, goals} — 암호 JSON (결정 65)
 
@@ -263,7 +313,7 @@ class AssessmentRun(Base):
     crisis_flag: Mapped[bool] = mapped_column(EncryptedValue("assessment_runs.crisis_flag", bool, nullable=False), default=False)   # 위기 규칙이 걸렸는가 — 넷 다 암호화(결정 32)
     started_at: Mapped[datetime] = mapped_column(DateTime)  # 한국 시간 - 주소(API)에서 채운다
     finished_at: Mapped[datetime | None] = mapped_column(DateTime)  # 비어 있으면 아직 제출 전
-    session_id: Mapped[int | None] = mapped_column(Integer)  # 학급 실시(F7)에서 만든 실시면 그 세션 번호(class_sessions.id). 혼자 한 실시는 비어 있다
+    session_id: Mapped[int | None] = mapped_column(ForeignKey("class_sessions.id"))  # 학급 실시(F7)에서 만든 실시면 그 세션 번호. 혼자 한 실시는 비어 있다. 없는 세션의 번호는 DB가 막는다(F25-k, 이행 e9f0a1b2c3d4)
 
     student: Mapped["Student"] = relationship()  # 누구의 검사인가 — '내 학생의 검사인가' 확인에 쓴다
     assessment: Mapped["Assessment"] = relationship()  # 무슨 검사인가 — 문항 · 채점 규칙을 여기서 읽는다

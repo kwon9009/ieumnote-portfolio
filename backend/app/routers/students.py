@@ -11,13 +11,15 @@ from sqlalchemy.orm import Session, load_only, selectinload
 
 from ..core.clock import current_school_year, now_kst
 from ..database import get_db
-from ..deps import claim_student, get_current_counselor, get_my_student
+from ..deps import claim_student, get_current_counselor, get_my_student, mine_or_unassigned
 from ..models import AuditLog, Counselor, Student
 from ..schemas.student import CsvResult, RosterItem, StudentCreate, StudentDetail, StudentListItem, StudentUpdate
 from ..services.roster import CsvError, MAX_BYTES, apply_student_fields, find_seat, import_students, parse_students_csv, roster_item, roster_matches, same_name, student_detail
 from ..services.student_rows import NO_CASE, RISK_ORDER, build_student_rows  # noqa: F401 — RISK_ORDER · NO_CASE는 예전부터 여기서 가져다 쓴다
 
 router = APIRouter()
+
+SEAT_TAKEN = "이미 있는 자리입니다"  # 자리가 겹칠 때의 글. 내게 보이는 학생이면 뒤에 이름과 자리를 붙이고, 다른 계정의 학생이면 이 글만 (F25-j)
 
 
 @router.get("/students", response_model=list[StudentListItem])
@@ -45,12 +47,14 @@ def roster(
     q: str = "",
     year: int | None = None,
 ):
-    """전교생 명단 (4-9-b): 한 학년도(비우면 올해)의 학생 전부, 담당과 무관 — 학급 실시의 반 명단, 등록 화면이 자리로 이름을 확인하는 자리 (F18-g).
-    q는 이름의 일부('강') 또는 자리('2' = 2학년 전체, '2-1' = 2학년 1반, '2-1-7'). 점수가 없으니 열람 기록은 남기지 않는다(명단은 교내에서 비밀이 아니다)."""
+    """전교생 명단 (4-9-b): 한 학년도(비우면 올해)의 내 학생과 담당 없는 학생(명단으로만 올린 학생). 학급 실시의 반 명단, 등록 화면이 자리로 이름을 확인하는 자리 (F18-g).
+    다른 계정의 학생은 싣지 않는다 (F25-j, 결정 150: 상담사 한 명에 계정 하나, 다른 계정의 학생은 어디에도 알리지 않는다).
+    q는 이름의 일부('강') 또는 자리('2' = 2학년 전체, '2-1' = 2학년 1반, '2-1-7'). 점수가 없으니 열람 기록은 남기지 않는다."""
     wanted = q.strip()
     students = (
         db.query(Student)
         .filter(Student.school_year == (year or current_school_year()))
+        .filter(mine_or_unassigned(counselor))
         .options(load_only(Student.name, Student.school_year, Student.grade, Student.class_no, Student.number, Student.counselor_id),  # 명단에 싣는 평문 칸만 — 전교생의 관심군 · 자살위험(암호)을 풀지 않는다(F5-1b)
                  selectinload(Student.counselor))
         .order_by(Student.grade, Student.class_no, Student.number)
@@ -67,19 +71,20 @@ def create_student(
 ):
     """학생 한 명 등록 (F18-g, 결정 93): 등록한 학생은 등록한 상담사의 담당이라 바로 학생 목록에 보인다. 학생 정보 창과 같은 칸(성별 · 정서행동특성검사 · 동의 · 연락처 · 메모)을 함께 받는다.
     같은 학년도의 같은 자리에 명단(CSV)으로만 올라온 같은 이름의 학생이 있으면 새 줄을 만들지 않고 그 학생을 내 담당으로 삼아 칸을 채운다 — 명단의 학생을 등록하는 길.
-    그 자리의 이름이 다르면 409(누구인지 알려 준다). 이미 내 학생이거나 다른 상담사의 학생이어도 409. 화면은 등록 뒤 바로 그 학생 화면으로 이어 준다."""
+    그 자리의 이름이 다르면 409(누구인지 알려 준다). 이미 내 학생이어도 409. 그 자리가 다른 계정의 학생이면 '이미 있는 자리'라고만 답한다(누구인지, 누구의 학생인지 알리지 않는다. F25-j, 결정 150).
+    화면은 등록 뒤 바로 그 학생 화면으로 이어 준다."""
     school_year = body.school_year or current_school_year()
     changes = body.model_dump(exclude_unset=True)  # 보낸 칸만 — 명단의 학생을 등록할 때 안 보낸 칸은 그대로 둔다
     taken = find_seat(db, school_year, body.grade, body.class_no, body.number)
     if taken is not None:
+        if taken.counselor_id not in (None, counselor.id):   # 다른 계정의 학생: 자리가 차 있다는 것만
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{SEAT_TAKEN}.")
         if not same_name(taken.name, body.name):
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 있는 자리입니다: {taken.name} {taken.display_code}")
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{SEAT_TAKEN}: {taken.name} {taken.display_code}")
         if taken.counselor_id == counselor.id:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 등록한 학생입니다: {taken.name} {taken.display_code}")
-        if taken.counselor_id is not None:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{taken.counselor.name} 선생님이 담당하는 학생입니다: {taken.name} {taken.display_code}")
         student = taken
-        claim_student(db, student, counselor)  # 명단의 학생을 내 담당으로 (기록 claim_student) — 같은 순간 다른 상담사가 먼저 맡았으면 404
+        claim_student(db, student, counselor)  # 명단의 학생을 내 담당으로 (기록 claim_student). 같은 순간 다른 계정이 먼저 맡았으면 404
         student.name = body.name  # 공백만 다른 이름은 적은 대로
         if "birth_date" in changes:
             student.birth_date = changes["birth_date"]
@@ -92,7 +97,7 @@ def create_student(
             db.flush()
         except IntegrityError:  # 같은 순간 둘이 같은 자리를 넣었다 — DB 유니크가 둘째를 막는다
             db.rollback()
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 있는 자리입니다.")
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{SEAT_TAKEN}.")
         action = "create_student"
     try:
         apply_student_fields(student, body, changes)  # 학생 정보 창과 같은 칸 (상담 동의 규칙이 틀리면 ValueError)
@@ -118,8 +123,9 @@ def update_student(
     # 자리 검사를 먼저 — 학생 행을 고친 뒤 조회하면 세션 설정에 따라 그 변경이 먼저 flush돼 DB 유니크 오류가 날 수 있다
     seat = {key: changes[key] if changes.get(key) is not None else getattr(student, key) for key in ("school_year", "grade", "class_no", "number")}
     taken = find_seat(db, seat["school_year"], seat["grade"], seat["class_no"], seat["number"], exclude_id=student.id)
-    if taken is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"이미 있는 자리입니다: {taken.name} {taken.display_code}")
+    if taken is not None:   # 다른 계정의 학생이 있는 자리면 누구인지 알리지 않는다 (F25-j)
+        hidden = taken.counselor_id not in (None, counselor.id)
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{SEAT_TAKEN}." if hidden else f"{SEAT_TAKEN}: {taken.name} {taken.display_code}")
     for key in ("name", "school_year", "grade", "class_no", "number"):
         if changes.get(key) is not None:
             setattr(student, key, changes[key])
@@ -134,7 +140,7 @@ def update_student(
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 있는 자리입니다.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{SEAT_TAKEN}.")
     db.refresh(student)
     return student_detail(student, counselor.id)
 
@@ -163,9 +169,9 @@ def import_students_csv(
     db.add(AuditLog(counselor_id=counselor.id, action="import_students", target_type="counselor", target_id=counselor.id))
     try:
         db.commit()
-    except IntegrityError:  # 같은 순간 다른 상담사가 같은 자리를 올렸다 — DB 유니크가 막았고 아무것도 들어가지 않았다
+    except IntegrityError:  # 같은 순간 같은 자리가 먼저 들어갔다 — DB 유니크가 막았고 아무것도 들어가지 않았다
         db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="같은 순간에 다른 상담사가 같은 자리를 등록했습니다. 명단을 다시 올려 주세요.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="같은 자리가 방금 등록되었습니다. 명단을 다시 올려 주세요.")
     return result
 
 

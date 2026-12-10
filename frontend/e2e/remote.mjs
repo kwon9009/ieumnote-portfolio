@@ -9,10 +9,11 @@
 //     그 실시의 기록으로 이어지는지, 거기서 '이어서 실시'로 끝까지 마칠 수 있는지를 본다
 //  4. 반의 일부만 실시(F25-i, 결정 149): 그 반의 명단에 학생 둘(22번, 23번)을 올리고, 세 명 가운데 둘만 체크해 세션을 연다.
 //     학생 체크 목록의 처음 모습과 '전체'의 표시, 세션의 이름과 명단, 학생 기기의 번호 목록, 고르지 않은 번호가 주소를 직접 불러도 막히는지를 본다.
-//     그 앞에 다른 선생님 담당 학생이 있는 반(seed의 1학년 1반)을 골라, 그 학생이 체크 목록 밖의 한 줄로 나오는지도 본다
+//     그 앞에 다른 계정(seed의 둘째 계정)으로 학생 한 명을 등록해 두고, 그 학생이 내 명단과 반 목록, 학생 기기의 번호 목록 어디에도 없는지 본다 (F25-j, 결정 150)
 //  끝으로 코드 없이 /take를 연다(F23-k): 코드를 넣는 화면으로 간다
+//  그리고 학생 등록 화면에서 다른 계정의 학생이 앉은 자리에 등록해 본다(F25-j): '이미 있는 자리입니다.'만 나오고 '학생 목록에서 검색' 링크는 붙지 않는다
 // 학생 기기의 화면마다 가로 넘침과 누르는 곳의 크기(높이 40px, 폭 24px. 결정 99)를 잰다.
-// 실시 셋과 닫은 세션 셋, 명단의 학생 둘(3학년 3반 22번과 23번, 담당 없음)을 남긴다(위기 응답은 고르지 않아 알림은 생기지 않는다). seed 직후의 DB가 기준이고, 이 PC의 개발 서버에서만 돌린다.
+// 실시 셋과 닫은 세션 셋, 명단의 학생 둘(3학년 3반 22번과 23번, 담당 없음), 둘째 계정의 학생 하나(3학년 9반 1번)를 남긴다(위기 응답은 고르지 않아 알림은 생기지 않는다). seed 직후의 DB가 기준이고, 이 PC의 개발 서버에서만 돌린다.
 import { spawn } from "node:child_process"
 import { rmSync } from "node:fs"
 import { resolve } from "node:path"
@@ -22,6 +23,7 @@ const PROFILE = resolve(process.env.PROFILE || "e2e/profiles/remote") // 절대 
 const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!" // seed 계정 비밀번호
 const STUDENT = "류한결 3-3-21", GRADE = "3", CLASS = "3", NUMBER = "21" // take.mjs와 같은 학생. 다른 자동 검사가 쓰지 않는다
 const EXTRA = [{ number: "22", name: "모가온" }, { number: "23", name: "표다솜" }] // 4번에서 그 반의 명단에 올리는 학생 둘(담당 없음). 다시 돌리면 건너뛴다
+const OTHER = { email: "jihun@school.kr", student: { name: "남궁다른", grade: 3, class_no: 9, number: 1 } } // 4번에서 둘째 계정이 등록하는 학생. 3학년 9반에는 이 학생뿐이다
 const PHONE = { width: 390, height: 844 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const host = new URL(BASE).hostname
@@ -269,21 +271,34 @@ try {
   const MEMBERS = `(() => { const box = document.querySelector('.class-members'), all = box?.querySelector('.class-member-all input')
     return { rows: [...(box?.querySelectorAll('.class-members-list .class-member') ?? [])].map((row) => (row.querySelector('input').checked ? 'v ' : '- ') + row.innerText.trim()),
       all: !all ? null : all.indeterminate ? 'some' : all.checked ? 'all' : 'none', count: box?.querySelector('.class-members-count')?.innerText ?? null,
-      other: box?.querySelector('.class-members-other')?.innerText ?? null, open: document.querySelector('.class-start button[type=submit]')?.disabled === false } })()`
-  const members = async () => { await sleep(150); return (await desk.evaluate(MEMBERS)) ?? { rows: [], all: null, count: null, other: null, open: false } }
+      open: document.querySelector('.class-start button[type=submit]')?.disabled === false } })()`
+  const members = async () => { await sleep(150); return (await desk.evaluate(MEMBERS)) ?? { rows: [], all: null, count: null, open: false } }
   const tick = (text) => desk.press(`[...document.querySelectorAll('.class-members-list .class-member')].find((row) => row.innerText.trim() === ${JSON.stringify(text)})?.querySelector('input')`, text)
   const ticked = (state) => state.rows.filter((row) => row.startsWith("v ")).map((row) => row.slice(2))
-  // 다른 선생님 담당 학생이 있는 반(seed의 1학년 1반): 그 학생은 체크 목록에 넣지 않고 그 아래에 한 줄로 알린다. 고를 학생이 없으면 '세션 열기'가 잠긴다
+  // 다른 계정의 학생 (F25-j, 결정 150): 둘째 계정으로 로그인해 3학년 9반 1번을 등록한다(이미 있으면 409, 그대로 둔다). 그 계정의 토큰은 이 요청에만 쓰고 저장하지 않는다
+  const theirs = await desk.evaluate(`(async () => {
+    const login = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ username: ${JSON.stringify(OTHER.email)}, password: ${JSON.stringify(PASSWORD)} }) })
+    if (!login.ok) return { login: login.status }
+    const made = await fetch('/api/students', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await login.json()).access_token }, body: ${JSON.stringify(JSON.stringify(OTHER.student))} })
+    return { login: login.status, made: made.status } })()`)
+  if (theirs?.login !== 200 || ![201, 409].includes(theirs.made)) throw new Error(`둘째 계정으로 학생을 등록하지 못함: ${JSON.stringify(theirs)}`)
+  await desk.go("/assess/class"); await desk.waitFor("document.querySelectorAll('.class-pick select').length === 2"); await sleep(300)
+  await desk.press(`${byText(".class-start .choice-name", "GAD-7")}?.closest('.choice').querySelector('input')`, "GAD-7")
+  const seatOf = `${OTHER.student.grade}-${OTHER.student.class_no}-${String(OTHER.student.number).padStart(2, "0")}`
   const roster = await desk.evaluate(authed("/api/students/roster"))
-  const taken = (one) => !one.is_mine && one.counselor_name !== null, numberOf = (one) => Number(one.display_code.split("-")[2])
-  const theirs = roster.find(taken)
-  if (!theirs) throw new Error("다른 선생님 담당 학생이 명단에 없음(seed 직후의 DB에서 돌려 주세요)")
-  const mates = roster.filter((one) => one.grade === theirs.grade && one.class_no === theirs.class_no).sort((a, b) => numberOf(a) - numberOf(b))
-  await choose(0, String(theirs.grade)); await sleep(200); await choose(1, String(theirs.class_no)); await desk.waitFor("!!document.querySelector('.class-members')", 4000)
-  const apart = await members()
-  const expected = { rows: mates.filter((one) => !taken(one)).map((one) => `v ${numberOf(one)}번 ${one.name}`).join(), other: `다른 선생님 담당: ${mates.filter(taken).map((one) => `${numberOf(one)}번 ${one.name}`).join(", ")}` }
-  check("학급 실시: 다른 선생님 담당 학생은 체크 목록에 넣지 않고 그 아래에 한 줄로 알린다(고를 학생이 없는 반은 '세션 열기'가 잠긴다)",
-    apart.rows.join() === expected.rows && apart.other === expected.other && (apart.rows.length > 0 || (apart.all === "none" && apart.count === "0명 선택" && !apart.open)), { apart, expected })
+  await choose(0, String(OTHER.student.grade)); await sleep(300)
+  const hidden = {
+    roster: roster.filter((one) => one.display_code === seatOf || one.name === OTHER.student.name || (!one.is_mine && one.counselor_name !== null)).length, // 내 명단에 그 학생도, 다른 계정의 어떤 학생도 없다
+    classes: await desk.evaluate("[...document.querySelectorAll('.class-pick select')[1].options].map((o) => o.value).filter(Boolean)"), // 3학년의 반 목록에 9반이 없다
+    page: await desk.evaluate("document.querySelector('.class-start').innerText"),
+    // 그 반으로 세션을 열려고 하면 명단이 없는 반과 똑같이 거절한다
+    opened: await desk.evaluate(`fetch('/api/class-sessions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('ieumnote.token') }, body: JSON.stringify({ assessment_id: 'gad_7', grade: ${OTHER.student.grade}, class_no: ${OTHER.student.class_no} }) }).then(async (r) => ({ status: r.status, detail: (await r.json()).detail }))`),
+    // 그 자리에 내가 등록하려 하면 자리가 차 있다는 것만 알린다(이름도, 누구의 학생인지도 없다)
+    seat: await desk.evaluate(`fetch('/api/students', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('ieumnote.token') }, body: ${JSON.stringify(JSON.stringify({ ...OTHER.student, name: "다른이름" }))} }).then(async (r) => ({ status: r.status, detail: (await r.json()).detail }))`),
+  }
+  check("학급 실시: 다른 계정의 학생은 내 명단에도 반 목록에도 없고, 화면 어디에도 '다른 선생님'이라는 말이 없다. 그 반은 명단이 없는 반과 똑같이 답하고, 그 자리는 '이미 있는 자리'라고만 알린다",
+    hidden.roster === 0 && !hidden.classes.includes(String(OTHER.student.class_no)) && hidden.classes.includes(CLASS) && !hidden.page.includes("다른 선생님") && !hidden.page.includes(OTHER.student.name)
+    && hidden.opened?.status === 409 && hidden.opened.detail.includes("명단이 없습니다") && hidden.seat?.status === 409 && hidden.seat.detail === "이미 있는 자리입니다.", hidden)
   await choose(0, GRADE); await sleep(200); await choose(1, CLASS); await desk.waitFor("!!document.querySelector('.class-members')", 4000)
   const names = [`${NUMBER}번 ${STUDENT.split(" ")[0]}`, ...EXTRA.map((one) => `${one.number}번 ${one.name}`)] // 21번 류한결, 22번 모가온, 23번 표다솜
   const first = await members()
@@ -320,6 +335,17 @@ try {
   await phone.go("/take"); const direct = await phone.waitFor(CODE_SCREEN, 5000)
   const bare = await phone.lines(".take-body")
   check("코드 없이 검사 화면의 주소(/take)를 열면 코드를 넣는 화면으로 간다", direct && (bare ?? "").startsWith("선생님이 알려 준 코드를 넣어 주세요."), { path: await phone.evaluate("location.pathname"), screen: bare })
+
+  // 학생 등록 화면 (F25-j): 다른 계정의 학생이 앉은 자리(위에서 둘째 계정이 등록한 3학년 9반 1번)에 등록하려 하면 자리가 차 있다는 것만 알린다.
+  // 그 학생은 내 학생 목록에 없으니 '학생 목록에서 검색' 링크를 붙이지 않는다. 상담사 창은 여기서 끝이라 고친 양식을 떠나지 않는다
+  await desk.go("/students/new"); await desk.waitFor("!!document.querySelector('.register-one input[name=name]')")
+  await desk.fill(".register-one input[name=name]", "다른이름"); await desk.fill(".register-one input[name=grade]", String(OTHER.student.grade))
+  await desk.fill(".register-one input[name=class_no]", String(OTHER.student.class_no)); await desk.fill(".register-one input[name=number]", String(OTHER.student.number))
+  await sleep(900) // 자리로 명단을 찾아보는 동안(찾지 못한다)
+  await desk.press("document.querySelector('.register-one button[type=submit]')", "등록"); await desk.waitFor("!!document.querySelector('.register-one .form-error')", 5000)
+  const seatRefused = await desk.evaluate("(() => { const line = document.querySelector('.register-one .form-error'); return { text: line?.innerText.trim() ?? null, link: !!line?.querySelector('a'), note: document.querySelector('.seat-note')?.innerText ?? null, path: location.pathname } })()")
+  check("학생 등록: 다른 계정의 학생이 앉은 자리는 '이미 있는 자리입니다.'라고만 나오고, 찾을 수 없는 학생을 찾으라는 '학생 목록에서 검색' 링크가 붙지 않는다",
+    seatRefused?.text === "이미 있는 자리입니다." && seatRefused.link === false && seatRefused.note === null && seatRefused.path === "/students/new", seatRefused)
 
   const bad = sizes.filter((one) => one.overflow > 0 || one.small.length > 0)
   check(`학생 기기의 화면 ${sizes.length}곳(휴대폰 ${PHONE.width}x${PHONE.height}, 터치)이 옆으로 넘치지 않고, 누르는 곳은 높이 40px에 폭 24px 이상이다`, bad.length === 0, bad.map((one) => `${one.screen}: 넘침 ${one.overflow}px ${one.small.join(", ")}`).join(" | "))

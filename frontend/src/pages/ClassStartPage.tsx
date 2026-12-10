@@ -10,7 +10,7 @@ import type { AssessmentListItem, RosterItem, SessionBrief } from "../types"
 // 반은 올해 명단(CSV)에 있는 것만 — 명단이 없으면 열 수 없다
 // 반을 고르면 그 반의 명단이 체크 목록으로 나온다 (F25-i, 결정 149). 처음에는 모두 체크되어 있고, 몇 명만 실시하려면 나머지의 체크를 푼다.
 // 체크를 하나도 풀지 않았으면 전처럼 반 전체로 연다. 풀었으면 체크한 학생만 보낸다(학생 기기의 번호 목록에도 그 학생들만 나온다).
-// 다른 선생님 담당 학생은 고를 수 없어 목록에 넣지 않고 그 아래에 한 줄로 알린다(전부터 참여하지 못했다). 여러 반의 학생을 한 세션에 섞지는 않는다
+// 명단은 서버가 내 학생과 담당 없는 학생만 준다(다른 계정의 학생은 오지 않는다. F25-j, 결정 150). 여러 반의 학생을 한 세션에 섞지는 않는다
 function ClassStartPage() {
   const navigate = useNavigate()
   const [roster, setRoster] = useState<RosterItem[] | null>(null)
@@ -83,11 +83,9 @@ function ClassStartPage() {
   }
   const grades = [...classesOf.keys()].sort((a, b) => a - b)
   const classes = grade === null ? [] : [...(classesOf.get(grade) ?? new Map<number, number>()).entries()].sort((a, b) => a[0] - b[0])
-  // 고른 반의 명단(출석번호 순)을 고를 수 있는 학생과 다른 선생님 담당 학생으로 나눈다
+  // 고른 반의 명단(출석번호 순)
   const numberOf = (one: RosterItem) => Number(one.display_code.split("-")[2])
-  const inClass = grade === null || classNo === null ? [] : roster.filter((one) => one.grade === grade && one.class_no === classNo).sort((a, b) => numberOf(a) - numberOf(b))
-  const members = inClass.filter((one) => one.is_mine || one.counselor_name === null)
-  const others = inClass.filter((one) => !members.includes(one))
+  const members = grade === null || classNo === null ? [] : roster.filter((one) => one.grade === grade && one.class_no === classNo).sort((a, b) => numberOf(a) - numberOf(b))
   const checked = members.filter((one) => !unchecked.includes(one.id))
 
   return (
@@ -128,8 +126,8 @@ function ClassStartPage() {
             </label>
           </div>
           {/* 그 반의 명단 (F25-i): 처음에는 모두 체크. 맨 위의 '전체'로 한꺼번에 체크하거나 푼다 */}
-          {inClass.length > 0 && (
-            <div className="class-members" role="group" aria-labelledby="class-members-title" aria-describedby={others.length > 0 ? "class-members-other" : undefined}>
+          {members.length > 0 && (
+            <div className="class-members" role="group" aria-labelledby="class-members-title">
               <div className="class-members-head">
                 <span id="class-members-title" className="class-members-title">학생</span>
                 <label className="class-member class-member-all">
@@ -137,9 +135,8 @@ function ClassStartPage() {
                     ref={everyone}
                     type="checkbox"
                     aria-controls="class-members-list"
-                    checked={members.length > 0 && checked.length === members.length}
+                    checked={checked.length === members.length}
                     data-some={checked.length > 0 && checked.length < members.length}
-                    disabled={members.length === 0}
                     onChange={(e) => setUnchecked(e.target.checked ? [] : members.map((one) => one.id))}
                   />
                   <span>전체</span>
@@ -158,7 +155,6 @@ function ClassStartPage() {
                   </label>
                 ))}
               </div>
-              {others.length > 0 && <p id="class-members-other" className="muted class-members-other">다른 선생님 담당: {others.map((one) => `${numberOf(one)}번 ${one.name}`).join(", ")}</p>}
             </div>
           )}
         </fieldset>

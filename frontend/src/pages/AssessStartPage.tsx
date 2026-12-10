@@ -34,7 +34,7 @@ const DRAWINGS: { kind: DrawingKind; meta: string }[] = [
 const DRAWING_PREFIX = "drawing:"
 const PARENTS = [HOME, STUDENT_LIST, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f)
 
-// 고르기 목록의 한 줄: 내 담당 학생(위험도)과 담당 없는 학생('담당 없음' — 검사를 시작하면 내 학생이 된다, 결정 17). 다른 선생님의 학생은 목록에 없다(서버가 404)
+// 고르기 목록의 한 줄: 내 담당 학생(위험도)과 담당 없는 학생('담당 없음' — 검사를 시작하면 내 학생이 된다, 결정 17). 다른 계정의 학생은 서버가 주지 않는다
 type Candidate = { id: number; display_code: string; name: string; meta: string }
 
 // 검사 시작 화면(⑩): 학생 · 검사 · 실시 방식을 고르고 시작한다 (design/AssessStart.dc.html)
@@ -84,7 +84,7 @@ function AssessStartPage() {
         const mineIds = new Set(myStudents.map((one) => one.id))
         const candidates: Candidate[] = [
           ...myStudents.map((one) => ({ id: one.id, display_code: one.display_code, name: one.name, meta: one.latest_case ? RISK_LABEL[one.latest_case.risk_level] : "케이스 없음" })),
-          ...roster.filter((one) => one.counselor_name === null && !mineIds.has(one.id))
+          ...roster.filter((one) => !one.is_mine && !mineIds.has(one.id))
             .map((one) => ({ id: one.id, display_code: one.display_code, name: one.name, meta: "담당 없음" })),
         ]
         setStudents(candidates)

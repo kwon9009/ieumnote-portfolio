@@ -126,7 +126,7 @@ for (let i = 0; i < 6; i++) await post(`/api/students/${haru.id}/drawing-records
 const session = await post("/api/class-sessions", { assessment_id: phqa.id, grade: 1, class_no: 1 })
 const joinFails = fails.length
 if (session?.code) for (let n = 1; n <= 18; n++) await call("POST", `/api/class/${session.code}/join`, { number: n })
-fails.length = joinFails   // 다른 선생님 담당 학생은 들어오지 못한다. 실패로 세지 않는다
+fails.length = joinFails   // 명단에 없는 번호(다른 계정의 학생이 있는 번호도 같다)는 들어오지 못한다. 실패로 세지 않는다
 const detail = await get(`/api/cases/${haru.latest_case.id}`)
 const target = detail?.notes?.find((n) => n.kind === "student" && !n.pre_intake)
 if (target) await post(`/api/notes/${target.id}/transcript/typed`, { text: Array.from({ length: 240 }, (_, i) => `${i % 2 ? "학생" : "상담사"}: ${para(i % 9 === 0 ? 600 : 70, i)}`).join(String.fromCharCode(10)) })

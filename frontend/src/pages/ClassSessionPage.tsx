@@ -100,7 +100,6 @@ function Row({ row, itemCount, over }: { row: SessionRow; itemCount: number; ove
       <span>{row.name}</span>
       <span>
         {row.status === "none" && "-"}
-        {row.status === "other" && <span className="muted">다른 선생님 담당</span>}
         {row.status === "joined" && !over && `답하는 중, ${row.seen_count} / ${itemCount}문항`}
         {/* 끝난 세션에서 마치지 못한 학생 (F23-l): 그 실시의 기록으로 간다. 지금까지의 답이 보이고 '이어서 실시'로 마칠 수 있다 */}
         {row.status === "joined" && over && row.run_id !== null && <Link to={`/runs/${row.run_id}`}>마치지 못함, {row.seen_count} / {itemCount}문항</Link>}

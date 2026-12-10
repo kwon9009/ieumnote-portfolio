@@ -524,8 +524,8 @@ def test_startup_check_asks_for_the_missing_migration(tmp_path, monkeypatch):
     """이행을 빼먹고 새 코드로 켜면(값은 모두 암호문인데 단계가 코드보다 낮음) '없는 칸' traceback이 아니라 upgrade 문장 — 코드가 모르는 단계는 '코드를 받으라'(F9-a)"""
     monkeypatch.setattr(check_encryption, "APP_ENV", "dev")
     head, known = check_encryption.migration_head()
-    assert head == "d8e9f0a1b2c3" and "e1f2a3b4c5d6" in known and "f2a3b4c5d6e7" in known and "b5c6d7e8f9a0" in known
-    for name, step, said in (("old", "e1f2a3b4c5d6", "이행 단계(e1f2a3b4c5d6)가 지금 코드(d8e9f0a1b2c3)보다 낮습니다"), ("now", head, None),
+    assert head == "f0a1b2c3d4e5" and "e1f2a3b4c5d6" in known and "f2a3b4c5d6e7" in known and "b5c6d7e8f9a0" in known
+    for name, step, said in (("old", "e1f2a3b4c5d6", "이행 단계(e1f2a3b4c5d6)가 지금 코드(f0a1b2c3d4e5)보다 낮습니다"), ("now", head, None),
                              ("newer", "f0e9d8c7b6a5", "모르는 이행 단계(f0e9d8c7b6a5)")):
         engine = make_db(tmp_path, f"{name}.db")
         mark_step(engine, step)
@@ -584,7 +584,7 @@ def test_one_unreadable_value_gives_a_plain_message_and_home_still_opens(client,
     with sqlite3.connect(tmp_path / "test.db") as con:
         con.execute("UPDATE session_notes SET content = ? WHERE id = 1", (SECRET,))
         con.execute("UPDATE cases SET summary = ? WHERE id = 2", (SECRET,))   # 홈 표에 있는 케이스의 요약
-        con.execute("UPDATE students SET concern_group = ? WHERE name = '문소율'", (SECRET,))   # 다른 상담사의 학생
+        con.execute("UPDATE students SET concern_group = ?, counselor_id = NULL WHERE name = '문소율'", (SECRET,))   # 명단에만 있는 학생(담당 없음): 내 목록에는 없고 전교생 명단에는 있다
     assert client.get("/api/dashboard", headers=headers).status_code == 200
     assert client.get("/api/students", headers=headers).status_code == 200
     roster = client.get("/api/students/roster", headers=headers)

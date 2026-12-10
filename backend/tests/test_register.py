@@ -120,14 +120,16 @@ def test_create_on_a_roster_seat_with_the_same_name_registers_that_student(clien
 
 
 def test_create_on_a_seat_that_is_already_mine_or_someone_elses_is_409(client, login_as, db):
-    """같은 이름이라도 이미 내 학생이면 '이미 등록한 학생', 다른 상담사의 학생이면 누구 담당인지 — 둘 다 409이고 아무것도 바뀌지 않는다."""
+    """같은 이름이라도 이미 내 학생이면 '이미 등록한 학생', 다른 계정의 학생이면 '이미 있는 자리'라고만(이름도 담당도 알리지 않는다, F25-j) — 둘 다 409이고 아무것도 바뀌지 않는다."""
     me = login_as(ME)
 
     mine = client.post("/api/students", json={"name": "강하루", "grade": 2, "class_no": 1, "number": 7}, headers=me)
     others = client.post("/api/students", json={"name": "문소율", "grade": 1, "class_no": 1, "number": 2}, headers=me)
 
     assert (mine.status_code, mine.json()["detail"]) == (409, "이미 등록한 학생입니다: 강하루 2-1-07")
-    assert (others.status_code, others.json()["detail"]) == (409, "다른상담사 선생님이 담당하는 학생입니다: 문소율 1-1-02")
+    renamed = client.post("/api/students", json={"name": "다른이름", "grade": 1, "class_no": 1, "number": 2}, headers=me)  # 그 자리에 다른 이름으로
+    assert (others.status_code, others.json()["detail"]) == (409, "이미 있는 자리입니다.")
+    assert (renamed.status_code, renamed.json()["detail"]) == (409, "이미 있는 자리입니다.")
     assert db.query(AuditLog).filter(AuditLog.action.in_(["create_student", "claim_student", "update_student"])).count() == 0
 
 
@@ -259,7 +261,7 @@ def test_csv_without_the_required_headers_is_rejected(client, login_as):
 # ── 전교생 찾기 ─────────────────────────────────────────────
 
 def test_roster_lists_everyone_this_year_with_their_counselor(client, login_as, db):
-    """전교생 찾기: 내 학생 · 남의 학생 · 담당 없는 학생이 모두 자리순으로, 담당 상담사 이름과 함께. q는 이름 또는 자리의 일부."""
+    """전교생 찾기: 내 학생과 담당 없는 학생이 자리순으로. 다른 계정의 학생(문소율 1-1-02)은 없다 (F25-j, 결정 150). q는 이름 또는 자리의 일부."""
     me = login_as(ME)
     add_unassigned(db, "홍길동", "1-1-09")
 
@@ -268,24 +270,26 @@ def test_roster_lists_everyone_this_year_with_their_counselor(client, login_as, 
     by_seat = client.get("/api/students/roster", params={"q": "2-1"}, headers=me).json()
 
     assert [(row["display_code"], row["name"], row["counselor_name"], row["is_mine"]) for row in everyone] == [
-        ("1-1-02", "문소율", "다른상담사", False), ("1-1-09", "홍길동", None, False), ("1-2-09", "임시우", "테스트상담사", True),
+        ("1-1-09", "홍길동", None, False), ("1-2-09", "임시우", "테스트상담사", True),
         ("2-1-07", "강하루", "테스트상담사", True), ("2-3-11", "정우주", "테스트상담사", True), ("3-2-12", "서도담", "테스트상담사", True),
         ("3-3-21", "류한결", "테스트상담사", True)]
     assert [row["name"] for row in by_name] == ["강하루"]
     assert [row["display_code"] for row in by_seat] == ["2-1-07"]
+    assert client.get("/api/students/roster", params={"q": "문소율"}, headers=me).json() == []  # 이름으로 찾아도 없다
+    assert [row["name"] for row in client.get("/api/students/roster", headers=login_as(OTHER)).json()] == ["문소율", "홍길동"]  # 그 계정에는 자기 학생과 담당 없는 학생
     assert db.query(AuditLog).filter(AuditLog.action.like("%roster%")).count() == 0  # 점수가 없는 명단 — 열람 기록 없음
 
 
 def test_roster_rows_carry_no_sensitive_fields(client, login_as, db):
-    """열람 기록 없이 모든 상담사에게 가는 명단이라 누구인지 · 자리 · 담당만 — 남의 학생의 관심군 · 자살위험 · 동의 · 나이는 실리지 않는다 (F4-1)."""
+    """열람 기록 없이 가는 명단이라 누구인지 · 자리 · 담당만 — 담당 없는 학생의 관심군 · 자살위험 · 동의 · 나이는 실리지 않는다 (F4-1)."""
     me = login_as(ME)
-    soyul = student_named(db, "문소율")  # 다른 상담사의 학생
-    soyul.concern_group, soyul.suicide_risk, soyul.birth_date = "priority", True, date(2013, 4, 2)
+    free = db.get(Student, add_unassigned(db, "홍길동", "1-1-09"))  # 명단에만 있는 학생
+    free.concern_group, free.suicide_risk, free.birth_date = "priority", True, date(2013, 4, 2)
     db.commit()
 
     rows = client.get("/api/students/roster", headers=me).json()
 
-    assert len(rows) == 6
+    assert len(rows) == 6  # 내 학생 다섯과 담당 없는 학생 하나. 다른 계정의 학생은 없다 (F25-j)
     assert all(set(row) == {"id", "display_code", "name", "grade", "class_no", "counselor_name", "is_mine"} for row in rows)
 
 

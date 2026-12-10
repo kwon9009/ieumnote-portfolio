@@ -706,7 +706,7 @@ export type RosterItem = {
     name: string
     grade: number
     class_no: number                // 학년 · 반으로 거를 때
-    counselor_name: string | null   // 담당 상담사 이름. null = 담당 없음(명단에만 있다) — 등록하거나 접수 · 검사 · 일정을 시작하면 내 학생 (결정 17 · 93)
+    counselor_name: string | null   // 담당 상담사 이름(내 이름). null = 담당 없음(명단에만 있다) — 등록하거나 접수 · 검사 · 일정을 시작하면 내 학생 (결정 17 · 93). 다른 계정의 학생은 오지 않는다 (F25-j)
     is_mine: boolean
 }
 
@@ -767,7 +767,7 @@ export type GoOut = {
     expires_at: string | null
     class_label: string | null      // "2학년 1반"
     assessment_name: string | null
-    numbers: { number: number; status: "none" | "joined" | "done" | "other" }[] | null  // 출석번호와 상태 — 이름은 없다
+    numbers: { number: number; status: "none" | "joined" | "done" }[] | null  // 출석번호와 상태 — 이름은 없다
 }
 
 // ── 학급 실시 (F7, schemas/classroom.py) ──
@@ -779,7 +779,7 @@ export type SessionRow = {
     name: string
     student_id: number
     run_id: number | null
-    status: "none" | "joined" | "done" | "other"   // 안 함 · 답하는 중 · 제출 · 다른 선생님 담당
+    status: "none" | "joined" | "done"   // 안 함, 답하는 중, 제출
     seen_count: number
     total_score: number | null
     band_label: string | null

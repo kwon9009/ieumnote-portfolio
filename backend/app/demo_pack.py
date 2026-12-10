@@ -57,8 +57,26 @@ def pick_type(kind: str, hint: str) -> str | None:
     return allowed[0]
 
 
+ROSTER_CLASS = 10  # 학생이 이만큼 있는 반은 명단이 있는 반으로 본다
+
+
 def free_seats(db: Session, year: int, rng: random.Random, count: int) -> list[tuple[int, int, int]]:
+    """비어 있는 자리 count개. 학교에 반 명단이 있으면(seed의 시연 학교, F25-j) 그 반들의 끝 번호 뒤에 이어 붙인다:
+    체험 계정의 학생도 명단이 있는 반의 학생이 되고, 한두 명뿐인 반이 따로 생기지 않는다. 명단이 없는 학교면 전처럼 1~3학년 1~8반 1~30번에서 고른다."""
     taken = {(row.grade, row.class_no, row.number) for row in db.query(Student.grade, Student.class_no, Student.number).filter(Student.school_year == year)}
+    last: dict[tuple[int, int], int] = {}
+    size: dict[tuple[int, int], int] = {}
+    for grade, class_no, number in taken:
+        last[(grade, class_no)] = max(last.get((grade, class_no), 0), number)
+        size[(grade, class_no)] = size.get((grade, class_no), 0) + 1
+    classes = sorted(key for key, members in size.items() if members >= ROSTER_CLASS)
+    if classes:
+        seats = []
+        for _ in range(count):
+            key = rng.choice(classes)
+            last[key] += 1
+            seats.append((*key, last[key]))
+        return seats
     seats = []
     tries = 0
     while len(seats) < count and tries < 5000:

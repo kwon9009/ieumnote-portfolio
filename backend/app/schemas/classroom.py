@@ -19,7 +19,7 @@ class SessionRow(BaseModel):
     name: str
     student_id: int
     run_id: int | None  # 참여했으면 그 실시
-    status: Literal["none", "joined", "done", "other"]  # 안 함 · 답하는 중 · 제출 · 다른 선생님 담당(참여 못 함)
+    status: Literal["none", "joined", "done"]  # 안 함, 답하는 중, 제출
     seen_count: int
     total_score: int | None  # 제출한 줄만
     band_label: str | None

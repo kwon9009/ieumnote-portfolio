@@ -32,7 +32,7 @@ NEW_ONLY_AFTER = "새로 등록(명단에서 빠짐)"   # 홈 메모 — 복구�
 BACK = "다시 나타남"
 # 표 이름을 상담사 말로 — 못 읽은 표를 알릴 때
 TABLE_NAME = {"students": "학생 명단", "counselors": "상담사 계정", "cases": "케이스", "session_notes": "일지", "assessment_runs": "검사",
-              "risk_alerts": "위기 알림", "schedule_items": "일정", "external_results": "외부 결과", "memos": "메모", "assessments": "검사 목록"}
+              "risk_alerts": "위기 알림", "schedule_items": "일정", "external_results": "외부 결과", "memos": "메모", "assessments": "검사 목록", "student_enrollments": "학적 이력"}
 # 표마다 같은 줄을 가리키는 칸(만든 시각) — 계정은 이메일로 맞춘다
 TABLES = {
     "counselors": ("counselors", "email"),
@@ -48,6 +48,10 @@ TABLES = {
 SECRET = {"students": ("suicide_risk", "concern_group"), "cases": ("risk_level",)}   # 위험 표시 — 이 키로 못 풀면 따로 알린다
 KEPT = {"risk_alerts": ("acknowledged_by", "acknowledged_at")}   # 복구가 옮겨 주는 칸(restores.keep_acks) — 견주지 않는다
 CARRIED = ("audit_logs", "memos", "sqlite_sequence")   # 복구가 옮겨 붙이거나 맞추는 표 — 확인 글자에도 넣지 않는다
+# 학적 이력(F25-l)의 자리 칸은 학생의 등록과 자리 바뀜을 따라 적힌다(models의 학생 이벤트). 그 변화는 학생마다의 줄('새로 등록', '자리')이 이미 알린다.
+# 그래서 이 표는 손으로 적는 값(재학이 아닌 상태, 날짜)이 있는 줄만 견준다. {hint} 자리에는 상한 색인을 타지 않게 하는 말이 들어간다
+HAND_WRITTEN = {"student_enrollments": "SELECT student_id, school_year, status, started_on, ended_on FROM student_enrollments {hint} "
+                                       "WHERE status != 'enrolled' OR started_on IS NOT NULL OR ended_on IS NOT NULL ORDER BY student_id, school_year"}
 
 
 @dataclass
@@ -422,12 +426,13 @@ def _other_tables(cur: sqlite3.Connection, new: sqlite3.Connection, unread: list
     for (table,) in new.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"):
         if table in known:
             continue
+        query = HAND_WRITTEN.get(table, f"SELECT * FROM {table} {{hint}} ORDER BY rowid")
         try:
-            mine = cur.execute(f"SELECT * FROM {table} NOT INDEXED ORDER BY rowid").fetchall()
+            mine = cur.execute(query.format(hint="NOT INDEXED")).fetchall()
         except sqlite3.DatabaseError:
             unread.append(table)
             continue
-        if mine != new.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall():
+        if mine != new.execute(query.format(hint="")).fetchall():
             differ.append(table)
     return differ
 

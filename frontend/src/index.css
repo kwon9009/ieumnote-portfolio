@@ -2796,7 +2796,7 @@ a.history-row:hover,
   color: var(--ink);
 }
 
-/* 자리 줄 아래 한 줄 (F18-g): 명단에서 찾은 같은 자리의 학생 — 등록하면 담당이 되는 명단 학생 · 이미 등록한 학생 · 다른 선생님 학생 */
+/* 자리 줄 아래 한 줄 (F18-g): 명단에서 찾은 같은 자리의 학생 — 등록하면 담당이 되는 명단 학생 · 이미 등록한 학생 */
 .seat-note {
   margin: 0;
   font-size: calc(14px + var(--type-up));
@@ -4074,10 +4074,6 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 .class-row[data-status="done"] {
   background: var(--paper);
-}
-
-.class-row[data-status="other"] {
-  color: var(--ink-faint);
 }
 
 /* 학생 PC의 출석번호 고르기: 손가락으로 누르기 좋게 큼직하게 */
@@ -7686,11 +7682,6 @@ p.assess-sheet {
     font-size: calc(15px + var(--type-up));
     color: var(--ink);
     cursor: pointer;
-  }
-
-  .app-main .class-members-other {
-    margin: 8px 0 0;
-    font-size: calc(14px + var(--type-up));
   }
 
   /* 검사 이력: 칸의 폭을 줄마다 같게 두고, 긴 검사 이름은 두 줄까지만 보인다(전체 이름은 title로 뜨고, 누르면 결과 화면이다) */

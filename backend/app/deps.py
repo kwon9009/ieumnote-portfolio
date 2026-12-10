@@ -35,9 +35,15 @@ def get_current_counselor(
 
     return counselor
 
+def mine_or_unassigned_of(counselor_id: int):
+    """학생 권한 필터 (결정 17): 그 상담사의 학생이거나 아직 담당이 없는 학생. 다른 계정의 학생은 걸러진다. 있다는 것도 알려 주지 않는다.
+    학생 한 명의 주소뿐 아니라 전교생 명단과 학급 실시의 반 명단도 이 필터를 쓴다 (F25-j, 결정 150)."""
+    return or_(Student.counselor_id == counselor_id, Student.counselor_id.is_(None))
+
+
 def mine_or_unassigned(counselor: Counselor):
-    """학생 권한 필터 (결정 17): 내 학생이거나 아직 담당이 없는 학생. 남의 담당 학생은 걸러진다 — 있다는 것도 알려 주지 않는다."""
-    return or_(Student.counselor_id == counselor.id, Student.counselor_id.is_(None))
+    """로그인한 상담사로 거르는 같은 필터."""
+    return mine_or_unassigned_of(counselor.id)
 
 
 def claim_student(db: Session, student: Student, counselor: Counselor) -> None:
