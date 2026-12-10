@@ -4,13 +4,15 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-from ..services.roster import check_birth_date, check_consent_date, check_phone
+from ..services.roster import check_birth_date, check_consent_date, check_ended_on, check_phone
 
 # 연락처 묶음 (F9-a2-②, 결정 54) — 학생 연락처 · 보호자(여러 명) · 연계기관 이력. 전부 암호 칸(models.Student). 상담확인서 · 의뢰서 · 위기 명단 · 정행특 대장(F9-b)의 재료
 AgencyKind = Literal["wee_center", "mental_health", "youth_center", "hospital", "protection", "other"]  # Wee센터 · 정신건강복지센터 · 청소년상담복지센터 · 병원 · 경찰 · 아동보호 · 기타
 Phone = Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)]
 Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)]
 MAX_GUARDIANS = 5
+# 학적 상태 (F25-m, 결정 153): 재학, 전출, 휴학, 면제, 유예, 제적, 자퇴, 퇴학, 졸업(models.ENROLLMENT_STATUSES, 지침 별표 7의 용어). 값은 학적 이력의 지금 학년도 줄에 있다(models.Student.status). 재학이 아니면 화면이 '지난 학생'으로 다룬다
+StudentStatus = Literal["enrolled", "transferred", "on_leave", "exempted", "deferred", "removed", "withdrawn", "expelled", "graduated"]
 MAX_AGENCIES = 20
 
 
@@ -58,6 +60,14 @@ class LatestRunOut(BaseModel):
     finished_at: datetime | None
 
 
+class EnrollmentLine(BaseModel):
+    """학적 이력의 한 줄 (F25-o, 결정 155): 그 학년도의 자리와 학적. 학생 한 명에 학년도마다 한 줄이다(models.StudentEnrollment)."""
+    school_year: int
+    display_code: str  # 그해의 자리 '1-3-04'
+    status: StudentStatus  # 그해의 학적. 진급한 학생의 지난 줄은 재학으로 남는다
+    ended_on: date | None  # 전출일, 졸업일처럼 그 줄에 적은 날
+
+
 class StudentListItem(BaseModel):
     """학생 목록 · 홈 담당 학생 표의 한 줄 (services/student_rows). 케이스가 한 번도 없던 학생은 latest_case가 null."""
     id: int
@@ -70,10 +80,12 @@ class StudentListItem(BaseModel):
     suicide_risk: bool  # 같은 검사의 자살위험 — 표의 '자살위험' 칸
     consent_at: date | None  # 상담 동의일 (P5-6) — null = 확인 전
     under_14: bool  # 생년월일 기준 오늘 만 14세 미만 — 보호자 동의만 (모르면 false)
+    status: StudentStatus  # 학적 상태 (F25-m): 재학이 아니면 지난 학생. 목록의 탭과 이름 뒤의 글자가 쓴다
     latest_case: CaseSummary | None  # 케이스가 한 번도 없던 학생은 null
     latest_run: LatestRunOut | None  # 최근 검사 (4-4: 학생 목록도 홈과 같은 칸)
     last_note_at: datetime | None  # 가장 최근 상담일지의 상담 일시 (케이스 전체에서)
     next_schedule_at: datetime | None  # 앞으로 잡힌 가장 가까운 일정
+    enrollments: list[EnrollmentLine] = []  # 학적 이력, 늦은 학년도부터 (F25-o): 학생 목록이 '학년도 고르기'에 쓴다(그해에 다닌 학생을 그해의 자리로). 홈의 표에는 싣지 않는다(빈 목록)
 
 class StudentBrief(BaseModel):
     """다른 모양 안에 함께 싣는 학생 기본 정보 (케이스 상세 등). 화면은 늘 '강하루 2-1-07' 한 묶음으로 보인다 (format.studentLabel)."""
@@ -85,6 +97,7 @@ class StudentBrief(BaseModel):
     suicide_risk: bool
     consent_at: date | None  # 상담 동의일 (P5-6, 결정 22) — null = 확인 전, 머리의 '상담 동의 확인 전' 태그
     under_14: bool  # 생년월일 기준 오늘 만 14세 미만 — 보호자(법정대리인) 동의만 받을 수 있다(법 제22조의2); 생년월일을 모르면 false. 태그가 '보호자 동의 확인 전'이 된다
+    status: StudentStatus  # 학적 상태 (F25-m): 재학이 아니면 머리의 이름 옆에 '전출' 같은 글자가 붙는다
 
 
 class StudentWithCase(StudentBrief):
@@ -108,6 +121,8 @@ class StudentDetail(StudentBrief):
     memo: str | None = None  # 학생 메모
     recording_consent_at: date | None = None  # 보호자 녹음 동의일 (F12, 가이드 p.18) — null = 확인 전, 축어록 음성을 올릴 수 없다
     recording_consent_note: str | None = None  # 녹음 동의의 목적 · 활용 범위 · 보관 기간 한 줄
+    ended_on: date | None = None  # 전출일, 졸업일처럼 학적이 바뀐 날 (F25-m). 재학이면 늘 비어 있고, 날짜를 모르면 비워 둘 수 있다
+    enrollments: list[EnrollmentLine] = []  # 학적 이력, 늦은 학년도부터 (F25-o): 학생 정보 창이 두 줄 이상일 때 보여 주고, 잘못 생긴 줄을 지운다
 
 
 class RosterItem(BaseModel):
@@ -120,6 +135,7 @@ class RosterItem(BaseModel):
     class_no: int  # 학년 · 반으로 거를 때 (F4 학년 칩)
     counselor_name: str | None  # 담당 상담사 이름(내 이름). null = 담당 없음(명단에만 있다) — 등록하거나 첫 행동을 하면 담당이 된다 (결정 17 · 93). 다른 계정의 학생은 명단에 없다 (F25-j)
     is_mine: bool
+    status: StudentStatus  # 학적 (F25-m): 명단은 재학 중인 학생만 싣지만, past=true로 받으면 지난 학생이 '전출' 같은 값과 함께 온다
 
 
 class IntakeFields(BaseModel):
@@ -182,6 +198,14 @@ class StudentUpdate(IntakeFields):
     class_no: int | None = Field(default=None, ge=1, le=50)
     number: int | None = Field(default=None, ge=1, le=99)
     birth_date: date | None = None
+    # 학적 (F25-m, 결정 153): 지금 학년도의 학적 줄에 적힌다. 상태를 재학으로 보내면 끝난 날은 비워진다. 등록(StudentCreate)은 받지 않는다(새 학생은 재학)
+    status: StudentStatus | None = None
+    ended_on: date | None = None  # null을 보내면 비운다
+
+    @field_validator("ended_on")
+    @classmethod
+    def ended_on_in_range(cls, value: date | None) -> date | None:
+        return check_ended_on(value)
 
     @field_validator("name")
     @classmethod
@@ -195,16 +219,52 @@ class StudentUpdate(IntakeFields):
 
 
 class CsvConflict(BaseModel):
-    """CSV의 한 줄이 이미 있는 자리인데 이름이 다르다 — 쓰지 않고 알려 준다. 상담사가 어느 쪽이 맞는지 보고 고친다."""
+    """CSV의 한 줄을 넣지 않고 알려 준다. 상담사가 어느 쪽이 맞는지 보고 고친다. kind가 까닭이다 (F25-n).
+    seat: 이미 있는 자리인데 이름이 다르다(existing_name. 다른 계정의 학생이 앉은 자리면 비운다, 결정 150).
+    previous_name: 지난해 자리(previous_code)의 학생 이름(existing_name)이 이 줄과 다르다.
+    moved: 지난해 그 자리의 학생이 이미 다른 자리(previous_code)로 이어져 있다.
+    occupied: 새 자리에 같은 이름의 학생이 이미 등록되어 있어(담당이나 기록이 있다) 지난해 자리(previous_code)의 학생과 잇지 못한다."""
     line: int
     display_code: str
     name: str
-    existing_name: str
+    existing_name: str | None
+    kind: Literal["seat", "previous_name", "moved", "occupied"] = "seat"
+    previous_code: str | None = None
+
+
+class CsvCandidate(BaseModel):
+    """확인할 줄의 후보: 이름이 같은 지난해 학생 (F25-n). 내 학생이거나 담당 없는 학생뿐이다.
+    한 학년 아래의 학생이고(진급), 그런 학생이 없는 줄에서는 같은 학년의 학생이다(유급)."""
+    id: int
+    name: str
+    display_code: str  # 지난해의 자리
+    status: StudentStatus
+    leaving: bool  # 새 명단에 없어 졸업으로 바뀔 학생이기도 하다(CsvGraduating의 count에 들어 있다). 같은 학생으로 고르면 졸업하지 않는다
+
+
+class CsvPending(BaseModel):
+    """같은 학생인지 상담사가 골라야 하는 줄 (F25-n): 이전 자리로 잇지 못했는데 이름이 같은 지난해 학생이 있다."""
+    line: int
+    name: str
+    display_code: str  # 새 자리
+    candidates: list[CsvCandidate]
+
+
+class CsvGraduating(BaseModel):
+    """새 명단에 없는 지난해 맨 위 학년의 학생 수 (F25-n): 올릴 때 한꺼번에 졸업으로 바꿀 수 있다."""
+    school_year: int  # 그 학생들이 있는 학년도(명단의 학년도보다 하나 앞)
+    grade: int
+    count: int
 
 
 class CsvResult(BaseModel):
     """CSV 일괄 등록 결과 (4-9-b): 추가 N · 건너뜀 N(같은 자리 · 같은 이름) · 겹침 목록. dry_run이면 세어 본 것뿐."""
-    school_year: int  # 화면에서 고른 학년도(안 고르면 올해) — 학년도 칸을 비운 줄에 적용됐다. 화면이 "2026학년도"를 말할 수 있게 (결정 61)
+    school_years: list[int]  # 줄들이 실제로 들어가는 학년도, 작은 것부터. 화면이 "2027학년도"를 말할 수 있게 (결정 61). 화면에서 고른 학년도는 학년도 칸을 비운 줄에만 적용되므로, 칸에 다른 해를 적은 명단이면 그 해다 (F25-n)
     added: int
     skipped: int
     conflicts: list[CsvConflict]
+    # 새 학년도 명단으로 잇기 (F25-n, 결정 154)
+    linked: int  # 지난해 학생과 이어 새 자리로 옮긴 줄. 학생은 같은 학생으로 남고 기록이 이어진다
+    to_confirm: list[CsvPending]  # 세어 보기(dry_run)에서만: 같은 학생인지 골라야 하는 줄. 고르기 전에는 added에도 linked에도 세지 않는다
+    graduating: CsvGraduating | None  # 세어 보기에서만: 새 명단에 없는 지난해 맨 위 학년의 학생(없으면 null)
+    graduated: int  # 올릴 때 졸업으로 적은 학생 수

@@ -166,3 +166,19 @@ def test_monthly_report_counts_logins_and_flags_failures_and_off_hours(client, d
     assert "  업무 시간 밖 로그인 10-01 00:00" in text_out and "  업무 시간 밖 로그인 10-05 23:10" in text_out
     assert "  로그인 실패 10-06 10:00 nobody@school.kr → (없는 계정), 접속지 10.0.0.9" in text_out
     assert report(db, "2026-08").endswith("[로그인, 로그아웃, 실패]\n  없음\n\n[열람, 처리]\n  없음\n\n[눈여겨볼 것]\n  없음")
+
+
+def test_monthly_report_lists_prints_with_the_seal(client, db):
+    """직인 그림을 넣어 인쇄한 일은 줄마다 보여 준다(F25-q, 결정 157): 언제, 누가, 어느 서류. 학교의 관인인쇄용지 관리대장에 옮겨 적을 수 있게.
+    그런 일이 없는 달의 점검 글에는 이 구역이 없다(전과 같다)."""
+    me = db.query(Counselor).filter_by(email="test@school.kr").one()
+    db.add(AuditLog(counselor_id=me.id, action="print_seal", target_type="settings", target_id=None, detail="상담 사실 확인서", created_at=datetime(2026, 10, 7, 5, 2)))    # 10-07 14:02 KST
+    db.add(AuditLog(counselor_id=me.id, action="print_seal", target_type="settings", target_id=None, detail="상담관리대장", created_at=datetime(2026, 10, 31, 15, 0)))     # 11-01 00:00 KST, 다음 달
+    db.commit()
+
+    october = report(db, "2026-10")
+
+    assert f"\n\n[직인을 넣은 인쇄]\n  10-07 14:02 {me.name} <{me.email}>: 상담 사실 확인서\n\n[눈여겨볼 것]" in october
+    assert f"  {me.name} <{me.email}>: print_seal 1" in october   # 건수는 '열람, 처리'에도 그대로 있다
+    assert "상담관리대장" not in october and f"  11-01 00:00 {me.name} <{me.email}>: 상담관리대장" in report(db, "2026-11")
+    assert "[직인을 넣은 인쇄]" not in report(db, "2026-08")

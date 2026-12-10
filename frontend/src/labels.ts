@@ -1,6 +1,9 @@
+// 케이스와 학생 화면을 인쇄한 서류의 제목 (CaseSheet). 직인을 넣어 인쇄한 기록의 서류 이름으로도 쓴다 (F25-q)
+export const CASE_SHEET_TITLE = "상담 및 검사 기록"
+
 // 서버가 보내는 값(영어) -> 화면에 보일 문구(한국어). 학생 목록 · 케이스 · 검사 결과 화면이 같이 쓴다
 // Record<A, B> : A의 모든 값마다 B가 하나씩 - 하나라도 빠지면 TypeScript가 빨간 줄로 알려 준다
-import type { AgencyKind, AlertLevel, CaseStatus, ConcernGroup, ConsentBy, Formulation, LicenseSource, NoteKind, NoteMethod, RiskLevel, RunMode, ScheduleKind, ScheduleRelation, Speaker, TranscriptStatus } from "./types"
+import type { AgencyKind, AlertLevel, CaseStatus, ConcernGroup, ConsentBy, Formulation, LicenseSource, NoteKind, NoteMethod, RiskLevel, RunMode, ScheduleKind, ScheduleRelation, Speaker, StudentStatus, TranscriptStatus } from "./types"
 
 // 연계기관 종류 (schemas/student.py AgencyKind, F9-a2-② 결정 54) — 학생 정보 창의 연계기관 이력 고르기. 의뢰서 · 정행특 대장(F9-b)에 같은 이름으로
 export const AGENCY_KIND_LABEL: Record<AgencyKind, string> = {
@@ -29,6 +32,25 @@ export const STATUS_LABEL: Record<CaseStatus, string> = {
 }
 
 export const GENDER_LABEL = { M: "남", F: "여" } as const
+
+// 학적 상태 (F25-m, 결정 153): 학생 정보 창의 고르기, 목록과 머리의 이름 옆 글자. 서버의 복구 미리 보기(core/restore_changes.ENROLL_NAME)와 같은 글.
+// 용어와 순서는 「학교생활기록 작성 및 관리지침」 별표 7(학적처리에 사용하는 용어)을 따른다. 휴학, 제적, 자퇴, 퇴학은 고등학교의 용어이고 의무교육인 중학교는 면제, 유예를 쓴다
+export const STUDENT_STATUS_LABEL: Record<StudentStatus, string> = {
+    enrolled: "재학",
+    transferred: "전출",
+    on_leave: "휴학",
+    exempted: "면제",
+    deferred: "유예",
+    removed: "제적",
+    withdrawn: "자퇴",
+    expelled: "퇴학",
+    graduated: "졸업",
+}
+
+// 지난 학생인가: 학적이 재학이 아닌 학생. 평소 목록과 반 명단에서 빠지고 '지난 학생'에서 찾는다
+export function isPast(student: { status?: StudentStatus }): boolean {
+    return student.status !== undefined && student.status !== "enrolled"
+}
 
 // 사례개념화 아홉 칸의 순서와 이름 (결정 65, 다른 상담 도구와 같다)
 export const FORMULATION_FIELDS: [keyof Formulation, string][] = [

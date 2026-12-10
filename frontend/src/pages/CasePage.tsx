@@ -9,6 +9,7 @@ import CaseSheet from "../components/CaseSheet"
 import Clamp from "../components/Clamp"
 import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
+import StatusTag from "../components/StatusTag"
 import Formulation from "../components/Formulation"
 import NoteForm from "../components/NoteForm"
 import NoteGap from "../components/NoteGap"
@@ -19,7 +20,7 @@ import { confirmLeave, useDraft } from "../draft"
 import StudentInfo from "../components/StudentInfo"
 import { clockText, dateText, nowISO, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
-import { FORMULATION_FIELDS, NOTE_HEAD_LABEL, NOTE_KIND_LABEL, NOTE_METHOD_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL, TRANSCRIPT_LINK_LABEL } from "../labels"
+import { CASE_SHEET_TITLE, FORMULATION_FIELDS, NOTE_HEAD_LABEL, NOTE_KIND_LABEL, NOTE_METHOD_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL, TRANSCRIPT_LINK_LABEL } from "../labels"
 import type { CaseDetail, CaseUpdate, NoteOut, PrintSpan, RiskLevel, ScheduleItemOut, ScheduleStatus } from "../types"
 
 const NOTES_PAGE = 10 // 상담일지는 열 건씩 쪽으로 (F18-g) — 회기 전에 다시 읽는 것은 지난 몇 번이고, 긴 상담도 화면이 끝없이 길어지지 않게. 쪽 번호는 목록 아래(Pager)
@@ -201,13 +202,14 @@ function CaseView({ caseId }: { caseId: string }) {
       <div className="case-head">
         <h2>{detail.student.name}</h2>
         <span className="muted student-seat">{detail.student.display_code}</span>
+        <StatusTag student={detail.student} />
         {detail.case_no && <span className="muted case-no">{detail.case_no}</span>}  {/* 고유번호 (결정 65) — 나이스 상담제목 · 서식에 쓴다 */}
         <ConcernTag student={detail.student} />
         <NoteGap student={detail.student} lastNoteAt={lastSessionAt} today={todayISO()} full />
         <ConsentTag student={detail.student} />
         <button type="button" className="line-button student-info-button" aria-expanded={editingStudent} onClick={() => setEditingStudent((open) => !open)}>학생 정보</button>
         {/* 사례개념화를 적어 둔 케이스만 인쇄 창에서 '사례개념화 포함'을 고른다 */}
-        <PrintRange onSpan={setPrintSpan} onFormulation={FORMULATION_FIELDS.some(([key]) => (detail.formulation?.[key] ?? "").trim() !== "") ? setPrintFormulation : undefined} />
+        <PrintRange seal={CASE_SHEET_TITLE} onSpan={setPrintSpan} onFormulation={FORMULATION_FIELDS.some(([key]) => (detail.formulation?.[key] ?? "").trim() !== "") ? setPrintFormulation : undefined} />
         {closed ? (
           <span className="risk" data-risk={detail.risk_level}>{RISK_LABEL[detail.risk_level]}</span>
         ) : (
@@ -234,6 +236,7 @@ function CaseView({ caseId }: { caseId: string }) {
             titleId="student-info-title"
             studentId={detail.student.id}
             onSaved={(saved) => { setDetail((current) => (current === null ? current : { ...current, student: { ...current.student, ...saved } })); setEditingStudent(false) }}
+            onChanged={(saved) => setDetail((current) => (current === null ? current : { ...current, student: { ...current.student, ...saved } }))}
             onClose={() => setEditingStudent(false)}
           />
         </Modal>

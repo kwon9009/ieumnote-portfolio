@@ -1,6 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from "react"
 import { useSearchParams } from "react-router"
 
+import SealSettings from "../components/SealSettings"
 import { ApiError, addCounselor, addSchool, backupNow, changeMyPassword, clearToken, exportBackup, getAssistantStatus, getBackups, getMe, getSystemState, listCounselors, listSchools, openBackupFolder, removeLlm, removeMyPin, removeStt, resetCounselorPassword, restoreFromBackup, saveMySettings, saveSchoolSettings, selectLlm, selectStt, setBackupDrive, setEngine, setLan, setMyPin, showRecoveryCode, startLlmDownload, startSttDownload, switchSchool, waitForRestart } from "../api"
 import { clockText, dayText, todayISO } from "../format"
 import { loadSettings, setSettings, useSettings } from "../settings"
@@ -451,6 +452,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
         ? [["neis", "나이스 값"], ["password", "비밀번호"], ["pin", "잠금 PIN"]]
         : [
             ["school", "학교"],
+            ["seal", "직인"],   // 서류의 직인 그림 (F25-q, 결정 157). 학교 공용이라 학교 구역 바로 아래에 둔다
             ...(isAdmin ? [["accounts", "상담사 계정"] as [string, string]] : []),
             ["ai", "AI 도우미"],
             ...(sys?.installed ? [["stt", "음성 인식"] as [string, string]] : []),
@@ -543,6 +545,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
                         {schoolActions}
                     </form>
                     )}
+                    {shown("seal") && <SealSettings />}
                     {shown("neis") && (
                     <form className="settings-block settings-me" onSubmit={saveMe}>
                         <h3>나이스 값</h3>

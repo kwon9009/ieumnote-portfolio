@@ -8,13 +8,14 @@ import StudentLabel from "../components/StudentLabel"
 import StudentSearch from "../components/StudentSearch"
 import { dateText, scorePreview, studentLabel, todayISO } from "../format"
 import { useToast } from "../toast"
-import type { ExternalPreset, ExternalResult } from "../types"
+import type { ExternalPreset, ExternalResult, StudentStatus } from "../types"
 
 // 외부 검사 결과 화면 (F25-g, 결정 148): 메뉴에서 바로 열어 학생을 찾아 적는다. 전에는 학생마다 학생 화면에 들어가 검사 이력의 버튼을 눌러야 했다.
 // 기록은 전처럼 한 학생에 한 건씩이다(점수와 해석이 학생마다 다르다). 저장하면 그 자리에서 다음 학생을 찾고, 검사명과 실시일과 기관은 앞에 적은 값이 채워져 있다.
 // 양식과 저장 주소는 학생 화면의 것과 같다(ExternalResultForm). 이번에 적은 결과는 아래 목록에 남고, 줄을 누르면 고치는 창이 열린다(화면을 새로 열면 목록은 비워진다).
-// 고를 수 있는 학생은 내 담당 학생과 담당 없는 학생이다(적으면 내 학생이 된다). 전교생 명단에서 받으므로 점수가 실리지 않아 열람 기록이 남지 않는다
-type Brief = { id: number; name: string; display_code: string }
+// 고를 수 있는 학생은 내 담당 학생과 담당 없는 학생이다(적으면 내 학생이 된다). 전교생 명단에서 받으므로 점수가 실리지 않아 열람 기록이 남지 않는다.
+// 지난 학생(전출, 졸업처럼 재학이 아닌 학생)도 고를 수 있다 (F25-m): 떠난 뒤에 온 결과를 적을 수 있게. 이름 줄 뒤에 '전출' 같은 글자가 붙는다
+type Brief = { id: number; name: string; display_code: string; status?: StudentStatus }
 type Saved = { student: Brief; result: ExternalResult }
 
 function ExternalResultsPage() {
@@ -29,7 +30,7 @@ function ExternalResultsPage() {
 
   useEffect(() => {
     let stale = false
-    getRoster()
+    getRoster({ past: true })
       .then((rows) => { if (!stale) setStudents(rows) })
       .catch((err) => { if (!stale) setLoadError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") })
     return () => { stale = true }

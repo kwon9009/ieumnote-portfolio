@@ -4,6 +4,7 @@ import { Link } from "react-router"
 import { DocEndRow } from "./DocSigns"
 import DocTitle from "./DocTitle"
 import Pager from "./Pager"
+import PrintButton from "./PrintButton"
 import PeriodPicker, { usePeriod } from "./PeriodPicker"
 import { ApiError, downloadResultsFile, getResults } from "../api"
 import { ALERT_LEVEL_LABEL } from "../labels"
@@ -72,7 +73,7 @@ function ResultsExport() {
       {data !== null && (
         <>
           <div className="export-actions">
-            <button type="button" className="fill-button" disabled={busy} onClick={() => window.print()}>인쇄</button>
+            <PrintButton title={data.title} disabled={busy} />
             <button type="button" className="line-button" disabled={busy} onClick={download}>엑셀 다운로드</button>
           </div>
           <div className="ledger-sheet results-sheet" ref={sheetTop} tabIndex={-1}>

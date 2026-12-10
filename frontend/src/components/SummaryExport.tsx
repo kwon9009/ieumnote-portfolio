@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { DocEndRow } from "./DocSigns"
 import DocTitle from "./DocTitle"
 import PeriodPicker, { usePeriod } from "./PeriodPicker"
+import PrintButton from "./PrintButton"
 import { ApiError, downloadSummaryFile, getSummary } from "../api"
 import { ALERT_LEVEL_LABEL } from "../labels"
 import type { SummaryOut } from "../types"
@@ -57,7 +58,7 @@ function SummaryExport() {
       {data !== null && (
         <>
           <div className="export-actions">
-            <button type="button" className="fill-button" disabled={busy} onClick={() => window.print()}>인쇄</button>
+            <PrintButton title={data.title} disabled={busy} />
             <button type="button" className="line-button" disabled={busy} onClick={download}>엑셀 다운로드</button>
           </div>
           <div className="doc-sheet summary-sheet">

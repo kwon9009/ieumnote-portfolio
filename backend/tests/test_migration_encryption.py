@@ -37,7 +37,7 @@ def rows(db_path: Path, sql: str, *params) -> list:
 
 LATER = {"session_notes.neis_type", "session_notes.neis_line", "schedule_items.neis_line", "students.phone", "students.guardians", "students.agencies", "cases.formulation", "students.memo",
          "students.recording_consent_note", "transcripts.file_name", "transcripts.segments",
-         "drawing_records.inquiry", "drawing_records.observation", "drawing_records.opinion", "drawing_images.data"}   # 칸 암호화 뒤의 이행(f2a3b4c5d6e7, F9-a / d5e6f7a8b9c0 / b1c2d3e4f5a6)이 더한 암호 칸 — 이 시험은 칸 암호화 이행만 본다
+         "drawing_records.inquiry", "drawing_records.observation", "drawing_records.opinion", "drawing_images.data", "school_seals.data"}   # 칸 암호화 뒤의 이행(f2a3b4c5d6e7, F9-a / d5e6f7a8b9c0 / b1c2d3e4f5a6)이 더한 암호 칸 — 이 시험은 칸 암호화 이행만 본다
 
 
 def snapshot(db_path: Path) -> dict:

@@ -7,6 +7,7 @@ import CaseSheet from "../components/CaseSheet"
 import Clamp from "../components/Clamp"
 import ConcernTag from "../components/ConcernTag"
 import ConsentTag from "../components/ConsentTag"
+import StatusTag from "../components/StatusTag"
 import LogForm from "../components/LogForm"
 import Modal from "../components/Modal"
 import Pager from "../components/Pager"
@@ -15,7 +16,7 @@ import PrintRange from "../components/PrintRange"
 import { RunTable } from "../components/RunHistory"
 import StudentInfo from "../components/StudentInfo"
 import { dateText, nowISO, studentLabel, timeText, todayISO } from "../format"
-import { NOTE_KIND_LABEL } from "../labels"
+import { CASE_SHEET_TITLE, NOTE_KIND_LABEL } from "../labels"
 import { pageCount, pageSlice } from "../paging"
 import type { NoteOut, PrintSpan, StudentBrief, StudentRuns } from "../types"
 
@@ -125,10 +126,11 @@ function StudentPage() {
       <div className="case-head">
         <h2>{data.student.name}</h2>
         <span className="muted student-seat">{data.student.display_code}</span>
+        <StatusTag student={data.student} />
         <ConcernTag student={data.student} />
         <ConsentTag student={data.student} />
         <button type="button" className="line-button student-info-button" aria-expanded={editingStudent} onClick={() => setEditingStudent((open) => !open)}>학생 정보</button>
-        <PrintRange onSpan={setPrintSpan} />
+        <PrintRange seal={CASE_SHEET_TITLE} onSpan={setPrintSpan} />
         <Link className="fill-button start-assessment" to={`/assess?student=${data.student.id}`}>검사 시작</Link>
       </div>
       {editingStudent && (
@@ -137,6 +139,7 @@ function StudentPage() {
             titleId="student-info-title"
             studentId={data.student.id}
             onSaved={(saved) => { setData((current) => (current === null ? current : { ...current, student: { ...current.student, ...saved } })); setEditingStudent(false) }}
+            onChanged={(saved) => setData((current) => (current === null ? current : { ...current, student: { ...current.student, ...saved } }))}
             onClose={() => setEditingStudent(false)}
           />
         </Modal>

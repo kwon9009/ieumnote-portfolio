@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react"
 
 import { getMe } from "../api"
 import { dateWords, todayISO } from "../format"
+import { useSeal } from "../seal"
 import { useSettings } from "../settings"
 
 // 서류의 맺음 부분 (F22-j): 서명란이 있는 서류는 모두 이 부품 하나로 맺는다(요구 사항 2026-11-15: 모든 서류의 서명란을 상담 사실 확인서의 것처럼 통일).
@@ -14,6 +15,10 @@ import { useSettings } from "../settings"
 // 행정안전부 「2020 행정업무운영 편람」 131쪽(서식의 설계 기준, 글자): 제출 연월일과 서명 또는 날인은 오른쪽, "서명 또는 인" 글자는 8pt 회색.
 // 칸을 나눈 서명란은 내부 결재 문서인 간이기안문의 맨 위에 있는 것이다(편람 64쪽의 서식, 65쪽의 작성방법). 서명하는 서류의 맨 아래에 두는 꼴이 아니다.
 // confirm은 확인서만 준다(확인 문구 한 줄). head가 비어 있으면 학교장의 줄을 두지 않는다. 서명과 직인은 종이에 직접 한다
+// 직인 그림 (F25-q, 결정 157, 피드백 15번): 학교 설정에 직인 그림을 올려 두고 '인쇄' 옆의 '직인 포함'을 고르면 '(직인)' 글자 대신 그림을 놓는다.
+// 자리와 크기는 「국립 각급 학교 관인규칙」을 따른다: 제6조 "관인은 그 기관 또는 직위의 명칭의 끝 글자가 인영(印影: 도장을 찍은 모양)의 가운데에 오도록 찍는다",
+// 제2조와 별표의 초등학교, 중학교, 고등학교 등의 장의 직인은 한 변 2.4cm 정사각형. 그래서 학교장 줄의 끝 글자를 감싼 자리(doc-seal-anchor)의 한가운데에 그림을 놓는다.
+// '(직인)' 글자는 지우지 않고 숨겨 둔다(seal-fallback): '인쇄' 버튼을 거치지 않은 인쇄에는 그림 대신 이 글자가 찍힌다(seal.ts, index.css의 html.seal-armed)
 export function DocClosing({ confirm, date, signer, name, head, className }: {
   confirm?: string
   date: string // 서류에 적는 날짜: "2026년 11월 15일"
@@ -22,6 +27,10 @@ export function DocClosing({ confirm, date, signer, name, head, className }: {
   head: string // 학교장의 줄: "이음중학교 학교장"
   className?: string
 }) {
+  const seal = useSeal()
+  const letters = Array.from(head)
+  const sealed = seal.chosen && seal.url !== null && letters.length > 0
+
   return (
     <div className={className ? `doc-closing ${className}` : "doc-closing"}>
       {confirm && <p className="doc-confirm">{confirm}</p>}
@@ -32,7 +41,14 @@ export function DocClosing({ confirm, date, signer, name, head, className }: {
         <span>{name}</span>
         <span className="doc-sign-mark">(서명)</span>
       </div>
-      {head && <p className="doc-head">{head} <span className="doc-sign-mark">(직인)</span></p>}
+      {head && !sealed && <p className="doc-head">{head} <span className="doc-sign-mark">(직인)</span></p>}
+      {sealed && (
+        <p className="doc-head with-seal">
+          {letters.slice(0, -1).join("")}
+          <span className="doc-seal-anchor">{letters[letters.length - 1]}<img className="doc-seal" src={seal.url ?? undefined} alt="직인" /></span>
+          {" "}<span className="doc-sign-mark seal-fallback">(직인)</span>
+        </p>
+      )}
     </div>
   )
 }

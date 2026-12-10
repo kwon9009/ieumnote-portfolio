@@ -41,7 +41,7 @@ def test_defaults_when_nothing_is_saved(client, login_as):
     """저장한 것이 없으면 기본값 — 이름 빈칸, Wee클래스, 2학기 9월 1일, 7교시, 내 값은 전문상담 · 전문상담교사, 보기는 가이드 값. 로그인 없이는 401"""
     me = login_as("test@school.kr")
     got = settings(client, me)
-    assert got["school"] == {"name": "", "wee": "Wee클래스", "second_term_from": "09-01", "periods": DEFAULT_PERIODS, "updated_at": None, "updated_by": None}
+    assert got["school"] == {"name": "", "wee": "Wee클래스", "second_term_from": "09-01", "periods": DEFAULT_PERIODS, "updated_at": None, "updated_by": None, "seal": None}   # seal: 직인 그림은 처음에 없다(F25-q)
     assert got["me"] == {"neis_category": "전문상담", "neis_affiliation": "전문상담교사"}
     assert got["options"] == {"category": ["전문상담", "순회상담"], "wee": ["Wee클래스", "Wee센터"], "affiliation": ["전문상담교사", "전문상담사", "임상심리사"]}
     assert client.get("/api/settings").status_code == 401

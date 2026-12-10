@@ -13,10 +13,11 @@ from sqlalchemy.orm import Session
 
 from .core.clock import current_school_year, now_kst
 from .database import SessionLocal
-from .models import Assessment, AssessmentRun, Case, Counselor, Memo, RiskAlert, ScheduleItem, SessionNote, Student
+from .models import Assessment, AssessmentRun, Case, Counselor, Memo, RiskAlert, ScheduleItem, SessionNote, Student, StudentEnrollment
 from .services.builtin_assessments import sync_builtin_assessments
 from .services.cases import next_case_no
 from .services.neis import types_for
+from .services.roster import set_enrollment_status
 from .services.run_summary import administered_suffix
 from .services.scoring import score
 
@@ -107,7 +108,7 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
     def at(days: int, hour: int, minute: int = 0) -> datetime:
         return datetime.combine(today + timedelta(days=days), time(hour, minute))
 
-    made = {"students": 0, "cases": 0, "notes": 0, "schedule": 0, "memos": 0, "runs": 0, "alerts": 0}
+    made = {"students": 0, "cases": 0, "notes": 0, "schedule": 0, "memos": 0, "runs": 0, "alerts": 0, "past": 0, "earlier": 0}
     assessments = {aid: db.get(Assessment, aid) for aid in ASSESSMENTS}
     assessments = {aid: row for aid, row in assessments.items() if row is not None}
 
@@ -126,6 +127,20 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
         rows.append(student)
     db.flush()
     made["students"] = len(rows)
+    # 지난해의 자리 (F25-o, 결정 155): 2, 3학년 학생 가운데 앞의 넷은 지난 학년도에 한 학년 아래의 같은 반, 같은 번호였던 것으로 둔다.
+    # 체험 계정의 학생 정보 창에 '학적 이력'이, 학생 목록에 '학년도 고르기'가 보이게.
+    # 지난해 그 자리에 이미 다른 학생의 줄이 있으면(seed가 넣어 둔 지난해 자리) 그 학생은 건너뛴다: 지난해의 같은 자리에 학생이 둘 있는 자료를 만들지 않는다
+    # (학적 줄의 자리는 DB가 막지 않는다. 유일 제약은 학생의 지금 자리에만 있다)
+    taken = {tuple(seat) for seat in db.query(StudentEnrollment.grade, StudentEnrollment.class_no, StudentEnrollment.number).filter(StudentEnrollment.school_year == year - 1)}
+    for student in (one for one in rows if one.grade >= 2):
+        if made["earlier"] == 4:
+            break
+        seat = (student.grade - 1, student.class_no, student.number)
+        if seat in taken:
+            continue
+        db.execute(StudentEnrollment.__table__.insert().values(student_id=student.id, school_year=year - 1, grade=seat[0], class_no=seat[1], number=seat[2]))
+        taken.add(seat)
+        made["earlier"] += 1
 
     # 상담(케이스) — 60%, 위험도 분포, 일부 종결 · 관찰
     with_case: list[tuple[Student, Case]] = []
@@ -151,6 +166,11 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
         db.flush()
         with_case.append((student, case))
     made["cases"] = len(with_case)
+    # 지난 학생 (F25-m, 결정 153): 종결한 케이스가 있는 첫 학생은 종결한 날 전출한 것으로 둔다. 체험 계정의 '지난 학생' 탭이 비지 않게
+    left = next(((student, case) for student, case in with_case if case.status == "closed"), None)
+    if left is not None:
+        set_enrollment_status(db, left[0], {"status": "transferred", "ended_on": left[1].closed_at.date()})
+        made["past"] = 1
 
     # 일지 — 케이스마다 2~5건, 시작일부터 오늘 사이, 오름차순
     pool = list(range(len(NOTES)))

@@ -12,7 +12,7 @@ import pytest
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "f0a1b2c3d4e5"
 PREVIOUS = "e9f0a1b2c3d4"
-HEAD = "f0a1b2c3d4e5"   # 코드의 head. 새 이행을 더하면 여기도 바꾼다
+HEAD = "a1b2c3d4e5f6"   # 코드의 head. 새 이행을 더하면 여기도 바꾼다
 TABLE = "student_enrollments"
 STUDENTS = [("강하루", 2026, 2, 1, 7), ("서도담", 2026, 3, 2, 12), ("지난해", 2025, 3, 5, 1)]   # 이름, 학년도, 학년, 반, 번호
 

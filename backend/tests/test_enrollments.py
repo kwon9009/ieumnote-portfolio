@@ -132,7 +132,8 @@ def test_a_refused_seat_change_writes_nothing(client, login_as, db):
 
 
 def test_demo_data_also_gets_lines(client, db):
-    """가상 자료를 넣는 세 길(시연 학교, 측정용 대량 자료, 체험 계정용 묶음)에서도 학생마다 줄이 하나씩 생긴다."""
+    """가상 자료를 넣는 세 길(시연 학교, 측정용 대량 자료, 체험 계정용 묶음)에서도 학생마다 올해의 줄이 하나씩 생긴다.
+    체험 계정용 묶음은 거기에 지난해의 줄을 몇 개 더한다 (F25-o): 학적 이력과 학년도 고르기에 보이는 자료."""
     sync_builtin_assessments(db)
     me, other = (db.query(Counselor).filter_by(email=email).one() for email in (ME, OTHER))
     today = now_kst().date()
@@ -143,4 +144,32 @@ def test_demo_data_also_gets_lines(client, db):
     db.commit()
 
     students = db.query(Student).count()
-    assert students > 300 and db.query(StudentEnrollment).count() == students and broken_students(db) == []
+    earlier = db.query(StudentEnrollment).filter(StudentEnrollment.school_year == YEAR - 1).count()
+    assert students > 300 and db.query(StudentEnrollment).filter_by(school_year=YEAR).count() == students and broken_students(db) == []
+    assert 1 <= earlier <= 4 and db.query(StudentEnrollment).count() == students + earlier
+
+
+def test_the_pack_skips_a_last_year_seat_that_is_taken(client, db):
+    """체험 계정용 묶음이 지난해의 자리를 넣을 때, 그 자리에 이미 다른 학생의 지난해 줄이 있으면(seed가 넣어 둔 지난해 자리) 그 학생은 건너뛴다 (F25-o).
+    건너뛰지 않으면 지난해의 같은 자리에 학생이 둘 있는 자료가 된다(학적 줄의 자리에는 DB의 유일 제약이 없다)."""
+    sync_builtin_assessments(db)
+    db.commit()
+    me, other = (db.query(Counselor).filter_by(email=email).one() for email in (ME, OTHER))
+
+    def last_year() -> dict[tuple, int]:
+        return {(row.grade, row.class_no, row.number): row.student_id for row in db.query(StudentEnrollment).filter_by(school_year=YEAR - 1)}
+
+    demo_pack.add_pack(db, other, students=10, rng_seed=1)
+    planned = sorted(last_year())   # 같은 씨앗이면 같은 자리를 고른다
+    db.rollback()
+    holder = db.query(Student).filter_by(counselor_id=me.id).first().id
+    grade, class_no, number = planned[0]
+    db.execute(StudentEnrollment.__table__.insert().values(student_id=holder, school_year=YEAR - 1, grade=grade, class_no=class_no, number=number))
+    db.commit()
+
+    made = demo_pack.add_pack(db, other, students=10, rng_seed=1)
+    db.commit()
+
+    owners = last_year()
+    assert 1 <= len(planned) <= 4 and owners[planned[0]] == holder   # 그 자리의 줄은 먼저 있던 학생의 것 그대로다
+    assert made["earlier"] == len(owners) - 1 >= len(planned) - 1 and broken_students(db) == []

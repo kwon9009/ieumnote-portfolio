@@ -5,12 +5,14 @@
 
 반의 명단은 세션을 연 상담사에게 보이는 학생만이다(내 학생과 담당 없는 학생, deps.mine_or_unassigned). 다른 계정의 학생은 명단에도 번호 목록에도 없고,
 그 번호를 직접 불러도 명단에 없는 번호와 똑같이 답한다 (F25-j, 결정 150: 상담사 한 명에 계정 하나, 다른 계정의 학생은 어디에도 알리지 않는다).
+지난 학생(전출, 졸업처럼 재학이 아닌 학생)도 반의 명단에 없다 (F25-m, 결정 153). 다만 떠나기 전에 그 세션에서 검사를 시작한 학생의 줄은 그 세션의 현황에 남는다.
 """
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..core.clock import current_school_year, now_kst
@@ -45,26 +47,29 @@ def class_label(db: Session, session: ClassSession) -> str:
     return class_name(session) + (f" {picked}명" if picked else "")
 
 
-def class_roster(db: Session, counselor_id: int, school_year: int, grade: int, class_no: int) -> list[Student]:
-    """그 상담사에게 보이는 반 명단(출석번호 순): 내 학생과 담당 없는 학생. 다른 계정의 학생은 넣지 않는다 (F25-j)."""
+def class_roster(db: Session, counselor_id: int, school_year: int, grade: int, class_no: int, keep: frozenset[int] = frozenset()) -> list[Student]:
+    """그 상담사에게 보이는 반 명단(출석번호 순): 내 학생과 담당 없는 학생. 다른 계정의 학생은 넣지 않는다 (F25-j).
+    지난 학생(전출, 졸업처럼 재학이 아닌 학생)도 넣지 않는다 (F25-m). keep에 든 학생은 지난 학생이어도 남긴다: 떠나기 전에 그 세션에서 검사를 시작한 학생이다."""
     return (
         db.query(Student)
         .filter(Student.school_year == school_year, Student.grade == grade, Student.class_no == class_no)
         .filter(mine_or_unassigned_of(counselor_id))
+        .filter(or_(Student.status == "enrolled", Student.id.in_(keep)))
         .order_by(Student.number)
         .all()
     )
 
 
-def _students_of(db: Session, session: ClassSession) -> list[Student]:
-    """이 세션에 참여할 학생: 반 명단 순서. 일부만 고른 세션이면 고른 학생만 (F25-i)."""
-    students = class_roster(db, session.counselor_id, session.school_year, session.grade, session.class_no)
-    picked = _picked_ids(db, session)
-    return [student for student in students if student.id in picked] if picked else students
-
-
 def _runs_of(db: Session, session: ClassSession) -> dict[int, AssessmentRun]:
     return {run.student_id: run for run in db.query(AssessmentRun).filter(AssessmentRun.session_id == session.id).all()}
+
+
+def _students_of(db: Session, session: ClassSession, runs: dict[int, AssessmentRun]) -> list[Student]:
+    """이 세션에 참여할 학생: 반 명단 순서. 일부만 고른 세션이면 고른 학생만 (F25-i).
+    이 세션에서 이미 검사를 시작한 학생(runs)은 그 뒤에 전출해도 줄이 남는다 (F25-m): 치른 검사가 현황에서 사라지지 않게."""
+    students = class_roster(db, session.counselor_id, session.school_year, session.grade, session.class_no, keep=frozenset(runs))
+    picked = _picked_ids(db, session)
+    return [student for student in students if student.id in picked] if picked else students
 
 
 def _is_open(session: ClassSession, now: datetime) -> bool:
@@ -75,7 +80,7 @@ def session_out(db: Session, session: ClassSession) -> dict:
     """상담사 화면용: 반 명단 순서로 출석번호마다 진행. 점수는 제출한 줄만(상담사 화면이라 보여도 된다)."""
     runs = _runs_of(db, session)
     rows = []
-    for student in _students_of(db, session):
+    for student in _students_of(db, session, runs):
         run = runs.get(student.id)
         row_status = "none" if run is None else "done" if run.finished_at is not None else "joined"
         rows.append({
@@ -198,7 +203,7 @@ def session_numbers(db: Session, session: ClassSession) -> list[dict]:
     """학생 PC의 번호 고르기: 번호와 상태만 — 이름은 보이지 않는다."""
     runs = _runs_of(db, session)
     numbers = []
-    for student in _students_of(db, session):
+    for student in _students_of(db, session, runs):
         run = runs.get(student.id)
         number_status = "none" if run is None else "done" if run.finished_at is not None else "joined"
         numbers.append({"number": student.number, "status": number_status})
@@ -224,6 +229,8 @@ def join_session(code: str, body: JoinIn, db: Annotated[Session, Depends(get_db)
     if picked and student.id not in picked:   # 일부만 고른 세션 (F25-i): 고르지 않은 번호는 화면의 목록에 없지만, 주소를 직접 불러도 막는다
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="이번 검사의 대상이 아닌 번호예요. 선생님께 말해 주세요.")
     run = db.query(AssessmentRun).filter(AssessmentRun.session_id == session.id, AssessmentRun.student_id == student.id).first()
+    if run is None and student.status != "enrolled":   # 지난 학생(전출, 졸업처럼 재학이 아닌 학생)의 번호는 명단에 없는 번호와 똑같이 (F25-m). 떠나기 전에 시작한 검사는 이어서 할 수 있다
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="그 번호의 학생이 명단에 없어요. 선생님께 말해 주세요.")
     if run is not None and run.finished_at is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 제출한 번호예요. 선생님께 말해 주세요.")
     now = now_kst()

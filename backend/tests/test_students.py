@@ -59,7 +59,8 @@ def test_rows_carry_latest_run_note_and_schedule_like_the_dashboard(client, logi
 
     assert rows["2-1-07"]["last_note_at"] == "2026-08-12T14:00:00"  # conftest의 일지 셋 중 가장 늦은 상담 일시
     assert (rows["2-1-07"]["latest_run"], rows["2-1-07"]["next_schedule_at"]) == (None, None)
-    assert set(rows["2-3-11"]) == {"id", "display_code", "name", "grade", "school_year", "gender", "concern_group", "suicide_risk", "consent_at", "under_14", "latest_case", "latest_run", "last_note_at", "next_schedule_at"}
+    assert set(rows["2-3-11"]) == {"id", "display_code", "name", "grade", "school_year", "gender", "concern_group", "suicide_risk", "consent_at", "under_14", "status", "latest_case", "latest_run", "last_note_at", "next_schedule_at", "enrollments"}   # 학적 이력은 '학년도 고르기'가 쓴다 (F25-o)
+    assert rows["2-3-11"]["enrollments"] == [{"school_year": rows["2-3-11"]["school_year"], "display_code": "2-3-11", "status": "enrolled", "ended_on": None}]  # 한 해만 다닌 학생은 지금 자리 한 줄
     db.expire_all()
     assert [(log.action, log.target_type) for log in db.query(AuditLog).filter(AuditLog.action == "list_students").all()] == [("list_students", "counselor")]
 

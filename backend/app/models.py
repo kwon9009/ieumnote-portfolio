@@ -11,7 +11,7 @@
 from datetime import date, datetime
 
 from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, event, func, inspect, select, text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from .database import Base
 from .core.clock import age_on, now_kst  # 만 14세 판정 — Student.under_14 (P5-6)
@@ -90,6 +90,8 @@ class Student(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     counselor: Mapped["Counselor | None"] = relationship(back_populates="students")
     cases: Mapped[list["Case"]] = relationship(back_populates="student")
+    # 학적 이력, 늦은 학년도부터 (F25-o, 결정 155). 읽기만 한다: 줄은 아래의 학생 이벤트와 services/roster, 줄 지우기 주소가 적는다(이 묶음에 더하거나 빼도 DB에 가지 않는다)
+    enrollments: Mapped[list["StudentEnrollment"]] = relationship(order_by="StudentEnrollment.school_year.desc()", viewonly=True)
 
     @property
     def display_code(self) -> str:
@@ -120,10 +122,31 @@ class StudentEnrollment(Base):
     grade: Mapped[int] = mapped_column(Integer)
     class_no: Mapped[int] = mapped_column(Integer)
     number: Mapped[int] = mapped_column(Integer)
-    status: Mapped[str] = mapped_column(String(12), default="enrolled", server_default=text("'enrolled'"))   # enrolled(재학), transferred(전출), withdrawn(자퇴), graduated(졸업)
+    status: Mapped[str] = mapped_column(String(12), default="enrolled", server_default=text("'enrolled'"))   # 값은 아래 ENROLLMENT_STATUSES
     started_on: Mapped[date | None] = mapped_column(Date)   # 비어 있으면 그 학년도의 처음부터 (전입한 날을 적는 칸)
-    ended_on: Mapped[date | None] = mapped_column(Date)     # 비어 있으면 끝까지 (전출, 자퇴, 졸업한 날을 적는 칸)
+    ended_on: Mapped[date | None] = mapped_column(Date)     # 비어 있으면 끝까지 (전출일, 졸업일처럼 학적이 바뀐 날을 적는 칸)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+# 학적 상태 (F25-m, 결정 153): 재학과, 재학이 아닌 여덟. 용어와 순서는 「학교생활기록 작성 및 관리지침」 별표 7(학적처리에 사용하는 용어)을 따른다.
+# 자퇴, 퇴학, 제적, 휴학은 고등학교의 용어이고 의무교육인 중학교는 유예, 면제를 쓴다(별표 7의 풀이). 어느 것을 고를지는 상담사에게 맡긴다.
+# 화면의 글은 labels.ts STUDENT_STATUS_LABEL, 복구 미리 보기의 글은 core/restore_changes.ENROLL_NAME (셋이 같은지는 test_student_status가 본다)
+ENROLLMENT_STATUSES = ("enrolled", "transferred", "on_leave", "exempted", "deferred", "removed", "withdrawn", "expelled", "graduated")   # 재학, 전출, 휴학, 면제, 유예, 제적, 자퇴, 퇴학, 졸업
+
+
+def _current_line(column):
+    """학생의 '지금 학년도' 학적 줄에서 한 칸을 읽는 하위 질의 (F25-m). 학생 표의 학년도와 같은 학년도의 줄이 지금 줄이다(학생 한 명에 학년도마다 한 줄)."""
+    return (select(column)
+            .where(StudentEnrollment.student_id == Student.id, StudentEnrollment.school_year == Student.school_year)
+            .correlate_except(StudentEnrollment)
+            .scalar_subquery())
+
+
+# 학생의 학적 상태와 끝난 날 (F25-m, 결정 153). 값은 학적 이력의 지금 학년도 줄에만 있다. 학생 표에 같은 값을 한 번 더 두지 않고, 학생을 읽을 때 그 줄에서 함께 읽는다.
+# status는 학생을 읽는 질의마다 따라온다(명단에서 지난 학생을 거를 때도 이 속성으로 거른다). 줄이 없으면 재학으로 읽는다.
+# ended_on은 학생 정보 창처럼 그 값을 쓰는 곳에서만 읽는다(deferred). 적는 곳은 services/roster.set_enrollment_status 하나다
+Student.status = column_property(func.coalesce(_current_line(StudentEnrollment.status), "enrolled"))
+Student.ended_on = column_property(_current_line(StudentEnrollment.ended_on), deferred=True)
 
 
 SEAT_KEYS = ("school_year", "grade", "class_no", "number")
@@ -266,7 +289,7 @@ class AuditLog(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     counselor_id: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))  # 누가 — 없는 이메일로 로그인에 실패했을 땐 비어 있다(이메일은 detail에)
-    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | list_unassigned(담당 없는 학생 — 관심군이 실린다, F4-2-b) | view_alerts(헤더 알림 창, F2) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4, logout의 detail idle · lock은 잠금, login의 detail pin은 PIN으로 풀기 F20-b) | set_pin · remove_pin(잠금 해제 PIN 정하기 · 없애기, F20-b) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) | backup · check_backup(백업 · 백업 풀어 보기, F5-2 — 누구가 비면 자동 · 명령) | restore_check · restore_db · reindex_db(복구 미리 보기 · 복구 · 색인 다시 만들기, F5-2c — 명령이라 누구 비움) | export_neis · mark_neis(나이스 업로드 파일 · '나이스에 올렸음' 표시, F9-b) | view_ledger · export_ledger · mark_ledger(상담관리대장 보기 · 엑셀 · '결재 올림', F9-b-②) | export_record · export_certificate(학생별 상담기록 · 상담 사실 확인서, F9-b-③) | view_results(검사 결과 파일 화면, F9-c) | export_results(검사 결과 엑셀) | export_summary(실적 집계 엑셀) | upload_transcript(축어록 음성 올림 · 직접 입력, F12) | view_transcript(축어록 화면) | edit_transcript(검수 저장) | confirm_transcript(확정 · 음성 삭제) | play_audio(음성 듣기) | delete_audio | retry_transcript | delete_transcript | ai_draft(일지 초안 요청 — 내용 없이 길이 · 모델, F13) | ai_summary(축어록 요약 요청) | create_counselor · reset_password(계정 명령 python -m app.counselor — 누구는 비움, F14-b) | edit_form(문서 양식 고치기 · 기본 양식으로, F9-b-④) | edit_settings(학교 설정 · 내 나이스 값, F14-a) | edit_assessment(검사 등록 · 고치기 · 사용 중지 · 초안 삭제, F11) | create_drawing · update_drawing · delete_drawing · add_drawing_image · view_drawing_image · delete_drawing_image(그림검사 기록 · 그림, F18-d — 대상은 기록 번호)
+    action: Mapped[str] = mapped_column(String(30))  # 무엇을 했나: view_case | view_run(검사 결과, 2-4 ③) | list_runs(학생별 검사 이력, 2-5 ③-b) | view_dashboard(4-1) | list_students(학생 목록, 4-4) | list_unassigned(담당 없는 학생 — 관심군이 실린다, F4-2-b) | view_alerts(헤더 알림 창, F2) | view_student(학생 정보, P5-4) | delete_run(빈 실시 지우기, 4-2-c) | open_case · update_case · close_case(접수 · 위험도/상태 · 종결, 4-5) | create_student · update_student · import_students · claim_student(4-9) | login · login_failed · logout(P5-4, logout의 detail idle · lock은 잠금, login의 detail pin은 PIN으로 풀기 F20-b) | set_pin · remove_pin(잠금 해제 PIN 정하기 · 없애기, F20-b) | discard_note · restore_note(일지 지우기 = 폐기 대기 · 되살리기, P5-5) | backup · check_backup(백업 · 백업 풀어 보기, F5-2 — 누구가 비면 자동 · 명령) | restore_check · restore_db · reindex_db(복구 미리 보기 · 복구 · 색인 다시 만들기, F5-2c — 명령이라 누구 비움) | export_neis · mark_neis(나이스 업로드 파일 · '나이스에 올렸음' 표시, F9-b) | view_ledger · export_ledger · mark_ledger(상담관리대장 보기 · 엑셀 · '결재 올림', F9-b-②) | export_record · export_certificate(학생별 상담기록 · 상담 사실 확인서, F9-b-③) | view_results(검사 결과 파일 화면, F9-c) | export_results(검사 결과 엑셀) | export_summary(실적 집계 엑셀) | upload_transcript(축어록 음성 올림 · 직접 입력, F12) | view_transcript(축어록 화면) | edit_transcript(검수 저장) | confirm_transcript(확정 · 음성 삭제) | play_audio(음성 듣기) | delete_audio | retry_transcript | delete_transcript | ai_draft(일지 초안 요청 — 내용 없이 길이 · 모델, F13) | ai_summary(축어록 요약 요청) | create_counselor · reset_password(계정 명령 python -m app.counselor — 누구는 비움, F14-b) | edit_form(문서 양식 고치기 · 기본 양식으로, F9-b-④) | edit_settings(학교 설정 · 내 나이스 값, F14-a) | edit_assessment(검사 등록 · 고치기 · 사용 중지 · 초안 삭제, F11) | create_drawing · update_drawing · delete_drawing · add_drawing_image · view_drawing_image · delete_drawing_image(그림검사 기록 · 그림, F18-d — 대상은 기록 번호) | print_seal(직인 그림을 넣어 인쇄, F25-q. 덧붙임에 서류 이름)
     target_type: Mapped[str] = mapped_column(String(30))  # 무엇에: case | run | student | note(일지 지우기 · 되살리기) | counselor(대시보드 · 로그인) | db(DB 통째 — 백업, F5-2) | form(문서 양식, F9-b-④ — 어느 것은 비움)
     target_id: Mapped[int | None] = mapped_column(Integer)  # 어느 것에: 케이스 번호 · 검사 실시 번호 — 없는 이메일의 로그인 실패는 비어 있다
     ip: Mapped[str | None] = mapped_column(String(45), default=current_client_ip)  # 어디서 — 요청의 접속지(core/request_context, IPv6까지 45자). 요청 밖(seed · 명령)은 비어 있다
@@ -496,6 +519,23 @@ class SchoolSetting(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime)             # 한국 시간(now_kst)
 
     editor: Mapped["Counselor | None"] = relationship()
+
+
+class SchoolSeal(Base):
+    """학교 직인 그림 (F25-q, 결정 157): 학교 공용 한 줄(id = 1). 서류 맺음 부분의 '학교장 (직인)' 자리에 넣어 인쇄할 때 쓴다(피드백 15번).
+    학교가 전자이미지관인대장에 등록한 직인의 그림 파일을 올린 것이다(「국립 각급 학교 관인규칙」 제7조). 줄이 없으면 직인 그림을 쓰지 않는 학교다(처음 상태).
+    바이트는 표 안에 암호로 둔다(EncryptedBytes, 그림검사 그림과 같은 방식). 백업이 DB 파일만 싸므로 표 밖 파일은 복원에 따라오지 않고, DB 파일이 밖으로 나가도 그림은 읽히지 않는다.
+    같은 규칙 제7조 6항은 부정 사용을 막을 조치를 학교장에게 맡긴다. 암호로 두는 것은 그 뜻에 맞춘 이 프로그램의 설계다."""
+    __tablename__ = "school_seals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)                  # 늘 1
+    content_type: Mapped[str] = mapped_column(String(20))               # image/png | image/jpeg | image/webp. 파일 머리로 정한다
+    size: Mapped[int] = mapped_column(Integer)                          # 바이트
+    data: Mapped[bytes] = mapped_column(EncryptedBytes("school_seals.data"))   # 그림 바이트, 암호
+    uploaded_by: Mapped[int | None] = mapped_column(ForeignKey("counselors.id"))
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime)             # 한국 시간(now_kst)
+
+    uploader: Mapped["Counselor | None"] = relationship()
 
 
 class Memo(Base):

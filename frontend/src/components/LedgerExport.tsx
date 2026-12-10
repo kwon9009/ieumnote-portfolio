@@ -5,6 +5,7 @@ import { DocEndRow } from "./DocSigns"
 import DocTitle from "./DocTitle"
 import FormEditor from "./FormEditor"
 import Pager from "./Pager"
+import PrintButton from "./PrintButton"
 import PeriodPicker, { usePeriod } from "./PeriodPicker"
 import { ApiError, downloadLedgerFile, getForm, getLedger, submitLedger } from "../api"
 import { clockText, dateText } from "../format"
@@ -146,7 +147,7 @@ function LedgerExport() {
       {data !== null && form !== null && (
         <>
           <div className="export-actions">
-            <button type="button" className="fill-button" disabled={busy} onClick={() => window.print()}>인쇄</button>
+            <PrintButton title={data.title} disabled={busy} />
             <button type="button" className="line-button" disabled={busy} onClick={() => run(() => downloadLedgerFile(range.start, range.end, hideNames))}>엑셀 다운로드</button>
             <button type="button" className="line-button" disabled={busy || data.ledger_until === range.end} onClick={() => run(submit)}>결재 상신 ({dateText(range.end, today)}까지)</button>
             <button type="button" className="line-button" disabled={busy} aria-expanded={editing} onClick={() => setEditing(!editing)}>양식 수정</button>

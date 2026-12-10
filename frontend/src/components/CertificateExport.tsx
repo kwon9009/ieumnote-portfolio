@@ -5,6 +5,7 @@ import { Link } from "react-router"
 import { DocClosing, DocEndRow } from "./DocSigns"
 import DocTitle from "./DocTitle"
 import FormEditor from "./FormEditor"
+import PrintButton from "./PrintButton"
 import StudentPick from "./StudentPick"
 import { whenText } from "./LedgerExport"
 import { PeriodDates, sameRange } from "./PeriodPicker"
@@ -190,7 +191,7 @@ function CertificateExport() {
       {data !== null && form !== null && person !== undefined && content !== undefined && (
         <>
           <div className="export-actions">
-            <button type="button" className="fill-button" onClick={() => window.print()}>인쇄</button>
+            <PrintButton title={form.spec.title} head={Boolean(texts.head)} />
             <button type="button" className="line-button" aria-expanded={editing} onClick={() => setEditing(!editing)}>양식 수정</button>
             <span className="muted">회기 {data.sessions.length}</span>
             {!form.is_default && !editing && <span className="muted">수정된 양식</span>}

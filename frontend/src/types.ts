@@ -47,10 +47,20 @@ export type StudentListItem = {
     suicide_risk: boolean               // 같은 검사의 자살위험 — 표의 '자살위험' 칸
     consent_at: string | null  // 상담 동의일 — null = 확인 전 (P5-6)
     under_14: boolean
+    status: StudentStatus               // 학적 상태 (F25-m): 재학이 아니면 지난 학생. 목록의 탭과 이름 뒤의 글자가 쓴다
     latest_case: CaseSummary | null     // 케이스가 한 번도 없던 학생은 null
     latest_run: LatestRunOut | null     // 최근 검사 (4-4: 학생 목록도 홈과 같은 칸)
     last_note_at: string | null         // 가장 최근 상담일지의 상담 일시
     next_schedule_at: string | null     // 앞으로 가장 가까운 일정
+    enrollments: EnrollmentLine[]       // 학적 이력, 늦은 학년도부터 (F25-o): 학생 목록의 '학년도 고르기'가 쓴다. 홈의 표에는 빈 목록이 온다
+}
+
+// 학적 이력의 한 줄 (schemas/student.py의 EnrollmentLine, F25-o 결정 155): 그 학년도의 자리와 학적. 학생 한 명에 학년도마다 한 줄
+export type EnrollmentLine = {
+    school_year: number
+    display_code: string                // 그해의 자리 '1-3-04'
+    status: StudentStatus               // 그해의 학적. 진급한 학생의 지난 줄은 재학으로 남는다
+    ended_on: string | null             // 전출일, 졸업일처럼 그 줄에 적은 날
 }
 
 // 상담일지 한 건 (schemas/note.py의 NoteOut)
@@ -127,6 +137,10 @@ export type DraftIn = { student_id?: number; case_id?: number | string; note_id?
 export type DraftOut = { content: string; neis_line: string; sources: string[]; warnings: string[]; model: string; seconds: number }   // 다음 계획은 모델이 쓰지 않는다(상담사 몫)
 export type AiSummaryOut = { summary: string; sources: string[]; warnings: string[]; model: string; seconds: number }
 
+// 학적 상태 (schemas/student.py의 StudentStatus, F25-m 결정 153): 재학, 전출, 휴학, 면제, 유예, 제적, 자퇴, 퇴학, 졸업. 재학이 아닌 학생이 '지난 학생'이다.
+// 값은 서버의 학적 이력에서 지금 학년도의 줄에 있다. 화면의 글은 labels.STUDENT_STATUS_LABEL
+export type StudentStatus = "enrolled" | "transferred" | "on_leave" | "exempted" | "deferred" | "removed" | "withdrawn" | "expelled" | "graduated"
+
 // 다른 모양 안에 함께 살리는 학생 기본 정보 (schemas/student.py의 StudentBrief)
 export type StudentBrief = {
     id: number
@@ -137,6 +151,7 @@ export type StudentBrief = {
     suicide_risk: boolean
     consent_at: string | null           // 상담 동의일 — null = 확인 전, 머리의 '상담 동의 확인 전' 태그 (P5-6)
     under_14: boolean                   // 생년월일 기준 오늘 만 14세 미만 — 보호자 동의만, 태그는 '보호자 동의 확인 전'
+    status: StudentStatus               // 학적 상태 (F25-m): 재학이 아니면 머리의 이름 옆에 '전출' 같은 글자가 붙는다
 }
 
 // 연락처 묶음 (schemas/student.py의 Guardian · Agency, F9-a2-② 결정 54) — 전부 서버의 암호 칸. 상담확인서 · 의뢰서 · 위기 명단 · 정행특 대장(F9-b)의 재료
@@ -179,6 +194,8 @@ export type StudentUpdate = StudentIntake & {
     number?: number
     school_year?: number
     birth_date?: string | null
+    status?: StudentStatus          // 학적 (F25-m): 지금 학년도의 학적 줄에 적힌다. 재학으로 보내면 끝난 날은 비워진다
+    ended_on?: string | null        // 전출일, 졸업일처럼 학적이 바뀐 날. null = 비우기
 }
 
 // GET /api/cases/{id}의 응답 (schemas/case.py의 CaseDetail)
@@ -708,6 +725,7 @@ export type RosterItem = {
     class_no: number                // 학년 · 반으로 거를 때
     counselor_name: string | null   // 담당 상담사 이름(내 이름). null = 담당 없음(명단에만 있다) — 등록하거나 접수 · 검사 · 일정을 시작하면 내 학생 (결정 17 · 93). 다른 계정의 학생은 오지 않는다 (F25-j)
     is_mine: boolean
+    status: StudentStatus           // 학적 (F25-m): 명단은 재학 중인 학생만 오지만, 지난 학생까지 받으면(past) '전출' 같은 값이 온다
 }
 
 // 학생 한 명 등록 (schemas/student.py의 StudentCreate, F18-g): 이름 · 자리는 꼭, 학생 정보의 칸(StudentIntake)은 선택. 학년도는 등록 화면에서 고른 값(비우면 올해), 생년월일은 선택
@@ -736,15 +754,29 @@ export type StudentDetail = StudentBrief & {
     memo: string | null             // 학생 메모
     recording_consent_at: string | null    // 보호자 녹음 동의일 (F12, 가이드 p.18) — null = 확인 전
     recording_consent_note: string | null
+    ended_on: string | null         // 전출일, 졸업일처럼 학적이 바뀐 날 (F25-m). 재학이면 늘 null, 날짜를 모르면 비어 있을 수 있다
+    enrollments: EnrollmentLine[]   // 학적 이력, 늦은 학년도부터 (F25-o): 학생 정보 창이 두 줄 이상일 때 보여 주고, 잘못 생긴 줄을 지운다
 }
 
-// CSV 일괄 등록 결과 (schemas/student.py의 CsvResult). conflicts = 같은 자리에 다른 이름이 있어 넣지 않은 줄
-export type CsvConflict = { line: number; display_code: string; name: string; existing_name: string }
+// CSV 일괄 등록 결과 (schemas/student.py의 CsvResult). conflicts = 넣지 않고 알리는 줄. kind가 까닭이다 (F25-n):
+// seat 이미 있는 자리인데 이름이 다르다(다른 계정의 학생이 앉은 자리면 existing_name이 null), previous_name 지난해 자리(previous_code)의 학생 이름(existing_name)이 다르다,
+// moved 그 학생이 이미 다른 자리(previous_code)로 이어져 있다, occupied 새 자리에 같은 이름으로 등록한 학생이 있어 잇지 못한다
+export type CsvConflict = {
+    line: number; display_code: string; name: string; existing_name: string | null
+    kind: "seat" | "previous_name" | "moved" | "occupied"; previous_code: string | null
+}
+// 같은 학생인지 상담사가 고르는 줄과 그 후보 (F25-n): 이전 자리로 잇지 못했는데 이름이 같은 지난해 학생이 있다. leaving = 새 명단에 없어 졸업으로 바뀔 학생이기도 하다
+export type CsvCandidate = { id: number; name: string; display_code: string; status: StudentStatus; leaving: boolean }
+export type CsvPending = { line: number; name: string; display_code: string; candidates: CsvCandidate[] }
 export type CsvResult = {
-    school_year: number             // 학년도 칸을 비운 줄에 적용된 학년도
+    school_years: number[]          // 줄들이 실제로 들어가는 학년도, 작은 것부터. 학년도 칸에 다른 해를 적은 명단이면 화면에서 고른 해와 다르다 (F25-n)
     added: number
     skipped: number                 // 같은 자리 · 같은 이름 — 이미 있는 학생
     conflicts: CsvConflict[]
+    linked: number                  // 지난해 학생과 이어 새 자리로 옮긴 줄 (F25-n, 결정 154). 학생은 같은 학생으로 남고 기록이 이어진다
+    to_confirm: CsvPending[]        // 세어 보기에서만: 같은 학생인지 골라야 하는 줄
+    graduating: { school_year: number; grade: number; count: number } | null   // 세어 보기에서만: 새 명단에 없는 지난해 맨 위 학년의 학생 수
+    graduated: number               // 올릴 때 졸업으로 적은 학생 수
 }
 
 // ── 다른 기기에서 실시 (F6, schemas/remote.py) ──
@@ -831,7 +863,9 @@ export type NeisRow = {
 }
 export type NeisList = { rows: NeisRow[]; ready: number; fill: number; uploaded: number }
 // 학교 설정 (F14-a, 결정 78) — schemas/settings.py. 학교 공용(이름 · Wee 설치 · 2학기 시작일 'MM-DD' · 교시 시각) + 내 나이스 값(상담분류 · 상담사소속) + 보기(가이드 p.129)
-export type SchoolSettings = { name: string; wee: string; second_term_from: string; periods: string[]; updated_at: string | null; updated_by: string | null }
+// 직인 그림의 사실 (F25-q, 결정 157): 종류, 크기(바이트), 올린 때와 사람. 그림 바이트는 fetchSeal이 따로 받는다. 올린 그림이 없으면 학교 설정의 seal이 null이다
+export type SealMeta = { content_type: string; size: number; uploaded_at: string; uploaded_by: string | null }
+export type SchoolSettings = { name: string; wee: string; second_term_from: string; periods: string[]; updated_at: string | null; updated_by: string | null; seal: SealMeta | null }
 export type MySettings = { neis_category: string; neis_affiliation: string }
 export type SettingsOut = { school: SchoolSettings; me: MySettings; options: { category: string[]; wee: string[]; affiliation: string[] } }
 

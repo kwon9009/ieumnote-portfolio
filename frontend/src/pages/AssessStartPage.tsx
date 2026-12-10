@@ -13,7 +13,7 @@ import { KIND_FULL, KIND_LABEL, isDrawingKind } from "../drawing"
 import StudentLabel from "../components/StudentLabel"
 import { assessmentChoice, seatText, studentMatches, todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
-import type { AssessmentChoice, AssessmentListItem, DrawingKind, InterviewSheetData, RunMode, SheetLayout } from "../types"
+import type { AssessmentChoice, AssessmentListItem, DrawingKind, InterviewSheetData, RunMode, SheetLayout, StudentStatus } from "../types"
 
 // 실시 방식 (DEV_FLOW 결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C, F7)은 반을 고르는 다른 화면(/assess/class)으로 가는 링크 한 줄
 // '다른 기기에서 실시'(F6, 결정 72)는 화면 실시(onscreen)를 학생 기기에서 여는 것 — 서버의 방식은 onscreen이고, 코드 화면으로 간다
@@ -35,7 +35,7 @@ const DRAWING_PREFIX = "drawing:"
 const PARENTS = [HOME, STUDENT_LIST, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f)
 
 // 고르기 목록의 한 줄: 내 담당 학생(위험도)과 담당 없는 학생('담당 없음' — 검사를 시작하면 내 학생이 된다, 결정 17). 다른 계정의 학생은 서버가 주지 않는다
-type Candidate = { id: number; display_code: string; name: string; meta: string }
+type Candidate = { id: number; display_code: string; name: string; meta: string; status?: StudentStatus } // status: 지난 학생이면 이름 줄 뒤에 '전출' 같은 글자 (F25-m). 시작은 막지 않는다
 
 // 검사 시작 화면(⑩): 학생 · 검사 · 실시 방식을 고르고 시작한다 (design/AssessStart.dc.html)
 // 두 길로 들어온다 — 케이스 · 학생 목록에서(/assess?student=12: 학생이 정해진 채로) / 위쪽 메뉴의 '검사 시작'(/assess: 학생부터 고른다)
@@ -83,7 +83,7 @@ function AssessStartPage() {
         const [myStudents, roster, list] = await Promise.all([getStudents(), getRoster().catch(() => []), getAssessments()])
         const mineIds = new Set(myStudents.map((one) => one.id))
         const candidates: Candidate[] = [
-          ...myStudents.map((one) => ({ id: one.id, display_code: one.display_code, name: one.name, meta: one.latest_case ? RISK_LABEL[one.latest_case.risk_level] : "케이스 없음" })),
+          ...myStudents.map((one) => ({ id: one.id, display_code: one.display_code, name: one.name, status: one.status, meta: one.latest_case ? RISK_LABEL[one.latest_case.risk_level] : "케이스 없음" })),
           ...roster.filter((one) => !one.is_mine && !mineIds.has(one.id))
             .map((one) => ({ id: one.id, display_code: one.display_code, name: one.name, meta: "담당 없음" })),
         ]

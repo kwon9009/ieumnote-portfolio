@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 
 import { studentMatches } from "../format"
+import type { StudentStatus } from "../types"
 import StudentLabel from "./StudentLabel"
 
 // 양식 안에서 학생 고르기 (F22-f): 학생이 수백 명이면 선택 상자가 수백 줄이 되어 찾기 어렵다.
 // 이름이나 코드를 쳐야 목록이 나온다(검사 시작과 서류의 학생 고르기와 같은 방식, 결정 105).
 // 고르지 않고 저장을 누르면 브라우저가 이 칸에서 알린다(setCustomValidity). 찾은 학생이 하나뿐일 때 Enter를 누르면 그 학생을 고른다
-type Brief = { id: number; name: string; display_code: string }
+type Brief = { id: number; name: string; display_code: string; status?: StudentStatus } // status: 지난 학생이면 이름 줄 뒤에 '전출' 같은 글자 (F25-m)
 const SHOWN = 8
 
 function StudentSearch({ students, value, onChange, focus = false }: {

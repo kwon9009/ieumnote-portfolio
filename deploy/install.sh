@@ -2,6 +2,7 @@
 # 이음노트 시연 서버 설치 — Ubuntu 22.04 · 24.04, root로. 다시 돌려도 된다(이미 된 단계는 건너뛴다).
 #
 #   bash install.sh ieumnote.example.kr     도메인이 있으면 HTTPS(Let's Encrypt)까지 자동
+#   bash install.sh ieumnote.example.kr www www.도메인으로 들어와도 받는다(원 도메인으로 넘긴다). DNS에 www A 레코드를 넣은 때만
 #   bash install.sh                         도메인 없이 http://서버IP (시험용)
 #
 # 하는 일 (순서대로):
@@ -17,6 +18,8 @@
 set -euo pipefail
 
 DOMAIN="${1:-}"
+WWW="${2:-}"                  # 'www'를 주면 www.도메인을 원 도메인으로 넘기는 블록을 더한다 (deploy/Caddyfile.www)
+ARGS="$DOMAIN${WWW:+ $WWW}"   # 안내 문구의 '다시 실행' 명령에 받은 인자를 그대로 적는다
 REPO="git@github.com:OWNER/REPOSITORY.git"
 APP_DIR=/opt/ieumnote
 DATA_DIR=/var/lib/ieumnote
@@ -26,6 +29,8 @@ NODE_MAJOR=24
 
 say() { printf '\n\033[1;32m== %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31m!! %s\033[0m\n' "$*" >&2; exit 1; }
+
+[ -z "$WWW" ] || [ "$WWW" = www ] || die "둘째 인자는 www만 됩니다(받은 값: $WWW). 예: bash $0 ieumnote.example.kr www"
 
 [ "$(id -u)" -eq 0 ] || exec sudo bash "$0" "$@" # 계정이 ubuntu면 스스로 sudo
 # shellcheck source=/dev/null
@@ -103,7 +108,7 @@ case "$greeting" in
 
 $(cat "$KEY.pub")
 
-다시 실행:  bash $0 $DOMAIN
+다시 실행:  bash $0 $ARGS
 MSG
     exit 1
     ;;
@@ -116,7 +121,7 @@ else
   git clone -q "$REPO" "$APP_DIR"
 fi
 echo "버전: $(git -C "$APP_DIR" log -1 --format='%h %s')"
-[ -f "$APP_DIR/deploy/install.sh" ] || die "저장소에 deploy/ 가 없습니다 — PC에서 커밋 · git push 한 뒤 다시 실행:  bash $0 $DOMAIN"
+[ -f "$APP_DIR/deploy/install.sh" ] || die "저장소에 deploy/ 가 없습니다 — PC에서 커밋 · git push 한 뒤 다시 실행:  bash $0 $ARGS"
 if ! cmp -s "$0" "$APP_DIR/deploy/install.sh"; then
   echo "저장소 안의 최신 설치 스크립트로 이어서 실행합니다."
   exec bash "$APP_DIR/deploy/install.sh" "$@"
@@ -186,11 +191,11 @@ cd "$APP_DIR/backend"
 run_as_svc() { runuser -u "$SVC_USER" -- env HOME="$DATA_DIR" PYTHONDONTWRITEBYTECODE=1 "$@"; }
 if [ -s "$DATA_DIR/ieumnote.db" ]; then   # 다시 설치할 때: 이행 전 백업(F5-2, update.sh와 같다) — 서비스를 끄기 전에, 실패하면 서비스는 켜진 채로 멈춘다(화면 빌드는 이미 새것)
   run_as_svc .venv/bin/python -m app.backup \
-    || die "이행 전 백업을 만들지 못해 멈췄습니다 — 서비스는 아직 켜져 있습니다(화면은 방금 새로 빌드됨). 위 줄의 까닭대로 고친 뒤 같은 명령: bash $APP_DIR/deploy/install.sh ${DOMAIN:-}"
+    || die "이행 전 백업을 만들지 못해 멈췄습니다 — 서비스는 아직 켜져 있습니다(화면은 방금 새로 빌드됨). 위 줄의 까닭대로 고친 뒤 같은 명령: bash $APP_DIR/deploy/install.sh $ARGS"
 fi
 systemctl stop ieumnote 2>/dev/null || true   # 다시 설치할 때: 이행하는 동안 옛 코드가 DB에 쓰지 않게(update.sh와 같다) — 새 서버엔 서비스가 없어 그냥 지나간다. 8/8에서 다시 켠다
 run_as_svc .venv/bin/alembic upgrade head \
-  || die "DB 구조에서 멈췄습니다 — 서비스는 꺼진 채입니다(사이트가 열리지 않음). 위 오류의 마지막 줄대로 고친 뒤 같은 명령: bash $APP_DIR/deploy/install.sh ${DOMAIN:-}"
+  || die "DB 구조에서 멈췄습니다 — 서비스는 꺼진 채입니다(사이트가 열리지 않음). 위 오류의 마지막 줄대로 고친 뒤 같은 명령: bash $APP_DIR/deploy/install.sh $ARGS"
 if [ ! -f "$DATA_DIR/seeded-at" ]; then
   run_as_svc .venv/bin/python -m app.seed
   date >"$DATA_DIR/seeded-at"
@@ -215,16 +220,20 @@ done
 health=$(curl -fsS http://127.0.0.1:8000/api/health) || die "서비스가 뜨지 않았습니다. 기록 보기:  journalctl -u ieumnote -n 50"
 echo "서비스 정상: $health"
 
-sed "s|__DOMAIN__|${DOMAIN:-:80}|" "$APP_DIR/deploy/Caddyfile" >/etc/caddy/Caddyfile
+# 주소 설정은 틀에서 찍어 낸다(deploy/caddyfile.sh: Caddyfile에 도메인을 넣고, www를 줬으면 Caddyfile.www의 블록을 붙인다).
+# 새 이름으로 만들어 검사한 뒤 바꿔 넣는다: 검사에서 멈춰도 지금 쓰는 설정 파일은 그대로 남는다
+bash "$APP_DIR/deploy/caddyfile.sh" "$DOMAIN" "$WWW" >/etc/caddy/Caddyfile.new
+chmod 0644 /etc/caddy/Caddyfile.new
 # 검사는 caddy 계정으로 — root로 하면 접속 기록 파일이 root 소유로 생겨 서비스(caddy 계정)가 열지 못한다
-runuser -u caddy -- caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+runuser -u caddy -- caddy validate --config /etc/caddy/Caddyfile.new --adapter caddyfile >/dev/null
+mv /etc/caddy/Caddyfile.new /etc/caddy/Caddyfile
 systemctl enable -q caddy
 systemctl reload-or-restart caddy
 
 cat <<MSG
 
 설치 끝.
-  주소:    $([ -n "$DOMAIN" ] && echo "https://$DOMAIN  (DNS가 맞아 있으면 인증서는 1분 안에 — 늦게 맞췄으면 systemctl restart caddy, 안 되면 journalctl -u caddy -n 30)" || echo "http://<서버 공인 IP>  (도메인 없이 http — 시험용)")
+  주소:    $([ -n "$DOMAIN" ] && echo "https://$DOMAIN${WWW:+ (www.$DOMAIN 으로 들어와도 이 주소로 넘어온다)}  (DNS가 맞아 있으면 인증서는 1분 안에 — 늦게 맞췄으면 systemctl restart caddy, 안 되면 journalctl -u caddy -n 30)" || echo "http://<서버 공인 IP>  (도메인 없이 http — 시험용)")
   로그인:  seoyeon@school.kr 또는 jihun@school.kr / 방금 정한 비밀번호
   다음:    bash $APP_DIR/deploy/tailscale.sh  →  PC에서 Tailscale로 접속되는지 확인  →  bash $APP_DIR/deploy/firewall.sh
   기록:    journalctl -u ieumnote -f        인증서 · 접속: journalctl -u caddy -f

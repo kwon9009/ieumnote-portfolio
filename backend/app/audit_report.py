@@ -56,6 +56,7 @@ def report(db: Session, month: str) -> str:
     places: dict[str, Counter] = defaultdict(Counter)
     works: dict[str, Counter] = defaultdict(Counter)
     flagged = []
+    seals = []   # 직인 그림을 넣어 인쇄한 일 (F25-q, 결정 157): 학교의 관인인쇄용지 관리대장에 옮겨 적을 수 있게 줄마다 보여 준다
     for row in rows:
         local = row.created_at + KST_OFFSET
         if row.action in LOGIN_ACTIONS:
@@ -73,6 +74,8 @@ def report(db: Session, month: str) -> str:
             flagged.append(f"  DB 색인 다시 만듦 {local:%m-%d %H:%M} {row.detail}")   # DB가 상했던 날 — 담당자가 본다
         elif row.action == "check_backup" and "실패" in (row.detail or ""):
             flagged.append(f"  백업 풀어 보기 실패 {local:%m-%d %H:%M} {row.detail}")   # 백업이 있어도 열 수 없다는 뜻 — 담당자가 본다
+        elif row.action == "print_seal":
+            seals.append(f"  {local:%m-%d %H:%M} {who(row)}: {row.detail or '-'}")   # 덧붙임은 서류 이름
         elif row.action == "login" and local.hour not in WORK_HOURS:
             flagged.append(f"  업무 시간 밖 로그인 {local:%m-%d %H:%M} {who(row)}, 접속지 {row.ip or '-'}")
     for name, counts in logins.items():
@@ -85,6 +88,8 @@ def report(db: Session, month: str) -> str:
         lines.append(f"  {name}: " + ", ".join(f"{action} {n}" for action, n in counts.most_common()))
     if not works:
         lines.append("  없음")
+    if seals:   # 직인 그림을 쓰지 않는 학교의 점검 글은 전과 같다
+        lines += ["", "[직인을 넣은 인쇄]"] + seals
     carried = sum(1 for row in rows if (row.detail or "").startswith(CARRIED))
     if carried:
         flagged.append(f"  복구로 옮겨 붙인 줄 {carried}건, 덧붙임이 '{CARRIED}'으로 시작, 대상 번호는 복구 전 DB 기준")

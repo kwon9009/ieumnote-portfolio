@@ -358,13 +358,16 @@ export function getStudents(): Promise<StudentListItem[]> {
 }
 
 // 전교생 명단 (4-9-b): 한 학년도(비우면 올해) 전원, 담당과 무관 — 점수가 없어 열람 기록도 없다. q는 이름의 일부 또는 자리('2-1-7'), year는 학년도 (등록 화면의 자리 확인, F18-g)
-export function getRoster(query: { q?: string; year?: number } = {}): Promise<RosterItem[]> {
+export function getRoster(query: { q?: string; year?: number; past?: boolean } = {}): Promise<RosterItem[]> {
     const params = new URLSearchParams()
     if (query.q) {
         params.set("q", query.q)
     }
     if (query.year !== undefined) {
         params.set("year", String(query.year))
+    }
+    if (query.past) {
+        params.set("past", "true") // 지난 학생(전출, 졸업처럼 재학이 아닌 학생)도 함께 (F25-m): 등록 화면의 자리 확인, 외부 검사 결과 화면
     }
     const tail = params.toString()
     return apiFetch<RosterItem[]>(`/api/students/roster${tail ? `?${tail}` : ""}`)
@@ -385,6 +388,11 @@ export function getStudent(studentId: number | string): Promise<StudentDetail> {
     return apiFetch<StudentDetail>(`/api/students/${studentId}`)
 }
 
+// 학적 이력의 한 줄 지우기 (F25-o, 결정 155): 잘못 생긴 줄을 바로잡는다. 지금 학년도의 줄을 지우면 학생이 바로 앞 학년도의 자리로 돌아간다(그 자리에 다른 학생이 있으면 409)
+export function deleteEnrollment(studentId: number | string, schoolYear: number): Promise<StudentDetail> {
+    return apiFetch<StudentDetail>(`/api/students/${studentId}/enrollments/${schoolYear}`, { method: "DELETE" })
+}
+
 // 학생 고치기 (4-9-b · d · P5-6): 보낸 칸만 — 이름 · 자리 · 생년월일 · 관심군 · 상담 동의(동의일 · 동의자는 함께). 내 학생 또는 담당 없는 학생만(남의 학생은 404)
 export function updateStudent(studentId: number | string, body: StudentUpdate): Promise<StudentDetail> {
     return apiFetch<StudentDetail>(`/api/students/${studentId}`, {
@@ -394,14 +402,27 @@ export function updateStudent(studentId: number | string, body: StudentUpdate): 
     })
 }
 
+// 명단을 올릴 때 함께 보내는 것 (F25-n): links는 '같은 학생인지 확인'에서 줄마다 고른 것(줄 번호: 지난해 학생의 번호, 새 학생이면 null),
+// graduate는 새 명단에 없는 지난해 맨 위 학년을 졸업으로 처리할지, graduatedOn은 졸업일(비워도 된다)
+export type CsvChoices = { links?: Record<number, number | null>; graduate?: boolean; graduatedOn?: string }
+
 // 명단(CSV) 일괄 등록 (4-9-b): dryRun이면 세어 보기만(아무것도 넣지 않는다). 틀린 줄이 있으면 서버가 422로 줄 번호와 이유를 준다.
 // 파일은 FormData로 — Content-Type은 브라우저가 경계 문자열과 함께 정하므로 직접 적지 않는다
-export function importStudentsCsv(file: File, dryRun: boolean, schoolYear: number): Promise<CsvResult> {
+export function importStudentsCsv(file: File, dryRun: boolean, schoolYear: number, choices: CsvChoices = {}): Promise<CsvResult> {
     const form = new FormData()
     form.append("file", file)
+    if (choices.links !== undefined) {
+        form.append("links", JSON.stringify(choices.links))
+    }
     const query = new URLSearchParams({ school_year: String(schoolYear) }) // 화면에서 고른 학년도 — 학년도 칸을 비운 줄에 적용된다 (결정 61)
     if (dryRun) {
         query.set("dry_run", "1")
+    }
+    if (choices.graduate) {
+        query.set("graduate", "1")
+        if (choices.graduatedOn) {
+            query.set("graduated_on", choices.graduatedOn)
+        }
     }
     return apiFetch<CsvResult>(`/api/students/csv?${query}`, { method: "POST", body: form })
 }
@@ -892,12 +913,38 @@ export function getSettings(): Promise<SettingsOut> {
     return apiFetch<SettingsOut>("/api/settings")
 }
 
-export function saveSchoolSettings(body: Omit<SchoolSettings, "updated_at" | "updated_by">): Promise<SettingsOut> {
+export function saveSchoolSettings(body: Omit<SchoolSettings, "updated_at" | "updated_by" | "seal">): Promise<SettingsOut> {
     return apiFetch<SettingsOut>("/api/settings/school", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
 }
 
 export function saveMySettings(body: MySettings): Promise<SettingsOut> {
     return apiFetch<SettingsOut>("/api/settings/me", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+}
+
+// 직인 그림 (F25-q, 결정 157): 올리기(이미 있으면 바꿔 넣는다)와 지우기. 응답은 설정 전체이고 학교 설정의 seal에 그림의 사실이 실린다
+export function uploadSeal(image: Blob, name: string): Promise<SettingsOut> {
+    const form = new FormData()   // 파일은 FormData로 보낸다. Content-Type은 브라우저가 정한다
+    form.append("file", image, name)
+    return apiFetch<SettingsOut>("/api/settings/seal", { method: "PUT", body: form })
+}
+
+export function deleteSeal(): Promise<SettingsOut> {
+    return apiFetch<SettingsOut>("/api/settings/seal", { method: "DELETE" })
+}
+
+// 직인 그림 받기: <img>는 토큰 헤더를 못 보내므로 받아서 브라우저 안 주소(blob)로 둔다. 다 쓰면 URL.revokeObjectURL
+export async function fetchSeal(): Promise<string> {
+    const token = getToken()
+    const res = await fetch("/api/settings/seal", { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    if (!res.ok) {
+        throw await failure(res)
+    }
+    return URL.createObjectURL(await res.blob())
+}
+
+// 직인 그림을 넣어 인쇄한다는 기록(접속기록 print_seal, 덧붙임에 서류 이름). 인쇄 창을 열기 직전에 부르고, 이 요청이 끝난 뒤에만 직인을 종이에 찍는다
+export function logSealUse(document: string): Promise<void> {
+    return apiFetch<void>("/api/settings/seal/uses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ document }) })
 }
 
 // 검사 등록기 (F11): 검사 관리 목록 · 등록 검사 하나 · 새로 · 고치기 · 초안 삭제(204) · 엑셀 양식 · 엑셀 가져오기(저장 없음)

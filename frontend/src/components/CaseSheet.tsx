@@ -4,7 +4,7 @@ import DocTitle from "./DocTitle"
 import { RecordColumns, SessionRows, form4When, layoutRows } from "./RecordExport"
 import { getForm, getNeisTypes } from "../api"
 import { inSpan, seatText } from "../format"
-import { CONCERN_CHOICE_LABEL, FORM4_METHOD, FORM4_TARGET, FORMULATION_FIELDS, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL, autoLine, concernChoice } from "../labels"
+import { CASE_SHEET_TITLE, CONCERN_CHOICE_LABEL, FORM4_METHOD, FORM4_TARGET, FORMULATION_FIELDS, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL, autoLine, concernChoice } from "../labels"
 import type { CaseDetail, FormField, FormOut, NeisTypes, NoteOut, PrintSpan, RecordNote, ScheduleItemOut, StudentBrief } from "../types"
 
 // 인쇄할 때만 나오는 서류 (F22-h, F22-j): 케이스 화면과 케이스 없는 학생 화면을 인쇄하면 화면 대신 이 양식이 찍힌다.
@@ -15,7 +15,7 @@ import type { CaseDetail, FormField, FormOut, NeisTypes, NoteOut, PrintSpan, Rec
 // 종이에는 시간순으로 싣는다(화면의 목록은 최근 것부터다). 학생별 상담기록과 같은 순서이고, 교육부 가이드의 대장 예시(서식 3)와 다른 상담 도구의 일지 목록도 시간순이다.
 // 검사 이력의 표와 맨 아래의 맺음 부분(날짜, 상담사의 서명 줄, 학교장의 줄)은 RunTable이 그린다(RunHistory.tsx). 모양(제목 상자, 선, 바탕, 폭)은 index.css에 있다.
 // 인쇄한 날짜는 맺음 부분에 적는다. 그래서 맨 위 표에 출력일 칸을 두지 않는다
-const SHEET_TITLE = "상담 및 검사 기록"
+const SHEET_TITLE = CASE_SHEET_TITLE
 
 const pair = (source: string, label: string): FormField => ({ source, label, show: true, over: null })
 const FORM4_ROWS: FormField[][] = [

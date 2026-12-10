@@ -42,7 +42,7 @@ def band_counts(rows: list[dict]) -> dict:
     outside = [0, 0]  # 자살위험 · 우선관리군
     for row in rows:
         group, rank = row_order(row)
-        if group == 1:
+        if group == 1 and row["status"] == "enrolled":  # 지난 학생(전출, 졸업처럼 재학이 아닌 학생)은 세지 않는다 (F25-m): 상담을 잡을 수 없는 학생이다
             outside[rank] += 1
     return {"suicide_outside": outside[0], "priority_outside": outside[1]}
 
@@ -51,7 +51,8 @@ def student_brief(student: Student) -> dict:
     """다른 응답 안에 싣는 학생 기본 정보 (schemas/student.StudentBrief) — 손으로 조립하던 곳이 셋이라 한 곳에 (4-9)."""
     return {"id": student.id, "display_code": student.display_code, "name": student.name, "grade": student.grade,
             "concern_group": student.concern_group, "suicide_risk": student.suicide_risk, "consent_at": student.consent_at,
-            "under_14": student.under_14}  # 보호자 동의만 받을 수 있는 학생(모델 속성) — 머리 태그 · 학생 정보 칸 (P5-6)
+            "under_14": student.under_14,  # 보호자 동의만 받을 수 있는 학생(모델 속성) — 머리 태그 · 학생 정보 칸 (P5-6)
+            "status": student.status}  # 학적 상태 (F25-m): 학적 이력의 지금 학년도 줄에서 학생과 함께 읽힌다
 
 
 @dataclass
@@ -61,14 +62,18 @@ class StudentRows:
     runs_by_id: dict[int, AssessmentRun]  # 이 학생들의 검사 실시 전부 — 홈이 알림 상태를 계산할 때 다시 쓴다
 
 
-def build_student_rows(db: Session, counselor: Counselor, now: datetime) -> StudentRows:
-    """내 학생 전부의 표 줄. 권한 필터는 DB에서 — 처음부터 내 학생만."""
+def build_student_rows(db: Session, counselor: Counselor, now: datetime, history: bool = False) -> StudentRows:
+    """내 학생 전부의 표 줄. 권한 필터는 DB에서 — 처음부터 내 학생만.
+    지난 학생(전출, 졸업처럼 재학이 아닌 학생)도 들어 있다 (F25-m): 줄의 status로 화면이 가른다. 기록을 찾고 서류를 뽑을 때는 지난 학생도 골라야 하기 때문이다.
+    history면 줄마다 학적 이력(enrollments)을 싣는다 (F25-o): 학생 목록의 '학년도 고르기'가 쓴다. 홈은 쓰지 않으니 읽지 않는다."""
+    from .roster import enrollment_line  # roster가 이 모듈(student_brief)을 가져다 쓰므로 여기서 불러온다
+    lines = (selectinload(Student.enrollments),) if history else ()
     students = (
         db.query(Student)
         .filter(Student.counselor_id == counselor.id)
         .options(selectinload(Student.cases).options(  # 케이스를 한꺼번에 (N+1 방지) — 표가 쓰는 칸만 읽는다(F5-1b: 쓰지 않는 값을 풀면 느리고, 하나만 깨져도 홈이 멈춘다)
             load_only(Case.student_id, Case.status, Case.risk_level, Case.opened_at, Case.closed_at),  # 케이스 요약은 풀지 않는다
-        ))
+        ), *lines)
         .order_by(Student.grade, Student.class_no, Student.number, Student.school_year.desc(), Student.id)  # 자리순 — row_order의 동점 순서 (옛 학년도의 같은 자리는 뒤로)
         .all()
     )
@@ -126,6 +131,7 @@ def build_student_rows(db: Session, counselor: Counselor, now: datetime) -> Stud
             } if run else None,
             "last_note_at": last_note.get(student.id),
             "next_schedule_at": next_schedule.get(student.id),
+            "enrollments": [enrollment_line(line) for line in student.enrollments] if history else [],
         })
     rows.sort(key=row_order)
     return StudentRows(rows=rows, students=students, runs_by_id={run.id: run for run in runs})

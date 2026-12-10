@@ -21,6 +21,8 @@ CONCERN_RANK = {None: 0, "general": 1, "priority": 2}
 CONCERN_NAME = {None: "관심군 아님", "general": "일반관리군", "priority": "우선관리군"}   # labels.ts CONCERN_CHOICE_LABEL
 STATUS_NAME = {"open": "진행 중", "monitoring": "모니터링", "closed": "종결"}   # labels.ts STATUS_LABEL
 SCHEDULE_NAME = {"planned": "예정", "done": "완료", "cancelled": "취소"}
+ENROLL_NAME = {"enrolled": "재학", "transferred": "전출", "on_leave": "휴학", "exempted": "면제", "deferred": "유예", "removed": "제적", "withdrawn": "자퇴", "expelled": "퇴학",
+               "graduated": "졸업"}   # labels.ts STUDENT_STATUS_LABEL
 # 알림 이름(labels.ts ALERT_LEVEL_LABEL) — 위기 문항에 답한 것은 '위기 응답', 건너뜀 등은 '확인 권장'(화면은 답을 바꾼 것도 확인 권장이지만 여기선 출처로)
 ALERT_NAME = {"assessment_item": "위기 응답"}
 UNREADABLE = object()   # 이 키로 풀리지 않은 값 — 견주지 않는다
@@ -32,7 +34,7 @@ NEW_ONLY_AFTER = "새로 등록(명단에서 빠짐)"   # 홈 메모 — 복구�
 BACK = "다시 나타남"
 # 표 이름을 상담사 말로 — 못 읽은 표를 알릴 때
 TABLE_NAME = {"students": "학생 명단", "counselors": "상담사 계정", "cases": "케이스", "session_notes": "일지", "assessment_runs": "검사",
-              "risk_alerts": "위기 알림", "schedule_items": "일정", "external_results": "외부 결과", "memos": "메모", "assessments": "검사 목록", "student_enrollments": "학적 이력"}
+              "risk_alerts": "위기 알림", "schedule_items": "일정", "external_results": "외부 결과", "memos": "메모", "assessments": "검사 목록", "student_enrollments": "학적 이력", "school_seals": "직인 그림"}
 # 표마다 같은 줄을 가리키는 칸(만든 시각) — 계정은 이메일로 맞춘다
 TABLES = {
     "counselors": ("counselors", "email"),
@@ -49,9 +51,11 @@ SECRET = {"students": ("suicide_risk", "concern_group"), "cases": ("risk_level",
 KEPT = {"risk_alerts": ("acknowledged_by", "acknowledged_at")}   # 복구가 옮겨 주는 칸(restores.keep_acks) — 견주지 않는다
 CARRIED = ("audit_logs", "memos", "sqlite_sequence")   # 복구가 옮겨 붙이거나 맞추는 표 — 확인 글자에도 넣지 않는다
 # 학적 이력(F25-l)의 자리 칸은 학생의 등록과 자리 바뀜을 따라 적힌다(models의 학생 이벤트). 그 변화는 학생마다의 줄('새로 등록', '자리')이 이미 알린다.
-# 그래서 이 표는 손으로 적는 값(재학이 아닌 상태, 날짜)이 있는 줄만 견준다. {hint} 자리에는 상한 색인을 타지 않게 하는 말이 들어간다
-HAND_WRITTEN = {"student_enrollments": "SELECT student_id, school_year, status, started_on, ended_on FROM student_enrollments {hint} "
-                                       "WHERE status != 'enrolled' OR started_on IS NOT NULL OR ended_on IS NOT NULL ORDER BY student_id, school_year"}
+# 그래서 이 표는 손으로 적는 값(재학이 아닌 상태, 날짜)이 있는 줄만 견주고, 달라진 학생을 그 학생의 줄에 '학적 전출 → 재학'처럼 적는다 (F25-m, 결정 153).
+# {hint} 자리에는 상한 색인을 타지 않게 하는 말이 들어간다
+ENROLLMENT_LINES = ("SELECT student_id, school_year, status, started_on, ended_on FROM student_enrollments {hint} "
+                    "WHERE status != 'enrolled' OR started_on IS NOT NULL OR ended_on IS NOT NULL")
+ENROLLED = ("enrolled", None, None)   # 손으로 적은 값이 없는 줄: 재학, 날짜 없음
 
 
 @dataclass
@@ -128,7 +132,7 @@ class Changes:
         if urgent:
             names = ", ".join(f"{change.seat} {change.name}" for change in urgent[:SUMMED])
             more = f" 외 {len(urgent) - SUMMED}명" if len(urgent) > SUMMED else ""
-            lines.append(f"  먼저 볼 학생 {len(urgent)}명(알림, 위험 표시, 담당, 일정 시각, 동의, 자리): {names}{more}")
+            lines.append(f"  먼저 볼 학생 {len(urgent)}명(알림, 위험 표시, 담당, 일정 시각, 동의, 자리, 학적): {names}{more}")
         return lines
 
 
@@ -194,6 +198,23 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
         back = [number for number in then["students"] if not same_student(number)]
         if back:
             other.append(f"다시 나타나는 학생 {len(back)}")
+
+    # 학적 (F25-m, 결정 153): 손으로 적은 값(재학이 아닌 상태, 날짜)이 백업 때와 다른 학생. 새로 등록한 학생과 다시 나타나는 학생은 위의 줄이 이미 알린다.
+    # 상태가 달라지면 먼저 볼 것이다: 복구하면 전출한 학생이 반 명단에 다시 나오거나, 돌아온 학생이 평소 목록에서 빠진다
+    lines_now, lines_then = _enrollment_lines(cur, "NOT INDEXED"), _enrollment_lines(new, "") or {}
+    if lines_now is None:
+        unread.append("student_enrollments")
+    else:
+        for number in sorted(set(lines_now) | set(lines_then)):
+            mine, old = lines_now.get(number, {}), lines_then.get(number, {})
+            if mine == old or not same_student(number):
+                continue
+            state = mine.get(roster[number]["school_year"], ENROLLED)[0]
+            before = old.get(then["students"][number]["school_year"], ENROLLED)[0]
+            if state != before:
+                found[number].append((f"학적 {ENROLL_NAME.get(state, '?')} → {ENROLL_NAME.get(before, '?')}", True))
+            else:
+                found[number].append(("학적의 날짜 → 고치기 전으로", False))
 
     case_student = {number: case["student_id"] for number, case in (now if readable("cases") else then)["cases"].items()}
     if readable("cases"):
@@ -419,20 +440,31 @@ def _load(db: sqlite3.Connection) -> tuple[dict[str, dict[int, dict]], list[str]
     return loaded, unread
 
 
+def _enrollment_lines(db: sqlite3.Connection, hint: str) -> dict[int, dict[int, tuple]] | None:
+    """학적 이력에서 손으로 적은 값이 있는 줄: 학생 번호 → 학년도 → (상태, 시작한 날, 끝난 날). 표를 읽지 못하면 None (F25-m)"""
+    found: dict[int, dict[int, tuple]] = defaultdict(dict)
+    try:
+        for student_id, school_year, *values in db.execute(ENROLLMENT_LINES.format(hint=hint)):
+            found[student_id][school_year] = tuple(values)
+    except sqlite3.DatabaseError:
+        return None
+    return dict(found)
+
+
 def _other_tables(cur: sqlite3.Connection, new: sqlite3.Connection, unread: list[str]) -> list[str]:
-    """위에서 견주지 않은 표(검사 목록 등) 가운데 줄이 다른 표 — 학생별 줄이 없어도 '없음'이라고 단정하지 않게. 이행 단계 표는 빼고"""
-    known = {table for table, _at in TABLES.values()} | set(CARRIED) | {"alembic_version"}
+    """위에서 견주지 않은 표(검사 목록 등) 가운데 줄이 다른 표 — 학생별 줄이 없어도 '없음'이라고 단정하지 않게. 이행 단계 표는 빼고.
+    학적 이력은 위에서 학생마다 견주었다(describe의 학적 묶음)"""
+    known = {table for table, _at in TABLES.values()} | set(CARRIED) | {"alembic_version", "student_enrollments"}
     differ = []
     for (table,) in new.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"):
         if table in known:
             continue
-        query = HAND_WRITTEN.get(table, f"SELECT * FROM {table} {{hint}} ORDER BY rowid")
         try:
-            mine = cur.execute(query.format(hint="NOT INDEXED")).fetchall()
+            mine = cur.execute(f"SELECT * FROM {table} NOT INDEXED ORDER BY rowid").fetchall()
         except sqlite3.DatabaseError:
             unread.append(table)
             continue
-        if mine != new.execute(query.format(hint="")).fetchall():
+        if mine != new.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall():
             differ.append(table)
     return differ
 

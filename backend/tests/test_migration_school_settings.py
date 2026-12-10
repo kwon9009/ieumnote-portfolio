@@ -9,7 +9,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "f2a1b0c9d8e7"
 PREVIOUS = "e1f0a9b8c7d6"
-HEAD = "f0a1b2c3d4e5"   # F20-b: counselors.pin_hash (잠금 해제 PIN)   # 코드의 head — 새 이행을 더하면 여기도 바꾼다
+HEAD = "a1b2c3d4e5f6"   # F20-b: counselors.pin_hash (잠금 해제 PIN)   # 코드의 head — 새 이행을 더하면 여기도 바꾼다
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:

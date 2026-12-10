@@ -15,6 +15,7 @@ def builtin_assessments(db):
     db.commit()
 
 ME = "test@school.kr"
+NO_LINKS = {"linked": 0, "to_confirm": [], "graduating": None, "graduated": 0}  # 명단 올리기 응답의 잇기 칸 (F25-n): 지난해 학생이 없는 명단에서는 늘 이 값
 OTHER = "other@school.kr"
 
 
@@ -214,8 +215,8 @@ def test_csv_import_adds_skips_and_reports_conflicts(client, login_as, db):
     response = client.post("/api/students/csv", files=csv_file(CSV), headers=me)
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"school_year": current_school_year(), "added": 1, "skipped": 1,
-                               "conflicts": [{"line": 4, "display_code": "3-2-12", "name": "다른이", "existing_name": "서도담"}]}
+    assert response.json() == {"school_years": [current_school_year()], "added": 1, "skipped": 1,
+                               "conflicts": [{"line": 4, "display_code": "3-2-12", "name": "다른이", "existing_name": "서도담", "kind": "seat", "previous_code": None}], **NO_LINKS}
     added = student_named(db, "김새벽")
     assert (added.display_code, added.birth_date, added.counselor_id) == ("1-1-01", None, None)  # 담당 없음 (결정 17) · 생년월일 열은 읽지 않는다 (결정 61)
     assert student_named(db, "서도담").name == "서도담"  # 겹친 줄은 덮어쓰지 않는다
@@ -231,7 +232,7 @@ def test_csv_reads_cp949_and_header_aliases_in_any_order(client, login_as, db):
     response = client.post("/api/students/csv", files=csv_file(text, encoding="cp949"), headers=login_as(ME))
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"school_year": current_school_year(), "added": 2, "skipped": 0, "conflicts": []}
+    assert response.json() == {"school_years": [current_school_year()], "added": 2, "skipped": 0, "conflicts": [], **NO_LINKS}
     assert student_named(db, "이한결").display_code == "1-1-04" and student_named(db, "박서준").school_year == current_school_year()
 
 
@@ -290,7 +291,7 @@ def test_roster_rows_carry_no_sensitive_fields(client, login_as, db):
     rows = client.get("/api/students/roster", headers=me).json()
 
     assert len(rows) == 6  # 내 학생 다섯과 담당 없는 학생 하나. 다른 계정의 학생은 없다 (F25-j)
-    assert all(set(row) == {"id", "display_code", "name", "grade", "class_no", "counselor_name", "is_mine"} for row in rows)
+    assert all(set(row) == {"id", "display_code", "name", "grade", "class_no", "counselor_name", "is_mine", "status"} for row in rows)   # 학적은 자리와 같은 행정 정보 (F25-m)
 
 
 # ── 담당 없는 학생 (F4-2-b) ───────────────────────────────
@@ -600,7 +601,7 @@ def test_csv_takes_only_the_seat_and_name_and_the_chosen_school_year(client, log
     preview = client.post("/api/students/csv", params={"dry_run": 1, "school_year": year}, files=csv_file(text), headers=me)
 
     assert preview.status_code == 200, preview.text
-    assert preview.json() == {"school_year": year, "added": 2, "skipped": 0, "conflicts": []}
+    assert preview.json() == {"school_years": [current_school_year(), year], "added": 2, "skipped": 0, "conflicts": [], **NO_LINKS}  # 두 학년도가 섞인 파일이라 둘 다 알리고, 졸업은 묻지 않는다
     done = client.post("/api/students/csv", params={"school_year": year}, files=csv_file(text), headers=me)
     assert done.status_code == 200, done.text
     new = student_named(db, "김새벽")

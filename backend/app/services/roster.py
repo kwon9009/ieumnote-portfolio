@@ -13,28 +13,40 @@ from __future__ import annotations
 import codecs
 import csv
 import io
+import json
 import re
 from dataclasses import dataclass
 from datetime import date
-from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from ..core.clock import age_on, current_school_year, now_kst
-from ..models import Student
+from ..models import (AssessmentRun, Case, ClassSessionStudent, DrawingRecord, ExternalResult, RiskAlert, ScheduleItem, SessionNote, Student,
+                      StudentEnrollment)
 from .student_rows import student_brief
 
 if TYPE_CHECKING:  # 스키마는 이 모듈의 검사 함수를 가져다 쓰므로 실행 때 서로 불러오면 돈다 — 타입만
     from ..schemas.student import IntakeFields
 
 HEADERS = {"학년도": "school_year", "학년": "grade", "반": "class_no", "번호": "number", "이름": "name", "성명": "name"}  # 다섯 칸뿐 (결정 61)
-KOREAN = {"school_year": "학년도", "grade": "학년", "class_no": "반", "number": "번호", "name": "이름"}
+# 새 학년도 명단의 지난해 자리 (F25-n, 결정 154): '이전 반', '이전 번호' 칸이 있으면 지난해 그 자리의 학생과 잇는다. '이전 학년'은 없어도 된다(비우면 한 학년 아래).
+# 머리글은 빈칸을 빼고 견준다('이전 반'과 '이전반'은 같다). 칸 이름은 공식 양식이 없어 흔히 쓰는 말을 함께 받는다(반편성 자료의 '구반, 신반' 같은 말)
+PREVIOUS_WORDS = ("이전", "전", "구", "지난", "지난해", "작년", "직전")
+NEW_WORDS = ("신", "새", "진급")
+for _word in PREVIOUS_WORDS:
+    HEADERS.update({f"{_word}학년": "prev_grade", f"{_word}반": "prev_class_no", f"{_word}번호": "prev_number"})
+for _word in NEW_WORDS:
+    HEADERS.update({f"{_word}학년": "grade", f"{_word}반": "class_no", f"{_word}번호": "number"})
+KOREAN = {"school_year": "학년도", "grade": "학년", "class_no": "반", "number": "번호", "name": "이름", "prev_grade": "이전 학년", "prev_class_no": "이전 반", "prev_number": "이전 번호"}
 REQUIRED = ("grade", "class_no", "number", "name")
 RANGES = {"grade": (1, 6), "class_no": (1, 50), "number": (1, 99), "school_year": (2000, 2100)}  # 스키마(StudentCreate)와 같은 범위
+RANGES.update({"prev_grade": RANGES["grade"], "prev_class_no": RANGES["class_no"], "prev_number": RANGES["number"]})
 NAME_MAX = 30
 MAX_ROWS = 3000  # 한 학교 전교생보다 넉넉하게
 MAX_BYTES = 1_000_000
+LINKS_MAX_CHARS = 100_000  # 올릴 때 함께 오는 '고른 것'의 글자 수: 3,000줄을 다 골라도 이보다 짧다
 HEADER_SCAN = 5  # 머리글은 앞 5줄 안에서 찾는다 — 제목 줄이 위에 있어도 되게
 EARLIEST_BIRTH = date(1990, 1, 1)
 NUMBER = re.compile(r"\s*(\d+)\s*(학년도|학년|반|번)?\s*")  # '2' · '02' · '2학년' · '2026학년도'
@@ -59,6 +71,7 @@ class CsvRow:
     grade: int
     class_no: int
     number: int
+    previous: tuple[int, int, int] | None = None  # 지난해의 (학년, 반, 번호). '이전 반', '이전 번호' 칸을 적은 줄에만 (F25-n)
 
 
 def seat_code(grade: int, class_no: int, number: int) -> str:
@@ -95,6 +108,13 @@ def check_consent_date(value: date | None) -> date | None:
     return value
 
 
+def check_ended_on(value: date | None) -> date | None:
+    """전출일, 졸업일처럼 학적이 바뀐 날은 2000년부터 오늘까지 (F25-m). 연도 오타를 잡는다. 상태는 이미 일어난 일을 적는 칸이라 앞날은 받지 않는다."""
+    if value is not None and not (EARLIEST_CONSENT <= value <= now_kst().date()):
+        raise ValueError("학적이 바뀐 날짜를 확인해 주세요.")
+    return value
+
+
 def check_consent(consent_at: date | None, consent_by: str | None, birth_date: date | None) -> None:
     """상담 동의 규칙 (P5-6, 결정 22): 동의일 · 동의자는 함께, 동의일은 생년월일 뒤, 만 14세 미만은 보호자(법정대리인)만(법 제22조의2) — 생년월일을 모르면 나이는 보지 않는다."""
     if (consent_at is None) != (consent_by is None):
@@ -122,13 +142,44 @@ def student_detail(student: Student, counselor_id: int) -> dict:
             "birth_date": student.birth_date, "consent_by": student.consent_by, "counselor_name": student.counselor.name if student.counselor else None,
             "is_mine": student.counselor_id == counselor_id,
             "phone": student.phone, "guardians": student.guardians or [], "agencies": student.agencies or [], "gender": student.gender, "memo": student.memo,
-            "recording_consent_at": student.recording_consent_at, "recording_consent_note": student.recording_consent_note}  # 연락처 묶음 (F9-a2-②) — 비어 있으면 빈 목록
+            "recording_consent_at": student.recording_consent_at, "recording_consent_note": student.recording_consent_note,  # 연락처 묶음 (F9-a2-②) — 비어 있으면 빈 목록
+            "ended_on": student.ended_on,  # 전출일, 졸업일처럼 학적이 바뀐 날 (F25-m). 학적 이력의 지금 학년도 줄에서 읽는다
+            "enrollments": [enrollment_line(line) for line in student.enrollments]}  # 학적 이력, 늦은 학년도부터 (F25-o)
+
+
+def enrollment_line(line: StudentEnrollment) -> dict:
+    """학적 이력의 한 줄 (schemas/student.EnrollmentLine, F25-o): 그해의 자리와 학적."""
+    return {"school_year": line.school_year, "display_code": seat_code(line.grade, line.class_no, line.number), "status": line.status, "ended_on": line.ended_on}
+
+
+def set_enrollment_status(db: Session, student: Student, changes: dict) -> None:
+    """학적 상태와 끝난 날을 학생의 지금 학년도 학적 줄에 적는다 (F25-m, 결정 153). changes에 status나 ended_on이 있을 때만 움직인다.
+    보낸 것만 바뀐다: 상태만 보내면 날짜는 그대로, 날짜만 보내면 상태는 그대로. 상태가 재학이면 끝난 날은 늘 비운다.
+    학년도를 함께 고친 요청에서는 부른 쪽이 먼저 flush 해서 새 학년도의 줄을 학생 이벤트(models)가 만들게 한다.
+    줄을 만드는 곳을 하나로 두려는 순서일 뿐이고, flush가 없어도 결과는 같다(여기서 줄을 만들고 이벤트가 자리를 맞춘다).
+    commit은 부른 쪽이 한다."""
+    if changes.get("status") is None and "ended_on" not in changes:
+        return
+    lines = StudentEnrollment.__table__
+    current = (lines.c.student_id == student.id) & (lines.c.school_year == student.school_year)
+    line = db.execute(select(lines.c.status, lines.c.ended_on).where(current)).first()
+    status = changes.get("status") or (line.status if line else "enrolled")
+    ended_on = changes["ended_on"] if "ended_on" in changes else (line.ended_on if line else None)
+    if status == "enrolled":
+        ended_on = None
+    if line is None:   # 학적 줄 없이 들어온 학생(앱 밖에서 넣은 줄). 지금 자리로 줄을 만든다
+        db.execute(lines.insert().values(student_id=student.id, school_year=student.school_year, grade=student.grade, class_no=student.class_no,
+                                         number=student.number, status=status, ended_on=ended_on))
+    elif (line.status, line.ended_on) != (status, ended_on):
+        db.execute(lines.update().where(current).values(status=status, ended_on=ended_on))
+    db.expire(student, ["status", "ended_on"])   # 학생과 함께 읽어 둔 값은 옛 값이다. 다음에 읽을 때 DB에서 다시
 
 
 def roster_item(student: Student, counselor_id: int) -> dict:
-    """전교생 찾기의 한 줄 (schemas/student.RosterItem) — 누구인지 · 자리 · 담당만. student_brief를 쓰지 않는다: 관심군 · 위험 · 동의까지 따라 나간다 (F4-1)."""
+    """전교생 찾기의 한 줄 (schemas/student.RosterItem) — 누구인지 · 자리 · 담당만. student_brief를 쓰지 않는다: 관심군 · 위험 · 동의까지 따라 나간다 (F4-1).
+    학적(재학, 전출, 졸업 같은 상태)은 자리와 같은 행정 정보라 싣는다 (F25-m): 지난 학생까지 받은 화면이 이름 뒤에 붙인다."""
     return {"id": student.id, "display_code": student.display_code, "name": student.name, "grade": student.grade, "class_no": student.class_no,
-            "counselor_name": student.counselor.name if student.counselor else None, "is_mine": student.counselor_id == counselor_id}
+            "counselor_name": student.counselor.name if student.counselor else None, "is_mine": student.counselor_id == counselor_id, "status": student.status}
 
 
 def roster_matches(student: Student, wanted: str) -> bool:
@@ -203,6 +254,21 @@ def int_field(raw: str, key: str) -> int:
     return value
 
 
+def previous_seat(raw_grade: str, raw_class: str, raw_number: str, grade: int) -> tuple[int, int, int] | None:
+    """한 줄의 지난해 자리 (F25-n): 이전 반과 이전 번호를 둘 다 적은 줄만. 둘 다 비었으면 없는 것(신입생, 전입생)이고, 하나만 적었으면 거절한다.
+    이전 학년을 비우면 한 학년 아래로 읽는다(진급). 1학년 줄은 한 학년 아래가 없으므로 이전 학년을 함께 적어야 한다(유급)."""
+    if not raw_class and not raw_number:
+        return None
+    if not raw_class or not raw_number:
+        raise ValueError("이전 반과 이전 번호를 함께 적어 주세요.")
+    class_no, number = int_field(raw_class, "prev_class_no"), int_field(raw_number, "prev_number")
+    if raw_grade:
+        return int_field(raw_grade, "prev_grade"), class_no, number
+    if grade <= 1:
+        raise ValueError("1학년 줄에 이전 반과 이전 번호가 있습니다. 이전 학년을 함께 적어 주세요.")
+    return grade - 1, class_no, number
+
+
 def find_header(reader) -> dict[str, int]:
     """앞 5줄 안에서 필수 칸 이름이 다 있는 줄을 머리글로 삼는다. 없으면 첫 줄 기준으로 무엇이 빠졌는지 말한다."""
     first_missing: list[str] | None = None
@@ -212,11 +278,13 @@ def find_header(reader) -> dict[str, int]:
             break
         columns: dict[str, int] = {}
         for index, cell in enumerate(header):
-            key = HEADERS.get(cell.strip())
+            key = HEADERS.get("".join(cell.split()))  # 빈칸을 빼고 견준다: '이전 반'과 '이전반'
             if key is not None:
                 columns.setdefault(key, index)
         missing = [KOREAN[key] for key in REQUIRED if key not in columns]
         if not missing:
+            if ("prev_class_no" in columns) != ("prev_number" in columns) or ("prev_grade" in columns and "prev_class_no" not in columns):
+                raise CsvError(["이전 반과 이전 번호 칸은 함께 있어야 합니다(이전 학년 칸은 없어도 됩니다)."])
             return columns
         if first_missing is None and any(cell.strip() for cell in header):
             first_missing = missing
@@ -235,6 +303,7 @@ def parse_students_csv(data: bytes, default_year: int, filename: str = "") -> li
     parsed: list[CsvRow] = []
     problems: list[str] = []
     seen: dict[tuple, int] = {}  # 자리 → 먼저 나온 줄 — 파일 안에서 겹치는 자리
+    seen_previous: dict[tuple, int] = {}  # 지난해 자리 → 먼저 나온 줄 (F25-n): 한 학생을 두 줄이 가리키지 않게
     try:
         columns = find_header(reader)
         for cells in reader:
@@ -258,6 +327,7 @@ def parse_students_csv(data: bytes, default_year: int, filename: str = "") -> li
                     raise ValueError("이름에 줄바꿈 같은 글자가 섞여 있습니다.")
                 grade, class_no, number = int_field(cell("grade"), "grade"), int_field(cell("class_no"), "class_no"), int_field(cell("number"), "number")
                 school_year = int_field(cell("school_year"), "school_year") if cell("school_year") else default_year  # 비우면 화면에서 고른 학년도 (결정 61)
+                previous = previous_seat(cell("prev_grade"), cell("prev_class_no"), cell("prev_number"), grade)
             except ValueError as error:
                 problems.append(f"{line}줄: {error}")
                 continue
@@ -266,7 +336,13 @@ def parse_students_csv(data: bytes, default_year: int, filename: str = "") -> li
                 problems.append(f"{line}줄: {seen[seat]}줄과 같은 자리입니다 ({seat_code(grade, class_no, number)}).")
             else:
                 seen[seat] = line
-            parsed.append(CsvRow(line, name, school_year, grade, class_no, number))
+            if previous is not None:
+                old = (school_year, *previous)
+                if old in seen_previous:
+                    problems.append(f"{line}줄: {seen_previous[old]}줄과 이전 자리가 같습니다 ({seat_code(*previous)}).")
+                else:
+                    seen_previous[old] = line
+            parsed.append(CsvRow(line, name, school_year, grade, class_no, number, previous))
     except csv.Error:
         raise CsvError([f"{reader.line_num}줄 근처의 파일 모양을 읽을 수 없습니다. 엑셀에서 CSV로 다시 저장해 주세요."]) from None
     if problems:
@@ -276,27 +352,221 @@ def parse_students_csv(data: bytes, default_year: int, filename: str = "") -> li
     return parsed
 
 
-def import_students(db: Session, rows: list[CsvRow], default_year: int, dry_run: bool = False) -> dict:
-    """새 자리는 담당 없이 넣고(결정 17), 같은 자리 + 같은 이름은 건너뛰고, 같은 자리 + 다른 이름은 쓰지 않고 알려 준다.
-    같은 자리 + 같은 이름이면 파일의 다른 칸으로 무엇도 고치지 않는다 — 일괄 등록은 자리와 이름뿐(결정 61), 나머지는 학생 정보 창에서.
-    dry_run이면 세어 보기만 — 화면이 "N명 추가 · M명 건너뜀 · K건 겹침 — 올릴까요?"를 먼저 보여 줄 수 있게. commit은 부른 쪽이(기록과 함께)."""
-    existing = {(s.school_year, s.grade, s.class_no, s.number): s for s in db.query(Student).all()}
-    added = skipped = 0
-    conflicts = []
+def read_links(raw: str | None) -> dict[int, int | None]:
+    """올릴 때 양식 칸으로 오는 '고른 것' (F25-n): JSON {"줄 번호": 지난해 학생의 번호 또는 null(새 학생)}. 읽을 수 없으면 ValueError."""
+    if raw is None or not raw.strip():
+        return {}
+    problem = ValueError("고른 값을 읽을 수 없습니다. 미리 보기를 다시 해 주세요.")
+    if len(raw) > LINKS_MAX_CHARS:
+        raise problem
+    try:
+        data = json.loads(raw)
+    except (ValueError, RecursionError):
+        raise problem from None
+    if not isinstance(data, dict):
+        raise problem
+    picked: dict[int, int | None] = {}
+    for key, value in data.items():
+        if not key.isdecimal() or not (value is None or type(value) is int):
+            raise problem
+        picked[int(key)] = value
+    return picked
+
+
+# ── 명단 올리기: 줄마다 할 일을 정하고(plan_import), 올릴 때만 적는다(import_students) ──
+
+RECORD_TABLES = (Case, SessionNote, AssessmentRun, ClassSessionStudent, RiskAlert, ExternalResult, DrawingRecord, ScheduleItem)  # 학생에게 붙는 기록들
+
+
+def has_records(db: Session, student_id: int) -> bool:
+    """그 학생에게 붙은 기록이 하나라도 있는가: 케이스, 상담일지, 검사 실시, 학급 실시의 명단, 위기 알림, 외부 검사 결과, 그림검사 기록, 일정."""
+    return any(db.query(table.student_id).filter(table.student_id == student_id).first() is not None for table in RECORD_TABLES)
+
+
+@dataclass
+class ImportPlan:
+    """명단 한 번에서 줄마다 할 일 (F25-n). 세어 보기(dry_run)와 실제 올리기가 같은 계획을 쓴다."""
+    everyone: list[Student]                               # 계획을 세울 때 읽은 학생 전부
+    add: list[CsvRow]                                     # 새 줄로 넣을 줄
+    link: list[tuple[CsvRow, Student, Student | None]]    # (줄, 지난해의 그 학생, 새 자리에 먼저 와 있던 빈 명단 줄: 없애고 잇는다. 없으면 None)
+    pending: list[tuple[CsvRow, list[Student]]]           # (이전 자리로 잇지 못한 줄, 이름이 같은 지난해 학생들): 같은 학생인지 상담사가 고른다
+    skipped: int                                          # 이미 있는 줄
+    conflicts: list[dict]                                 # 넣지 않고 알리는 줄 (schemas/student.CsvConflict)
+
+
+def plan_import(db: Session, rows: list[CsvRow], counselor_id: int) -> ImportPlan:
+    """줄마다 할 일을 정한다. 아무것도 적지 않는다.
+
+    이전 자리가 없는 줄(전과 같다): 새 자리가 비었으면 넣고, 같은 이름이 앉아 있으면 건너뛰고, 다른 이름이 앉아 있으면 알린다.
+    이전 자리가 있는 줄 (F25-n, 결정 154): 지난해 그 자리의 학생이 같은 이름이면 그 학생을 새 자리로 옮긴다(잇기). 학생은 같은 학생으로 남고 기록이 이어진다.
+      이름이 다르면 넣지 않고 알린다. 이미 그 자리로 이어진 학생이면 건너뛴다(명단을 다시 올려도 안전하다).
+      새 자리에 같은 이름의 빈 명단 줄(담당도 기록도 없는 줄)이 먼저 와 있으면 그 줄을 없애고 잇는다: 이전 자리 없이 먼저 올린 명단을 바로잡는 길이다.
+    이전 자리로 잇지 못한 줄에 이름이 같은 지난해 학생이 있으면 넣지 않고 후보와 함께 돌려준다(pending): 동명이인일 수 있어 상담사가 고른다.
+      후보는 한 학년 아래의 학생이고(진급), 그런 학생이 없을 때만 같은 학년의 학생이다(유급).
+    잇는 학생과 후보는 내 학생과 담당 없는 학생뿐이다. 다른 계정의 학생은 옮기지도 알리지도 않는다(결정 150)."""
+    everyone = db.query(Student).all()
+    at = {(s.school_year, s.grade, s.class_no, s.number): s for s in everyone}
+    by_id = {s.id: s for s in everyone}
+    years = {row.school_year for row in rows}
+
+    def visible(student: Student) -> bool:
+        return student.counselor_id in (None, counselor_id)
+
+    # 이미 새 학년도로 이어진 학생의 지난해 자리: 학적 이력에서 (지난 학년도, 자리) → 지금은 바로 다음 학년도에 있는 학생
+    moved_from: dict[tuple, Student] = {}
+    for line in db.query(StudentEnrollment).filter(StudentEnrollment.school_year.in_({year - 1 for year in years})):
+        student = by_id.get(line.student_id)
+        if student is not None and student.school_year == line.school_year + 1 and visible(student):
+            moved_from[(line.school_year, line.grade, line.class_no, line.number)] = student
+    # 이름으로 찾는 지난해 학생: (학년도, 빈칸을 뺀 이름) → 아직 그 학년도에 있는 내 학생과 담당 없는 학생
+    named: dict[tuple, list[Student]] = {}
+    for student in everyone:
+        if student.school_year + 1 in years and visible(student):
+            named.setdefault((student.school_year, "".join(student.name.split())), []).append(student)
+
+    plan = ImportPlan(everyone, [], [], [], 0, [])
+    taken: set[int] = set()  # 이 파일의 어느 줄과 이어진 지난해 학생
+
+    def conflict(row: CsvRow, kind: str, existing_name: str | None = None, previous_code: str | None = None) -> None:
+        plan.conflicts.append({"line": row.line, "display_code": seat_code(row.grade, row.class_no, row.number), "name": row.name,
+                               "existing_name": existing_name, "kind": kind, "previous_code": previous_code})
+
+    def seat_taken(row: CsvRow, occupant: Student) -> None:  # 다른 계정의 학생이 앉은 자리면 누구인지 알리지 않는다 (결정 150)
+        conflict(row, "seat", occupant.name if visible(occupant) else None)
+
+    unlinked: list[CsvRow] = []  # 이전 자리가 없거나, 지난해 그 자리에 아는 학생이 없는 줄
     for row in rows:
-        key = (row.school_year, row.grade, row.class_no, row.number)
-        found = existing.get(key)
-        if found is None:
-            if dry_run:
-                existing[key] = SimpleNamespace(name=row.name)
+        if row.previous is None:
+            unlinked.append(row)
+            continue
+        old = (row.school_year - 1, *row.previous)
+        before = next((s for s in (at.get(old), moved_from.get(old)) if s is not None and visible(s)), None)
+        if before is None:
+            unlinked.append(row)
+            continue
+        if not same_name(before.name, row.name):
+            conflict(row, "previous_name", before.name, seat_code(*row.previous))
+            continue
+        if before.school_year == row.school_year:  # 이미 이어진 학생
+            if (before.grade, before.class_no, before.number) == (row.grade, row.class_no, row.number):
+                plan.skipped += 1
             else:
-                student = Student(name=row.name, school_year=row.school_year, grade=row.grade, class_no=row.class_no, number=row.number, counselor_id=None)
-                db.add(student)
-                existing[key] = student
-            added += 1
-        elif found.name == row.name:
-            skipped += 1  # 이미 있는 학생 — 명단을 다시 올려도 안전하다
+                conflict(row, "moved", None, before.display_code)
+            continue
+        occupant = at.get((row.school_year, row.grade, row.class_no, row.number))
+        if occupant is None:
+            plan.link.append((row, before, None))
+        elif not same_name(occupant.name, row.name):
+            seat_taken(row, occupant)
+            continue
+        elif occupant.counselor_id is None and not has_records(db, occupant.id):
+            plan.link.append((row, before, occupant))
         else:
-            conflicts.append({"line": row.line, "display_code": seat_code(row.grade, row.class_no, row.number),
-                              "name": row.name, "existing_name": found.name})
-    return {"school_year": default_year, "added": added, "skipped": skipped, "conflicts": conflicts}
+            conflict(row, "occupied", None, seat_code(*row.previous))
+            continue
+        taken.add(before.id)
+
+    free: list[CsvRow] = []  # 새 자리가 비어 있는 줄: 이름이 같은 지난해 학생이 있는지 본다
+    for row in unlinked:
+        occupant = at.get((row.school_year, row.grade, row.class_no, row.number))
+        if occupant is None:
+            free.append(row)
+        elif occupant.name == row.name:
+            plan.skipped += 1  # 이미 있는 학생 — 명단을 다시 올려도 안전하다
+        else:
+            seat_taken(row, occupant)
+
+    def namesakes(row: CsvRow, grade: int) -> list[Student]:  # 지난해 그 학년의 같은 이름. 이 파일의 다른 줄과 이미 이어진 학생과 졸업한 학생은 뺀다
+        found = [s for s in named.get((row.school_year - 1, "".join(row.name.split())), []) if s.id not in taken and s.grade == grade and s.status != "graduated"]
+        return sorted(found, key=lambda s: (s.class_no, s.number))
+
+    promoted = {row.line: namesakes(row, row.grade - 1) for row in free}  # 한 학년 아래의 같은 이름 (진급)
+    going_up = {s.id for found in promoted.values() for s in found}
+    for row in free:
+        # 진급 후보가 없을 때만 같은 학년에서 찾는다(유급). 다른 줄의 진급 후보가 된 학생은 내지 않는다: 올라간 학생과 이름이 같은 신입생에게 그 학생을 묻지 않게
+        candidates = promoted[row.line] or [s for s in namesakes(row, row.grade) if s.id not in going_up]
+        if candidates:
+            plan.pending.append((row, candidates))
+        else:
+            plan.add.append(row)
+    return plan
+
+
+def leavers_of(db: Session, plan: ImportPlan, rows: list[CsvRow], counselor_id: int) -> tuple[int | None, list[Student]]:
+    """새 명단에 없는 지난해의 가장 높은 학년 학생들 (F25-n): 한꺼번에 졸업으로 바꿀 수 있는 학생. (그 학년, 학생들)을 돌려준다.
+    한 학년도의 명단일 때만 찾는다. 가장 높은 학년은 지난 학년도의 학적 이력 전체에서 찾고(이미 진급했거나 졸업한 학생의 줄도 센다),
+    명단에 그보다 높은 학년의 줄이 있으면 졸업 학년이 아니므로 아무도 돌려주지 않는다(학교급은 앱이 모른다).
+    아직 재학으로 남은 내 학생과 담당 없는 학생 가운데 이 명단의 어느 줄과도 이어지지 않는 학생만."""
+    years = {row.school_year for row in rows}
+    if len(years) != 1:
+        return None, []
+    last = years.pop() - 1
+    top = db.query(func.max(StudentEnrollment.grade)).filter(StudentEnrollment.school_year == last).scalar()
+    if top is None or any(row.grade > top for row in rows):
+        return None, []
+    linked = {before.id for _, before, _ in plan.link}
+    return top, [s for s in plan.everyone if s.school_year == last and s.grade == top and s.counselor_id in (None, counselor_id)
+                 and s.status == "enrolled" and s.id not in linked]
+
+
+def import_students(db: Session, rows: list[CsvRow], counselor_id: int, dry_run: bool = False,
+                    links: dict[int, int | None] | None = None, graduate: bool = False, graduated_on: date | None = None) -> dict:
+    """명단을 올린다 (schemas/student.CsvResult). 줄마다 할 일은 plan_import가 정한다.
+    새 자리는 담당 없이 넣고(결정 17), 같은 자리 + 같은 이름은 건너뛰고, 같은 자리 + 다른 이름은 쓰지 않고 알려 준다. 일괄 등록은 자리와 이름뿐이다(결정 61).
+    dry_run이면 세어 보기만: 화면이 올리기 전에 수와 확인할 줄을 보여 준다(되돌리기가 없으니 미리 본다).
+    links는 확인할 줄마다 상담사가 고른 것이다: 줄 번호 → 지난해 학생의 번호(같은 학생) 또는 None(새 학생). 확인할 줄을 빠뜨렸으면 아무것도 넣지 않고 거절한다(CsvError).
+    graduate면 새 명단에 없는 지난해 맨 위 학년의 학생을 졸업으로 적는다(graduated_on은 졸업일, 비워도 된다). commit은 부른 쪽이(기록과 함께).
+    school_years는 줄들이 실제로 들어가는 학년도다. 화면에서 고른 학년도가 아니다: 학년도 칸에 다른 해를 적은 명단이면 그 해를 알려야 미리 보기가 맞다."""
+    plan = plan_import(db, rows, counselor_id)
+    result = {"school_years": sorted({row.school_year for row in rows}), "added": len(plan.add), "linked": len(plan.link), "skipped": plan.skipped, "conflicts": plan.conflicts,
+              "to_confirm": [], "graduating": None, "graduated": 0}
+    if dry_run:
+        top, leavers = leavers_of(db, plan, rows, counselor_id)
+        leaving = {s.id for s in leavers}  # 후보로 나온 학생이 졸업으로 바뀔 학생이기도 하면 알린다: 같은 학생으로 고르면 졸업하는 수가 그만큼 준다
+        result["to_confirm"] = [{"line": row.line, "name": row.name, "display_code": seat_code(row.grade, row.class_no, row.number),
+                                 "candidates": [{"id": s.id, "name": s.name, "display_code": s.display_code, "status": s.status, "leaving": s.id in leaving}
+                                                for s in candidates]}
+                                for row, candidates in plan.pending]
+        if leavers:
+            result["graduating"] = {"school_year": leavers[0].school_year, "grade": top, "count": len(leavers)}
+        return result
+
+    # 확인할 줄: 고른 것을 계획에 넣는다. 맞지 않으면 아무것도 적기 전에 거절한다
+    links = links or {}
+    waiting = {row.line for row, _ in plan.pending}
+    missing = sorted(waiting - set(links))
+    if missing:
+        raise CsvError([f"{line}줄: 지난해 학생과 같은 학생인지 골라 주세요." for line in missing])
+    if set(links) - waiting:
+        raise CsvError(["미리 보기와 달라진 줄이 있습니다. 미리 보기를 다시 해 주세요."])
+    chosen: dict[int, int] = {}  # 고른 지난해 학생 → 줄
+    for row, candidates in plan.pending:
+        pick = links[row.line]
+        if pick is None:
+            plan.add.append(row)
+            continue
+        student = next((s for s in candidates if s.id == pick), None)
+        if student is None:
+            raise CsvError([f"{row.line}줄: 고른 학생이 지난해 명단에 없습니다. 미리 보기를 다시 해 주세요."])
+        if pick in chosen:
+            raise CsvError([f"{row.line}줄: {chosen[pick]}줄과 같은 지난해 학생을 골랐습니다."])
+        chosen[pick] = row.line
+        plan.link.append((row, student, None))
+
+    for row in plan.add:
+        db.add(Student(name=row.name, school_year=row.school_year, grade=row.grade, class_no=row.class_no, number=row.number, counselor_id=None))
+    emptied = [occupant for _, _, occupant in plan.link if occupant is not None]
+    if emptied:  # 새 자리에 먼저 와 있던 빈 명단 줄을 없앤다. 지우기는 고치기보다 늦게 DB로 가므로 먼저 보낸다(자리 유니크)
+        db.execute(delete(StudentEnrollment).where(StudentEnrollment.student_id.in_([s.id for s in emptied])))
+        for occupant in emptied:
+            db.delete(occupant)
+        db.flush()
+    for row, student, _ in plan.link:  # 잇기: 같은 학생의 자리를 새 학년도로. 지난해의 학적 줄은 남고 새 줄이 생긴다(models의 학생 이벤트)
+        student.school_year, student.grade, student.class_no, student.number = row.school_year, row.grade, row.class_no, row.number
+    if graduate:
+        _, leavers = leavers_of(db, plan, rows, counselor_id)  # 고른 것까지 이은 뒤에 센다: 같은 학생으로 고른 학생은 졸업하지 않는다
+        for student in leavers:
+            set_enrollment_status(db, student, {"status": "graduated", "ended_on": graduated_on})
+        result["graduated"] = len(leavers)
+    result.update(added=len(plan.add), linked=len(plan.link))
+    return result

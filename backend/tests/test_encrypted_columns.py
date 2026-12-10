@@ -26,7 +26,7 @@ from app.core import crypto
 from app.core.clock import now_kst
 from app.core.encrypted_types import JSON_BLOCK, EncryptedBytes, EncryptedJSON, EncryptedText, EncryptedType, EncryptedValue
 from app.database import Base, make_engine
-from app.models import AssessmentRun, Case, Counselor, DrawingImage, DrawingRecord, ExternalResult, Memo, RiskAlert, ScheduleItem, SessionNote, Student, Transcript
+from app.models import AssessmentRun, Case, Counselor, DrawingImage, DrawingRecord, ExternalResult, Memo, RiskAlert, ScheduleItem, SchoolSeal, SessionNote, Student, Transcript
 from app.routers.runs import add_crisis_alert, add_skip_alert
 from app.services.builtin_assessments import ASSESSMENTS_DIR, sync_builtin_assessments
 
@@ -67,10 +67,11 @@ EXPECTED = {
     "drawing_records.observation": ("text",),
     "drawing_records.opinion": ("text",),
     "drawing_images.data": ("bytes",),
+    "school_seals.data": ("bytes",),   # F25-q 직인 그림의 바이트(이행 a1b2c3d4e5f6)
 }
 LATER = {"session_notes.neis_type", "session_notes.neis_line", "schedule_items.neis_line", "students.phone", "students.guardians", "students.agencies", "cases.formulation", "students.memo",
          "students.recording_consent_note", "transcripts.file_name", "transcripts.segments",
-         "drawing_records.inquiry", "drawing_records.observation", "drawing_records.opinion", "drawing_images.data"}   # 칸 암호화 이행 뒤에 생긴 암호 칸 — 그 이행의 목록과 견줄 때 뺀다
+         "drawing_records.inquiry", "drawing_records.observation", "drawing_records.opinion", "drawing_images.data", "school_seals.data"}   # 칸 암호화 이행 뒤에 생긴 암호 칸 — 그 이행의 목록과 견줄 때 뺀다
 
 
 def spec_of(column_type: EncryptedType) -> tuple:
@@ -108,7 +109,7 @@ def load_migration():
 def test_encrypted_columns_are_the_fixed_list():
     """모델의 암호 칸 = 고정 목록(꼴 · 채움 크기까지, 16 + F9-a 2). 이름표는 지금은 실제 '표.칸'과 같다 — 칸 이름을 바꾸면 이 줄만 고친다"""
     columns = check_encryption.encrypted_columns()
-    assert len(columns) == len(EXPECTED) == 31
+    assert len(columns) == len(EXPECTED) == 32
     assert {column_type.aad: spec_of(column_type) for _table, _column, column_type in columns} == EXPECTED
     assert all(column_type.aad == f"{table}.{column}" for table, column, column_type in columns)
 
@@ -159,7 +160,8 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
     db.add_all([alert, memo, item, outside, transcript, drawing])
     db.flush()
     picture = DrawingImage(record_id=drawing.id, part="house", content_type="image/png", size=20, data=b"\x89PNG\r\n\x1a\n" + SECRET.encode("utf-8"))
-    db.add(picture)
+    seal = SchoolSeal(id=1, content_type="image/png", size=20, data=b"\x89PNG\r\n\x1a\n" + ("직인 " + SECRET).encode("utf-8"), uploaded_by=me.id, uploaded_at=datetime(2026, 12, 9, 21))   # F25-q 직인 그림
+    db.add_all([picture, seal])
     db.commit()
     ids = {"note": note.id, "run": run.id, "alert": alert.id, "memo": memo.id, "item": item.id, "outside": outside.id, "student": student.id, "transcript": transcript.id,
            "drawing": drawing.id, "picture": picture.id}
@@ -183,6 +185,7 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
         "transcripts.file_name": db.get(Transcript, ids["transcript"]).file_name, "transcripts.segments": db.get(Transcript, ids["transcript"]).segments,
         "drawing_records.inquiry": db.get(DrawingRecord, ids["drawing"]).inquiry, "drawing_records.observation": db.get(DrawingRecord, ids["drawing"]).observation,
         "drawing_records.opinion": db.get(DrawingRecord, ids["drawing"]).opinion, "drawing_images.data": db.get(DrawingImage, ids["picture"]).data,
+        "school_seals.data": db.get(SchoolSeal, 1).data,
     }
     wanted = {
         "students.concern_group": "priority", "students.suicide_risk": True, "cases.risk_level": "crisis", "cases.summary": "요약 " + SECRET,
@@ -198,6 +201,7 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
         "students.recording_consent_note": "녹음 범위 " + SECRET, "transcripts.file_name": "파일 " + SECRET + ".m4a", "transcripts.segments": segments,
         "drawing_records.inquiry": {"house": "이 집에는 누가 사나요? – " + SECRET}, "drawing_records.observation": "관찰 " + SECRET,
         "drawing_records.opinion": "소견 " + SECRET, "drawing_images.data": b"\x89PNG\r\n\x1a\n" + SECRET.encode("utf-8"),
+        "school_seals.data": b"\x89PNG\r\n\x1a\n" + ("직인 " + SECRET).encode("utf-8"),
     }
     assert set(back) == set(EXPECTED)
     for aad, value in wanted.items():
@@ -308,7 +312,7 @@ def test_app_code_never_puts_encrypted_columns_into_sql():
         for prop in mapper.column_attrs:
             if isinstance(prop.columns[0].type, EncryptedType):
                 attributes.setdefault(mapper.class_.__name__, []).append(prop.key)
-    assert sum(len(keys) for keys in attributes.values()) == 31
+    assert sum(len(keys) for keys in attributes.values()) == 32
     found = []
     for path in sorted((BACKEND / "app").rglob("*.py")):
         if path.name == "models.py":
@@ -524,8 +528,8 @@ def test_startup_check_asks_for_the_missing_migration(tmp_path, monkeypatch):
     """이행을 빼먹고 새 코드로 켜면(값은 모두 암호문인데 단계가 코드보다 낮음) '없는 칸' traceback이 아니라 upgrade 문장 — 코드가 모르는 단계는 '코드를 받으라'(F9-a)"""
     monkeypatch.setattr(check_encryption, "APP_ENV", "dev")
     head, known = check_encryption.migration_head()
-    assert head == "f0a1b2c3d4e5" and "e1f2a3b4c5d6" in known and "f2a3b4c5d6e7" in known and "b5c6d7e8f9a0" in known
-    for name, step, said in (("old", "e1f2a3b4c5d6", "이행 단계(e1f2a3b4c5d6)가 지금 코드(f0a1b2c3d4e5)보다 낮습니다"), ("now", head, None),
+    assert head == "a1b2c3d4e5f6" and "e1f2a3b4c5d6" in known and "f2a3b4c5d6e7" in known and "b5c6d7e8f9a0" in known
+    for name, step, said in (("old", "e1f2a3b4c5d6", "이행 단계(e1f2a3b4c5d6)가 지금 코드(a1b2c3d4e5f6)보다 낮습니다"), ("now", head, None),
                              ("newer", "f0e9d8c7b6a5", "모르는 이행 단계(f0e9d8c7b6a5)")):
         engine = make_db(tmp_path, f"{name}.db")
         mark_step(engine, step)

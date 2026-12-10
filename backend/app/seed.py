@@ -18,9 +18,11 @@ from .core.clock import current_school_year, now_kst
 from .core.config import APP_ENV, DEMO_PASSWORD  # 데모 계정 비밀번호는 설정에서 (시연 서버는 .env에 다른 값)
 from .core.security import hash_password
 from .database import Base, SessionLocal
-from .models import Assessment, AssessmentRun, Case, ClassSession, Counselor, Memo, RiskAlert, ScheduleItem, SchoolSetting, SessionNote, Student, Transcript
+from .models import (Assessment, AssessmentRun, Case, ClassSession, Counselor, Memo, RiskAlert, ScheduleItem, SchoolSetting, SessionNote, Student, StudentEnrollment,
+                     Transcript)
 from .services.builtin_assessments import sync_builtin_assessments
 from .services.cases import next_case_no
+from .services.roster import set_enrollment_status
 from .services.run_summary import administered_suffix
 from .services.settings import DEFAULT_PERIODS
 from .services.scoring import score
@@ -292,6 +294,9 @@ def run(bulk: int = 0) -> None:
     run(s_b05, "gad_7", [1, 1, 0, 0, 0, 0, 0], 20, 10, mode="paper", entered_days_ago=17)  # 2점 정상 — 종이 입력 (실시 20일 전, 사흘 뒤 입력)
     run(s_c21, "phq_a", [1, 1, 1, 0, 0, 0, 0, 0, 0], 29, 10)    # 3점 정상
     demo = add_demo_school(db, seoyeon, today)  # 시연 학교의 반 명단과 학급 실시 기록 (F25-j)
+    past = add_past_students(db, seoyeon, school_year)  # 전출, 졸업한 학생 (F25-m)
+    # 지난해의 자리 (F25-o): 2, 3학년 학생 다섯. 학생 정보 창의 '학적 이력'과 학생 목록의 '학년도 고르기'에 보인다
+    add_earlier_seats(db, school_year - 1, ((s_a07, "1-1-05"), (s_a15, "2-2-14"), (s_b12, "2-2-11"), (s_d19, "1-3-20"), (s_c21, "2-1-22")))
     made = add_bulk_school(db, seoyeon, jihun, bulk, today) if bulk else None  # 전교생 규모 측정용 (F4) — 데모는 위 그대로
 
     db.commit()
@@ -307,10 +312,50 @@ def run(bulk: int = 0) -> None:
     print(f"{seoyeon.name} 담당 학생 수: {db.query(Student).filter(Student.counselor_id == seoyeon.id).count()}명, "
           f"명단에만 있는 학생(담당 없음): {db.query(Student).filter(Student.counselor_id.is_(None)).count()}명")
     print(f"시연 학교: 반 명단 {demo['seats']}자리, 학급 실시 {len(DEMO_SCREENINGS)}회에 {demo['joined']}명 참여, 그 뒤 상담으로 이어진 학생 {demo['cases']}명")
+    print(f"지난 학생(전출, 졸업) {past}명: 학생 목록의 '지난 학생'에서 보인다")
     if made:
         print(f"측정용 가상 학생 {made['owner'] + made['other'] + made['none']}명 포함: {seoyeon.name} {made['owner']}, {jihun.name} {made['other']}, 담당 없음 {made['none']}, "
               f"케이스 {made['cases']}건, 미확인 '확인 권장' 알림 {made['check_alerts']}건")
     db.close()
+
+def add_earlier_seats(db: Session, year: int, seats: tuple[tuple[Student, str], ...]) -> None:
+    """지난해의 자리 (F25-o, 결정 155): 학생마다 그 학년도(year)의 학적 줄을 하나 넣는다. 자리는 '1-1-05'처럼 적는다.
+    올해의 줄은 학생을 넣을 때 생겼다(models의 학생 이벤트). 이 줄은 지난 학년도에 다닌 기록이다. commit은 부르는 쪽."""
+    db.flush()  # 학생 번호 발급
+    for student, code in seats:
+        grade, class_no, number = (int(part) for part in code.split("-"))
+        db.execute(StudentEnrollment.__table__.insert().values(student_id=student.id, school_year=year, grade=grade, class_no=class_no, number=number))
+
+
+def add_past_students(db: Session, owner: Counselor, year: int) -> int:
+    """지난 학생 두 명 (F25-m, 결정 153): 학생 목록의 '지난 학생' 탭에 보이는 자료. 기록은 남고 반 명단과 새 학급 실시에서는 빠진다.
+    전출한 학생은 그 반의 끝 번호 다음 자리(2학년 2반 25번), 졸업한 학생은 지난 학년도의 3학년이다. 둘 다 상담을 종결한 뒤 학적을 적은 모양.
+    고유번호는 그 학년도의 마지막 번호 다음이다(services/cases.next_case_no). 돌려주는 값은 넣은 학생 수. commit은 부르는 쪽."""
+    people = (
+        # 자리, 이름, 학년도, 학적, 끝난 날, 상담 동의, 위험도, 접수, 종결, 일지(상담 일시, 내용, 다음 계획, 나이스 상담구분)
+        ((2, 2, 25), "채은결", year, "transferred", date(2026, 10, 16), (date(2026, 3, 5), "guardian"), "watch", "2026-04-14 14:00", "2026-10-16 16:00", (
+            ("2026-04-14 14:00", "첫 상담. 새 학년 반에서 어울릴 친구를 찾지 못했다고 함. 쉬는 시간에 혼자 있는 일이 많다고 함.", "점심시간 또래 활동 안내", "대인관계"),
+            ("2026-10-16 15:00", "전학을 앞둔 마지막 상담. 새 학교에 대한 걱정과 기대를 함께 이야기함. 그동안 해 온 것을 스스로 정리함.", None, "대인관계"),
+        )),
+        ((3, 1, 12), "남지안", year - 1, "graduated", date(2026, 2, 12), (date(2025, 3, 6), "student"), "none", "2025-09-03 14:00", "2026-01-08 15:00", (
+            ("2025-09-03 14:00", "첫 상담. 고등학교 진학을 앞두고 성적 걱정이 크다고 함.", "공부 시간표를 함께 짜기", "학업"),
+            ("2026-01-08 14:00", "졸업 전 종결 상담. 진학할 학교가 정해져 마음이 놓였다고 함.", None, "학업"),
+        )),
+    )
+    for (grade, class_no, number), name, school_year, status, ended_on, (consent_at, consent_by), risk, opened, closed, notes in people:
+        student = Student(name=name, school_year=school_year, grade=grade, class_no=class_no, number=number, counselor_id=owner.id, consent_at=consent_at, consent_by=consent_by)
+        db.add(student)
+        db.flush()
+        opened_at = datetime.fromisoformat(opened)
+        case = Case(student_id=student.id, risk_level=risk, status="closed", case_no=next_case_no(db, opened_at), opened_at=opened_at, closed_at=datetime.fromisoformat(closed))
+        db.add(case)
+        db.flush()
+        for held, content, plan, neis_type in notes:
+            db.add(SessionNote(case_id=case.id, student_id=student.id, counselor_id=owner.id, held_at=datetime.fromisoformat(held), content=content, next_plan=plan,
+                               method="in_person", minutes=45, neis_type=neis_type, school_year=school_year, grade=grade, class_no=class_no))
+        set_enrollment_status(db, student, {"status": status, "ended_on": ended_on})
+    return len(people)
+
 
 def add_demo_school(db: Session, owner: Counselor, today: date) -> dict[str, int]:
     """시연 학교의 모양 (F25-j): 3개 학년 4개 반의 명단(DEMO_CLASS_SIZES)과, 학급 실시를 마친 두 반의 기록(DEMO_SCREENINGS).

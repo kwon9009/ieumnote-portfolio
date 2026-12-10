@@ -10,7 +10,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "e9f0a1b2c3d4"
 PREVIOUS = "d8e9f0a1b2c3"
-HEAD = "f0a1b2c3d4e5"   # 코드의 head. 새 이행을 더하면 여기도 바꾼다
+HEAD = "a1b2c3d4e5f6"   # 코드의 head. 새 이행을 더하면 여기도 바꾼다
 RUN = "INSERT INTO assessment_runs (id, student_id, assessment_id, mode, crisis_flag, started_at, session_id) VALUES (?, 1, 'gad_7', ?, 0, '2026-12-01 10:00:00', ?)"
 
 

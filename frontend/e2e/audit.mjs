@@ -163,8 +163,8 @@ try {
   const tabs = await evaluate("document.querySelectorAll('.export-tabs button, .export-tabs a').length")
   for (let i = 1; i < tabs; i++) { await evaluate(`document.querySelectorAll('.export-tabs button, .export-tabs a')[${i}].click()`); await sleep(700); await record(`exports-${i + 1}`) }
   await go("/settings"); await sleep(1200); await record("settings")
-  // 설정의 다른 구역과 내 정보 (F22-e): 구역은 주소의 ?s= 로 고른다. 관리자가 아니면 상담사 계정 구역이 없어 첫 구역이 나온다
-  for (const key of ["accounts", "ai"]) { await go(`/settings?s=${key}`); await sleep(900); await record(`settings-${key}`) }
+  // 설정의 다른 구역과 내 정보 (F22-e): 구역은 주소의 ?s= 로 고른다. 관리자가 아니면 상담사 계정 구역이 없어 첫 구역이 나온다. 직인 구역은 F25-q에서 생겼다(그림을 올리기 전의 모습)
+  for (const key of ["seal", "accounts", "ai"]) { await go(`/settings?s=${key}`); await sleep(900); await record(`settings-${key}`) }
   await go("/me"); await sleep(900); await record("me") // 내 정보는 작은 양식 셋을 한 화면에 모두 보인다
   await go("/assessments"); await sleep(900); await record("assessments")
   await go("/assessments/new"); await sleep(900); await record("assessment-new")

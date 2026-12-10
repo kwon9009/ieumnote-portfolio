@@ -4,6 +4,7 @@ import DocSigns, { DocEndRow } from "./DocSigns"
 import DocTitle from "./DocTitle"
 import FormEditor from "./FormEditor"
 import Pager from "./Pager"
+import PrintButton from "./PrintButton"
 import { PeriodDates, sameRange } from "./PeriodPicker"
 import type { Range } from "./PeriodPicker"
 import StudentPick from "./StudentPick"
@@ -204,7 +205,7 @@ function RecordExport() {
       {data !== null && form !== null && (
         <>
           <div className="export-actions">
-            <button type="button" className="fill-button" onClick={() => window.print()}>인쇄</button>
+            <PrintButton title={form.spec.title} />
             <button type="button" className="line-button" aria-expanded={editing} onClick={() => setEditing(!editing)}>양식 수정</button>
             {!form.is_default && !editing && <span className="muted">수정된 양식</span>}
           </div>

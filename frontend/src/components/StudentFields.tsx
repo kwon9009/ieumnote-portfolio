@@ -1,8 +1,8 @@
 import type { ReactNode } from "react"
 
 import { ageOn, todayISO } from "../format"
-import { AGENCY_KIND_LABEL, CONCERN_CHOICE_LABEL, CONSENT_CHOICE_LABEL, GUARDIAN_RELATIONS, concernChoice, type ConcernChoice, type ConsentChoice } from "../labels"
-import type { Agency, AgencyKind, Guardian, StudentDetail, StudentIntake } from "../types"
+import { AGENCY_KIND_LABEL, CONCERN_CHOICE_LABEL, CONSENT_CHOICE_LABEL, GUARDIAN_RELATIONS, STUDENT_STATUS_LABEL, concernChoice, type ConcernChoice, type ConsentChoice } from "../labels"
+import type { Agency, AgencyKind, Guardian, StudentDetail, StudentIntake, StudentStatus } from "../types"
 
 // 학생 칸 묶음 (F18-g, 결정 93): 학생 등록 화면과 '학생 정보' 창이 같은 칸을 쓴다 — 등록할 때 학생 정보에서 적던 것을 다 적을 수 있게(다른 상담 도구의 '신규 내담자 등록'처럼).
 // 묶음 넷: 기본 정보(이름 · 자리 · 생년월일 · 성별), 위기 정보(정서행동특성검사 관심군, 4-9-d), 동의(상담 동의 P5-6 · 녹음 동의 F12), 연락처(학생 · 보호자 여러 명 · 연계기관 이력, F9-a2-② 결정 54), 그리고 메모.
@@ -12,11 +12,14 @@ export type GuardianDraft = { relation: string; name: string; phone: string }
 export type AgencyDraft = { kind: AgencyKind; name: string; contact: string; phone: string; referredOn: string; note: string }
 export type StudentValues = {
   name: string
+  schoolYear: string // 학년도 (F25-o): 학생 정보 창에서만 고친다(등록 화면은 제목 줄의 학년도를 쓴다). 큰 쪽으로 고쳐 저장하면 새 학년도의 자리가 되고 앞 학년도의 자리는 학적 이력에 남는다
   grade: string
   classNo: string
   number: string
   birthDate: string
   gender: string // "" = 비움, "M" · "F" (결정 65)
+  status: StudentStatus // 학적 (F25-m): 재학, 전출, 졸업 들(labels.STUDENT_STATUS_LABEL). 학생 정보 창에서만 고친다(등록하는 학생은 재학)
+  endedOn: string // 전출일, 졸업일처럼 학적이 바뀐 날. 재학이면 늘 빈 글자, 날짜를 모르면 비워 둔다
   concern: ConcernChoice // 정서행동특성검사 — 두 칸(concern_group · suicide_risk)을 하나로 고른다 (labels.concernChoice)
   consentBy: ConsentChoice // 상담 동의자 — 확인 전이면 동의일 칸을 숨긴다
   consentAt: string
@@ -41,18 +44,21 @@ export function agencyDraft(one?: Agency): AgencyDraft {
 
 // 등록 화면의 처음 값 — 전부 비어 있다
 export function emptyStudentValues(): StudentValues {
-  return { name: "", grade: "", classNo: "", number: "", birthDate: "", gender: "", concern: "none", consentBy: "none", consentAt: "", recordingAt: "", recordingNote: "", phone: "", guardians: [], agencies: [], memo: "" }
+  return { name: "", schoolYear: "", grade: "", classNo: "", number: "", birthDate: "", gender: "", status: "enrolled", endedOn: "", concern: "none", consentBy: "none", consentAt: "", recordingAt: "", recordingNote: "", phone: "", guardians: [], agencies: [], memo: "" }
 }
 
 // 학생 정보 창의 처음 값 — 서버에서 읽은 학생
 export function studentValues(student: StudentDetail): StudentValues {
   return {
     name: student.name,
+    schoolYear: String(student.school_year),
     grade: String(student.grade),
     classNo: String(student.class_no),
     number: String(student.number),
     birthDate: student.birth_date ?? "",
     gender: student.gender ?? "",
+    status: student.status,
+    endedOn: student.ended_on ?? "",
     concern: concernChoice(student),
     consentBy: student.consent_by ?? "none",
     consentAt: student.consent_at ?? "",
@@ -102,10 +108,12 @@ export function toStudentBody(values: StudentValues): StudentIntake & { name: st
   }
 }
 
-function StudentFields({ values, onChange, seatNote }: {
+function StudentFields({ values, onChange, seatNote, withStatus = false, schoolYears }: {
   values: StudentValues
   onChange: (patch: Partial<StudentValues>) => void
   seatNote?: ReactNode // 자리 줄 아래 한 줄 — 등록 화면이 명단에서 찾은 같은 자리의 학생을 알린다
+  withStatus?: boolean // 학적 칸을 보인다 (F25-m): 학생 정보 창에서만. 등록 화면에는 없다
+  schoolYears?: number[] // 고를 수 있는 학년도 (F25-o): 주면 학년 앞에 학년도 칸이 나온다. 학생 정보 창에서만
 }) {
   const today = todayISO()
   const under14 = values.birthDate !== "" && ageOn(values.birthDate, today) < 14 // 오늘 만 14세 미만 — 보호자(법정대리인) 동의만(법 제22조의2, 서버도 같은 규칙). 저장해 보기 전에 칸이 먼저 말한다
@@ -136,6 +144,15 @@ function StudentFields({ values, onChange, seatNote }: {
             이름
             <input name="name" value={values.name} onChange={(e) => onChange({ name: e.target.value })} maxLength={30} required />
           </label>
+          {/* 학년도 (F25-o, 결정 155): 한 명씩 새 학년도로 올리는 길. 학년도를 바꾸면 아래 학년, 반, 번호가 그 학년도의 자리가 된다 */}
+          {schoolYears && (
+            <label>
+              학년도
+              <select name="school_year" value={values.schoolYear} onChange={(e) => onChange({ schoolYear: e.target.value })}>
+                {schoolYears.map((year) => <option key={year} value={year}>{year}</option>)}
+              </select>
+            </label>
+          )}
           <label>
             학년
             <input name="grade" type="number" min={1} max={6} value={values.grade} onChange={(e) => onChange({ grade: e.target.value })} required />
@@ -160,6 +177,24 @@ function StudentFields({ values, onChange, seatNote }: {
               <option value="F">여</option>
             </select>
           </label>
+          {/* 학적 (F25-m, 결정 153): 재학이 아닌 학적을 고르면 날짜 칸이 나온다(상담 동의와 동의일 칸과 같은 방식). 날짜는 모르면 비워 둔다 */}
+          {withStatus && (
+            <label>
+              학적
+              <select name="status" value={values.status} onChange={(e) => onChange({ status: e.target.value as StudentStatus })}>
+                {(Object.keys(STUDENT_STATUS_LABEL) as StudentStatus[]).map((value) => (
+                  <option key={value} value={value}>{STUDENT_STATUS_LABEL[value]}</option>
+                ))}
+              </select>
+              {values.status !== "enrolled" && <span className="field-hint">저장하면 학생 목록의 '지난 학생'으로 옮겨지며 기록은 그대로 남습니다</span>}
+            </label>
+          )}
+          {withStatus && values.status !== "enrolled" && (
+            <label>
+              {STUDENT_STATUS_LABEL[values.status]}일 (선택)
+              <input name="ended_on" type="date" min="2000-01-01" max={today} value={values.endedOn} onChange={(e) => onChange({ endedOn: e.target.value })} />
+            </label>
+          )}
         </div>
         {seatNote}
       </fieldset>

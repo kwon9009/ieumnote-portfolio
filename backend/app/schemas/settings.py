@@ -9,6 +9,7 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]
 MonthDay = Annotated[str, StringConstraints(pattern=r"^\d\d-\d\d$")]
 Clock = Annotated[str, StringConstraints(pattern=r"^\d\d:\d\d$")]
 Affiliation = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+DocumentName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 
 
 class SchoolSettingsIn(BaseModel):
@@ -18,6 +19,19 @@ class SchoolSettingsIn(BaseModel):
     periods: Annotated[list[Clock], Field(min_length=1, max_length=10)]
 
 
+class SealOut(BaseModel):
+    """직인 그림의 사실 (F25-q, 결정 157). 그림 바이트는 GET /settings/seal 이 따로 준다"""
+    content_type: str
+    size: int                      # 바이트
+    uploaded_at: datetime
+    uploaded_by: str | None        # 올린 상담사 이름
+
+
+class SealUseIn(BaseModel):
+    """직인 그림을 넣어 인쇄한다는 기록 한 줄. 서류 이름은 접속기록의 덧붙임에 그대로 남는다"""
+    document: DocumentName
+
+
 class SchoolSettingsOut(BaseModel):
     name: str
     wee: str
@@ -25,6 +39,7 @@ class SchoolSettingsOut(BaseModel):
     periods: list[str]
     updated_at: datetime | None
     updated_by: str | None         # 마지막으로 고친 상담사 이름
+    seal: SealOut | None = None    # 올려 둔 직인 그림. 없으면 None(처음 상태)
 
 
 class MySettingsIn(BaseModel):

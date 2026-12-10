@@ -27,7 +27,7 @@ from app.core import backup_format, backups, crypto, restore_changes, restore_ma
 from app.core.clock import now_kst
 from app.core.security import create_access_token
 from app.database import Base, get_db, make_engine
-from app.models import (Assessment, AssessmentRun, AuditLog, Case, Counselor, ExternalResult, Memo, RiskAlert, ScheduleItem, SessionNote,
+from app.models import (Assessment, AssessmentRun, AuditLog, Case, Counselor, ExternalResult, Memo, RiskAlert, ScheduleItem, SchoolSeal, SessionNote,
                         Student, StudentEnrollment)
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -308,6 +308,15 @@ def test_nothing_changes_says_so(made, capsys):
     assert code == 0 and "학생과 상관없는 것: 검사 목록 바뀜" in out and "없음(" not in out
 
 
+def test_seal_change_is_reported_by_name(made, capsys):
+    """직인 그림 (F25-q): 백업 뒤에 올리거나 바꾼 직인 그림은 학생과 상관없는 것으로 '직인 그림 바뀜'이라 알린다(표 이름을 그대로 보이지 않는다)"""
+    db_file, backup, _ = made
+    with edit(db_file) as session:
+        session.add(SchoolSeal(id=1, content_type="image/png", size=4, data=b"seal", uploaded_by=1, uploaded_at=datetime(2026, 10, 30, 9)))
+    code, out = run(capsys, backup, db_file=db_file)
+    assert code == 0 and "학생과 상관없는 것: 직인 그림 바뀜" in out and "school_seals" not in out and "없음(" not in out
+
+
 def many(path: Path) -> dict:
     """규칙 하나 = 학생 한 명(학년 1, 번호가 규칙 번호). 백업 전 상태를 만든다 — 학생 번호를 돌려준다"""
     ids = {}
@@ -406,7 +415,7 @@ def test_long_lists_fold_new_students_and_end_with_a_summary(made, capsys):
     assert code == 0 and "새로 등록한 학생 5명(다른 기록 없음): 복구하면 명단에서 빠짐" in out and "1-9-01 새학생1" not in out
     assert "1-9-02 새학생2: 새로 등록(복구하면 명단에서 빠짐), 자살위험 표시(백업 뒤 넣음)" in out
     assert "1-9-03 새학생3: 새로 등록(복구하면 명단에서 빠짐), 우선관리군(백업 뒤 넣음)" in out
-    assert "  먼저 볼 학생 3명(알림, 위험 표시, 담당, 일정 시각, 동의, 자리): 1-9-02 새학생2, 1-9-03 새학생3, 2-1-07 강하루" in out
+    assert "  먼저 볼 학생 3명(알림, 위험 표시, 담당, 일정 시각, 동의, 자리, 학적): 1-9-02 새학생2, 1-9-03 새학생3, 2-1-07 강하루" in out
 
 
 def test_every_column_change_is_listed(made, capsys):
@@ -436,7 +445,7 @@ def test_every_column_change_is_listed(made, capsys):
         assert item in line, (item, line)
     assert "    3-2-12 서도담: 상담 동의 → 기록 없음" in out.splitlines() and "    1-1-01 한이든: 일정 시각 11-04 14:00 → 11-05 10:00" in out.splitlines()
     # 자리, 동의, 일정 시각은 저마다 먼저 볼 것 — 그것만 바뀐 학생도 요약에 든다
-    assert code == 0 and "먼저 볼 학생 3명(알림, 위험 표시, 담당, 일정 시각, 동의, 자리): 1-1-01 한이든, 2-4-07 강하루나, 3-2-12 서도담" in out
+    assert code == 0 and "먼저 볼 학생 3명(알림, 위험 표시, 담당, 일정 시각, 동의, 자리, 학적): 1-1-01 한이든, 2-4-07 강하루나, 3-2-12 서도담" in out
     assert "없음(" not in out
 
 
@@ -451,7 +460,7 @@ def test_seat_of_the_day_is_not_a_hand_edit(made, capsys):
 
 def test_enrollment_lines_follow_the_student_lines(made, capsys):
     """학적 이력 (F25-l): 등록과 자리 바뀜으로 생긴 줄은 학생마다의 줄('새로 등록', '자리')이 이미 알리므로 표 이름으로 따로 알리지 않는다.
-    손으로 적는 값(재학이 아닌 상태, 날짜)이 달라졌을 때만 '학적 이력 바뀜'으로 알린다"""
+    손으로 적는 값(재학이 아닌 상태, 날짜)이 달라지면 그 학생의 줄에 적는다 (F25-m): 상태가 달라졌으면 먼저 볼 학생, 날짜만 달라졌으면 그 줄만"""
     db_file, backup, _ = made
     with edit(db_file) as session:
         session.add(Student(name="새학생", school_year=2026, grade=1, class_no=9, number=1, created_at=datetime(2026, 10, 30, 9)))
@@ -465,7 +474,14 @@ def test_enrollment_lines_follow_the_student_lines(made, capsys):
         line = session.query(StudentEnrollment).filter_by(student_id=dam.id).one()
         line.status, line.ended_on = "transferred", date(2026, 10, 30)
     code, out = run(capsys, backup, db_file=db_file)
-    assert code == 0 and "학적 이력 바뀜" in out
+    assert code == 0 and "3-2-12 서도담: 학적 전출 → 재학" in out and "학적 이력" not in out
+    assert any(text.startswith("  먼저 볼 학생") and "3-2-12 서도담" in text for text in out.splitlines())
+
+    with edit(db_file) as session:   # 재학으로 돌리고 날짜만 남긴다(앱의 화면으로는 생기지 않는 모양이지만 달라진 것은 알린다)
+        dam = session.query(Student).filter_by(name="서도담").one()
+        session.query(StudentEnrollment).filter_by(student_id=dam.id).one().status = "enrolled"
+    code, out = run(capsys, backup, db_file=db_file)
+    assert code == 0 and "3-2-12 서도담: 학적의 날짜 → 고치기 전으로" in out and "학적 전출" not in out
 
 
 def test_preview_of_an_old_step_backup_leaves_no_plain_copy(made, old_db, tmp_path, capsys):

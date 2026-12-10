@@ -2853,6 +2853,7 @@ a.history-row:hover,
 /* 정서행동특성검사 관심군 (4-9-d): 케이스 위험도와 출처가 다른 별도 칸 — 머리엔 결과가 있을 때만 작은 글자 태그, 표엔 작은 뱃지.
    고치는 자리는 '학생 정보' 칸. 색은 위험도 변수를 빌려 쓰되 태그는 흐리게(위험도 고르기와 겨루지 않게) */
 .concern-tag,
+.status-tag,  /* 지난 학생의 학적 '전출', '졸업' 들 (F25-m) */
 .consent-tag {  /* '상담 동의 확인 전'(P5-6)도 같은 작은 글자 */
   font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
@@ -3714,6 +3715,10 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   .exports .export-options label,
   .print-range .export-options label {
     min-height: 40px;
+  }
+
+  .export-actions .seal-choice {
+    min-height: 40px;  /* '직인 포함'도 다른 체크와 같은 높이로 (F25-q) */
   }
 
   .login input:not([type="checkbox"]) {
@@ -5169,6 +5174,77 @@ p.assess-sheet {
   padding: 0 !important;
   border: 0 !important;
   background: none !important;
+}
+
+/* 직인 그림 (F25-q, 결정 157, components/DocSigns.tsx의 DocClosing): '직인 포함'을 고른 서류는 '(직인)' 글자 대신 직인 그림을 학교장 줄의 끝 글자 위에 놓는다.
+   「국립 각급 학교 관인규칙」 제6조: 관인은 그 기관 또는 직위의 명칭의 끝 글자가 인영의 가운데에 오도록 찍는다. 제2조와 별표: 초등학교, 중학교, 고등학교 등의 장의 직인은 한 변 2.4cm.
+   끝 글자를 감싼 자리(.doc-seal-anchor)의 한가운데에 그림의 한가운데를 맞춘다. 그림은 글자 위에 겹치고 자리를 차지하지 않으므로 줄의 위아래에 그림이 놓일 여백을 둔다:
+   (2.4cm - 글 줄의 높이) / 2보다 조금 넉넉한 0.95cm. 그래서 그림이 위의 서명 줄을 덮지 않는다. multiply는 흰 바탕째 올린 그림도 아래의 글자를 가리지 않게 한다 */
+.doc-head.with-seal {
+  margin: 0;
+  padding: 0.95cm 0;
+}
+
+.doc-seal-anchor {
+  position: relative;
+  display: inline-block;
+}
+
+.doc-seal {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2.4cm;
+  height: 2.4cm;
+  max-width: none;  /* 한 글자 폭의 자리 안에서도 제 크기대로 */
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.doc-head .seal-fallback {
+  display: none;  /* '(직인)' 글자: 그림이 놓인 동안 숨긴다. '인쇄' 버튼을 거치지 않은 인쇄에만 찍힌다(아래 @media print) */
+}
+
+/* '인쇄' 버튼 옆의 '직인 포함' (components/PrintButton.tsx): 내보내기의 다른 체크와 같은 꼴 */
+.seal-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(14.5px + var(--type-up));
+}
+
+.seal-error {
+  flex-basis: 100%;
+}
+
+/* 설정의 '직인' 구역 (components/SealSettings.tsx): 미리 보기는 종이에 찍히는 크기(한 변 2.4cm) 그대로 */
+.seal-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+}
+
+.seal-preview {
+  box-sizing: content-box;
+  display: grid;
+  place-items: center;
+  width: 2.4cm;
+  height: 2.4cm;
+  border: 1px dashed var(--line-strong);
+  background: #fff;
+}
+
+.seal-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.settings-seal > .muted {
+  margin: 12px 0 0;
 }
 
 /* 양식 고치기 (F9-b-④): 칸마다 한 줄 — 보임 · 이름 · 무엇이 채워지는지 · (대장) 윗줄 묶음 · 위/아래/지우기. 인쇄엔 찍히지 않는다(.exports > :not(...)) */
@@ -7185,7 +7261,8 @@ p.assess-sheet {
 
   .settings-add .settings-actions,
   .settings-ai .settings-actions,
-  .settings-block table + .settings-actions {  /* 바로 위가 입력창 줄이나 표라서 선을 또 긋지 않는다 */
+  .settings-block table + .settings-actions,
+  .settings-seal h3 + .settings-actions {  /* 바로 위가 입력창 줄이나 표라서 선을 또 긋지 않는다. 직인을 올리기 전에는 버튼 위에 아무것도 없어 선도 없다(F25-q) */
     margin: 0;
     padding: 0;
     border: 0;
@@ -7684,6 +7761,81 @@ p.assess-sheet {
     cursor: pointer;
   }
 
+  /* 새 학년도 명단의 '같은 학생인지 확인'과 졸업 처리 (F25-n, 결정 154): 명단 창에서 미리 보기 뒤에 나온다.
+     한 줄의 왼쪽 칸에 그 줄의 학생(줄 번호, 이름, 새 자리), 오른쪽 칸에 고를 것(지난해 후보들, '새 학생')이 놓인다.
+     좁아서 고를 것이 한 줄에 다 들어가지 않으면 오른쪽 칸 안에서 줄이 바뀐다(이름 아래로 내려가면 어느 줄의 것인지 흐려진다).
+     줄이 많으면 목록 안에서 스크롤한다. 손가락으로 누르는 기기에서는 고르는 글의 높이 44px(파일 끝쪽의 규칙) */
+  .app-main .csv-confirm-list {
+    max-height: 40vh;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .app-main .csv-confirm-list > li + li {
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .app-main .csv-confirm-row {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);  /* 왼쪽 칸은 '12줄 남궁민수 3-10-25'가 한 줄에 들어가는 폭 */
+    align-items: start;
+    gap: 0 20px;
+    font-size: calc(15px + var(--type-up));
+    color: var(--ink);
+  }
+
+  .app-main .csv-confirm-who {
+    display: flex;
+    align-items: center;
+    min-height: 36px;  /* 고를 것의 첫 줄과 높이를 맞춘다 */
+  }
+
+  .app-main .csv-confirm-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 20px;
+  }
+
+  .app-main .csv-confirm-row label,
+  .app-main .note-form .csv-check {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    font-size: calc(15px + var(--type-up));
+    font-weight: 400;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .app-main .csv-confirm-row label:has(input:disabled) {
+    color: var(--ink-faint);
+    cursor: default;
+  }
+
+  .app-main .csv-graduate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 20px;
+  }
+
+  .app-main .note-form .csv-date {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .app-main .csv-waiting {
+    align-self: center;
+    font-size: calc(14px + var(--type-up));
+    color: var(--ink-muted);
+  }
+
   /* 검사 이력: 칸의 폭을 줄마다 같게 두고, 긴 검사 이름은 두 줄까지만 보인다(전체 이름은 title로 뜨고, 누르면 결과 화면이다) */
   .history-name {
     display: -webkit-box;
@@ -8143,6 +8295,13 @@ p.assess-sheet {
 
   /* 학급 실시의 학생 체크 목록 (F25-i): 손가락으로 누르는 줄 */
   .app-main .class-member {
+    min-height: 44px;
+  }
+
+  /* 명단 창의 '같은 학생인지 확인'과 졸업 처리 (F25-n): 손가락으로 누르는 글. 줄의 이름도 고를 것의 첫 줄과 높이를 맞춘다 */
+  .app-main .csv-confirm-row label,
+  .app-main .csv-confirm-who,
+  .app-main .note-form .csv-check {
     min-height: 44px;
   }
 }
@@ -8611,6 +8770,21 @@ p.assess-sheet {
 
   .doc-signs-screen {
     display: none;  /* 화면의 미리보기용 맺음 부분(학생별 상담기록): 종이에는 마지막 일지의 표에 든 것이 찍힌다 */
+  }
+
+  /* 직인 그림 (F25-q): '인쇄' 버튼이 기록을 남긴 뒤에만(html.seal-armed, seal.ts) 종이에 찍힌다.
+     그 밖의 인쇄(Ctrl+P, 브라우저 메뉴)에는 그림을 빼고 전처럼 '(직인)' 글자를 찍는다. 줄의 여백도 그림이 없을 때의 값(.doc-head의 14px 0 6px)으로 되돌린다 */
+  html:not(.seal-armed) .doc-seal {
+    display: none;
+  }
+
+  html:not(.seal-armed) .doc-head .seal-fallback {
+    display: inline;
+  }
+
+  html:not(.seal-armed) .doc-head.with-seal {
+    margin: 14px 0 6px;
+    padding: 0;
   }
 
   /* 맺음 부분이 마지막 줄로 든 표(학생별 상담기록의 마지막 일지)는 왼쪽 선을 표가 아니라 칸에 긋는다. 표에 그으면 맺음 부분 옆까지 선이 내려온다 */
