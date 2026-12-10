@@ -105,7 +105,7 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
   }, [withTest, assessments])
   useEffect(() => {
     if (neisOpen && neisTypes === null) {
-      getNeisTypes().then(setNeisTypes).catch(() => setNeisError("상담구분 목록을 받지 못했습니다. 잠시 뒤 '변경'을 다시 눌러 주세요."))
+      getNeisTypes().then(setNeisTypes).catch(() => setNeisError("상담구분 목록을 불러오지 못했습니다. 잠시 뒤 '변경'을 다시 눌러 주세요."))
     }
   }, [neisOpen, neisTypes])
 
@@ -196,7 +196,7 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
   const group = neisTypes?.kinds[relation]?.group
   const minutesText = minutes === null ? "시간 안 적음" : `${minutes}분`
   const summary = relation === "other"
-    ? `${NOTE_METHOD_LABEL[method]} ${minutesText}, 나이스에 올리지 않음`
+    ? `${NOTE_METHOD_LABEL[method]} ${minutesText}, 나이스에 업로드하지 않음`
     : `${NOTE_METHOD_LABEL[method]} ${minutesText}, ${neisType || "상담구분 없음"}, ${neisLine.trim() ? "간결 일지 적음" : "간결 일지 자동"}`
   const heading = schedule ? "상담일지 작성" : quick ? "빠른 상담일지" : "상담일지 추가"
 
@@ -316,7 +316,7 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
                   </select>
                 </label>
               ) : (
-                <p className="muted note-neis-none">기타는 나이스에 올리지 않습니다.</p>
+                <p className="muted note-neis-none">기타는 나이스에 업로드하지 않습니다.</p>
               )}
               <label>
                 나이스용 간결 일지

@@ -137,7 +137,7 @@ function ScheduleRow({ item, links, onStatus, onMove, onDone, onLog }: {
         setGroup((current) => current || (kindGroups.length === 1 ? kindGroups[0] : programGroup))
         setNeisType((current) => current || (data.schedule_kinds[item.kind]?.default ?? (programGroup === "심리검사" ? "집단 심리검사" : "")))
       })
-      .catch(() => setNeisError("나이스 분류 목록을 받지 못했습니다. 잠시 뒤 다시 눌러 주세요."))
+      .catch(() => setNeisError("나이스 분류 목록을 불러오지 못했습니다. 잠시 뒤 다시 눌러 주세요."))
   }
 
   function cancelFinish() {

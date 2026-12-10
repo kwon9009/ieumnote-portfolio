@@ -294,7 +294,7 @@ function AssessStartPage() {
                 aria-describedby="administered-on-hint"
                 onChange={(e) => setAdministeredOn(e.target.value)}
               />
-              <span id="administered-on-hint" className="muted">시작 후에는 바꿀 수 없습니다</span>
+              <span id="administered-on-hint" className="muted">시작 후에는 변경할 수 없습니다</span>
               {administeredOn === "" && <span className="form-error">실시일을 입력해 주세요</span>}
             </div>
           )}

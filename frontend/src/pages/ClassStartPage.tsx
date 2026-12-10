@@ -108,7 +108,7 @@ function ClassStartPage() {
       <div className="assess-start-columns">
         <fieldset>
           <legend>1. 반</legend>
-          {grades.length === 0 && <p className="muted">올해 명단이 없습니다. 학생 목록에서 명단(CSV)을 먼저 올려 주세요.</p>}
+          {grades.length === 0 && <p className="muted">올해 명단이 없습니다. 학생 등록에서 명단(CSV)을 먼저 업로드해 주세요.</p>}
           <div className="class-pick">
             <label>
               학년

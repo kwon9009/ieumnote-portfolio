@@ -199,9 +199,9 @@ try {
   await go(`${BASE}/students/new`)
   await audit("학생 등록", "!!document.querySelector('form.register-one')")
   // 전교생 명단(CSV)은 제목 줄의 버튼으로 여는 창 안에 있다 (F22-e)
-  await audit("학생 등록 '명단 올리기' 창", "!!document.querySelector('.modal input[name=file]')", await clickText(".page-head button", "명단 올리기 (CSV)"))
+  await audit("학생 등록 '명단 업로드' 창", "!!document.querySelector('.modal input[name=file]')", await clickText(".page-head button", "명단 업로드 (CSV)"))
 
-  // 케이스(2-1-07): 학생 정보 · 상담일지 추가 · 종결 · 일지 수정(결정 69: 창으로) · 지운 일지 — 하나씩 열며
+  // 케이스(2-1-07): 학생 정보 · 상담일지 추가 · 종결 · 일지 수정(결정 69: 창으로) · 삭제한 일지 — 하나씩 열며
   const rows = (await api("GET", "/api/students")).body
   const haru = rows.find((row) => row.display_code === "2-1-07")
   await go(`${BASE}/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.case-head')")
@@ -220,8 +220,8 @@ try {
   await go(`${BASE}/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.note-actions')")
   await audit("케이스 일지 '수정'", "!!document.querySelector('li.note .note-form')", await clickText(".note-actions button", "수정"))
   await layout("케이스 일지 '수정'")
-  await audit("케이스 지운 일지 펼침", "!!document.getElementById('discarded-notes')", await click(".discarded-notes > button"))
-  await layout("케이스 지운 일지 펼침")
+  await audit("케이스 삭제한 일지 펼침", "!!document.getElementById('discarded-notes')", await click(".discarded-notes > button"))
+  await layout("케이스 삭제한 일지 펼침")
 
   // 케이스 없는 학생 · 검사 시작 · 월간 일정 — 날짜 창은 시드 일정이 있는 오늘 칸을 열어 일정 줄의 단추와 '시각 변경' 칸까지 본다
   const noCase = rows.find((row) => row.latest_case === null)

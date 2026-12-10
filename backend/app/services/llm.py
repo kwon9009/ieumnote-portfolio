@@ -105,7 +105,7 @@ def _status() -> dict:
         if chosen is None or not (engine.model_ready(chosen) or engine.fake() is not None):
             return {"available": False, "model": "", "reason": "AI 모델을 아직 받지 않았습니다. 설정의 AI 도우미에서 모델을 받으세요(인터넷 필요, 1GB에서 5GB)."}
         if engine.loading():
-            return {"available": False, "model": engine.alias(chosen), "reason": "AI 엔진을 켜는 중입니다(모델을 올리는 데 10~30초). 잠시 뒤 다시 눌러 주세요."}
+            return {"available": False, "model": engine.alias(chosen), "reason": "AI 엔진을 켜는 중입니다(모델을 불러오는 데 10~30초). 잠시 뒤 다시 눌러 주세요."}
         if not engine.running():
             return {"available": False, "model": engine.alias(chosen), "reason": engine.last_error() or "AI 엔진이 꺼져 있습니다. 설정의 AI 도우미에서 'AI 엔진 켜 두기'를 켜세요."}
     model = model_name()

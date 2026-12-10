@@ -162,13 +162,13 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
       onSaved({ ...saved, images: imagesAfter(saved.images, removedIds, added) })
     } catch (err) {
       const reason = err instanceof ApiError ? err.message : err instanceof Error && err.message ? err.message : "서버에 연결할 수 없습니다."
-      setError(savedId !== null || added.length > 0 ? `기록은 저장했지만 그림을 다 올리지 못했습니다. ${reason} 저장을 한 번 더 누르면 남은 그림만 올립니다.` : reason)
+      setError(savedId !== null || added.length > 0 ? `기록은 저장했지만 그림을 다 업로드하지 못했습니다. ${reason} 저장을 한 번 더 누르면 남은 그림만 업로드합니다.` : reason)
       setSaving(false)
     }
   }
 
   async function handleDelete() {
-    if (savedId === null || !window.confirm("이 그림검사 기록과 붙인 그림을 지울까요? 되살릴 수 없습니다.")) {
+    if (savedId === null || !window.confirm("이 그림검사 기록과 붙인 그림을 삭제할까요? 복원할 수 없습니다.")) {
       return
     }
     setError("")
@@ -247,7 +247,7 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
                 </div>
                 {(shown || (slot.existing && !slot.removed)) && (
                   <div className="drawing-slot-actions">
-                    <label className="link-button">바꾸기<input type="file" accept="image/*" hidden onChange={(e) => { pick(part, e.target.files?.[0]); e.target.value = "" }} /></label>
+                    <label className="link-button">변경<input type="file" accept="image/*" hidden onChange={(e) => { pick(part, e.target.files?.[0]); e.target.value = "" }} /></label>
                     <button type="button" className="link-button" onClick={() => clear(part)}>떼기</button>
                   </div>
                 )}

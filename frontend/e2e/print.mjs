@@ -68,7 +68,7 @@ const marks = {} // 서류마다 잰 것: 브라우저의 머리글과 바닥글
 // 보이는가 = 상자 크기가 0이 아니다(display:none이면 0). SHOWN(선택자) → 보이는 요소들
 const SHOWN = `((sel) => [...document.querySelectorAll(sel)].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 }))`
 const count = (selectors) => evaluate(`Object.fromEntries(${JSON.stringify(selectors)}.map((sel) => [sel, ${SHOWN}(sel).length]))`)
-// 인쇄에 남으면 안 되는 것: 버튼과 링크 버튼(버튼 종류 클래스), 입력 양식, 입력창, 페이지 번호, 선택 버튼, 준비 중, 지운 일지, 헤더(시연 표시만 남는다)
+// 인쇄에 남으면 안 되는 것: 버튼과 링크 버튼(버튼 종류 클래스), 입력 양식, 입력창, 페이지 번호, 선택 버튼, 준비 중, 삭제한 일지, 헤더(시연 표시만 남는다)
 const CONTROLS = `[...${SHOWN}('.app-main :is(button, .fill-button, .line-button, .link-button, form, input, textarea, .pager, .chip, .soon-item, .discarded-notes, li.note-discarded)'),
   ...${SHOWN}('.app-header > :not(.server-status[data-status=demo])')].map((el) => el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0] + ' ' + el.textContent.trim().slice(0, 12))`
 // 맺음 부분이 든 줄이 그 서류의 마지막 표의 마지막 줄인가 (F22-j). scope는 서류나 표의 선택자다
@@ -207,7 +207,7 @@ try {
     check("케이스 인쇄: 사례개념화를 적지 않은 케이스의 인쇄 창에는 '사례개념화 포함'이 보이지 않음", !option.box, option)
   }
 
-  // 케이스 ②: 지운 일지를 펼친 채로 인쇄한다. 서류의 제목, 인적사항 표, 구역의 제목, 일지, 검사 이력의 표, 그래프는 남고 버튼과 지운 일지는 빠진다
+  // 케이스 ②: 삭제한 일지를 펼친 채로 인쇄한다. 서류의 제목, 인적사항 표, 구역의 제목, 일지, 검사 이력의 표, 그래프는 남고 버튼과 삭제한 일지는 빠진다
   await go(caseUrl); await waitFor(caseReady)
   await evaluate("document.querySelector('.discarded-notes > button')?.click()")
   const opened = await waitFor("!!document.getElementById('discarded-notes')", 5000)
@@ -223,7 +223,7 @@ try {
   const caseControls = await evaluate(CONTROLS)
   check(`케이스 인쇄: 1단(화면은 ${screenGrid === "grid" ? "2단" : screenGrid})`, screenGrid === "grid" && caseState.grid !== "grid", caseState.grid)
   check("케이스 인쇄: 서류의 제목, 표, 구역의 제목, 일지, 검사 이력의 표, 그래프가 남음", Object.values(caseShown).every((n) => n > 0), caseShown)
-  check("케이스 인쇄(지운 일지 펼친 채): 버튼 · 링크 버튼 · 입력 양식 · 선택 버튼 · 준비 중 · 지운 일지 · 헤더가 빠짐", opened && caseControls.length === 0, { opened, caseControls })
+  check("케이스 인쇄(삭제한 일지 펼친 채): 버튼 · 링크 버튼 · 입력 양식 · 선택 버튼 · 준비 중 · 삭제한 일지 · 헤더가 빠짐", opened && caseControls.length === 0, { opened, caseControls })
   check("케이스 인쇄: 인적사항 표에 학생명, 학년/반, 상담 기간, 위험도가 적히고 이름 칸의 회색 바탕은 배경 설정과 상관없이 찍힘", caseState.cells["학생명"] === haru.name && caseState.cells["학년/반"] === "2-1 (7번)"
     && caseState.cells["상담 기간"].startsWith(`${detail.opened_at.slice(0, 10)}~`) && ["위기", "주의", "관찰", "일반"].includes(caseState.cells["위험도"]) && caseState.back !== "rgba(0, 0, 0, 0)" && caseState.exact === "exact", caseState)
   await printing(false)

@@ -73,7 +73,7 @@ function FormEditor({ form, onChange, onClose }: Props) {
   }
 
   function reset() {
-    if (window.confirm("기본 양식으로 되돌릴까요?")) {
+    if (window.confirm("기본 양식으로 복원할까요?")) {
       run(() => resetForm(form.kind))
     }
   }

@@ -6,18 +6,11 @@ import ast
 import re
 from pathlib import Path
 
+from ts_text import ts_lines_without_comments   # 화면 코드의 주석 걷기 (F25-t: 문자열 속의 '/*'를 주석으로 읽던 구멍을 메웠다)
+
 ROOT = Path(__file__).resolve().parents[2]
 SYMBOLS = re.compile(r"[·—–ㆍ•]")   # · — – ㆍ •
 ALLOW = "text-ok"
-
-
-def ts_lines_without_comments(text: str) -> list[str]:
-    text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
-    lines = []
-    for line in text.split("\n"):
-        cut = re.search(r"(?<![:'\"`])//", line)   # 'https://' 같은 ':' 뒤는 주석이 아니다
-        lines.append(line[:cut.start()] if cut else line)
-    return lines
 
 
 def python_string_lines(path: Path) -> list[tuple[int, str]]:
@@ -76,3 +69,6 @@ def test_the_checker_itself_catches_both_symbols(tmp_path):
     sample.write_text('"""독스트링 · 둔다"""\nA = "학년 · 반"  # 주석 — 둔다\nB = "괜찮은 글"\nC = f"{A} — 줄표"\n', encoding="utf-8")
     assert [no for no, _ in python_string_lines(sample)] == [2, 4]
     assert ts_lines_without_comments('const a = "가 · 나" // 주석 · 둔다\nconst u = "https://x.kr" // 둔다') == ['const a = "가 · 나" ', 'const u = "https://x.kr" ']
+    # 문자열 속의 '/*'는 주석의 시작이 아니다 (F25-t): 전에는 accept="image/*" 뒤의 코드가 다음 주석 끝까지 검사에서 빠졌다
+    hole = '<input accept="image/*" />\n<b>가 · 나</b>\n{/* 주석 · 둔다 */}\n<i>다</i>'
+    assert ts_lines_without_comments(hole) == ['<input accept="image/*" />', '<b>가 · 나</b>', '{}', '<i>다</i>']

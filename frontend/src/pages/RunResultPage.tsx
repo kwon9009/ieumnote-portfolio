@@ -168,7 +168,7 @@ function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }:
                 {item.no > 0 && `${item.no}. `}{item.text}
                 {item.crisis_item && <span className="result-sheet-tag">위기 문항</span>}
                 {item.note && <span className="doc-session">{`학생의 말: "${item.note}"`}</span>}
-                {item.history.length > 0 && <span className="doc-session">바꾸기 전의 답: {item.history.map(pastText).join(", ")}</span>}
+                {item.history.length > 0 && <span className="doc-session">변경 전의 답: {item.history.map(pastText).join(", ")}</span>}
               </td>
               <td>{answerText(item, detail.mode, detail.stopped)}</td>
               <td>{categorical ? (item.risk ? "해당" : "") : scoreText(item)}</td>
@@ -241,7 +241,7 @@ function RunResultPage() {
       return
     }
     const studentScreen = detail.mode === "onscreen" ? " 검사 모드가 아직 열려 있다면 먼저 닫아 주세요." : ""
-    if (!window.confirm(`이 검사를 지울까요?${studentScreen}`)) {
+    if (!window.confirm(`이 검사를 삭제할까요?${studentScreen}`)) {
       return
     }
     setDeleting(true)
@@ -337,7 +337,7 @@ function RunResultPage() {
           {/* 답이 하나도 없으면 잘못 시작한 실시일 수 있다 — 지울 수 있게 (4-2-c) */}
           {seenCount === 0 && detail.gate?.status !== "answered" && (
             <button type="button" className="line-button" disabled={deleting} onClick={remove}>
-              {deleting ? "지우는 중…" : "이 검사 삭제"}
+              {deleting ? "삭제 중…" : "이 검사 삭제"}
             </button>
           )}
           {deleteError && <p className="form-error result-small">{deleteError}</p>}
@@ -442,7 +442,7 @@ function RunResultPage() {
               )}
               {/* 바뀌기 전 답들 — 종이의 '지운 흔적' (2-4 ②-b) */}
               {item.history.length > 0 && (
-                <p className="result-history">바꾼 기록: {item.history.map(pastText).join(" → ")} → 지금 답</p>
+                <p className="result-history">변경 기록: {item.history.map(pastText).join(" → ")} → 지금 답</p>
               )}
             </li>
           ))}

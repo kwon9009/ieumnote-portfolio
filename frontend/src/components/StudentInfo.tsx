@@ -100,7 +100,7 @@ function StudentInfo({ studentId, titleId, onSaved, onChanged, onClose }: {
   const schoolYears = [...new Set(choices)].sort((a, b) => a - b)
   const movingUp = Number(values.schoolYear) > stored.year // 새 학년도로 올리는 중: 자리 칸을 새 자리로 고쳐야 한다
   const yearNote = movingUp
-    ? <p className="seat-note" role="status">학년, 반, 번호를 {values.schoolYear}학년도의 자리로 고쳐 주세요. {stored.year}학년도의 자리는 학적 이력에 남습니다.</p>
+    ? <p className="seat-note" role="status">학년, 반, 번호를 {values.schoolYear}학년도의 자리로 수정해 주세요. {stored.year}학년도의 자리는 학적 이력에 남습니다.</p>
     : undefined
 
   return (

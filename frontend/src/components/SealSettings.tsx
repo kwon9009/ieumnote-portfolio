@@ -70,7 +70,7 @@ function SealSettings() {
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <p className="muted">직인을 넣어 인쇄할 때는 학교의 관인 규정(학교장 승인, 관인 관리대장 기록)을 따릅니다.</p>
-      {demo && <p className="muted">베타 테스트 서버에는 실제 직인을 올리지 마세요.</p>}
+      {demo && <p className="muted">베타 테스트 서버에는 실제 직인을 등록하지 마세요.</p>}
     </div>
   )
 }

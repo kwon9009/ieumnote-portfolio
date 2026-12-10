@@ -1,10 +1,10 @@
-// 새 학년도 명단으로 잇기 (F25-n, 결정 154): 학생 등록 화면의 '명단 올리기' 창에서 지난해 학생이 새 자리로 이어지는지 본다. 기준에 못 미치면 종료 코드 1.
+// 새 학년도 명단으로 잇기 (F25-n, 결정 154): 학생 등록 화면의 '명단 업로드' 창에서 지난해 학생이 새 자리로 이어지는지 본다. 기준에 못 미치면 종료 코드 1.
 // 피드백(2026-12-04) 13번: 학생 승급 및 이관 관리는 어떻게 할 것인지.
 //  1. 미리 보기: 센 수의 줄, 넣지 않은 줄의 까닭, '같은 학생인지 확인'의 줄과 고를 것이 서버의 세어 보기와 같다. 하나씩 봐야 하는 줄이 위에 있다
 //  2. 고르기: 버튼 하나로 '한 학년 아래의 지난해 학생이 한 명뿐인 줄'만 골라지고, 한 학생을 두 줄이 고를 수 없으며, 다 고르기 전에는 올릴 수 없다
 //  3. 졸업 처리: 같은 학생으로 고른 지난해 맨 위 학년의 학생은 졸업하는 수에서 빠지고, 체크하면 졸업일 칸이 나온다
 //  4. 창의 모양: PC(1280)와 태블릿(820, 손가락)에서 줄이 구역 밖으로 나가지 않고, 손가락으로 누르는 글은 44px 이상이다. 좁아서 고를 것의 줄이 바뀌어도 이름 아래로 내려가지 않는다
-//  5. 올리기: 이은 학생은 같은 학생(같은 번호)으로 새 학년도의 새 자리에 있고 케이스가 그대로 붙어 있다. 다시 올리면 넣을 것이 없다
+//  5. 업로드: 이은 학생은 같은 학생(같은 번호)으로 새 학년도의 새 자리에 있고 케이스가 그대로 붙어 있다. 다시 올리면 넣을 것이 없다
 // seed의 학생 셋(한이든 1-3-04, 임시우 1-2-09, 류한결 3-3-21)을 다음 학년도로 올렸다가 끝에 제자리로 되돌린다(도중에 멈춰도 되돌리려 해 본다).
 // 명단에 새 줄을 넣지 않는다(지울 길이 없다): 새 줄이 생기는 파일은 미리 보기까지만 한다. 이 PC의 개발 서버에서만 돌린다.
 import { spawn } from "node:child_process"
@@ -119,7 +119,7 @@ try {
     "3,5,2,백다온,,", `${seatCell(repeater.to)},${repeater.name},,`, "1,5,1,새내기하나,,"].join("\n")
   await go("/students/new"); await waitFor("!!document.querySelector('form.register-one')")
   await choose("select[name=school_year]", String(NEXT)); await sleep(200)
-  await press("document.querySelector('.page-head .register-csv-open')", "명단 올리기 (CSV)"); await waitFor("!!document.querySelector('.modal input[name=file]')")
+  await press("document.querySelector('.page-head .register-csv-open')", "명단 업로드 (CSV)"); await waitFor("!!document.querySelector('.modal input[name=file]')")
   const counted = (await dry(LOOK, NEXT)).body
   const shown = await previewFile(LOOK)
   const rowOf = (line) => counted.to_confirm.find((one) => one.line === line)
@@ -129,10 +129,10 @@ try {
       && same([counted.added, counted.linked, counted.skipped, counted.to_confirm.map((one) => one.line)], [1, 1, 0, [4, 5, 6, 7]]), { shown: shown.preview, counted })
   check("이전 자리의 학생과 이름이 다른 줄은 넣지 않고 누구였는지 알린다", same(shown.conflicts, ["3줄 오라은 3-5-09: 지난해 2-4-19의 학생(오라온)과 이름이 달라 넣지 않습니다"]), shown.conflicts)
   const from = { byName: code(byName.from), repeater: code(repeater.from) }
-  check("확인할 줄은 하나씩 봐야 하는 줄(후보가 겹치는 두 줄, 같은 학년의 후보)이 위에 있고, 아무것도 골라져 있지 않으며, 올리기는 막혀 있다",
+  check("확인할 줄은 하나씩 봐야 하는 줄(후보가 겹치는 두 줄, 같은 학년의 후보)이 위에 있고, 아무것도 골라져 있지 않으며, 업로드는 막혀 있다",
     shown.legend === "같은 학생인지 확인" && same(shown.rows.map((row) => row.who), [whoOf(4), whoOf(5), whoOf(7), whoOf(6)])
       && same(shown.rows.map((row) => row.picks), [[`- 지난해 ${from.byName}`, "- 새 학생"], [`- 지난해 ${from.byName}`, "- 새 학생"], [`- 지난해 ${from.repeater} (같은 학년)`, "- 새 학생"], ["- 지난해 2-2-05", "- 새 학생"]])
-      && shown.bulk === BULK && shown.waiting === "고르지 않은 줄 4개" && shown.main.disabled && shown.main.text === "6명 올리기", shown)
+      && shown.bulk === BULK && shown.waiting === "고르지 않은 줄 4개" && shown.main.disabled && shown.main.text === "6명 업로드", shown)
 
   // 2. 고르기
   await press("document.querySelector('.modal .csv-confirm > .line-button')", BULK)
@@ -144,9 +144,9 @@ try {
   const taken = await read()
   await pick(5, "새 학생"); await pick(7, `지난해 ${from.repeater} (같은 학년)`)
   const all = await read()
-  check("한 줄이 고른 지난해 학생은 다른 줄에서 고를 수 없게 되고, 다 고르면 올리기가 열린다",
+  check("한 줄이 고른 지난해 학생은 다른 줄에서 고를 수 없게 되고, 다 고르면 업로드가 열린다",
     same(taken.rows.slice(0, 2).map((row) => row.picks), [[`v 지난해 ${from.byName}`, "- 새 학생"], [`x 지난해 ${from.byName}`, "- 새 학생"]])
-      && same(all.rows[1].picks, [`x 지난해 ${from.byName}`, "v 새 학생"]) && all.waiting === null && !all.main.disabled && all.main.text === "6명 올리기", { taken: taken.rows, all })
+      && same(all.rows[1].picks, [`x 지난해 ${from.byName}`, "v 새 학생"]) && all.waiting === null && !all.main.disabled && all.main.text === "6명 업로드", { taken: taken.rows, all })
 
   // 3. 졸업 처리
   const top = counted.graduating
@@ -171,13 +171,13 @@ try {
   check("좁은 화면에서 고를 것의 줄이 바뀌어도 오른쪽 칸 안에 있다(이름 아래로 내려가지 않는다). 태블릿 820에서 줄이 바뀌는 경우가 실제로 있다",
     [wide, narrow].every((m) => m && m.under === 0) && narrow.wrapped >= 1, { wide: wide && { under: wide.under, wrapped: wide.wrapped }, narrow: narrow && { under: narrow.under, wrapped: narrow.wrapped } })
 
-  // 5. 올리기: 새 줄이 생기지 않는 파일(세 줄 모두 지난해 학생과 잇는다)
+  // 5. 업로드: 새 줄이 생기지 않는 파일(세 줄 모두 지난해 학생과 잇는다)
   const UP = [HEAD, `${seatCell(auto.to)},${auto.name},${auto.from[1]},${auto.from[2]}`, `${seatCell(byName.to)},${byName.name},,`, `${seatCell(repeater.to)},${repeater.name},,`].join("\n")
   const again = await previewFile(UP)
   check("다른 파일을 고르면 앞에서 고른 것이 비워지고 새로 센다", again.preview === `${NEXT}학년도: 0명 추가, 1명 지난해 학생과 연결, 0명 이미 있음, 0건 겹침` && again.rows.length === 2
-    && again.rows.every((row) => row.picks.every((one) => one.startsWith("- "))) && again.main.text === "3명 올리기" && again.main.disabled && again.graduate?.label === grad(top.count), again)
+    && again.rows.every((row) => row.picks.every((one) => one.startsWith("- "))) && again.main.text === "3명 업로드" && again.main.disabled && again.graduate?.label === grad(top.count), again)
   await press("document.querySelector('.modal .csv-confirm > .line-button')", BULK); await pick(4, `지난해 ${from.repeater} (같은 학년)`); await sleep(200)
-  await mainButton("3명 올리기"); await waitFor("!!document.querySelector('.modal .csv-done')")
+  await mainButton("3명 업로드"); await waitFor("!!document.querySelector('.modal .csv-done')")
   const done = await read()
   const after = (await mine()).filter((row) => found.some((one) => one.row.id === row.id))
   const where = (one) => { const row = after.find((r) => r.id === one.row.id); return row ? [row.school_year, row.display_code, row.status, row.latest_case?.id ?? null] : null }
@@ -190,8 +190,8 @@ try {
   const idle = { text: repeat.main?.text, disabled: repeat.main?.disabled }
   await tickGraduate(); const only = await read(); await tickGraduate(); const off = await read()
   check("같은 명단을 다시 미리 보면 모두 이미 있는 줄이고 올릴 것이 없다. 졸업 처리를 체크하면 버튼이 '졸업 처리'로 열리고, 풀면 다시 막힌다",
-    repeat.preview === `${NEXT}학년도: 0명 추가, 3명 이미 있음, 0건 겹침` && repeat.rows.length === 0 && same(idle, { text: "0명 올리기", disabled: true }) && repeat.graduate?.label === grad(top.count - 1)
-      && same([only.main.text, only.main.disabled], ["졸업 처리", false]) && same([off.main.text, off.main.disabled], ["0명 올리기", true]), { preview: repeat.preview, idle, only: only.main, off: off.main, graduate: repeat.graduate })
+    repeat.preview === `${NEXT}학년도: 0명 추가, 3명 이미 있음, 0건 겹침` && repeat.rows.length === 0 && same(idle, { text: "0명 업로드", disabled: true }) && repeat.graduate?.label === grad(top.count - 1)
+      && same([only.main.text, only.main.disabled], ["졸업 처리", false]) && same([off.main.text, off.main.disabled], ["0명 업로드", true]), { preview: repeat.preview, idle, only: only.main, off: off.main, graduate: repeat.graduate })
 
   // 이어진 학생의 화면: 헤더의 자리가 새 자리다
   await go(`/students/${auto.row.id}`); await waitFor("!!document.querySelector('.case-head .student-seat')")

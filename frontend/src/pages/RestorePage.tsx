@@ -24,7 +24,7 @@ function RestorePage() {
     try {
       const made = await restoreFromBackup(file, email, password)
       if (made.restarting) {
-        setRestarting(`${made.name}의 기록을 되살리는 중…`)
+        setRestarting(`${made.name}의 기록 복원 중…`)
         await waitForRestart()
         clearToken()
         window.location.href = "/"
@@ -69,7 +69,7 @@ function RestorePage() {
             <input type="password" value={password} autoComplete="current-password" required onChange={(e) => setPassword(e.target.value)} />
           </label>
           {error && <p className="form-error">{error}</p>}
-          <button type="submit" disabled={busy || !file}>{busy ? "되살리는 중…" : "복원"}</button>
+          <button type="submit" disabled={busy || !file}>{busy ? "복원 중…" : "복원"}</button>
         </form>
         <p className="muted setup-link"><Link to="/setup">처음부터 새로 등록</Link></p>
       </section>

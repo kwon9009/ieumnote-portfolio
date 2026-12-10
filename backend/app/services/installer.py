@@ -104,14 +104,14 @@ def stt_download(job: Job, name: str) -> None:
     import huggingface_hub
     target.mkdir(parents=True, exist_ok=True)
     expected = row["size"]
-    job.message = f"{row['label']} 모델을 받는 중… ({expected / 2**30:.1f}GB)"
+    job.message = f"{row['label']} 모델 다운로드 중… ({expected / 2**30:.1f}GB)"
     finished = threading.Event()
 
     def watch() -> None:
         while not finished.wait(1.0):
             got = folder_size(target)
             job.progress = min(99, int(got * 100 / expected))
-            job.message = f"{row['label']} 모델을 받는 중… {got / 2**20:.0f}MB / 약 {expected / 2**20:.0f}MB"
+            job.message = f"{row['label']} 모델 다운로드 중… {got / 2**20:.0f}MB / 약 {expected / 2**20:.0f}MB"
     threading.Thread(target=watch, daemon=True).start()
     try:
         huggingface_hub.snapshot_download(row["repo"], local_dir=str(target), allow_patterns=["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"])
@@ -119,7 +119,7 @@ def stt_download(job: Job, name: str) -> None:
         finished.set()
     if not (target / "model.bin").is_file():
         raise RuntimeError("모델 파일이 받아지지 않았습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.")
-    job.message = f"{row['label']} 모델을 받았습니다. 축어록에서 바로 쓸 수 있습니다."
+    job.message = f"{row['label']} 모델을 다운로드했습니다. 축어록에서 바로 쓸 수 있습니다."
 
 
 def start_stt_download(name: str | None = None) -> bool:
@@ -141,7 +141,7 @@ def llm_download(job: Job, key: str, start_engine: bool = True) -> None:
     if engine.model_ready(key):
         job.message = "이미 있습니다."
     else:
-        job.message = f"{row['label']} 모델을 받는 중… ({row['size'] / 2**30:.1f}GB)"
+        job.message = f"{row['label']} 모델 다운로드 중… ({row['size'] / 2**30:.1f}GB)"
         download_file(row["url"], target, job, span=(0, 99), label=f"{row['label']} 모델")
         try:
             size = target.stat().st_size
@@ -152,7 +152,7 @@ def llm_download(job: Job, key: str, start_engine: bool = True) -> None:
         if size != row["size"] or head != engine.GGUF_MAGIC:
             target.unlink(missing_ok=True)
             raise RuntimeError("받은 모델 파일이 온전하지 않습니다(크기, 형식). 인터넷 연결을 확인하고 다시 눌러 주세요.")
-        job.message = f"{row['label']} 모델을 받았습니다."
+        job.message = f"{row['label']} 모델을 다운로드했습니다."
     chosen = engine.selected()
     if chosen["llm"] is None or not engine.model_ready(chosen["llm"]):
         engine.save_selected(llm=key)
@@ -163,7 +163,7 @@ def llm_download(job: Job, key: str, start_engine: bool = True) -> None:
             if not engine.loading():
                 break
             time.sleep(0.5)
-        job.message = f"{row['label']} 모델을 받았습니다. " + ("AI 엔진이 켜졌습니다." if engine.running() else (engine.last_error() or "AI 엔진이 아직 뜨지 않았습니다."))
+        job.message = f"{row['label']} 모델을 다운로드했습니다. " + ("AI 엔진이 켜졌습니다." if engine.running() else (engine.last_error() or "AI 엔진이 아직 뜨지 않았습니다."))
 
 
 def start_llm_download(key: str) -> bool:

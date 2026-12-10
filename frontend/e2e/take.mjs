@@ -3,7 +3,7 @@
 //  1. GAD-7: 안내, 문항 일곱, 검사 모드의 잠금과 이어서 하기(도중에 주소로 다른 화면에 가 본다), 마친 화면, 선생님 확인(틀린 비밀번호와 맞는 비밀번호), 결과의 총점
 //  2. P4 Screener, 첫 질문에 '아니요': 문항을 묻지 않고 마치고, 그 실시가 기록으로 남는다(요구 사항 2026-11-16)
 //  3. P4 Screener, 첫 질문에 '예': 문항 넷과 덧붙여 적는 말, 결과의 위험 구분
-//  4. P4 Screener, '예'로 답하다가 첫 질문으로 돌아가 '아니요'로 바꿈: 앞서 한 답과 바꾼 기록이 남는다
+//  4. P4 Screener, '예'로 답하다가 첫 질문으로 돌아가 '아니요'로 바꿈: 앞서 한 답과 변경 기록이 남는다
 //  5. GAD-7, '이 문항은 넘어갈게요'(F23-k): 건너뛴 문항으로 돌아가 답하기, 건너뛴 채로 이어서 하기, 마지막 문항을 건너뛰고 마치기, 결과의 '무응답'과 총점 없음
 // 실시 다섯을 남긴다(위기 응답은 고르지 않아 알림은 생기지 않는다). seed 직후의 DB가 기준이고, 이 PC의 개발 서버에서만 돌린다.
 import { spawn } from "node:child_process"
@@ -163,7 +163,7 @@ try {
   await waitFor("!document.querySelector('.take-option') && !!document.querySelector('.take-body .take-text')")
   await unlock(PASSWORD)
   const changed = await result(), after = await history()
-  check("문항에 답하다가 첫 질문으로 돌아가면 앞서 고른 답이 보이고, '아니요'로 바꾼 실시에는 앞서 한 답과 바꾼 기록이 남는다",
+  check("문항에 답하다가 첫 질문으로 돌아가면 앞서 고른 답이 보이고, '아니요'로 바꾼 실시에는 앞서 한 답과 변경 기록이 남는다",
     again1.options.join() === "아니요,예 (고름)" && againGate.options.join() === "아니요,예 (고름)" && changed.category === STOPPED && changed.rows.map((row) => row.answer).join() === "아니요,예,묻지 않음,묻지 않음,묻지 않음"
     && (changed.rows[0].history ?? "").includes("예") && after.length === before + 4, { again1: again1.options, againGate: againGate.options, changed, runs: after.length - before })
 
@@ -187,7 +187,7 @@ try {
   check("건너뛴 문항도 저장되어 새로 불러오면 그 다음 문항부터 이어지고, 마지막 문항을 건너뛰어도 검사를 마친다", reopened.count === "3 / 7" && lastItem.button === "다 마쳤어요" && lastItem.locked === true && skippedDone === done, { reopened: reopened.count, lastItem, skippedDone })
   await unlock(PASSWORD)
   const skipped = await result(), last = await history()
-  check("결과에서 건너뛴 문항은 '무응답', 돌아가서 답한 문항은 그 답과 바꾼 기록으로 보이고, 총점은 내지 않는다(GAD-7은 무응답 규칙이 없어 한 문항만 건너뛰어도 총점이 없다)",
+  check("결과에서 건너뛴 문항은 '무응답', 돌아가서 답한 문항은 그 답과 변경 기록으로 보이고, 총점은 내지 않는다(GAD-7은 무응답 규칙이 없어 한 문항만 건너뛰어도 총점이 없다)",
     skipped.total === null && skipped.small === "총점 없음, 무응답 2개" && skipped.rows.map((row) => row.answer).join() === "2주 중 절반 이상 방해 받았다,무응답,전혀 방해 받지 않았다,전혀 방해 받지 않았다,전혀 방해 받지 않았다,전혀 방해 받지 않았다,무응답"
     && (skipped.rows[0].history ?? "").includes("무응답") && last.length === before + 5, { skipped, runs: last.length - before })
   check("이 흐름에서 위기 알림이 생기지 않았고 화면 오류가 없다", last.slice(0, 5).every((run) => run.alert_level === null) && errors.length === 0, { alerts: last.slice(0, 5).map((run) => run.alert_level), errors: errors.slice(0, 3) })

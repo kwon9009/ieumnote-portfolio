@@ -52,7 +52,7 @@ function SummaryExport() {
     <>
       <h3>실적 집계</h3>
       <PeriodPicker {...picker} />
-      <p className="export-note">공식 실적 통계는 나이스 상담현황에서 만들어집니다. 이 집계는 나이스에 올린 줄과 대조하거나 상담 실적 수를 셀 때 씁니다.</p>
+      <p className="export-note">공식 실적 통계는 나이스 상담현황에서 만들어집니다. 이 집계는 나이스 업로드 내역과 대조하거나 상담 실적 수를 셀 때 씁니다.</p>
       {error && <p className="form-error">{error}</p>}
       {data === null && !error && <p className="muted">불러오는 중…</p>}
       {data !== null && (
@@ -93,8 +93,8 @@ function SummaryExport() {
               <tbody>
                 {/* 이름 칸과 값 칸을 둘씩 한 줄에 (F22-j): 다른 서류의 표와 같은 꼴 */}
                 <tr><th>학생 상담</th><td className="num">{data.student_sessions}회</td><th>보호자 상담</th><td className="num">{data.guardian_sessions}회</td></tr>
-                <tr><th>상담한 학생</th><td className="num">{data.students}명</td><th>나이스에 올린 줄</th><td className="num">{data.uploaded}</td></tr>
-                <tr><th>채울 줄</th><td className="num" colSpan={3}>{data.fill}</td></tr>
+                <tr><th>상담한 학생</th><td className="num">{data.students}명</td><th>나이스 업로드 완료</th><td className="num">{data.uploaded}</td></tr>
+                <tr><th>미입력 항목 있음</th><td className="num" colSpan={3}>{data.fill}</td></tr>
               </tbody>
             </table>
             <table className="form-table summary-table summary-tests">

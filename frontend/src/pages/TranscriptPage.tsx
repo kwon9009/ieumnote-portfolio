@@ -148,25 +148,25 @@ function TranscriptPage() {
       if (dirty) await saveTranscript(transcript.id, rows.map(({ text, speaker, done }) => ({ text, speaker, done })))
       takeTranscript(await confirmTranscript(transcript.id))
       if (audioUrl) { URL.revokeObjectURL(audioUrl); setAudioUrl(null) }
-    }, "확정했습니다. 원본 음성은 지웠습니다.")
+    }, "확정했습니다. 원본 음성은 삭제했습니다.")
   }
 
   function dropAudio() {
-    if (transcript === null || !window.confirm("원본 음성을 지금 지울까요? 지우면 구간을 다시 들을 수 없습니다.")) return
+    if (transcript === null || !window.confirm("원본 음성을 지금 삭제할까요? 삭제하면 구간을 다시 들을 수 없습니다.")) return
     run(async () => {
       await deleteTranscriptAudio(transcript.id)
       if (audioUrl) { URL.revokeObjectURL(audioUrl); setAudioUrl(null) }
       if (noteId !== undefined) take(await getTranscriptPage(noteId))
-    }, "원본 음성을 지웠습니다.")
+    }, "원본 음성을 삭제했습니다.")
   }
 
   function remove() {
-    if (transcript === null || !window.confirm("이 축어록을 지울까요? 올린 음성도 함께 지워집니다.")) return
+    if (transcript === null || !window.confirm("이 축어록을 삭제할까요? 업로드한 음성도 함께 삭제됩니다.")) return
     run(async () => {
       await deleteTranscript(transcript.id)
       setDirty(false)
       if (noteId !== undefined) take(await getTranscriptPage(noteId))
-    }, "축어록을 지웠습니다.")
+    }, "축어록을 삭제했습니다.")
   }
 
   function retry() {
@@ -236,15 +236,15 @@ function TranscriptPage() {
           <fieldset className="registry-block transcript-new">
             <legend>녹음 파일에서 만들기</legend>
             {page.recording_consent_at === null ? (
-              <p className="registry-rule transcript-consent" data-ok="false">보호자의 녹음 동의가 아직 없습니다. <Link to={back}>학생 정보</Link>에서 녹음 동의일을 적은 뒤 올릴 수 있습니다.</p>
+              <p className="registry-rule transcript-consent" data-ok="false">보호자의 녹음 동의가 아직 없습니다. <Link to={back}>학생 정보</Link>에서 녹음 동의일을 적은 뒤 업로드할 수 있습니다.</p>
             ) : (
-              <p className="registry-rule transcript-consent" data-ok="true">보호자 녹음 동의 {dateText(page.recording_consent_at, todayISO())}. 변환은 이 PC 안에서만 하고, 확정하면 원본 음성은 지웁니다.</p>
+              <p className="registry-rule transcript-consent" data-ok="true">보호자 녹음 동의 {dateText(page.recording_consent_at, todayISO())}. 변환은 이 PC 안에서만 하고, 확정하면 원본 음성은 삭제합니다.</p>
             )}
             {!page.engine.available && <p className="form-error transcript-engine">{page.engine.reason}</p>}
             <div className="transcript-upload">
               <input type="file" accept={ACCEPT} aria-label="녹음 파일" disabled={page.recording_consent_at === null || !page.engine.available || busy}
                      onClick={(e) => { e.currentTarget.value = "" }} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-              <button type="button" className="fill-button" disabled={file === null || busy} onClick={upload}>올리기</button>
+              <button type="button" className="fill-button" disabled={file === null || busy} onClick={upload}>업로드</button>
               <span className="muted">m4a, mp3, wav 파일. 40분 녹음은 변환에 15분쯤 걸립니다. 다른 화면으로 가도 변환은 이어집니다.</span>
             </div>
           </fieldset>
@@ -283,7 +283,7 @@ function TranscriptPage() {
           <p className="form-error">{transcript.error}</p>
           <div className="transcript-actions">
             {transcript.audio_available && <button type="button" className="fill-button" disabled={busy} onClick={retry}>다시 시도</button>}
-            <button type="button" className="line-button" disabled={busy} onClick={remove}>축어록 지우기</button>
+            <button type="button" className="line-button" disabled={busy} onClick={remove}>축어록 삭제</button>
           </div>
         </fieldset>
       )}
@@ -312,7 +312,7 @@ function TranscriptPage() {
               <div className="transcript-actions">
                 <button type="button" className="fill-button" disabled={busy || summaryText.trim() === ""} onClick={appendSummary}>상담일지에 덧붙이기</button>
                 <button type="button" className="line-button" disabled={busy} onClick={() => setSummary(null)}>닫기</button>
-                <span className="muted">검토해 고친 뒤 덧붙이세요</span>
+                <span className="muted">검토해 수정한 뒤 덧붙이세요</span>
               </div>
             </fieldset>
           )}
@@ -331,7 +331,7 @@ function TranscriptPage() {
                   <textarea aria-label={`${row.no}번 발화`} value={row.text} maxLength={2000} rows={Math.max(1, Math.ceil(row.text.length / 60))} onChange={(e) => change(index, { text: e.target.value })} />
                   {row.flag && (
                     <label className="utterance-check" data-done={row.done}>
-                      <input type="checkbox" checked={row.done} onChange={(e) => change(index, { done: e.target.checked })} /> {row.done ? "확인함" : "확인 필요: 음성이 불분명한 구간입니다. 들어 보고 고친 뒤 표시하세요"}
+                      <input type="checkbox" checked={row.done} onChange={(e) => change(index, { done: e.target.checked })} /> {row.done ? "확인함" : "확인 필요: 음성이 불분명한 구간입니다. 들어 보고 수정한 뒤 표시하세요"}
                     </label>
                   )}
                 </div>
@@ -342,7 +342,7 @@ function TranscriptPage() {
             <button type="button" className={transcript.status === "done" ? "line-button" : "fill-button"} disabled={!dirty || busy} onClick={save}>저장</button>
             {transcript.status === "done" && <button type="button" className="fill-button" disabled={busy} onClick={confirm}>검수 완료로 표시</button>}
             {transcript.status === "done" && transcript.audio_available && <button type="button" className="line-button" disabled={busy} onClick={dropAudio}>원본 음성 지금 삭제</button>}
-            {transcript.status === "done" && <button type="button" className="link-button" disabled={busy} onClick={remove}>축어록 지우기</button>}
+            {transcript.status === "done" && <button type="button" className="link-button" disabled={busy} onClick={remove}>축어록 삭제</button>}
             <span className="muted" role="status">{saved}</span>
           </div>
         </>

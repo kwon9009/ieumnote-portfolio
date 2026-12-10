@@ -542,7 +542,7 @@ def summary_workbook(data: dict) -> bytes:
     sheet.append(["학생 상담", data["student_sessions"], "회"])
     sheet.append(["보호자 상담", data["guardian_sessions"], "회"])
     sheet.append(["상담한 학생", data["students"], "명"])
-    sheet.append(["나이스에 올린 줄", data["uploaded"], "채울 줄", data["fill"]])
+    sheet.append(["나이스 업로드 완료", data["uploaded"], "미입력 항목 있음", data["fill"]])
     sheet.append([])
     sheet.append(["검사", "실시", "위기 응답"])
     for test in data["assessments"]:

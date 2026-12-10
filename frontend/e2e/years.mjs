@@ -207,7 +207,7 @@ try {
   await choose(".modal form.student-info select[name=school_year]", String(YEAR))
   const down = await info()
   check("다음 해를 고르면 자리를 새 학년도의 자리로 고치라는 안내가 나오고, 올해로 되돌리면 안내가 사라진다",
-    up.note === `학년, 반, 번호를 ${NEXT}학년도의 자리로 고쳐 주세요. ${YEAR}학년도의 자리는 학적 이력에 남습니다.` && up.outside === 0 && up.overlap === 0 && !up.wide && down.note === null, { up: up.note, down: down.note, outside: up.outside, overlap: up.overlap })
+    up.note === `학년, 반, 번호를 ${NEXT}학년도의 자리로 수정해 주세요. ${YEAR}학년도의 자리는 학적 이력에 남습니다.` && up.outside === 0 && up.overlap === 0 && !up.wide && down.note === null, { up: up.note, down: down.note, outside: up.outside, overlap: up.overlap })
   await choose(".modal form.student-info select[name=school_year]", String(NEXT))
   await fill(".modal form.student-info input[name=grade]", String(MOVER.to[0])); await fill(".modal form.student-info input[name=class_no]", String(MOVER.to[1])); await fill(".modal form.student-info input[name=number]", String(MOVER.to[2]))
   await sleep(200)

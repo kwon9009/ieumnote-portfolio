@@ -128,7 +128,7 @@ try {
   await evaluate("document.querySelector('.calendar-cell[aria-current]')?.click()"); await sleep(600); await record("schedule-day")
   await go("/students"); await waitFor("!!document.querySelector('.student-table')"); await record("students")
   await go("/students/new"); await waitFor("!!document.querySelector('form.register-one')"); await record("register")
-  await clickText(".page-head button", "명단 올리기 (CSV)"); await waitFor("!!document.querySelector('.modal input[name=file]')", 4000); await record("register-csv") // 전교생 명단은 창으로 연다 (F22-e)
+  await clickText(".page-head button", "명단 업로드 (CSV)"); await waitFor("!!document.querySelector('.modal input[name=file]')", 4000); await record("register-csv") // 전교생 명단은 창으로 연다 (F22-e)
   const students = await evaluate(authed("/api/students"))
   const haru = students.find((r) => r.display_code === "2-1-07"), noCase = students.find((r) => r.latest_case === null)
   if (!haru?.latest_case) throw new Error("2-1-07 학생의 케이스가 없습니다. seed 직후의 DB에서 돌려 주세요")

@@ -26,7 +26,7 @@ export function quickNoteSummary(note: NoteOut): string {
   if (note.neis_line) {
     parts.push(note.neis_line)
   }
-  return note.kind === "other" ? `나이스에 올리지 않음, ${parts.join(" ")}` : `나이스 ${parts[0]} ${parts[1]}${parts.slice(2).map((one) => `, ${one}`).join("")}`
+  return note.kind === "other" ? `나이스에 업로드하지 않음, ${parts.join(" ")}` : `나이스 ${parts[0]} ${parts[1]}${parts.slice(2).map((one) => `, ${one}`).join("")}`
 }
 
 // 기록 한 줄 (결정 53): 학생 목록 · 전교생 찾기의 줄에서 '기록'을 누르면 창으로, 학생 화면에선 그 자리에 — 누구와 · 방법 · 걸린 시간 · 상담구분 · 나이스 한 줄 · 메모 한 줄.
@@ -59,7 +59,7 @@ function QuickNoteForm({ studentId, studentName, studentLabel, titleId, note, on
   useDraft(content !== initial.content || neisLine !== initial.neisLine) // 적던 글이 있으면 닫을 때 묻는다 (결정 69)
 
   useEffect(() => {
-    getNeisTypes().then(setNeisTypes).catch(() => setListError("상담구분 목록을 받지 못했습니다. 비운 채 저장할 수 있습니다."))
+    getNeisTypes().then(setNeisTypes).catch(() => setListError("상담구분 목록을 불러오지 못했습니다. 비운 채 저장할 수 있습니다."))
   }, [])
 
   // '누구와'를 바꾸면 방법 기본값과 상담구분 목록이 바뀐다 — 고치기에서 저장된 '누구와'로 돌아오면 저장된 상담구분을 되살린다
@@ -135,7 +135,7 @@ function QuickNoteForm({ studentId, studentName, studentLabel, titleId, note, on
             </select>
           </label>
         ) : (
-          <span className="muted quick-note-none">기타는 나이스에 올리지 않습니다</span>
+          <span className="muted quick-note-none">기타는 나이스에 업로드하지 않습니다</span>
         )}
       </div>
       <label>

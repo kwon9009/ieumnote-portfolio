@@ -78,7 +78,7 @@ def neis_file(
     _check_period(body.start, body.end)
     ready = [row for row in neis_rows(db, counselor, body.start, body.end, body.pending) if row.ready]
     if not ready:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="내보낼 줄이 없습니다. 채울 줄을 먼저 채워 주세요.")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="내보낼 줄이 없습니다. 미입력 항목을 먼저 입력해 주세요.")
     assign_titles(db, counselor, ready)
     label = f"{body.start or ''}_{body.end or ''}".strip("_") or ("pending" if body.pending else "all")   # 파일 이름: 기간 또는 안 올린 줄
     db.add(AuditLog(counselor_id=counselor.id, action="export_neis", target_type="counselor", target_id=counselor.id,

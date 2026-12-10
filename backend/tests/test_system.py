@@ -117,11 +117,11 @@ def test_download_jobs(client, admin, installed, monkeypatch):
     home, _ = installed
 
     def fake_stt(job, name):
-        job.message = "받는 중"
+        job.message = "다운로드 중"
         target = installer.STT_MODEL_DIR / name
         target.mkdir(parents=True, exist_ok=True)
         (target / "model.bin").write_bytes(b"x")
-        job.message = f"{name} 모델을 받았습니다."
+        job.message = f"{name} 모델을 다운로드했습니다."
     monkeypatch.setattr(installer, "stt_download", fake_stt)
     assert client.post("/api/system/stt/download", json={"model": "nope"}, headers=admin).status_code == 422
     assert client.get("/api/system/state", headers=admin).json()["stt"]["ready"] is False
@@ -131,7 +131,7 @@ def test_download_jobs(client, admin, installed, monkeypatch):
         if state["job"]["done"]:
             break
         time.sleep(0.1)
-    assert state["job"] == {"running": False, "progress": 100, "message": "small 모델을 받았습니다.", "error": "", "done": True, "target": "small"}
+    assert state["job"] == {"running": False, "progress": 100, "message": "small 모델을 다운로드했습니다.", "error": "", "done": True, "target": "small"}
     assert engine.stt_ready("small") and (home / "models" / "small" / "model.bin").is_file()
 
     def fake_llm(job, key):

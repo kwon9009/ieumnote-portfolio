@@ -102,7 +102,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
 
   useEffect(() => {
     if (neisOpen && neisTypes === null) {
-      getNeisTypes().then(setNeisTypes).catch(() => setNeisError("상담구분 목록을 받지 못했습니다. 잠시 뒤 '변경'을 다시 눌러 주세요."))
+      getNeisTypes().then(setNeisTypes).catch(() => setNeisError("상담구분 목록을 불러오지 못했습니다. 잠시 뒤 '변경'을 다시 눌러 주세요."))
     }
   }, [neisOpen, neisTypes])
 
@@ -178,9 +178,9 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
   const blocked = note !== undefined && minutes === null // 고치기에서 걸린 시간을 지운 채로는 저장하지 않는다(서버는 '비울 수 없음' — 보낸 빈 값은 '안 바꿈'이 된다)
   const typesForKind = neisTypes?.kinds[kind]?.types ?? []
   const group = neisTypes?.kinds[kind]?.group
-  const minutesText = blocked ? "시간을 비울 수 없습니다. 고칠 값을 적어 주세요" : minutes === null ? "시간 안 적음" : `${minutes}분`
+  const minutesText = blocked ? "시간을 비울 수 없습니다. 수정할 값을 적어 주세요" : minutes === null ? "시간 안 적음" : `${minutes}분`
   const summary = kind === "other"
-    ? `${NOTE_METHOD_LABEL[method]} ${minutesText}, 나이스에 올리지 않음`
+    ? `${NOTE_METHOD_LABEL[method]} ${minutesText}, 나이스에 업로드하지 않음`
     : `${NOTE_METHOD_LABEL[method]} ${minutesText}, ${neisType || "상담구분 없음"}, ${neisLine.trim() ? "간결 일지 적음" : "간결 일지 자동"}`
 
     return (
@@ -260,7 +260,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
               </select>
             </label>
           ) : (
-            <p className="muted note-neis-none">기타는 나이스에 올리지 않습니다.</p>
+            <p className="muted note-neis-none">기타는 나이스에 업로드하지 않습니다.</p>
           )}
           <label>
             나이스용 간결 일지

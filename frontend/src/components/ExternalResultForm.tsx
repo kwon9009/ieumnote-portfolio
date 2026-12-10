@@ -70,7 +70,7 @@ function ExternalResultForm({ titleId, studentId, initial, preset, inline, onSav
   }
 
   async function handleDelete() {
-    if (initial === undefined || !window.confirm("이 외부 검사 결과를 지울까요? 되살릴 수 없습니다.")) {
+    if (initial === undefined || !window.confirm("이 외부 검사 결과를 삭제할까요? 복원할 수 없습니다.")) {
       return
     }
     setError("")

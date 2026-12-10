@@ -400,7 +400,7 @@ function neisSummary(note: NoteOut): { text: string; empty: boolean } {
   if (note.neis_line) {
     parts.push(note.neis_line)
   }
-  return { text: note.kind === "other" ? `나이스에 올리지 않음, ${parts.join(" ")}` : `나이스 ${parts[0]} ${parts[1]}${parts.slice(2).map((one) => `, ${one}`).join("")}`, empty }
+  return { text: note.kind === "other" ? `나이스에 업로드하지 않음, ${parts.join(" ")}` : `나이스 ${parts[0]} ${parts[1]}${parts.slice(2).map((one) => `, ${one}`).join("")}`, empty }
 }
 
 // 일지 머리의 이름: 학생 회기는 'N회기', 접수 전 기록(F9-a2-①b — 케이스 없이 적어 두었다가 접수 때 붙은 기록 한 줄)은 '접수 전 기록 · 누구와', 그 밖은 누구와의 이름
@@ -519,14 +519,14 @@ function DiscardedNotes({ notes, readOnly, onChanged, onRestored }: {
   return (
     <div className="discarded-notes">
       <button type="button" className="link-button" aria-expanded={open} aria-controls="discarded-notes" onClick={() => setOpen(!open)}>
-        {open ? "지운 일지 접기" : "지운 일지 보기"}
+        {open ? "삭제한 일지 접기" : "삭제한 일지 보기"}
       </button>
       {open && (
         <ul id="discarded-notes" className="note-list">
           {notes.map((note) => (
             <li key={note.id} className="note note-discarded" data-kind={note.kind}>
               <div className="note-when">
-                {dateText(note.held_at, todayISO())} {timeText(note.held_at)}, {noteHead(note, null)}{note.discarded_at && `, ${dateText(note.discarded_at, todayISO())} 지움`}
+                {dateText(note.held_at, todayISO())} {timeText(note.held_at)}, {noteHead(note, null)}{note.discarded_at && `, ${dateText(note.discarded_at, todayISO())} 삭제`}
               </div>
               {!readOnly && (
                 <div className="note-actions">

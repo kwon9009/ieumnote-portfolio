@@ -218,7 +218,7 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
 
   async function remove(memo: MemoOut) {
     // 아직 안 한 메모는 진짜 지워져 되돌릴 수 없으니 한 번 더 묻는다(메모는 기록물이 아니다 — 상담일지는 P5-5부터 '지운 일지'로 가므로 묻지 않는다). 끝낸 메모를 치우는 건 일상이라 바로
-    if (memo.done_at === null && !window.confirm("이 메모를 지울까요?")) {
+    if (memo.done_at === null && !window.confirm("이 메모를 삭제할까요?")) {
       return
     }
     setBusyId(memo.id)

@@ -57,9 +57,9 @@ function ModelList({ models, job, ramGb, onDownload, onSelect, onRemove }: { mod
                         <td>
                             {row.ready && row.selected && <span className="muted">쓰는 중</span>}
                             {row.ready && !row.selected && <button type="button" className="line-button" onClick={() => onSelect(row.key)}>이 모델 쓰기</button>}
-                            {!row.ready && job.running && job.target === row.key && <span className="muted">받는 중…</span>}
+                            {!row.ready && job.running && job.target === row.key && <span className="muted">다운로드 중…</span>}
                             {/* 줄마다 되풀이되는 버튼은 테두리 버튼 (F22-e): 색을 채운 버튼은 한 화면에 하나만 둔다 */}
-                            {!row.ready && !(job.running && job.target === row.key) && <button type="button" className="line-button" disabled={job.running} onClick={() => onDownload(row.key)}>받기</button>}
+                            {!row.ready && !(job.running && job.target === row.key) && <button type="button" className="line-button" disabled={job.running} onClick={() => onDownload(row.key)}>다운로드</button>}
                         </td>
                         <td>{row.ready && !row.selected && <button type="button" className="link-button" onClick={() => onRemove(row.key)}>삭제</button>}</td>
                     </tr>
@@ -101,7 +101,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
     useBrief(meDone, setMeDone)
     const [ai, setAi] = useState<AssistantStatus | null>(null) // AI 도우미 연결 상태 (F13) — 보기만. 설정은 서버의 .env(LLM_URL · LLM_MODEL)
     useEffect(() => {
-        getAssistantStatus().then(setAi).catch(() => setAi({ available: false, model: "", reason: "AI 도우미 상태를 받지 못했습니다.", label: null }))
+        getAssistantStatus().then(setAi).catch(() => setAi({ available: false, model: "", reason: "AI 도우미 상태를 불러오지 못했습니다.", label: null }))
     }, [])
     // 상담사 계정 (F16): 관리자(첫 등록한 상담사)만 목록 · 추가 · 비밀번호 바꾸기. 모두 자기 비밀번호는 바꿀 수 있다
     const [isAdmin, setIsAdmin] = useState(false)
@@ -181,11 +181,11 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
     }
 
     async function switchTo(row: SchoolRow) {
-        if (!window.confirm(`${row.name}(으)로 바꿉니다. 서버가 잠시 다시 켜지고 다시 로그인합니다.`)) return
+        if (!window.confirm(`${row.name}(으)로 변경합니다. 서버가 잠시 다시 켜지고 다시 로그인합니다.`)) return
         setPcError(""); setPcDone("")
         try {
             await switchSchool(row.slug)
-            await restartThen(`${row.name}(으)로 바꾸는 중…`)
+            await restartThen(`${row.name}(으)로 변경 중…`)
         } catch (err) { setPcError(failText(err)) }
     }
 
@@ -196,7 +196,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
         try {
             const row = await addSchool(schoolName)
             setSchools([...schools, row])
-            setPcDone(`${row.name}을(를) 만들었습니다. '이 학교로 바꾸기'를 누르면 그 학교의 첫 등록 화면이 열립니다.`)
+            setPcDone(`${row.name}을(를) 만들었습니다. '이 학교로 변경'을 누르면 그 학교의 첫 등록 화면이 열립니다.`)
         } catch (err) { setPcError(failText(err)) }
     }
 
@@ -235,7 +235,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
     }
 
     async function llmRemove(key: string) {
-        if (!window.confirm("이 모델 파일을 지웁니다. 다시 쓰려면 다시 받아야 합니다.")) return
+        if (!window.confirm("이 모델 파일을 삭제합니다. 다시 쓰려면 다시 다운로드해야 합니다.")) return
         setJobError("")
         try { await removeLlm(key); await refreshSys() } catch (err) { setJobError(failText(err)) }
     }
@@ -251,7 +251,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
     }
 
     async function sttRemove(model: string) {
-        if (!window.confirm("이 모델 폴더를 지웁니다. 다시 쓰려면 다시 받아야 합니다.")) return
+        if (!window.confirm("이 모델 폴더를 삭제합니다. 다시 쓰려면 다시 다운로드해야 합니다.")) return
         setJobError("")
         try { await removeStt(model); await refreshSys() } catch (err) { setJobError(failText(err)) }
     }
@@ -270,7 +270,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
         try {
             const fileName = await exportBackup()
             setBackups(await getBackups())
-            setBackupDone(`${fileName} 파일을 내려받았습니다. USB에 두고, 다른 PC에서는 '백업에서 가져오기'에 이 파일과 내 비밀번호를 넣으세요.`)
+            setBackupDone(`${fileName} 파일을 다운로드했습니다. USB에 두고, 다른 PC에서는 '백업에서 가져오기'에 이 파일과 내 비밀번호를 넣으세요.`)
         } catch (err) { setBackupError(failText(err)) } finally { setBackupBusy(false) }
     }
 
@@ -278,7 +278,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
         setBackupError(""); setBackupDone("")
         try {
             const result = await setBackupDrive(drive || null)
-            if (result.restarting) await restartThen("백업 폴더를 바꾸는 중…")
+            if (result.restarting) await restartThen("백업 폴더 변경 중…")
         } catch (err) { setBackupError(failText(err)) }
     }
 
@@ -290,7 +290,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
             const made = await restoreFromBackup(restoreFile, restoreEmail, restorePassword)
             setSchools(await listSchools())
             setRestoring(false); setRestoreFile(null); setRestoreEmail(""); setRestorePassword("")
-            setBackupDone(`${made.name}을(를) 가져왔습니다. '이 PC의 학교'에서 '이 학교로 바꾸기'를 누르면 그 기록으로 들어갑니다.`)
+            setBackupDone(`${made.name}을(를) 가져왔습니다. '이 PC의 학교'에서 '이 학교로 변경'을 누르면 그 기록으로 들어갑니다.`)
         } catch (err) { setBackupError(failText(err)) } finally { setBackupBusy(false) }
     }
 
@@ -314,7 +314,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
         setAccountError("")
         try {
             await resetCounselorPassword(row.id, password)
-            setAccountDone(`${row.name}의 비밀번호를 바꿨습니다.`)
+            setAccountDone(`${row.name}의 비밀번호를 변경했습니다.`)
         } catch (err) {
             setAccountError(failText(err))
         }
@@ -334,7 +334,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
         try {
             await setMyPin(pinCurrent, pinNew)
             setPinCurrent(""); setPinNew(""); setPinAgain(""); setPinForgot(false)
-            setPinDone(hasPin ? "PIN을 바꿨습니다." : "PIN을 저장했습니다. 잠금은 이제 PIN으로 풉니다.")
+            setPinDone(hasPin ? "PIN을 변경했습니다." : "PIN을 저장했습니다. 잠금은 이제 PIN으로 풉니다.")
             setHasPin(true)
         } catch (err) {
             setPinError(failText(err))
@@ -369,7 +369,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
         try {
             await changeMyPassword(current, mine)
             setCurrent(""); setMine(""); setMineAgain("")
-            setMineDone("비밀번호를 바꿨습니다.")
+            setMineDone("비밀번호를 변경했습니다.")
         } catch (err) {
             setMineError(failText(err))
         }
@@ -577,11 +577,11 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
                         </p>
                         {sys?.ai.bundled && (   /* 내장 엔진이 있으면 — 설치형 PC와 시연 서버(F17). 모델 받기 · 바꾸기 · 엔진 켜기는 상담사 누구나(F20-c, 결정 97) */
                             <>
-                                <p className="muted settings-ram">모델은 {pcName}에만 받고 그 안에서만 돕니다. 램이 넉넉할수록 큰 모델이 정확합니다.{sys.ram_gb !== null && ` ${pcName}의 램은 ${ramShown(sys.ram_gb)}GB입니다.`}</p>
+                                <p className="muted settings-ram">모델은 {pcName}에만 다운로드하고 그 안에서만 돕니다. 램이 넉넉할수록 큰 모델이 정확합니다.{sys.ram_gb !== null && ` ${pcName}의 램은 ${ramShown(sys.ram_gb)}GB입니다.`}</p>
                                 <ModelList models={sys.ai.models} job={sys.ai.job} ramGb={sys.ram_gb} onDownload={llmDownload} onSelect={llmSelect} onRemove={llmRemove} />
                                 <div className="settings-actions">
                                     <label className="settings-lan"><input type="checkbox" checked={sys.ai.engine_on} onChange={(e) => engineToggle(e.target.checked)} /> AI 엔진 켜 두기</label>
-                                    <span className="muted" role="status">{sys.ai.loading ? "켜는 중…(모델을 올리는 데 10~30초)" : sys.ai.running ? "켜짐" : sys.ai.selected ? "꺼짐" : "받은 모델이 없습니다"}</span>
+                                    <span className="muted" role="status">{sys.ai.loading ? "켜는 중…(모델을 불러오는 데 10~30초)" : sys.ai.running ? "켜짐" : sys.ai.selected ? "꺼짐" : "다운로드한 모델이 없습니다"}</span>
                                 </div>
                                 <Progress job={sys.ai.job} />
                             </>
@@ -592,7 +592,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
                     {shown("stt") && sys?.installed && (   /* 음성 인식 모델도 상담사 누구나 (F20-c, 결정 97). 전에는 관리자의 '이 PC의 학교' 칸 안에 있었다 */
                         <div className="settings-block settings-stt-block">
                             <h3>음성 인식</h3>
-                            <p className="muted settings-stt">{sys.stt.ready ? `${sys.stt.models.find((row) => row.key === sys.stt.selected)?.label ?? sys.stt.model} 모델을 씁니다. 축어록에서 바로 씁니다.` : `모델이 아직 없습니다. 축어록을 쓰려면 하나를 받으세요(인터넷 필요).`}</p>
+                            <p className="muted settings-stt">{sys.stt.ready ? `${sys.stt.models.find((row) => row.key === sys.stt.selected)?.label ?? sys.stt.model} 모델을 씁니다. 축어록에서 바로 씁니다.` : `모델이 아직 없습니다. 축어록을 쓰려면 하나를 다운로드하세요(인터넷 필요).`}</p>
                             <ModelList models={sys.stt.models} job={sys.stt.job} ramGb={sys.ram_gb} onDownload={(key) => downloadStt(key)} onSelect={sttSelect} onRemove={sttRemove} />
                             <Progress job={sys.stt.job} />
                         </div>
@@ -606,7 +606,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
                                     {rows.map((row) => (
                                         <tr key={row.id}>
                                             <td>{row.email}</td><td>{row.name}</td><td>{row.role === "admin" ? "관리자" : "상담사"}</td>
-                                            <td><button type="button" className="link-button" onClick={() => resetPassword(row)}>비밀번호 바꾸기</button></td>
+                                            <td><button type="button" className="link-button" onClick={() => resetPassword(row)}>비밀번호 변경</button></td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -634,7 +634,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
                             <label>새 비밀번호 확인<input type="password" value={mineAgain} minLength={8} autoComplete="new-password" required onChange={(e) => setMineAgain(e.target.value)} /></label>
                         </div>
                         <div className="settings-actions">
-                            <button type="submit" className="fill-button">바꾸기</button>
+                            <button type="submit" className="fill-button">변경</button>
                             <span className="muted" role="status">{mineDone}</span>
                         </div>
                         {mineError && <p className="form-error">{mineError}</p>}
@@ -654,7 +654,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
                             <label>새 PIN 확인<input className="settings-pin-new" type="password" inputMode="numeric" pattern="[0-9]*" maxLength={6} value={pinAgain} autoComplete="off" required onChange={(e) => setPinAgain(e.target.value.replace(/[^0-9]/g, ""))} /></label>
                         </div>
                         <div className="settings-actions">
-                            <button type="submit" className="fill-button">{hasPin ? "바꾸기" : "저장"}</button>
+                            <button type="submit" className="fill-button">{hasPin ? "변경" : "저장"}</button>
                             {hasPin && <button type="button" className="line-button" onClick={dropPin}>PIN 없애기</button>}
                             {hasPin && <button type="button" className="link-button" onClick={() => { setPinForgot(!pinForgot); setPinCurrent(""); setPinError("") }}>{pinForgot ? "지금 PIN으로" : "PIN을 잊었어요"}</button>}
                             <span className="muted" role="status">{pinDone}</span>
@@ -718,7 +718,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
                                     {schools.map((row) => (
                                         <tr key={row.slug}>
                                             <td>{row.name}</td>
-                                            <td>{!row.current && <button type="button" className="link-button" onClick={() => switchTo(row)}>이 학교로 바꾸기</button>}</td>
+                                            <td>{!row.current && <button type="button" className="link-button" onClick={() => switchTo(row)}>이 학교로 변경</button>}</td>
                                         </tr>
                                     ))}
                                 </tbody>

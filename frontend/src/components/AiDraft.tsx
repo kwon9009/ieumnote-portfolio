@@ -47,7 +47,7 @@ function AiDraft({ target, memo, kind, neisType, disabled, onApply }: {
           <div className="transcript-actions">
             <button type="button" className="fill-button" onClick={() => { onApply(draft); setDraft(null) }}>상세 일지에 넣기</button>
             <button type="button" className="line-button" onClick={() => setDraft(null)}>닫기</button>
-            <span className="muted">넣은 뒤 고쳐서 저장하세요</span>
+            <span className="muted">넣은 뒤 수정해서 저장하세요</span>
           </div>
         </fieldset>
       )}

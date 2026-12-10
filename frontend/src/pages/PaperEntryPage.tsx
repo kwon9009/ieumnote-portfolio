@@ -182,7 +182,7 @@ function PaperEntryPage() {
     }
     const typed = Object.keys(entries).length
     const warning = typed > 0 ? ` 입력한 ${typed}문항은 사라집니다.` : ""
-    if (!window.confirm(`이 검사를 지울까요?${warning}`)) {
+    if (!window.confirm(`이 검사를 삭제할까요?${warning}`)) {
       return
     }
     setDeleting(true)
@@ -392,7 +392,7 @@ function PaperEntryPage() {
             서버에 저장된 답이 있으면(채점하기 도중 끊긴 경우) 서버가 409로 막으니 버튼 대신 그 이유를 보여 준다 */}
         {saving ? null : stored === 0 ? (
           <button type="button" className="line-button" onClick={handleDelete} disabled={saving || deleting}>
-            {deleting ? "지우는 중…" : "이 검사 삭제"}
+            {deleting ? "삭제 중…" : "이 검사 삭제"}
           </button>
         ) : (
           <span className="muted">채점이 끊겼습니다. 다시 채점해 주세요</span>

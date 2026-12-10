@@ -206,7 +206,7 @@ function StudentRegisterPage() {
           {[thisYear - 1, thisYear, thisYear + 1].map((year) => <option key={year} value={year}>{year}학년도</option>)}
         </select>
       </label>
-      <button type="button" className="line-button register-csv-open" onClick={() => setCsvOpen(true)}>명단 올리기 (CSV)</button>
+      <button type="button" className="line-button register-csv-open" onClick={() => setCsvOpen(true)}>명단 업로드 (CSV)</button>
       </div>
 
       <form className="note-form register-one" onSubmit={registerOne} onChange={() => setTouched(true)}>
@@ -281,7 +281,7 @@ function StudentRegisterPage() {
           <button type="button" className="line-button" onClick={() => setCsvOpen(false)}>닫기</button>
           {preview === null
             ? <button type="button" className="fill-button" onClick={previewCsv} disabled={file === null || busy}>{busy ? "세어 보는 중…" : "미리 보기"}</button>
-            : <button type="submit" className="fill-button" disabled={busy || waiting > 0 || (total === 0 && !onlyGraduating)}>{busy ? "올리는 중…" : onlyGraduating ? "졸업 처리" : `${total}명 올리기`}</button>}
+            : <button type="submit" className="fill-button" disabled={busy || waiting > 0 || (total === 0 && !onlyGraduating)}>{busy ? "업로드 중…" : onlyGraduating ? "졸업 처리" : `${total}명 업로드`}</button>}
           {waiting > 0 && <span className="csv-waiting">고르지 않은 줄 {waiting}개</span>}
         </div>
       </form>

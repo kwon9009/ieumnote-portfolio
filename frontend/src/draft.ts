@@ -4,7 +4,7 @@ import { useEffect, useId } from "react"
 // 새 상담일지 창(LogForm)은 열려 있는 동안 늘 등록(글을 안 적었어도 묻는다 — 사용자 리뷰 3차), 고치기 · 학생 정보 · 사례개념화 · 종결은 바꾼 게 있을 때만.
 // 묻는 자리는 나가는 동작을 일으키는 곳(취소 버튼, 창 바깥, Esc, 메뉴, 로그아웃)이고 상태를 닫는 함수는 묻지 않는다 — 두 번 묻지 않게
 const drafts = new Set<string>()
-export const LEAVE_MESSAGE = "저장하지 않았습니다. 나가면 적은 내용이 지워집니다. 나갈까요?"
+export const LEAVE_MESSAGE = "저장하지 않았습니다. 나가면 적은 내용이 사라집니다. 나갈까요?"
 
 export function hasDraft(): boolean {
   return drafts.size > 0

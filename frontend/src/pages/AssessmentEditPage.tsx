@@ -177,7 +177,7 @@ function AssessmentEditPage() {
   }
 
   async function remove() {
-    if (detail === null || busy || !window.confirm("이 초안을 지울까요?")) {
+    if (detail === null || busy || !window.confirm("이 초안을 삭제할까요?")) {
       return
     }
     setBusy(true)
@@ -244,8 +244,8 @@ function AssessmentEditPage() {
         {detail !== null && <span className="registry-status" data-status={status}>{REGISTRY_STATUS_LABEL[status]}</span>}
         <Link to="/assessments" className="registry-back">검사 관리</Link>
       </div>
-      {readOnly && detail !== null && <p className="muted registry-notice">{detail.owner_name} 선생님이 등록한 검사입니다. 등록한 상담사만 고칠 수 있습니다.</p>}
-      {locked && !readOnly && detail !== null && <p className="muted registry-notice">실시 기록이 {detail.run_count}건 있어 문항, 보기, 채점은 바꿀 수 없습니다. 바꾸려면 사용 중지하고 새 검사로 등록하세요.</p>}
+      {readOnly && detail !== null && <p className="muted registry-notice">{detail.owner_name} 선생님이 등록한 검사입니다. 등록한 상담사만 수정할 수 있습니다.</p>}
+      {locked && !readOnly && detail !== null && <p className="muted registry-notice">실시 기록이 {detail.run_count}건 있어 문항, 보기, 채점은 수정할 수 없습니다. 수정하려면 사용 중지하고 새 검사로 등록하세요.</p>}
 
       <form className="registry-form" onSubmit={onSubmit} ref={formRef}>
         <fieldset className="registry-block" disabled={readOnly}>
