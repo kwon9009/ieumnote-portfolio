@@ -196,14 +196,15 @@ function AppLayout() {
           )}
           {beforeRestore && (
             <span className="db-notice" role="alert">
-              이음노트를 백업 때로 되돌렸습니다. 이 화면은 그 전에 연 것이라 저장되지 않습니다. 쓰던 글은 복사해 두세요.{" "}
+              이음노트를 백업 시점으로 복원했습니다. 이 화면은 그 전에 연 것이라 저장되지 않습니다. 쓰던 글은 복사해 두세요.{" "}
               <button type="button" className="line-button" onClick={() => window.location.replace("/")}>처음 화면으로</button>
             </span>
           )}
         </div>
         {/* 학생 목록 · 상담 화면 등이 이 자리에 들어간다. 홈은 알림 수(context)를 받아 바뀌면 다시 불러온다 */}
-        {/* 화면 하나를 그리다 오류가 나면 이 자리에만 안내를 보인다 (F23-j). 사이드바는 그대로라 다른 메뉴로 갈 수 있고, 주소가 바뀌면 안내를 걷는다 */}
-        <ErrorBoundary resetKey={pathname} fallback={<ScreenTrouble />}>
+        {/* 화면 하나를 그리다 오류가 나면 이 자리에만 안내를 보인다 (F23-j). 사이드바는 그대로라 다른 메뉴로 갈 수 있고, 주소가 바뀌면 안내를 걷는다.
+            주소는 ? 뒤까지 본다 (F25-w): 서류 화면들은 앞부분(/exports)이 같아, 앞부분만 보면 다른 서류를 눌러도 안내가 그대로였다 */}
+        <ErrorBoundary resetKey={pathname + location.search} fallback={<ScreenTrouble />}>
           <Outlet context={alertsContext} />
         </ErrorBoundary>
       </main>

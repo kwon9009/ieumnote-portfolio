@@ -51,7 +51,7 @@ HEADER_SCAN = 5  # 머리글은 앞 5줄 안에서 찾는다 — 제목 줄이 �
 EARLIEST_BIRTH = date(1990, 1, 1)
 NUMBER = re.compile(r"\s*(\d+)\s*(학년도|학년|반|번)?\s*")  # '2' · '02' · '2학년' · '2026학년도'
 PHONE = re.compile(r"\+?[\d\-\s().]{7,30}")  # '010-1234-5678' · '02-123-4567' · '01012345678' — 숫자 · 하이픈 · 괄호 · 공백만, 7~30자 (F9-a2-②)
-EXCEL_HINT = "엑셀 파일(.xlsx)은 엑셀에서 'CSV UTF-8'로 다시 저장한 뒤 올려 주세요."
+EXCEL_HINT = "엑셀 파일(.xlsx)은 엑셀에서 'CSV UTF-8'로 다시 저장한 뒤 업로드해 주세요."
 
 
 class CsvError(Exception):
@@ -311,7 +311,7 @@ def parse_students_csv(data: bytes, default_year: int, filename: str = "") -> li
             if not any(cell.strip() for cell in cells):
                 continue  # 빈 줄은 넘어간다
             if len(parsed) >= MAX_ROWS:
-                raise CsvError([f"한 번에 {MAX_ROWS}명까지 올릴 수 있습니다."])
+                raise CsvError([f"한 번에 {MAX_ROWS}명까지 업로드할 수 있습니다."])
 
             def cell(key: str) -> str:
                 index = columns.get(key)

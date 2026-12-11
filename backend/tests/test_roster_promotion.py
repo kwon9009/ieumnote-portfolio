@@ -459,7 +459,7 @@ def test_a_seat_filled_in_the_same_moment_refuses_the_whole_upload(client, login
     monkeypatch.setattr(roster, "plan_import", planned_a_moment_ago)
     refused = upload(client, me, "학년,반,번호,이름,이전 반,이전 번호\n1,1,1,새내기,,\n3,1,5,강하루,1,7\n")
 
-    assert refused.status_code == 409 and refused.json()["detail"] == "같은 자리가 방금 등록되었습니다. 명단을 다시 올려 주세요.", refused.text
+    assert refused.status_code == 409 and refused.json()["detail"] == "같은 자리가 방금 등록되었습니다. 명단을 다시 업로드해 주세요.", refused.text
     assert at(db, YEAR, "2-1-07").id == haru and at(db, NEXT, "3-1-05").id == empty and at(db, NEXT, "1-1-01").name == "먼저온이"
     assert lines_of(db, haru) == [(YEAR, 2, 1, 7, "enrolled")] and lines_of(db, empty) == [(NEXT, 3, 1, 5, "enrolled")]
 

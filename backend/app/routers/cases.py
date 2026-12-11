@@ -51,7 +51,7 @@ def update_case(
     """위험도 · 상태 · 요약 고치기 (4-5). 보낸 칸만 바뀐다. 상태를 closed로 보내면 종결 — 종결 시각을 서버가 찍는다.
     종결한 케이스는 고칠 수 없다(409) — 다시 온 학생은 새로 접수한다(위). 내 학생의 케이스가 아니면 404(의존성)."""
     if case.status == "closed":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="종결한 상담은 고칠 수 없습니다. 새 상담일지를 쓰면 새 상담이 시작됩니다.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="종결한 상담은 수정할 수 없습니다. 새 상담일지를 쓰면 새 상담이 시작됩니다.")
     changes = body.model_dump(exclude_unset=True)
     if changes.get("risk_level") is not None:
         case.risk_level = changes["risk_level"]

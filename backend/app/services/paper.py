@@ -222,7 +222,7 @@ class Reading:
 def _decode(data: bytes) -> np.ndarray:
     image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_GRAYSCALE)
     if image is None:
-        raise SheetError("사진 파일을 읽을 수 없습니다. JPG나 PNG로 올려 주세요.")
+        raise SheetError("사진 파일을 읽을 수 없습니다. JPG나 PNG로 업로드해 주세요.")
     height, width = image.shape
     longest = max(height, width)
     if longest > MAX_SIDE:

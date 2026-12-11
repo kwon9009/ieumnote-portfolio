@@ -178,7 +178,7 @@ def restore_note(
     if note.case is not None and note.case.status == "closed":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CASE_CLOSED)
     if note.discarded_at is None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="지운 일지가 아닙니다.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="삭제한 일지가 아닙니다.")
     note.discarded_at = None
     if note.schedule is not None:
         note.schedule.status = "done"

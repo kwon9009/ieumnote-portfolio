@@ -15,7 +15,7 @@ from starlette.responses import JSONResponse
 
 HEADER = "x-ieumnote-restored"   # 응답 · 요청 머리글 이름
 NEVER = "-"                       # 한 번도 복구하지 않은 DB
-STALE = "이음노트를 백업 때로 되돌려 이 화면에서는 저장할 수 없습니다. 처음 화면부터 다시 여세요."
+STALE = "이음노트를 백업 시점으로 복원해 이 화면에서는 저장할 수 없습니다. 처음 화면부터 다시 여세요."
 
 log = logging.getLogger("uvicorn.error")
 

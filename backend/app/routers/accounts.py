@@ -138,7 +138,7 @@ def set_my_pin(body: MyPinIn, counselor: Annotated[Counselor, Depends(get_curren
 def remove_my_pin(body: PinCurrentIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
     """PIN 없애기 — 잠금은 다시 비밀번호로만 풀린다. 지금 PIN(잊었으면 계정 비밀번호)이 맞아야 한다."""
     if counselor.pin_hash is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="없앨 PIN이 없습니다.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="삭제할 PIN이 없습니다.")
     check_pin_owner(counselor, body.current)
     counselor.pin_hash = None
     db.add(AuditLog(counselor_id=counselor.id, action="remove_pin", target_type="counselor", target_id=counselor.id, detail="self"))

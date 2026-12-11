@@ -159,7 +159,7 @@ def test_draft_warns_on_diagnosis_words_and_parses_loose_output(client, login_as
     ai.reply = "**상세 일지**: 학생이 우울증 같다고 했다.\n다음 계획 : ADHD 검사 의뢰\n간결 일지: 학업 관련 개인상담"
     body = client.post("/api/assistant/draft", json={"case_id": case["id"], "memo": "메모를 열 글자 넘게 적었다"}, headers=headers).json()
     assert body["content"] == "학생이 우울증 같다고 했다." and body["neis_line"] == "학업 관련 개인상담"   # 다음 계획 줄(ADHD 검사 의뢰)은 버려져 경고에도 없다
-    assert body["warnings"] == ["진단 표현이 섞여 있습니다. 관찰한 행동과 학생의 말로 고쳐 주세요: 우울증"]
+    assert body["warnings"] == ["진단 표현이 섞여 있습니다. 관찰한 행동과 학생의 말로 수정해 주세요: 우울증"]
     ai.reply = "<think>생각</think>\n표제 없이 그냥 쓴 글이다."   # Qwen3의 생각 조각은 어댑터가 떼지만 가짜는 그대로 — parse가 전부 상세 일지로
     body = client.post("/api/assistant/draft", json={"case_id": case["id"], "memo": "메모를 열 글자 넘게 적었다"}, headers=headers).json()
     assert body["content"].endswith("그냥 쓴 글이다.") and body["neis_line"] == ""

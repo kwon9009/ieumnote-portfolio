@@ -162,7 +162,7 @@ def get_my_alert(
     return alert
 
 CASE_CLOSED = "종결한 상담입니다. 새 상담일지를 쓰면 새 상담이 시작됩니다."
-NOTE_DISCARDED = "지운 일지입니다. 되살린 뒤 고칠 수 있습니다."  # 폐기 대기 중인 일지의 고치기 · 지우기 (P5-5)
+NOTE_DISCARDED = "삭제한 일지입니다. 복원한 뒤 수정할 수 있습니다."  # 폐기 대기 중인 일지의 고치기 · 지우기 (P5-5)
 
 
 def get_my_open_case(case: Annotated[Case, Depends(get_my_case)]) -> Case:

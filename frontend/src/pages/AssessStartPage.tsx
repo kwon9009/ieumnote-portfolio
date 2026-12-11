@@ -37,8 +37,8 @@ const PARENTS = [HOME, STUDENT_LIST, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   /
 // 고르기 목록의 한 줄: 내 담당 학생(위험도)과 담당 없는 학생('담당 없음' — 검사를 시작하면 내 학생이 된다, 결정 17). 다른 계정의 학생은 서버가 주지 않는다
 type Candidate = { id: number; display_code: string; name: string; meta: string; status?: StudentStatus } // status: 지난 학생이면 이름 줄 뒤에 '전출' 같은 글자 (F25-m). 시작은 막지 않는다
 
-// 검사 시작 화면(⑩): 학생 · 검사 · 실시 방식을 고르고 시작한다 (design/AssessStart.dc.html)
-// 두 길로 들어온다 — 케이스 · 학생 목록에서(/assess?student=12: 학생이 정해진 채로) / 위쪽 메뉴의 '검사 시작'(/assess: 학생부터 고른다)
+// 개인 검사 화면(⑩): 학생, 검사, 실시 방식을 고르고 시작한다 (design/AssessStart.dc.html). F25-w 전의 제목은 '검사 시작'이었고, 주석에는 그 이름으로 적힌 곳이 남아 있다
+// 두 길로 들어온다: 케이스와 학생 목록에서(/assess?student=12: 학생이 정해진 채로), 그리고 왼쪽 메뉴의 '개인 검사'(/assess: 학생부터 고른다)
 // 홈의 재검사 일정에서 '검사 시작'으로 오면 ?assessment=phq_a 까지 — 검사도 고른 채로 (4-7)
 // 검사는 케이스가 아니라 학생에게 붙는다 — 상담 없이 검사만 하는 학생도 있으므로 (운영 가이드의 '심리검사' 신청)
 // 그림검사(HTP · KFD)를 고르면 실시 방식 대신 '기록지 인쇄'가 보이고, '기록 시작'이 기록 양식을 연다(F18-f) — 저장하면 그 학생 화면으로.
@@ -196,7 +196,7 @@ function AssessStartPage() {
     <form className="assess-start" onSubmit={handleSubmit}>
       <div className="assess-start-head">
         <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
-        <h2>검사 시작</h2>
+        <h2>개인 검사</h2>
       </div>
 
       {/* fieldset + legend : 라디오 묶음에 이름을 붙인다 — 화면 낭독기가 "1 · 학생"이라고 읽는다 */}
@@ -315,8 +315,8 @@ function AssessStartPage() {
               <p className="muted assess-sheet">{chosen.name}는 아직 인쇄용 검사지가 없습니다. 학교에서 쓰던 종이로 실시하고 응답을 입력하세요.</p>
             )
           )}
-          {/* 학급 실시(방식 C, F7): 학생이 아니라 반을 고르므로 다른 화면 — 여기선 가는 길만 */}
-          <p className="mode-class"><Link to="/assess/class">학급 실시 (컴퓨터실에서 반 전체) →</Link></p>
+          {/* 학급 실시(방식 C, F7): 학생이 아니라 반을 고르므로 다른 화면(메뉴의 '학급 검사')이다. 여기에는 가는 길만 둔다. 링크의 글은 가는 화면의 제목을 부른다 (F25-w) */}
+          <p className="mode-class"><Link to="/assess/class">학급 검사 (컴퓨터실에서 반 전체) →</Link></p>
             </>
           )}
         </fieldset>

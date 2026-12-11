@@ -253,7 +253,7 @@ function StudentRegisterPage() {
                 <b>{done.added}</b>명을 명단에 넣었습니다.{" "}
                 {done.linked > 0 && <><b>{done.linked}</b>명을 지난해 학생과 연결했습니다. </>}
                 {done.graduated > 0 && <><b>{done.graduated}</b>명을 졸업으로 처리했습니다. </>}
-                {done.skipped}명 이미 있음, {done.conflicts.length}건 겹침. 학급 실시는 <Link to="/assess/class">검사 시작의 학급 실시</Link>에서 엽니다.
+                {done.skipped}명 이미 있음, {done.conflicts.length}건 겹침. 학급 실시는 <Link to="/assess/class">학급 검사</Link>에서 엽니다.
               </p>
               <CsvConflicts conflicts={done.conflicts} />
             </div>

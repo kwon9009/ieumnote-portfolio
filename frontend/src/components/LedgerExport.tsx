@@ -136,7 +136,6 @@ function LedgerExport() {
 
   return (
     <>
-      <h3>상담관리대장</h3>
       <PeriodPicker {...picker} />
       <div className="export-options">
         <label><input type="checkbox" checked={hideNames} onChange={(e) => setHideNames(e.target.checked)} /> 이름 숨김</label>

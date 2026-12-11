@@ -6,7 +6,7 @@ import AssessmentChoices from "../components/AssessmentChoices"
 import { assessmentChoice } from "../format"
 import type { AssessmentListItem, RosterItem, SessionBrief } from "../types"
 
-// 학급 실시 열기 (F7, 결정 73): 반과 검사를 고르면 세션 코드가 생긴다. 컴퓨터실 PC마다 /go 에 코드를 치고 학생은 출석번호를 고른다.
+// 학급 검사 화면 (F7, 결정 73. 메뉴의 '학급 검사'가 연다. F25-w 전의 제목은 '학급 실시'): 반과 검사를 고르면 세션 코드가 생긴다. 컴퓨터실 PC마다 /go 에 코드를 치고 학생은 출석번호를 고른다.
 // 반은 올해 명단(CSV)에 있는 것만 — 명단이 없으면 열 수 없다
 // 반을 고르면 그 반의 명단이 체크 목록으로 나온다 (F25-i, 결정 149). 처음에는 모두 체크되어 있고, 몇 명만 실시하려면 나머지의 체크를 푼다.
 // 체크를 하나도 풀지 않았으면 전처럼 반 전체로 연다. 풀었으면 체크한 학생만 보낸다(학생 기기의 번호 목록에도 그 학생들만 나온다).
@@ -66,7 +66,7 @@ function ClassStartPage() {
     return (
       <section>
         <p className="form-error">{loadError}</p>
-        <Link to="/assess">← 검사 시작으로</Link>
+        <Link to="/assess">← 개인 검사로</Link>
       </section>
     )
   }
@@ -91,8 +91,8 @@ function ClassStartPage() {
   return (
     <form className="assess-start class-start" onSubmit={handleSubmit}>
       <div className="assess-start-head">
-        <Link to="/assess" className="link-button">← 검사 시작으로</Link>
-        <h2>학급 실시</h2>
+        <Link to="/assess" className="link-button">← 개인 검사로</Link>
+        <h2>학급 검사</h2>
       </div>
       <p className="muted">PC마다 <b>{window.location.origin}/go</b> 에 세션 코드를 입력하고, 학생은 출석번호를 선택합니다.</p>
       {sessions.length > 0 && (
@@ -161,7 +161,7 @@ function ClassStartPage() {
         <fieldset>
           <legend>2. 검사</legend>
           {/* 종이(면담)로만 하는 검사는 학급 실시 목록에 없다 (F18-c) */}
-          {/* 주제마다 묶어 보인다. 검사 시작 화면과 같은 부품 (F25-h) */}
+          {/* 주제마다 묶어 보인다. 개인 검사 화면과 같은 부품 (F25-h) */}
           <AssessmentChoices choices={assessments.filter((assessment) => assessment.modes.includes("onscreen") && !assessment.supervised).map(assessmentChoice)} value={assessmentId} onChange={setAssessmentId} />
         </fieldset>
       </div>

@@ -96,9 +96,9 @@ def read_transcript_page(
 
 def check_new(note: SessionNote) -> None:
     if note.transcript is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이 회기엔 이미 축어록이 있습니다. 지운 뒤 다시 올리세요.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이 회기엔 이미 축어록이 있습니다. 삭제한 뒤 다시 업로드하세요.")
     if note.discarded_at is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="지운 상담일지엔 축어록을 붙일 수 없습니다.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="삭제한 상담일지엔 축어록을 붙일 수 없습니다.")
 
 
 @router.post("/notes/{note_id}/transcript", status_code=status.HTTP_202_ACCEPTED, response_model=TranscriptOut)
@@ -117,10 +117,10 @@ def upload_audio(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=engine["reason"])
     extension = extension_of(file.filename)
     if extension not in AUDIO_TYPES:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"{FORMATS_TEXT} 녹음 파일만 올릴 수 있습니다.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"{FORMATS_TEXT} 녹음 파일만 업로드할 수 있습니다.")
     data = file.file.read(MAX_AUDIO_BYTES + 1)
     if len(data) > MAX_AUDIO_BYTES:
-        raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=f"파일이 큽니다({MAX_AUDIO_MB}MB까지). 긴 wav는 m4a나 mp3로 바꿔 올려 주세요.")
+        raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=f"파일이 큽니다({MAX_AUDIO_MB}MB까지). 긴 wav는 m4a나 mp3로 변환해 업로드해 주세요.")
     if not data:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="빈 파일입니다.")
     transcript = Transcript(note_id=note.id, counselor_id=counselor.id, source="audio", status="queued", progress=0,
@@ -166,10 +166,10 @@ def save_review(
 ):
     """검수 저장 — 발화 수는 그대로, 글 · 발화자 · 확인 표시만. 변환이 끝난 뒤(done · confirmed)에만."""
     if transcript.status not in ("done", "confirmed"):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="변환이 끝난 뒤 고칠 수 있습니다.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="변환이 끝난 뒤 수정할 수 있습니다.")
     stored = [dict(row) for row in transcript.segments or []]   # 사본에 적는다 — 읽어 둔 목록을 제자리에서 고치면 ORM이 바뀐 줄 모른다(옛 값과 같아 보여 저장하지 않는다)
     if len(body.segments) != len(stored):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="축어록이 바뀌었습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="축어록이 변경되었습니다. 화면을 새로고침한 뒤 다시 저장해 주세요.")
     for row, change in zip(stored, body.segments):
         row["text"], row["speaker"], row["done"] = change.text, change.speaker, bool(change.done)
     transcript.segments = stored
@@ -210,7 +210,7 @@ def play_audio(
 ):
     """검수할 때 구간을 들어 본다 — 평문은 응답에만(디스크엔 암호문뿐). 확정하거나 지운 뒤엔 없다."""
     if transcript.audio_deleted_at is not None or not audio_store.exists(transcript.audio_path):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="음성 파일이 없습니다. 확정했거나 지운 축어록입니다.")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="음성 파일이 없습니다. 확정했거나 삭제한 축어록입니다.")
     data = audio_store.load(transcript.audio_path, transcript.id)
     db.add(AuditLog(counselor_id=counselor.id, action="play_audio", target_type="transcript", target_id=transcript.id))
     db.commit()
@@ -226,7 +226,7 @@ def delete_audio(
 ):
     """확정 전에 음성만 먼저 지운다 — 변환 중엔 안 된다"""
     if transcript.status in ("queued", "running"):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="변환이 끝난 뒤 지울 수 있습니다.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="변환이 끝난 뒤 삭제할 수 있습니다.")
     remove_audio(transcript)
     db.add(AuditLog(counselor_id=counselor.id, action="delete_audio", target_type="transcript", target_id=transcript.id))
     db.commit()
@@ -243,7 +243,7 @@ def retry(
     if transcript.status != "failed":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="실패한 변환만 다시 할 수 있습니다.")
     if transcript.audio_deleted_at is not None or not audio_store.exists(transcript.audio_path):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="음성 파일이 없습니다. 축어록을 지우고 다시 올려 주세요.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="음성 파일이 없습니다. 축어록을 삭제하고 다시 업로드해 주세요.")
     engine = stt.status()
     if not engine["available"]:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=engine["reason"])
@@ -263,9 +263,9 @@ def delete_transcript(
 ):
     """확정 전 축어록을 지운다(잘못 올린 파일 · 실패). 확정한 축어록은 상담 기록이라 지우지 않는다 — 상담일지를 지우면 함께 폐기 대기(P5-5)."""
     if transcript.status == "confirmed":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="확정한 축어록은 지울 수 없습니다. 상담일지를 지우면 함께 폐기 대기로 갑니다.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="확정한 축어록은 삭제할 수 없습니다. 상담일지를 삭제하면 함께 폐기 대기로 갑니다.")
     if transcript.status == "running":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="변환이 끝난 뒤 지울 수 있습니다.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="변환이 끝난 뒤 삭제할 수 있습니다.")
     remove_audio(transcript)
     db.add(AuditLog(counselor_id=counselor.id, action="delete_transcript", target_type="transcript", target_id=transcript.id, detail=f"note {transcript.note_id} {transcript.status}"))
     db.delete(transcript)

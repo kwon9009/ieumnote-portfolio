@@ -48,7 +48,7 @@ def check_neis_type(kind: str, neis_type: str | None) -> None:
     who = KIND_LABEL.get(kind, kind)
     if not allowed:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                            detail=f"'{who}' 일지에는 나이스 상담구분을 두지 않습니다. 상담구분을 비우거나 '관계'를 바꿔 주세요.")
+                            detail=f"'{who}' 일지에는 나이스 상담구분을 두지 않습니다. 상담구분을 비우거나 '관계'를 변경해 주세요.")
     raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                         detail=f"'{neis_type}'은(는) '{who}' 일지의 나이스 상담구분 목록에 없습니다. 목록에서 골라 주세요.")
 
@@ -86,7 +86,7 @@ def check_schedule_neis(kind: str, group: str | None, neis_type: str | None, *, 
     groups = schedule_groups_for(kind)
     if not groups:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                            detail=f"'{label}' 일정은 나이스에 올리지 않습니다. 올릴 일이면 종류를 학급 검사, 연계 회의, 행정 업무 가운데 하나로 바꿔 주세요.")
+                            detail=f"'{label}' 일정은 나이스에 업로드하지 않습니다. 업로드할 일이면 종류를 학급 검사, 연계 회의, 행정 업무 가운데 하나로 변경해 주세요.")
     if group is None and len(groups) == 1:
         group = groups[0]
     if group is None and default_group in groups:   # 프로그램별: 검사가 있으면 심리검사, 없으면 프로그램 운영 (라우터가 정해 준다)

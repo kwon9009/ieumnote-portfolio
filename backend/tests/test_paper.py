@@ -246,7 +246,7 @@ def test_scan_refuses_wrong_sheet_mode_size_and_strangers(client, login_as, asse
     onscreen = start(client, me, mode="onscreen")
     assert upload(client, me, onscreen, gad_sheet).status_code == 409
     run_id = start(client, me)
-    assert upload(client, me, run_id, b"plain text", name="note.txt", kind="text/plain").json()["detail"] == "사진 파일을 읽을 수 없습니다. JPG나 PNG로 올려 주세요."
+    assert upload(client, me, run_id, b"plain text", name="note.txt", kind="text/plain").json()["detail"] == "사진 파일을 읽을 수 없습니다. JPG나 PNG로 업로드해 주세요."
     assert upload(client, me, run_id, b"\0" * (15 * 1024 * 1024 + 1)).json()["detail"] == "사진이 너무 큽니다 (15MB까지)."
     assert client.post(f"/api/runs/{run_id}/scan", files={"file": ("sheet.jpg", gad_sheet, "image/jpeg")}).status_code == 401
     other = login_as(OTHER)

@@ -37,7 +37,7 @@ def test_delete_moves_the_note_to_discarded_and_restore_brings_it_back(client, l
     assert db.query(SessionNote).filter_by(id=target["id"]).one().discarded_at is not None  # 줄은 그대로 있다
     assert client.patch(f"/api/notes/{target['id']}", json={"content": "고침"}, headers=me).status_code == 409
     assert client.delete(f"/api/notes/{target['id']}", headers=me).status_code == 409
-    assert client.delete(f"/api/notes/{target['id']}", headers=me).json()["detail"] == "지운 일지입니다. 되살린 뒤 고칠 수 있습니다."
+    assert client.delete(f"/api/notes/{target['id']}", headers=me).json()["detail"] == "삭제한 일지입니다. 복원한 뒤 수정할 수 있습니다."
 
     restored = client.post(f"/api/notes/{target['id']}/restore", headers=me)
 

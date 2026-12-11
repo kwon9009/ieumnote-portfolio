@@ -54,7 +54,7 @@ class OpenAICompatible:
         text = _THINK.sub("", message.get("content") or "").strip()
         if not text and (message.get("reasoning") or message.get("reasoning_content")):
             # 생각 모드 모델(qwen3:4b 같은 하이브리드)이 답 대신 생각만 쓰다 길이 상한에 닿았다 — Ollama의 OpenAI 호환 주소론 생각을 끌 수 없다(2026-11-05 실측)
-            raise LLMError(f"모델 {self.model}이(가) 답 대신 생각만 쓰다 끝났습니다. 생각 모드가 없는 모델(qwen3:4b-instruct)을 받아 .env의 LLM_MODEL에 적어 주세요.")
+            raise LLMError(f"모델 {self.model}이(가) 답 대신 생각만 쓰다 끝났습니다. 생각 모드가 없는 모델(qwen3:4b-instruct)을 다운로드해 .env의 LLM_MODEL에 적어 주세요.")
         return text
 
 
@@ -103,7 +103,7 @@ def _status() -> dict:
     if engine.bundled():
         chosen = engine.selected()["llm"]
         if chosen is None or not (engine.model_ready(chosen) or engine.fake() is not None):
-            return {"available": False, "model": "", "reason": "AI 모델을 아직 받지 않았습니다. 설정의 AI 도우미에서 모델을 받으세요(인터넷 필요, 1GB에서 5GB)."}
+            return {"available": False, "model": "", "reason": "AI 모델을 아직 다운로드하지 않았습니다. 설정의 AI 도우미에서 모델을 다운로드하세요(인터넷 필요, 1GB에서 5GB)."}
         if engine.loading():
             return {"available": False, "model": engine.alias(chosen), "reason": "AI 엔진을 켜는 중입니다(모델을 불러오는 데 10~30초). 잠시 뒤 다시 눌러 주세요."}
         if not engine.running():
@@ -113,10 +113,10 @@ def _status() -> dict:
         names = ADAPTER.models()
     except Exception:
         return {"available": False, "model": model,
-                "reason": "AI 도우미 서버에 연결할 수 없습니다. 설치형이면 설정의 AI 도우미에서 모델을 받고, 개발 서버나 시연 서버면 LLM_URL의 서버(Ollama 등)를 켜 두세요."}
+                "reason": "AI 도우미 서버에 연결할 수 없습니다. 설치형이면 설정의 AI 도우미에서 모델을 다운로드하고, 개발 서버나 시연 서버면 LLM_URL의 서버(Ollama 등)를 켜 두세요."}
     if names and not model_listed(model, names):
         return {"available": False, "model": model,
-                "reason": f"모델 {model}이(가) 아직 없습니다. LLM_URL의 서버에 그 모델을 받아 두세요(Ollama면 ollama pull {model})."}
+                "reason": f"모델 {model}이(가) 아직 없습니다. LLM_URL의 서버에 그 모델을 다운로드해 두세요(Ollama면 ollama pull {model})."}
     return {"available": True, "model": model, "reason": None}
 
 
@@ -144,7 +144,7 @@ def complete(system: str, user: str, *, max_tokens: int = 900) -> str:
         raise
     except urllib.error.HTTPError as error:
         if error.code == 404:
-            raise LLMError(f"모델 {model_name()}이(가) 없습니다. 설정의 AI 도우미에서 모델을 받은 뒤 다시 눌러 주세요.") from None
+            raise LLMError(f"모델 {model_name()}이(가) 없습니다. 설정의 AI 도우미에서 모델을 다운로드한 뒤 다시 눌러 주세요.") from None
         raise LLMError("AI 도우미 서버가 요청을 거절했습니다. 서버 기록을 확인해 주세요.") from None
     except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError):
         raise LLMError("AI 도우미 서버가 응답하지 않습니다. 설정의 AI 도우미에서 상태를 확인하고 다시 눌러 주세요.") from None

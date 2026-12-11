@@ -96,7 +96,7 @@ async function record(name) {
   const shot = await send("Page.captureScreenshot", { format: "png" })
   writeFileSync(`${OUT}/${TAG}-${name}.png`, Buffer.from(shot.result.data, "base64"))
   await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false }); await sleep(150)
-  rows.push({ name, ...m, title: await evaluate("document.title"), tab: await evaluate("document.querySelector('.export-tabs [aria-pressed=true]')?.innerText.trim() ?? null"),
+  rows.push({ name, ...m, title: await evaluate("document.title"), tab: await evaluate("document.querySelector('.export-tabs [aria-pressed=true]')?.innerText.trim() ?? null"), heading: await evaluate("document.querySelector('.exports-head h2')?.innerText.trim() ?? null"),
     trouble: await evaluate("!!document.querySelector('.trouble, .take-body[role=alert], .login-page[role=alert]')") }) // trouble: 화면을 그리지 못했다는 안내가 떴는가 (F23-j)
   console.log(`${name.padEnd(16)} 시작 ${String(m.x ?? "-").padStart(4)}px  넘침 ${m.overflowX}  대비 미달 ${m.contrast.length}  꺾인 글자 ${m.broken.length}${TOUCH ? `  작은 곳 ${m.small.length}` : ""}`)
 }
@@ -151,7 +151,7 @@ try {
   for (const [index, value] of [[0, "2"], [1, "1"]]) {
     await evaluate(`(() => { const el = document.querySelectorAll('.class-pick select')[${index}]; if (!el) return; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('change', { bubbles: true })) })()`); await sleep(250)
   }
-  if (!(await waitFor("!!document.querySelector('.class-members')", 4000))) throw new Error("학급 실시 화면에서 2학년 1반을 골라도 학생 체크 목록이 나오지 않습니다")
+  if (!(await waitFor("!!document.querySelector('.class-members')", 4000))) throw new Error("학급 검사 화면에서 2학년 1반을 골라도 학생 체크 목록이 나오지 않습니다")
   await record("class-members")
   // 외부 검사 결과 화면 (F25-g): 처음 모습과, 학생을 골라 양식이 열린 모습
   await go("/external"); await waitFor("!!document.querySelector('.external-page .pick-search')"); await record("external")
@@ -159,9 +159,16 @@ try {
   const history = await evaluate(authed(`/api/students/${haru.id}/runs`))
   const run = (history.runs ?? []).find((r) => r.finished_at) // 채점까지 끝난 실시
   if (run) { await go(`/runs/${run.id}`); await sleep(900); await record("result") }
-  await go("/exports"); await waitFor("!!document.querySelector('.export-tabs')"); await record("exports")
-  const tabs = await evaluate("document.querySelectorAll('.export-tabs button, .export-tabs a').length")
-  for (let i = 1; i < tabs; i++) { await evaluate(`document.querySelectorAll('.export-tabs button, .export-tabs a')[${i}].click()`); await sleep(700); await record(`exports-${i + 1}`) }
+  // 서류 화면 여섯 (F25-w, 결정 161): 메뉴의 줄마다 화면 하나라 주소(?tab=)로 연다. 확인서만 '상담기록과 확인서' 화면에서 둘째 버튼을 눌러 연다
+  await go("/exports"); await waitFor("!!document.querySelector('.exports-head h2')"); await record("exports")
+  for (const [i, tab] of ["ledger", "record", "certificate", "results", "summary"].entries()) {
+    if (tab === "certificate") {   // 눌러도 확인서가 열리지 않으면 멈춘다: 그대로 가면 상담기록 화면을 한 번 더 재고 통과한다
+      await evaluate("document.querySelectorAll('.export-tabs button')[1]?.click()")
+      if (!(await waitFor("new URLSearchParams(location.search).get('tab') === 'certificate'", 4000))) throw new Error("'상담기록과 확인서' 화면에서 둘째 버튼(상담 사실 확인서)을 눌러도 확인서가 열리지 않습니다")
+    }
+    else { await go(`/exports?tab=${tab}`); await waitFor("!!document.querySelector('.exports-head h2')") }
+    await sleep(700); await record(`exports-${i + 2}`)
+  }
   await go("/settings"); await sleep(1200); await record("settings")
   // 설정의 다른 구역과 내 정보 (F22-e): 구역은 주소의 ?s= 로 고른다. 관리자가 아니면 상담사 계정 구역이 없어 첫 구역이 나온다. 직인 구역은 F25-q에서 생겼다(그림을 올리기 전의 모습)
   for (const key of ["seal", "accounts", "ai"]) { await go(`/settings?s=${key}`); await sleep(900); await record(`settings-${key}`) }
@@ -195,14 +202,14 @@ try {
   // 화면을 그리다 오류가 나면 이제 화면이 비지 않고 안내가 나온다 (F23-j). 그 안내를 멀쩡한 화면처럼 재고 지나가지 않게, 안내가 뜬 화면은 실패로 본다
   check("화면을 그리지 못했다는 안내가 뜬 화면이 없다", rows.every((r) => !r.trouble), rows.filter((r) => r.trouble).map((r) => r.name))
   // 탭의 제목 (F23-f, WCAG 2.2의 2.4.2): 화면마다 그 화면의 이름이 먼저 오고 제품 이름이 뒤에 온다. 학생의 이름과 코드는 넣지 않는다(방문 기록, 작업 표시줄, PDF 파일 이름에 남는다).
-  // 실적 내보내기에서 서류를 고르면(둘째 탭부터) 그 서류의 이름이다: 탭에 적힌 말과 같아야 한다
+  // 서류 화면은 고른 서류의 이름이다 (F25-w): 서류가 둘인 '상담기록과 확인서'는 그 화면에서 켜진 버튼의 글과 같고, 나머지는 화면 제목(메뉴의 이름)과 같아야 한다
   const TITLE = { login: "로그인", home: "홈", schedule: "일정", students: "학생 목록", register: "학생 등록", case: "상담 및 검사 기록", student: "상담 및 검사 기록",
-    "assess-start": "검사 시작", "class-start": "학급 실시", external: "외부 검사 결과", "external-form": "외부 검사 결과", result: "검사 결과", exports: "실적 내보내기", settings: "설정", me: "내 정보", assessments: "검사 관리", "assessment-new": "검사 등록", planned: "준비 중인 기능",
+    "assess-start": "개인 검사", "class-start": "학급 검사", external: "외부 검사 결과", "external-form": "외부 검사 결과", result: "검사 결과", exports: "나이스 업로드", settings: "설정", me: "내 정보", assessments: "검사 관리", "assessment-new": "검사 등록", planned: "준비 중인 기능",
     go: "마음 체크인", "take-intro": "마음 체크인", "take-item": "마음 체크인", "take-exit": "마음 체크인", "take-ended": "마음 체크인" }
   const people = students.flatMap((one) => [one.name, one.display_code])
   const wrongTitle = (r) => !r.title.endsWith(" - 이음노트") || (TITLE[r.name] !== undefined && r.title !== `${TITLE[r.name]} - 이음노트`) || people.some((word) => r.title.includes(word))
-    || (r.name.startsWith("exports-") && r.title !== `${r.tab} - 이음노트`)
-  check("탭의 제목이 화면마다 그 화면의 이름이고(실적 내보내기는 고른 서류의 이름) 학생의 이름과 코드가 없다", !rows.some(wrongTitle), rows.filter(wrongTitle).map((r) => `${r.name}: ${r.title}`))
+    || (r.name.startsWith("exports-") && r.title !== `${r.tab ?? r.heading} - 이음노트`)
+  check("탭의 제목이 화면마다 그 화면의 이름이고(서류 화면은 고른 서류의 이름) 학생의 이름과 코드가 없다", !rows.some(wrongTitle), rows.filter(wrongTitle).map((r) => `${r.name}: ${r.title}`))
   if (AXE) {
     const found = new Map()
     for (const r of rows) for (const v of r.axe || []) { const key = v.split(" ").slice(0, 2).join(" "); found.set(key, (found.get(key) || 0) + 1) }

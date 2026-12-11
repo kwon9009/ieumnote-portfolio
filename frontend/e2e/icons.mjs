@@ -244,7 +244,7 @@ try {
   const WANT_START = ["우울: PHQ-9, PHQ-A", "불안: GAD-7", "외상: CATS-2, PC-PTSD-5", "자살 위험: P4 Screener", "그림검사: HTP 그림검사, KFD 그림검사"]
   const WANT_CLASS = ["우울: PHQ-9, PHQ-A", "불안: GAD-7", "외상: CATS-2"]
   const noTopic = (c) => c.groups.every((g) => g.metas.every((meta) => !TOPICS.some((topic) => meta.includes(topic))))
-  check("검사 고르기: 검사 시작과 학급 실시의 검사가 주제마다 묶여 있다(우울, 불안, 외상, 자살 위험, 그림검사 순). 묶음마다 이름이 있고, 여덟 개일 때는 찾기 칸이 없다",
+  check("검사 고르기: 개인 검사와 학급 검사 화면의 검사가 주제마다 묶여 있다(우울, 불안, 외상, 자살 위험, 그림검사 순). 묶음마다 이름이 있고, 여덟 개일 때는 찾기 칸이 없다",
     JSON.stringify(titles(startChoices)) === JSON.stringify(WANT_START) && JSON.stringify(titles(classChoices)) === JSON.stringify(WANT_CLASS)
     && [startChoices, classChoices].every((c) => c.groups.every((g) => g.named) && c.loose === 0 && !c.search && noTopic(c)) && startChoices.radios === 8 && classChoices.radios === 4,
     { start: titles(startChoices), class: titles(classChoices), named: startChoices.groups.map((g) => g.named), loose: [startChoices.loose, classChoices.loose], search: [startChoices.search, classChoices.search], metas: startChoices.groups.map((g) => g.metas) })
@@ -306,11 +306,47 @@ try {
   check("왼쪽 메뉴: 링크와 묶음 두 단계(홈, 일정, 학생, 검사, 서류, 설정). 넉넉한 창(1440x960)에서는 모두 펼쳐져 있고 메뉴가 굴러가지 않는다. 지금 화면의 링크 하나에만 aria-current",
     roomy.shell === "open" && shape(roomy) === NAV_SHAPE && Object.keys(NAV_ITEMS).every((name) => open(roomy, name)) && roomy.scroll <= 0 && JSON.stringify(roomy.current) === '["홈"]' && JSON.stringify(roomy.active) === '["홈"]', roomy)
 
+  // 화면 제목은 누른 메뉴의 이름과 같다 (F25-w, 결정 161). 근거: 미국 보건복지부 웹 지침 10:5 "Make the link text consistent with the title or headings on the destination (i.e., target) page."
+  // 홈과 일정만 다르다: 홈의 제목은 '오늘의 상담 노트', 일정의 제목은 보고 있는 달이다(둘은 그대로 두었다).
+  // 서류 묶음은 메뉴의 줄마다 화면 하나다. 메뉴와 같은 서류들을 다시 늘어놓던 탭 줄은 없고, 서류가 둘인 '상담기록과 확인서'에만 둘 사이를 고르는 버튼 줄이 있다
+  // 제목이나 고른 버튼과 같은 이름의 소제목(h3)이 그 아래에 다시 나오지도 않는다(again): 전에는 서류마다 소제목이 그 서류의 이름이었다.
+  // 서류 화면에서는 그 이름으로 시작하는 소제목도 같은 것으로 본다(나이스 업로드의 옛 소제목은 '나이스 업로드 파일'이었다). 서류 미리 보기의 제목(h4)은 인쇄할 서류의 제목이라 보지 않는다
+  const HEAD = `(() => { const main = document.querySelector('.app-main'), h2 = main.querySelector('h2')?.textContent.trim() ?? null, pressed = main.querySelector('.export-tabs [aria-pressed="true"]')?.textContent.trim() ?? null
+    return { path: location.pathname + location.search, h2, pressed, tabs: [...main.querySelectorAll('.export-tabs button')].map((b) => b.textContent.trim()),
+      again: [...main.querySelectorAll('h3')].map((h) => h.textContent.trim()).filter((text) => text === h2 || text === pressed || (!!main.querySelector('.exports') && [h2, pressed].some((name) => name && text.startsWith(name)))) } })()`
+  const heads = {}
+  for (const label of ["홈", "일정", ...Object.values(NAV_ITEMS).flat(), "설정"]) {
+    await pressLink(".app-nav a", label); await waitFor("!!document.querySelector('.app-main h2')", 4000)
+    heads[label] = await evaluate(HEAD)
+  }
+  await pressLink(".app-nav a", "상담기록과 확인서"); await waitFor("!!document.querySelector('.export-tabs')", 4000)
+  await pressLink(".export-tabs button", "상담 사실 확인서")
+  const certificate = { ...(await evaluate(HEAD)), current: (await menu()).current }
+  const OWN_TITLE = { 홈: (h2) => h2 === "오늘의 상담 노트", 일정: (h2) => /^\d{4}년 \d{1,2}월$/.test(h2 ?? "") }
+  const PAIR = ["학생별 상담기록", "상담 사실 확인서"]
+  const misnamed = Object.entries(heads).filter(([label, one]) => !(OWN_TITLE[label] ? OWN_TITLE[label](one.h2) : one.h2 === label)).map(([label, one]) => `${label}: ${one.h2}`)
+  const doubled = Object.entries(heads).filter(([label, one]) => JSON.stringify(one.tabs) !== JSON.stringify(label === "상담기록과 확인서" ? PAIR : [])).map(([label, one]) => `${label}: ${one.tabs.join(", ")}`)
+  const repeated = [...Object.entries(heads), ["상담 사실 확인서", certificate]].filter(([, one]) => one.again.length > 0).map(([label, one]) => `${label}: ${one.again.join(", ")}`)
+  check("화면 제목이 누른 메뉴의 이름과 같다(홈은 '오늘의 상담 노트', 일정은 보고 있는 달). 서류 화면에는 메뉴와 겹치는 탭 줄이 없고, '상담기록과 확인서'에서만 서류 둘 사이를 고른다(확인서를 골라도 제목과 켜진 메뉴는 그대로). 같은 이름의 소제목이 그 아래에 다시 나오지 않는다",
+    misnamed.length === 0 && doubled.length === 0 && repeated.length === 0 && heads["상담기록과 확인서"].pressed === PAIR[0] && certificate.path.startsWith("/exports?tab=certificate") && certificate.h2 === "상담기록과 확인서"
+    && certificate.pressed === PAIR[1] && JSON.stringify(certificate.current) === '["상담기록과 확인서"]',
+    { misnamed, doubled, repeated, record: heads["상담기록과 확인서"], certificate })
+
+  // 서류 화면의 주소에 모르는 값이 오면 나이스 업로드로 열린다. 브라우저 탭의 글과 켜진 메뉴도 같아야 한다.
+  // 전에는 객체에 원래 있는 이름(?tab=constructor)에서 탭의 글이 "function Object() …"였다 (F25-w에서 고침, pageTitle.ts)
+  const odd = []
+  for (const tab of ["zzz", "constructor"]) {
+    await go(`${BASE}/exports?tab=${tab}`); await waitFor("!!document.querySelector('.app-main h2')", 4000); await sleep(300)
+    odd.push({ tab, ...(await evaluate(HEAD)), title: await evaluate("document.title"), current: (await menu()).current })
+  }
+  check("서류 화면의 주소에 모르는 값이 오면(?tab=zzz, ?tab=constructor) 나이스 업로드로 열리고 브라우저 탭의 글과 켜진 메뉴도 나이스 업로드다",
+    odd.every((one) => one.h2 === "나이스 업로드" && one.title === "나이스 업로드 - 이음노트" && one.tabs.length === 0 && JSON.stringify(one.current) === '["나이스 업로드"]'), odd)
+
   await size(1440, 810); await fresh("/")
   const low = await menu()
   check("왼쪽 메뉴: 낮은 창(1440x810)에서는 처음에 서류만 접혀 있고 메뉴가 굴러가지 않는다", open(low, "학생") && open(low, "검사") && shut(low, "서류") && low.scroll <= 0 && low.saved === null, low)
 
-  // 접어 둔 묶음(서류)의 화면에 주소로 들어가면 펼쳐지고, 메뉴로 다른 묶음에 가면 다시 접힌다. 탭이나 안쪽 화면도 제 메뉴가 켜진다
+  // 접어 둔 묶음(서류)의 화면에 주소로 들어가면 펼쳐지고, 메뉴로 다른 묶음에 가면 다시 접힌다. '상담기록과 확인서'의 확인서나 안쪽 화면도 제 메뉴가 켜진다
   await go(`${BASE}/exports?tab=certificate`); await waitFor("!!document.querySelector('.export-tabs')"); await sleep(400)
   const inDocs = await menu()
   await pressLink(".app-nav a", "학생 목록")
@@ -319,7 +355,7 @@ try {
   const inCase = await menu()
   await pressLink(".app-nav a", "학급 검사")
   const inClass = await menu()
-  check("왼쪽 메뉴: 접어 둔 묶음의 화면에 들어가면 펼쳐지고 나가면 다시 접힌다. 탭(확인서)과 안쪽 화면(케이스)도 제 메뉴가 켜진다",
+  check("왼쪽 메뉴: 접어 둔 묶음의 화면에 들어가면 펼쳐지고 나가면 다시 접힌다. '상담기록과 확인서'의 확인서와 안쪽 화면(케이스)도 제 메뉴가 켜진다",
     open(inDocs, "서류") && JSON.stringify(inDocs.current) === '["상담기록과 확인서"]' && inStudents.path === "/students" && shut(inStudents, "서류") && JSON.stringify(inStudents.current) === '["학생 목록"]'
     && JSON.stringify(inCase.current) === '["학생 목록"]' && inClass.path === "/assess/class" && JSON.stringify(inClass.current) === '["학급 검사"]',
     { inDocs: [inDocs.current, group(inDocs, "서류")], inStudents: [inStudents.path, inStudents.current, group(inStudents, "서류")], inCase: inCase.current, inClass: [inClass.path, inClass.current] })
@@ -348,6 +384,31 @@ try {
     && group(flyOpen, "검사").expanded === "true" && flyEsc.fly === null && flyEsc.focus === "tests" && flyGone.path === "/exports?tab=summary" && flyGone.fly === null && group(flyGone, "서류").on === "true"
     && flySame.path === "/exports?tab=results" && flySame.fly === null,
     { flyOpen: flyOpen.fly, esc: [flyEsc.fly, flyEsc.focus], gone: [flyGone.path, flyGone.fly, group(flyGone, "서류").on], same: [flySame.path, flySame.fly] })
+
+  // 메뉴가 넘치는 낮은 창(노트북 높이): 지금 화면의 묶음이 메뉴 안에 보이게 메뉴가 굴러가 있어야 한다 (F25-w, NavMenu.tsx의 reveal).
+  // 서류 화면의 탭 줄을 없앤 뒤로는 메뉴가 서류 사이를 오가는 하나뿐인 길이다. 고치기 전에는 이 창에서 서류의 줄 다섯이 모두 메뉴 아래로 숨어 있었다.
+  // 화면 자체는 굴러가지 않아야 하고(page), 넘치지 않는데 굴리지도 않아야 한다(홈에서는 굴린 자리가 0). 묶음의 이름 줄을 눌러 펼쳐도 그 아래 줄들이 보여야 한다
+  const INSIDE = `(() => { const nav = document.querySelector('.app-nav'), frame = nav.getBoundingClientRect()
+    const inside = (el) => { const q = el.getBoundingClientRect(); return q.height > 0 && q.top >= frame.top - 1 && q.bottom <= frame.bottom + 1 }
+    const head = nav.querySelector('.nav-group-head[data-nav="docs"]')
+    return { path: location.pathname + location.search, over: nav.scrollHeight - nav.clientHeight, at: Math.round(nav.scrollTop), page: Math.round(scrollY), head: inside(head),
+      rows: [...head.parentElement.querySelectorAll('a')].filter(inside).map((a) => a.textContent.trim()), current: [...nav.querySelectorAll('a[aria-current="page"]')].map((a) => [a.textContent.trim(), inside(a)]) } })()`
+  await size(1440, 650); await fresh("/exports?tab=ledger")
+  const lowDocs = await evaluate(INSIDE)
+  await pressLink(".app-nav a", "실적 집계")
+  const lowNext = await evaluate(INSIDE)
+  await fresh("/")
+  const lowHome = await evaluate(INSIDE)
+  await pressHead("docs")
+  const lowOpened = await evaluate(INSIDE)
+  await fresh("/settings")
+  const lowLast = await evaluate(INSIDE)
+  const whole = (one) => one.head && JSON.stringify(one.rows) === JSON.stringify(NAV_ITEMS["서류"]) && one.page === 0
+  check("왼쪽 메뉴: 메뉴가 넘치는 낮은 창(1440x650)에서 서류 화면에 주소로 들어오면 서류 묶음의 이름 줄과 줄 다섯이 메뉴 안에 보이고(화면은 굴러가지 않는다) 다른 서류로 옮겨도 그대로다. 홈에서는 메뉴가 굴러가 있지 않고, 서류를 눌러 펼치면 그 줄들이 보이며, 맨 아래의 설정 화면에서는 설정 줄이 보인다",
+    lowDocs.over > 0 && whole(lowDocs) && lowNext.path === "/exports?tab=summary" && whole(lowNext) && JSON.stringify(lowNext.current) === '[["실적 집계",true]]'
+    && lowHome.over > 0 && lowHome.at === 0 && lowHome.rows.length === 0 && JSON.stringify(lowHome.current) === '[["홈",true]]' && whole(lowOpened)
+    && lowLast.over > 0 && JSON.stringify(lowLast.current) === '[["설정",true]]' && lowLast.page === 0,
+    { lowDocs, lowNext, lowHome, lowOpened, lowLast })
 
   // 손가락으로 누르는 기기(태블릿 세로): 묶음의 그림과 하위 메뉴 창의 줄이 44px 이상
   await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 }); await size(820, 1180); await fresh("/")

@@ -129,7 +129,7 @@ def attach_log(db: Session, item: ScheduleItem, log: LogCreate, counselor: Couns
     if item.status == "cancelled":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="취소한 일정입니다. 다시 예정으로 돌린 뒤 쓰세요.")
     if item.log is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이 일정에는 이미 상담일지가 있습니다. 그 일지를 고쳐 주세요.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이 일정에는 이미 상담일지가 있습니다. 그 일지를 수정해 주세요.")
     case = open_case_of(db, item.student_id)
     note_in = NoteCreate(held_at=item.starts_at, kind=item.relation or "student", content=log.content, next_plan=log.next_plan,
                          method=log.method, minutes=log.minutes if log.minutes is not None else minutes, neis_type=log.neis_type, neis_line=log.neis_line)

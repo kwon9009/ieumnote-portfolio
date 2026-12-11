@@ -26,8 +26,8 @@ const TITLES: [RegExp, string][] = [
   [/^\/students\/new$/, "학생 등록"],
   [/^\/students\/[^/]+$/, "상담 및 검사 기록"],
   [/^\/cases\/[^/]+$/, "상담 및 검사 기록"],
-  [/^\/assess$/, "검사 시작"],
-  [/^\/assess\/class$/, "학급 실시"],
+  [/^\/assess$/, "개인 검사"],
+  [/^\/assess\/class$/, "학급 검사"],
   [/^\/external$/, "외부 검사 결과"],
   [/^\/forms\/drawing\/[^/]+$/, "그림검사 기록지"],
   [/^\/class\/[^/]+$/, "학급 실시"],
@@ -35,7 +35,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/runs\/[^/]+\/code$/, "다른 기기에서 실시"],
   [/^\/runs\/[^/]+\/paper$/, "응답 입력"],
   [/^\/notes\/[^/]+\/transcript$/, "축어록"],
-  [/^\/exports$/, "실적 내보내기"],
+  [/^\/exports$/, "나이스 업로드"],
   [/^\/settings$/, "설정"],
   [/^\/me$/, "내 정보"],
   [/^\/assessments$/, "검사 관리"],
@@ -44,15 +44,16 @@ const TITLES: [RegExp, string][] = [
   [/^\/planned$/, "준비 중인 기능"],
 ]
 
-// 실적 내보내기에서 서류를 고르면 화면 이름 대신 그 서류의 이름을 적는다(고른 서류는 주소의 ?tab= 에 있다).
-// PDF로 저장할 때 파일 이름이 서류의 이름으로 시작한다. 이름은 그 화면의 탭에 적힌 말과 같다(e2e/audit.mjs가 견준다)
-const EXPORT_TITLES: Record<string, string> = {
-  ledger: "상담관리대장", record: "학생별 상담기록", certificate: "상담 사실 확인서", results: "검사 결과", summary: "실적 집계",
-}
+// 서류 화면(/exports)은 고른 서류의 이름을 적는다(고른 서류는 주소의 ?tab= 에 있고, 없으면 위 표의 나이스 업로드다).
+// PDF로 저장할 때 파일 이름이 서류의 이름으로 시작한다. '상담기록과 확인서' 화면은 거기서 고른 서류(학생별 상담기록, 상담 사실 확인서)의 이름이다(e2e/audit.mjs가 견준다)
+// Map에 둔다: 객체에 두고 주소의 값으로 꺼내면 객체에 원래 있는 이름(?tab=constructor)에서 글이 아닌 것이 나와 탭의 글이 깨진다 (F25-w에서 고침, e2e/icons.mjs가 본다)
+const EXPORT_TITLES = new Map([
+  ["ledger", "상담관리대장"], ["record", "학생별 상담기록"], ["certificate", "상담 사실 확인서"], ["results", "검사 결과"], ["summary", "실적 집계"],
+])
 
 // 그 주소의 탭 제목: "학생 목록 - 이음노트". 표에 없는 주소(없는 주소 화면)는 제품 이름만
 export function pageTitle(pathname: string, search = ""): string {
-  const chosen = pathname === "/exports" ? EXPORT_TITLES[new URLSearchParams(search).get("tab") ?? ""] : undefined
+  const chosen = pathname === "/exports" ? EXPORT_TITLES.get(new URLSearchParams(search).get("tab") ?? "") : undefined
   const name = chosen ?? TITLES.find(([pattern]) => pattern.test(pathname))?.[1]
   return name ? `${name} - ${APP_NAME}` : APP_NAME
 }

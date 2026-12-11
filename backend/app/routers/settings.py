@@ -79,10 +79,10 @@ def write_seal(
     """직인 그림을 올린다(PNG, JPG, WEBP, 1MB까지). 이미 있으면 바꿔 넣는다. 접속기록 edit_settings"""
     data = file.file.read(MAX_SEAL_BYTES + 1)
     if len(data) > MAX_SEAL_BYTES:
-        raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=f"그림 파일이 큽니다({MAX_SEAL_KB // 1024}MB까지). 직인 부분만 잘라 올려 주세요.")
+        raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=f"그림 파일이 큽니다({MAX_SEAL_KB // 1024}MB까지). 직인 부분만 잘라 등록해 주세요.")
     media_type = image_type(data)
     if media_type is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="PNG, JPG, WEBP 그림 파일만 올릴 수 있습니다.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="PNG, JPG, WEBP 그림 파일만 등록할 수 있습니다.")
     save_seal(db, data, media_type, counselor)
     db.add(AuditLog(counselor_id=counselor.id, action="edit_settings", target_type="settings", target_id=None, detail=f"직인 그림 등록 {media_type} {max(1, len(data) // 1024)}KB"))
     db.commit()
@@ -98,7 +98,7 @@ def read_seal(
     읽기에는 접속기록을 남기지 않는다(학생 정보가 아니고 화면을 열 때마다 읽는다). 기록은 넣어 인쇄할 때 남긴다"""
     seal = db.get(SchoolSeal, 1)
     if seal is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="올려 둔 직인 그림이 없습니다.")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="등록한 직인 그림이 없습니다.")
     return Response(content=seal.data, media_type=seal.content_type, headers={"Cache-Control": "no-store"})
 
 
@@ -109,7 +109,7 @@ def remove_seal(
 ):
     """직인 그림을 지운다. 지운 뒤의 서류에는 전처럼 '(직인)' 글자가 찍힌다. 접속기록 edit_settings"""
     if not delete_seal(db):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="올려 둔 직인 그림이 없습니다.")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="등록한 직인 그림이 없습니다.")
     db.add(AuditLog(counselor_id=counselor.id, action="edit_settings", target_type="settings", target_id=None, detail="직인 그림 삭제"))
     db.commit()
     return settings_out(db, counselor)
@@ -124,6 +124,6 @@ def use_seal(
     """직인 그림을 넣어 인쇄한다는 기록 한 줄. 화면이 인쇄 창을 열기 직전에 부르고, 이 기록이 남은 뒤에만 직인을 종이에 찍는다.
     접속기록 print_seal: 누가, 언제, 어느 서류에(덧붙임에 서류 이름). 인쇄 창에서 취소했는지는 프로그램이 알 수 없어, 창을 연 일을 기록한다"""
     if seal_values(db) is None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="올려 둔 직인 그림이 없습니다.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="등록한 직인 그림이 없습니다.")
     db.add(AuditLog(counselor_id=counselor.id, action="print_seal", target_type="settings", target_id=None, detail=body.document))
     db.commit()

@@ -148,7 +148,7 @@ def set_lan(body: LanIn, admin: Annotated[Counselor, Depends(require_admin)], db
 def download_stt(body: SttIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
     name = body.model or installer.stt_selected()
     if name not in engine.STT_MODELS:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="받을 수 있는 모델이 아닙니다(small, turbo, large-v3).")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="다운로드할 수 있는 모델이 아닙니다(small, turbo, large-v3).")
     started = installer.start_stt_download(name)
     if started:
         note(db, counselor, "stt_download", name)
@@ -173,7 +173,7 @@ def shutdown(request: Request):
 @router.post("/system/llm/download", response_model=StartedOut, status_code=status.HTTP_202_ACCEPTED)
 def download_llm(body: KeyIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
     if body.key not in engine.LLM_MODELS:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="받을 수 있는 모델이 아닙니다(경량, 균형, 고성능).")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="다운로드할 수 있는 모델이 아닙니다(경량, 균형, 고성능).")
     started = installer.start_llm_download(body.key)
     if started:
         note(db, counselor, "llm_download", body.key)
@@ -183,7 +183,7 @@ def download_llm(body: KeyIn, counselor: Annotated[Counselor, Depends(get_curren
 @router.post("/system/llm/select", response_model=AiState)
 def select_llm(body: KeyIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
     if body.key not in engine.LLM_MODELS or not engine.model_ready(body.key):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="아직 받지 않은 모델입니다. 먼저 받으세요.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="아직 다운로드하지 않은 모델입니다. 먼저 다운로드하세요.")
     engine.select_llm(body.key)
     note(db, counselor, "llm_select", body.key)
     return installer.ai_state()
@@ -211,7 +211,7 @@ def set_engine(body: EngineIn, counselor: Annotated[Counselor, Depends(get_curre
 @router.post("/system/stt/select", response_model=SttState)
 def select_stt(body: ModelIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
     if body.model not in engine.STT_MODELS or not engine.stt_ready(body.model):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="아직 받지 않은 모델입니다. 먼저 받으세요.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="아직 다운로드하지 않은 모델입니다. 먼저 다운로드하세요.")
     engine.save_selected(stt=body.model)
     stt.reset()
     note(db, counselor, "stt_select", body.model)
@@ -223,7 +223,7 @@ def remove_stt(model: str, counselor: Annotated[Counselor, Depends(get_current_c
     if model not in engine.STT_MODELS:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="없는 모델입니다.")
     if installer.stt_selected() == model:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="쓰는 모델은 지울 수 없습니다. 다른 모델을 먼저 고르세요.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="쓰는 모델은 삭제할 수 없습니다. 다른 모델을 먼저 고르세요.")
     shutil.rmtree(installer.STT_MODEL_DIR / model, ignore_errors=True)
     note(db, counselor, "stt_remove", model)
 

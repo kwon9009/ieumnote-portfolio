@@ -193,7 +193,7 @@ def import_students_csv(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error))
     except IntegrityError:  # 같은 순간 같은 자리가 먼저 들어갔다 — DB 유니크가 막았고 아무것도 들어가지 않았다. 빈 명단 줄을 없애는 길은 올리는 도중에 DB로 보내므로(import_students) 거기서 막힐 수도 있다
         db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="같은 자리가 방금 등록되었습니다. 명단을 다시 올려 주세요.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="같은 자리가 방금 등록되었습니다. 명단을 다시 업로드해 주세요.")
     return result
 
 

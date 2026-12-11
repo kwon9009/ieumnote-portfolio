@@ -226,7 +226,7 @@ def warnings_for(*texts: str) -> list[str]:
         for word in diagnosis_words(text):
             if word not in words:
                 words.append(word)
-    return [f"진단 표현이 섞여 있습니다. 관찰한 행동과 학생의 말로 고쳐 주세요: {', '.join(words)}"] if words else []
+    return [f"진단 표현이 섞여 있습니다. 관찰한 행동과 학생의 말로 수정해 주세요: {', '.join(words)}"] if words else []
 
 
 def draft(*, student: Student, memo: str, kind: str, neis_type: str | None, session: int | None, transcript: Transcript | None) -> dict:

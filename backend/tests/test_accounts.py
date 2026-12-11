@@ -101,7 +101,7 @@ def test_my_pin_first_with_password_then_with_the_current_pin(client, login_as):
     def said(response):
         return (response.status_code, response.json()["detail"])
 
-    assert said(remove("test-pass-1234")) == (422, "없앨 PIN이 없습니다.")
+    assert said(remove("test-pass-1234")) == (422, "삭제할 PIN이 없습니다.")
     assert said(put("wrong-password", "2580")) == (422, "계정 비밀번호가 맞지 않습니다.")
     assert said(put("test-pass-1234", "12")) == (422, "PIN은 숫자 4자리에서 6자리입니다.")
     assert said(put("test-pass-1234", "12a4")) == (422, "PIN은 숫자 4자리에서 6자리입니다.")

@@ -96,7 +96,7 @@ def stt_state() -> dict:
 def stt_download(job: Job, name: str) -> None:
     row = engine.STT_MODELS.get(name)
     if row is None:
-        raise ValueError(f"받을 수 있는 모델이 아닙니다: {name}")
+        raise ValueError(f"다운로드할 수 있는 모델이 아닙니다: {name}")
     target = STT_MODEL_DIR / name
     if (target / "model.bin").is_file():
         job.message = "이미 있습니다."
@@ -118,7 +118,7 @@ def stt_download(job: Job, name: str) -> None:
     finally:
         finished.set()
     if not (target / "model.bin").is_file():
-        raise RuntimeError("모델 파일이 받아지지 않았습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.")
+        raise RuntimeError("모델 파일이 다운로드되지 않았습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.")
     job.message = f"{row['label']} 모델을 다운로드했습니다. 축어록에서 바로 쓸 수 있습니다."
 
 
@@ -136,7 +136,7 @@ def llm_download(job: Job, key: str, start_engine: bool = True) -> None:
     """start_engine: 받은 뒤 고른 모델이면 엔진을 켠다(화면). 명령(model_cli)은 False — 서버가 켜질 때 켠다"""
     row = engine.LLM_MODELS.get(key)
     if row is None:
-        raise ValueError(f"받을 수 있는 모델이 아닙니다: {key}")
+        raise ValueError(f"다운로드할 수 있는 모델이 아닙니다: {key}")
     target = engine.model_file(key)
     if engine.model_ready(key):
         job.message = "이미 있습니다."
@@ -151,7 +151,7 @@ def llm_download(job: Job, key: str, start_engine: bool = True) -> None:
             size, head = 0, b""
         if size != row["size"] or head != engine.GGUF_MAGIC:
             target.unlink(missing_ok=True)
-            raise RuntimeError("받은 모델 파일이 온전하지 않습니다(크기, 형식). 인터넷 연결을 확인하고 다시 눌러 주세요.")
+            raise RuntimeError("다운로드한 모델 파일이 온전하지 않습니다(크기, 형식). 인터넷 연결을 확인하고 다시 눌러 주세요.")
         job.message = f"{row['label']} 모델을 다운로드했습니다."
     chosen = engine.selected()
     if chosen["llm"] is None or not engine.model_ready(chosen["llm"]):

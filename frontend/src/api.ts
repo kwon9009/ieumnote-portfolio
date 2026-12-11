@@ -320,7 +320,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, options:
 
     if (checkRestored(res)) {
         // 복구 전에 연 화면 — 헤더(AppLayout)가 '처음 화면으로'를 띄운다. 학생 화면엔 헤더가 없으니 학생 말투로 선생님을 부르게
-        throw new ApiError(409, getTestRun() !== null ? "잠시 멈췄어요. 선생님을 불러 주세요." : "이음노트를 백업 때로 되돌렸습니다. 헤더의 '처음 화면으로'를 눌러 다시 여세요.")
+        throw new ApiError(409, getTestRun() !== null ? "잠시 멈췄어요. 선생님을 불러 주세요." : "이음노트를 백업 시점으로 복원했습니다. 헤더의 '처음 화면으로'를 눌러 다시 여세요.")
     }
     if (res.status === 401) {
         // 토큰이 가짜거나 만료됨(8시간) → 로그인 화면으로 보내지 않는다 — 보내면 페이지를 새로 불러와 쓰던 글이 사라진다 (P5-3).
@@ -816,7 +816,7 @@ async function apiDownload(path: string, init: RequestInit): Promise<void> {
     }
     const res = await fetch(path, { ...init, headers })
     if (checkRestored(res)) {
-        throw new ApiError(409, "이음노트를 백업 때로 되돌렸습니다. 헤더의 '처음 화면으로'를 눌러 다시 여세요.")
+        throw new ApiError(409, "이음노트를 백업 시점으로 복원했습니다. 헤더의 '처음 화면으로'를 눌러 다시 여세요.")
     }
     if (res.status === 401) {
         if (getToken() === token) {

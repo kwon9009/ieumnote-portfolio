@@ -47,12 +47,12 @@ def test_catalog_and_selection(models_dir):
     engine.save_selected(llm="nope")
     assert engine.selected()["llm"] is None   # 모르는 키는 없는 것으로
     assert [row["key"] for row in engine.stt_models()] == ["small", "turbo", "large-v3"] and engine.stt_models()[0]["selected"]
-    assert "AI 모델을 아직 받지 않았습니다" not in (llm.status()["reason"] or "")   # 내장 엔진이 없으면 옛 길(바깥 서버) 문장
+    assert "AI 모델을 아직 다운로드하지 않았습니다" not in (llm.status()["reason"] or "")   # 내장 엔진이 없으면 옛 길(바깥 서버) 문장
 
 
 def test_fake_engine_start_and_stop(fake_engine, models_dir):
     assert engine.bundled() and engine.command("balanced")[1].endswith("fake_engine.py")
-    assert llm.status()["available"] is False and "아직 받지 않았습니다" in llm.status()["reason"]   # 고른 모델이 없다
+    assert llm.status()["available"] is False and "아직 다운로드하지 않았습니다" in llm.status()["reason"]   # 고른 모델이 없다
     engine.save_selected(llm="balanced")
     engine.start("balanced", wait=True)
     assert engine.running() and not engine.state()["loading"] and engine.state()["selected"] == "balanced"

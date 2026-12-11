@@ -135,7 +135,7 @@ def test_download_jobs(client, admin, installed, monkeypatch):
     assert engine.stt_ready("small") and (home / "models" / "small" / "model.bin").is_file()
 
     def fake_llm(job, key):
-        raise RuntimeError("받은 모델 파일이 온전하지 않습니다.")
+        raise RuntimeError("다운로드한 모델 파일이 온전하지 않습니다.")
     monkeypatch.setattr(installer, "llm_download", fake_llm)
     for _ in range(100):   # 앞 시험의 받기 작업이 아직 돌고 있으면 기다린다
         if not installer.llm_job.running:
@@ -147,4 +147,4 @@ def test_download_jobs(client, admin, installed, monkeypatch):
         if not state["job"]["running"]:
             break
         time.sleep(0.1)
-    assert state["job"]["error"] == "받은 모델 파일이 온전하지 않습니다." and state["job"]["done"] is False and state["ready"] is False
+    assert state["job"]["error"] == "다운로드한 모델 파일이 온전하지 않습니다." and state["job"]["done"] is False and state["ready"] is False

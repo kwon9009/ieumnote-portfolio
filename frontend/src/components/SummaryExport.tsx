@@ -50,7 +50,6 @@ function SummaryExport() {
 
   return (
     <>
-      <h3>실적 집계</h3>
       <PeriodPicker {...picker} />
       <p className="export-note">공식 실적 통계는 나이스 상담현황에서 만들어집니다. 이 집계는 나이스 업로드 내역과 대조하거나 상담 실적 수를 셀 때 씁니다.</p>
       {error && <p className="form-error">{error}</p>}

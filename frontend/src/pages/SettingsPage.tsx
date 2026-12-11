@@ -345,14 +345,14 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
         setPinError("")
         setPinDone("")
         if (!pinCurrent) {
-            setPinError(pinByPassword ? "계정 비밀번호를 넣고 'PIN 없애기'를 누르세요." : "지금 PIN을 넣고 'PIN 없애기'를 누르세요.")
+            setPinError(pinByPassword ? "계정 비밀번호를 넣고 'PIN 삭제'를 누르세요." : "지금 PIN을 넣고 'PIN 삭제'를 누르세요.")
             return
         }
         try {
             await removeMyPin(pinCurrent)
             setPinCurrent(""); setPinNew(""); setPinAgain(""); setPinForgot(false)
             setHasPin(false)
-            setPinDone("PIN을 없앴습니다. 잠금은 비밀번호로 풉니다.")
+            setPinDone("PIN을 삭제했습니다. 잠금은 비밀번호로 풉니다.")
         } catch (err) {
             setPinError(failText(err))
         }
@@ -655,7 +655,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
                         </div>
                         <div className="settings-actions">
                             <button type="submit" className="fill-button">{hasPin ? "변경" : "저장"}</button>
-                            {hasPin && <button type="button" className="line-button" onClick={dropPin}>PIN 없애기</button>}
+                            {hasPin && <button type="button" className="line-button" onClick={dropPin}>PIN 삭제</button>}
                             {hasPin && <button type="button" className="link-button" onClick={() => { setPinForgot(!pinForgot); setPinCurrent(""); setPinError("") }}>{pinForgot ? "지금 PIN으로" : "PIN을 잊었어요"}</button>}
                             <span className="muted" role="status">{pinDone}</span>
                         </div>

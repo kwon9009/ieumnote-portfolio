@@ -125,7 +125,7 @@ def create_session(
     year = current_school_year()
     roster = class_roster(db, counselor.id, year, body.grade, body.class_no)
     if not roster:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{body.grade}학년 {body.class_no}반의 명단이 없습니다. 학생 목록에서 명단(CSV)을 먼저 올려 주세요.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{body.grade}학년 {body.class_no}반의 명단이 없습니다. 학생 등록에서 명단(CSV)을 먼저 업로드해 주세요.")
     # 일부만 고른 세션 (F25-i, 결정 149): 고른 학생은 모두 그 반의 학생이어야 한다. 반 전원을 골랐으면 반 전체로 연다(줄을 만들지 않는다)
     picked: set[int] = set()
     if body.student_ids is not None:

@@ -185,7 +185,6 @@ function RecordExport() {
 
   return (
     <>
-      <h3>학생별 상담기록</h3>
       <StudentPick onPick={setStudent} />
       {student !== null && (
         <div className="export-period" role="group" aria-label="기간">

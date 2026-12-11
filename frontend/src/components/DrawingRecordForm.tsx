@@ -248,7 +248,7 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
                 {(shown || (slot.existing && !slot.removed)) && (
                   <div className="drawing-slot-actions">
                     <label className="link-button">변경<input type="file" accept="image/*" hidden onChange={(e) => { pick(part, e.target.files?.[0]); e.target.value = "" }} /></label>
-                    <button type="button" className="link-button" onClick={() => clear(part)}>떼기</button>
+                    <button type="button" className="link-button" onClick={() => clear(part)}>삭제</button>
                   </div>
                 )}
               </div>

@@ -978,8 +978,8 @@ def test_a_run_with_a_saved_answer_or_already_submitted_is_kept(client, login_as
     responses = [delete_run(client, me, run_id) for run_id in (answered, skipped, done)]
 
     assert [(response.status_code, response.json()["detail"]) for response in responses] == [
-        (409, "답이 저장된 검사는 지울 수 없습니다. 이어서 입력하거나 그대로 두세요."),
-        (409, "답이 저장된 검사는 지울 수 없습니다. 이어서 입력하거나 그대로 두세요."),
+        (409, "답이 저장된 검사는 삭제할 수 없습니다. 이어서 입력하거나 그대로 두세요."),
+        (409, "답이 저장된 검사는 삭제할 수 없습니다. 이어서 입력하거나 그대로 두세요."),
         (409, "이미 제출한 검사입니다."),
     ]
     assert sorted(run["id"] for run in history_of(client, me).json()["runs"]) == sorted([answered, skipped, done])
@@ -1046,7 +1046,7 @@ def test_an_answer_saved_just_before_the_delete_keeps_the_run(client, login_as, 
     finally:
         student_screen.dispose()
 
-    assert (response.status_code, response.json()["detail"]) == (409, "답이 저장된 검사는 지울 수 없습니다. 이어서 입력하거나 그대로 두세요.")
+    assert (response.status_code, response.json()["detail"]) == (409, "답이 저장된 검사는 삭제할 수 없습니다. 이어서 입력하거나 그대로 두세요.")
     assert saved_run(db, run_id).responses == answer_from_student
     assert delete_logs(db) == []
 

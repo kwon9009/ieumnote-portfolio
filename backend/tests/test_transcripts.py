@@ -218,7 +218,7 @@ def test_requeue_pending_on_startup(client, login_as, engine, db):
     db.commit()
     assert stt.requeue_pending(db) == 1
     db.refresh(a), db.refresh(b)
-    assert a.status == "queued" and a.progress == 0 and b.status == "failed" and "다시 올려" in b.error
+    assert a.status == "queued" and a.progress == 0 and b.status == "failed" and "다시 업로드해" in b.error
 
 
 def test_typed_segments_and_flags():

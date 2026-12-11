@@ -153,7 +153,6 @@ function CertificateExport() {
 
   return (
     <>
-      <h3>상담 사실 확인서</h3>
       <StudentPick onPick={onPick} />
       {student !== null && form !== null && (
         <>

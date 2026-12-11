@@ -182,7 +182,7 @@ try {
   const after = (await mine()).filter((row) => found.some((one) => one.row.id === row.id))
   const where = (one) => { const row = after.find((r) => r.id === one.row.id); return row ? [row.school_year, row.display_code, row.status, row.latest_case?.id ?? null] : null }
   check("올리면 세 학생이 같은 학생(같은 번호)으로 새 학년도의 새 자리에 있고 케이스가 그대로 붙어 있다. 명단에 새 줄은 생기지 않는다",
-    done.done === "0명을 명단에 넣었습니다. 3명을 지난해 학생과 연결했습니다. 0명 이미 있음, 0건 겹침. 학급 실시는 검사 시작의 학급 실시에서 엽니다." && done.error === null && done.rows.length === 0
+    done.done === "0명을 명단에 넣었습니다. 3명을 지난해 학생과 연결했습니다. 0명 이미 있음, 0건 겹침. 학급 실시는 학급 검사에서 엽니다." && done.error === null && done.rows.length === 0
       && found.every((one) => same(where(one), [NEXT, code(one.to), "enrolled", one.row.latest_case?.id ?? null])), { done: done.done, error: done.error, after: found.map(where) })
 
   // 다시 올리면 넣을 것이 없다. 졸업 처리만 고르면 버튼이 '졸업 처리'로 바뀐다(누르지 않는다)

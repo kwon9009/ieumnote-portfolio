@@ -82,7 +82,7 @@ function sheetWhen(detail: RunDetail): string {
 
 // 인쇄할 때만 나오는 서류 (F22-i): 결과 화면을 인쇄하면 화면 대신 이 양식이 찍힌다. 케이스의 서류(CaseSheet)와 같은 모양이다.
 // 제목은 가운데, 비슷한 항목은 표 하나로 묶는다(누구의 어떤 검사인지, 결과, 문항별 응답). 이름 칸은 가운데에 옅은 바탕이고 세로선은 표마다 같은 자리다.
-// 칸의 이름은 결과 화면과 실적 내보내기의 검사 결과 파일에 있는 말 그대로다. 날짜는 연도까지 적는다.
+// 칸의 이름은 결과 화면과 서류의 검사 결과 파일에 있는 말 그대로다. 날짜는 연도까지 적는다.
 // 맨 위 표의 성명, 학년/반, 검사일시는 교육부 Wee 가이드 [서식 7] 심리평가 보고서(예시)의 칸 이름이다 (F22-j).
 // 화면에서는 숨기고(index.css의 화면 규칙 21번) 종이에서는 화면 쪽을 뺀다(인쇄 블록의 끝)
 function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }: {
@@ -183,7 +183,7 @@ function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }:
   )
 }
 
-const RESULT_PARENTS = [HOME, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f) — 실적 내보내기 같은 메뉴 화면에서 왔으면 그 학생 화면으로
+const RESULT_PARENTS = [HOME, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f). 서류 같은 메뉴 화면에서 왔으면 그 학생 화면으로
 
 // 검사 결과 상세(④) — design/RunDetail.dc.html. 상담사용: 문항별 응답 · 점수 · 학생의 말, 총점 · 구간, 위기 알림, 권고
 // 지난 회차 비교 · 추이 그래프(4-3) · 상담사 메모는 P4에서 (알림 확인 처리는 4-2에서 들어옴)
@@ -297,7 +297,7 @@ function RunResultPage() {
 
   return (
     <section className="result">
-      {/* '돌아가기'는 제목 줄 위에 (F22-e): 케이스, 학생 등록, 검사 시작 화면과 같은 자리 */}
+      {/* '돌아가기'는 제목 줄 위에 (F22-e): 케이스, 학생 등록, 개인 검사 화면과 같은 자리 */}
       <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       {/* 인쇄용 서류 (F22-i): 화면에는 보이지 않고 종이에만 찍힌다 */}
       <ResultSheet detail={detail} alertLevel={alertLevel} groupNote={groupNote} seenCount={seenCount} skippedCount={skippedCount} />
@@ -394,7 +394,7 @@ function RunResultPage() {
                     </span>
                   </span>
                   {/* 아직이면 '확인' 버튼을 줄의 끝에 둔다 (F24-a, 결정 136). 알림 한 줄에 버튼은 이것 하나: 이어서 할 면담(P4 Screener)으로 가는 버튼은 뺐다(요구 사항 2026-11-26).
-                      서버는 알림에 next_interview를 그대로 싣는다. 면담은 메뉴의 '검사 시작'에서 연다 */}
+                      서버는 알림에 next_interview를 그대로 싣는다. 면담은 메뉴의 '개인 검사'에서 연다 */}
                   {alert.acknowledged_at === null && (
                     <button type="button" className="line-button ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인</button>
                   )}

@@ -8,6 +8,7 @@ import { Link, useLocation } from "react-router"
 // - IBM Carbon UI shell left panel: "Both links and sub-menus can be used in the side-nav and may be mixed together.",
 //   "Sub-menus are denoted with a chevron and expand when clicked, pushing the other items down in the panel."
 // 묶음은 처음에 모두 펼쳐져 있다(창이 낮아 메뉴가 넘치면 서류만 접어 둔다). 접은 묶음은 이 브라우저에 기억하고, 그 묶음의 화면에 들어가면 펼쳐 보인다(나가면 다시 접힌다).
+// 메뉴가 창보다 길어 굴러갈 때는 지금 화면의 묶음이, 묶음을 눌러 펼쳤을 때는 그 묶음이 메뉴 안에 보이게 메뉴가 굴러간다(아래 reveal, F25-w).
 // 메뉴를 접었을 때(그림만 보이는 폭)는 묶음의 그림을 누르면 하위 메뉴가 그 옆에 창으로 뜬다. 알림 창, 관리 창과 같은 틀이고 한 번에 하나만 열린다(AppLayout)
 export type NavGroupKey = "students" | "tests" | "docs"
 
@@ -19,7 +20,8 @@ type Leaf = {
 }
 type Group = { key: NavGroupKey; label: string; items: Leaf[] }
 
-// 서류는 한 화면(/exports)의 탭이다. 고른 탭은 주소의 ?tab= 에 있고, 값이 없거나 모르는 값이면 첫 탭(나이스 업로드)이다
+// 서류 묶음의 화면들은 주소 하나(/exports)를 함께 쓴다. 고른 서류는 주소의 ?tab= 에 있고, 값이 없거나 모르는 값이면 나이스 업로드다.
+// 화면의 제목은 여기 적은 메뉴의 이름과 같다 (F25-w, 결정 161): 이름을 바꾸면 그 화면의 제목과 pageTitle.ts도 함께 바꾼다(backend/tests/test_screen_names.py가 견준다)
 const DOC_TABS = ["ledger", "record", "certificate", "results", "summary"]
 const onDocs = (...tabs: string[]) => (path: string, tab: string | null) => path === "/exports" && tabs.includes(tab ?? "")
 
@@ -75,6 +77,28 @@ function savedCollapsed(): NavGroupKey[] {
   return fits ? [] : ["docs"]
 }
 
+// 메뉴가 창보다 길어 굴러갈 때, 그 줄이 든 묶음(이름 줄과 그 아래 줄 모두)이 메뉴 안에 보이게 메뉴만 굴린다 (F25-w).
+// 서류 화면의 탭 줄을 없앤 뒤로는 메뉴가 서류 사이를 오가는 하나뿐인 길인데, 노트북 높이의 창(1536x730, 1366x650)에서는 서류의 줄 다섯이 모두 메뉴 아래로 숨어 있었다.
+// 따른 문서는 위와 같은 KRDS 사이드 메뉴다: "긴 계층 구조를 한 번에 표시할 경우 정보가 복잡해지며 사용자가 뷰포트 바깥에 제공된 링크를 놓칠 수 있다."
+// 굴리는 방법은 그 문서에 없어 직접 정했다: 이미 보이면 그대로 두고, 가려져 있으면 보일 만큼만 옮긴다. 묶음이 메뉴보다 길면 그 줄만 보이게 한다.
+// 화면은 굴리지 않는다: scrollIntoView는 메뉴 밖의 화면까지 굴릴 수 있어 쓰지 않고 메뉴의 scrollTop만 옮긴다 (e2e/icons.mjs가 본다)
+function reveal(nav: HTMLElement | null, row: HTMLElement | null | undefined) {
+  if (!nav || !row) {
+    return
+  }
+  const frame = nav.getBoundingClientRect()
+  const group = row.closest(".nav-group")?.getBoundingClientRect()
+  const target = group && group.height <= frame.height ? group : row.getBoundingClientRect()
+  if (target.height === 0) {
+    return // 접힌 묶음 안의 줄처럼 그려지지 않은 것은 자리가 없다
+  }
+  if (target.bottom > frame.bottom) {
+    nav.scrollTop += Math.ceil(target.bottom - frame.bottom)
+  } else if (target.top < frame.top) {
+    nav.scrollTop -= Math.ceil(frame.top - target.top)
+  }
+}
+
 function NavMenu({ navOpen, flyout, onFlyout, onLeave }: {
   navOpen: boolean // 메뉴를 펼쳤는가. 접으면 그림만 보인다
   flyout: NavGroupKey | null // 접힌 메뉴에서 하위 메뉴 창을 띄운 묶음
@@ -93,6 +117,8 @@ function NavMenu({ navOpen, flyout, onFlyout, onLeave }: {
   }
   const heads = useRef<Partial<Record<NavGroupKey, HTMLButtonElement | null>>>({})
   const panel = useRef<HTMLUListElement>(null)
+  const box = useRef<HTMLElement>(null) // 메뉴 상자. 목록이 창보다 길면 이 안에서 굴러간다
+  const [opened, setOpened] = useState<{ key: NavGroupKey } | null>(null) // 사용자가 방금 눌러 펼친 묶음. 누를 때마다 새 값이라 같은 묶음을 다시 펼쳐도 아래 효과가 돈다
   const floating = navOpen ? null : flyout
 
   const isOpen = (key: NavGroupKey) => (key === current ? closedHere !== key : !collapsed.includes(key))
@@ -102,12 +128,36 @@ function NavMenu({ navOpen, flyout, onFlyout, onLeave }: {
     const next = open ? [...collapsed.filter((one) => one !== key), key] : collapsed.filter((one) => one !== key)
     setCollapsed(next)
     setClosedHere(open && key === current ? key : null)
+    if (!open) {
+      setOpened({ key })
+    }
     try {
       localStorage.setItem(GROUPS_KEY, JSON.stringify(next))
     } catch {
       // 못 적어도 이번 화면에서는 바뀐다
     }
   }
+
+  // 화면을 옮기면(주소로 들어와도) 지금 화면의 묶음이 메뉴 안에 보이게 한다. 메뉴를 접었다 펴도 다시 본다.
+  // 메뉴 상자의 크기가 바뀔 때도 다시 본다: 아래의 이름 버튼은 로그인한 사람을 불러온 뒤에 생겨 메뉴가 그만큼 줄고(처음 한 번만 보면 마지막 줄들이 다시 가려진다), 창 크기를 바꿔도 그렇다
+  useLayoutEffect(() => {
+    const nav = box.current
+    if (!nav) {
+      return
+    }
+    const show = () => reveal(nav, nav.querySelector<HTMLElement>('a[aria-current="page"]'))
+    show()
+    const watcher = new ResizeObserver(show)
+    watcher.observe(nav)
+    return () => watcher.disconnect()
+  }, [pathname, tab, navOpen])
+
+  // 묶음의 이름 줄을 눌러 펼치면 그 아래 줄들이 메뉴 안에 보이게 한다
+  useLayoutEffect(() => {
+    if (opened) {
+      reveal(box.current, heads.current[opened.key])
+    }
+  }, [opened])
 
   // 하위 메뉴 창의 자리: 누른 그림의 높이에서 시작하고, 화면 아래로 넘치면 위로 올린다
   useLayoutEffect(() => {
@@ -168,7 +218,7 @@ function NavMenu({ navOpen, flyout, onFlyout, onLeave }: {
           onClick={(event) => {
             onLeave(event)
             if (!event.defaultPrevented && floating !== null) {
-              onFlyout(null) // 같은 화면의 다른 탭으로 갈 때는 주소의 앞부분이 같아 창이 저절로 닫히지 않는다
+              onFlyout(null) // 서류에서 다른 서류로 갈 때는 주소의 앞부분(/exports)이 같아 창이 저절로 닫히지 않는다
             }
           }}
         >
@@ -179,7 +229,7 @@ function NavMenu({ navOpen, flyout, onFlyout, onLeave }: {
   }
 
   return (
-    <nav className="app-nav" aria-label="주 메뉴">  {/* 이름: 홈에 페이지 번호(nav)가 여럿이라 낭독기 목록에서 구별되게 (F4-2) */}
+    <nav ref={box} className="app-nav" aria-label="주 메뉴">  {/* 이름: 홈에 페이지 번호(nav)가 여럿이라 낭독기 목록에서 구별되게 (F4-2) */}
       <ul>
         {MENU.map((one) => {
           if (!("items" in one)) {

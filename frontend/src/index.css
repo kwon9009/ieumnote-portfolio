@@ -4353,7 +4353,7 @@ p.assess-sheet {
   margin: 15mm;
 }
 
-/* ── 실적 내보내기 (F9-b, 결정 56): '관리' 창에서 여는 화면. 나이스 업로드 파일 — 기간 선택 버튼 · 값 셋(접힘) · 줄 표 · 내려받기 · 올렸음 ── */
+/* ── 서류 화면 (F9-b, 결정 56. F25-w 전의 이름은 '실적 내보내기'): 왼쪽 메뉴의 서류 묶음이 여는 화면들. 아래는 나이스 업로드의 기간 선택 버튼, 값 셋(접힘), 줄 표, 다운로드, 업로드 완료 처리 ── */
 .exports {
   max-width: 1100px;
   margin: 0 auto;
@@ -4371,11 +4371,6 @@ p.assess-sheet {
   margin: 0;
 }
 
-.exports h3 {
-  margin: 22px 0 10px;
-  font-size: calc(17px + var(--type-up));
-}
-
 .export-period {
   display: flex;
   flex-wrap: wrap;
@@ -4391,7 +4386,7 @@ p.assess-sheet {
   font-size: calc(14.5px + var(--type-up));
 }
 
-/* 나이스 업로드 파일 탭 (F24-a): 상태 필터('미업로드') 옆의 기간 묶음(버튼 둘과 날짜 칸). 종류가 다른 필터라 사이를 한 칸 더 띄운다 */
+/* 나이스 업로드 화면 (F24-a): 상태 필터('미업로드') 옆의 기간 묶음(버튼 둘과 날짜 칸). 종류가 다른 필터라 사이를 한 칸 더 띄운다 */
 .export-period-set {
   display: flex;
   flex-wrap: wrap;
@@ -4477,7 +4472,7 @@ p.assess-sheet {
   white-space: nowrap;
 }
 
-/* 탭 줄 (F9-b-②): 나이스 업로드 파일 · 상담관리대장 · 위기 학생 명단 — 고른 탭만 아래에 */
+/* 서류 둘 사이를 고르는 버튼 줄 (F9-b-②, F25-w): '상담기록과 확인서' 화면에만 있다(학생별 상담기록, 상담 사실 확인서). 고른 서류만 아래에 보인다 */
 .export-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -7111,7 +7106,7 @@ p.assess-sheet {
     background: var(--paper);
   }
 
-  /* 15. 실적 내보내기: 서류 종류는 밑줄 탭, 기간은 선택 버튼 */
+  /* 15. 서류 화면: 서류 둘 사이를 고르는 줄은 밑줄 탭, 기간은 선택 버튼 */
   .export-tabs {
     display: flex;
     flex-wrap: wrap;
@@ -8168,7 +8163,7 @@ p.assess-sheet {
    따른 문서: KRDS 사이드 메뉴("메뉴의 계층 구조를 명확하게 구분하여 표현한다.", 방법으로 "들여쓰기, 배경 구분 등의 방식"을 든다),
    IBM Carbon UI shell left panel("Sub-menus are denoted with a chevron and expand when clicked, pushing the other items down in the panel.").
    하위 링크는 그림 없이 윗줄의 글자에 맞춰 들여쓴다(링크 줄의 빈 ::before 칸이 그 들여쓰기다). 묶음의 이름 줄은 링크 줄과 같은 모양의 버튼이고 오른쪽 끝에 꺾쇠가 있다.
-   목록이 화면보다 길면 메뉴만 굴러가고, 아래의 알림, 이름, 잠금, 로그아웃은 제자리에 있다 */
+   목록이 화면보다 길면 메뉴만 굴러가고, 아래의 알림, 이름, 잠금, 로그아웃은 제자리에 있다. 지금 화면의 묶음은 메뉴 안에 보이게 굴러가 있다(NavMenu.tsx의 reveal, F25-w) */
 @media screen {
   .app-nav {
     flex: 1 1 auto;
@@ -8507,7 +8502,7 @@ p.assess-sheet {
     box-shadow: none;
   }
 
-  /* 실적 내보내기 (F9-b-②): 장(대장 · 기록 · 확인서)만 — 머리 · 탭 · 기간 · 버튼 · 적는 칸 · 나이스 표는 뺀다 */
+  /* 서류 화면 (F9-b-②): 장(대장, 기록, 확인서)만 찍는다. 제목, 서류를 고르는 버튼 줄, 기간, 버튼, 적는 칸, 나이스 표는 뺀다 */
   .exports > :not(.ledger-sheet, .doc-sheet),
   .export-table {
     display: none !important;

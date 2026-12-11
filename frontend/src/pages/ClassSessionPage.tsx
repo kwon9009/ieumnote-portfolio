@@ -70,7 +70,7 @@ function ClassSessionPage() {
   return (
     <section className="code-page class-session">
       {/* '돌아가기'는 제목 줄 위에 (F22-e) */}
-      <Link to="/assess/class" className="link-button">← 학급 실시로</Link>
+      <Link to="/assess/class" className="link-button">← 학급 검사로</Link>
       <div className="paper-head">
         <h2>{session.label} {session.assessment_name} 학급 실시</h2>
       </div>

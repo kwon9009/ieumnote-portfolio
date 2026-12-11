@@ -307,7 +307,7 @@ def test_admin_picks_a_group_and_the_pair_must_match(client, login_as):
     assert on_student.status_code == 422 and "상담일지에 적습니다" in on_student.json()["detail"]
     other = create(client, me, kind="other", starts_at=at(0, 9).isoformat(), title="교무실 회의").json()
     on_other = client.patch(f"/api/schedule/{other['id']}", json={"minutes": 30}, headers=me)
-    assert on_other.status_code == 422 and "나이스에 올리지 않습니다" in on_other.json()["detail"]
+    assert on_other.status_code == 422 and "나이스에 업로드하지 않습니다" in on_other.json()["detail"]
     assert client.patch(f"/api/schedule/{other['id']}", json={"status": "done"}, headers=me).status_code == 200   # 나이스 칸 없이 완료는 그대로
     too_long = client.patch(f"/api/schedule/{admin['id']}", json={"neis_line": "가" * 201}, headers=me)
     assert too_long.status_code == 422

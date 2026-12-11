@@ -218,11 +218,11 @@ def parse_workbook(data: bytes, filename: str = "") -> dict[str, Any]:
     if len(data) > MAX_BYTES:
         raise WorkbookError(["파일이 너무 큽니다 (1MB까지)."])
     if data[:2] != b"PK":
-        raise WorkbookError(["엑셀 파일(.xlsx)만 올릴 수 있습니다. 양식을 내려받아 채워 주세요."])
+        raise WorkbookError(["엑셀 파일(.xlsx)만 업로드할 수 있습니다. 양식을 다운로드해 채워 주세요."])
     try:
         book = load_workbook(BytesIO(data), read_only=True, data_only=True)
     except Exception:   # 깨진 zip · 엑셀이 아닌 zip — openpyxl의 예외 종류가 여럿이라 하나로 받는다
-        raise WorkbookError(["엑셀 파일을 읽을 수 없습니다. 양식을 내려받아 채워 주세요."]) from None
+        raise WorkbookError(["엑셀 파일을 읽을 수 없습니다. 양식을 다운로드해 채워 주세요."]) from None
     sheets = {name.strip(): book[name] for name in book.sheetnames}
     problems: list[str] = []
     out: dict[str, Any] = {"name": None, "full_name": None, "topic": None, "target": None, "minutes": None, "instruction": None, "scale": [], "items": [], "notes": []}
@@ -265,7 +265,7 @@ def parse_workbook(data: bytes, filename: str = "") -> dict[str, Any]:
 
     items = sheets.get("문항")
     if items is None:
-        problems.append("'문항' 시트가 없습니다. 양식을 내려받아 채워 주세요.")
+        problems.append("'문항' 시트가 없습니다. 양식을 다운로드해 채워 주세요.")
     else:
         values = {option["value"] for option in out["scale"]}
         for line, row in enumerate(items.iter_rows(values_only=True), start=1):

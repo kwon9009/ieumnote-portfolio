@@ -72,7 +72,7 @@ def status() -> dict:
                 "reason": "음성 인식 패키지(faster-whisper)가 설치되지 않았습니다. backend 폴더에서 .venv\\Scripts\\python.exe -m pip install -r requirements.txt 를 실행하세요."}
     if model_path() is None:
         return {"available": False, "model": current_model(),
-                "reason": f"음성 인식 모델({current_model()})이 아직 없습니다. 설정의 음성 인식에서 모델을 받으세요(개발 PC는 python -m app.stt_download)."}
+                "reason": f"음성 인식 모델({current_model()})이 아직 없습니다. 설정의 음성 인식에서 모델을 다운로드하세요(개발 PC는 python -m app.stt_download)."}
     return {"available": True, "model": current_model(), "reason": None}
 
 
@@ -233,13 +233,13 @@ def plain_reason(error: Exception) -> str:
     if isinstance(error, EngineError):
         return str(error)[:200]
     if isinstance(error, DecryptError):
-        return "음성 파일을 풀 수 없습니다. DATA_KEY가 이 DB의 키인지 확인한 뒤 다시 올려 주세요."
+        return "음성 파일을 풀 수 없습니다. DATA_KEY가 이 DB의 키인지 확인한 뒤 다시 업로드해 주세요."
     name = type(error).__name__
     module = type(error).__module__ or ""
     if module.startswith("av") or name in ("InvalidDataError", "FFmpegError", "ValueError", "EOFError"):
-        return "음성 파일을 읽지 못했습니다. m4a, mp3, wav 녹음 파일인지 확인한 뒤 다시 올려 주세요."
+        return "음성 파일을 읽지 못했습니다. m4a, mp3, wav 녹음 파일인지 확인한 뒤 다시 업로드해 주세요."
     if isinstance(error, MemoryError):
-        return "메모리가 모자라 변환하지 못했습니다. 다른 프로그램을 닫거나 파일을 나눠 올려 주세요."
+        return "메모리가 모자라 변환하지 못했습니다. 다른 프로그램을 닫거나 파일을 나눠 업로드해 주세요."
     return "변환 중 오류가 났습니다. 다시 시도하고, 반복되면 서버 기록을 확인해 주세요."
 
 
@@ -252,7 +252,7 @@ def requeue_pending(db: Session) -> int:
             _queue.put(transcript.id)
             count += 1
         else:
-            transcript.status, transcript.error = "failed", "서버가 꺼져 변환이 멈췄고 음성 파일이 없습니다. 다시 올려 주세요."
+            transcript.status, transcript.error = "failed", "서버가 꺼져 변환이 멈췄고 음성 파일이 없습니다. 다시 업로드해 주세요."
     db.commit()
     if count:
         log.info("멈췄던 축어록 변환 %d건을 다시 줄에 넣었습니다", count)

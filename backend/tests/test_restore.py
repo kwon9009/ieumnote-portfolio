@@ -549,7 +549,7 @@ def test_screen_opened_before_the_restore_cannot_save(made, capsys, monkeypatch)
     [(restored,)] = raw(db_file, "SELECT max(created_at) FROM audit_logs WHERE action = 'restore_db'")
     with served(db_file, monkeypatch) as client:
         stale = client.post("/api/cases/2/notes", json=note, headers={**auth, restore_mark.HEADER: before})
-        assert stale.status_code == 409 and "백업 때로 되돌려" in stale.json()["detail"] and stale.headers[restore_mark.HEADER] == restored
+        assert stale.status_code == 409 and "백업 시점으로 복원해" in stale.json()["detail"] and stale.headers[restore_mark.HEADER] == restored
         relogin = {"Authorization": f"Bearer {create_access_token(1)}", restore_mark.HEADER: before}   # 잠금을 풀고 새로 받은 토큰
         assert client.post("/api/cases/2/notes", json=note, headers=relogin).status_code == 409
         assert raw(db_file, "SELECT count(*) FROM session_notes WHERE case_id = 2") == [(0,)]

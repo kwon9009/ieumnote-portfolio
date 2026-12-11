@@ -71,6 +71,15 @@ try {
   await press(byText(".trouble .fill-button", "다시 불러오기"), "다시 불러오기")
   check("'다시 불러오기'를 누르면 화면을 새로 불러와 다시 열린다", await waitFor("!!document.querySelector('.student-table') && !document.querySelector('.trouble')", 10000), await lines(".app-main"))
 
+  // 1-b. 서류 화면들은 주소의 앞부분(/exports)이 같고 ?tab= 만 다르다. 한 서류를 그리지 못해도 메뉴의 다른 서류를 누르면 안내가 걷혀야 한다 (F25-w).
+  // 전에는 안내를 걷는 기준이 주소의 앞부분뿐이라, 다른 서류를 눌러도 주소와 탭의 글만 바뀌고 안내가 그대로였다
+  const ledger = await wrong("/api/exports/ledger[?]", { unexpected: true })
+  await go("/exports?tab=ledger"); const ledgerDown = await waitFor("!!document.querySelector('.trouble')")
+  await press(byText(".app-nav a", "실적 집계"), "메뉴 실적 집계")
+  const moved = await waitFor("!document.querySelector('.trouble') && document.querySelector('.app-main h2')?.innerText.trim() === '실적 집계'")
+  check("서류 화면 하나를 그리지 못해도 메뉴의 다른 서류를 누르면 안내가 걷히고 그 서류가 열린다", ledgerDown && moved, { ledgerDown, moved, main: await lines(".app-main") })
+  await restore(ledger)
+
   // 2. 상담사 PC의 화면 실시
   const first = await start()
   const form = await wrong(`/api/runs/${first.id}/form`, first.broken)

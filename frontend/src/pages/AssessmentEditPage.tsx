@@ -7,7 +7,7 @@ import { LICENSE_BASIS_HINT, LICENSE_BASIS_LABEL, LICENSE_SOURCE_LABEL, REGISTRY
 import type { LicenseSource, RegistryBand, RegistryIn, RegistryItemIn, RegistryOption, RegistryOut, RegistryStatus } from "../types"
 
 // 검사 등록기 (F11, 결정 79 — 시안 ⑥ 등록기 · ⑧ 가져오기): 기본 정보 → 보기 → 문항 → 채점 → 사용권 → 공개 범위. 엑셀 양식으로 보기 · 문항을 채울 수 있다(가져오기는 입력 보조).
-// 초안은 비어 있어도 저장되고, '등록'은 정의 · 사용권 검사를 지나야 검사 시작 목록에 든다. 실시 기록이 생기면 문항 · 보기 · 채점은 잠긴다(이미 나온 결과가 그 정의로 읽힌다).
+// 초안은 비어 있어도 저장되고, '등록'은 정의와 사용권 검사를 지나야 개인 검사의 검사 목록에 든다. 실시 기록이 생기면 문항, 보기, 채점은 잠긴다(이미 나온 결과가 그 정의로 읽힌다).
 // 남이 등록한 검사는 보기만. 기본 제공 검사는 이 화면에 없다(data/assessments 파일이 기준)
 // 등록을 거절하는 문장은 서버가 칸 이름과 함께 주고(ApiError.fields), 브라우저의 칸별 안내처럼 그 칸 아래에 하나씩 띄운다 — 고치기 시작하면 그 칸의 문장은 지워진다.
 // 어느 칸도 아닌 문장(definition)만 버튼 아래 한 줄
@@ -153,7 +153,7 @@ function AssessmentEditPage() {
     try {
       const result = detail === null ? await createRegistry(body(nextStatus)) : await updateRegistry(detail.id, body(nextStatus))
       fill(result)
-      setSaved(nextStatus === "active" ? (status === "active" ? "저장했습니다." : "등록했습니다. 검사 시작 목록에 보입니다.") : nextStatus === "retired" ? "사용 중지했습니다." : "초안을 저장했습니다.")
+      setSaved(nextStatus === "active" ? (status === "active" ? "저장했습니다." : "등록했습니다. 개인 검사의 검사 목록에 보입니다.") : nextStatus === "retired" ? "사용 중지했습니다." : "초안을 저장했습니다.")
       if (detail === null) {
         navigate(`/assessments/${result.id}`, { replace: true })
       }

@@ -483,6 +483,6 @@ def delete_run(
     )
     if deleted == 0:
         db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="답이 저장된 검사는 지울 수 없습니다. 이어서 입력하거나 그대로 두세요.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="답이 저장된 검사는 삭제할 수 없습니다. 이어서 입력하거나 그대로 두세요.")
     db.add(AuditLog(counselor_id=counselor.id, action="delete_run", target_type="run", target_id=run.id))
     db.commit()

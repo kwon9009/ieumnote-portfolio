@@ -110,7 +110,7 @@ def test_update_keeps_kind_and_guards_layout_with_images(client, login_as, db):
     assert client.patch(f"/api/drawing-records/{record['id']}", json={**BODY, "kind": "kfd", "layout": "single"}, headers=me).status_code == 422   # 검사 종류는 못 바꾼다
     assert attach(client, me, record["id"], "house").status_code == 201
     blocked = client.patch(f"/api/drawing-records/{record['id']}", json={**BODY, "layout": "combined"}, headers=me)
-    assert blocked.status_code == 422 and "먼저 지워" in blocked.json()["detail"]   # 개별형 그림이 붙어 있으면 통합형으로 못 바꾼다
+    assert blocked.status_code == 422 and "먼저 삭제해" in blocked.json()["detail"]   # 개별형 그림이 붙어 있으면 통합형으로 못 바꾼다
     db.expire_all()
     assert db.get(DrawingRecord, record["id"]).layout == "separate"
 

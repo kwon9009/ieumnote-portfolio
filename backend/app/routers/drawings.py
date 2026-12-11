@@ -143,9 +143,9 @@ def update_drawing_record(
     """고친다 — 칸 전부를 다시 받는다(양식 하나가 통째로 온다). 검사 종류는 못 바꾸고, 그림 방식은 붙인 그림이 그 방식에 맞을 때만."""
     _check_date(body.tested_on)
     if body.kind != record.kind:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="검사 종류는 바꿀 수 없습니다. 새로 기록해 주세요.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="검사 종류는 변경할 수 없습니다. 새로 기록해 주세요.")
     if any(image.part not in IMAGE_PARTS[body.layout] for image in record.images):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="그림 방식을 바꾸려면 붙인 그림을 먼저 지워 주세요.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="그림 방식을 변경하려면 붙인 그림을 먼저 삭제해 주세요.")
     _apply(record, body)
     record.updated_at = now_kst()
     db.add(AuditLog(counselor_id=counselor.id, action="update_drawing", target_type="drawing", target_id=record.id))
@@ -180,7 +180,7 @@ def add_drawing_image(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="이 그림 방식에 없는 자리입니다.")
     data = file.file.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
-        raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=f"그림 파일이 큽니다({MAX_IMAGE_MB}MB까지). 사진을 줄여 올려 주세요.")
+        raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=f"그림 파일이 큽니다({MAX_IMAGE_MB}MB까지). 사진을 줄여 업로드해 주세요.")
     media_type = image_type(data)
     if media_type is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="JPG, PNG, WEBP 그림 파일만 붙일 수 있습니다.")
