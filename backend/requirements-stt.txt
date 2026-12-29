@@ -1,0 +1,4 @@
+# 음성 인식(축어록)까지 쓰는 설치: 개발 PC, 시연 서버, 설치형. 체험판(Vercel)은 크기 제한 때문에 requirements.txt만 설치한다
+-r requirements.txt
+faster-whisper==1.2.1   # 축어록 음성 인식 (F12): 이 PC의 CPU에서 int8로 도는 Whisper(CTranslate2). 모델은 python -m app.stt_download
+av==15.1.0   # faster-whisper가 녹음 파일을 읽는 PyAV. 16부터 open()의 metadata_errors 인자가 없어져 1.2.1과 안 맞는다(TypeError). 둘을 같이 올린다

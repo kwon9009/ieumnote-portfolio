@@ -3,7 +3,6 @@
 앱의 기본 DB · 개발 .env는 건드리지 않는다(IEUMNOTE_HOME을 임시 폴더로, 파이썬은 이 시험의 파이썬)."""
 import importlib.util
 import json
-import os
 import sys
 import threading
 import time

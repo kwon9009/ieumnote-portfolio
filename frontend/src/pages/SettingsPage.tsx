@@ -5,6 +5,7 @@ import SealSettings from "../components/SealSettings"
 import { ApiError, addCounselor, addSchool, backupNow, changeMyPassword, clearToken, exportBackup, getAssistantStatus, getBackups, getMe, getSystemState, listCounselors, listSchools, openBackupFolder, removeLlm, removeMyPin, removeStt, resetCounselorPassword, restoreFromBackup, saveMySettings, saveSchoolSettings, selectLlm, selectStt, setBackupDrive, setEngine, setLan, setMyPin, showRecoveryCode, startLlmDownload, startSttDownload, switchSchool, waitForRestart } from "../api"
 import { clockText, dayText, todayISO } from "../format"
 import { loadSettings, setSettings, useSettings } from "../settings"
+import { TRIAL } from "../trial"
 import type { AssistantStatus, BackupsOut, CounselorRow, JobState, ModelRow, SchoolRow, SettingsOut, SystemState } from "../types"
 
 // 설정과 내 정보 (F22-e, 결정 103): 한 화면에 늘어놓던 구역을 둘로 갈랐다. 왼쪽 메뉴의 '설정'(scope="school")은 학교 전체의 것(학교, 상담사 계정, AI 도우미, 설치형의 음성 인식과 백업과 이 PC의 학교),
@@ -449,7 +450,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
     // 내 정보는 구역이 작은 양식 셋뿐이라 목록 없이 한 화면에 위에서 아래로 모두 보인다
     // 권한이나 설치 방식에 따라 없는 구역은 목록에도 없다(상담사 계정은 관리자만, 음성 인식과 백업과 이 PC의 학교는 설치형만)
     const sections: [string, string][] = scope === "me"
-        ? [["neis", "나이스 값"], ["password", "비밀번호"], ["pin", "잠금 PIN"]]
+        ? [["neis", "나이스 값"], ...(TRIAL ? [] : [["password", "비밀번호"], ["pin", "잠금 PIN"]] as [string, string][])]   // 체험판은 모두가 같은 계정이라 비밀번호와 PIN을 바꾸지 않는다
         : [
             ["school", "학교"],
             ["seal", "직인"],   // 서류의 직인 그림 (F25-q, 결정 157). 학교 공용이라 학교 구역 바로 아래에 둔다

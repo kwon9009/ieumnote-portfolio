@@ -3,18 +3,18 @@
 순수 함수로 만든다: DB · 현재 시각 · 네트워크를 건드리지 않고, 받은 것만으로 계산한다.
   - 같은 입력이면 언제나 같은 결과 → 테스트가 쉽다
   - 종이 입력, 화면 실시, 다른 기기, 학급 실시가 모두 이 함수를 쓴다 → 실시 방식에 따라 점수가 달라질 수 없다
-  - 점수와 위기 판단은 이 코드가 정한다 → AI는 점수에 손대지 못한다 (DEV_FLOW 2-2, 결정 98)
+  - 점수와 위기 판단은 이 코드가 정한다 → AI는 점수에 손대지 못한다 (결정 98)
 
 채점 단위(F19-a, 결정 95): 보통은 문항 하나가 단위 하나다. 정의의 문항에 group(묶음 이름)이 있으면 같은 이름의 문항들이 단위 하나이고
 그 가운데 가장 높은 점수만 센다 — CATS-2의 9번(진술 넷) · 10번 · 15번처럼 원판이 "Only count the highest score"라고 정한 문항.
 화면과 종이 입력은 진술마다 따로 묻고(문항 번호도 따로), 총점만 묶어서 센다.
 결과 화면은 묶음에서 총점에 들어간 진술 한 줄에만 점수를 적고 나머지는 괄호로 보인다(counted_items, F19-b).
 
-위험 구분 채점(F23-a, P4 Screener): 점수를 더하지 않고 응답의 조합으로 구분 하나를 정하는 검사가 있다(scoring.method가 "category").
+위험 구분 채점(F23-a): 점수를 더하지 않고 응답의 조합으로 구분 하나를 정하는 검사가 있다(scoring.method가 "category").
 총점은 없고(None) 구분 이름이 band_label에 들어간다. 문항마다 보기가 다를 수 있고(item.options, 없으면 공통 보기 scale),
-위기 규칙은 기준 값 이상(min_response) 말고도 값 목록(values)으로 걸 수 있다(P4의 4번은 '아니요'가 위험 응답이다).
+위기 규칙은 기준 값 이상(min_response) 말고도 값 목록(values)으로 걸 수 있다('아니요'가 위험 응답인 문항이 있다).
 
-먼저 묻는 질문(gate, F23-e, P4 Screener): 번호 없이 문항보다 먼저 묻는 질문이 있는 검사가 있다. 그 응답은 응답 목록에 번호 0(GATE_NO)으로 담는다.
+먼저 묻는 질문(gate, F23-e): 번호 없이 문항보다 먼저 묻는 질문이 있는 검사가 있다. 그 응답은 응답 목록에 번호 0(GATE_NO)으로 담는다.
 이어서 묻는 보기(continue_values)가 아니면 문항을 묻지 않고 마친다. 그 실시도 기록으로 남긴다(요구 사항 2026-11-16):
 총점과 위험 구분은 없고, band_label에는 그 응답을 적은 말(gate.stop.label)이 들어간다.
 """
@@ -126,7 +126,7 @@ def check_definition(definition: dict[str, Any]) -> None:
         named = all(isinstance(option, dict) and isinstance(option.get("label"), str) and option["label"].strip() for option in own)
         if len(own) < 2 or not all(_is_int(v) for v in own_values) or len(set(own_values)) != len(own_values) or not named:
             problems.append(f"{item.get('no')}번 문항의 보기는 겹치지 않는 정수 값과 이름이 둘 이상이어야 함: {own_values}")
-    # 덧붙여 적는 말의 물음(followup, F23-a): 그 문항의 보기 값 가운데 몇을 골랐을 때 물음(label) 아래에 한 줄을 적는다(P4의 '어떻게요?', '무엇인가요?')
+    # 덧붙여 적는 말의 물음(followup, F23-a): 그 문항의 보기 값 가운데 몇을 골랐을 때 물음(label) 아래에 한 줄을 적는다
     for item in definition.get("items", []):
         followup = item.get("followup")
         if followup is None:
@@ -142,7 +142,7 @@ def check_definition(definition: dict[str, Any]) -> None:
         problems.append(f"상담사 옆에서만 실시하는지(supervised)는 참 또는 거짓이어야 함: {definition['supervised']!r}")
     if "instruction_self" in definition and not isinstance(definition["instruction_self"], str):
         problems.append("학생에게 보이는 안내문(instruction_self)은 글이어야 함. 빈 글이면 학생 화면에 안내문을 두지 않는다")
-    # 먼저 묻는 질문(gate, F23-e): 번호 없이 문항보다 먼저 묻는다(P4의 "자신을 실제로 해치려는 생각을 한 적이 있습니까?"). 공통 보기로 답한다.
+    # 먼저 묻는 질문(gate, F23-e): 번호 없이 문항보다 먼저 묻는다. 공통 보기로 답한다.
     # 이어서 문항을 묻는 보기 값(continue_values)이 아니면 거기서 마친다. 그 실시도 기록으로 남기므로 결과에 적을 말(stop.label)과 안내 글(stop.guidance)이 있어야 한다.
     # 원판에는 그 경우의 위험 구분이 없어서 구분 이름과 겹치지 않는 말이어야 한다.
     # 위험 구분 채점이고 상담사 옆에서만 실시하는 검사에만 둔다: 다른 기기와 학급 실시의 주소에는 이 질문의 응답을 받는 곳이 없다
@@ -270,7 +270,7 @@ def scoring_method(definition: dict[str, Any]) -> str | None:
 
 def options_of(definition: dict[str, Any], no: int) -> list[dict[str, Any]]:
     """문항의 보기 (F23-a): 문항에 options가 있으면 그것, 없으면 검사의 공통 보기(scale).
-    P4 Screener의 3번처럼 한 문항만 보기가 다른 검사가 있다. 응답 확인, 보기 이름, 위기 규칙 확인이 모두 이 함수로 보기를 읽는다."""
+    한 문항만 보기가 다른 검사가 있다. 응답 확인, 보기 이름, 위기 규칙 확인이 모두 이 함수로 보기를 읽는다."""
     item = next((item for item in definition.get("items", []) if item.get("no") == no), None)
     own = item.get("options") if item is not None else None
     return own if isinstance(own, list) and own else definition["scale"]
@@ -302,7 +302,7 @@ def category_guidance(definition: dict[str, Any], label: str | None) -> str | No
 
 def next_interview_of(definition: dict[str, Any], no: int | None) -> str | None:
     """그 문항의 위기 응답 뒤에 이어서 할 면담 검사의 id (F23-c). 위기 규칙에 next_interview가 적혀 있을 때만.
-    PHQ-A와 PHQ-9의 9번(자해 생각)에 P4 Screener를 적어 두었다. P4의 원 논문은 자해 생각을 묻는 질문에 '예'라고 답한 사람에게 네 가지를 이어서 물었다."""
+    자해 생각을 묻는 문항의 위기 응답 뒤에 위험을 더 묻는 면담 검사를 잇는 데 쓴다."""
     for rule in _crisis_rules(definition):
         if rule.get("item_no") == no and isinstance(rule.get("next_interview"), str):
             return rule["next_interview"]
@@ -315,8 +315,8 @@ def next_interviews(definition: dict[str, Any]) -> list[str]:
 
 
 def is_supervised(definition: dict[str, Any]) -> bool:
-    """상담사 옆에서만 실시하는 검사인가 (F23-e, P4 Screener). 화면 실시는 상담사의 PC에서 학생이 직접 답하는 것까지만 된다.
-    다른 기기에서 여는 코드와 학급 실시는 서버가 거절한다. 저자의 허락이 상담사와 일대일로 마주한 자리까지이기 때문이다."""
+    """상담사 옆에서만 실시하는 검사인가 (F23-e). 화면 실시는 상담사의 PC에서 학생이 직접 답하는 것까지만 된다.
+    다른 기기에서 여는 코드와 학급 실시는 서버가 거절한다. 사용 허락이 상담사와 마주한 자리까지인 검사가 있기 때문이다."""
     return definition.get("supervised") is True
 
 
@@ -344,7 +344,7 @@ def is_crisis_answer(definition: dict[str, Any], no: int, value: int) -> bool:
             raise DefinitionError(f"모르는 위기 규칙: {rule.get('trigger')}")
         if rule["item_no"] != no:
             continue
-        if "values" in rule:  # 값 목록(F23-a): 낮은 값이 위험 응답인 문항(P4의 4번 '아니요')
+        if "values" in rule:  # 값 목록(F23-a): 낮은 값이 위험 응답인 문항('아니요'가 위험 응답)
             if value in rule["values"]:
                 return True
         elif value >= rule["min_response"]:
@@ -489,7 +489,7 @@ def _prorated(definition: dict[str, Any], item_scores: dict[int, int]) -> int:
 def _category(definition: dict[str, Any], values: dict[int, int]) -> dict[str, Any] | None:
     """위험 구분 (F23-a): 구분을 무거운 것부터 차례로 본다. 조건(any) 가운데 하나라도 맞으면 그 구분이다.
     맞지 않았는데 그 조건이 가리키는 문항 가운데 답하지 않은 것이 있으면 구분하지 않는다(None): 더 무거운 구분이 아니라고 말할 수 없어서다.
-    마지막 구분은 조건이 없고 나머지 전부를 받는다. P4 Screener의 표가 이 꼴이다(Higher: 3번이나 4번이 위험 응답, Lower: 1번이나 2번이 위험 응답, Minimal: 둘 다 아님)."""
+    마지막 구분은 조건이 없고 나머지 전부를 받는다. 예를 들면 높음은 3번이나 4번이 위험 응답, 낮음은 1번이나 2번이 위험 응답, 최소는 둘 다 아닐 때다."""
     for category in definition["scoring"]["categories"]:
         conditions = category.get("any")
         if conditions is None:

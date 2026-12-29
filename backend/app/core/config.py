@@ -49,6 +49,12 @@ if APP_ENV not in ("dev", "demo", "prod"):
     raise RuntimeError(f"APP_ENV는 dev, demo, prod 중 하나여야 합니다: {APP_ENV}")
 DOCS_ENABLED = APP_ENV == "dev"
 
+# 체험판: 포트폴리오를 보는 누구나 비밀번호 없이 들어와 눌러 보는 판(backend/vercel_app.py). 가상 자료만 있고, 서버가 꺼지면 입력한 내용도 사라진다.
+# 들어가는 주소는 routers/auth.enter_trial, 받지 않는 요청은 core/trial.py
+TRIAL = os.getenv("TRIAL", "") == "1"
+if TRIAL and APP_ENV != "demo":
+    raise RuntimeError("TRIAL=1은 APP_ENV=demo에서만 쓸 수 있습니다. 실제 기록이 있는 서버가 비밀번호 없이 열리지 않게 막습니다.")
+
 # seed가 만드는 데모 계정의 비밀번호. 기본값(maum1234!)은 개발 PC(dev)에서만 — demo · prod에선 .env에 다른 값이 없으면 seed가 거부한다
 DEMO_PASSWORD = os.getenv("DEMO_PASSWORD") or ("maum1234!" if APP_ENV == "dev" else "")
 

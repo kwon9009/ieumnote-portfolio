@@ -1,6 +1,8 @@
 // useState : 상태를 관리하는 React 훅 / useEffect : 화면을 그린 뒤에 할 일을 맡기는 React 훅 (끝의 []가 비어 있으면 처음 한 번만 실행)
 import { useState, useEffect } from "react"
 
+import { TRIAL } from "../trial"
+
 // 서버 상태를 나타내는 타입과, 서버 상태 확인 API의 응답 타입
 type ServerStatus = "checking" | "ok" | "down"
 type HealthResponse = { status: string; service: string; env?: string }  // env: dev | demo | prod (서버 설정 APP_ENV)
@@ -48,7 +50,7 @@ function ServerCheck({ notice = false }: { notice?: boolean }) {
     // 표시에서 그 말이 빠졌으므로, 써 보는 사람이 실제 학생 정보를 넣지 않게 로그인 화면에 한 줄을 둔다
     return (
       <>
-        <span className="server-status" data-status="demo">베타 테스트</span>
+        <span className="server-status" data-status="demo">{TRIAL ? "체험판" : "베타 테스트"}</span>
         {notice && <p className="server-note">실제 학생 정보는 입력하지 마세요.</p>}
       </>
     )

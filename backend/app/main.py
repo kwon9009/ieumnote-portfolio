@@ -19,12 +19,13 @@ from sqlalchemy.orm import Session
 from .backup import running_as_root
 from .check_encryption import startup_check
 from .core import backups, restore_mark, restores, server_lock
-from .core.config import DOCS_ENABLED, FRONTEND_DIST
+from .core.config import DOCS_ENABLED, FRONTEND_DIST, TRIAL
 from .core.crypto import DecryptError
 from .database import engine
 from .services import engine as ai_engine
 from .routers import accounts, alerts, assessments, assistant, auth, backup, cases, classroom, dashboard, drawings, exports, external, health, memos, notes, paper, registry, remote, runs, schedule, settings, students, system, transcripts
 from .core.request_context import ClientIPMiddleware
+from .core.trial import TrialMiddleware
 from .services import stt   # 축어록 변환 작업 스레드 (F12)
 from .services.builtin_assessments import sync_builtin_assessments
 
@@ -40,7 +41,7 @@ async def lifespan(_app: FastAPI):
     시작 검사 뒤에 마지막 복구 시각을 읽어 둔다(restore_mark) — 복구 전에 연 화면의 요청을 거절하는 기준.
     그다음 날마다 백업(F5-2a)을 뒤에서 건다 — 서버 시작은 백업을 기다리지 않고, 시작 검사에서 멈춘 DB는 백업하지 않는다.
     리눅스에서 root로는 서지 않는다(명령과 같은 규칙) — root가 만든 잠금 파일 · 백업은 서비스 계정이 다루지 못한다."""
-    if running_as_root():
+    if running_as_root() and not TRIAL:   # 체험판은 파일을 남기지 않는다(임시 폴더의 가상 자료뿐): 서버리스 회사가 정한 계정으로 돈다
         raise RuntimeError("root로는 서버를 켜지 않습니다(만든 파일이 root 소유가 되면 서비스가 다루지 못합니다). systemctl start ieumnote로 켜세요.")
     planned = backups.url_file(engine.url)   # 연결하기 전에 주소로 — 엔진이 연결하면 없는 DB 파일을 만든다
     lock = hold_server_lock(planned)
@@ -61,7 +62,7 @@ async def lifespan(_app: FastAPI):
         server_lock.release(lock)
         raise
     daily = None
-    if db_file is not None:
+    if db_file is not None and not TRIAL:   # 체험판의 DB는 서버가 꺼지면 사라지는 가상 자료라 백업하지 않는다
         for item in restores.leftovers(db_file):   # 죽은 복구가 남긴 평문 DB 사본 — 서버 기록에 한 줄씩
             log.warning("지난 복구가 남긴 임시 DB 사본(평문)이 있습니다: %s. 복구 미리 보기가 돌고 있지 않으면 지우세요", item)
         backups.mark_pending(db_file)
@@ -106,6 +107,9 @@ app = FastAPI(title="이음노트 API", version="0.1.0", lifespan=lifespan,
 
 app.add_middleware(ClientIPMiddleware)  # 요청마다 접속지(IP)를 기억 — 모든 접속기록(AuditLog)에 붙는다 (P5-4)
 app.add_middleware(restore_mark.RestoreMarkMiddleware)  # 복구 전에 연 화면의 요청은 409 — 응답마다 마지막 복구 시각을 붙인다 (F5-2c)
+
+if TRIAL:
+    app.add_middleware(TrialMiddleware)  # 다음 방문자에게까지 영향을 주는 요청(계정, 서버 설정)은 받지 않는다
 
 # CORS 설정 없음 : 화면은 Vite 프록시(/api)를 거쳐 같은 출처로 요청하므로 필요 없음.
 

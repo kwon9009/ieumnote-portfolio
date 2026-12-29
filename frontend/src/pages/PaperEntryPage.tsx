@@ -5,6 +5,7 @@ import { ApiError, deleteRun, getRun, getRunForm, saveAnswer, saveGate, scanShee
 import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, useGoBack } from "../back"
 import StudentLabel from "../components/StudentLabel"
 import { dateText } from "../format"
+import { fitSheetPhoto } from "../image"
 import type { RunDetail, RunForm, ScanAnswer, ScanResult } from "../types"
 
 // 한 문항의 입력: 고른 보기 번호, 또는 "skip"(빈칸 — 학생이 답하지 않음). 아직 입력하지 않은 문항은 칸 자체가 없다
@@ -22,8 +23,8 @@ function PaperEntryPage() {
   const [run, setRun] = useState<RunDetail | null>(null) // 학생 코드 · 검사 이름 · 실시 방식
   const [form, setForm] = useState<RunForm | null>(null) // 안내문 · 보기 · 문항 (+ 이미 저장한 답)
   const [entries, setEntries] = useState<Record<number, Entry>>({}) // 문항 번호 → 입력
-  const [notes, setNotes] = useState<Record<number, string>>({}) // 문항 번호마다 덧붙여 적은 말 (면담형 검사의 '어떻게요?', '무엇인가요?', F23-a)
-  const [gate, setGate] = useState<number | null>(null) // 먼저 묻는 질문의 응답 (F23-e, P4 Screener). 그런 질문이 없는 검사는 늘 비어 있다
+  const [notes, setNotes] = useState<Record<number, string>>({}) // 문항 번호마다 덧붙여 적은 말 (면담형 검사, F23-a)
+  const [gate, setGate] = useState<number | null>(null) // 먼저 묻는 질문의 응답 (F23-e). 그런 질문이 없는 검사는 늘 비어 있다
   const [loadError, setLoadError] = useState("")
   const [error, setError] = useState("")
   const [asked, setAsked] = useState(false) // '채점'을 눌렀는데 빠진 문항이 있었는가 (F23-m). 그 뒤로는 지금 빠져 있는 문항을 그때그때 적어 보인다
@@ -99,7 +100,7 @@ function PaperEntryPage() {
     : ""
   const firstEmpty = form.items.findIndex((item) => entries[item.no] === undefined) // 처음 열 때 초점을 둘 줄
   const columns = `minmax(0, 1fr) repeat(${form.options.length + 1}, 72px)` // 문항 글 + 보기마다 한 칸 + 빈칸
-  // 면담형 검사 (F23-a, P4 Screener): 문항마다 보기가 다르거나 덧붙여 적는 말이 있다. 표 대신 문항마다 보기를 줄로 늘어놓는다
+  // 면담형 검사 (F23-a): 문항마다 보기가 다르거나 덧붙여 적는 말이 있다. 표 대신 문항마다 보기를 줄로 늘어놓는다
   const interview = form.items.some((item) => item.options != null || item.followup != null) // != null : 칸이 없는 것과 null을 함께 거른다 (F23-h)
   const followed = (item: RunForm["items"][number]) => { const entry = entries[item.no]; return item.followup != null && typeof entry === "number" && item.followup.values.includes(entry) }
   const stored = Math.max(form.answers.length + (form.gate?.value != null ? 1 : 0), savedCount) // 서버에 이미 저장된 답(먼저 묻는 질문의 답도 센다). 하나라도 있으면 지울 수 없다(서버가 409). 열 때 복원한 답과 이번에 저장된 답
@@ -154,7 +155,7 @@ function PaperEntryPage() {
     setScanError("")
     setScanning(true)
     try {
-      const result = await scanSheet(runId, file)
+      const result = await scanSheet(runId, await fitSheetPhoto(file))
       setScan(result)
       setEntries((current) => {
         const next = { ...current }
@@ -290,7 +291,7 @@ function PaperEntryPage() {
       </div>
       {/* 학생용 안내문 · 긴 설명은 두지 않는다 — 머리글 줄에 키와 보기 이름이 같이 있다 (4-2-d) */}
       {!interview && <p className="paper-hint">숫자 키로 입력하면 다음 문항으로 넘어갑니다. 무응답은 − 키, 문항 이동은 ↑ ↓ 키</p>}
-      {/* 면담형 검사 (F23-a): 상담사가 읽고 묻는 안내문과 출처를 문항 위에 둔다. 출처와 저작권 줄은 P4 Screener 사용 허락의 조건이다 */}
+      {/* 면담형 검사 (F23-a): 상담사가 읽고 묻는 안내문과 출처를 문항 위에 둔다. 출처와 저작권 줄을 보이는 것이 사용 허락의 조건인 검사가 있다 */}
       {interview && <p className="interview-instruction">{form.instruction}</p>}
       {interview && run.assessment.source && <p className="choice-source">{run.assessment.source}</p>}
 

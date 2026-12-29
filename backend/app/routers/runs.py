@@ -142,7 +142,7 @@ def read_run_form(run: Annotated[AssessmentRun, Depends(get_open_run)]):
     """학생 화면용 문항. 정의를 통째로 넘기지 않고, 안내문 · 보기 · 문항 글만 골라 새로 만든다. 제출한 검사면 409.
 
     검사 이름 · 점수 구간 · 위기 규칙 · 위기 문항 표시 · 상담사 안내는 학생 화면에 갈 이유가 없다.
-    데이터가 가지 않으면 화면 코드가 실수로 반응할 일도 없다 (DEV_FLOW 2-4 '학생 화면 무반응 원칙').
+    데이터가 가지 않으면 화면 코드가 실수로 반응할 일도 없다 ('학생 화면 무반응 원칙', 2-4).
     이미 저장한 답도 함께 준다 — 새로고침하거나 뒤로 갔다 와도 이어서 열 수 있게 (2-5 ②-b). 학생이 고른 것 그대로만.
     """
     definition = run.assessment.definition
@@ -193,7 +193,7 @@ def save_gate(
     run: Annotated[AssessmentRun, Depends(get_open_run)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """먼저 묻는 질문의 응답을 저장한다 (F23-e, P4 Screener의 "자신을 실제로 해치려는 생각을 한 적이 있습니까?"). 다시 보내면 바꾸고 바뀌기 전 답은 기록에 남는다.
+    """먼저 묻는 질문의 응답을 저장한다 (F23-e). 다시 보내면 바꾸고 바뀌기 전 답은 기록에 남는다.
     이어서 묻는 보기가 아니면 화면은 문항을 묻지 않고 제출한다. 그 실시도 지우지 않고 기록으로 남긴다(요구 사항 2026-11-16):
     학생이 그날 '아니요'라고 답했다는 것을 나중에 볼 수 있어야 한다. 돌려주는 것은 204뿐이다(학생 화면 무반응 원칙)."""
     try:
@@ -321,7 +321,7 @@ def _gate_out(definition: dict, saved: dict | None, finished: bool) -> dict | No
 
 
 def _next_interview(db: Session, counselor: Counselor, run: AssessmentRun, alert: dict) -> dict | None:
-    """위기 응답 알림 뒤에 이어서 할 면담 검사 (F23-c). 셋이 모두 맞을 때만 준다: 그 문항의 위기 규칙에 면담 검사가 적혀 있다(PHQ-A와 PHQ-9의 9번에 P4 Screener),
+    """위기 응답 알림 뒤에 이어서 할 면담 검사 (F23-c). 셋이 모두 맞을 때만 준다: 그 문항의 위기 규칙에 면담 검사가 적혀 있다(next_interview),
     위기 응답이 그대로다(건너뛰었거나 답을 낮춘 알림이 아니다), 이 상담사가 그 검사를 쓸 수 있다.
     이 검사의 실시일 뒤에 그 학생에게 그 면담을 이미 채점까지 했으면 가장 최근 것을 같이 준다. 화면은 '검사 시작' 대신 그 결과로 가는 링크를 보인다."""
     if alert["source"] != "assessment_item" or alert["level"] != "crisis":

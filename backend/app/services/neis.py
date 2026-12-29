@@ -11,7 +11,7 @@ from fastapi import HTTPException, status
 
 from ..core import crypto
 
-NEIS_FILE = Path(__file__).resolve().parents[3] / "data" / "neis_types.json"   # 저장소의 data/neis_types.json (기본 제공 검사와 같은 자리)
+NEIS_FILE = Path(__file__).resolve().parents[2] / "data" / "neis_types.json"   # backend/data/neis_types.json (기본 제공 검사와 같은 자리)
 NEIS_TYPE_BLOCK = 64   # models.SessionNote.neis_type의 채움 크기 — 목록의 값은 이 안에 들어야 한다(결정 32: 값마다 같은 길이)
 KIND_LABEL = {"student": "학생 본인", "guardian": "보호자", "teacher": "교사", "other": "기타"}   # 화면의 '누구와'(labels.ts NOTE_KIND_LABEL과 같은 글)
 

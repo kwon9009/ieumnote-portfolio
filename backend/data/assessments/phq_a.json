@@ -5,8 +5,8 @@
   "topic": "우울",
   "minutes": 5,
   "version": "0.1-draft",
-  "license_note": "PHQ-A 원판(Johnson, Harris, Spitzer, Williams 2002)은 퍼블릭 도메인(Pfizer PHQ Screeners 지침서 표1: 번역과 배포에 허락 불필요). 한국어 문항은 원판을 자체 번역한 것(국내 미검증). K-PHQ-9A(심기선 외 2024)는 번안자 답변 '공익 목적만, 유료 불가'(2026-10-28)로 쓰지 않는다.",
-  "license_confirmed": false,
+  "license_note": "PHQ-A 원판(Johnson, Harris, Spitzer, Williams 2002)은 퍼블릭 도메인(Pfizer PHQ Screeners 지침서 표1: 번역과 배포에 허락 불필요). 한국어 문항은 원판을 자체 번역한 것(국내 미검증). 한국판 K-PHQ-9A(심기선 외 2024)의 문항은 쓰지 않았다.",
+  "license_confirmed": true,
   "print_allowed": true,
   "print_marker_id": 24,
   "print_source": "PHQ-A (Johnson, Harris, Spitzer, Williams 2002, Pfizer PHQ Screeners 공개), 한국어 문항: 원판 자체 번역",
@@ -129,7 +129,6 @@
     "item_no": 9,
     "min_response": 1,
     "action": "immediate_alert",
-    "next_interview": "p4_screener",
     "note": "9번 문항에 1점 이상 응답 시 총점과 무관하게 즉시 상담사 알림. 학생 화면에는 어떤 표시도 하지 않음(2026-09-10 확정). 상담사가 검사 후 직접 이야기"
   }
 }

@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from .alert import AlertRowOut  # 알림 한 줄 — 머리말 알림 창(F2)과 같은 모양
 from .memo import MemoOut
 from .schedule import ScheduleItemOut  # 일정 한 건 — 일정 주소와 같은 모양 (4-6)
-from .student import StudentBrief, StudentListItem
+from .student import StudentListItem
 
 
 class DashboardStudentRow(StudentListItem):

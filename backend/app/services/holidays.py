@@ -14,7 +14,7 @@ from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 
-HOLIDAY_FILE = Path(__file__).resolve().parents[3] / "data" / "holidays.json"   # 저장소의 data/holidays.json (나이스 분류 목록과 같은 자리)
+HOLIDAY_FILE = Path(__file__).resolve().parents[2] / "data" / "holidays.json"   # backend/data/holidays.json (나이스 분류 목록과 같은 자리)
 
 # 규정 제2조에서 날짜가 고정된 공휴일: (월, 일, 이름, 대체공휴일이 생기는 조건).
 # 조건은 제3조 제1항이다. "weekend": 토요일이나 일요일과 겹칠 때(제1호: 국경일, 부처님 오신 날, 노동절, 어린이날, 기독탄신일).

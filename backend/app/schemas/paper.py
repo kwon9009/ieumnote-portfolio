@@ -51,7 +51,7 @@ class SheetLayout(BaseModel):
 
 class InterviewSheetOption(BaseModel):
     label: str
-    followup: str | None = None  # 이 보기를 골랐을 때 덧붙여 적는 말의 물음(P4의 '어떤 방법을 생각했습니까?'). 없으면 None
+    followup: str | None = None  # 이 보기를 골랐을 때 덧붙여 적는 말의 물음. 없으면 None
 
 
 class InterviewSheetItem(BaseModel):

@@ -1,0 +1,162 @@
+{
+  "id": "sample_interview",
+  "name": "예시 면담 검사",
+  "full_name": "시험용으로 지어낸 면담 검사(실제 검사가 아님)",
+  "topic": "예시",
+  "minutes": null,
+  "version": "1.0",
+  "license_note": "자동 테스트에만 쓰려고 지어낸 검사다. 실제 검사의 문항이 아니며 상담에 쓰지 않는다.",
+  "license_confirmed": true,
+  "print_allowed": false,
+  "print_source": "시험용으로 지어낸 검사(실제 검사가 아님)",
+  "target": "자동 테스트",
+  "administration": [
+    "paper",
+    "onscreen"
+  ],
+  "supervised": true,
+  "interview": true,
+  "instruction": "학생이 검사지나 말로 답한 것을 입력합니다. 첫 질문에 '아니요'라고 답했다면 네 문항은 입력하지 않습니다.",
+  "instruction_self": "",
+  "gate": {
+    "text": "예시 질문: 이어서 물어볼 일이 있습니까?",
+    "continue_values": [
+      1
+    ],
+    "stop": {
+      "label": "해당 없다고 답함",
+      "guidance": "첫 질문에 '아니요'라고 답해 네 문항은 묻지 않았습니다"
+    }
+  },
+  "interview_sheet": {
+    "title": "예시 면담 검사 검사지",
+    "gate_note": "위 질문에 '예'라고 답한 경우에만 아래 문항에 답해 주십시오. '아니요'라고 답한 경우에는 아래 문항에 답하지 않습니다."
+  },
+  "scale": [
+    {
+      "value": 0,
+      "label": "아니요"
+    },
+    {
+      "value": 1,
+      "label": "예"
+    }
+  ],
+  "items": [
+    {
+      "no": 1,
+      "text": "예시 문항 1: 전에도 그런 적이 있습니까?",
+      "crisis_flag": false
+    },
+    {
+      "no": 2,
+      "text": "예시 문항 2: 어떻게 할지 생각해 본 적이 있습니까?",
+      "crisis_flag": false,
+      "followup": {
+        "values": [
+          1
+        ],
+        "label": "무엇을 생각했습니까?"
+      }
+    },
+    {
+      "no": 3,
+      "text": "예시 문항 3: 앞으로 그럴 가능성이 얼마나 됩니까?",
+      "crisis_flag": true,
+      "options": [
+        {
+          "value": 0,
+          "label": "전혀 없다"
+        },
+        {
+          "value": 1,
+          "label": "어느 정도 있다"
+        },
+        {
+          "value": 2,
+          "label": "매우 높다"
+        }
+      ]
+    },
+    {
+      "no": 4,
+      "text": "예시 문항 4: 도와주는 것이 있습니까?",
+      "crisis_flag": true,
+      "followup": {
+        "values": [
+          1
+        ],
+        "label": "무엇입니까?"
+      }
+    }
+  ],
+  "scoring": {
+    "method": "category",
+    "categories": [
+      {
+        "label": "높은 위험",
+        "guidance": "3번이나 4번이 위험 응답입니다. 상담사가 바로 확인합니다",
+        "any": [
+          {
+            "item_no": 3,
+            "values": [
+              1,
+              2
+            ]
+          },
+          {
+            "item_no": 4,
+            "values": [
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "label": "낮은 위험",
+        "guidance": "1번이나 2번만 위험 응답입니다. 경과를 살핍니다",
+        "any": [
+          {
+            "item_no": 1,
+            "values": [
+              1
+            ]
+          },
+          {
+            "item_no": 2,
+            "values": [
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "label": "최소 위험",
+        "guidance": "위험 응답이 없습니다"
+      }
+    ],
+    "basis_note": "시험용으로 지어낸 구분입니다.",
+    "missing_rule": {
+      "method": "none",
+      "source": "시험용. 답하지 않은 문항이 있으면 더 무거운 구분이 아니라고 말할 수 없을 때 구분하지 않는다"
+    }
+  },
+  "crisis_rule": [
+    {
+      "trigger": "item_response",
+      "item_no": 3,
+      "min_response": 1,
+      "action": "immediate_alert",
+      "note": "3번에 '어느 정도 있다'나 '매우 높다'로 답하면 상담사 알림"
+    },
+    {
+      "trigger": "item_response",
+      "item_no": 4,
+      "values": [
+        0
+      ],
+      "action": "immediate_alert",
+      "note": "4번에 '아니요'로 답하면 상담사 알림"
+    }
+  ]
+}

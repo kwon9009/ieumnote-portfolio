@@ -3,11 +3,11 @@
 //  1. 인쇄: 검사 시작 화면에서 종이 실시를 고르면 숨겨 두는 검사지를 인쇄 매체로 바꿔 잰다. 검사지가 있는 검사마다(GAD-7, PC-PTSD-5, PHQ-9, PHQ-A)
 //     A4 한 장인지, 표식 넷과 동그라미가 배치표의 자리인지, 글이 제 칸 안에 있는지, 제목이 가운데에 17pt인지를 본다
 //  2. 읽기: GAD-7 검사지의 동그라미 위에 표시를 얹어 그림으로 만들고, 응답 입력 화면의 '사진으로 자동 입력'에 올린다.
-//     평면 그림, 기울여 찍은 것처럼 만든 그림, 한 줄을 비우고 한 줄에 둘을 표시한 그림, 다른 검사의 검사지를 차례로 올린다.
+//     평면 그림, 기울여 찍은 것처럼 만든 그림, 그것을 휴대폰 사진만큼 키운 그림, 한 줄을 비우고 한 줄에 둘을 표시한 그림, 다른 검사의 검사지를 차례로 올린다.
 //     읽은 답이 표시와 같은지, 못 정한 줄을 알리는지, 다른 검사지를 받지 않는지, 빠진 문항을 알리는 줄, 채점한 총점을 본다
 // 그림은 OUT 폴더(기본 e2e/out)에 sheet-이름.png로 남는다. seed의 한 학생(류한결 3-3-21)에게 종이 실시 하나를 남기므로 이 PC의 개발 서버에서만 돌린다.
 import { spawn } from "node:child_process"
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 const PORT = 9376, BASE = process.env.BASE || "http://localhost:5173"
@@ -111,6 +111,23 @@ async function picture(name, marks, tilt = false) {
   return file
 }
 
+// 그림을 휴대폰 사진만큼 키우고 잡티를 얹은 JPEG로 남긴다(4MB가 넘는다). 화면이 줄여서 올리는지(src/image.ts의 fitSheetPhoto) 보려고 쓴다
+const LIMIT = 4 * 1024 * 1024
+async function enlarge(name, file) {
+  const data = await evaluate(`(async () => {
+    const image = new Image(); image.src = 'data:image/png;base64,${readFileSync(file).toString("base64")}'; await image.decode()
+    const canvas = document.createElement('canvas'); canvas.width = 3024; canvas.height = Math.round(3024 * image.height / image.width)
+    const context = canvas.getContext('2d'); context.drawImage(image, 0, 0, canvas.width, canvas.height)
+    const shot = context.getImageData(0, 0, canvas.width, canvas.height), dots = shot.data
+    for (let i = 0; i < dots.length; i += 4) { const noise = Math.random() * 24 - 12; dots[i] += noise; dots[i + 1] += noise; dots[i + 2] += noise }
+    context.putImageData(shot, 0, 0)
+    return canvas.toDataURL('image/jpeg', 0.95).split(',')[1]
+  })()`)
+  const large = resolve(OUT, `sheet-${name}.jpg`)
+  writeFileSync(large, Buffer.from(data, "base64"))
+  return large
+}
+
 // 응답 입력 화면의 지금 모습: 사진을 읽은 뒤의 한 줄, 읽기의 오류, 줄마다 고른 보기의 자리(-1은 비어 있음)와 붙은 표시, 맨 아래의 빠진 문항 줄
 const STATE = `(() => { const rows = [...document.querySelectorAll('.paper-row:not(.paper-row-head)')]
   return { summary: document.querySelector('.paper-scan-summary')?.innerText.trim() ?? null, error: document.querySelector('.paper-scan .form-error')?.innerText.trim() ?? null,
@@ -183,12 +200,15 @@ try {
   await press("document.querySelector('.assess-start button[type=submit]')", "검사 시작")
   if (!(await waitFor("location.pathname.endsWith('/paper') && !!document.querySelector('.paper-scan') && document.querySelectorAll('.paper-row:not(.paper-row-head)').length === 7"))) throw new Error("응답 입력 화면이 열리지 않음")
   await sleep(400)
-  await evaluate("(() => { const real = window.fetch; window.__scans = 0; window.fetch = (...args) => real(...args).finally(() => { const url = typeof args[0] === 'string' ? args[0] : args[0].url; if (url.endsWith('/scan')) window.__scans++ }); return true })()")
+  await evaluate("(() => { const real = window.fetch; window.__scans = 0; window.fetch = (...args) => { const url = typeof args[0] === 'string' ? args[0] : args[0].url, scan = url.endsWith('/scan'); if (scan) window.__sent = args[1].body.get('file').size; return real(...args).finally(() => { if (scan) window.__scans++ }) }; return true })()")
   const want = Object.values(MARKS).map((values) => values[0])
   const first = await upload(flat)
   check("평면으로 찍은 검사지: 표시한 그대로 일곱 문항을 읽어 입력 칸에 채우고, 편 사진을 보여 준다", first.picked.join() === want.join() && (first.summary ?? "").startsWith("사진에서 7문항을 읽었습니다") && first.flags.every((flag) => flag === "") && first.photo && first.error === null, first)
   const second = await upload(tilted)
   check("기울여 찍은 검사지도 표시한 그대로 읽는다", second.picked.join() === want.join() && (second.summary ?? "").startsWith("사진에서 7문항을 읽었습니다") && second.flags.every((flag) => flag === ""), second)
+  const large = await enlarge("large", tilted), fifth = await upload(large), sizes = { file: statSync(large).size, sent: await evaluate("window.__sent") }
+  check("휴대폰으로 찍은 큰 사진(4MB 초과)은 4MB 안으로 줄여 올리고, 그래도 표시한 그대로 읽는다",
+    sizes.file > LIMIT && sizes.sent <= LIMIT && fifth.picked.join() === want.join() && (fifth.summary ?? "").startsWith("사진에서 7문항을 읽었습니다") && fifth.flags.every((flag) => flag === ""), { sizes, fifth })
   const third = await upload(doubt)
   check("한 줄을 비우고 한 줄에 둘을 표시한 검사지: 그 두 줄은 비워 두고 '사진에 표시 없음', '둘 이상 표시'로 알린다",
     third.picked.join() === [1, 2, -1, -1, 1, 0, 2].join() && third.flags.join("/") === "//사진에 표시 없음/둘 이상 표시///" && (third.summary ?? "").includes("확인할 문항 2"), third)

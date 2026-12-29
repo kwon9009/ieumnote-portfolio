@@ -390,61 +390,9 @@ try {
     drawings.htp.title === "24px center" && drawings.htp.rows === 5 && drawings.kfd.rows === 3 && drawings.htp.signs === 0 && drawings.kfd.signs === 0
     && drawings.htp.fits && drawings.kfd.fits && drawings.htp.controls + drawings.kfd.controls === 0, drawings)
 
-  // 면담 검사지 (F23-b, F23-e): 검사 시작 화면에서 P4 Screener와 종이 실시를 고르면 '검사지 인쇄' 버튼이 보이고, 인쇄에는 그 검사지만 찍힌다.
-  // 학생이 직접 답하는 검사지의 모양이다: 먼저 묻는 질문과 응답 칸 둘, 문항 네 줄과 덧붙여 적는 줄 둘(2-1, 4-1), 3번의 응답 칸 셋, 칸마다 표시하는 네모.
-  // 음영과 위험 구분 표는 없다(회색 바탕은 이름 칸뿐이고 배경 설정과 상관없이 찍힌다). 표는 셋(학생과 실시일, 먼저 묻는 질문, 문항). 서명 줄은 없고 A4 한 장 안이다.
-  // 문항 글은 모두 두 줄 안에서 끝나고 손으로 적는 줄은 높이 30mm가 넘는다(요구 사항 2026-11-16). 줄 수는 종이에 찍히는 폭으로 놓고 잰다.
-  // 한 문항의 응답 칸들은 네모의 높이와 보기 이름이 끝나는 높이가 같다(사용자 리뷰 2026-11-16: 3번의 가운데 보기만 두 줄로 꺾여 높이가 어긋났다)
-  await go(`${BASE}/assess`); await waitFor("document.querySelectorAll('.choice').length > 3")
-  await evaluate("[...document.querySelectorAll('.choice')].find((el) => el.innerText.includes('P4 Screener'))?.querySelector('input').click()")
-  await evaluate("[...document.querySelectorAll('.choice-mode')].find((row) => row.innerText.includes('종이 실시'))?.querySelector('input').click()") // 화면 실시도 되는 검사다. 검사지 인쇄는 종이 실시를 골랐을 때 보인다
-  const interviewReady = await waitFor("!!document.querySelector('.assess-sheet-print .interview-sheet')")
-  const interviewScreen = await evaluate(`({ buttons: [...document.querySelectorAll('.assess-start button.assess-sheet')].filter((one) => !one.disabled && one.getBoundingClientRect().height > 0).map((one) => one.innerText.trim()),
-    sheet: ${SHOWN}('.interview-sheet').length })`)
-  await printing(true)
-  await send("Emulation.setDeviceMetricsOverride", { width: 680, height: 1009, deviceScaleFactor: 1, mobile: false }) // A4에서 양쪽 여백 15mm를 뺀 180mm
-  const interview = interviewReady ? await evaluate(`(() => {
-    const sheet = document.querySelector('.interview-sheet')
-    const probe = document.createElement('div'); probe.style.height = '267mm'; document.body.append(probe); const page = probe.getBoundingClientRect().height; probe.remove()
-    const answers = (row) => [...row.querySelectorAll('.interview-sheet-answer')].map((cell) => cell.innerText.replace(/\\s+/g, ' ').trim())  // 두 줄로 적은 보기 이름은 한 줄로 이어서 견준다
-    const spread = (list) => list.length === 0 ? 0 : Math.max(...list) - Math.min(...list)
-    const bottom = (cell) => { const range = document.createRange(); range.selectNodeContents(cell); return range.getBoundingClientRect().bottom }
-    return {
-      title: sheet.querySelector('h2').innerText.trim(),
-      gate: answers(sheet.querySelector('.interview-sheet-gate tr')).join(', '),
-      rows: [...sheet.querySelectorAll('.interview-sheet-items tr')].map((row) => row.querySelector('th').innerText.trim() + ': ' + (answers(row).join(', ') || '적는 줄')).join(' / '),
-      boxes: sheet.querySelectorAll('.interview-sheet-answer .form-box').length,
-      level: [...sheet.querySelectorAll('.interview-sheet-gate tr, .interview-sheet-items tr')].every((row) =>
-        spread([...row.querySelectorAll('.interview-sheet-answer .form-box')].map((box) => box.getBoundingClientRect().top)) < 1
-        && spread([...row.querySelectorAll('.interview-sheet-answer')].map(bottom)) < 1),
-      lines: Math.max(...[...sheet.querySelectorAll('.interview-sheet-text')].map((cell) => { const range = document.createRange(); range.selectNodeContents(cell)
-        return new Set([...range.getClientRects()].filter((box) => box.width > 1).map((box) => Math.round(box.top))).size })),
-      write: Math.round(Math.min(...[...sheet.querySelectorAll('.interview-sheet-write')].map((cell) => cell.getBoundingClientRect().height)) / page * 267),
-      width: Math.round(sheet.getBoundingClientRect().width / page * 267),
-      cells: [...new Set([...sheet.querySelectorAll('td, td *')].map((cell) => getComputedStyle(cell).backgroundColor))].join(' '),
-      names: [...new Set([...sheet.querySelectorAll('th')].map((cell) => getComputedStyle(cell).backgroundColor + ' ' + getComputedStyle(cell).getPropertyValue('print-color-adjust')))].join(' '),
-      tables: sheet.querySelectorAll('table').length,
-      source: sheet.querySelector('.interview-sheet-source').innerText.includes('©Copyright 2010 Kurt Kroenke, MD.'),
-      signs: sheet.querySelectorAll('.doc-closing').length, fits: sheet.getBoundingClientRect().height <= page,
-      others: [...document.querySelectorAll('.assess-start > :not(.assess-sheet-print)')].filter((el) => el.getBoundingClientRect().height > 0).length
-        + ${SHOWN}('.app-main :is(button, input, select, textarea)').length + ${SHOWN}('.app-header > :not(.server-status[data-status=demo])').length,
-    }
-  })()`) : null
-  marks.interview = await browserMarks()
-  await printing(false)
-  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }) // 화면의 폭으로 되돌린다
-  check("면담 검사지 인쇄: 검사 시작 화면의 'P4 Screener 검사지 인쇄' 버튼, 인쇄에는 검사지만, 먼저 묻는 질문과 문항 네 줄과 적는 줄 둘, 칸마다 네모, 한 줄의 네모와 보기 이름은 같은 높이, 문항 글은 두 줄 안, 적는 줄은 30mm 이상, 음영과 위험 구분 표 없음, 출처와 저작권 줄, 서명 줄 없이 A4 한 장",
-    interview !== null && interviewScreen.buttons.join() === "P4 Screener 검사지 인쇄" && interviewScreen.sheet === 0
-    && interview.title === "P4 Screener 검사지" && interview.gate === "아니요, 예"
-    && interview.rows === "1: 아니요, 예 / 2: 아니요, 예 / 2-1: 적는 줄 / 3: 전혀 없다, 어느 정도 있다, 매우 높다 / 4: 아니요, 예 / 4-1: 적는 줄"
-    && interview.width === 180 && interview.lines <= 2 && interview.write >= 30 && interview.level
-    && interview.boxes === 11 && interview.cells === "rgba(0, 0, 0, 0)" && interview.names === "rgb(236, 236, 236) exact" && interview.tables === 3
-    && interview.source && interview.signs === 0 && interview.fits && interview.others === 0,
-    { screen: interviewScreen, interview })
-
   // 브라우저의 머리글과 바닥글 (F23-d): 인쇄 창의 '머리글과 바닥글'은 처음부터 켜져 있다. 켠 채로 찍어도 서류에 날짜, 제목, 주소, 쪽 번호가 붙지 않아야 한다
-  check("인쇄 창의 '머리글과 바닥글'을 켜도 브라우저의 날짜, 제목, 주소, 쪽 번호가 찍히지 않음: 케이스, 검사 결과, 내보내기 서류 다섯, P4 Screener의 검사지(여백의 상자를 끄면 찍힘)",
-    ["case", "result", "ledger", "record", "certificate", "results", "summary", "interview"].every((name) => marks[name]?.clean === true) && marks.control?.clean === false, marks)
+  check("인쇄 창의 '머리글과 바닥글'을 켜도 브라우저의 날짜, 제목, 주소, 쪽 번호가 찍히지 않음: 케이스, 검사 결과, 내보내기 서류 다섯(여백의 상자를 끄면 찍힘)",
+    ["case", "result", "ledger", "record", "certificate", "results", "summary"].every((name) => marks[name]?.clean === true) && marks.control?.clean === false, marks)
 
   // '인쇄' 버튼 (F22-j, 요구 사항 2026-11-15): 인쇄되는 화면마다 늘 보이는 버튼이 있다. Ctrl+P를 모르는 사람도 인쇄할 수 있게.
   // 케이스와 학생 화면은 범위를 고르는 창을 여는 버튼, 검사 결과와 내보내기 서류와 기록지는 바로 인쇄 창을 여는 버튼이다

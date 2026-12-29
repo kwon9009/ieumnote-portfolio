@@ -17,7 +17,7 @@ from io import BytesIO
 
 from openpyxl import Workbook
 from openpyxl.styles import Font
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session, joinedload
 
 from ..core.clock import school_year_of
 from ..models import AssessmentRun, Counselor, DrawingRecord, ExternalResult, ScheduleItem, SessionNote, Student

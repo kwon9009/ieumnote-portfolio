@@ -2,7 +2,6 @@
 from datetime import datetime, time, timedelta
 
 import pytest
-from sqlalchemy import text
 
 from app.core.clock import now_kst, school_year_of
 from app.models import Case

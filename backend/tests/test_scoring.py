@@ -2,14 +2,13 @@
 import copy
 import json
 import re
-from pathlib import Path
 
 import pytest
 
 from app.services.scoring import (DefinitionError, InvalidResponses, check_answer, check_definition, check_item,
                                   counted_items, is_crisis_answer, is_crisis_item, options_of, score)
+from sample_interview import ASSESSMENTS_DIR  # 기본 제공 검사 다섯 가지와 시험용 예시 면담 검사
 
-ASSESSMENTS_DIR = Path(__file__).resolve().parents[2] / "data" / "assessments"  # 저장소의 data/assessments
 ALL_IDS = sorted(path.stem for path in ASSESSMENTS_DIR.glob("*.json"))  # 검사 정의 파일이 늘면 아래 시험이 자동으로 늘어난다
 
 
@@ -228,7 +227,7 @@ def test_every_crisis_rule_fires_at_its_threshold(assessment_id):
         # 위기 값: 기준 값 이상(min_response)이거나 값 목록(values, F23-a). 나머지 보기는 위기가 아니다
         firing = rule["values"] if "values" in rule else [v for v in options if v >= rule["min_response"]]
         assert firing, f"{assessment_id} {no}번: 위기 값이 하나도 없음"
-        # 먼저 묻는 질문이 있는 검사 (F23-e, P4 Screener): 이어서 묻는 답(번호 0)이 있어야 문항을 채점한다
+        # 먼저 묻는 질문이 있는 검사 (F23-e): 이어서 묻는 답(번호 0)이 있어야 문항을 채점한다
         first = [{"no": 0, "value": definition["gate"]["continue_values"][0]}] if definition.get("gate") else []
         for value in options:
             result = score(definition, first + [{"no": other, "value": value if other == no else low} for other, low in lowest.items()])
@@ -354,7 +353,7 @@ def test_all_problems_are_reported_together(phq_a):
     assert "응답이 빠진 문항: 9번" in str(error.value)
 
 
-# ── 검사 정의 점검: data/assessments의 모든 검사 ────────────────────
+# ── 검사 정의 점검: backend/data/assessments의 모든 검사 ────────────────────
 
 @pytest.mark.parametrize("assessment_id", ALL_IDS)
 def test_definition_is_consistent(assessment_id):

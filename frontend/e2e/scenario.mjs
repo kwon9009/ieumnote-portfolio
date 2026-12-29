@@ -92,38 +92,12 @@ try {
   await waitFor("/^\\/runs\\/\\d+$/.test(location.pathname) && !!document.querySelector('.result-summary')")
   step("다른 학생 PHQ-A 종이 실시 · 채점", { path: await evaluate("location.pathname"), total: await evaluate("document.querySelector('.result-total')?.innerText.replace(/\\s+/g, ' ')") })
 
-  // 5-b. 같은 학생에게 P4 Screener (면담형 검사, F23-a). 결과 화면의 알림 줄에는 '단계, 미확인'과 줄 끝의 '확인' 버튼 하나만 있다(F24-a, 결정 136: 면담으로 가는 버튼을 뺐다).
-  // 그래서 메뉴 '검사 시작'에서 같은 학생과 P4 Screener를 고른다.
-  // 응답 입력 화면에서 먼저 묻는 질문에 '예'를 고르면 네 문항이 열린다(F23-e). 문항마다 보기를 눌러 고르고 채점한 뒤 결과의 위험 구분을 본다
+  // 5-b. 결과 화면의 알림 줄에는 '단계, 미확인'과 줄 끝의 '확인' 버튼 하나만 있다(F24-a, 결정 136)
   await waitFor("!!document.querySelector('.result-alerts li')")
   const alertRow = await evaluate("(() => { const li = document.querySelector('.result-alerts li'); return { buttons: [...li.querySelectorAll('button, a')].map((el) => el.innerText.trim()).join(), last: li.lastElementChild.className, text: li.querySelector('.result-alert-level')?.textContent ?? '' } })()")
   if (alertRow.buttons !== "확인" || !alertRow.last.includes("ack-button") || !alertRow.text.endsWith(", 미확인")) throw new Error(`결과 화면의 알림 줄이 '단계, 미확인'과 줄 끝의 '확인' 버튼 하나가 아님: ${JSON.stringify(alertRow)}`)
-  await click(byText(".app-nav a", "개인 검사"), "메뉴 개인 검사")
-  await waitFor("location.pathname === '/assess' && !!document.querySelector('.assess-start .student-search')")
-  await fill(".assess-start .student-search", "서도담")
-  await waitFor(`!!${byText(".student-pick-list .choice-name", "서도담 3-2-12")}`)
-  await click(byText(".student-pick-list .choice-name", "서도담 3-2-12"), "학생 고르기")
-  await waitFor("!!document.querySelector('.picked-student')")
-  await click("[...document.querySelectorAll('.assess-start-columns fieldset')[0].querySelectorAll('.choice')].find((row) => row.querySelector('.choice-name').textContent === 'P4 Screener')", "P4 Screener")
-  await click("[...document.querySelectorAll('.choice-mode')].find((row) => row.innerText.includes('종이 실시'))", "종이 실시") // 화면 실시도 되는 검사다(F23-e). 이 시나리오는 상담사가 묻고 입력하는 길로 간다
-  await waitFor("!!document.querySelector('.assess-start-date input')")
-  const preset = await evaluate("({ student: document.querySelector('.picked-student')?.innerText.trim(), assessment: [...document.querySelectorAll('.assess-start-columns fieldset')[0].querySelectorAll('.choice')].find((row) => row.querySelector('input').checked)?.querySelector('.choice-name').textContent })")
-  if (preset.assessment !== "P4 Screener" || !preset.student.includes("서도담")) throw new Error(`검사 시작 화면에 학생과 검사가 골라져 있지 않음: ${JSON.stringify(preset)}`)
-  await click("document.querySelector('.assess-start button[type=submit]')", "응답 입력 시작")
-  await waitFor("location.pathname.endsWith('/paper') && document.querySelectorAll('.interview-item').length === 1") // 처음에는 먼저 묻는 질문만 보인다
-  await sleep(300) // 위의 종이 응답 단계와 같다: 개발 서버에서는 화면이 문항을 두 번 불러와, 뜨자마자 누른 것이 두 번째 불러오기에 덮인다
-  await click("document.querySelector('.interview-item').querySelectorAll('.interview-option input')[1]", "P4 첫 질문에 예")
-  if (!(await waitFor("document.querySelectorAll('.interview-item').length === 5"))) throw new Error("먼저 묻는 질문에 '예'를 골라도 네 문항이 열리지 않음")
-  for (const [item, option] of [[1, 1], [2, 0], [3, 0], [4, 1]]) { // 1번 예, 2번 아니요, 3번 전혀 없다, 4번 예: 원판의 Lower(낮은 위험)
-    await click(`document.querySelectorAll('.interview-item')[${item}].querySelectorAll('.interview-option input')[${option}]`, `P4 ${item}번`)
-  }
-  await click("document.querySelector('.paper-submit')", "채점")
-  await waitFor("!!document.querySelector('.result-category')")
-  const category = await evaluate("document.querySelector('.result-category').innerText")
-  if (category !== "낮은 위험") throw new Error(`P4 Screener의 위험 구분이 다름: ${category}`)
-  step("같은 학생 P4 Screener 응답 입력과 채점", { path: await evaluate("location.pathname"), category })
 
-  // 6. 결과를 확인하고 머리의 학생 코드로 케이스에 간다. 검사 이력의 맨 위 줄이 방금 한 면담이다
+  // 6. 결과를 확인하고 머리의 학생 코드로 케이스에 간다. 검사 이력의 맨 위 줄이 방금 한 검사다
   const resultHead = await evaluate("document.querySelector('.result-when')?.textContent")
   await click("document.querySelector('.result-student')", "결과 머리의 학생 코드")
   await waitFor("/^\\/cases\\/\\d+$/.test(location.pathname) && !!document.querySelector('.history-row:not(.history-head)')")
@@ -134,7 +108,7 @@ try {
   await click(byText(".account button", "로그아웃"), "로그아웃") // 머리말 첫 단추는 '알림'(F2) — 글자로 찾는다
   if (!(await waitFor("location.pathname === '/login'"))) throw new Error("로그아웃 뒤 로그인 화면으로 가지 않음") // F2 뒤 '알림'을 눌러도 통과하던 단계
   step("로그아웃", { path: await evaluate("location.pathname") })
-  console.log(`\n합계 ${clicks}회 클릭, 키 입력 9회(종이 응답), 글 입력 5칸(이메일, 비밀번호, 일지, 학생 찾기 두 번)`)
+  console.log(`\n합계 ${clicks}회 클릭, 키 입력 9회(종이 응답), 글 입력 4칸(이메일, 비밀번호, 일지, 학생 찾기)`)
 } catch (err) {
   console.error(err)
   process.exitCode = 1 // 실패하면 종료 코드 1 — CI · 사람이 알아채게

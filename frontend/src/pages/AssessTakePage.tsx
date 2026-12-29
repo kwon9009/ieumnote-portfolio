@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react"
 import { Navigate, useNavigate, useParams } from "react-router"
 
-import { ApiError, clearTakeToken, getMe, getRunForm, getSavedEmail, getTakeToken, login, saveAnswer, saveGate, submitRun, takeAnswer, takeForm, takeStatus, takeSubmit } from "../api"
+import { ApiError, clearTakeToken, enterTrial, getMe, getRunForm, getSavedEmail, getTakeToken, login, saveAnswer, saveGate, submitRun, takeAnswer, takeForm, takeStatus, takeSubmit } from "../api"
 import { endTestMode, startTestMode } from "../testMode"
+import { TRIAL } from "../trial"
 import type { AnswerIn, RunForm } from "../types"
 
 // 한 문항에서 학생이 지금 고른 것. 서버에는 '다음'을 누를 때 보낸다 — 고르기만 하고 넘기지 않은 답은 가지 않는다
@@ -12,7 +13,7 @@ const EMPTY_DRAFT: Draft = { value: null, note: "" }
 
 const TAKE_POLL_MS = 15_000 // 학생 기기가 '이 검사를 아직 해도 되는가'를 묻는 간격 (F23-l)
 
-// 학생 검사 화면(⑦) '마음 체크인' — design/AssessNote.dc.html (시안의 문답형 말투는 쓰지 않는다, 결정 98. 문항을 그대로 보이고 보기에서 고른다)
+// 학생 검사 화면(⑦) '마음 체크인' (문답형 말투는 쓰지 않는다, 결정 98. 문항을 그대로 보이고 보기에서 고른다)
 // 상담사 틀(AppLayout) 밖이라 메뉴가 없다. 위기 응답에도 화면은 똑같이 넘어간다 — 서버가 점수 · 위기 여부를 보내지 않으므로
 // 문항을 받으면 이 탭은 검사 모드(testMode.ts) — 뒤로 가기 · 새로고침을 해도 이 화면으로 돌아와 저장된 답부터 이어서 연다
 // 앱 밖으로 나가려 하면 브라우저가 한 번 묻는다(beforeunload)
@@ -23,7 +24,7 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
   const [form, setForm] = useState<RunForm | null>(null) // null = 아직 불러오는 중
   const [loadError, setLoadError] = useState("")
   const [step, setStep] = useState<"intro" | "gate" | "items" | "done">("intro") // 차례: 첫 안내, (먼저 묻는 질문), 문항들, 마침
-  // 먼저 묻는 질문 (F23-e, P4 Screener): 문항보다 먼저 묻고, '다음'을 누를 때 서버에 저장한다. 이어서 묻는 보기가 아니면 문항을 묻지 않고 제출한다.
+  // 먼저 묻는 질문 (F23-e): 문항보다 먼저 묻고, '다음'을 누를 때 서버에 저장한다. 이어서 묻는 보기가 아니면 문항을 묻지 않고 제출한다.
   // 그 실시도 기록으로 남는다(요구 사항 2026-11-16). 학생이 보는 마침 화면과 선생님 확인 뒤의 화면은 다른 검사와 같다.
   // 상담사 옆에서만 실시하는 검사에만 있는 질문이라 학생 기기(device)의 길은 없다
   const [gateValue, setGateValue] = useState<number | null>(null)
@@ -240,9 +241,9 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
   const item = form.items[index]
   const draft = drafts[item.no] ?? EMPTY_DRAFT // 처음 보는 문항이면 빈 것
   const last = index === form.items.length - 1
-  // 문항마다 보기가 다른 검사 (F23-e, P4 Screener): 그 문항의 보기를 그린다. 없으면 공통 보기
+  // 문항마다 보기가 다른 검사 (F23-e): 그 문항의 보기를 그린다. 없으면 공통 보기
   const options = item.options ?? form.options
-  // 덧붙여 적는 말의 물음 (F23-e): 그 문항에서 정해진 보기를 고르면 한 줄 칸 위에 그 물음이 보인다(P4의 '어떻게요?', '무엇인가요?'). 적지 않아도 넘어간다
+  // 덧붙여 적는 말의 물음 (F23-e): 그 문항에서 정해진 보기를 고르면 한 줄 칸 위에 그 물음이 보인다. 적지 않아도 넘어간다
   // 물음이 없는 문항은 그 칸이 오지 않거나 null로 온다. 둘 다 없는 것으로 읽는다 (F23-h: null을 있는 것으로 읽어, 학생 기기에서 보기를 고르면 화면이 비었다)
   const followup = item.followup ?? null
   const asked = followup !== null && draft.value !== null && followup.values.includes(draft.value) ? followup.label : null
@@ -313,7 +314,7 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
   return (
     <TakeFrame count={`${index + 1} / ${form.items.length}`} progress={(index + 1) / form.items.length} onExit={openExit}>
       <form className="take-body" onSubmit={handleNext}>
-        {form.instruction !== "" && <p className="take-instruction">{form.instruction}</p>}  {/* 안내문이 없는 검사(P4 Screener, F23-e)는 문항만 보인다 */}
+        {form.instruction !== "" && <p className="take-instruction">{form.instruction}</p>}  {/* 안내문이 없는 검사(F23-e)는 문항만 보인다 */}
         {/* fieldset + legend : 보기 묶음에 문항 글을 이름으로 붙인다 — 화면 낭독기가 문항을 읽은 뒤 보기를 읽는다
             disabled : 보내는 동안은 안의 보기 · 넘어가기를 모두 잠근다. 다음 문항을 고른다고 누른 것이 아직 화면에 있는 이 문항의 답을 바꾸지 않게 */}
         <fieldset disabled={saving}>
@@ -417,9 +418,13 @@ function CounselorExit({ finished, onCancel, onUnlocked }: {
     setError("")
     setChecking(true)
     try {
-      // 이메일은 묻지 않는다 — 지금 로그인한 상담사의 것. 저장된 것을 쓰면 로그인이 만료된 뒤에도 확인이 된다 (getMe는 401이 나므로)
-      const email = getSavedEmail() ?? (await getMe()).email
-      await login(email, password) // 맞으면 새 토큰을 받아 넣고, 틀리면 401
+      if (TRIAL) {
+        await enterTrial() // 체험판 (trial.ts): 방문자는 비밀번호를 모르므로 '확인'만 누른다
+      } else {
+        // 이메일은 묻지 않는다 — 지금 로그인한 상담사의 것. 저장된 것을 쓰면 로그인이 만료된 뒤에도 확인이 된다 (getMe는 401이 나므로)
+        const email = getSavedEmail() ?? (await getMe()).email
+        await login(email, password) // 맞으면 새 토큰을 받아 넣고, 틀리면 401
+      }
       endTestMode() // 이 탭의 검사 모드 표시를 지운다 — 이제 문지기가 상담사 화면을 막지 않는다
       onUnlocked()
     } catch (err) {
@@ -436,7 +441,7 @@ function CounselorExit({ finished, onCancel, onUnlocked }: {
     <form className="take-body" onSubmit={handleSubmit}>
       <h2 className="take-question">선생님 확인</h2>
       {!finished && <p className="take-text muted">아직 실시 중입니다. '다음'으로 넘긴 답까지만 남습니다.</p>}
-      <label className="take-field">
+      {TRIAL ? <p className="take-text muted">실제로는 여기서 상담사 비밀번호를 넣습니다. 체험판은 '확인'만 누르면 됩니다.</p> : <label className="take-field">
         상담사 비밀번호
         <input
           type="password"
@@ -446,7 +451,7 @@ function CounselorExit({ finished, onCancel, onUnlocked }: {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-      </label>
+      </label>}
       {error && <p className="form-error">{error}</p>}
       <div className="take-nav">
         <button type="button" className="link-button" onClick={onCancel}>← 검사로 돌아가기</button>

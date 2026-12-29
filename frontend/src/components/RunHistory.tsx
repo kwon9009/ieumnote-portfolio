@@ -14,7 +14,7 @@ import Modal from "./Modal"
 import Pager from "./Pager"
 import TrendChart from "./TrendChart"
 
-// 점수 추이(4-3) + 검사 이력 표 (design/CaseDetail.dc.html) — 이음노트에서 실시한 검사, 밖에서 실시한 검사(외부 검사 결과, F10), 그림검사 기록(HTP · KFD, F18-d)을 실시일 순 한 표로.
+// 점수 추이(4-3) + 검사 이력 표 — 이음노트에서 실시한 검사, 밖에서 실시한 검사(외부 검사 결과, F10), 그림검사 기록(HTP · KFD, F18-d)을 실시일 순 한 표로.
 // 실시한 검사의 줄은 그 결과 화면(④)으로 가는 링크, 외부 검사 · 그림검사의 줄은 누르면 고치기 창. 칸은 넷: 실시일 · 검사 · 점수(수준) · 비고
 // 새 그림검사 기록은 검사 시작 화면에서 연다(F18-f, 결정 92) — 여기엔 고치기만
 type Row = { key: string; date: string; run?: RunSummary; external?: ExternalResult; drawing?: DrawingRecord }
@@ -180,7 +180,7 @@ function bandText(run: RunSummary): string {
   return run.assessment.scoring === "category" ? "구분 없음" : "총점 없음"
 }
 
-// '점수' 칸: 총점과 구간 이름. 위험 구분 채점(F23-a, P4 Screener)은 총점이 없어 구분 이름만 적는다
+// '점수' 칸: 총점과 구간 이름. 위험 구분 채점(F23-a)은 총점이 없어 구분 이름만 적는다
 function ScoreText({ run }: { run: RunSummary }) {
   const nameOnly = run.assessment.scoring === "category" && run.band_label !== null
   return <>{!nameOnly && <b className="history-score">{run.total_score ?? "-"}</b>} {bandText(run)}</>

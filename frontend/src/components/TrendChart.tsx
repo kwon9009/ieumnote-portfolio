@@ -5,7 +5,7 @@ import { dateText, todayISO } from "../format"
 import { ALERT_LEVEL_LABEL } from "../labels"
 import type { RunSummary } from "../types"
 
-// 점수 추이 (P4 4-3, design/CaseDetail.dc.html '점수 추이'). 검사마다 그래프 하나 — PHQ-A(0~27)와 GAD-7(0~21)은 척도가 달라 한 축에 겹치지 않는다.
+// 점수 추이 (4-3). 검사마다 그래프 하나 — PHQ-A(0~27)와 GAD-7(0~21)은 척도가 달라 한 축에 겹치지 않는다.
 // 점은 회차 순(실시일순)으로 같은 간격, 아래에 실시일. 절단점(검사 정의의 scoring.cutoff)은 점선. 위기 응답이 있던 회차는 점토색 점.
 // 두 번 이상 실시한 검사만 그린다 — 한 점은 추이가 아니다. 진행 중 · 총점 없음은 점이 없다. 점을 누르면 그 결과 화면으로
 const WIDTH = 620
@@ -23,7 +23,7 @@ function seriesOf(runs: RunSummary[]): Series[] {
   const byAssessment = new Map<string, Series>()
   for (const run of [...runs].reverse()) {
     if (run.finished_at === null || run.total_score === null || run.max_score === null) {
-      continue   // 총점이 없는 실시는 그리지 않는다. 위험 구분 채점(F23-a, P4 Screener)은 점수가 없어 늘 여기서 빠진다
+      continue   // 총점이 없는 실시는 그리지 않는다. 위험 구분 채점(F23-a)은 점수가 없어 늘 여기서 빠진다
     }
     const series = byAssessment.get(run.assessment.id) ?? { assessment: run.assessment, max: run.max_score, runs: [] }
     series.runs.push(run)

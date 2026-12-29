@@ -14,7 +14,7 @@ import NavMenu, { type NavGroupKey } from "./NavMenu"
 import ServerCheck from "./ServerCheck"
 import ToastProvider from "./Toast"
 
-const POLL_MS = 20_000 // 새 알림을 몇 초마다 묻나 — 설치형 PC 한 대면 폴링으로 충분 (DEV_FLOW 4-2). 사이드바가 묻는다(F2) — 어느 화면에서든 수가 보이게
+const POLL_MS = 20_000 // 새 알림을 몇 초마다 묻나 — 설치형 PC 한 대면 폴링으로 충분. 사이드바가 묻는다(F2) — 어느 화면에서든 수가 보이게
 const NAV_KEY = "ieumnote.nav" // 사이드바를 접어 둔 채인가 — 이 브라우저에 기억한다 (결정 69)
 
 // 사이드바를 펼친 채 시작할까: 전에 고른 것이 있으면 그대로, 없으면 PC(1200px 이상)는 펼치고 태블릿은 접는다

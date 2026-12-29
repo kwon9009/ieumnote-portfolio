@@ -233,6 +233,27 @@ export async function login(email: string, password: string): Promise<void> {
     expiredWhileLoading = false // 새로 로그인했으면 묵은 표시를 지운다 — 만료 창은 부르기 전에 값을 읽어 둔다(SessionExpired)
 }
 
+// 체험판 들어가기 (trial.ts): 비밀번호 없이 가상 상담사의 토큰을 받는다. 체험판이 아닌 서버에는 없는 주소다(404).
+// 꺼져 있던 서버를 깨우는 요청을 먼저 하나만 보내고 그 답을 기다린다: 여러 요청이 한꺼번에 가면 서버가 여럿 켜져, 한쪽에 적은 내용이 다른 쪽에서 보이지 않을 수 있다
+let waking: Promise<void> | null = null
+
+export function wakeServer(): Promise<void> {
+    waking ??= fetch("/api/health").then(() => undefined, () => { waking = null }) // 실패했으면 다음에 다시 깨운다
+    return waking
+}
+
+export async function enterTrial(): Promise<void> {
+    await wakeServer()
+    const res = await fetch("/api/auth/trial", { method: "POST" })
+    if (!res.ok) {
+        throw await failure(res)
+    }
+    const data: TokenOut = await res.json()
+    saveToken(data.access_token)
+    clearLockTicket()
+    expiredWhileLoading = false
+}
+
 // 로그아웃 (P5-4): 서버 접속기록에 남기고 브라우저의 토큰을 지운다 — 로그아웃 단추 · 자리 비움 잠금(idle) · 즉시 잠금(lock) · '다른 계정으로 로그인'이 다 이걸 부른다.
 // 기록 요청은 응답을 기다리지 않는 한 발(keepalive — 화면이 바로 로그인 화면으로 가도 요청은 간다). apiFetch를 거치지 않는다: 만료된 토큰이면 401이 만료 창을 띄울 텐데,
 // 나가는 사람에게 띄울 까닭이 없다. 토큰이 없으면(이미 잠긴 뒤) 기록 없이 지우기만
@@ -564,9 +585,9 @@ export function getInterviewSheet(assessmentId: string): Promise<InterviewSheetD
 }
 
 // 찍은 검사지 읽기 (F8): 사진을 보내면 읽은 답을 돌려준다. 서버는 아무것도 저장하지 않는다 — 채점하기를 눌러야 평소처럼 저장된다. 못 읽으면 422(이유)
-export function scanSheet(runId: string, file: File): Promise<ScanResult> {
+export function scanSheet(runId: string, file: Blob): Promise<ScanResult> {
     const form = new FormData()
-    form.append("file", file)
+    form.append("file", file, "sheet")
     return apiFetch<ScanResult>(`/api/runs/${runId}/scan`, { method: "POST", body: form })
 }
 
@@ -594,7 +615,7 @@ export function saveAnswer(runId: string, no: number, answer: AnswerIn): Promise
 }
 
 // 제출(204): 채점은 서버가 한다. 점수도 위기 여부도 돌아오지 않는다 (학생 화면 무반응 원칙)
-// 먼저 묻는 질문의 응답 저장(204) (F23-e, P4 Screener): 번호 없이 문항보다 먼저 묻는 질문의 답. 다시 보내면 서버가 바꾸고 바뀌기 전 답을 기록에 남긴다
+// 먼저 묻는 질문의 응답 저장(204) (F23-e): 번호 없이 문항보다 먼저 묻는 질문의 답. 다시 보내면 서버가 바꾸고 바뀌기 전 답을 기록에 남긴다
 export function saveGate(runId: string, value: number): Promise<void> {
     return apiFetch<void>(`/api/runs/${runId}/gate`, {
         method: "PUT",

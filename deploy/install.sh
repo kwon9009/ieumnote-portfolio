@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 이음노트 시연 서버 설치 — Ubuntu 22.04 · 24.04, root로. 다시 돌려도 된다(이미 된 단계는 건너뛴다).
 #
+#   REPO=git@github.com:계정/저장소.git     처음 설치할 때 아래 명령 앞에 붙인다(받을 저장소)
 #   bash install.sh ieumnote.example.kr     도메인이 있으면 HTTPS(Let's Encrypt)까지 자동
 #   bash install.sh ieumnote.example.kr www www.도메인으로 들어와도 받는다(원 도메인으로 넘긴다). DNS에 www A 레코드를 넣은 때만
 #   bash install.sh                         도메인 없이 http://서버IP (시험용)
@@ -20,7 +21,7 @@ set -euo pipefail
 DOMAIN="${1:-}"
 WWW="${2:-}"                  # 'www'를 주면 www.도메인을 원 도메인으로 넘기는 블록을 더한다 (deploy/Caddyfile.www)
 ARGS="$DOMAIN${WWW:+ $WWW}"   # 안내 문구의 '다시 실행' 명령에 받은 인자를 그대로 적는다
-REPO="git@github.com:OWNER/REPOSITORY.git"
+REPO="${REPO:-}"               # 받을 저장소의 SSH 주소. 처음 설치할 때 앞에 붙여 준다:  REPO=git@github.com:계정/저장소.git bash install.sh ...
 APP_DIR=/opt/ieumnote
 DATA_DIR=/var/lib/ieumnote
 SVC_USER=ieumnote
@@ -32,7 +33,8 @@ die() { printf '\n\033[1;31m!! %s\033[0m\n' "$*" >&2; exit 1; }
 
 [ -z "$WWW" ] || [ "$WWW" = www ] || die "둘째 인자는 www만 됩니다(받은 값: $WWW). 예: bash $0 ieumnote.example.kr www"
 
-[ "$(id -u)" -eq 0 ] || exec sudo bash "$0" "$@" # 계정이 ubuntu면 스스로 sudo
+[ "$(id -u)" -eq 0 ] || exec sudo REPO="$REPO" bash "$0" "$@" # 계정이 ubuntu면 스스로 sudo
+[ -n "$REPO" ] || [ -d "$APP_DIR/.git" ] || die "저장소 주소가 없습니다. 예: REPO=git@github.com:계정/저장소.git bash $0 $ARGS"
 # shellcheck source=/dev/null
 . /etc/os-release
 case "${VERSION_CODENAME:-}" in
@@ -108,7 +110,7 @@ case "$greeting" in
 
 $(cat "$KEY.pub")
 
-다시 실행:  bash $0 $ARGS
+다시 실행:  REPO=$REPO bash $0 $ARGS
 MSG
     exit 1
     ;;
@@ -130,7 +132,7 @@ fi
 say "5/8 빌드"
 cd "$APP_DIR/backend"
 [ -x .venv/bin/python ] || python3.12 -m venv .venv
-.venv/bin/pip install -q -r requirements.txt
+.venv/bin/pip install -q -r requirements-stt.txt
 cd "$APP_DIR/frontend"
 npm ci --no-audit --no-fund --loglevel=error
 npm run build --silent

@@ -1,6 +1,6 @@
 // F4 화면 밀도 측정 — 전교생 규모(seed --bulk 600)에서 홈 · 학생 목록이 한 화면에 얼마나 들어오나를 숫자로 (F4-1).
 // 빌드본에서만 잰다(npm run build → npx vite preview, 4173): 개발 서버는 StrictMode라 요청 · 그리기가 두 번 돌고 압축 전 코드라 숫자가 흔들린다.
-// 화면 크기 셋마다 홈과 학생 목록을 열어 한 줄씩 JSON으로 찍는다. 손질 전후를 각각 그날 seed --bulk 600으로 채운 DB로 재서 DEV_FLOW의 F4 기록에 표로 남긴다(seed의 일정 · 검사 날짜는 그날 기준).
+// 화면 크기 셋마다 홈과 학생 목록을 열어 한 줄씩 JSON으로 찍는다. 손질 전후를 각각 그날 seed --bulk 600으로 채운 DB로 재서 견준다(seed의 일정 · 검사 날짜는 그날 기준).
 import { spawn } from "node:child_process"
 import { resolve } from "node:path"
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"

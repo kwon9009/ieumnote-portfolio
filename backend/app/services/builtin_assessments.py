@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..models import Assessment
 from .scoring import DefinitionError, check_definition, next_interviews
 
-ASSESSMENTS_DIR = Path(__file__).resolve().parents[3] / "data" / "assessments"  # 저장소의 data/assessments
+ASSESSMENTS_DIR = Path(__file__).resolve().parents[2] / "data" / "assessments"  # backend/data/assessments
 
 
 def read_definitions(directory: Path = ASSESSMENTS_DIR) -> list[dict]:

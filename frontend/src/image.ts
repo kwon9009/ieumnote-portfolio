@@ -31,9 +31,27 @@ async function redraw(file: File, maxSide: number, paper: string | null, unreada
     context.fillStyle = paper
     context.fillRect(0, 0, width, height)
   }
+  context.imageSmoothingQuality = "high" // 크게 줄일 때 가는 선이 끊기지 않게
   context.drawImage(bitmap, 0, 0, width, height)
   bitmap.close()
   return canvas
+}
+
+// 찍은 검사지 사진 (F8): 4MB가 넘을 때만 긴 변 2400px JPEG로 바꿔 올린다. 서버도 2400px까지만 읽으므로(services/paper.py의 MAX_SIDE) 읽기에는 차이가 없고,
+// 한 번에 4.5MB까지만 받는 서버(체험판이 도는 Vercel 함수)에도 휴대폰 사진을 올릴 수 있다. 브라우저가 열지 못하는 파일은 그대로 보낸다(까닭은 서버가 알려 준다)
+const SHEET_SIDE = 2400
+const SHEET_BYTES = 4 * 1024 * 1024
+
+export async function fitSheetPhoto(file: File): Promise<Blob> {
+  if (file.size <= SHEET_BYTES) {
+    return file
+  }
+  try {
+    const canvas = await redraw(file, SHEET_SIDE, "#fff", "")
+    return (await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9))) ?? file
+  } catch {
+    return file
+  }
 }
 
 export async function shrinkImage(file: File): Promise<Blob> {

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react"
 import { useNavigate } from "react-router"
 
-import { ApiError, EMAIL_KEY, LOCK_EVENT, LOCK_KEY, LOCK_TICKET_EVENT, SESSION_EXPIRED_EVENT, TOKEN_KEY, clearLockTicket, clearSavedEmail, expiredDuringLoad, getLockTicket, getSavedEmail, getToken, lockNow, login, logout, resetExpired, tokenSubject, unlockWithPin, type LockTicket } from "../api"
+import { ApiError, EMAIL_KEY, enterTrial, LOCK_EVENT, LOCK_KEY, LOCK_TICKET_EVENT, SESSION_EXPIRED_EVENT, TOKEN_KEY, clearLockTicket, clearSavedEmail, expiredDuringLoad, getLockTicket, getSavedEmail, getToken, lockNow, login, logout, resetExpired, tokenSubject, unlockWithPin, type LockTicket } from "../api"
 import { getTestRun } from "../testMode"
+import { TRIAL } from "../trial"
+import TrialDoor from "./TrialDoor"
 
 const IDLE_LOCK_MINUTES = 15 // 자리 비움 잠금 (4-8): 이만큼 조작이 없으면 잠근다. 설정 화면 없이 값은 여기 하나 — 학운위가 '자동 차단 시간'을 물으면 이 값
 const IDLE_MS = IDLE_LOCK_MINUTES * 60 * 1000
@@ -230,6 +232,13 @@ function SessionExpired() {
     }
   }
 
+  // 체험판 (trial.ts): 방문자는 비밀번호를 모르므로 버튼 하나로 다시 들어간다. 불러오다 만료됐으면 화면을 새로 불러오는 것은 비밀번호로 풀 때와 같다
+  async function reenter() {
+    const loadFailed = expiredDuringLoad()
+    await enterTrial()
+    reopen(loadFailed)
+  }
+
   // 다른 계정으로: 토큰 · 잠금 표 · 저장된 이메일을 지우고 로그인 화면으로. 쓰던 글은 사라지므로 한 번 묻는다 — 잠긴 자리엔 상담사가 아닌 사람이 올 수 있다
   function handleLogout() {
     if (!window.confirm("저장하지 않은 내용은 사라집니다. 다른 계정으로 로그인할까요?")) {
@@ -262,7 +271,7 @@ function SessionExpired() {
             <p className="muted">작성 중인 내용은 그대로 유지됩니다.</p>
           </>
         )}
-        <form onSubmit={pinMode ? handlePinSubmit : handleSubmit}>
+        {TRIAL ? <TrialDoor label={testMode ? "확인" : reason === "locked" ? "잠금 해제" : "다시 들어가기"} enter={reenter} /> : <form onSubmit={pinMode ? handlePinSubmit : handleSubmit}>
           {savedEmail && !testMode && <p className="relogin-email">{savedEmail}</p>}
           {pinMode ? (
             <label>
@@ -306,13 +315,13 @@ function SessionExpired() {
           <button type="submit" disabled={submitting}>
             {submitting ? "확인 중…" : testMode ? "확인" : reason === "locked" ? "잠금 해제" : "다시 로그인"}
           </button>
-        </form>
+        </form>}
         {/* 아래 링크 둘은 왼쪽(푸는 방법 바꾸기)과 오른쪽(다른 계정)으로 떨어뜨린다 — 붙어 있으면 한 문장처럼 읽힌다 (F20-c, 사용자 피드백 2026-11-10) */}
         <div className="relogin-links">
-          {reason === "locked" && ticket?.has_pin && (
+          {reason === "locked" && ticket?.has_pin && !TRIAL && (
             <button type="button" className="link-button relogin-switch" onClick={switchMode}>{usePin ? "비밀번호로 풀기" : "PIN으로 풀기"}</button>
           )}
-          {!testMode && (
+          {!testMode && !TRIAL && (
             <button type="button" className="link-button relogin-other" onClick={handleLogout}>다른 계정으로 로그인</button>
           )}
         </div>

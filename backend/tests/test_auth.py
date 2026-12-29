@@ -3,7 +3,6 @@
 from datetime import datetime, timedelta, timezone
 
 import jwt
-import pytest
 
 from app.core import login_guard
 from app.core.config import LOGIN_LOCK_MINUTES, LOGIN_MAX_FAILURES, PIN_MAX_FAILURES, SESSION_MAX_MINUTES

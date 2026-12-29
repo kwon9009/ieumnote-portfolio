@@ -1,6 +1,6 @@
 """실적 내보내기 스키마 (F9-b): 나이스 업로드 파일의 줄 · '올렸음' 표시, 상담관리대장(F9-b-②), 학생별 상담기록 · 상담 사실 확인서(F9-b-③), 문서 양식(F9-b-④)"""
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints
 

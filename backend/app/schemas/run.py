@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, StrictBool, StrictInt, model_validator
 
 from .drawing import DrawingRecordOut
 from .external import ExternalResultOut
-from .student import StudentBrief, StudentWithCase
+from .student import StudentWithCase
 
 
 class RunCreate(BaseModel):
@@ -41,7 +41,7 @@ class FormOption(BaseModel):
 
 
 class FormFollowup(BaseModel):
-    """덧붙여 적는 말의 물음 (F23-a): 이 값들 가운데 하나를 골랐으면 물음 아래에 한 줄을 적는다. P4 Screener의 '어떻게요?', '무엇인가요?'"""
+    """덧붙여 적는 말의 물음 (F23-a): 이 값들 가운데 하나를 골랐으면 물음 아래에 한 줄을 적는다."""
     values: list[int]
     label: str
 
@@ -64,7 +64,7 @@ class FormAnswer(BaseModel):
 
 
 class FormGate(BaseModel):
-    """먼저 묻는 질문 (F23-e, P4 Screener): 문항보다 먼저 묻는다(화면 실시의 학생 화면과 종이 응답 입력 화면).
+    """먼저 묻는 질문 (F23-e): 문항보다 먼저 묻는다(화면 실시의 학생 화면과 종이 응답 입력 화면).
     공통 보기로 답하고, continue_values가 아니면 문항을 묻지 않고 제출한다."""
     text: str
     continue_values: list[int]
@@ -149,7 +149,7 @@ class RunGateOut(BaseModel):
 
 
 class NextInterview(BaseModel):
-    """위기 응답 뒤에 이어서 할 면담 검사 (F23-c, P4 Screener). 이 검사의 실시일 뒤에 그 학생에게 이미 채점까지 했으면 그 실시를 같이 준다."""
+    """위기 응답 뒤에 이어서 할 면담 검사 (F23-c). 이 검사의 실시일 뒤에 그 학생에게 이미 채점까지 했으면 그 실시를 같이 준다."""
     assessment_id: str
     name: str
     run_id: int | None  # 이미 한 면담 가운데 가장 최근 것. 없으면 None(화면이 '검사 시작'을 보인다)

@@ -26,7 +26,7 @@ function check(name, ok, detail = "") { total++; if (ok) passed++; console.log(`
 // 그림검사 기록 창의 탭(drawing-tab)과 그림을 크게 보는 버튼(drawing-slot-view, 그림 자체가 버튼이다). 자기 모양 버튼은 태블릿 크기 규칙도 따로 받아야 한다(index.css의 pointer: coarse).
 // 제출 버튼(type="submit")이 '.login form button' 모양을 쓰는 화면도 예외다: 로그인, 첫 등록, 백업에서 복원, 잠금 창
 const TIERS = new Set(["fill-button", "line-button", "link-button", "chip", "calendar-cell", "take-primary", "take-skip", "take-exit", "go-number", "drawing-tab", "drawing-slot-view"])
-const SUBMIT_EXEMPT = ["pages/LoginPage.tsx", "pages/SetupPage.tsx", "pages/RestorePage.tsx", "components/SessionExpired.tsx"]
+const SUBMIT_EXEMPT = ["pages/LoginPage.tsx", "pages/SetupPage.tsx", "pages/RestorePage.tsx", "components/SessionExpired.tsx", "components/TrialDoor.tsx"]
 function tsxFiles(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)

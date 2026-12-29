@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 from contextlib import contextmanager
 
-from ..core.config import LLM_API_KEY, LLM_MODEL, LLM_TIMEOUT, LLM_URL
+from ..core.config import LLM_API_KEY, LLM_MODEL, LLM_TIMEOUT, LLM_URL, TRIAL
 
 _THINK = re.compile(r"<think>.*?</think>\s*|^\s*</think>\s*", re.S)   # 생각 블록, 그리고 생각을 끈 하이브리드 모델이 흘리는 앞머리 </think>(Qwen3-1.7B, 2026-11-09 실측)
 _lock = threading.Lock()   # 생성은 한 번에 하나
@@ -99,6 +99,8 @@ def status() -> dict:
 def _status() -> dict:
     """화면 · 요청이 보는 상태 — available이 거짓이면 reason에 할 일 한 줄(모델 받기 · 엔진 켜기 · 서버 켜기).
     내장 엔진(F16-d)이 있으면 그 상태가 먼저 — 모델을 안 받았거나 켜는 중이거나 꺼져 있으면 바깥 서버를 묻지 않는다"""
+    if TRIAL:   # 체험판에는 모델을 넣지 않았다(가장 작은 것도 1GB)
+        return {"available": False, "model": "", "reason": "체험판에는 AI 모델을 넣지 않았습니다. 설치해서 쓰는 판에서는 그 PC 안의 모델이 일지 초안을 만듭니다."}
     from . import engine   # 늦게 — engine이 이 모듈을 들인다
     if engine.bundled():
         chosen = engine.selected()["llm"]

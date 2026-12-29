@@ -1,7 +1,7 @@
 """사용자가 읽는 글의 규칙(요구 사항 2026-11-02, 2026-11-10): 가운뎃점(·)과 줄표(—, –)를 쓰지 않는다 — 기계가 쓴 글처럼 보인다(GAD-7 검사지 · 그림검사 기록지 리뷰).
 훑는 곳: 화면 글(frontend/src의 .ts/.tsx, 주석 제외), 검사 정의(data/assessments), 서버가 사람에게 보내는 문구(backend/app의 문자열 상수 — 독스트링 · 주석 제외),
 윈도 설치 안내(deploy/windows의 실행기 문구 · 설치 안내 · README). 옛 기록을 읽는 정규식처럼 꼭 남겨야 하는 줄은 그 줄에 'text-ok'를 적는다.
-주석과 독스트링은 개발자끼리 읽는 글이라 두고, docs/는 따로 본다."""
+주석과 독스트링은 개발자끼리 읽는 글이라 그대로 둔다."""
 import ast
 import re
 from pathlib import Path
@@ -39,7 +39,7 @@ def offenders() -> list[str]:
         for no, line in enumerate(ts_lines_without_comments(path.read_text(encoding="utf-8")), 1):
             if SYMBOLS.search(line) and ALLOW not in line:
                 found.append(f"{path.relative_to(ROOT)}:{no}: {line.strip()[:120]}")
-    for path in sorted((ROOT / "data" / "assessments").glob("*.json")):
+    for path in sorted((ROOT / "backend" / "data" / "assessments").glob("*.json")):
         for no, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
             if SYMBOLS.search(line):
                 found.append(f"{path.relative_to(ROOT)}:{no}: {line.strip()[:120]}")

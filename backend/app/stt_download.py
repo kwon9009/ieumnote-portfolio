@@ -20,7 +20,7 @@ def main(argv: list[str]) -> int:
     try:
         from faster_whisper import download_model
     except ImportError:
-        print("faster-whisper 패키지가 없습니다. 먼저:  .venv\\Scripts\\python.exe -m pip install -r requirements.txt")
+        print("faster-whisper 패키지가 없습니다. 먼저:  .venv\\Scripts\\python.exe -m pip install -r requirements-stt.txt")
         return 1
     target = STT_MODEL_DIR / name
     if (target / "model.bin").is_file():

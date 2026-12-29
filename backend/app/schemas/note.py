@@ -30,7 +30,6 @@ class NoteOut(BaseModel):
     neis_type: str | None    # 나이스 상담구분 — '누구와'에 맞는 목록(data/neis_types.json)의 값. 암호화(결정 32 — '자해 및 자살' 같은 값)
     neis_line: str | None    # 나이스 한 줄 — 암호화
     case_id: int | None = None  # 어느 상담(케이스)에 붙었나 — 비어 있으면 접수 전 기록 (결정 65: 첫 학생 회기가 상담을 시작하면 채워진다)
-    case_id: int | None = None  # 어느 상담(케이스)에 붙었나 — 비어 있으면 접수 전 기록 (결정 65: 첫 학생 회기가 상담을 시작하면 채워진다)
     schedule_id: int | None = None  # 짝이 되는 일정 (결정 64) — 이행 전 일지는 비어 있을 수 있다
     pre_intake: bool = False  # 케이스 없이 적은 '기록 한 줄'인가 (F9-a2-①b, 결정 53) — 접수 뒤 케이스에 붙어도 '접수 전 기록'으로 보이고 회기를 세지 않는다
     discarded_at: datetime | None = None  # 지운 시각 — 살아 있는 일지는 null, 케이스의 '지운 일지' 목록에서만 값이 있다 (P5-5)

@@ -11,7 +11,6 @@ from ..deps import claim_student, get_current_counselor, get_my_case, get_my_stu
 from ..models import AuditLog, Case, Counselor, Student
 from ..schemas.case import CaseCreate, CaseDetail, CaseUpdate
 from ..services.cases import start_case
-from ..services.cases import start_case
 
 router = APIRouter()
 

@@ -30,13 +30,15 @@ import SchedulePage from "./pages/SchedulePage"
 import SettingsPage from "./pages/SettingsPage"
 import RestorePage from "./pages/RestorePage"
 import SetupPage from "./pages/SetupPage"
+import TrialPage from "./pages/TrialPage"
+import { TRIAL } from "./trial"
 
 // 주소 ↔ 화면 표. 로그인 화면은 누구나, 나머지는 문지기(RequireLogin)를 지나야 들어간다
 function App() {
   usePageTitle() // 주소가 바뀌면 브라우저 탭의 제목을 그 화면의 이름으로 바꾼다 (F23-f)
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={TRIAL ? <TrialPage /> : <LoginPage />} />  {/* 체험판은 비밀번호 없이 버튼 하나로 (trial.ts) */}
       <Route path="/setup" element={<SetupPage />} />
       <Route path="/restore" element={<RestorePage />} />  {/* 백업 파일에서 복원 (F16-c): 설치 직후 첫 등록 대신 */}  {/* 첫 등록 (F16): 상담사가 하나도 없을 때만 — 로그인 화면이 보낸다 */}
       {/* 학생 기기의 입구와 검사 화면 (F6): 로그인 없이 — 코드로 받은 실시 토큰만 쓴다 */}

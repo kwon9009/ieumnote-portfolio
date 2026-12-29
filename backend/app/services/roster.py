@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from ..core.clock import age_on, current_school_year, now_kst
+from ..core.clock import age_on, now_kst
 from ..models import (AssessmentRun, Case, ClassSessionStudent, DrawingRecord, ExternalResult, RiskAlert, ScheduleItem, SessionNote, Student,
                       StudentEnrollment)
 from .student_rows import student_brief

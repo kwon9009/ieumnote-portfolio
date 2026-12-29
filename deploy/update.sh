@@ -27,7 +27,7 @@ fi
 
 say "파이썬 패키지"
 cd "$APP_DIR/backend"
-.venv/bin/pip install -q -r requirements.txt
+.venv/bin/pip install -q -r requirements-stt.txt
 
 say "AI 엔진"
 . "$APP_DIR/deploy/engine.sh"

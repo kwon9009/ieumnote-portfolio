@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audio_store
 from ..core.clock import now_kst
-from ..core.config import STT_MODEL, STT_MODEL_DIR, STT_THREADS
+from ..core.config import STT_MODEL, STT_MODEL_DIR, STT_THREADS, TRIAL
 from ..core.crypto import DecryptError
 from ..models import Transcript
 
@@ -65,11 +65,13 @@ def model_path() -> Path | None:
 
 def status() -> dict:
     """화면 · 올리기가 보는 엔진 상태 — available이 거짓이면 reason에 할 일 한 줄(패키지 설치 · 모델 받기)"""
+    if TRIAL:   # 체험판에는 음성 인식 패키지(약 270MB)와 모델을 넣지 않았다
+        return {"available": False, "model": current_model(), "reason": "체험판에는 음성 인식을 넣지 않았습니다. 직접 입력으로 축어록을 써 볼 수 있습니다."}
     try:
         import faster_whisper  # noqa: F401  — 패키지가 있는지만 본다(모델은 올리지 않는다)
     except ImportError:
         return {"available": False, "model": current_model(),
-                "reason": "음성 인식 패키지(faster-whisper)가 설치되지 않았습니다. backend 폴더에서 .venv\\Scripts\\python.exe -m pip install -r requirements.txt 를 실행하세요."}
+                "reason": "음성 인식 패키지(faster-whisper)가 설치되지 않았습니다. backend 폴더에서 .venv\\Scripts\\python.exe -m pip install -r requirements-stt.txt 를 실행하세요."}
     if model_path() is None:
         return {"available": False, "model": current_model(),
                 "reason": f"음성 인식 모델({current_model()})이 아직 없습니다. 설정의 음성 인식에서 모델을 다운로드하세요(개발 PC는 python -m app.stt_download)."}

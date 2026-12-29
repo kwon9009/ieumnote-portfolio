@@ -1,5 +1,5 @@
 """그림검사 기록 (F18-d, 결정 90): 적기 · 고치기 · 지우기, 그림 붙이기 · 보기 · 떼기, 검사 이력에 함께 실림, 권한, 날짜 · 방식 · 자리 · 파일 검사, 암호화 저장, 접속기록, 실적 집계."""
-from datetime import date, timedelta
+from datetime import timedelta
 
 from sqlalchemy import text
 

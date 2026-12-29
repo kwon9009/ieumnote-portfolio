@@ -8,6 +8,7 @@ from openpyxl import Workbook, load_workbook
 from app.models import AuditLog
 from app.services.builtin_assessments import sync_builtin_assessments
 from app.services.scoring import check_definition, item_score, score
+from sample_interview import ASSESSMENTS_DIR
 
 SCALE = [{"value": 0, "label": "전혀 아니다"}, {"value": 1, "label": "가끔 그렇다"}, {"value": 2, "label": "자주 그렇다"}, {"value": 3, "label": "항상 그렇다"}]
 ITEMS = [{"text": "요즘 잠을 잘 잤다", "reverse": True, "crisis_min": None}, {"text": "이유 없이 불안했다", "reverse": False, "crisis_min": None},
@@ -21,7 +22,7 @@ FULL = {"name": "우리 학교 마음 체크", "topic": "정서", "target": "중
 
 @pytest.fixture(autouse=True)
 def builtin_assessments(db):
-    sync_builtin_assessments(db)
+    sync_builtin_assessments(db, ASSESSMENTS_DIR)   # 기본 제공 검사와 예시 면담 검사
     db.commit()
 
 
@@ -50,8 +51,8 @@ def test_draft_can_be_empty_and_is_listed_but_not_usable(client, login_as, db):
     assert body["id"].startswith("reg_") and body["status"] == "draft" and body["mine"] and body["locked"] is False and body["run_count"] == 0
     assert body["scale"] == [] and body["items"] == [] and body["missing"] == {"method": "none", "max_missing": None, "source": ""} and body["version"] == "1"
     listing = client.get("/api/assessments/registry", headers=me).json()
-    assert [row["id"] for row in listing["builtin"]] == ["cats_2", "gad_7", "p4_screener", "pc_ptsd_5", "phq_9", "phq_a"] and [row["printable"] for row in listing["builtin"]] == [False, True, False, True, True, True]
-    assert [row["id"] for row in listing["builtin"] if row["interview_sheet"]] == ["p4_screener"]   # 면담 검사지가 있는 검사(F23-b): 비고에 '검사지 인쇄'
+    assert [row["id"] for row in listing["builtin"]] == ["cats_2", "gad_7", "pc_ptsd_5", "phq_9", "phq_a", "sample_interview"] and [row["printable"] for row in listing["builtin"]] == [False, True, True, True, True, False]
+    assert [row["id"] for row in listing["builtin"] if row["interview_sheet"]] == ["sample_interview"]   # 면담 검사지가 있는 검사(F23-b): 비고에 '검사지 인쇄'
     assert [(row["name"], row["status"], row["owner_name"], row["mine"]) for row in listing["registered"]] == [("초안", "draft", "테스트상담사", True)]
     assert body["id"] not in usable_ids(client, me)
     assert client.get("/api/assessments/registry").status_code == 401

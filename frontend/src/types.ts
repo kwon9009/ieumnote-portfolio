@@ -267,9 +267,9 @@ export type AssessmentListItem = {
     has_crisis_item: boolean    // 위기 문항이 있는가
     builtin: boolean        // 기본 제공 검사인가 (아니면 내가 등록한 검사)
     printable: boolean      // 인쇄용 검사지가 있는가 (F8) — 종이 실시를 고르면 '검사지 인쇄'
-    interview: boolean      // 상담사가 묻고 바로 입력하는 면담형 검사인가 (F23-a, P4 Screener)
+    interview: boolean      // 상담사가 묻고 바로 입력하는 면담형 검사인가 (F23-a)
     interview_sheet: boolean  // 손으로 적는 면담 검사지를 뽑을 수 있는가 (F23-b). 종이 실시를 고르면 '검사지 인쇄'
-    supervised: boolean     // 상담사 옆에서만 실시하는 검사인가 (F23-e, P4 Screener): 다른 기기 줄이 흐려지고 학급 실시 목록에서 빠진다
+    supervised: boolean     // 상담사 옆에서만 실시하는 검사인가 (F23-e): 다른 기기 줄이 흐려지고 학급 실시 목록에서 빠진다
     source: string | null   // 출처 · 사용 조건 한 줄 (F18-b) — 고른 검사 아래 작은 글자
     modes: ("onscreen" | "paper")[]   // 허용 실시 방식 (F18-c, 결정 89): 종이(면담)만인 검사는 화면 · 다른 기기 줄이 흐려지고 학급 실시 목록에서 빠진다
 }
@@ -322,7 +322,7 @@ export type ScanResult = {
     marks: { no: number; value: number; x: number; y: number; r: number }[]  // 편 사진 위 동그라미 자리(픽셀)
 }
 
-// 실시 방식 (schemas/run.py의 RunCreate.mode): A 종이 후 입력 · B 1:1 화면 · C 학급 (DEV_FLOW 결정 5)
+// 실시 방식 (schemas/run.py의 RunCreate.mode): A 종이 후 입력 · B 1:1 화면 · C 학급 (결정 5)
 export type RunMode = "paper" | "onscreen" | "class"
 
 // POST /api/runs의 응답 (schemas/run.py의 RunOut). 점수 · 위기 여부는 여기 없다 — 상담사용 결과 주소에서만
@@ -335,7 +335,7 @@ export type RunOut = {
     finished_at: string | null  // 비어 있으면 아직 제출 전
 }
 
-// 입력 화면과 학생 화면의 문항 한 줄 (schemas/run.py의 FormItem). options와 followup은 문항마다 보기가 다른 검사(P4 Screener, F23-a, F23-e)에서만 온다.
+// 입력 화면과 학생 화면의 문항 한 줄 (schemas/run.py의 FormItem). options와 followup은 문항마다 보기가 다른 검사(F23-a, F23-e)에서만 온다.
 // 없는 문항은 그 칸이 오지 않는다. 형에는 null도 적어 둔다 (F23-h): 서버가 빈 칸을 null로 채워 보내도 화면이 '있음'으로 읽지 않게, 쓰는 곳마다 컴파일러가 확인하게 한다
 export type RunFormItem = {
     no: number
@@ -353,7 +353,7 @@ export type RunForm = {
     items: RunFormItem[]
     // 이미 저장한 답 (문항 번호순) — 새로고침 · 뒤로 가기 뒤에 이어서 열려고 (2-5 ②-b). 처음 열면 빈 목록
     answers: { no: number; value: number | null; skipped: boolean; note: string | null }[]
-    // 먼저 묻는 질문 (F23-e, P4 Screener): 문항보다 먼저 묻는다(학생 화면과 종이 응답 입력 화면). 공통 보기로 답하고, continue_values가 아니면 문항을 묻지 않고 제출한다.
+    // 먼저 묻는 질문 (F23-e): 문항보다 먼저 묻는다(학생 화면과 종이 응답 입력 화면). 공통 보기로 답하고, continue_values가 아니면 문항을 묻지 않고 제출한다.
     // value는 이미 저장한 답이다. 그런 질문이 있는 검사에만 온다
     gate?: { text: string; continue_values: number[]; value: number | null } | null
 }
@@ -413,7 +413,7 @@ export type AlertOut = {
     acknowledged_by: number | null  // 확인한 상담사 번호 (확인 처리 4-2)
     acknowledged_by_name: string | null // 확인한 상담사 이름
     acknowledged_at: string | null
-    // 이 알림 뒤에 이어서 할 면담 검사 (F23-c, P4 Screener). 위기 응답이 그대로인 알림에만 있다.
+    // 이 알림 뒤에 이어서 할 면담 검사 (F23-c). 위기 응답이 그대로인 알림에만 있다.
     // run_id: 이 검사 뒤에 그 학생에게 이미 채점까지 한 면담(가장 최근 것). 없으면 null.
     // 결과 화면은 이 값을 쓰지 않는다 (F24-a, 결정 136: 알림 줄에서 면담으로 가는 버튼을 뺐다). 서버는 그대로 싣는다
     next_interview: { assessment_id: string; name: string; run_id: number | null; band_label: string | null; administered_on: string | null } | null
@@ -434,7 +434,7 @@ export type RunDetail = {
     cutoff_note: string | null
     crisis_flag: boolean        // 최종 답 기준 위기 여부
     items: RunItemOut[]
-    // 먼저 묻는 질문과 그 응답 (F23-e, P4 Screener). 그런 질문이 없는 검사와, 그 응답을 저장하기 전에 채점한 실시는 null
+    // 먼저 묻는 질문과 그 응답 (F23-e). 그런 질문이 없는 검사와, 그 응답을 저장하기 전에 채점한 실시는 null
     gate: RunGate | null
     stopped: boolean            // 먼저 묻는 질문에서 마친 실시인가. 참이면 문항을 묻지 않았고 band_label은 구분이 아니라 그 응답을 적은 말이다
     alerts: AlertOut[]

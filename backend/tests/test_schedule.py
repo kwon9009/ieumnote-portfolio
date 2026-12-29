@@ -290,15 +290,9 @@ def test_admin_picks_a_group_and_the_pair_must_match(client, login_as):
     program = create(client, me, kind="program", starts_at=at(0, 13).isoformat(), title="또래 프로그램").json()
     plain = client.patch(f"/api/schedule/{program['id']}", json={"status": "done", "minutes": 50, "headcount": 8}, headers=me).json()
     assert plain["neis_group"] == "프로그램 운영"   # 검사 없는 프로그램의 기본 중분류
-    assert client.patch(f"/api/schedule/{program['id']}", json={"neis_group": "집단상담", "neis_type": "또래상담"}, headers=me).status_code in (200, 422)   # 집단상담도 고를 수 있다(목록에 있는 값이면 200)
-    program = create(client, me, kind="program", starts_at=at(0, 13).isoformat(), title="또래 프로그램").json()
-    plain = client.patch(f"/api/schedule/{program['id']}", json={"status": "done", "minutes": 50, "headcount": 8}, headers=me).json()
-    assert plain["neis_group"] == "프로그램 운영"   # 검사 없는 프로그램의 기본 중분류
-    assert client.patch(f"/api/schedule/{program['id']}", json={"neis_group": "집단상담", "neis_type": "또래상담"}, headers=me).status_code in (200, 422)   # 집단상담도 고를 수 있다(목록에 있는 값이면 200)
-    program = create(client, me, kind="program", starts_at=at(0, 13).isoformat(), title="또래 프로그램").json()
-    plain = client.patch(f"/api/schedule/{program['id']}", json={"status": "done", "minutes": 50, "headcount": 8}, headers=me).json()
-    assert plain["neis_group"] == "프로그램 운영"   # 검사 없는 프로그램의 기본 중분류
-    assert client.patch(f"/api/schedule/{program['id']}", json={"neis_group": "집단상담", "neis_type": "또래상담"}, headers=me).status_code in (200, 422)   # 집단상담도 고를 수 있다(목록에 있는 값이면 200)
+    # 집단상담도 고를 수 있다. 상담구분은 그 중분류의 목록에 있는 값이어야 한다
+    assert client.patch(f"/api/schedule/{program['id']}", json={"neis_group": "집단상담", "neis_type": "학업"}, headers=me).status_code == 200
+    assert client.patch(f"/api/schedule/{program['id']}", json={"neis_group": "집단상담", "neis_type": "또래상담"}, headers=me).status_code == 422
     ok = client.patch(f"/api/schedule/{admin['id']}", json={"status": "done", "neis_group": "연수", "neis_type": "교직원 상담연수", "minutes": 60, "headcount": 24}, headers=me)
     assert ok.status_code == 200 and ok.json()["neis_group"] == "연수"
     a07 = rows_by_code(client, me)["2-1-07"]["id"]

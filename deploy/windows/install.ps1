@@ -36,9 +36,9 @@ if (Test-Path $embedded) {
     Write-Host "3) 패키지"
     $wheels = Join-Path $root "wheels"
     if (Test-Path $wheels) {
-        & $venvPy -m pip install --no-index --find-links $wheels -r (Join-Path $backend "requirements.txt")
+        & $venvPy -m pip install --no-index --find-links $wheels -r (Join-Path $backend "requirements-stt.txt")
     } else {
-        & $venvPy -m pip install -r (Join-Path $backend "requirements.txt")
+        & $venvPy -m pip install -r (Join-Path $backend "requirements-stt.txt")
     }
     if ($LASTEXITCODE -ne 0) { Write-Host "패키지 설치 실패. 인터넷이 막힌 PC면 설치 파일(ieumnote-setup-<버전>.exe)을 쓰세요."; exit 1 }
     $runPy = $venvPy

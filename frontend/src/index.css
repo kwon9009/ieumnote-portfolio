@@ -46,28 +46,28 @@
      아주 흐린 글자(2.11)는 고를 수 없는 것, 끝낸 일, 다른 달과 주말 날짜에만 쓴다 */
   --ink: #3B372C;         /* 먹: 기본 글자 */
   --ink-muted: #716B5B;   /* 흐린 먹: 날짜와 보조 설명 */
-  --ink-soft: #6E6A5C;    /* 설명 글 (design/AssessStart.dc.html) */
+  --ink-soft: #6E6A5C;    /* 설명 글 */
   --ink-faint: #B3AC9A;   /* 아주 흐린 글자: 고를 수 없는 것 · 바닥글 */
 
   /* 선 */
   --line: #D5CEB8;        /* 테두리 */
   --line-soft: #EDEAE1;   /* 옅은 선: 표의 줄 사이 */
-  --line-mid: #E2DCC9;    /* 고르기 목록의 줄 사이 (design/AssessStart.dc.html) */
-  --line-track: #E9E4D3;  /* 진행 막대 바탕 (design/AssessNote.dc.html) */
+  --line-mid: #E2DCC9;    /* 고르기 목록의 줄 사이 */
+  --line-track: #E9E4D3;  /* 진행 막대 바탕 */
   --line-strong: var(--ink-faint);  /* 진한 선: 테두리 단추 · 칩 · 고르기 칸 (F4-3, 피드백 ⑬) — 있는 색을 빌림 */
 
   /* 강조 */
   --moss: #5D7254;        /* 이끼: 로고, 링크, 주요 버튼 */
-  --moss-light: #7D9271;  /* 연한 이끼: 진행 막대 (design/AssessNote.dc.html) */
+  --moss-light: #7D9271;  /* 연한 이끼: 진행 막대 */
   --moss-soft: #E1E7DB;   /* 옅은 이끼: 보통 단추의 바탕 (결정 69) */
   --moss-mid: #CFD9C6;    /* 보통 단추에 마우스를 올렸을 때 */
   --moss-deep: #44553D;   /* 짙은 이끼: 보통 단추의 글자, 채움 단추 hover (옅은 이끼 위 대비 4.8:1) */
   --clay: #8E5349;        /* 점토: 위기와 경고 */
   --clay-soft: #F5E4DA;   /* 옅은 점토: '위기 문항 포함' 표시 바탕 */
-  --clay-line: #E0C7BA;   /* 점토 테두리: 위기 띠 (design/CrisisMoment.dc.html) */
+  --clay-line: #E0C7BA;   /* 점토 테두리: 위기 띠 */
   --holiday: #B93A32;     /* 달력의 공휴일 (F25-c, 결정 144). 위기와 경고의 점토색과 구별되는 붉은색. 흰 바탕과 오늘 칸 바탕에서 글자 대비 5:1 이상 */
 
-  /* 위험도 글자색 (design/Main.dc.html 학생 목록 시안) */
+  /* 위험도 글자색 */
   --risk-crisis: var(--clay);   /* 위기 */
   --risk-elevated: #7D6531;     /* 주의: 황토 */
   --risk-watch: var(--moss);    /* 관찰 */
@@ -350,6 +350,16 @@ a {
 
 .login {
   max-width: 320px;
+}
+
+/* 체험판의 첫 화면과 잠금 창 (trial.ts): 소개 두 줄과 버튼 하나 */
+.trial-intro p {
+  margin: 0 0 12px;
+}
+
+.trial-door p {
+  margin: 0;
+  font-size: calc(14px + var(--type-up));
 }
 
 .login form {
@@ -935,7 +945,7 @@ a {
   margin-left: auto;
 }
 
-/* 검사 시작 화면 (design/AssessStart.dc.html) */
+/* 검사 시작 화면 */
 .assess-start {
   max-width: 1040px;
   margin: 0 auto;
@@ -1261,7 +1271,7 @@ a {
   margin-top: 12px;
 }
 
-/* 학생 검사 화면 (⑦ '마음 체크인', design/AssessNote.dc.html) — 상담사 머리말 없이 가운데 카드 하나 */
+/* 학생 검사 화면 (⑦ '마음 체크인') — 상담사 머리말 없이 가운데 카드 하나 */
 .take-page {
   display: flow-root;  /* 안쪽 첫 칸의 위쪽 여백(margin)이 바깥으로 새어 위에 띠가 생기지 않게 */
   min-height: 100vh;
@@ -1458,7 +1468,7 @@ legend.take-question {
   cursor: default;
 }
 
-/* 덧붙여 적는 말의 물음 (F23-e): 한 줄 칸 위의 이름. 문항마다 물음이 있는 검사(P4 Screener의 '어떻게요?', '무엇인가요?')에서 그 보기를 골랐을 때만 보인다 */
+/* 덧붙여 적는 말의 물음 (F23-e): 한 줄 칸 위의 이름. 문항마다 물음이 있는 검사에서 그 보기를 골랐을 때만 보인다 */
 .take-followup {
   margin-bottom: -6px;
   font-size: calc(14.5px + var(--type-up));
@@ -1573,7 +1583,7 @@ legend.take-question {
   padding: 32px 48px;
 }
 
-/* 검사 결과 상세 (④, design/RunDetail.dc.html) */
+/* 검사 결과 상세 (④) */
 .result {
   max-width: 1200px;  /* 문항 글과 응답 칸이 너무 멀어지지 않게 */
   margin: 0 auto;
@@ -1712,7 +1722,7 @@ a.result-student:focus-visible {
   font-size: calc(14.5px + var(--type-up));
 }
 
-/* 위험 구분 채점 (F23-a, P4 Screener): 셋째 칸이 점수 대신 '위험 응답' 표시라 글자가 들어갈 만큼 넓힌다 */
+/* 위험 구분 채점 (F23-a): 셋째 칸이 점수 대신 '위험 응답' 표시라 글자가 들어갈 만큼 넓힌다 */
 .result-items-block[data-scoring="category"] .result-row {
   grid-template-columns: 1fr 110px 68px;
 }
@@ -1833,7 +1843,7 @@ a.result-student:focus-visible {
   color: var(--clay);
 }
 
-/* 결과 화면의 위험 구분 (F23-a, P4 Screener): 총점 숫자 자리에 구분 이름을 크게 적는다. 위기 응답이 있으면 총점과 같은 점토색 */
+/* 결과 화면의 위험 구분 (F23-a): 총점 숫자 자리에 구분 이름을 크게 적는다. 위기 응답이 있으면 총점과 같은 점토색 */
 .result-category {
   font-weight: 700;
   font-size: calc(28px + var(--type-up));
@@ -1900,7 +1910,7 @@ a.result-student:focus-visible {
   color: var(--ink-muted);
 }
 
-/* 검사 이력 표 (design/CaseDetail.dc.html의 '검사 이력') — 한 줄 전체가 결과 화면으로 가는 링크 */
+/* 검사 이력 표 — 한 줄 전체가 결과 화면으로 가는 링크 */
 .history {
   margin: 24px 0;
 }
@@ -1992,7 +2002,7 @@ a.history-row:hover,
   color: var(--alert-check);
 }
 
-/* 점수 추이 (4-3) — design/CaseDetail.dc.html: 검사마다 그래프 하나, 이끼색 선, 점토색 절단점 점선. 색은 전부 변수로 */
+/* 점수 추이 (4-3): 검사마다 그래프 하나, 이끼색 선, 점토색 절단점 점선. 색은 전부 변수로 */
 .trend {
   display: flex;
   flex-direction: column;
@@ -2150,7 +2160,7 @@ a.history-row:hover,
   color: var(--ink-muted);
 }
 
-/* 면담형 검사의 응답 입력 (F23-a): 문항마다 보기가 다른 면담형 검사(P4 Screener)는 표 대신 문항마다 그 문항의 보기를 한 줄로 나란히 둔다.
+/* 면담형 검사의 응답 입력 (F23-a): 문항마다 보기가 다른 면담형 검사는 표 대신 문항마다 그 문항의 보기를 한 줄로 나란히 둔다.
    보기 하나가 누르는 상자 하나다(높이 44px, 태블릿에서도 누르기 쉽게). 덧붙여 적는 칸은 그 응답을 골랐을 때만 열리고 이름표는 입력창 위에 둔다 */
 .interview-instruction {
   margin: 14px 0 4px;
@@ -2290,7 +2300,7 @@ a.history-row:hover,
   margin-top: 10px;
 }
 
-/* ① 대시보드 (design/MainNote.dc.html) — 홈 */
+/* ① 대시보드 — 홈 */
 .dash {
   max-width: none;  /* 홈은 본문 폭(최대 1680px)을 다 쓴다 — 표 · 일정 · 알림이 나란히 */
 }

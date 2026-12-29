@@ -1,5 +1,5 @@
 """외부 검사 결과 (F10, ⑨): 적기 · 고치기 · 지우기, 검사 이력에 함께 실림, 권한, 날짜 검사, 암호화 저장, 접속기록."""
-from datetime import date, timedelta
+from datetime import timedelta
 
 from sqlalchemy import text
 

@@ -1,11 +1,9 @@
 """실적 내보내기 (F9-b): 나이스 줄 모으기 · 채울 줄 · 자동 문장 · 이름 검사 · 엑셀 파일과 상담제목 · '나이스에 올렸음'."""
-from datetime import datetime, timedelta
 from io import BytesIO
 
 from openpyxl import load_workbook
 from sqlalchemy import text
 
-from app.core.clock import now_kst
 from app.models import AuditLog
 from app.services.exports import NEIS_COLUMNS, auto_line, names_in_line
 

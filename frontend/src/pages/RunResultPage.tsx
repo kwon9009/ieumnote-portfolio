@@ -25,7 +25,7 @@ function answerText(item: RunItemOut, mode: RunMode, stopped: boolean): string {
   return mode === "paper" ? "미입력" : "아직 안 봄"
 }
 
-// 먼저 묻는 질문 (F23-e, P4 Screener)을 문항 줄과 같은 모양의 한 줄로 만든다. 번호는 0으로 두고 화면은 번호를 적지 않는다.
+// 먼저 묻는 질문 (F23-e)을 문항 줄과 같은 모양의 한 줄로 만든다. 번호는 0으로 두고 화면은 번호를 적지 않는다.
 // 문항별 응답의 표가 이 줄을 맨 위에 둔다(화면과 서류가 같은 줄을 쓴다). 고른 답과 바꾼 기록이 문항과 같은 꼴로 보인다
 function gateRow(gate: RunGate): RunItemOut {
   return { no: 0, text: gate.text, crisis_item: false, status: gate.status, value: gate.value, label: gate.label, score: null,
@@ -93,7 +93,7 @@ function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }:
   skippedCount: number
 }) {
   const finishedAt = detail.finished_at
-  const categorical = detail.assessment.scoring === "category" // 위험 구분 채점 (F23-a, P4 Screener): 총점 대신 구분, 점수 대신 위험 응답
+  const categorical = detail.assessment.scoring === "category" // 위험 구분 채점 (F23-a): 총점 대신 구분, 점수 대신 위험 응답
   return (
     <div className="case-sheet result-sheet">
       <DocTitle><h2 className="case-sheet-title">검사 결과</h2></DocTitle>
@@ -185,7 +185,7 @@ function ResultSheet({ detail, alertLevel, groupNote, seenCount, skippedCount }:
 
 const RESULT_PARENTS = [HOME, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f). 서류 같은 메뉴 화면에서 왔으면 그 학생 화면으로
 
-// 검사 결과 상세(④) — design/RunDetail.dc.html. 상담사용: 문항별 응답 · 점수 · 학생의 말, 총점 · 구간, 위기 알림, 권고
+// 검사 결과 상세(④). 상담사용: 문항별 응답 · 점수 · 학생의 말, 총점 · 구간, 위기 알림, 권고
 // 지난 회차 비교 · 추이 그래프(4-3) · 상담사 메모는 P4에서 (알림 확인 처리는 4-2에서 들어옴)
 function RunResultPage() {
   const { runId = "" } = useParams() // 주소 /runs/:runId의 값 (글자)
@@ -393,7 +393,7 @@ function RunResultPage() {
                       </span>
                     </span>
                   </span>
-                  {/* 아직이면 '확인' 버튼을 줄의 끝에 둔다 (F24-a, 결정 136). 알림 한 줄에 버튼은 이것 하나: 이어서 할 면담(P4 Screener)으로 가는 버튼은 뺐다(요구 사항 2026-11-26).
+                  {/* 아직이면 '확인' 버튼을 줄의 끝에 둔다 (F24-a, 결정 136). 알림 한 줄에 버튼은 이것 하나: 이어서 할 면담 검사로 가는 버튼은 뺐다(요구 사항 2026-11-26).
                       서버는 알림에 next_interview를 그대로 싣는다. 면담은 메뉴의 '개인 검사'에서 연다 */}
                   {alert.acknowledged_at === null && (
                     <button type="button" className="line-button ack-button" disabled={acking !== null} onClick={() => ack(alert.id)}>확인</button>

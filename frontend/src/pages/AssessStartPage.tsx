@@ -15,7 +15,7 @@ import { assessmentChoice, seatText, studentMatches, todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
 import type { AssessmentChoice, AssessmentListItem, DrawingKind, InterviewSheetData, RunMode, SheetLayout, StudentStatus } from "../types"
 
-// 실시 방식 (DEV_FLOW 결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C, F7)은 반을 고르는 다른 화면(/assess/class)으로 가는 링크 한 줄
+// 실시 방식 (결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C, F7)은 반을 고르는 다른 화면(/assess/class)으로 가는 링크 한 줄
 // '다른 기기에서 실시'(F6, 결정 72)는 화면 실시(onscreen)를 학생 기기에서 여는 것 — 서버의 방식은 onscreen이고, 코드 화면으로 간다
 // 설명 글은 두지 않는다 — 제목이 할 일을 말하고, 상담사가 미리 알아야 할 한 가지(비밀번호 · 코드)만 note로
 type StartMode = RunMode | "remote"
@@ -37,7 +37,7 @@ const PARENTS = [HOME, STUDENT_LIST, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   /
 // 고르기 목록의 한 줄: 내 담당 학생(위험도)과 담당 없는 학생('담당 없음' — 검사를 시작하면 내 학생이 된다, 결정 17). 다른 계정의 학생은 서버가 주지 않는다
 type Candidate = { id: number; display_code: string; name: string; meta: string; status?: StudentStatus } // status: 지난 학생이면 이름 줄 뒤에 '전출' 같은 글자 (F25-m). 시작은 막지 않는다
 
-// 개인 검사 화면(⑩): 학생, 검사, 실시 방식을 고르고 시작한다 (design/AssessStart.dc.html). F25-w 전의 제목은 '검사 시작'이었고, 주석에는 그 이름으로 적힌 곳이 남아 있다
+// 개인 검사 화면(⑩): 학생, 검사, 실시 방식을 고르고 시작한다. F25-w 전의 제목은 '검사 시작'이었고, 주석에는 그 이름으로 적힌 곳이 남아 있다
 // 두 길로 들어온다: 케이스와 학생 목록에서(/assess?student=12: 학생이 정해진 채로), 그리고 왼쪽 메뉴의 '개인 검사'(/assess: 학생부터 고른다)
 // 홈의 재검사 일정에서 '검사 시작'으로 오면 ?assessment=phq_a 까지 — 검사도 고른 채로 (4-7)
 // 검사는 케이스가 아니라 학생에게 붙는다 — 상담 없이 검사만 하는 학생도 있으므로 (운영 가이드의 '심리검사' 신청)
@@ -72,7 +72,7 @@ function AssessStartPage() {
   useEffect(() => {
     if (paperOnly && mode !== "paper") setMode("paper")
   }, [paperOnly, mode])
-  // 상담사 옆에서만 실시하는 검사(F23-e, P4 Screener)를 고르면 다른 기기 줄이 흐려진다. 다른 기기를 골라 둔 채였으면 고르는 순간 화면 실시로 옮긴다(아래 검사 고르기)
+  // 상담사 옆에서만 실시하는 검사(F23-e)를 고르면 다른 기기 줄이 흐려진다. 다른 기기를 골라 둔 채였으면 고르는 순간 화면 실시로 옮긴다(아래 검사 고르기)
   const supervised = (assessments ?? []).some((one) => one.id === assessmentId && one.supervised)
 
   // 처음 그려진 뒤(그리고 ?student= 가 바뀌면): 내 학생 목록과 검사 목록을 함께 불러온다
@@ -120,7 +120,7 @@ function AssessStartPage() {
     return () => { stale = true }
   }, [printableId])
 
-  // 면담 검사지가 있는 검사(P4 Screener)를 고르면 검사지에 찍을 것을 받아 둔다 (F23-b). 위의 검사지와 같은 방식이다: '검사지 인쇄'가 이 화면에서 바로 인쇄 창을 연다
+  // 면담 검사지가 있는 검사를 고르면 검사지에 찍을 것을 받아 둔다 (F23-b). 위의 검사지와 같은 방식이다: '검사지 인쇄'가 이 화면에서 바로 인쇄 창을 연다
   const interviewSheetId = mode === "paper" && assessments?.find((one) => one.id === assessmentId)?.interview_sheet ? assessmentId : ""
   useEffect(() => {
     if (interviewSheetId === "") {

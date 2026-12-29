@@ -5,6 +5,7 @@ import { clockText, dayText, todayISO } from "../format"
 import { shrinkSeal } from "../image"
 import { reloadSeal, useSeal } from "../seal"
 import { setSettings, useSettings } from "../settings"
+import { TRIAL } from "../trial"
 
 // 설정의 '직인' 구역 (F25-q, 결정 157, 피드백 15번): 서류 맺음 부분의 '학교장 (직인)' 자리에 넣어 인쇄할 직인 그림을 등록, 변경, 삭제한다.
 // 학교 공용 한 장이고 로그인한 상담사 누구나 다룬다(학교 구역의 값과 같다). 올린 그림은 둘레의 빈 곳을 잘라 내고 긴 변 600px PNG로 바꿔 보내고(image.ts), 서버는 암호로 저장한다.
@@ -70,7 +71,7 @@ function SealSettings() {
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <p className="muted">직인을 넣어 인쇄할 때는 학교의 관인 규정(학교장 승인, 관인 관리대장 기록)을 따릅니다.</p>
-      {demo && <p className="muted">베타 테스트 서버에는 실제 직인을 등록하지 마세요.</p>}
+      {demo && <p className="muted">{TRIAL ? "체험판에는" : "베타 테스트 서버에는"} 실제 직인을 등록하지 마세요.</p>}
     </div>
   )
 }

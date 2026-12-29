@@ -12,7 +12,7 @@ from app import models  # noqa: F401  표를 Base.metadata에 올린다
 from app.database import Base
 
 ROOT = Path(__file__).resolve().parents[2]
-MEMO = (ROOT / "docs" / "db-schema.sql").read_text(encoding="utf-8")
+MEMO = (ROOT / "backend" / "db-schema.sql").read_text(encoding="utf-8")
 APP = ROOT / "backend" / "app"
 RAW_SQL = {"restore_db": APP / "core" / "restores.py"}   # 복구 도구가 SQL 문장으로 직접 적는 행위 이름(모델을 거치지 않는다)
 

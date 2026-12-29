@@ -8,7 +8,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from ..core import login_guard, pin_guard
-from ..core.config import PIN_MAX_FAILURES, SESSION_MAX_MINUTES
+from ..core.config import PIN_MAX_FAILURES, SESSION_MAX_MINUTES, TRIAL
 from ..core.request_context import current_client_ip
 from ..core import keywrap
 from ..core.security import DUMMY_HASH, create_access_token, create_lock_token, decode_access_token_payload, decode_lock_token, session_started_at, verify_password
@@ -72,6 +72,17 @@ def login(
     token = create_access_token(counselor.id)  # record()의 commit 뒤에 읽으면 상담사를 다시 조회하므로 먼저 만든다
     record(db, "login", counselor)
     return {"access_token": token, "token_type": "bearer"}  # 로그인 토큰을 만들어서 돌려준다
+
+
+@router.post("/auth/trial", response_model=TokenOut)
+def enter_trial(db: Annotated[Session, Depends(get_db)]):
+    """체험판 들어가기: 비밀번호 없이 가상 상담사(seed가 맨 먼저 넣는 상담사)의 토큰을 준다. 체험판(config.TRIAL)이 아닌 서버에는 없는 주소다(404)."""
+    counselor = db.query(Counselor).order_by(Counselor.id).first() if TRIAL else None
+    if counselor is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    token = create_access_token(counselor.id)
+    record(db, "login", counselor, detail="trial")
+    return {"access_token": token, "token_type": "bearer"}
 
 
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)

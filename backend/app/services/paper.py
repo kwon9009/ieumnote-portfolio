@@ -63,7 +63,7 @@ def is_printable(definition: dict) -> bool:
 
 
 def has_interview_sheet(definition: dict) -> bool:
-    """면담 검사지를 뽑을 수 있는 검사인가 (F23-b): 정의에 검사지의 글(interview_sheet)이 있다. 지금은 P4 Screener 하나다."""
+    """면담 검사지를 뽑을 수 있는 검사인가 (F23-b): 정의에 검사지의 글(interview_sheet)이 있다. 기본 제공 검사에는 없고, 테스트의 예시 검사에 있다."""
     return isinstance(definition.get("interview_sheet"), dict)
 
 
