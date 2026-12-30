@@ -1,0 +1,100 @@
+/* 학급 검사 */
+.mode-class {
+  margin: 12px 0 0;
+  padding: 0 8px;
+  font-size: calc(15px + var(--type-up));
+}
+
+.class-pick {
+  display: flex;
+  gap: 14px;
+}
+
+.class-pick label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.class-pick select {
+  min-width: 120px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-mid);
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
+.class-open {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.class-open h3 {
+  margin: 0 0 6px;
+  font-size: calc(15px + var(--type-up));
+}
+
+.class-open ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.class-rows {
+  margin-top: 12px;
+}
+
+.class-row {
+  display: grid;
+  grid-template-columns: 52px 110px 1fr 150px;
+  gap: 0 12px;
+  align-items: baseline;
+  padding: 6px 6px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: calc(14.5px + var(--type-up));
+}
+
+.class-row-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: calc(13px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.class-row[data-status="done"] {
+  background: var(--paper);
+}
+
+.go-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.go-number {
+  padding: 14px 0;
+  border: 1px solid var(--line-mid);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: calc(22px + var(--type-up));
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.go-number:hover:not(:disabled) {
+  border-color: var(--moss);
+}
+
+.go-number:disabled {
+  color: var(--ink-faint);
+  background: var(--paper-deep);
+  cursor: default;
+}

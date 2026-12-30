@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "build:trial": "tsc -b && vite build --mode trial",
     "lint": "oxlint",
+    "format": "prettier --write .",
     "preview": "vite preview"
   },
   "dependencies": {

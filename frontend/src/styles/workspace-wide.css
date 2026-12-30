@@ -1,0 +1,205 @@
+@media screen and (min-width: 900px) {
+  .dash-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .dash-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .settings-layout {
+    display: grid;
+    grid-template-columns: 208px minmax(0, 1fr);
+    gap: 0 32px;
+    align-items: start;
+  }
+
+  .settings-nav {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 2px;
+    align-self: stretch;
+    padding-right: 16px;
+    border-right: 1px solid var(--line-soft);
+  }
+
+  .app-main .settings-nav .settings-tab {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font-size: calc(15px + var(--type-up));
+    font-weight: 500;
+    color: var(--ink-soft);
+    text-align: left;
+  }
+
+  .app-main .settings-nav .settings-tab:hover {
+    background: var(--paper-deep);
+    color: var(--ink);
+  }
+
+  .app-main .settings-nav .settings-tab[aria-pressed="true"] {
+    background: var(--moss-soft);
+    font-weight: 700;
+    color: var(--moss-deep);
+  }
+}
+
+@media screen and (min-width: 1000px) {
+  .calendar-columns {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    align-items: stretch;
+  }
+
+  .calendar-main {
+    padding: 14px 14px 16px;
+  }
+
+  .case-columns {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: var(--gap);
+  }
+
+  .case:not(.case-wide) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 0 var(--gap);
+  }
+
+  .case:not(.case-wide) > .link-button:first-child,
+  .case:not(.case-wide) > .case-head {
+    grid-column: 1 / -1;
+  }
+
+  .case:not(.case-wide) > .link-button:first-child {
+    justify-self: start;
+  }
+
+  .result-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr);
+  }
+}
+
+@media screen and (min-width: 1200px) {
+  /* PC. 본문 16px, 버튼과 입력 칸 40px */
+  .app-shell,
+  .relogin-backdrop,
+  .login-page {
+    --type-up: 1px;
+    --control-h: 40px;
+  }
+
+  .app-nav a,
+  .app-header .account > .line-button {
+    min-height: 42px;
+  }
+}
+
+@media screen and (min-width: 1440px) {
+  /* 넓은 PC */
+  .app-shell {
+    --nav-w: 256px;
+  }
+
+  .app-main {
+    padding: 20px 24px 24px;
+  }
+
+  .calendar-columns {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  .calendar-main {
+    padding: 18px 20px 20px;
+  }
+}
+
+@media screen and (min-width: 1920px) {
+  /* 모니터(1920px 이상) */
+  .app-shell {
+    --nav-w: 320px;
+  }
+}
+
+@media screen and (min-width: 1400px) {
+  /* 학생, 검사, 실시 방식을 세 열로 둔다 */
+  .assess-start:not(.class-start) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto 1fr auto;
+    gap: 0 var(--gap);
+  }
+
+  .assess-start:not(.class-start) > * {
+    grid-column: 1 / -1;
+  }
+
+  .assess-start:not(.class-start) > .assess-start-student {
+    grid-column: 1;
+    grid-row: 2;
+    margin: 0;
+  }
+
+  .assess-start:not(.class-start) > .assess-start-columns {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-columns: subgrid;
+  }
+
+  .assess-start:not(.class-start) .student-pick-list {
+    max-height: none;
+  }
+}
+
+/* 학생 등록을 두 열로 둔다 */
+@media screen and (min-width: 1600px) {
+  .app-main .register .register-one {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .app-main .register .register-one > :not(fieldset),
+  .app-main .register .register-one > fieldset:first-of-type {
+    grid-column: 1 / -1;
+  }
+
+  .app-main .register .student-memo textarea {
+    flex: 1 1 auto;
+  }
+}
+
+@media screen and (max-width: 999px) {
+  .case-side,
+  .case:not(.case-wide) > .history {
+    margin-top: var(--gap);
+  }
+}
+
+@media screen and (max-width: 1099px) {
+  .app-main .student-table .student-name a {
+    max-width: 6em;
+  }
+}
+
+/* 1440x810 화면에서 '시작' 버튼까지 보이도록 줄 높이를 낮춘다 */
+@media screen and (pointer: fine) {
+  .app-main .choice-group .choice {
+    padding-block: 6px;
+  }
+
+  .app-main .choice-group .choice > input {
+    top: 13px;
+  }
+}

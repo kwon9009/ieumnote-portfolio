@@ -2,7 +2,7 @@ import type { ScheduleKind, ScheduleRelation } from "../types"
 
 // 글자 옆에 붙는 그림. 스크린 리더에는 숨긴다
 
-// 일정 종류. 이모지는 index.css의 .kind-emoji에서 그린다
+// 일정 종류. 이모지는 CSS의 .kind-emoji에서 그린다
 export function KindIcon({
   kind,
   relation,

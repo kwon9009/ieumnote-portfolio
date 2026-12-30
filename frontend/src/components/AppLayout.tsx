@@ -24,7 +24,7 @@ import ToastProvider from "./Toast"
 
 const POLL_MS = 20_000 // 새 알림을 확인하는 간격
 const NAV_KEY = "ieumnote.nav" // 사이드바를 펼쳤는지
-const PHONE = "(max-width: 600px)" // index.css의 휴대폰 규칙과 같은 폭
+const PHONE = "(max-width: 600px)" // phone.css와 같은 폭
 
 // 고른 적이 없으면 PC에서는 펼치고 태블릿에서는 접는다. 휴대폰에서는 메뉴가 내용을 덮으므로 항상 접는다
 function initialNavOpen(): boolean {

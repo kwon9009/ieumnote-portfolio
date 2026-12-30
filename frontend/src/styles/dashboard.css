@@ -1,0 +1,457 @@
+/* 홈 */
+.dash {
+  max-width: none;
+}
+
+.dash-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.dash-head h2 {
+  margin: 0;
+}
+
+.dash-date {
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+/* 확인하지 않은 위기 알림 */
+.crisis-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0 0 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--clay-line);
+  border-radius: 8px;
+  background: var(--clay-soft);
+  font-size: calc(14.5px + var(--type-up));
+}
+
+.crisis-band-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  color: var(--clay);
+  white-space: nowrap;
+}
+
+.crisis-band-label::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--clay);
+}
+
+.crisis-band-student {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--clay-line);
+  text-underline-offset: 3px;
+}
+
+.crisis-band-student:hover,
+.crisis-band-student:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+.crisis-band-more {
+  font-size: calc(13.5px + var(--type-up));
+  color: var(--clay);
+}
+
+/* 숫자 카드 */
+.dash-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  padding-top: var(--block-gap);
+}
+.dash-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 18px 12px;
+}
+.dash-card-label {
+  margin: 0;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-soft);
+}
+.dash-card-count {
+  margin: 4px 0 6px;
+  font-size: calc(16px + var(--type-up));
+  color: var(--ink-soft);
+}
+.dash-card-count b {
+  margin-right: 3px;
+  font-size: calc(26px + var(--type-up));
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.dash-card[data-urgent="true"] .dash-card-count b {
+  color: var(--clay);
+}
+.dash-card-link {
+  margin: 0;
+  font-size: calc(13.5px + var(--type-up));
+}
+
+.dash-card-link .link-button {
+  padding: 0;
+  font-size: inherit;
+}
+
+.dash-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  padding-top: var(--block-gap);
+}
+
+.dash-main {
+  flex: 1.45 1 480px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--block-gap);
+}
+
+.dash-side {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--block-gap);
+}
+
+@media screen and (min-width: 900px) {
+  .dash-side {
+    border-left: 1px solid var(--line);
+    padding-left: 28px;
+  }
+}
+
+.dash-label {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.dash-label h3 {
+  margin: 0;
+  color: var(--ink);
+}
+
+.dash-label a {
+  margin-left: auto;
+  font-size: calc(13.5px + var(--type-up));
+}
+
+.dash-block > .muted {
+  margin: 0;
+  font-size: calc(14.5px + var(--type-up));
+}
+
+/* 첫 페이지에 보이지 않는 관심군 학생의 수 */
+.risk-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 0 0 6px;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-soft);
+}
+
+.risk-counts span {
+  white-space: nowrap;
+}
+
+.risk-counts b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.risk-counts b:is([data-count="outside-suicide"], [data-count="free-suicide"]) {
+  color: var(--clay);
+}
+
+.alert-item a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+.alert-item a:hover,
+.alert-item a:focus-visible {
+  color: var(--moss);
+  text-decoration-color: currentColor;
+}
+
+/* 메모 */
+.memo-list {
+  margin: 0;
+  padding: 4px 14px;
+  list-style: none;
+  border-radius: 6px;
+  background: var(--paper-deep);
+}
+
+.memo-list:empty {
+  display: none;
+}
+
+.memo {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: var(--row-pad-tight) 0;
+  font-size: calc(15px + var(--type-up));
+}
+
+.memo input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.clamp,
+.clamp-text {
+  display: block;
+  min-width: 0;
+}
+
+.memo input {
+  accent-color: var(--moss);
+}
+
+.memo-text {
+  font-family: var(--font-note);
+}
+
+.memo[data-done="true"] .memo-text {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+}
+
+.memo-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.memo-form input {
+  flex-grow: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-family: var(--font-note);
+  color: var(--ink);
+}
+
+/* 알림 */
+.alert-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alert-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: var(--row-pad) 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: calc(14.5px + var(--type-up));
+}
+
+.alert-item > :first-child {
+  flex-basis: 100%;
+}
+
+.alert-item[data-level="crisis"] b {
+  color: var(--clay);
+}
+
+.alert-when {
+  font-size: calc(13px + var(--type-up));
+  color: var(--alert-check);
+}
+
+.alert-item[data-level="crisis"][data-acked="false"] .alert-when {
+  color: var(--clay);
+}
+
+.alert-item[data-acked="true"] b {
+  color: var(--ink-soft);
+}
+
+.alert-item[data-acked="true"] .alert-when {
+  color: var(--alert-check);
+}
+
+/* 일정 */
+.schedule-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedule-item {
+  display: grid;
+  grid-template-columns: 50px 1fr;
+  gap: 0 12px;
+  align-items: start;
+  padding: var(--row-pad-tight) 0;
+  border-top: 1px solid var(--line-mid);
+  font-size: calc(14.5px + var(--type-up));
+}
+
+.schedule-item:last-child {
+  border-bottom: 1px solid var(--line-mid);
+}
+
+.schedule-item[data-status="done"] {
+  color: var(--ink-faint);
+}
+
+.schedule-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.schedule-note {
+  font-size: calc(13.5px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.schedule-day {
+  margin: 10px 0 3px;
+  font-size: calc(13px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+/* 학생이 없는 일정을 완료할 때 펼치는 양식 */
+.schedule-done {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+.schedule-done select,
+.schedule-done input {
+  font: inherit;
+  font-size: calc(14px + var(--type-up));
+}
+.schedule-done input[type="number"] {
+  width: 5.5em;
+}
+.schedule-done .schedule-done-line {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.schedule-done .schedule-done-unit {
+  font-size: calc(13.5px + var(--type-up));
+  color: var(--ink-soft);
+}
+.schedule-neis {
+  display: block;
+  margin-top: 2px;
+  font-size: calc(13.5px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+/* 지난 일정 */
+.schedule-day-overdue,
+.dash-label h3.schedule-day-overdue {
+  color: var(--clay);
+}
+.calendar .schedule-overdue {
+  margin: 0;
+}
+
+.schedule-actions a,
+.schedule-actions .link-button {
+  font-size: calc(13.5px + var(--type-up));
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.schedule-actions .link-button {
+  padding: 0;
+}
+
+.crisis-band .ack-button {
+  padding: 7px 14px;
+  border-color: var(--clay);
+  background: var(--clay);
+  color: var(--paper);
+}
+
+.crisis-band .ack-button:hover,
+.crisis-band .ack-button:focus-visible {
+  border-color: var(--clay);
+  background: var(--paper);
+  color: var(--clay);
+}
+
+.crisis-band-link {
+  font-size: calc(13.5px + var(--type-up));
+  color: var(--clay);
+}
+
+.crisis-band-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+.alert-item .ack-button {
+  margin-left: auto;
+}
+
+/* 셋째 칸은 확인 버튼이 있는 줄에만 생긴다 */
+.result-alerts li > .ack-button {
+  grid-column: 3;
+  align-self: center;
+}
+
+.result-alerts li[data-acked="true"] .result-alert-ack {
+  color: var(--alert-check);
+}
+
+.dash-notice {
+  margin: 12px 0 0;
+  font-size: calc(14px + var(--type-up));
+}
+
+/* '확인하기'를 누른 뒤 초점이 옮겨 가는 제목 */
+.dash-label h3:focus-visible,
+.result-alerts li:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 3px;
+}

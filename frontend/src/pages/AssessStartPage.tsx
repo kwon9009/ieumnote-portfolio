@@ -489,7 +489,7 @@ function AssessStartPage() {
           </button>
         </div>
         {error && <p className="form-error">{error}</p>}
-        {/* 인쇄할 때만 보인다(index.css의 .assess-sheet-print) */}
+        {/* 인쇄할 때만 보인다(assessment-sheet.css의 .assess-sheet-print) */}
         {mode === "paper" &&
           chosen?.printable &&
           sheet !== null &&

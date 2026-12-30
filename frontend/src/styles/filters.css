@@ -1,0 +1,61 @@
+/* 페이지 번호 */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  margin-top: 10px;
+}
+
+/* 첫 페이지의 '이전'과 마지막 페이지의 '다음'은 aria-disabled로 흐리게만 표시한다 */
+.pager .chip {
+  box-sizing: border-box;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: calc(14.5px + var(--type-up));
+}
+
+.pager .chip[aria-current="page"] {
+  padding: 0 4px;
+}
+
+.pager-gap {
+  min-width: 18px;
+  text-align: center;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-faint);
+}
+
+/* 학년과 반 필터 */
+.seat-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.seat-class {
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink);
+}
+
+.seat-found {
+  margin-left: 6px;
+  font-size: calc(14px + var(--type-up));
+}
+
+.seat-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}

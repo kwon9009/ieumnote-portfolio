@@ -1,0 +1,131 @@
+/* 나이스 분류. 양식에서는 한 줄로 접혀 있다 */
+.note-neis-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: calc(15px + var(--type-up));
+}
+
+.field-note {
+  margin-left: 6px;
+  font-size: calc(13.5px + var(--type-up));
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.case-no {
+  font-variant-numeric: tabular-nums;
+}
+
+.case-status {
+  color: var(--moss);
+  font-weight: 600;
+}
+
+.formulation {
+  margin: 10px 0 4px;
+}
+
+.formulation-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.formulation-head h3 {
+  margin: 0;
+  font-size: calc(16px + var(--type-up));
+}
+
+.formulation-list {
+  margin: 6px 0 0;
+  font-size: calc(15px + var(--type-up));
+}
+
+.formulation-list div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 4px 12px;
+  padding: 3px 0;
+}
+
+.formulation-list dt {
+  color: var(--ink-muted);
+}
+
+.formulation-list dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.formulation-form {
+  margin-top: 8px;
+}
+
+.student-memo textarea {
+  width: 100%;
+}
+
+.case-meta-action {
+  margin-left: 8px;
+}
+
+.note-neis-label {
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.note-neis-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.note-minutes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  font-size: calc(15px + var(--type-up));
+}
+
+.note-minutes legend {
+  padding: 0;
+  margin-bottom: 4px;
+  color: var(--ink-muted);
+}
+
+.note-form .note-minutes-own {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.note-form .note-minutes-own input {
+  width: 80px;
+}
+
+.note-neis-warn {
+  margin: 0;
+  font-size: calc(14px + var(--type-up));
+  color: var(--risk-elevated);
+}
+
+.note-neis-none {
+  margin: 0;
+  font-size: calc(14px + var(--type-up));
+}
+
+.note-neis {
+  margin: 2px 0 0;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-muted);
+}

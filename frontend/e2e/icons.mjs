@@ -8,7 +8,7 @@ const SRC = new URL("../src/", import.meta.url)
 
 // 소스 검사
 const LEVEL_WORDS = ["위기 응답", "확인 권장"]
-const KIND_EMOJI = ["👤", "👪", "📋", "👥"] // index.css에서만 그린다
+const KIND_EMOJI = ["👤", "👪", "📋", "👥"] // CSS에서만 그린다
 // 아이콘이 아니라 그림을 그리는 컴포넌트
 const SVG_FILES = [
   "components/AssessmentSheet.tsx",
@@ -24,10 +24,10 @@ function sourceFiles(dir) {
   })
 }
 const srcDir = decodeURIComponent(SRC.pathname).replace(/^\/([A-Za-z]:)/, "$1")
-const svgElsewhere = [],
-  iconProblems = [],
-  wordsElsewhere = [],
-  orderProblems = []
+const svgElsewhere = []
+const iconProblems = []
+const wordsElsewhere = []
+const orderProblems = []
 const labelValues = {}
 // 학생은 이름, 학번 순서로 적는다. 학번 바로 뒤에 이름을 이어 쓴 곳을 찾는다
 const CODE_THEN_NAME = /display_code\}\s*\$?\{[^{}]*\bname\}/
@@ -102,7 +102,7 @@ for (const file of sourceFiles(srcDir)) {
   visit(source)
 }
 check(
-  `소스: <svg>는 ${SVG_FILES.join(", ")}에만, 일정 종류 이모지는 소스에 없음(index.css 한 곳)`,
+  `소스: <svg>는 ${SVG_FILES.join(", ")}에만, 일정 종류 이모지는 소스에 없음(CSS 한 곳)`,
   svgElsewhere.length === 0,
   svgElsewhere.join(" "),
 )
@@ -121,8 +121,8 @@ check(
   orderProblems.length === 0,
   orderProblems.join(" "),
 )
-const alertWords = labelValues.ALERT_LEVEL_LABEL ?? [],
-  riskWords = labelValues.RISK_LABEL ?? []
+const alertWords = labelValues.ALERT_LEVEL_LABEL ?? []
+const riskWords = labelValues.RISK_LABEL ?? []
 check(
   "ALERT_LEVEL_LABEL과 RISK_LABEL의 글자가 겹치지 않는다",
   alertWords.length === 2 &&
@@ -513,10 +513,10 @@ try {
     await fill(".assess-start .choice-search", text)
     await sleep(250)
   }
-  let ten = null,
-    onlyAnxiety = null,
-    keptPick = null,
-    nothing = null
+  let ten = null
+  let onlyAnxiety = null
+  let keptPick = null
+  let nothing = null
   try {
     await go("/assess")
     await waitFor("!!document.querySelector('.assess-start .choice-search')", 8000)

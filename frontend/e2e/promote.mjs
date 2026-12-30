@@ -87,8 +87,8 @@ try {
   }
   const anchor = (await mine()).find((row) => row.name === "강하루")
   if (!anchor) throw new Error("seed의 학생이 없음: 강하루")
-  const YEAR = anchor.school_year,
-    NEXT = YEAR + 1
+  const YEAR = anchor.school_year
+  const NEXT = YEAR + 1
   home = found.map((one) => ({
     id: one.row.id,
     school_year: YEAR,

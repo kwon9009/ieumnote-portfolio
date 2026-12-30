@@ -30,11 +30,11 @@ try {
   if (!student) throw new Error(`seed의 학생이 없음: ${STUDENT}`)
 
   // 10분 전과 어제 10시의 보호자 상담
-  const now = new Date(),
-    midnight = new Date(now)
+  const now = new Date()
+  const midnight = new Date(now)
   midnight.setHours(0, 0, 0, 0)
-  const recent = new Date(Math.max(now.getTime() - 10 * 60_000, midnight.getTime())),
-    past = new Date(midnight)
+  const recent = new Date(Math.max(now.getTime() - 10 * 60_000, midnight.getTime()))
+  const past = new Date(midnight)
   past.setDate(past.getDate() - 1)
   past.setHours(10, 0, 0, 0)
   const make = async (when) => {
@@ -51,9 +51,9 @@ try {
   }
   const todayItem = await make(recent)
   yesterdayItem = await make(past)
-  const todayTime = stamp(recent).slice(11),
-    today = stamp(now).slice(0, 10),
-    yesterday = stamp(past).slice(0, 10)
+  const todayTime = stamp(recent).slice(11)
+  const today = stamp(now).slice(0, 10)
+  const yesterday = stamp(past).slice(0, 10)
   const itemOf = async (item, day) =>
     (await api("GET", `/api/schedule?from=${day}&to=${day}`)).body.find((one) => one.id === item.id)
 
@@ -193,9 +193,9 @@ try {
     await sleep(350)
   }
   const extIds = []
-  const OTHER = "서도담 3-2-12",
-    TEST = "화면검사용 외부 검사",
-    AGENCY = "화면검사 기관"
+  const OTHER = "서도담 3-2-12"
+  const TEST = "화면검사용 외부 검사"
+  const AGENCY = "화면검사 기관"
   const keptOf = async (name) => {
     const one = (await api("GET", "/api/students/roster")).body.find(
       (row) => `${row.name} ${row.display_code}` === name,
@@ -239,8 +239,8 @@ try {
       "document.querySelectorAll('.external-saved .history-row:not(.history-head)').length === 1",
     )
     await sleep(300)
-    const afterFirst = await evaluate(EXT),
-      keptFirst = await keptOf(STUDENT)
+    const afterFirst = await evaluate(EXT)
+    const keptFirst = await keptOf(STUDENT)
     check(
       "외부 검사 결과 화면: 저장하면 화면은 그대로이고 목록에 줄이 생기며, 찾기 칸이 비워져 초점을 받는다. 서버에도 그 학생의 기록으로 남는다",
       afterFirst.path === "/external" &&
@@ -267,8 +267,8 @@ try {
       "document.querySelectorAll('.external-saved .history-row:not(.history-head)').length === 2",
     )
     await sleep(300)
-    const afterSecond = await evaluate(EXT),
-      keptSecond = await keptOf(OTHER)
+    const afterSecond = await evaluate(EXT)
+    const keptSecond = await keptOf(OTHER)
     check(
       "외부 검사 결과 화면: 다음 학생의 양식에는 앞에 적은 검사명, 실시일, 기관이 채워져 있고 초점은 척도 점수에 있다. 저장하면 최근 것이 목록의 위에 온다",
       second.chosen === OTHER &&

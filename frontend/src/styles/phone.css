@@ -1,0 +1,305 @@
+/* 휴대폰(600px 이하). 체험판을 휴대폰으로 여는 사람을 위한 규칙이다 */
+@media screen and (max-width: 600px) {
+  .app-shell,
+  .app-shell[data-nav="closed"] {
+    --nav-w: 52px;
+    --pad: 16px;
+  }
+
+  .app-shell[data-nav="closed"] .app-header {
+    padding-inline: 6px;
+  }
+
+  .app-shell[data-nav="open"] .app-header {
+    position: fixed;
+    left: 0;
+    width: 232px;
+    box-shadow: 0 14px 36px rgb(0 0 0 / 0.18);
+  }
+
+  .app-shell[data-nav="open"] .app-main {
+    margin-left: var(--nav-w);
+  }
+
+  .app-main {
+    padding: 12px;
+  }
+
+  .modal-backdrop {
+    padding: 12px 12px 12px calc(var(--nav-w) + 12px);
+  }
+
+  /* 주소창이 보이는 동안 아래가 가리지 않도록 dvh를 쓴다(https://web.dev/blog/viewport-units) */
+  .app-header {
+    height: 100dvh;
+  }
+
+  .modal,
+  .header-panel {
+    max-height: calc(100dvh - 24px);
+  }
+
+  /* iOS 사파리는 글자가 16px보다 작은 입력 칸을 누르면 화면을 확대한다 */
+  :is(.app-main, .relogin-backdrop, .login-page)
+    :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select),
+  .app-main textarea,
+  .take-note,
+  .take-password {
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  .app-main input[type="file"] {
+    max-width: 100%;
+  }
+
+  .app-main :is(.note-form, .registry-form, .settings-fields) label {
+    min-width: 0;
+  }
+
+  .app-main :is(.note-kind, .period-buttons, .dash-label, .students-tabs) {
+    flex-wrap: wrap;
+  }
+
+  .app-main .note-kind {
+    row-gap: 0;
+  }
+
+  .app-main input:is([type="date"], [type="datetime-local"], [type="time"]) {
+    padding-inline: 8px;
+  }
+
+  .app-main .export-tabs .chip {
+    padding-inline: 8px;
+  }
+
+  .app-main .class-pick label {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .app-main .class-pick select {
+    min-width: 0;
+  }
+
+  .export-period :is(.export-period-set, .export-custom) {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  .export-period .export-custom {
+    flex-wrap: wrap;
+  }
+
+  .app-main .export-period input[type="date"] {
+    flex: 1 1 124px;
+    min-width: 124px;
+    padding-inline: 6px;
+    font-size: 15px;
+  }
+
+  .external-grid {
+    row-gap: 14px;
+  }
+
+  .settings-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings .period-item {
+    grid-template-columns: 56px minmax(0, 150px);
+  }
+
+  .calendar-head {
+    gap: 4px;
+  }
+
+  .calendar-head h2 {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 18px;
+    white-space: nowrap;
+  }
+
+  .calendar-head .calendar-arrow {
+    flex: none;
+    width: 40px;
+  }
+
+  .registry-prorate,
+  .registry-prorate label {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .registry-prorate input:not([type="number"]) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .editor-field,
+  .form-editor[data-over="true"] .editor-field {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .editor-field .editor-label {
+    min-width: 0;
+  }
+
+  .editor-field .editor-move {
+    grid-area: 2 / 2;
+  }
+
+  .editor-field .editor-about {
+    grid-row: 3;
+  }
+
+  .editor-field .editor-over {
+    grid-row: 4;
+  }
+
+  .registry-option {
+    align-self: stretch;
+  }
+
+  .registry-option-label {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
+  .app-main :is(.student-table, .export-table, .settings-accounts table) {
+    display: block;
+    overflow-x: auto;
+  }
+
+  .app-main .settings-accounts td {
+    white-space: nowrap;
+  }
+
+  .registry-items {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .registry-item-text {
+    min-width: 200px;
+  }
+
+  .app-main .registry-table td:is(:nth-child(1), :nth-child(4)),
+  .app-main .export-table td:is(:nth-child(4), :nth-child(6)) {
+    min-width: 150px;
+  }
+
+  .ledger-sheet .form-table {
+    min-width: 720px;
+  }
+
+  /* 서류의 미리보기는 크기를 줄이지 않고 가로로 스크롤한다 */
+  .doc-sheet {
+    padding: 16px 12px;
+    overflow-x: auto;
+  }
+
+  .drawing-form {
+    overflow-x: auto;
+  }
+
+  .doc-sheet > *,
+  .drawing-form > :is(.doc-title, .form-table) {
+    min-width: 440px;
+  }
+
+  .paper-hint {
+    display: none;
+  }
+
+  .paper-row {
+    grid-template-columns: repeat(var(--cells), minmax(0, 1fr));
+  }
+
+  .paper-text {
+    grid-column: 1 / -1;
+  }
+
+  .paper-row-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    align-items: start;
+    padding-top: 8px;
+    background: #fff;
+  }
+
+  .paper-row-head > :first-child {
+    display: none;
+  }
+
+  .paper-actions {
+    flex-wrap: wrap;
+  }
+
+  .paper-actions > .muted {
+    flex: 1 1 100%;
+  }
+
+  .code-big {
+    font-size: calc(46px + var(--type-up));
+    letter-spacing: 4px;
+    white-space: nowrap;
+  }
+
+  .class-row {
+    grid-template-columns: 28px 62px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 8px;
+  }
+
+  .history-row {
+    grid-template-columns: 60px minmax(5.8em, 1.2fr) minmax(0, 1fr);
+  }
+
+  .history-row > :nth-child(4) {
+    grid-column: 2 / -1;
+  }
+
+  .history-head > :nth-child(4) {
+    display: none;
+  }
+
+  .external-saved .history-head {
+    display: none;
+  }
+
+  .external-saved .history-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .external-saved .history-row > :nth-child(n + 2) {
+    grid-column: 1 / -1;
+  }
+
+  .external-saved .history-row > :nth-child(5) {
+    grid-area: 1 / 2;
+  }
+
+  .result-row,
+  .result-items-block[data-scoring="category"] .result-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 14px;
+  }
+
+  .result-row > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .planned-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .planned-line {
+    order: 1;
+    grid-column: 1 / -1;
+  }
+}

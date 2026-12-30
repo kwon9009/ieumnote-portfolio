@@ -1,0 +1,30 @@
+/* 학교 PC는 인터넷이 막혀 있을 수 있어 글꼴을 함께 배포한다. 출처와 사용권은 public/fonts/README.md */
+@font-face {
+  font-family: "Gowun Batang";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/GowunBatang-Regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Gowun Batang";
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/GowunBatang-Bold.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Gowun Dodum";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/GowunDodum-Regular.woff2") format("woff2");
+}
+
+/* 상담사 화면과 인쇄물의 글꼴 */
+@font-face {
+  font-family: "Pretendard";
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/PretendardVariable.woff2") format("woff2");
+}

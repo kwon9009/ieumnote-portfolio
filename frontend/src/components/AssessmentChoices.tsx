@@ -9,8 +9,8 @@ const LAST_GROUPS = ["기타", "그림검사"]
 const SEARCH_FROM = 10
 
 function rank(group: string): [number, string] {
-  const first = FIRST_GROUPS.indexOf(group),
-    last = LAST_GROUPS.indexOf(group)
+  const first = FIRST_GROUPS.indexOf(group)
+  const last = LAST_GROUPS.indexOf(group)
   return first >= 0 ? [first, ""] : last >= 0 ? [1000 + last, ""] : [500, group]
 }
 
@@ -39,8 +39,8 @@ function AssessmentChoices({
     groups.set(one.group, [...(groups.get(one.group) ?? []), one])
   }
   const ordered = [...groups.entries()].sort(([a], [b]) => {
-    const [ra, ta] = rank(a),
-      [rb, tb] = rank(b)
+    const [ra, ta] = rank(a)
+    const [rb, tb] = rank(b)
     return ra - rb || ta.localeCompare(tb, "ko")
   })
 

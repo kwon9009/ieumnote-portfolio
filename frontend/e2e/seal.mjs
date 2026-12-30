@@ -109,8 +109,8 @@ try {
   if ((await settings()).school.seal !== null) await api("DELETE", "/api/settings/seal")
   const me = (await api("GET", "/api/auth/me")).body
   const students = (await api("GET", "/api/students")).body
-  const haru = students.find((row) => row.display_code === "2-1-07"),
-    loose = students.find((row) => row.display_code === "2-3-11")
+  const haru = students.find((row) => row.display_code === "2-1-07")
+  const loose = students.find((row) => row.display_code === "2-3-11")
   if (!haru?.latest_case || !loose)
     throw new Error("seed의 학생(2-1-07의 케이스, 2-3-11)이 없음. seed 직후의 DB에서 돌린다")
   const headLine = `${(await settings()).school.name} 학교장 (직인)`.trim()
@@ -198,9 +198,9 @@ try {
     if (${JSON.stringify(kind)} === 'image/jpeg') { x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 900) }
     x.strokeStyle = '#d01c1f'; x.lineWidth = 36; x.strokeRect(66, 114, 700, 700); x.fillStyle = '#d01c1f'; x.font = 'bold 270px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'
     x.fillText('시', 276, 474); x.fillText('험', 556, 474); return c.toDataURL(${JSON.stringify(kind)}, 0.92).split(',')[1] })()`)
-  const pngFile = resolve(OUT, "seal_test.png"),
-    jpgFile = resolve(OUT, "seal_test.jpg"),
-    textFile = resolve(OUT, "seal_test.txt")
+  const pngFile = resolve(OUT, "seal_test.png")
+  const jpgFile = resolve(OUT, "seal_test.jpg")
+  const textFile = resolve(OUT, "seal_test.txt")
   writeFileSync(pngFile, Buffer.from(await draw("image/png"), "base64"))
   writeFileSync(jpgFile, Buffer.from(await draw("image/jpeg"), "base64"))
   writeFileSync(textFile, "그림이 아닌 파일")
@@ -280,12 +280,12 @@ try {
     { stored, meta },
   )
   // 같은 초에 두 번 바꿔도 화면의 그림이 새 그림이어야 한다
-  let white = null,
-    whiteMeta = null,
-    whiteShown = null,
-    back = null,
-    backShown = null,
-    tries = 0
+  let white = null
+  let whiteMeta = null
+  let whiteShown = null
+  let back = null
+  let backShown = null
+  let tries = 0
   for (
     ;
     tries < 4 &&
@@ -350,8 +350,8 @@ try {
     )
     await tick(true)
     await waitFor("!!document.querySelector('.doc-seal')")
-    const sealed = await paper(true),
-      bypass = await paper(false)
+    const sealed = await paper(true)
+    const bypass = await paper(false)
     check(
       `${name}: '직인 포함'을 켜면 종이에서 직인이 한 변 2.4cm로 학교장 줄의 끝 글자 한가운데에 놓인다. 위의 서명 줄을 덮지 않고 맺음 부분 안에 있으며 '(직인)' 글자는 숨는다`,
       placed(sealed, headLine),
@@ -472,8 +472,8 @@ try {
     const opened = await openRange()
     await press(sealBox, "직인 포함")
     await sleep(250)
-    const sealed = await paper(true),
-      bypass = await paper(false)
+    const sealed = await paper(true)
+    const bypass = await paper(false)
     await press(
       "document.querySelector('.print-range .print-range-actions .fill-button')",
       "인쇄 창의 인쇄",

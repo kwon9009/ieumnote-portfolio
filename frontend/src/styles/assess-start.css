@@ -1,0 +1,189 @@
+/* 검사 시작 */
+.assess-start {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.assess-start-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.assess-start-head h2 {
+  margin: 0;
+}
+
+/* .assess-start fieldset의 margin보다 우선하도록 선택자를 겹쳐 쓴다 */
+.assess-start .assess-start-student {
+  margin-top: 24px;
+}
+
+.picked-student {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 8px;
+  border-top: 1px solid var(--line-mid);
+  border-bottom: 1px solid var(--line-mid);
+}
+
+.student-search {
+  width: 100%;
+  max-width: 320px;
+  margin-bottom: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
+.student-pick-list {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.assess-start-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 34px;
+  padding-top: 24px;
+}
+
+.assess-start fieldset {
+  flex: 1 1 360px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.assess-start legend {
+  padding: 0;
+  margin-bottom: 14px;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+/* 검사와 실시 방식을 고르는 줄 */
+.choice {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 15px 8px;
+  border-top: 1px solid var(--line-mid);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.choice:last-of-type {
+  border-bottom: 1px solid var(--line-mid);
+}
+
+.choice[data-selected="true"] {
+  background: var(--paper-deep);
+}
+
+.choice input {
+  margin: 0;
+  accent-color: var(--moss);
+}
+
+.choice-name {
+  font-size: calc(17px + var(--type-up));
+  white-space: nowrap;
+}
+
+.choice-meta {
+  flex-grow: 1;
+  font-size: calc(13.5px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.badge-crisis {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--clay-soft);
+  color: var(--clay);
+  font-size: calc(12px + var(--type-up));
+  white-space: nowrap;
+}
+
+.choice-mode {
+  align-items: flex-start;
+}
+
+.choice-mode input {
+  margin-top: 5px;
+}
+
+.choice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.choice-title {
+  font-size: calc(17px + var(--type-up));
+}
+
+.choice-description {
+  font-size: calc(14px + var(--type-up));
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.badge-soon {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--paper-deep);
+  color: var(--ink-muted);
+  font-family: var(--font-ui);
+  font-size: calc(12px + var(--type-up));
+}
+
+.assess-start-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  margin-top: 14px;
+  padding: 12px 8px;
+  border-top: 1px solid var(--line-mid);
+  font-size: calc(14.5px + var(--type-up));
+}
+
+.assess-start-date input {
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
+.assess-start-date .muted,
+.assess-start-date .form-error {
+  flex-basis: 100%;
+  font-size: calc(13.5px + var(--type-up));
+}
+
+.assess-start-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.assess-start .form-error {
+  margin-top: 12px;
+}

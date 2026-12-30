@@ -13,10 +13,10 @@ import {
 } from "./browser.mjs"
 
 // 다른 검사 스크립트가 쓰지 않는 학생
-const STUDENT = "류한결 3-3-21",
-  GRADE = "3",
-  CLASS = "3",
-  NUMBER = "21"
+const STUDENT = "류한결 3-3-21"
+const GRADE = "3"
+const CLASS = "3"
+const NUMBER = "21"
 const EXTRA = [
   { number: "22", name: "모가온" },
   { number: "23", name: "표다솜" },

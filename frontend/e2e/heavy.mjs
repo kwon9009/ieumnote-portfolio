@@ -37,10 +37,10 @@ async function call(method, path, body, form) {
   }
   return data
 }
-const get = (path) => call("GET", path),
-  post = (path, body) => call("POST", path, body),
-  patch = (path, body) => call("PATCH", path, body),
-  put = (path, body) => call("PUT", path, body)
+const get = (path) => call("GET", path)
+const post = (path, body) => call("POST", path, body)
+const patch = (path, body) => call("PATCH", path, body)
+const put = (path, body) => call("PUT", path, body)
 
 // 보통 문장, 띄어쓰기 없는 글, 날짜
 const SENTENCES = [
@@ -177,8 +177,8 @@ await patch(`/api/cases/${haru.latest_case.id}`, {
 })
 
 // 상담일지
-const KIND = ["student", "student", "student", "guardian", "teacher", "other"],
-  METHOD = ["in_person", "in_person", "phone", "online"]
+const KIND = ["student", "student", "student", "guardian", "teacher", "other"]
+const METHOD = ["in_person", "in_person", "phone", "online"]
 for (let i = 0; i < 60; i++) {
   const length = i % 10 === 0 ? 4000 : i % 4 === 0 ? 900 : i % 3 === 0 ? 40 : 260
   await post(`/api/cases/${haru.latest_case.id}/notes`, {
@@ -338,10 +338,10 @@ const finish = async (studentId, assessment, valueOf, daysAgo) => {
   await post(`/api/runs/${run.id}/submit`)
   return run
 }
-const phqa = byName("PHQ-A"),
-  gad = byName("GAD-7"),
-  phq9 = byName("PHQ-9"),
-  pcl = byName("PC-PTSD-5")
+const phqa = byName("PHQ-A")
+const gad = byName("GAD-7")
+const phq9 = byName("PHQ-9")
+const pcl = byName("PC-PTSD-5")
 for (let i = 0; i < 40; i++)
   await finish(
     others[i % others.length].id,

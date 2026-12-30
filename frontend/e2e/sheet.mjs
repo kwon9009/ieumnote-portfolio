@@ -236,9 +236,9 @@ try {
   await choose(READ, sheets.find((one) => one.name === READ).layout.title)
   await printing(true)
   await evaluate("document.fonts.ready.then(() => true)")
-  const flat = await picture("flat", MARKS),
-    tilted = await picture("tilted", MARKS, true),
-    doubt = await picture("doubt", DOUBT)
+  const flat = await picture("flat", MARKS)
+  const tilted = await picture("tilted", MARKS, true)
+  const doubt = await picture("doubt", DOUBT)
   await printing(false)
   await press("document.querySelector('.assess-start button[type=submit]')", "검사 시작")
   if (
@@ -270,9 +270,9 @@ try {
       second.flags.every((flag) => flag === ""),
     second,
   )
-  const large = await enlarge("large", tilted),
-    fifth = await upload(large),
-    sizes = { file: statSync(large).size, sent: await evaluate("window.__sent") }
+  const large = await enlarge("large", tilted)
+  const fifth = await upload(large)
+  const sizes = { file: statSync(large).size, sent: await evaluate("window.__sent") }
   check(
     "휴대폰으로 찍은 큰 사진(4MB 초과)은 4MB 안으로 줄여 올리고, 그래도 표시한 그대로 읽는다",
     sizes.file > LIMIT &&

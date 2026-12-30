@@ -39,7 +39,7 @@ export function form4When(heldAt: string, minutes: number | null): string {
   return minutes === null ? start : `${start}~${endClock(heldAt, minutes)}`
 }
 
-// 여러 표의 세로선이 이어지도록 폭을 같게 한다. 폭은 index.css의 .record-col-*에 있다
+// 여러 표의 세로선이 이어지도록 폭을 같게 한다. 폭은 documents.css의 .record-col-*에 있다
 export function RecordColumns() {
   return (
     <colgroup>

@@ -86,8 +86,8 @@ try {
   )
   await next()
   await counted("1 / 7")
-  const first = await look(),
-    buttons = []
+  const first = await look()
+  const buttons = []
   for (const [index, option] of [1, 2, 0, 3, 1, 0, 2].entries()) {
     // 보기의 순서가 그대로 점수다
     await counted(`${index + 1} / 7`)
@@ -218,8 +218,8 @@ try {
     { reopened: reopened.count, lastItem, skippedDone },
   )
   await unlock(PASSWORD)
-  const skipped = await result(),
-    last = await history()
+  const skipped = await result()
+  const last = await history()
   check(
     "결과에서 건너뛴 문항은 '무응답', 돌아가서 답한 문항은 그 답과 변경 기록으로 보이고, 총점은 내지 않는다(GAD-7은 무응답 규칙이 없어 한 문항만 건너뛰어도 총점이 없다)",
     skipped.total === null &&

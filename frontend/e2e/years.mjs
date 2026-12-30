@@ -136,9 +136,9 @@ try {
   const linesOf = (one) =>
     one.enrollments.map((line) => [line.school_year, line.display_code, line.status])
   const anchor = await named("강하루")
-  const YEAR = anchor.school_year,
-    LAST = YEAR - 1,
-    NEXT = YEAR + 1
+  const YEAR = anchor.school_year
+  const LAST = YEAR - 1
+  const NEXT = YEAR + 1
   let mover = await named(MOVER.name)
   home = {
     id: mover.id,

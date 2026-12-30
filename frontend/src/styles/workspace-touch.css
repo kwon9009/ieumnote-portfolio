@@ -1,0 +1,104 @@
+/* 터치 기기. 앞의 규칙을 덮어쓰도록 뒤에 둔다 */
+@media screen and (pointer: coarse) {
+  .app-shell,
+  .relogin-backdrop,
+  .login-page {
+    --control-h: 44px;
+    --control-sm: 40px;
+  }
+
+  .app-nav a,
+  .app-header .account > .line-button,
+  .app-main .settings-nav .settings-tab,
+  .app-main .export-tabs .chip {
+    min-height: 44px;
+  }
+
+  .app-main .chip,
+  .students-tabs .tab-chip {
+    min-height: 40px;
+  }
+
+  .app-main .pager .chip {
+    min-width: 40px;
+    height: 40px;
+  }
+
+  .app-main .editor-move .chip {
+    min-height: 40px;
+  }
+
+  .app-main :is(.schedule-move, .schedule-done) :is(input, select) {
+    min-height: 40px;
+  }
+
+  .app-main
+    :is(.case, .result, .register, .paper, .code-page, .assess-start-head, .transcript-page)
+    > .link-button:first-child {
+    display: inline-block;
+    padding: 10px 4px;
+  }
+
+  .app-main .paper-cell {
+    align-items: center;
+    min-height: 44px;
+    padding-block: 0;
+  }
+
+  .app-main .check-cell {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .app-main .drawing-choices label {
+    min-height: 40px;
+  }
+
+  /* 본문 안의 링크 */
+  .app-main a:not([class]),
+  .alerts-panel a,
+  .crisis-band-student,
+  .crisis-band-link,
+  .result-student,
+  .registry-back,
+  .dash-card-link .link-button,
+  .schedule-actions .link-button {
+    padding-block: 13px;
+  }
+
+  .manage-panel :is(.manage-me, .manage-planned) {
+    min-height: 44px;
+  }
+
+  :is(.app-main, .header-panel) .clamp-toggle,
+  .toasts .toast-close,
+  .app-main .trend-more {
+    min-height: 40px;
+    padding-inline: 4px;
+  }
+
+  .app-main .choice:not(.choice-mode) > input {
+    top: 21px;
+  }
+
+  .memo-check {
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    margin: 0 -10px;
+  }
+
+  .app-main .settings-lan {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+  }
+}
+
+@media screen and (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}

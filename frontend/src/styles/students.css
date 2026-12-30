@@ -1,0 +1,157 @@
+/* 학생 목록 */
+.students {
+  max-width: none;
+}
+
+.students-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 16px;
+  margin-bottom: 10px;
+}
+
+.students-head h2 {
+  margin: 0;
+}
+
+.students-head .student-search {
+  margin-left: auto;
+  margin-bottom: 0;
+  max-width: 260px;
+}
+
+/* 학생 목록과 검사 관리에서 함께 쓰는 표 */
+.student-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(15px + var(--type-up));
+}
+
+.student-table th {
+  text-align: left;
+  font-weight: normal;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.student-table .student-name a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.student-table .student-name a:hover,
+.student-table .student-name a:focus-visible {
+  text-decoration: underline;
+}
+
+.student-table tr[data-closed="true"] td {
+  color: var(--ink-muted);
+}
+
+/* 우선관리군과 자살위험만 강조한다 */
+.flag[data-flag="priority"],
+.flag[data-flag="suicide"] {
+  color: var(--clay);
+  font-weight: 600;
+}
+
+/* 진행 상태 탭 */
+.students-tabs {
+  display: inline-flex;
+  gap: 2px;
+  margin: 2px 0 12px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--paper-deep);
+}
+
+.students-tabs .tab-chip {
+  padding: 5px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: calc(14px + var(--type-up));
+}
+
+.students-tabs .tab-chip[aria-pressed="true"] {
+  background: var(--moss);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.student-table th,
+.student-table td {
+  padding: var(--row-pad) 10px;
+}
+
+.student-table td {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.student-table .code {
+  white-space: nowrap;
+}
+
+/* 위험도 */
+.risk[data-risk="crisis"] {
+  color: var(--risk-crisis);
+}
+
+.risk[data-risk="elevated"] {
+  color: var(--risk-elevated);
+}
+
+.risk[data-risk="watch"] {
+  color: var(--risk-watch);
+}
+
+.risk[data-risk="none"] {
+  color: var(--risk-none);
+}
+
+/* 종결한 케이스의 위험도는 지금의 위기로 읽히지 않도록 흐리게 둔다 */
+.risk[data-closed="true"] {
+  color: var(--ink-muted);
+}
+
+/* 일정 종류 아이콘(KindIcon). 늘 글자와 함께 쓰고 스크린 리더에는 숨긴다 */
+.kind-emoji {
+  display: inline-block;
+  width: 1.45em;
+}
+
+.kind-emoji::before {
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+}
+
+.kind-emoji[data-kind="student"]::before {
+  content: "👤";
+}
+
+.kind-emoji[data-kind="student"][data-relation="guardian"]::before {
+  content: "👪";
+}
+
+.kind-emoji[data-kind="student"][data-relation="teacher"]::before {
+  content: "👥";
+}
+
+.kind-emoji[data-kind="student"][data-test="true"]::before,
+.kind-emoji[data-kind="program"]::before,
+.kind-emoji[data-kind="admin"]::before {
+  content: "📋";
+}
+
+/* 이모지의 색이 옅어 바탕과의 대비가 3:1을 넘도록 짙게 한다 */
+.trash-icon::before {
+  content: "🗑️";
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  filter: grayscale(1) brightness(0.5) contrast(1.6);
+}
+
+.trash-only .trash-icon {
+  font-size: calc(16px + var(--type-up));
+}

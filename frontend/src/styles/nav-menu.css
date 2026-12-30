@@ -1,0 +1,168 @@
+/* 메뉴의 묶음(NavMenu.tsx) */
+@media screen {
+  .app-nav {
+    flex: 1 1 auto;
+    min-height: 88px;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+  }
+
+  .app-nav ul,
+  .app-nav .nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .app-nav ul[hidden] {
+    display: none;
+  }
+
+  .app-nav .nav-group-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font: inherit;
+    font-size: calc(15px + var(--type-up));
+    font-weight: 500;
+    color: var(--ink-soft);
+    text-align: left;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .app-nav .nav-group-head::before {
+    content: "";
+    flex: none;
+    width: 1.45em;
+    font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+    font-size: calc(17px + var(--type-up));
+    text-align: center;
+  }
+
+  .app-nav .nav-group-head[data-nav="students"]::before {
+    content: "👥";
+  }
+  .app-nav .nav-group-head[data-nav="tests"]::before {
+    content: "📝";
+  }
+  .app-nav .nav-group-head[data-nav="docs"]::before {
+    content: "📁";
+  }
+
+  /* 펼침 표시 */
+  .app-nav .nav-group-head::after {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin-left: auto;
+    margin-right: 4px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .app-nav .nav-group-head[aria-expanded="true"]::after {
+    transform: translateY(1px) rotate(-135deg);
+  }
+
+  .app-nav .nav-group-head:hover {
+    background: rgb(93 114 84 / 0.1);
+    color: var(--moss-deep);
+  }
+
+  /* 접힌 묶음 안에 지금 화면이 있으면 묶음을 강조한다 */
+  .app-nav .nav-group-head[data-current="true"] {
+    background: var(--moss-soft);
+    color: var(--moss-deep);
+    font-weight: 700;
+  }
+
+  /* :where()로 특이도를 낮춰 아래의 터치 규칙이 이기게 한다 */
+  .app-nav :where(.nav-sub) a {
+    min-height: 36px;
+    font-weight: 400;
+  }
+
+  /* 접힌 메뉴 */
+  .app-shell[data-nav="closed"] .app-nav .nav-group-head {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .app-shell[data-nav="closed"] .app-nav .nav-group-head::after {
+    content: none;
+  }
+
+  .app-shell[data-nav="closed"] .app-nav .nav-group-head[aria-expanded="true"] {
+    background: rgb(93 114 84 / 0.1);
+    color: var(--moss-deep);
+  }
+
+  /* 하위 메뉴 창. 위치는 NavMenu.tsx에서 계산한다 */
+  .app-nav .nav-flyout {
+    bottom: auto;
+    width: max-content;
+    min-width: 184px;
+    padding: 8px;
+  }
+
+  .app-nav .nav-flyout-title {
+    padding: 4px 12px 6px;
+    font-size: calc(13px + var(--type-up));
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+
+  .app-shell[data-nav="closed"] .app-nav .nav-flyout a {
+    justify-content: flex-start;
+    padding: 0 12px;
+  }
+
+  .app-shell[data-nav="closed"] .app-nav .nav-flyout .nav-label {
+    display: inline;
+  }
+
+  .app-nav .nav-flyout a::before {
+    content: none;
+  }
+}
+
+@media screen and (min-width: 1200px) {
+  .app-nav .nav-group-head {
+    min-height: 42px;
+  }
+
+  .external-columns {
+    grid-template-columns: minmax(360px, 560px) minmax(0, 1fr);
+    gap: 32px;
+  }
+}
+
+@media screen and (pointer: coarse) {
+  .app-nav .nav-group-head {
+    min-height: 44px;
+  }
+
+  .app-main .class-member {
+    min-height: 44px;
+  }
+
+  .app-main .csv-confirm-row label,
+  .app-main .csv-confirm-who,
+  .app-main .note-form .csv-check {
+    min-height: 44px;
+  }
+}

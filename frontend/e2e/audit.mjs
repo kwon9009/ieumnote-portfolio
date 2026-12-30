@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { OUT, PASSWORD, check, fail, finish, isLocal, launch, sleep } from "./browser.mjs"
 
-const WIDTH = Number(process.env.WIDTH || 1440),
-  HEIGHT = Number(process.env.HEIGHT || 900)
+const WIDTH = Number(process.env.WIDTH || 1440)
+const HEIGHT = Number(process.env.HEIGHT || 900)
 const TOUCH = process.env.TOUCH === "1"
 const MIN = Number(process.env.MIN || 40) // 누르는 영역의 최소 높이(px). 터치 환경에서만 본다
 const AXE = process.env.AXE ? readFileSync(resolve(process.env.AXE), "utf8") : null
@@ -191,8 +191,8 @@ try {
   await waitFor("!!document.querySelector('.modal input[name=file]')", 4000)
   await record("register-csv")
   const students = (await api("GET", "/api/students")).body
-  const haru = students.find((r) => r.display_code === "2-1-07"),
-    noCase = students.find((r) => r.latest_case === null)
+  const haru = students.find((r) => r.display_code === "2-1-07")
+  const noCase = students.find((r) => r.latest_case === null)
   if (!haru?.latest_case)
     throw new Error("2-1-07 학생의 케이스가 없습니다. seed 직후의 DB에서 돌려 주세요")
   await go(`/cases/${haru.latest_case.id}`)

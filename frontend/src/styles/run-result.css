@@ -1,0 +1,532 @@
+/* 검사 결과 */
+.result {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.result-head h2 {
+  margin: 0;
+}
+
+/* 머리가 여러 줄로 꺾여도 인쇄 버튼은 첫 줄의 오른쪽에 둔다 */
+.result .result-head {
+  position: relative;
+  min-height: 44px;
+  padding-right: 84px;
+}
+
+.result-head .print-button {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.result-student {
+  color: var(--moss);
+}
+
+a.result-student {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+
+a.result-student:hover,
+a.result-student:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+.result-when {
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.result-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: calc(14.5px + var(--type-up));
+}
+
+.result-flag::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.result-flag[data-level="crisis"] {
+  color: var(--clay);
+}
+
+.result-flag[data-level="check"] {
+  color: var(--alert-check);
+}
+
+.result-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--paper-deep);
+  font-size: calc(15px + var(--type-up));
+}
+
+.result-open p {
+  margin: 0;
+}
+
+.result-open .result-small {
+  flex-basis: 100%;
+}
+
+/* 총점, 위기 알림, 권고 */
+.result-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px 34px;
+  padding: 22px 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.result-card {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.result-card-alerts {
+  flex: 1.5 1 320px;
+}
+
+.result-items-block {
+  padding-top: 22px;
+}
+
+.result-label {
+  margin: 0 0 10px;
+  font-size: calc(14px + var(--type-up));
+  font-weight: normal;
+  color: var(--ink-muted);
+}
+
+/* 문항, 응답, 점수 */
+.result-row {
+  display: grid;
+  grid-template-columns: 1fr 110px 36px;
+  gap: 0 14px;
+  align-items: baseline;
+  padding: 10px 0;
+  font-size: calc(14.5px + var(--type-up));
+}
+
+/* 위험 구분 채점은 셋째 칸에 점수 대신 '위험 응답'이 들어간다 */
+.result-items-block[data-scoring="category"] .result-row {
+  grid-template-columns: 1fr 110px 68px;
+}
+
+.result-row-head {
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: calc(13px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.result-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.result-item {
+  border-bottom: 1px solid var(--line-mid);
+}
+
+.result-item .badge-crisis {
+  margin-left: 8px;
+}
+
+/* 위기 응답 문항. 음수 여백으로 바탕만 넓혀 다른 줄과 칸을 맞춘다 */
+.result-item[data-alert="crisis"] {
+  margin: 8px -12px;
+  padding: 0 12px 4px;
+  border-bottom: none;
+  border-radius: 3px;
+  background: var(--clay-soft);
+}
+
+.result-answer {
+  color: var(--ink-muted);
+}
+
+.result-item[data-alert="crisis"] .result-answer {
+  color: var(--ink);
+}
+
+.result-score {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 원판에서 한 문항에 속한 여러 진술(CATS-2 9번 등)을 한 묶음으로 보인다 */
+.result-item[data-group] {
+  padding-left: 12px;
+  border-left: 3px solid var(--line-mid);
+}
+
+.result-item[data-group-start] {
+  margin-top: 8px;
+}
+
+.result-item[data-group-end] {
+  margin-bottom: 8px;
+}
+
+.result-score[data-counted="no"] {
+  color: var(--ink-muted);
+}
+
+.result-group-note {
+  margin: 10px 0 0;
+}
+
+.result-note {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin: 0 0 10px;
+  padding: 4px 0 2px 12px;
+  border-left: 2px solid var(--line);
+}
+
+.result-note-label {
+  flex-shrink: 0;
+  font-size: calc(12px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.result-note-text {
+  font-family: var(--font-note);
+  font-size: calc(15px + var(--type-up));
+  color: var(--moss);
+}
+
+.result-item[data-alert="crisis"] .result-note-text {
+  color: var(--clay);
+}
+
+.result-history {
+  margin: 0 0 10px;
+  font-size: calc(13px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.result-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: calc(15px + var(--type-up));
+}
+
+.result-total-number {
+  font-weight: 700;
+  font-size: calc(44px + var(--type-up));
+  font-variant-numeric: tabular-nums;
+}
+
+.result-total-number[data-crisis="true"] {
+  color: var(--clay);
+}
+
+.result-category {
+  font-weight: 700;
+  font-size: calc(28px + var(--type-up));
+}
+
+.result-category[data-crisis="true"] {
+  color: var(--clay);
+}
+
+.result-small {
+  margin: 6px 0 0;
+  font-size: calc(13.5px + var(--type-up));
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+.result-alerts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line-mid);
+  font-size: calc(13.5px + var(--type-up));
+}
+
+.result-alerts li {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-mid);
+}
+
+.result-clock {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+
+.result-alert-level {
+  display: block;
+  margin-top: 3px;
+}
+
+.result-alerts li[data-level="crisis"] .result-alert-level {
+  color: var(--clay);
+}
+
+.result-alerts li[data-level="check"] .result-alert-level {
+  color: var(--alert-check);
+}
+
+.result-guidance {
+  margin: 0;
+  font-size: calc(14.5px + var(--type-up));
+  line-height: 1.75;
+}
+
+.result-foot {
+  margin: 24px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: calc(12.5px + var(--type-up));
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+/* 검사 이력 */
+.history {
+  margin: 24px 0;
+}
+
+.history h3 {
+  margin: 0 0 14px;
+}
+
+.history-row {
+  display: grid;
+  grid-template-columns: 76px minmax(5.8em, 1fr) minmax(0, 1.3fr) minmax(0, 0.9fr); /* 실시일, 검사, 점수(수준), 비고 */
+  gap: 0 12px;
+  align-items: baseline;
+  padding: var(--row-pad) 6px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: calc(14.5px + var(--type-up));
+  color: var(--ink);
+  text-decoration: none;
+}
+
+a.history-row:hover,
+.history-external:hover {
+  background: var(--paper-deep);
+}
+
+/* 외부 검사 결과. 누르면 수정 창이 열린다 */
+.history-external {
+  cursor: pointer;
+}
+
+.history-external:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: -2px;
+}
+
+.history-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.history-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--paper-deep);
+  font-size: calc(12px + var(--type-up));
+  color: var(--ink-muted);
+  vertical-align: 1px;
+}
+
+.external-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0 14px;
+}
+
+.external-delete {
+  margin-left: auto;
+}
+
+.history-head {
+  padding-top: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: calc(13px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.history-score {
+  font-variant-numeric: tabular-nums;
+}
+
+.history-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: calc(13.5px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.history-note [data-level="crisis"] {
+  color: var(--clay);
+}
+
+.history-note [data-level="check"] {
+  color: var(--alert-check);
+}
+
+/* 점수 추이 그래프 */
+.trend {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 0 0 22px;
+}
+
+.trend-chart {
+  margin: 0;
+}
+
+.trend-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: calc(13.5px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.trend-chart svg {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  font-family: var(--font-ui);
+}
+
+.trend-axis {
+  stroke: var(--line-mid);
+  stroke-width: 1;
+}
+
+.trend-grid {
+  stroke: var(--line-soft);
+  stroke-width: 1;
+}
+
+.trend-tick {
+  font-size: calc(12px + var(--type-up));
+  fill: var(--ink-muted);
+}
+
+.trend-cutoff {
+  stroke: var(--clay);
+  stroke-opacity: 0.8;
+  stroke-width: 1.2;
+  stroke-dasharray: 4 5;
+}
+
+.trend-cutoff-label {
+  font-size: calc(12px + var(--type-up));
+  fill: var(--clay);
+}
+
+.trend-line {
+  fill: none;
+  stroke: var(--moss-light);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trend-hit {
+  fill: transparent; /* 포인터가 닿는 영역을 넓힌다 */
+}
+
+.trend-dot {
+  fill: var(--paper);
+  stroke: var(--moss-light);
+  stroke-width: 1.8;
+}
+
+.trend-point[data-last="true"] .trend-dot {
+  fill: var(--moss-light);
+}
+
+.trend-point[data-crisis="true"] .trend-dot {
+  fill: var(--clay);
+  stroke: var(--clay);
+}
+
+/* 위기 응답이 있는 회차. 흑백 인쇄에서도 마지막 회차와 구별되도록 고리로 그린다 */
+.trend-ring {
+  fill: none;
+  stroke: var(--clay);
+  stroke-width: 1.4;
+}
+
+.trend-point[data-prorated="true"] .trend-dot {
+  stroke-dasharray: 2 2; /* 무응답 보정 총점 */
+}
+
+.trend-point:hover .trend-dot {
+  stroke-width: 3;
+}
+
+.trend-point:focus {
+  outline: none;
+}
+
+.trend-point:focus-visible .trend-hit {
+  stroke: var(--moss);
+  stroke-width: 2;
+}
+
+.trend-value {
+  font-size: calc(14px + var(--type-up));
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.trend-point[data-crisis="true"] .trend-value {
+  font-weight: 700;
+}
+
+.trend-date {
+  font-size: calc(12.5px + var(--type-up));
+  fill: var(--ink-muted);
+}

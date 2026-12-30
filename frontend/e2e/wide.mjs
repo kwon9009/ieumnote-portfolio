@@ -1,9 +1,9 @@
 // 창 폭 1280px부터 3440px까지 메뉴의 폭과 내용 영역이 규칙대로 놓이는지 검사한다
 import { check, fail, finish, launch, sleep } from "./browser.mjs"
 
-const PAD = 24,
-  OPEN = 320,
-  CLOSED = 64 // 내용 영역의 여백, 펼친 메뉴와 접힌 메뉴의 폭
+const PAD = 24
+const OPEN = 320
+const CLOSED = 64 // 내용 영역의 여백, 펼친 메뉴와 접힌 메뉴의 폭
 // [창 폭, 창 높이, 메뉴 폭]. 1919는 메뉴가 넓어지는 경계의 바로 앞이다
 const SIZES = [
   [1280, 800, 208],
@@ -48,8 +48,8 @@ const BOX = `(() => {
     shell: box(document.querySelector('.app-shell')), nav: box(nav), main: box(main), root: box(root), edge: nav ? Math.round(parseFloat(getComputedStyle(nav).borderLeftWidth)) : null,
     cap: style ? style.maxWidth : null, ml: style ? style.marginLeft : null, mr: style ? style.marginRight : null }
 })()`
-const left = (b) => (b.main && b.nav ? b.main.l - b.nav.r : null),
-  right = (b) => (b.main ? b.vw - b.main.r : null)
+const left = (b) => (b.main && b.nav ? b.main.l - b.nav.r : null)
+const right = (b) => (b.main ? b.vw - b.main.r : null)
 const say = (b) =>
   `창 ${b.vw}: 틀 ${b.shell?.l}에서 ${b.shell?.r}, 메뉴 ${b.nav?.l}에서 ${b.nav?.r}, 내용 영역 ${b.main?.l}에서 ${b.main?.r}(${b.main?.w}), 양쪽에 남는 폭 ${left(b)}와 ${right(b)}, 왼쪽 선 ${b.edge}px`
 const fills = (b, menu) =>

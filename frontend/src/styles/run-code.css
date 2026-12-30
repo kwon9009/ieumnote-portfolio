@@ -1,0 +1,55 @@
+/* 코드 화면(상담사) */
+.code-page {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.code-step {
+  margin: 18px 0 6px;
+  font-size: calc(16px + var(--type-up));
+}
+
+.code-address {
+  font-family: Consolas, monospace;
+  font-size: calc(17px + var(--type-up));
+  color: var(--moss-deep);
+}
+
+.code-big {
+  margin: 14px 0 10px;
+  font-size: calc(72px + var(--type-up));
+  font-weight: 700;
+  letter-spacing: 6px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.code-status {
+  margin: 0 0 16px;
+  font-size: calc(16px + var(--type-up));
+}
+
+.code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+/* 코드 입력(학생 기기) */
+.go-code {
+  width: 100%;
+  max-width: 300px;
+  box-sizing: border-box;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-mid);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: calc(34px + var(--type-up));
+  letter-spacing: 8px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

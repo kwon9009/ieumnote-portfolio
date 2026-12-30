@@ -1,0 +1,138 @@
+/* 터치 기기. 누르는 영역을 넓힌다 */
+@media screen and (pointer: coarse) {
+  :root {
+    --row-pad: 12px;
+  }
+
+  .fill-button {
+    min-height: 44px;
+  }
+
+  .line-button,
+  .chip {
+    min-height: 40px;
+  }
+
+  .link-button {
+    padding: 10px 4px;
+  }
+
+  .note-form input,
+  .note-form select,
+  .note-form textarea,
+  .register-year select {
+    min-height: 44px;
+  }
+
+  input[type="radio"],
+  input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+  }
+
+  .app-nav a,
+  .app-header .account > .line-button {
+    min-height: 44px;
+  }
+
+  select,
+  .pick-search {
+    min-height: 44px;
+  }
+
+  .settings .settings-fields input,
+  .settings .period-item input {
+    padding-block: 9px;
+  }
+
+  .exports .export-options label,
+  .print-range .export-options label {
+    min-height: 40px;
+  }
+
+  .export-actions .seal-choice {
+    min-height: 40px;
+  }
+
+  .login input:not([type="checkbox"]) {
+    padding-block: 11px;
+  }
+
+  .manage-panel a {
+    display: block;
+    margin-top: 4px;
+    padding: 10px 0;
+  }
+
+  .app-main a:not([class]),
+  .alerts-panel a,
+  .crisis-band-student,
+  .crisis-band-link,
+  .result-student,
+  .registry-back,
+  .dash-card-link .link-button,
+  .schedule-actions .link-button {
+    padding-block: 11px; /* 줄 높이는 그대로 두고 누르는 영역만 넓힌다 */
+  }
+
+  .memo label {
+    padding-block: 8px;
+  }
+
+  /* 아이콘만 있는 버튼 */
+  .nav-toggle,
+  .calendar-head .calendar-arrow {
+    min-width: 44px;
+  }
+
+  .app-main .registry input:not([type="checkbox"], [type="radio"], [type="file"]),
+  .app-main .registry textarea {
+    padding-block: 11px;
+  }
+
+  .app-main .registry label:has(input[type="checkbox"]),
+  .app-main .registry label:has(input[type="radio"]),
+  .app-main .registry input[type="file"],
+  .app-main .transcript-upload input[type="file"],
+  .app-main .utterance-check {
+    padding-block: 9px;
+  }
+
+  .drawing-tab {
+    min-height: 40px;
+  }
+
+  /* 학생 검사 화면 */
+  .take-bar {
+    min-height: 40px;
+    padding-block: 4px;
+  }
+
+  .take-exit {
+    min-height: 40px;
+    padding: 0 4px;
+  }
+
+  .take-page > .take-card:first-child {
+    margin-top: 48px; /* 위쪽 띠의 높이와 같게 */
+  }
+
+  .take-skip {
+    min-height: 40px;
+    margin-top: 0;
+    padding: 0 2px;
+  }
+
+  .take-note,
+  .take-password {
+    box-sizing: border-box;
+    min-height: 44px;
+  }
+}
+
+@media screen and (max-width: 900px) {
+  .calendar-cell {
+    min-height: 84px;
+    padding: 4px 6px;
+  }
+}

@@ -335,7 +335,7 @@ function CaseView({ caseId }: { caseId: string }) {
           />
         </Modal>
       )}
-      {/* 1000px 이상이면 2단(index.css의 .case-columns) */}
+      {/* 1000px 이상이면 2단(case.css의 .case-columns) */}
       <div className="case-columns">
         <div className="case-main">
           <p className="muted case-meta">

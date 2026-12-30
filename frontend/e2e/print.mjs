@@ -1,12 +1,9 @@
 // 인쇄하면 화면 대신 서류 양식이 찍히는지 검사한다. 종이에 찍지 않고 인쇄용 CSS만 켜서 보고, 쪽수는 PDF로 확인한다
-import { readFileSync } from "node:fs"
 import { check, fail, finish, launch, sleep } from "./browser.mjs"
+import { readStyles } from "./styles.mjs"
 
-// 소스 검사. 인쇄 규칙은 index.css 끝의 @media print 한 곳에만 둔다
-const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8").replace(
-  /\/\*[\s\S]*?\*\//g,
-  " ",
-)
+// 소스 검사. 인쇄 규칙은 마지막에 부르는 print.css 한 곳에만 둔다
+const css = readStyles()
 const medias = [...css.matchAll(/@media([^{]*)\{/g)].map((m) => ({
   query: m[1].trim(),
   at: m.index,
@@ -22,7 +19,7 @@ function blockAt(start) {
 }
 const printBlock = prints.length === 1 ? blockAt(prints[0].at) : ""
 check(
-  "index.css: @media print는 하나이고 파일의 맨 끝에 있다(안에 visibility와 .badge-soon 없음)",
+  "CSS: @media print는 하나이고 맨 끝에 있다(안에 visibility와 .badge-soon 없음)",
   prints.length === 1 &&
     css.trimEnd().endsWith(printBlock) &&
     !/visibility|badge-soon/.test(printBlock),
@@ -30,7 +27,7 @@ check(
 )
 const others = medias.filter((m) => !/\bprint\b/.test(m.query))
 check(
-  `index.css: 그 밖의 @media ${others.length}개는 모두 screen(화면에만 쓰는 배치라 인쇄에 닿지 않는다)`,
+  `CSS: 그 밖의 @media ${others.length}개는 모두 screen(화면에만 쓰는 배치라 인쇄에 닿지 않는다)`,
   others.length > 0 && others.every((m) => /^screen\b/.test(m.query)),
   others.map((m) => m.query),
 )
@@ -41,12 +38,12 @@ const pageRules = [...css.matchAll(/@page([^{]*)[{]/g)].map((m) => ({
   body: blockAt(m.index).replace(/\s+/g, " "),
 }))
 const marginBox = (name, box) => {
-  const body = pageRules.find((rule) => rule.name === name)?.body ?? "",
-    at = body.indexOf(`@${box}`)
+  const body = pageRules.find((rule) => rule.name === name)?.body ?? ""
+  const at = body.indexOf(`@${box}`)
   return at < 0 ? "" : body.slice(at, body.indexOf("}", at) + 1)
 }
 check(
-  "index.css: 여백이 있는 종이는 위 여백에 쪽 구분 표시('(3쪽 중 1쪽)', 한 쪽짜리에는 없음), 아래 여백에 빈 상자. 상자를 끄는 곳은 여백이 0인 검사지뿐",
+  "CSS: 여백이 있는 종이는 위 여백에 쪽 구분 표시('(3쪽 중 1쪽)', 한 쪽짜리에는 없음), 아래 여백에 빈 상자. 상자를 끄는 곳은 여백이 0인 검사지뿐",
   marginBox("", "top-right").includes('"(" counter(pages) "쪽 중 " counter(page) "쪽)"') &&
     marginBox("", "bottom-center").includes('content: ""') &&
     marginBox(":first", "top-right").includes(
@@ -81,8 +78,8 @@ async function pdfLook(headerFooter) {
   return { fonts, pages: data.split("/Type /Page").length - data.split("/Type /Pages").length }
 }
 const browserMarks = async () => {
-  const on = await pdfLook(true),
-    off = await pdfLook(false)
+  const on = await pdfLook(true)
+  const off = await pdfLook(false)
   return { on, off, clean: on.fonts === off.fonts && on.pages === off.pages }
 }
 const marks = {}
@@ -112,8 +109,8 @@ const CLOSING_LOOK = `(() => {
   return { kids: [...box.children].map((el) => el.className).join(), date: one('.doc-date'), lines: one('.doc-sign-lines') + ' ' + getComputedStyle(box.querySelector('.doc-sign-lines')).justifyContent,
     mark: one('.doc-sign-mark'), head: one('.doc-head'), headText: box.querySelector('.doc-head')?.textContent ?? '' }
 })()`
-const now = new Date(),
-  todayWords = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`
+const now = new Date()
+const todayWords = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`
 const PRINT_BUTTONS = (scope) =>
   `[...document.querySelectorAll('${scope} button')].filter((one) => one.innerText.trim() === '인쇄' && one.getBoundingClientRect().height > 0).length`
 
@@ -214,8 +211,8 @@ try {
 
   // 기간을 골라 인쇄. 인쇄 창이 열리지 않도록 window.print를 바꿔 둔다
   const noteDays = detail.notes.map((note) => note.held_at.slice(0, 10)).sort()
-  const spanFrom = noteDays[Math.floor(noteDays.length / 2)],
-    spanTo = noteDays[noteDays.length - 1]
+  const spanFrom = noteDays[Math.floor(noteDays.length / 2)]
+  const spanTo = noteDays[noteDays.length - 1]
   const inSpan = noteDays.filter((day) => day >= spanFrom && day <= spanTo).length
   await evaluate("window.print = () => { window.printCalls = (window.printCalls || 0) + 1 }")
   await evaluate("document.querySelector('.print-button').click()")
@@ -565,8 +562,8 @@ try {
     "({ sessions: document.querySelectorAll('.record-sheet .session-table').length, period: [...document.querySelectorAll('.record-sheet th')].some((th) => th.textContent === '기간'), seat: [...document.querySelectorAll('.record-sheet th')].find((th) => th.textContent === '학년/반')?.nextElementSibling.textContent ?? '' })",
   )
   const recordWritten = record.cases.some((one) => one.formulation)
-  const caseTables = "document.querySelectorAll('.record-case .doc-table').length",
-    recordBox = "document.querySelector('.exports .export-options input[type=checkbox]')"
+  const caseTables = "document.querySelectorAll('.record-case .doc-table').length"
+  const recordBox = "document.querySelector('.exports .export-options input[type=checkbox]')"
   const recordOption = {
     box: await evaluate(`!!${recordBox}`),
     checked: await evaluate(`${recordBox}?.checked ?? null`),

@@ -1,0 +1,150 @@
+/* 서류 양식 수정 */
+.form-editor {
+  box-sizing: border-box;
+  max-width: 880px;
+  margin: 12px 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.form-editor h4 {
+  margin: 0 0 6px;
+  font-size: calc(16px + var(--type-up));
+}
+
+.form-editor > .muted {
+  margin: 0 0 10px;
+  font-size: calc(14px + var(--type-up));
+}
+
+.form-editor input:not([type]) {
+  box-sizing: border-box;
+  font: inherit;
+  font-size: calc(15px + var(--type-up));
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+}
+
+/* 글 없는 체크박스. 터치 기기에서 이 상자를 40px로 넓힌다 */
+.check-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.editor-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 8px 0;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-soft);
+}
+
+.editor-line input {
+  flex: 1 1 220px;
+  max-width: 440px;
+}
+
+.editor-group {
+  margin: 10px 0 14px;
+}
+
+.editor-fields {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.editor-field {
+  display: grid;
+  grid-template-columns: auto minmax(160px, 1fr) minmax(0, 1.2fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+.form-editor[data-over="true"] .editor-field {
+  grid-template-columns: auto minmax(160px, 1fr) minmax(0, 1.2fr) 110px auto;
+}
+
+.editor-field[data-hidden="true"] .editor-label {
+  color: var(--ink-soft);
+  background: var(--paper-deep);
+}
+
+.editor-field .editor-about {
+  font-size: calc(13px + var(--type-up));
+}
+
+.editor-move {
+  display: flex;
+  gap: 4px;
+}
+
+.editor-move .chip {
+  min-height: 26px;
+  padding: 1px 9px;
+}
+
+.editor-move .chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.editor-texts {
+  margin: 6px 0;
+}
+
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 12px;
+}
+
+@media screen and (max-width: 820px) {
+  .editor-field,
+  .form-editor[data-over="true"] .editor-field {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .editor-field > .check-cell,
+  .editor-field .editor-label,
+  .editor-field .editor-move {
+    grid-row: 1;
+  }
+
+  .editor-field .editor-move {
+    grid-column: 3;
+  }
+
+  .editor-field .editor-about {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .editor-field .editor-over {
+    grid-column: 2 / -1;
+    grid-row: 3;
+    width: 160px;
+  }
+}
+
+@media screen and (max-width: 900px) {
+  .export-table .export-title,
+  .export-table .export-minutes {
+    display: none;
+  }
+}

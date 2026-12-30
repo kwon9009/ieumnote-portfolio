@@ -1,0 +1,518 @@
+@media screen {
+  /* 모달 */
+  .modal-backdrop {
+    background: rgb(34 33 28 / 0.42);
+  }
+
+  .modal {
+    padding: 22px 24px 24px;
+    border-radius: 14px;
+  }
+
+  .app-main .modal h3[id] {
+    font-size: calc(19px + var(--type-up));
+  }
+
+  .modal .note-form {
+    gap: 16px;
+  }
+
+  .modal .note-form-buttons {
+    justify-content: flex-end;
+    margin-top: 6px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .modal .note-form-buttons .external-delete {
+    margin: 0 auto 0 0; /* 잘못 누르지 않도록 저장과 떨어뜨린다 */
+  }
+
+  .modal-head > .line-button:not(.modal-close) + .modal-close {
+    margin-left: 0;
+  }
+
+  /* 알림 창과 계정 창. 제목과 '닫기'는 늘 보인다 */
+  .header-panel {
+    box-sizing: border-box;
+    padding: 0 18px 18px;
+  }
+
+  .header-panel-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    align-items: center;
+    margin: 0 -18px 8px;
+    padding: 14px 18px 10px;
+    border-bottom: 1px solid var(--line-soft);
+    background: var(--paper);
+  }
+
+  .manage-panel .manage-now {
+    margin: 10px 0 12px;
+  }
+
+  .manage-panel :is(.manage-me, .manage-planned) {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    margin: 0 -8px;
+    padding: 0 8px;
+    border-radius: 8px;
+    font-size: calc(15px + var(--type-up));
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .manage-panel :is(.manage-me, .manage-planned):hover {
+    background: var(--paper-deep);
+    color: var(--moss-deep);
+  }
+
+  /* 로그인과 잠금 창 */
+  .login-page {
+    box-sizing: border-box;
+    width: calc(100% - 32px);
+    max-width: 420px;
+    margin: 12vh auto 0;
+    padding: 32px 36px 36px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper);
+  }
+
+  .login-page .brand {
+    font-family: "Gowun Batang", serif;
+  }
+
+  .login-page .login {
+    max-width: none;
+  }
+
+  .login form button {
+    min-height: 44px;
+    font-weight: 600;
+  }
+
+  .relogin-backdrop {
+    background: var(--bg);
+  }
+
+  /* 토스트. 모달(40)과 사이드바(45)보다 위, 잠금 창(50)보다 아래에 둔다 */
+  .toasts {
+    position: fixed;
+    top: 16px;
+    left: calc(var(--nav-w) + (100vw - var(--nav-w)) / 2);
+    z-index: 48;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: max-content;
+    max-width: min(560px, calc(100vw - var(--nav-w) - 32px));
+    transform: translateX(-50%);
+    pointer-events: none; /* 알림이 없는 자리는 뒤 화면이 눌리게 */
+  }
+
+  .toast {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 10px 12px 10px 16px;
+    border: 1px solid var(--line-strong);
+    border-left: 4px solid var(--moss);
+    border-radius: var(--radius);
+    background: var(--paper);
+    box-shadow: 0 8px 24px rgb(34 33 28 / 0.16);
+    font-size: calc(15px + var(--type-up));
+    color: var(--ink);
+    pointer-events: auto;
+    animation: toast-in 160ms ease-out;
+  }
+
+  .toast-text {
+    overflow-wrap: anywhere;
+  }
+
+  .toasts .toast-close {
+    flex: none;
+    padding: 0 2px;
+    font-size: calc(14px + var(--type-up));
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+
+  /* 긴 글 접기(Clamp) */
+  .clamp-text {
+    overflow-wrap: anywhere;
+  }
+
+  .clamp-text[data-open="false"] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  :is(.app-main, .header-panel) .clamp-toggle {
+    padding: 2px 0;
+    font-size: calc(13.5px + var(--type-up));
+    white-space: nowrap;
+  }
+
+  .memo > .clamp {
+    flex: 1 1 auto;
+  }
+
+  .memo-check {
+    display: inline-flex;
+    flex: none;
+  }
+
+  .memo .memo-text {
+    cursor: pointer;
+  }
+
+  .schedule-body,
+  .schedule-who,
+  .alert-item,
+  .note,
+  .formulation-list dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* 학생 검색(StudentSearch) */
+  .student-finder {
+    flex: 1 1 160px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .app-main .student-finder > label {
+    flex: none;
+  }
+
+  .student-finder-label {
+    font-size: calc(14px + var(--type-up));
+    font-weight: 500;
+    color: var(--ink-muted);
+  }
+
+  .student-finder .pick-chosen {
+    align-items: center;
+    min-height: var(--control-h);
+    margin: 0;
+  }
+
+  .student-finder .pick-list {
+    margin: 0;
+  }
+
+  /* 목록이 넓으면 버튼을 줄의 오른쪽 끝에 둔다. 좁은 열에도 쓰이므로 화면이 아니라 목록의 폭으로 잰다 */
+  .schedule-list {
+    container-type: inline-size;
+  }
+
+  @container (min-width: 620px) {
+    .schedule-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) fit-content(48%);
+      gap: 2px 16px;
+    }
+
+    .schedule-body > * {
+      grid-column: 1;
+    }
+
+    .schedule-body > .schedule-actions {
+      grid-column: 2;
+      grid-row: 1 / span 4;
+      align-self: start;
+      justify-content: flex-end;
+      margin-top: 0;
+    }
+  }
+
+  .app-main .note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 12px;
+  }
+
+  .app-main .note > * {
+    flex: 0 0 100%;
+    min-width: 0;
+  }
+
+  .app-main .note > .note-when {
+    flex: 1 1 auto;
+  }
+
+  .app-main .note > .note-actions {
+    flex: 0 0 auto;
+    margin: 0 0 0 auto;
+  }
+
+  /* 이름이 길면 설명과 표시를 다음 줄로 내린다 */
+  .app-main .choice:not(.choice-mode) {
+    position: relative;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    padding-left: 36px;
+  }
+
+  .app-main .choice:not(.choice-mode) > input {
+    position: absolute;
+    top: 19px;
+    left: 9px;
+  }
+
+  .app-main .choice-name {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .app-main .choice-meta {
+    flex: 1 1 auto;
+    min-width: min(100%, 11em);
+  }
+
+  .app-main .choice-meta > .badge-crisis {
+    margin-left: 8px;
+  }
+
+  .app-main .choice-group + .choice-group {
+    margin-top: 8px;
+  }
+
+  .app-main .choice-group-title {
+    margin: 0 0 2px;
+    padding: 0 10px;
+    font-size: calc(13px + var(--type-up));
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+
+  .app-main .choice-search {
+    margin-bottom: 12px;
+  }
+
+  /* 학급 검사의 학생 선택 */
+  .class-members {
+    margin-top: 16px;
+  }
+
+  .class-members-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .class-members-title {
+    font-size: calc(14px + var(--type-up));
+    font-weight: 500;
+    color: var(--ink-muted);
+  }
+
+  .class-members-count {
+    margin-left: auto;
+    font-size: calc(14px + var(--type-up));
+  }
+
+  .class-members-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 0 12px;
+  }
+
+  .app-main .class-member {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    font-size: calc(15px + var(--type-up));
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  /* 명단 가져오기에서 같은 학생인지 고르는 줄 */
+  .app-main .csv-confirm-list {
+    max-height: 40vh;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .app-main .csv-confirm-list > li + li {
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .app-main .csv-confirm-row {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    align-items: start;
+    gap: 0 20px;
+    font-size: calc(15px + var(--type-up));
+    color: var(--ink);
+  }
+
+  .app-main .csv-confirm-who {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+  }
+
+  .app-main .csv-confirm-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 20px;
+  }
+
+  .app-main .csv-confirm-row label,
+  .app-main .note-form .csv-check {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    font-size: calc(15px + var(--type-up));
+    font-weight: 400;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .app-main .csv-confirm-row label:has(input:disabled) {
+    color: var(--ink-faint);
+    cursor: default;
+  }
+
+  .app-main .csv-graduate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 20px;
+  }
+
+  .app-main .note-form .csv-date {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .app-main .csv-waiting {
+    align-self: center;
+    font-size: calc(14px + var(--type-up));
+    color: var(--ink-muted);
+  }
+
+  /* 긴 검사 이름은 두 줄까지만 보인다 */
+  .history-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  /* 그래프가 셋 이상이면 최근 둘만 먼저 보인다 */
+  .trend[data-all="false"] > .trend-chart:nth-of-type(n + 3) {
+    display: none;
+  }
+
+  .app-main .trend-more {
+    align-self: flex-start;
+    margin: -4px 0 12px;
+    font-size: calc(13.5px + var(--type-up));
+  }
+
+  /* 길이를 알 수 없는 칸만 꺾는다 */
+  .app-main .registry-registered td:first-child,
+  .app-main .registry-registered td:nth-child(2),
+  .app-main .registry-registered td:nth-child(4),
+  .app-main .settings-accounts td:nth-child(-n + 2) {
+    overflow-wrap: anywhere;
+  }
+
+  .app-main .student-table .record-button {
+    white-space: nowrap;
+  }
+
+  /* 아주 긴 이름만 꺾는다 */
+  .app-main .student-table .student-name a {
+    display: inline-block;
+    width: max-content;
+    max-width: 16em;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+  }
+
+  .app-main .registry-registered td:nth-child(n + 5),
+  .app-main .registry-registered td:nth-child(3),
+  .app-main .settings-accounts td:nth-child(n + 3) {
+    white-space: nowrap;
+  }
+
+  .app-main .registry-registered td:nth-child(4) {
+    min-width: 5em;
+  }
+
+  /* field-sizing을 지원하지 않는 브라우저에서는 rows의 줄 수를 쓴다 */
+  .app-main .utterance textarea {
+    field-sizing: content;
+    min-height: var(--control-h);
+  }
+
+  .app-main .pager-gap {
+    color: var(--ink-muted);
+  }
+
+  .app-main .registry-status[data-status="active"] {
+    color: var(--moss-deep);
+  }
+
+  .app-main :is(h2, h3) {
+    overflow-wrap: anywhere;
+  }
+
+  /* 인쇄할 때만 나오는 서류 */
+  .case-sheet,
+  .history-sheet,
+  .history > .doc-signs,
+  .record-sheet .doc-end-row {
+    display: none;
+  }
+
+  /* 인쇄 범위 선택 */
+  .modal.print-range {
+    max-width: 560px;
+  }
+
+  .print-range h3 {
+    margin: 0 0 12px;
+  }
+
+  .print-range-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+  }
+}

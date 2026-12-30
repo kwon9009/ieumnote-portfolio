@@ -49,8 +49,8 @@ const openList = async () => {
 }
 // 화면과 따로 센 탭의 수
 const countsOf = (rows) => {
-  const past = (s) => s.status !== "enrolled",
-    closed = (s) => s.latest_case !== null && s.latest_case.status === "closed"
+  const past = (s) => s.status !== "enrolled"
+  const closed = (s) => s.latest_case !== null && s.latest_case.status === "closed"
   const current = rows.filter((s) => !past(s) || (s.latest_case !== null && !closed(s)))
   return {
     진행중: current.filter((s) => !closed(s)).length,
@@ -105,8 +105,8 @@ try {
     if (!one) throw new Error(`seed의 학생이 없음: ${name}`)
     return one
   }
-  const leaver = await find(LEAVER),
-    withCase = await find(WITH_CASE)
+  const leaver = await find(LEAVER)
+  const withCase = await find(WITH_CASE)
   // 이전 실행이 도중에 멈췄을 수 있다
   for (const one of [leaver, withCase]) {
     changed.push(one.id)
@@ -266,8 +266,8 @@ try {
       moved.rows[0].seat === `${leaver.display_code} 전출`,
     { before, after, listed, moved },
   )
-  const roster = (await api("GET", "/api/students/roster")).body,
-    withPast = (await api("GET", "/api/students/roster?past=true")).body
+  const roster = (await api("GET", "/api/students/roster")).body
+  const withPast = (await api("GET", "/api/students/roster?past=true")).body
   await go("/students/new")
   await waitFor("!!document.querySelector('input[name=grade]')")
   const [grade, classNo, number] = leaver.display_code.split("-").map(Number)

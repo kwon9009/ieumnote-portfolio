@@ -1,0 +1,132 @@
+/* 케이스가 없는 학생의 기록 */
+.record-button {
+  margin-left: 8px;
+  font-size: calc(14px + var(--type-up));
+}
+
+.modal.quick-note-modal {
+  max-width: 680px;
+}
+
+.modal .note-form.quick-note {
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+.note-form.quick-note {
+  gap: 10px;
+}
+
+.quick-note-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: flex-end;
+}
+
+.quick-note-row .note-kind {
+  padding-bottom: 6px;
+}
+
+.quick-note input[type="number"] {
+  width: 5.5em;
+}
+
+.quick-note-unit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+}
+
+.quick-note-none {
+  padding-bottom: 9px;
+  font-size: calc(14px + var(--type-up));
+}
+
+.quick-notes {
+  margin-top: 24px;
+}
+
+.quick-notes-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.quick-notes-head h3 {
+  margin: 0;
+}
+
+.note[data-pre-intake="true"] .note-when {
+  color: var(--ink-muted);
+}
+
+/* 연락처 */
+.contact-group {
+  margin: 0;
+  padding: 12px 14px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.contact-group legend {
+  padding: 0 4px;
+  font-size: calc(15px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.contact-group .contact-phone {
+  flex: 0 1 220px;
+}
+
+.contact-list {
+  margin-top: 10px;
+}
+
+.contact-list-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: calc(15px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.contact-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin-top: 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+
+.contact-row label {
+  flex: 1 1 140px;
+}
+
+.contact-row .contact-note {
+  flex: 2 1 260px;
+}
+
+.contact-row .contact-remove {
+  margin-bottom: 1px;
+}
+
+/* 마지막 상담 뒤 지난 날수. 한 달이 넘으면 강조한다 */
+.note-gap {
+  margin-left: 6px;
+  font-size: calc(13.5px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.note-gap[data-late="true"] {
+  color: var(--clay);
+  font-weight: 600;
+}
+
+.case-head .note-gap {
+  font-size: calc(14px + var(--type-up));
+}

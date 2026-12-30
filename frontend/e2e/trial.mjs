@@ -7,10 +7,10 @@ import { byText, check, fail, finish, launch } from "./browser.mjs"
 const SERVERS = (process.env.BASES || "").split(",").filter(Boolean)
 let base = process.env.BASE || "http://localhost:8100"
 // 1학년 9반은 seed에 없는 반이다
-const STUDENT = "류한결 3-3-21",
-  NEWCOMER = { name: "체험학생", grade: 1, class_no: 9, number: 9 }
-const DRAFT = "체험판 점검: 잠가도 남아 있어야 하는 글",
-  MEMO = "체험판 점검: 화면을 옮겨 다녀도 남아 있어야 하는 메모"
+const STUDENT = "류한결 3-3-21"
+const NEWCOMER = { name: "체험학생", grade: 1, class_no: 9, number: 9 }
+const DRAFT = "체험판 점검: 잠가도 남아 있어야 하는 글"
+const MEMO = "체험판 점검: 화면을 옮겨 다녀도 남아 있어야 하는 메모"
 const PRIMARY = "document.querySelector('.take-nav .take-primary')"
 
 // API 요청을 서버마다 번갈아 보내는 프록시

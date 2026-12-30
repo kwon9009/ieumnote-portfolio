@@ -1,0 +1,403 @@
+/* 인쇄. 같은 특이도의 화면 규칙을 이기도록 파일의 맨 끝에 둔다 */
+@media print {
+  /* 화면에서 숨긴 다른 페이지의 줄도 찍는다 */
+  .form-table tr[data-offpage] {
+    display: table-row;
+  }
+
+  .record-sheet table[data-offpage] {
+    display: table;
+  }
+
+  :root {
+    --paper: #fff;
+    --paper-deep: #fff;
+    --ink-faint: var(--ink-muted); /* 흐린 글자는 종이에서 더 흐려진다 */
+    --font-ui: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    --font-note: var(--font-ui);
+  }
+
+  :where(.app-main) > :not(.case, .result, .app-notices, .assess-start, .exports, .drawing-form),
+  :where(.app-main)
+    :is(
+      .fill-button,
+      .line-button,
+      .link-button,
+      .chip,
+      .pager,
+      .discarded-notes,
+      .case-meta-action,
+      form:not(.assess-start)
+    ),
+  .app-header,
+  .app-notices > :not(.server-status[data-status="demo"]) {
+    display: none !important;
+  }
+
+  body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
+    display: none !important; /* :has()를 지원하지 않는 브라우저에서 위의 규칙까지 버려지지 않도록 나눠 적는다 */
+  }
+
+  .app-shell {
+    display: block;
+  }
+
+  .app-main {
+    max-width: none;
+    padding: 0;
+  }
+
+  :where(.app-main) :is(h2, h3, .history-title, .doc-section) {
+    break-after: avoid;
+  }
+
+  .trend-chart {
+    break-inside: avoid;
+  }
+
+  /* 검사지만 찍는다(@page sheet) */
+  .assess-start > :not(.assess-sheet-print) {
+    display: none !important;
+  }
+
+  body:has(.assess-sheet-print) .app-notices,
+  body:has(.drawing-form) .app-notices,
+  body:has(.exports) .app-notices {
+    display: none !important; /* 앞에 다른 상자가 남으면 용지가 바뀌면서 빈 첫 장이 나온다 */
+  }
+
+  .assess-sheet-print {
+    display: block;
+  }
+
+  .sheet {
+    page: sheet;
+    margin: 0;
+    box-shadow: none;
+  }
+
+  /* 서류만 찍는다 */
+  .exports > :not(.ledger-sheet, .doc-sheet),
+  .export-table {
+    display: none !important;
+  }
+
+  .exports {
+    max-width: none;
+  }
+
+  .ledger-sheet {
+    page: wide;
+    margin: 0;
+    overflow: visible;
+  }
+
+  .doc-sheet {
+    page: doc;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  /* border-collapse 표는 바깥 선의 절반이 표 밖에 놓여 잘리므로 1px 안으로 들인다 */
+  .ledger-sheet,
+  .doc-sheet,
+  .drawing-form {
+    padding-right: 1px;
+  }
+
+  .doc-sheet .muted {
+    color: #333;
+  }
+
+  .form-table {
+    font-size: 10.5pt;
+  }
+
+  .form-table th,
+  .form-table td {
+    border-color: #000;
+    color: #000;
+    background: none;
+  }
+
+  /* '배경 그래픽'을 켜지 않아도 바탕색을 찍는다 */
+  .form-table th {
+    background: #ececec;
+    vertical-align: middle;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .form-table a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .form-table tr {
+    break-inside: avoid;
+  }
+
+  .interview-sheet {
+    page: doc;
+    padding-right: 1px;
+  }
+
+  .drawing-form-actions {
+    display: none;
+  }
+
+  .drawing-form {
+    page: doc;
+    max-width: none;
+  }
+
+  .toasts,
+  .clamp-toggle,
+  .trend-more {
+    display: none;
+  }
+
+  /* 화면 대신 인쇄용 서류(CaseSheet)만 찍는다 */
+  .case > :not(.case-sheet, .case-columns, .history),
+  .case-main,
+  .history > :not(.history-title, .trend, .history-sheet, .muted, .doc-signs) {
+    display: none !important;
+  }
+
+  .history[data-span] .trend {
+    display: none; /* 기간을 고르면 점수 추이는 뺀다 */
+  }
+
+  .case {
+    max-width: none;
+  }
+
+  .case-sheet-title,
+  .ledger-sheet .sheet-title,
+  .doc-sheet .sheet-title,
+  .drawing-form h2 {
+    margin: 0;
+    font-size: 18pt;
+    font-weight: 700;
+    color: #000;
+    text-align: center;
+  }
+
+  .case-sheet-bar,
+  .history-title h3 {
+    margin: 14px 0 0;
+    font-size: 11pt;
+    font-weight: 700;
+    color: #000;
+  }
+
+  .case-sheet-bar::before,
+  .history-title h3::before {
+    content: "□ ";
+  }
+
+  .history {
+    margin: 0;
+  }
+
+  .history-title {
+    display: block;
+    margin: 0;
+  }
+
+  .case-sheet-table {
+    table-layout: fixed;
+    margin-top: 4px;
+  }
+
+  /* 긴 글이 페이지를 넘어가면 border-collapse 표는 잘린 자리의 가로선이 빠진다. 그래서 선을 칸마다 긋는다 */
+  .case-sheet-table,
+  .record-sheet .form-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    border-top: 1px solid #000;
+    border-left: 1px solid #000;
+    box-decoration-break: clone;
+  }
+
+  .case-sheet-table th,
+  .case-sheet-table td,
+  .record-sheet .form-table th,
+  .record-sheet .form-table td {
+    border-width: 0 1px 1px 0;
+    box-decoration-break: clone;
+  }
+
+  .case-sheet-table th {
+    padding: 5px 6px;
+    white-space: normal;
+    word-break: keep-all;
+  }
+
+  .case-sheet-table tr,
+  .record-sheet .form-table tr {
+    break-inside: auto; /* 긴 글은 다음 페이지로 이어 찍는다 */
+  }
+
+  .case-sheet-entry {
+    margin-top: 6px;
+  }
+
+  .case-sheet-entry tr + tr,
+  .session-table tr + tr {
+    break-before: avoid;
+  }
+
+  .case-sheet-empty {
+    margin: 6px 0 0;
+    font-size: 10.5pt;
+    color: #000;
+  }
+
+  /* 검사 이력 */
+  .history .trend {
+    gap: 4px;
+    margin: 4px 0 0;
+  }
+
+  .history .trend-chart {
+    padding: 6px 8px;
+    border: 1px solid #000;
+  }
+
+  .history .trend-chart svg {
+    max-width: 130mm;
+    margin: 0 auto;
+  }
+
+  .history > .muted {
+    margin: 6px 0 0;
+    font-size: 10.5pt;
+    color: #000;
+  }
+
+  .history-sheet th:nth-child(1) {
+    width: 15%;
+  }
+
+  .history-sheet th:nth-child(2) {
+    width: 31%;
+  }
+
+  .history-sheet th:nth-child(3) {
+    width: 30%;
+  }
+
+  .history-sheet .history-note {
+    font-size: inherit;
+    color: inherit;
+  }
+
+  /* 검사 결과도 인쇄용 서류(ResultSheet)만 찍는다 */
+  .result > :not(.case-sheet) {
+    display: none !important;
+  }
+
+  .result-sheet-answer {
+    width: 28%;
+  }
+
+  .result-sheet-score {
+    width: 10%;
+  }
+
+  .result-sheet-items td:nth-child(3) {
+    text-align: center;
+  }
+
+  .result-sheet-items tr {
+    break-inside: avoid;
+  }
+
+  .result-sheet-items tr[data-alert="crisis"] td {
+    font-weight: 700; /* 흑백 인쇄에서도 구별되게 */
+  }
+
+  .result-sheet-tag {
+    margin-left: 6px;
+    padding: 0 4px;
+    border: 1px solid #000;
+    font-size: 9pt;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .result-sheet-note {
+    margin: 6px 0 0;
+    font-size: 9.5pt;
+    color: #000;
+    break-before: avoid;
+  }
+
+  /* 서명란은 페이지 사이에서 나뉘지 않는다 */
+  .doc-closing {
+    font-size: 10.5pt;
+    color: #000;
+    break-inside: avoid;
+  }
+
+  .doc-signs {
+    break-before: avoid;
+  }
+
+  /* 표가 여러 장에 걸치면 표 뒤의 상자에는 break-before가 듣지 않는다(Chromium). 그래서 서명란을 표의 줄로 둔다 */
+  .doc-end-row {
+    break-before: avoid;
+    break-inside: avoid;
+  }
+
+  .doc-signs-screen {
+    display: none;
+  }
+
+  /* 직인은 '인쇄' 버튼을 거쳤을 때만 찍는다(seal.ts). Ctrl+P로 인쇄하면 '(직인)' 글자가 찍힌다 */
+  html:not(.seal-armed) .doc-seal {
+    display: none;
+  }
+
+  html:not(.seal-armed) .doc-head .seal-fallback {
+    display: inline;
+  }
+
+  html:not(.seal-armed) .doc-head.with-seal {
+    margin: 14px 0 6px;
+    padding: 0;
+  }
+
+  /* 서명란 옆까지 선이 내려오지 않도록 왼쪽 선을 칸에 긋는다 */
+  .record-sheet .form-table:has(> tbody > .doc-end-row) {
+    border-left: 0;
+  }
+
+  .record-sheet
+    .form-table:has(> tbody > .doc-end-row)
+    > tbody
+    > tr:not(.doc-end-row)
+    > :first-child {
+    border-left-width: 1px;
+  }
+
+  /* 줄이 통째로 다음 페이지로 넘어가면 표의 왼쪽 선만 남으므로 선을 칸에 긋는다 */
+  .history-sheet,
+  .result-sheet-items {
+    border-top: 0;
+    border-left: 0;
+  }
+
+  .history-sheet th,
+  .result-sheet-items th {
+    border-top-width: 1px;
+  }
+
+  .history-sheet :is(th, td):first-child,
+  .result-sheet-items :is(th, td):first-child {
+    border-left-width: 1px;
+  }
+}

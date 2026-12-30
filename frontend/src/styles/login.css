@@ -1,0 +1,161 @@
+/* 로그인 */
+.login-page {
+  max-width: 320px;
+  margin: 64px auto;
+  padding: 0 24px;
+}
+
+.login-page .brand {
+  margin: 0;
+  font-size: calc(30px + var(--type-up));
+}
+
+.login-page .server-status {
+  display: block;
+  margin-top: 24px;
+  font-size: calc(14px + var(--type-up));
+}
+
+.login-page .server-status[data-status="demo"] {
+  display: inline-block;
+}
+
+.server-note {
+  margin: 8px 0 0;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.login {
+  max-width: 320px;
+}
+
+/* 체험판 안내 */
+.trial-intro p {
+  margin: 0 0 12px;
+}
+
+.trial-door p {
+  margin: 0;
+  font-size: calc(14px + var(--type-up));
+}
+
+.login form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.login label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: calc(15px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.login input {
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
+.login form button {
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background: var(--moss);
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+
+.login form button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* 잠금 창(SessionExpired.tsx). 뒤 화면의 학생 정보가 보이지 않도록 불투명하게 덮는다 */
+.relogin-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 96px 24px 24px;
+  background: var(--paper-deep);
+}
+
+.relogin {
+  width: 100%;
+  max-width: 360px;
+  padding: 22px 24px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 12px 32px rgba(59, 55, 44, 0.18);
+}
+
+.relogin h2 {
+  margin: 0 0 6px;
+  font-size: calc(18px + var(--type-up));
+}
+
+.relogin > p {
+  margin: 0 0 14px;
+  font-size: calc(15px + var(--type-up));
+}
+
+.relogin-email {
+  margin: 0;
+  font-size: calc(15px + var(--type-up));
+  color: var(--ink-soft);
+}
+
+.relogin-pin {
+  letter-spacing: 0.35em;
+  font-size: calc(20px + var(--type-up));
+}
+
+.relogin-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.relogin-links .relogin-other {
+  margin-left: auto;
+  color: var(--ink-muted);
+}
+
+.relogin .link-button {
+  margin-top: 14px;
+  font-size: calc(14px + var(--type-up));
+}
+
+.form-error {
+  margin: 0;
+  font-size: calc(15px + var(--type-up));
+  color: var(--clay);
+}
+
+/* 입력 칸 아래의 오류 문구 */
+.field-error {
+  display: block;
+  font-size: calc(14px + var(--type-up));
+  color: var(--clay);
+}
+
+.registry-form [aria-invalid="true"] {
+  border-color: var(--clay);
+}
+
+.muted {
+  color: var(--ink-muted);
+}

@@ -4,11 +4,12 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import ts from "typescript"
 import { OUT, PASSWORD, check, fail, finish, launch, sleep } from "./browser.mjs"
+import { readStyles } from "./styles.mjs"
 
-const LABEL = process.env.LABEL || "now",
-  COMPARE = process.env.COMPARE
-const WIDTH = Number(process.env.WIDTH || 1280),
-  HEIGHT = Number(process.env.HEIGHT || 900)
+const LABEL = process.env.LABEL || "now"
+const COMPARE = process.env.COMPARE
+const WIDTH = Number(process.env.WIDTH || 1280)
+const HEIGHT = Number(process.env.HEIGHT || 900)
 const SRC = new URL("../src/", import.meta.url)
 
 // 소스 검사 1. <button>의 className
@@ -101,7 +102,7 @@ function splitTop(text, isSeparator) {
   }
   return parts.map((part) => part.trim()).filter((part) => part !== "")
 }
-const css = readFileSync(new URL("index.css", SRC), "utf8").replace(/\/\*[\s\S]*?\*\//g, " ")
+const css = readStyles()
 const selectors = []
 let from = 0
 for (const mark of css.matchAll(/[{};]/g)) {
@@ -116,7 +117,7 @@ const elementRules = selectors.filter(
     !CSS_EXEMPT.has(one),
 )
 check(
-  `index.css: 요소 선택자로 버튼 모양을 정한 규칙 없음(선택자 ${selectors.length}개, '.login form button'만 예외)`,
+  `CSS: 요소 선택자로 버튼 모양을 정한 규칙 없음(선택자 ${selectors.length}개, '.login form button'만 예외)`,
   selectors.length > 0 && elementRules.length === 0,
   elementRules.join(" | "),
 )

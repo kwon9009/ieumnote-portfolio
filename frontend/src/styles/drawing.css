@@ -1,0 +1,319 @@
+/* 그림검사 기록지(인쇄용) */
+.drawing-form {
+  max-width: 760px;
+  margin: 0 auto;
+  font-size: calc(14px + var(--type-up));
+}
+
+.drawing-form-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.drawing-form h2 {
+  margin: 0;
+  font-size: 18pt;
+  text-align: center;
+}
+
+.drawing-form h2 .muted {
+  margin-left: 8px;
+  font-size: 11pt;
+  font-weight: 400;
+}
+
+/* 두 표의 세로선이 이어지도록 이름 칸의 폭을 같게 둔다. 줄 높이는 컴포넌트에서 mm로 넘긴다 */
+.drawing-meta,
+.drawing-boxes {
+  table-layout: fixed;
+}
+
+.drawing-meta th,
+.drawing-boxes th {
+  width: 14%;
+  vertical-align: middle;
+}
+
+.drawing-meta td {
+  height: 8mm;
+  vertical-align: middle;
+}
+
+.drawing-meta td:nth-child(2) {
+  width: 28%;
+}
+
+.drawing-meta-next {
+  margin-left: 4mm;
+}
+
+.drawing-boxes {
+  margin-top: 2mm;
+}
+
+.form-blank {
+  /* 손으로 적는 빈칸 */
+  display: inline-block;
+  border-bottom: 1px solid currentColor;
+}
+
+.form-box {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 3mm;
+  height: 3mm;
+  margin-right: 1.5mm;
+  border: 1px solid currentColor;
+  vertical-align: -0.4mm;
+}
+
+/* 면담 검사지(InterviewSheet). 검사 시작 화면에 숨겨 두었다가 인쇄할 때만 보인다 */
+.interview-sheet {
+  color: #000;
+}
+.interview-sheet .form-table {
+  table-layout: fixed;
+  font-size: 9.5pt;
+}
+.interview-sheet .form-table th {
+  vertical-align: middle;
+}
+.interview-sheet-meta th {
+  width: 14%;
+}
+.interview-sheet-items th {
+  width: auto;
+  padding-right: 0;
+  padding-left: 0;
+}
+.interview-sheet .form-table td {
+  padding: 2.2mm 2mm;
+  vertical-align: middle;
+}
+.interview-sheet-gate {
+  margin-top: 4mm;
+}
+.interview-sheet-col-no {
+  width: 8.5mm;
+}
+.interview-sheet-col-answer {
+  width: 13mm;
+}
+.interview-sheet-text {
+  line-height: 1.5;
+}
+.interview-sheet .form-table td.interview-sheet-answer {
+  padding: 1.6mm 0.4mm;
+  text-align: center;
+  font-size: 8pt;
+  line-height: 1.35;
+}
+.interview-sheet-answer .form-box {
+  display: block;
+  margin: 0 auto 1mm;
+}
+.interview-sheet .form-table td.interview-sheet-write {
+  height: 36mm;
+  vertical-align: top;
+}
+.interview-sheet-note {
+  margin: 3mm 0;
+  font-size: 9.5pt;
+  text-align: center;
+}
+.interview-sheet-source {
+  margin: 2.5mm 0 0;
+  font-size: 8.5pt;
+  line-height: 1.45;
+}
+.interview-sheet-source span {
+  white-space: nowrap;
+}
+
+/* 그림검사 기록 */
+.modal.drawing-modal {
+  max-width: 880px;
+}
+
+.drawing-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.drawing-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: calc(15px + var(--type-up));
+  color: var(--ink);
+}
+
+.note-form .drawing-choices label {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+
+.drawing-choices input {
+  min-height: 0;
+  margin: 0;
+}
+
+.drawing-choices-name {
+  color: var(--ink-muted);
+}
+
+.drawing-layouts {
+  align-self: end;
+  padding-bottom: 10px;
+}
+
+.drawing-form-record fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.drawing-form-record legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: calc(15px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.drawing-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.drawing-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.drawing-slot-name {
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.drawing-slot-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border: 1.5px dashed var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.drawing-slot-box[data-filled="true"] {
+  border-style: solid;
+}
+
+.drawing-slot-box img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.drawing-slot-box input[type="file"] {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* 그림을 누르면 한 줄 전체로 커진다 */
+.drawing-slot-box .drawing-slot-view {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.drawing-slot[data-big="true"] {
+  grid-column: 1 / -1;
+}
+
+.drawing-slot[data-big="true"] .drawing-slot-box {
+  aspect-ratio: auto;
+  max-height: 70vh;
+}
+
+.drawing-slot[data-big="true"] .drawing-slot-view {
+  cursor: zoom-out;
+}
+
+.drawing-slot-empty {
+  padding: 8px;
+  font-size: calc(13.5px + var(--type-up));
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.drawing-slot-actions {
+  display: flex;
+  gap: 10px;
+  font-size: calc(13.5px + var(--type-up));
+}
+
+.drawing-slot-actions .link-button {
+  cursor: pointer;
+}
+
+.drawing-tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.drawing-tab {
+  padding: 6px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  font: inherit;
+  font-size: calc(15px + var(--type-up));
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.drawing-tab[data-filled="true"] {
+  color: var(--ink);
+}
+
+.drawing-tab[aria-selected="true"] {
+  border-bottom-color: var(--moss);
+  color: var(--moss-deep);
+  font-weight: 600;
+}
+
+.drawing-inquiry textarea {
+  width: 100%;
+}
+
+.drawing-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 8px;
+  font-size: calc(13.5px + var(--type-up));
+  color: var(--ink-muted);
+}

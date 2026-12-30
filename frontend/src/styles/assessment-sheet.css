@@ -1,0 +1,101 @@
+/* 인쇄용 검사지. A4 한 장을 실제 크기(mm)로 그린다. 검사 시작 화면에 숨겨 두었다가 인쇄할 때만 보인다 */
+.assess-sheet-print {
+  display: none;
+}
+
+.sheet {
+  position: relative;
+  box-sizing: border-box;
+  margin: 0 auto;
+  background: #fff;
+  color: #000;
+  font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 15%);
+}
+
+.sheet > * {
+  position: absolute;
+  margin: 0;
+}
+
+.sheet-marker {
+  fill: #000;
+}
+
+/* .sheet-title은 다른 서류의 제목에도 쓰여 .sheet 안으로 좁힌다 */
+.sheet > .sheet-title {
+  top: 14mm;
+  left: 30mm;
+  width: 150mm;
+  font-size: 17pt;
+  font-weight: 700;
+  text-align: center;
+}
+
+.sheet-who {
+  top: 29mm;
+  left: 30mm;
+  width: 150mm;
+  font-size: 11pt;
+  text-align: center;
+}
+
+.sheet-instruction {
+  top: 41mm;
+  left: 14mm;
+  width: 182mm;
+  font-size: 11pt;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+
+.sheet-option {
+  /* backend/app/services/paper.py의 OPTION_LABEL_W와 같아야 한다 */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 17mm;
+  font-size: 8.5pt;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.sheet-option b {
+  font-size: 10pt;
+}
+
+.sheet-item {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding-right: 2mm;
+  font-size: 10.5pt;
+  line-height: 1.35;
+  border-bottom: 0.2mm solid #999;
+}
+
+.sheet-bubble {
+  box-sizing: border-box;
+  border: 0.35mm solid #000;
+  border-radius: 50%;
+}
+
+.sheet-footer {
+  bottom: 8mm;
+  left: 30mm;
+  width: 150mm;
+  font-size: 7.5pt;
+  color: #333;
+  text-align: center;
+}
+
+@page sheet {
+  size: A4 portrait;
+  margin: 0;
+  @top-right {
+    content: none;
+  } /* 여백이 없는 페이지라 페이지 번호를 넣지 않는다 */
+  @bottom-center {
+    content: none;
+  }
+}

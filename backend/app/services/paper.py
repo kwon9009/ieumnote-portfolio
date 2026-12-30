@@ -24,13 +24,13 @@ ROW_TOP, ROW_H = 66.0, 11.0  # 첫 문항의 위치, 문항 줄의 높이
 ITEM_UNIT = 4.0  # 한글 한 글자의 너비 추정값(10.5pt). 줄 수를 적게 세지 않도록 넉넉하게
 ITEM_LINE = 5.0  # 문항 글 한 줄의 높이
 ROW_PAD = 4.0  # 문항 위아래 여백의 합
-OPTION_LABEL_W = 17.0  # index.css의 .sheet-option 너비와 같아야 한다
+OPTION_LABEL_W = 17.0  # assessment-sheet.css의 .sheet-option 너비와 같아야 한다
 OPTION_UNIT = 3.2  # 보기 글자의 너비 추정값(8.5pt)
 OPTION_VALUE_H, OPTION_LINE = 4.4, 3.75  # 보기 값의 높이, 보기 이름 한 줄의 높이
 HEADER_GAP, HEADER_PAD = 2.0, 1.5  # 안내문과 보기 사이, 보기와 첫 문항 사이
-INSTRUCTION_TOP = 41.0  # index.css의 .sheet-instruction 위치와 같아야 한다
+INSTRUCTION_TOP = 41.0  # assessment-sheet.css의 .sheet-instruction 위치와 같아야 한다
 INSTRUCTION_LINE = 5.6  # 안내문 한 줄의 높이
-INSTRUCTION_W = 182.0  # index.css의 .sheet-instruction 너비와 같아야 한다
+INSTRUCTION_W = 182.0  # assessment-sheet.css의 .sheet-instruction 너비와 같아야 한다
 INSTRUCTION_UNIT = 4.5  # 안내문 글자의 너비 추정값(11pt)
 ROWS_BOTTOM = 268.0  # 아래쪽 마커(273mm부터)와 겹치지 않는 위치
 MARK_HINT = "해당하는 동그라미를 칠하거나 ✓ 표시하세요."
@@ -160,7 +160,7 @@ def text_width(definition: dict) -> float:
 
 def row_height(definition: dict) -> float:
     """문항 줄의 높이(mm)."""
-    width = text_width(definition) - 2.0  # index.css의 .sheet-item padding-right
+    width = text_width(definition) - 2.0  # assessment-sheet.css의 .sheet-item padding-right
     lines = (
         max(_wrapped_lines(f"{item['no']}. {item['text']}", width, ITEM_UNIT) for item in definition["items"])
         if definition.get("items")

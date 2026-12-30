@@ -1,0 +1,136 @@
+/* 학생 등록 */
+.register {
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+/* 학생 정보 양식의 구역 */
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.form-section > legend {
+  padding: 0;
+  margin-bottom: 2px;
+  font-size: calc(15px + var(--type-up));
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.seat-note {
+  margin: 0;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-soft);
+}
+
+.register h2 {
+  margin: 12px 0 0;
+}
+
+.register-year {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: calc(15px + var(--type-up));
+}
+
+.register-year select {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
+.register .note-form input[type="number"] {
+  width: 90px;
+}
+
+.register .schedule-form-row label {
+  flex: 0 1 auto;
+}
+
+.register input[type="file"] {
+  font: inherit;
+  font-size: calc(15px + var(--type-up));
+}
+
+.csv-preview p,
+.csv-done p {
+  margin: 0;
+  font-size: calc(15px + var(--type-up));
+}
+
+.csv-conflicts {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+/* 관심군, 학적, 상담 동의 표시 */
+.concern-tag,
+.status-tag,
+.consent-tag {
+  font-size: calc(13.5px + var(--type-up));
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.concern-tag[data-concern="suicide"] {
+  color: var(--clay);
+}
+
+.student-info .note-form-buttons {
+  margin-top: 2px;
+}
+
+.student-info select {
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
+.note-kind {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  font-size: calc(15px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.note-kind legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+
+.note-kind label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(15px + var(--type-up));
+  color: var(--ink);
+}
+
+.note[data-kind="guardian"] .note-when {
+  color: var(--risk-elevated);
+}
+
+.note[data-kind="teacher"] .note-when,
+.note[data-kind="other"] .note-when {
+  color: var(--ink-soft);
+}

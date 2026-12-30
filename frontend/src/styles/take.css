@@ -1,0 +1,294 @@
+/* 학생 검사 화면 */
+.take-page {
+  display: flow-root; /* 안쪽의 margin이 밖으로 새지 않게 */
+  min-height: 100vh;
+  padding: 0 16px 40px;
+  box-sizing: border-box;
+  background: var(--paper-deep);
+}
+
+.take-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px 4px 12px;
+  font-size: calc(12px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.take-exit {
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.take-exit:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* 위쪽 띠가 없는 화면에서도 카드의 위치가 같도록 띠의 높이만큼 띄운다 */
+.take-page > .take-card:first-child {
+  margin-top: 45px;
+}
+
+.take-card {
+  display: block;
+  max-width: 760px;
+  margin: 0 auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 3px 14px rgba(90, 70, 40, 0.09);
+}
+
+.take-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  padding: 26px 48px 18px;
+  border-bottom: 1px solid var(--line-mid);
+}
+
+.take-title {
+  margin: 0;
+  font-family: var(--font-note);
+  font-size: calc(21px + var(--type-up));
+  color: var(--moss);
+}
+
+.take-hint {
+  font-size: calc(12.5px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.take-count {
+  margin-left: auto;
+  font-family: var(--font-note);
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums; /* 숫자가 바뀌어도 폭이 같게 */
+}
+
+.take-progress {
+  flex-basis: 100%;
+  height: 3px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background: var(--line-track);
+  overflow: hidden;
+}
+
+.take-progress div {
+  height: 100%;
+  background: var(--moss-light);
+}
+
+.take-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 26px 48px;
+}
+
+.take-body fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.take-instruction {
+  margin: 0;
+  font-size: calc(13.5px + var(--type-up));
+  line-height: 1.7;
+  color: var(--ink-muted);
+  white-space: pre-line;
+}
+
+.take-question {
+  max-width: 580px;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-note);
+  font-weight: 700;
+  font-size: calc(21px + var(--type-up));
+  line-height: 1.6;
+}
+
+legend.take-question {
+  margin-bottom: 14px;
+}
+
+.take-text {
+  margin: 0;
+  font-size: calc(15px + var(--type-up));
+  line-height: 1.8;
+}
+
+.take-options {
+  display: flex;
+  flex-direction: column;
+  max-width: 480px;
+}
+
+.take-option {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 4px;
+  border-top: 1px solid var(--line-mid);
+  border-radius: 3px;
+  font-size: calc(15.5px + var(--type-up));
+  cursor: pointer;
+}
+
+.take-option:last-of-type {
+  border-bottom: 1px solid var(--line-mid);
+}
+
+.take-option[data-selected="true"] {
+  background: var(--paper-deep);
+}
+
+.take-option input {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--moss);
+}
+
+.take-skip {
+  align-self: flex-end;
+  margin-top: 10px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: calc(12.5px + var(--type-up));
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.take-skip:hover {
+  color: var(--ink);
+}
+
+.take-body fieldset:disabled .take-option,
+.take-body fieldset:disabled .take-skip {
+  cursor: default;
+}
+
+.take-followup {
+  margin-bottom: -6px;
+  font-size: calc(14.5px + var(--type-up));
+  color: var(--ink);
+}
+
+.take-note,
+.take-password {
+  padding: 8px 2px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  font-family: var(--font-note);
+  font-size: calc(15px + var(--type-up));
+  color: var(--ink);
+}
+
+.take-note:focus,
+.take-password:focus {
+  outline: none;
+  border-bottom-color: var(--moss);
+  box-shadow: 0 1px 0 var(--moss);
+}
+
+/* 브라우저의 기본 placeholder 색은 대비가 4.5:1보다 낮다 */
+.take-note::placeholder,
+.take-password::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+.take-password {
+  max-width: 280px;
+}
+
+.take-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-soft);
+}
+
+.take-nav {
+  display: flex;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.take-nav .link-button {
+  font-size: calc(14px + var(--type-up));
+}
+
+.take-primary {
+  margin-left: auto;
+  padding: 12px 28px;
+  border: none;
+  border-radius: 8px;
+  background: var(--moss);
+  color: var(--paper);
+  font: inherit;
+  font-size: calc(15px + var(--type-up));
+  cursor: pointer;
+}
+
+.take-primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.take-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 16px 48px 22px;
+  border-top: 1px solid var(--line-mid);
+  font-size: calc(12px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.take-phone {
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+@media screen and (max-width: 600px) {
+  .take-head,
+  .take-body,
+  .take-help {
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+
+  .take-question {
+    font-size: calc(19px + var(--type-up));
+  }
+}
+
+.take-ended {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 64px;
+  padding: 32px 48px;
+}

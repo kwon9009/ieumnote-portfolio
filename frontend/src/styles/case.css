@@ -1,0 +1,269 @@
+/* 케이스 */
+.case {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* 왼쪽은 상담 기록, 오른쪽은 검사 이력. 화면 순서가 코드 순서와 같도록 order를 쓰지 않는다 */
+@media screen and (min-width: 1000px) {
+  .case-wide {
+    max-width: 1440px;
+  }
+
+  .case-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); /* 띄어쓰기 없는 긴 글이 옆 열을 밀어내지 않게 */
+    gap: 28px;
+    margin-top: 16px;
+  }
+
+  .case-side {
+    border-left: 1px solid var(--line);
+    padding-left: 28px;
+  }
+
+  .case-main > :first-child,
+  .case-side > :first-child {
+    margin-top: 0;
+  }
+}
+
+@media screen and (min-width: 1000px) and (max-width: 1199px) {
+  .case-columns {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 22px;
+  }
+}
+
+.case-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.case-head h2 {
+  margin: 0;
+}
+
+/* 위험도와 상태 선택 */
+.risk-select {
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--paper);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.risk-select:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.case-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.note-form select {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
+.schedule-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.schedule-form-row label {
+  flex: 1 1 160px;
+}
+
+.schedule-form-row .schedule-when-block {
+  flex: 1 1 160px;
+}
+
+.note-form .log-toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: calc(15px + var(--type-up));
+}
+
+.log-hint {
+  margin: -4px 0 8px;
+}
+
+.schedule-form-student {
+  margin: 0;
+  font-size: calc(15px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.schedule-form-student b {
+  color: var(--ink);
+}
+
+.schedule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 2px;
+}
+
+.schedule-action-set {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.keep-word {
+  /* "GAD-7", "2-1-07"이 붙임표에서 줄바꿈되지 않게 묶는다 */
+  white-space: nowrap;
+}
+
+/* 다음 일정 */
+.case-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin: 8px 0 0;
+  font-size: calc(15px + var(--type-up));
+}
+
+.case-next-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.case-next-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.case-next-list li > span:first-child {
+  flex: 1 1 220px;
+}
+
+.case-next > .form-error {
+  flex-basis: 100%;
+}
+
+/* 상담일지 목록 */
+.note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.note {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.note-when {
+  font-size: calc(14px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.note-content {
+  margin: 6px 0;
+  font-family: var(--font-note);
+  white-space: pre-wrap;
+}
+
+.note-plan {
+  margin: 0;
+  font-size: calc(15px + var(--type-up));
+  color: var(--moss);
+}
+
+/* 상담일지 양식 */
+.note-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 24px 0;
+  padding: 16px;
+  background: var(--paper-deep);
+  border-radius: 10px;
+}
+
+.note-form h3 {
+  margin: 0;
+}
+
+.note-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: calc(15px + var(--type-up));
+  color: var(--ink-muted);
+}
+
+.note-form input,
+.note-form textarea {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink);
+}
+
+.note-form textarea {
+  font-family: var(--font-note);
+  resize: vertical;
+}
+
+.note-form-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.notes-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 8px;
+}
+
+.notes-head h3 {
+  margin: 0;
+}
+
+.note-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.case-head .start-assessment {
+  margin-left: auto;
+}
