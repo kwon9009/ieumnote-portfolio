@@ -1,35 +1,9 @@
-import os
 import sqlite3
-import subprocess
-import sys
-from pathlib import Path
 
-BACKEND = Path(__file__).resolve().parents[1]
+from migration_db import alembic, rows
+
 BEFORE = "b8c9d0e1f2a3"
 THIS = "c9d0e1f2a3b4"
-
-
-def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
-    env = {
-        **os.environ,
-        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
-        "JWT_SECRET": "test-only-secret-" + "0" * 24,
-        "PYTHONUTF8": "1",
-    }
-    return subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=BACKEND,
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-
-
-def rows(db_path: Path, sql: str) -> list:
-    with sqlite3.connect(db_path) as con:
-        return con.execute(sql).fetchall()
 
 
 def test_upgrade_adds_consent_columns_and_downgrade_refuses_while_consent_is_recorded(tmp_path):

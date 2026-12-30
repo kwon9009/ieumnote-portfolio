@@ -8,7 +8,6 @@ from sample_interview import ASSESSMENTS_DIR
 
 from app.core.clock import now_kst
 from app.models import AssessmentRun, RiskAlert
-from app.services.builtin_assessments import sync_builtin_assessments
 from app.services.paper import SheetError, interview_sheet
 from app.services.scoring import (
     DefinitionError,
@@ -20,6 +19,8 @@ from app.services.scoring import (
     score,
     scoring_method,
 )
+
+pytestmark = pytest.mark.usefixtures("sample_assessments")
 
 NO, YES = 0, 1
 NOT_AT_ALL, SOMEWHAT, VERY = 0, 1, 2
@@ -210,12 +211,6 @@ def test_interview_sheet_and_first_question_definitions_are_checked():
     assert "stop에는" in broken(lambda d: d["gate"].pop("stop"))
     assert "stop에는" in broken(lambda d: d["gate"]["stop"].update({"label": "높은 위험"}))
     assert "상담사 옆에서만 실시하는(supervised) 검사에만" in broken(lambda d: d.update({"supervised": False}))
-
-
-@pytest.fixture(autouse=True)
-def builtin_assessments(db):
-    sync_builtin_assessments(db, ASSESSMENTS_DIR)
-    db.commit()
 
 
 def start(client, headers, mode="paper", code="2-1-07"):

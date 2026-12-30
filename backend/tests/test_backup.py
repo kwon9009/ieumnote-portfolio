@@ -725,7 +725,10 @@ def test_api_status_and_back_up_now(client, login_as, tmp_path):
 def test_header_polling_carries_the_backup_mark(client, login_as, tmp_path, monkeypatch):
     headers = login_as("test@school.kr")
     monkeypatch.setattr(backups, "ATTENTION_FRESH", 0)
-    poll = lambda: client.get("/api/alerts/pending", headers=headers).json()["backup_attention"]
+
+    def poll():
+        return client.get("/api/alerts/pending", headers=headers).json()["backup_attention"]
+
     assert poll() is None
     monkeypatch.setattr(backups, "BACKUP_DIR", str(tmp_path / "usb"))
     assert poll() == "backup"
@@ -766,7 +769,10 @@ def test_unresolvable_folder_path_is_a_folder_problem(client, tmp_path, monkeypa
 
 def test_mark_right_after_a_failure_does_not_wait_for_a_slow_folder(client, login_as, monkeypatch):
     headers = login_as("test@school.kr")
-    poll = lambda: client.get("/api/alerts/pending", headers=headers).json()["backup_attention"]
+
+    def poll():
+        return client.get("/api/alerts/pending", headers=headers).json()["backup_attention"]
+
     assert poll() is None
     monkeypatch.setattr(
         backups.shutil, "disk_usage", lambda _folder: shutil._ntuple_diskusage(10**9, 10**9 - 1000, 1000)

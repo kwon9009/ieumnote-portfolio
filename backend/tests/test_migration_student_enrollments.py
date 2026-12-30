@@ -1,40 +1,13 @@
-import os
 import sqlite3
-import subprocess
-import sys
-from pathlib import Path
 
 import pytest
+from migration_db import alembic, tables_of
 
-BACKEND = Path(__file__).resolve().parents[1]
 THIS = "f0a1b2c3d4e5"
 PREVIOUS = "e9f0a1b2c3d4"
 HEAD = "a1b2c3d4e5f6"
 TABLE = "student_enrollments"
 STUDENTS = [("강하루", 2026, 2, 1, 7), ("서도담", 2026, 3, 2, 12), ("지난해", 2025, 3, 5, 1)]
-
-
-def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
-    env = {
-        **os.environ,
-        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
-        "JWT_SECRET": "test-only-secret-" + "0" * 24,
-        "PYTHONUTF8": "1",
-    }
-    return subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=BACKEND,
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-
-
-def tables_of(db_path: Path) -> set[str]:
-    with sqlite3.connect(db_path) as con:
-        return {row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
 
 
 def test_table_comes_with_a_line_per_student_and_goes(tmp_path):

@@ -11,16 +11,11 @@ from app.models import (
     RunCode,
     Student,
 )
-from app.services.builtin_assessments import sync_builtin_assessments
+
+pytestmark = pytest.mark.usefixtures("builtin_assessments")
 
 ME = "test@school.kr"
 OTHER = "other@school.kr"
-
-
-@pytest.fixture(autouse=True)
-def builtin_assessments(db):
-    sync_builtin_assessments(db)
-    db.commit()
 
 
 @pytest.fixture

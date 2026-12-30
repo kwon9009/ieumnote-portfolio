@@ -4,14 +4,8 @@ import pytest
 
 from app.core.clock import now_kst
 from app.models import AuditLog, Counselor, Memo, RiskAlert, ScheduleItem
-from app.services.builtin_assessments import sync_builtin_assessments
 
-
-@pytest.fixture(autouse=True)
-def builtin_assessments(db):
-    """기본 제공 검사를 넣는다."""
-    sync_builtin_assessments(db)
-    db.commit()
+pytestmark = pytest.mark.usefixtures("builtin_assessments")
 
 
 def student_id_of(client, headers, code):

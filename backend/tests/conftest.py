@@ -16,6 +16,7 @@ from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from sample_interview import ASSESSMENTS_DIR
 from sqlalchemy.orm import sessionmaker
 
 from app.core import login_guard, pin_guard, restore_mark
@@ -24,6 +25,7 @@ from app.core.security import hash_password
 from app.database import Base, get_db, make_engine
 from app.main import app
 from app.models import Case, Counselor, SessionNote, Student
+from app.services.builtin_assessments import sync_builtin_assessments
 
 # Argon2는 느리게 만든 해시라 한 번만 계산한다
 TEST_PASSWORD_HASH = hash_password("test-pass-1234")
@@ -173,3 +175,17 @@ def db(client, tmp_path):
     yield session
     session.close()
     engine.dispose()
+
+
+@pytest.fixture
+def builtin_assessments(db):
+    """기본 제공 검사를 넣는다."""
+    sync_builtin_assessments(db)
+    db.commit()
+
+
+@pytest.fixture
+def sample_assessments(db):
+    """기본 제공 검사와 예시 면담 검사를 넣는다."""
+    sync_builtin_assessments(db, ASSESSMENTS_DIR)
+    db.commit()

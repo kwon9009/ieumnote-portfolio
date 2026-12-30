@@ -4,13 +4,8 @@ import pytest
 
 from app.core.clock import now_kst
 from app.models import AuditLog, Counselor, RiskAlert
-from app.services.builtin_assessments import sync_builtin_assessments
 
-
-@pytest.fixture(autouse=True)
-def builtin_assessments(db):
-    sync_builtin_assessments(db)
-    db.commit()
+pytestmark = pytest.mark.usefixtures("builtin_assessments")
 
 
 def student_id_of(client, headers, code):

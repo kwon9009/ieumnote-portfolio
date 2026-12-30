@@ -339,9 +339,8 @@ def test_old_type_outside_a_changed_list_does_not_block_editing(client, login_as
 
     me = login_as("test@school.kr")
     case_id = case_id_of(client, me, "2-1-07")
-    note_id = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "neis_type": "학업"}, headers=me).json()[
-        "id"
-    ]
+    made = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "neis_type": "학업"}, headers=me)
+    note_id = made.json()["id"]
     monkeypatch.setattr(neis, "types_for", lambda kind: ["진로"] if kind == "student" else [])
     kept = client.patch(f"/api/notes/{note_id}", json={"content": "고친 내용", "neis_type": "학업"}, headers=me)
     assert (kept.status_code, kept.json()["neis_type"], kept.json()["content"]) == (200, "학업", "고친 내용")

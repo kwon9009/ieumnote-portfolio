@@ -1,42 +1,15 @@
-import os
 import secrets
 import sqlite3
-import subprocess
-import sys
 from pathlib import Path
+
+from migration_db import alembic, rows
 
 from app import check_encryption
 from app.core import crypto
 
-BACKEND = Path(__file__).resolve().parents[1]
 BEFORE = "e1f2a3b4c5d6"
 THIS = "f2a3b4c5d6e7"
 HEAD = "a1b2c3d4e5f6"
-
-
-def alembic(db_path: Path, *args: str, data_key: str | None = None) -> subprocess.CompletedProcess:
-    env = {
-        **os.environ,
-        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
-        "JWT_SECRET": "test-only-secret-" + "0" * 24,
-        "PYTHONUTF8": "1",
-    }
-    if data_key is not None:
-        env["DATA_KEY"] = data_key
-    return subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=BACKEND,
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-
-
-def rows(db_path: Path, sql: str, *params) -> list:
-    with sqlite3.connect(db_path) as con:
-        return con.execute(sql, params).fetchall()
 
 
 def encrypted_db(tmp_path: Path) -> Path:

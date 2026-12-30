@@ -2,11 +2,11 @@ from io import BytesIO
 
 import pytest
 from openpyxl import Workbook, load_workbook
-from sample_interview import ASSESSMENTS_DIR
 
 from app.models import AuditLog
-from app.services.builtin_assessments import sync_builtin_assessments
 from app.services.scoring import check_definition, item_score, score
+
+pytestmark = pytest.mark.usefixtures("sample_assessments")
 
 SCALE = [
     {"value": 0, "label": "전혀 아니다"},
@@ -39,12 +39,6 @@ FULL = {
     "visibility": "private",
     "status": "active",
 }
-
-
-@pytest.fixture(autouse=True)
-def builtin_assessments(db):
-    sync_builtin_assessments(db, ASSESSMENTS_DIR)
-    db.commit()
 
 
 def post(client, headers, body):

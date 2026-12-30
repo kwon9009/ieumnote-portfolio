@@ -306,30 +306,30 @@ def test_old_data_does_not_cover_what_the_phone_added(new_server):
 
 def test_the_counselor_sees_the_phone_on_any_route(new_server):
     dice, servers = random.Random(5), [new_server() for _ in range(3)]
+
+    def look(counselor, run):
+        return counselor.send(dice.choice(servers), "GET", f"/api/runs/{run}/code").json()
+
     for _ in range(6):
         counselor, phone = Browser().enter(dice.choice(servers)), Browser()
         run, code = counselor.code(dice.choice(servers))
-
-        def look():
-            return counselor.send(dice.choice(servers), "GET", f"/api/runs/{run}/code").json()
-
         opened = AWAY
         for _ in range(30):
-            look()
+            look(counselor, run)
             opened = phone.send(dice.choice(servers), "POST", "/api/go", json={"code": code})
             if opened != AWAY:
                 break
         phone.token = opened.json()["access_token"]
         for item in range(1, 8):
             assert phone.send(dice.choice(servers), "PUT", f"/api/take/answers/{item}", json={"value": 1}).status == 204
-            look()
+            look(counselor, run)
         assert phone.send(dice.choice(servers), "POST", "/api/take/submit").status == 204
         told = False
         for _ in range(30):
             phone.send(dice.choice(servers), "GET", "/api/take/status")
-            told = told or look()["finished_at"] is not None
+            told = told or look(counselor, run)["finished_at"] is not None
         assert told
-        assert look()["seen_count"] == 7
+        assert look(counselor, run)["seen_count"] == 7
 
 
 def test_the_history_carried_along_stays_short(new_server, monkeypatch):

@@ -155,15 +155,11 @@ def test_ledger_seat_carries_the_school_name(client, login_as):
     me = login_as("test@school.kr")
     case_id = case_of(client, me, "2-1-07")["latest_case"]["id"]
     note(client, me, case_id, "2026-09-01T14:00:00")
-    rows = client.get("/api/exports/ledger", params={"start": "2026-09-01", "end": "2026-09-30"}, headers=me).json()[
-        "rows"
-    ]
-    assert [row["seat"] for row in rows] == ["2-1"]
+    ledger = client.get("/api/exports/ledger", params={"start": "2026-09-01", "end": "2026-09-30"}, headers=me)
+    assert [row["seat"] for row in ledger.json()["rows"]] == ["2-1"]
     assert put_school(client, me, SCHOOL).status_code == 200
-    rows = client.get("/api/exports/ledger", params={"start": "2026-09-01", "end": "2026-09-30"}, headers=me).json()[
-        "rows"
-    ]
-    assert [row["seat"] for row in rows] == ["이음중학교-2-1"]
+    ledger = client.get("/api/exports/ledger", params={"start": "2026-09-01", "end": "2026-09-30"}, headers=me)
+    assert [row["seat"] for row in ledger.json()["rows"]] == ["이음중학교-2-1"]
     sheet = load_workbook(
         BytesIO(
             client.post(

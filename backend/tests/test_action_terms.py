@@ -141,24 +141,9 @@ def test_the_checker_catches_old_words_but_not_comments_or_kept_phrases():
             "<p>이 학생의 기록이 없습니다. 없는 검사는 실시한 뒤에 볼 수 있습니다.</p>",
         ]
     )
-    assert [no for no, _ in screen_offenders(sample, ["지우개"])] == [
-        1,
-        2,
-        3,
-        4,
-        5,
-        8,
-        9,
-        10,
-        12,
-        13,
-        14,
-        15,
-        18,
-        19,
-        20,
-    ]
-    assert [no for no, _ in screen_offenders(sample, [])] == [1, 2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 18, 19, 20]
+    found = [1, 2, 3, 4, 5, 8, 9, 10, 12, 13, 14, 15, 18, 19, 20]
+    assert [no for no, _ in screen_offenders(sample, ["지우개"])] == found
+    assert [no for no, _ in screen_offenders(sample, [])] == sorted([*found, 7])
     server = "\n".join(
         [
             '"""독스트링의 채울 줄은 지나친다"""',

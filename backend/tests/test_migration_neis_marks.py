@@ -1,10 +1,8 @@
-import os
 import sqlite3
-import subprocess
-import sys
 from pathlib import Path
 
-BACKEND = Path(__file__).resolve().parents[1]
+from migration_db import alembic, columns_of
+
 THIS = "c9d8e7f6a5b4"
 PREVIOUS = "b8c7d6e5f4a3"
 HEAD = "a1b2c3d4e5f6"
@@ -13,29 +11,6 @@ ADDED = {
     "schedule_items": {"neis_title", "neis_uploaded_at"},
     "counselors": {"ledger_until"},
 }
-
-
-def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
-    env = {
-        **os.environ,
-        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
-        "JWT_SECRET": "test-only-secret-" + "0" * 24,
-        "PYTHONUTF8": "1",
-    }
-    return subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=BACKEND,
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-
-
-def columns_of(db_path: Path, table: str) -> set[str]:
-    with sqlite3.connect(db_path) as con:
-        return {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
 
 
 def has_added(db_path: Path) -> bool:

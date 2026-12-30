@@ -1,46 +1,17 @@
 import json
-import os
 import secrets
 import sqlite3
-import subprocess
-import sys
 from pathlib import Path
+
+from migration_db import alembic, rows
 
 from app import check_encryption
 from app.core import crypto
 
-BACKEND = Path(__file__).resolve().parents[1]
 PLAIN_HEAD = "d0e1f2a3b4c5"
 THIS = "e1f2a3b4c5d6"
 KOREAN = "학생이 털어놓은 이야기"
 RESPONSES = json.dumps([{"no": 1, "value": 2, "at": "2026-10-29T10:00:00", "note": "RESP-MARK " + KOREAN}])
-
-
-def alembic(db_path: Path, *args: str, data_key: str | None = None, cp949: bool = False) -> subprocess.CompletedProcess:
-    env = {
-        **os.environ,
-        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
-        "JWT_SECRET": "test-only-secret-" + "0" * 24,
-        "PYTHONUTF8": "1",
-    }
-    if data_key is not None:
-        env["DATA_KEY"] = data_key
-    if cp949:
-        env.update(PYTHONUTF8="0", PYTHONIOENCODING="cp949")
-    return subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=BACKEND,
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="cp949" if cp949 else "utf-8",
-        errors="replace",
-    )
-
-
-def rows(db_path: Path, sql: str, *params) -> list:
-    with sqlite3.connect(db_path) as con:
-        return con.execute(sql, params).fetchall()
 
 
 LATER = {

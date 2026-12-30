@@ -1,15 +1,8 @@
 """상담사 옆에서만 실시하는 검사. 예시 검사로 테스트한다."""
 
 import pytest
-from sample_interview import ASSESSMENTS_DIR
 
-from app.services.builtin_assessments import sync_builtin_assessments
-
-
-@pytest.fixture(autouse=True)
-def builtin_assessments(db):
-    sync_builtin_assessments(db, ASSESSMENTS_DIR)
-    db.commit()
+pytestmark = pytest.mark.usefixtures("sample_assessments")
 
 
 def start(client, headers, mode, code="2-1-07"):

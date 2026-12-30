@@ -9,6 +9,7 @@ import pytest
 
 from app.core import audio_store
 from app.core.clock import now_kst
+from app.core.crypto import DecryptError
 from app.models import AuditLog, Transcript
 from app.services import stt
 
@@ -158,7 +159,7 @@ def test_upload_transcribes_flags_and_review_then_confirm_deletes_audio(client, 
     assert b"fake-audio-bytes" not in on_disk
     assert on_disk != b"fake-audio-bytes"
     assert audio_store.load(stored.audio_path, stored.id) == b"fake-audio-bytes"
-    with pytest.raises(Exception):
+    with pytest.raises(DecryptError):
         audio_store.load(stored.audio_path, stored.id + 1)
     assert upload(client, me, note["id"]).status_code == 409
     detail = client.get(f"/api/cases/{student['latest_case']['id']}", headers=me).json()

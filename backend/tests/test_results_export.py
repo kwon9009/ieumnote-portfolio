@@ -6,16 +6,11 @@ from openpyxl import load_workbook
 
 from app.core.clock import now_kst
 from app.models import AuditLog
-from app.services.builtin_assessments import sync_builtin_assessments
+
+pytestmark = pytest.mark.usefixtures("builtin_assessments")
 
 ME, OTHER = "test@school.kr", "other@school.kr"
 NOTE = {"kind": "student", "content": "회기", "method": "in_person", "minutes": 45, "neis_type": "학업"}
-
-
-@pytest.fixture(autouse=True)
-def builtin_assessments(db):
-    sync_builtin_assessments(db)
-    db.commit()
 
 
 def student_of(client, headers, code):
@@ -109,12 +104,8 @@ def test_results_are_my_finished_runs_in_the_period(client, login_as, db):
         (r["run_id"], r["administered_on"], r["assessment_name"], r["mode"], r["total_score"], r["crisis"])
         for r in september["rows"]
     ] == [(paper, "2026-09-15", "GAD-7", "종이", 2, False)]
-    assert (
-        client.get("/api/exports/results", params={"start": "2026-10-01", "end": "2026-10-31"}, headers=me).json()[
-            "rows"
-        ]
-        == []
-    )
+    october = client.get("/api/exports/results", params={"start": "2026-10-01", "end": "2026-10-31"}, headers=me)
+    assert october.json()["rows"] == []
     assert (
         client.get("/api/exports/results", params={"start": "2026-09-02", "end": "2026-09-01"}, headers=me).status_code
         == 422

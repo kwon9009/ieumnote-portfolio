@@ -5,13 +5,8 @@ from sqlalchemy import text
 
 from app.core.clock import now_kst
 from app.models import Counselor, ScheduleItem
-from app.services.builtin_assessments import sync_builtin_assessments
 
-
-@pytest.fixture(autouse=True)
-def builtin_assessments(db):
-    sync_builtin_assessments(db)
-    db.commit()
+pytestmark = pytest.mark.usefixtures("builtin_assessments")
 
 
 def rows_by_code(client, headers):

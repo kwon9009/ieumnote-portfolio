@@ -4,13 +4,8 @@ import pytest
 
 from app.core.clock import current_school_year, now_kst
 from app.models import AuditLog, Counselor, Student
-from app.services.builtin_assessments import sync_builtin_assessments
 
-
-@pytest.fixture(autouse=True)
-def builtin_assessments(db):
-    sync_builtin_assessments(db)
-    db.commit()
+pytestmark = pytest.mark.usefixtures("builtin_assessments")
 
 
 ME = "test@school.kr"

@@ -48,17 +48,18 @@ def upgrade() -> None:
     # 이미 붙은 번호는 건너뛴다
     rows = conn.execute(sa.text("SELECT id, opened_at, case_no FROM cases ORDER BY opened_at, id")).fetchall()
     counters: dict[int, int] = {}
-    for _id, opened_at, case_no in rows:
+    for _, _, case_no in rows:
         if case_no:
             year, seq = case_no.split("-")
             counters[int(year)] = max(counters.get(int(year), 0), int(seq))
-    for _id, opened_at, case_no in rows:
+    for case_id, opened_at, case_no in rows:
         if case_no or not opened_at:
             continue
         year = school_year_of(opened_at)
         counters[year] = counters.get(year, 0) + 1
         conn.execute(
-            sa.text("UPDATE cases SET case_no = :no WHERE id = :id"), {"no": f"{year}-{counters[year]:03d}", "id": _id}
+            sa.text("UPDATE cases SET case_no = :no WHERE id = :id"),
+            {"no": f"{year}-{counters[year]:03d}", "id": case_id},
         )
 
 

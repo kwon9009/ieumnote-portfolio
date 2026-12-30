@@ -7,16 +7,11 @@ from app.core.clock import now_kst
 from app.core.config import LOGIN_MAX_FAILURES
 from app.core.security import create_access_token, decode_access_token, decode_take_token
 from app.models import AuditLog, RunCode
-from app.services.builtin_assessments import sync_builtin_assessments
+
+pytestmark = pytest.mark.usefixtures("builtin_assessments")
 
 ME = "test@school.kr"
 OTHER = "other@school.kr"
-
-
-@pytest.fixture(autouse=True)
-def builtin_assessments(db):
-    sync_builtin_assessments(db)
-    db.commit()
 
 
 def student_id_of(client, headers, code="2-1-07"):

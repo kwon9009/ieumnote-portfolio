@@ -22,6 +22,7 @@ from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 from sqlalchemy.engine import make_url
@@ -503,7 +504,7 @@ def _place(temp: Path, folder: Path, name: str) -> Path:
         final = folder / (name if number == 1 else f"{stem}-{number}.inbak")
         try:
             if os.name == "nt":
-                _retry(lambda: os.rename(temp, final))
+                _retry(partial(os.rename, temp, final))
             else:
                 os.link(temp, final)
                 os.unlink(temp)

@@ -144,7 +144,8 @@ def test_a_change_made_after_another_is_always_later(pair):
     ahead = 4_000_000_000_000  # 2096년
     set_time(first, "students", 1, ahead)
     run(first, "UPDATE students SET name = '둘' WHERE id = 1")
-    assert dict((key, at) for name, key, at in rows(first, "row_times") if name == "students")["1"] == ahead + 1
+    times = {key: at for name, key, at in rows(first, "row_times") if name == "students"}
+    assert times["1"] == ahead + 1
 
 
 def test_every_table_of_the_app_is_watched(tmp_path):

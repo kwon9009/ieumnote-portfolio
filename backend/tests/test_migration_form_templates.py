@@ -1,41 +1,10 @@
-import os
 import sqlite3
-import subprocess
-import sys
-from pathlib import Path
 
-BACKEND = Path(__file__).resolve().parents[1]
+from migration_db import alembic, columns_of, tables_of
+
 THIS = "e1f0a9b8c7d6"
 PREVIOUS = "d0e9f8a7b6c5"
 HEAD = "a1b2c3d4e5f6"
-
-
-def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
-    env = {
-        **os.environ,
-        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
-        "JWT_SECRET": "test-only-secret-" + "0" * 24,
-        "PYTHONUTF8": "1",
-    }
-    return subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=BACKEND,
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-
-
-def tables_of(db_path: Path) -> set[str]:
-    with sqlite3.connect(db_path) as con:
-        return {row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-
-
-def columns_of(db_path: Path, table: str) -> set[str]:
-    with sqlite3.connect(db_path) as con:
-        return {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
 
 
 def test_form_templates_table_comes_and_goes(tmp_path):

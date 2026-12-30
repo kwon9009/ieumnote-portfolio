@@ -1,31 +1,12 @@
-import os
 import sqlite3
-import subprocess
-import sys
 from pathlib import Path
 
-BACKEND = Path(__file__).resolve().parents[1]
+import pytest
+from migration_db import alembic
+
 THIS = "b5c6d7e8f9a0"
 PREVIOUS = "a4b5c6d7e8f9"
 HEAD = "a1b2c3d4e5f6"
-
-
-def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
-    env = {
-        **os.environ,
-        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
-        "JWT_SECRET": "test-only-secret-" + "0" * 24,
-        "PYTHONUTF8": "1",
-    }
-    return subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=BACKEND,
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
 
 
 def notnull_of(db_path: Path) -> dict[str, int]:
@@ -76,13 +57,10 @@ def test_student_id_is_filled_from_the_case_and_case_id_becomes_optional(tmp_pat
         con.execute(
             "INSERT INTO session_notes (id, case_id, student_id, pre_intake, counselor_id, held_at, content) VALUES (102, NULL, 2, 1, 1, '2026-09-03 10:00:00', 'quick')"
         )
-        try:
+        with pytest.raises(sqlite3.IntegrityError):
             con.execute(
                 "INSERT INTO session_notes (id, case_id, student_id, counselor_id, held_at, content) VALUES (103, NULL, NULL, 1, '2026-09-03 10:00:00', 'no student')"
             )
-            assert False, "학생 없는 일지가 들어갔다"
-        except sqlite3.IntegrityError:
-            pass
     assert alembic(db, "upgrade", THIS).returncode == 0
     assert notnull_of(db)["student_id"] == 1
 

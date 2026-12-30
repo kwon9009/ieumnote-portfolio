@@ -8,18 +8,13 @@ from sqlalchemy.orm import Query, sessionmaker
 
 from app.models import Assessment, AssessmentRun, AuditLog, Counselor, RiskAlert
 from app.routers import runs
-from app.services.builtin_assessments import sync_builtin_assessments
+
+pytestmark = pytest.mark.usefixtures("sample_assessments")
 
 ALL_IDS = sorted(path.stem for path in ASSESSMENTS_DIR.glob("*.json"))
 
 # 학생 화면에 보내도 되는 칸. 늘릴 때는 여기에도 적는다
 FORM_KEYS = {"run_id", "instruction", "options", "value", "label", "items", "no", "text", "answers", "skipped", "note"}
-
-
-@pytest.fixture(autouse=True)
-def builtin_assessments(db):
-    sync_builtin_assessments(db, ASSESSMENTS_DIR)
-    db.commit()
 
 
 def load(assessment_id: str) -> dict:

@@ -1,41 +1,11 @@
-import os
 import sqlite3
-import subprocess
-import sys
-from pathlib import Path
 
-BACKEND = Path(__file__).resolve().parents[1]
+import pytest
+from migration_db import alembic, columns_of, tables_of
+
 THIS = "d5e6f7a8b9c0"
 PREVIOUS = "f2a1b0c9d8e7"
 HEAD = "a1b2c3d4e5f6"
-
-
-def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
-    env = {
-        **os.environ,
-        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
-        "JWT_SECRET": "test-only-secret-" + "0" * 24,
-        "PYTHONUTF8": "1",
-    }
-    return subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=BACKEND,
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-
-
-def tables_of(db_path: Path) -> set[str]:
-    with sqlite3.connect(db_path) as con:
-        return {row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-
-
-def columns_of(db_path: Path, table: str) -> set[str]:
-    with sqlite3.connect(db_path) as con:
-        return {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
 
 
 def test_transcripts_table_and_consent_columns_come_and_go(tmp_path):
@@ -91,13 +61,10 @@ def test_transcripts_table_and_consent_columns_come_and_go(tmp_path):
     assert alembic(db, "upgrade", THIS).returncode == 0
     with sqlite3.connect(db) as con:
         assert con.execute("PRAGMA index_list(transcripts)").fetchall()
-        try:
+        with pytest.raises(sqlite3.IntegrityError):
             con.execute(
                 "INSERT INTO transcripts (id, note_id, counselor_id, source, status) VALUES (2, 1, 1, 'typed', 'done')"
             )
-            assert False, "한 회기에 축어록 둘이 들어갔다"
-        except sqlite3.IntegrityError:
-            pass
 
     assert alembic(db, "downgrade", PREVIOUS).returncode == 0
     assert "transcripts" not in tables_of(db)

@@ -9,8 +9,10 @@ from sample_interview import ASSESSMENTS_DIR
 
 from app.core.clock import now_kst
 from app.models import Assessment
-from app.services.builtin_assessments import read_definitions, sync_builtin_assessments
+from app.services.builtin_assessments import read_definitions
 from app.services.scoring import DefinitionError, check_definition, next_interview_of
+
+pytestmark = pytest.mark.usefixtures("sample_assessments")
 
 
 def definition(name: str) -> dict:
@@ -56,12 +58,6 @@ def test_next_interview_must_exist_and_be_an_interview_test(tmp_path):
     with pytest.raises(DefinitionError) as error:
         read_definitions(tmp_path)
     assert "이어서 할 면담 검사가 없거나 면담형이 아님 ['sample_interview']" in str(error.value)
-
-
-@pytest.fixture(autouse=True)
-def builtin_assessments(db):
-    sync_builtin_assessments(db, ASSESSMENTS_DIR)
-    db.commit()
 
 
 def student_id_of(client, headers, code="2-1-07") -> int:

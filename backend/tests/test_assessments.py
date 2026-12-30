@@ -1,15 +1,8 @@
 import pytest
-from sample_interview import ASSESSMENTS_DIR
 
 from app.models import Assessment, Counselor
-from app.services.builtin_assessments import sync_builtin_assessments
 
-
-@pytest.fixture(autouse=True)
-def builtin_assessments(db):
-    """기본 제공 검사와 예시 면담 검사를 넣는다."""
-    sync_builtin_assessments(db, ASSESSMENTS_DIR)
-    db.commit()
+pytestmark = pytest.mark.usefixtures("sample_assessments")
 
 
 def counselor_id(db, email):

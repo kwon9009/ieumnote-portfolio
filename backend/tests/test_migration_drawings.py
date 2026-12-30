@@ -1,41 +1,10 @@
-import os
 import sqlite3
-import subprocess
-import sys
-from pathlib import Path
 
-BACKEND = Path(__file__).resolve().parents[1]
+from migration_db import alembic, columns_of, tables_of
+
 THIS = "b1c2d3e4f5a6"
 PREVIOUS = "54c99dcf8262"
 HEAD = "a1b2c3d4e5f6"
-
-
-def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
-    env = {
-        **os.environ,
-        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
-        "JWT_SECRET": "test-only-secret-" + "0" * 24,
-        "PYTHONUTF8": "1",
-    }
-    return subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=BACKEND,
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-
-
-def tables_of(db_path: Path) -> set[str]:
-    with sqlite3.connect(db_path) as con:
-        return {row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-
-
-def columns_of(db_path: Path, table: str) -> list[str]:
-    with sqlite3.connect(db_path) as con:
-        return [row[1] for row in con.execute(f"PRAGMA table_info({table})")]
 
 
 def test_drawing_tables_come_and_go(tmp_path):
@@ -54,7 +23,7 @@ def test_drawing_tables_come_and_go(tmp_path):
 
     assert done.returncode == 0, done.stderr
     assert {"drawing_records", "drawing_images"} <= tables_of(db)
-    assert columns_of(db, "drawing_records") == [
+    assert columns_of(db, "drawing_records") == {
         "id",
         "student_id",
         "counselor_id",
@@ -67,8 +36,8 @@ def test_drawing_tables_come_and_go(tmp_path):
         "opinion",
         "created_at",
         "updated_at",
-    ]
-    assert columns_of(db, "drawing_images") == ["id", "record_id", "part", "content_type", "size", "data", "created_at"]
+    }
+    assert columns_of(db, "drawing_images") == {"id", "record_id", "part", "content_type", "size", "data", "created_at"}
     with sqlite3.connect(db) as con:
         assert con.execute("SELECT name FROM students").fetchall() == [("강하루",)]
         con.execute(

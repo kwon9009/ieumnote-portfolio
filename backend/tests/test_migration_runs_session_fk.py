@@ -1,32 +1,12 @@
-import os
 import sqlite3
-import subprocess
-import sys
 from pathlib import Path
 
-BACKEND = Path(__file__).resolve().parents[1]
+from migration_db import alembic
+
 THIS = "e9f0a1b2c3d4"
 PREVIOUS = "d8e9f0a1b2c3"
 HEAD = "a1b2c3d4e5f6"
 RUN = "INSERT INTO assessment_runs (id, student_id, assessment_id, mode, crisis_flag, started_at, session_id) VALUES (?, 1, 'gad_7', ?, 0, '2026-12-01 10:00:00', ?)"
-
-
-def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
-    env = {
-        **os.environ,
-        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
-        "JWT_SECRET": "test-only-secret-" + "0" * 24,
-        "PYTHONUTF8": "1",
-    }
-    return subprocess.run(
-        [sys.executable, "-m", "alembic", *args],
-        cwd=BACKEND,
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
 
 
 def referred(db_path: Path) -> set[str]:

@@ -370,32 +370,35 @@ def parse_students_csv(data: bytes, default_year: int, filename: str = "") -> li
     seen_previous: dict[tuple, int] = {}  # 한 학생을 두 줄이 가리키지 않게 한다
     try:
         columns = find_header(reader)
+
+        def cell(cells: list[str], key: str) -> str:
+            index = columns.get(key)
+            return cells[index].strip() if index is not None and index < len(cells) else ""
+
+        def number_in(cells: list[str], key: str) -> int:
+            return int_field(cell(cells, key), key)
+
         for cells in reader:
             line = reader.line_num
-            if not any(cell.strip() for cell in cells):
+            if not any(text.strip() for text in cells):
                 continue
             if len(parsed) >= MAX_ROWS:
                 raise CsvError([f"한 번에 {MAX_ROWS}명까지 업로드할 수 있습니다."])
-
-            def cell(key: str) -> str:
-                index = columns.get(key)
-                return cells[index].strip() if index is not None and index < len(cells) else ""
-
             try:
-                name = cell("name")
+                name = cell(cells, "name")
                 if not name:
                     raise ValueError("이름이 비어 있습니다.")
                 if len(name) > NAME_MAX:
                     raise ValueError(f"이름이 너무 깁니다 ({NAME_MAX}자까지).")
                 if any(ch < " " for ch in name):
                     raise ValueError("이름에 줄바꿈 같은 글자가 섞여 있습니다.")
-                grade, class_no, number = (
-                    int_field(cell("grade"), "grade"),
-                    int_field(cell("class_no"), "class_no"),
-                    int_field(cell("number"), "number"),
+                grade = number_in(cells, "grade")
+                class_no = number_in(cells, "class_no")
+                number = number_in(cells, "number")
+                school_year = number_in(cells, "school_year") if cell(cells, "school_year") else default_year
+                previous = previous_seat(
+                    cell(cells, "prev_grade"), cell(cells, "prev_class_no"), cell(cells, "prev_number"), grade
                 )
-                school_year = int_field(cell("school_year"), "school_year") if cell("school_year") else default_year
-                previous = previous_seat(cell("prev_grade"), cell("prev_class_no"), cell("prev_number"), grade)
             except ValueError as error:
                 problems.append(f"{line}줄: {error}")
                 continue

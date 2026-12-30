@@ -319,13 +319,9 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
             found[whose].append((f"검사 응답 → 백업 때로 {count}", False))
 
     if readable("notes"):
-        added, edited, revived, hidden_again, unknown = (
-            defaultdict(list),
-            defaultdict(int),
-            defaultdict(int),
-            defaultdict(int),
-            0,
-        )
+        added = defaultdict(list)
+        edited, revived, hidden_again = defaultdict(int), defaultdict(int), defaultdict(int)
+        unknown = 0
         for number, note in now["notes"].items():
             whose = case_student.get(note["case_id"])
             if whose is None:
