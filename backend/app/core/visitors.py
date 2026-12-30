@@ -5,7 +5,10 @@
 1. 처음 온 방문자에게 번호를 주고, 가상 자료가 든 DB를 복사해 그 사람의 DB로 쓴다. 방문자끼리는 서로 적은 것이 보이지 않는다.
 2. 방문자가 무언가를 바꾸면 그 DB는 새 판이 된다. 통째로 압축하고 암호화해 답과 한 봉투에 담고, 브라우저가 보관한다(frontend/src/visitor.ts).
 3. 브라우저는 요청마다 '번호.판'을 적어 보낸다. 그 판을 모르는 서버는 자료를 달라고 답하고, 브라우저는 보관한 자료를 붙여 같은 요청을 다시 보낸다.
+4. 코드를 넣은 다른 기기(휴대폰)는 코드를 만든 상담사와 같은 DB를 쓴다. 그 방문자를 모르는 서버에 닿으면 휴대폰이 잠시 뒤 다시 보낸다.
+   그 뒤로는 두 기기가 같은 자료를 저마다 들고 다니므로, 자료마다 거쳐 온 판들을 함께 담는다. PC가 옛 판을 말해도 그 판에서 이어진 새 자료로 답할 수 있다.
 판의 이름은 차례를 센 수가 아니라 무작위다. 두 서버가 저마다 고치면 수는 같은데 내용이 다른 판이 생겨, 옛 자료로 답하고도 모른다.
+두 기기가 같은 때에 서로 다른 서버에서 고치면 나중에 닿은 쪽만 남는다. 합치지는 못한다.
 
 브라우저에 맡기는 자료는 서버의 키로 잠근다: 브라우저는 읽거나 고칠 수 없고 그대로 돌려줄 수만 있다.
 DB 하나가 400KB, 압축하면 120KB쯤이라 통째로 실어 나른다. 자료가 크거나 여럿이 함께 고치는 서비스라면 서버들이 같이 쓰는 DB를 두어야 한다.
@@ -45,14 +48,15 @@ MARK = re.compile(r"[0-9a-f]{16}\.[0-9a-f]{8}")
 ENVELOPE = "application/x-ieumnote-envelope"  # 봉투: [머리 길이 4바이트][머리 JSON][본문][방문자의 자료]
 RESEND = "/api/trial/resend"                  # 보관한 자료를 붙여 다시 보내는 주소
 ENTER = "/api/auth/trial"                     # '체험하기'와 '잠금 해제'
-ANSWER, ASK, RESTART = "answer", "ask", "restart"  # 봉투의 종류: 답이 들었다, 보관한 자료를 달라, 그 자료로는 이어 갈 수 없으니 새로 시작하라
+ANSWER, ASK, RESTART, AWAY = "answer", "ask", "restart", "away"  # 봉투의 종류: 답이 들었다, 보관한 자료를 달라, 그 자료로는 이어 갈 수 없으니 새로 시작하라, 그 코드를 만든 방문자가 이 서버에 없다
 CARRIED = ("authorization", "content-type", "x-ieumnote-restored", HEADER)  # 다시 보낸 요청에서 살리는 머리글
 
 MAX_VISITORS = 30              # 한 서버가 들고 있을 방문자. 넘으면 가장 오래 조용한 사람부터 내려놓는다(자료는 그 사람의 브라우저에 있다)
 MAX_KEEP = 2_500_000           # 맡길 자료의 상한(바이트). 브라우저 저장소(5MB)와 Vercel의 요청 한도(4.5MB) 안에 든다
+MAX_EDITIONS = 200             # 자료에 함께 담는, 거쳐 온 판의 수. 휴대폰으로 검사 하나를 마치는 데 서른 판쯤 지난다
 KEEP_SECONDS = 12 * 3600       # 이보다 오래된 자료로는 다시 들어올 수 없다. 가상 자료의 '오늘'이 어제가 되어 있다
 KEY = derive_key(DATA_KEY, b"ieumnote/visitor/v1")
-AAD = b"ieumnote:visitor:v1"
+AAD = b"ieumnote:visitor:v2"   # 자료의 모양이 바뀌면 올린다: 옛 모양의 자료는 열리지 않아 새로 시작한다. v2부터 거쳐 온 판들을 담는다
 
 _current: ContextVar["Visitor | None"] = ContextVar("visitor", default=None)
 
@@ -82,10 +86,10 @@ def read_database(file: Path) -> bytes:
 
 
 class Visitor:
-    """방문자 한 명: 번호, 처음 온 때, 그 사람의 DB 파일, 그 DB가 이 서버에서 거쳐 온 판들(마지막이 지금 판)"""
+    """방문자 한 명: 번호, 처음 온 때, 그 사람의 DB 파일, 그 DB가 거쳐 온 판들(마지막이 지금 판)"""
 
-    def __init__(self, folder: Path, content: bytes, number: str, edition: str, born: int):
-        self.number, self.editions, self.born = number, [edition], born
+    def __init__(self, folder: Path, content: bytes, number: str, editions: list[str], born: int):
+        self.number, self.editions, self.born = number, editions, born
         self.file = folder / f"{number}-{secrets.token_hex(4)}.db"   # 되살릴 때마다 새 파일: 아직 처리 중인 앞 요청의 파일을 덮지 않는다
         self.file.write_bytes(content)
         self.engine = make_engine(f"sqlite:///{self.file.as_posix()}")
@@ -96,7 +100,7 @@ class Visitor:
         return f"{self.number}.{self.editions[-1]}"
 
     def changed(self) -> None:
-        self.editions.append(new_edition())
+        self.editions = [*self.editions[1 - MAX_EDITIONS:], new_edition()]
 
     def has_code(self, code: str) -> bool:
         """이 방문자가 만든 실시 코드나 학급 코드인가. 살아 있는 코드인지는 라우터가 본다"""
@@ -125,7 +129,7 @@ class Visitors:
         folder.mkdir(parents=True, exist_ok=True)
 
     def take(self, path: str, body: bytes, mark: str, kept: bytes | None) -> "Visitor | str":
-        """이 요청을 맡을 방문자. 다 쓰면 leave를 부른다. 이 서버가 맡을 수 없으면 봉투의 종류(ASK, RESTART)를 돌려준다"""
+        """이 요청을 맡을 방문자. 다 쓰면 leave를 부른다. 이 서버가 맡을 수 없으면 봉투의 종류(ASK, RESTART, AWAY)를 돌려준다"""
         with self.lock:
             visitor = self._choose(path, body, mark, kept)
             if isinstance(visitor, Visitor):
@@ -145,19 +149,22 @@ class Visitors:
         number, _, edition = mark.partition(".")
         mine = self.here.get(number)
         if mine is not None and edition not in mine.editions:
-            mine = None   # 이 서버가 거치지 않은 판이다: 그 뒤의 일은 다른 서버에서 했다
+            mine = None   # 이 서버의 자료가 거치지 않은 판이다: 그 뒤의 일은 다른 서버에서 했다
         if mine is None and kept is not None:
             mine = self.revive(kept)
             if mine is None:
                 return RESTART
         code = code_in(path, body)
-        if code and (mine is None or not mine.has_code(code)):
+        foreign = code is not None and (mine is None or not mine.has_code(code))   # 내가 만든 코드가 아니다
+        if foreign:
             # 코드를 입력한 다른 기기(휴대폰)는 코드를 만든 상담사 쪽 방문자의 DB로 들어간다
             other = next((one for one in reversed(self.here.values()) if one.number != number and one.has_code(code)), None)
             if other is not None:
                 return other
         if mine is None and mark != NEW:
             return ASK
+        if foreign:
+            return AWAY   # 틀린 코드인지, 다른 서버에 있는 코드인지 이 서버는 모른다
         if mine is None or (path == ENTER and time.time() - mine.born > KEEP_SECONDS):
             return self.enter()
         return mine
@@ -168,7 +175,7 @@ class Visitors:
         if today != self.filled_on:
             self.refill()
             self.filled_on, self.sample = today, read_database(self.base)
-        return self._settle(Visitor(self.folder, self.sample, secrets.token_hex(8), new_edition(), int(time.time())))
+        return self._settle(Visitor(self.folder, self.sample, secrets.token_hex(8), [new_edition()], int(time.time())))
 
     def revive(self, kept: bytes) -> Visitor | None:
         """브라우저가 보관했던 자료로 방문자를 되살린다. 우리가 잠근 것이 아니거나 표 구조가 바뀌었으면 None"""
@@ -180,17 +187,17 @@ class Visitors:
         if about["shape"] != self.shape:
             return None
         known = self.here.get(about["number"])
-        if known is not None and about["edition"] in known.editions:
-            return known   # 겹쳐 온 다른 요청이 먼저 되살렸다
-        return self._settle(Visitor(self.folder, content, about["number"], about["edition"], about["born"]))
+        if known is not None and about["editions"][-1] in known.editions:
+            return known   # 겹쳐 온 다른 요청이 먼저 되살렸거나, 다른 기기가 그 판에서 더 나아갔다. 옛 자료로 덮지 않는다
+        return self._settle(Visitor(self.folder, content, about["number"], about["editions"], about["born"]))
 
     def pack(self, visitor: Visitor) -> tuple[str, bytes | None]:
         """브라우저에 맡길 (번호.판, 잠근 자료). 너무 크면 자료 없이 번호만 준다: 이 서버가 켜져 있는 동안은 이어진다"""
-        mark = visitor.mark   # 읽는 사이에 다른 기기가 또 바꾸면 자료가 이 판보다 앞설 수 있다. 다음 요청에서 새 판을 받아 가므로 괜찮다
-        about = {"number": visitor.number, "edition": mark.partition(".")[2], "born": visitor.born, "shape": self.shape}
+        editions = visitor.editions   # 읽는 사이에 다른 기기가 또 바꾸면 자료가 이 판보다 앞설 수 있다. 다음 요청에서 새 판을 받아 가므로 괜찮다
+        about = {"number": visitor.number, "editions": editions, "born": visitor.born, "shape": self.shape}
         nonce = os.urandom(12)
         sealed = nonce + AESGCM(KEY).encrypt(nonce, zlib.compress(json.dumps(about).encode() + b"\n" + read_database(visitor.file)), AAD)
-        return mark, sealed if len(sealed) <= MAX_KEEP else None
+        return f"{visitor.number}.{editions[-1]}", sealed if len(sealed) <= MAX_KEEP else None
 
     def _settle(self, visitor: Visitor) -> Visitor:
         before = self.here.pop(visitor.number, None)

@@ -96,7 +96,8 @@ with contextlib.redirect_stdout(io.StringIO()):
         students = client.get("/api/students", headers=headers).json()
         closed = client.post("/api/backup", headers=headers).status_code
         speech = client.get("/api/assistant/status", headers=headers).json()["reason"]
-print(json.dumps({"outside": sorted(outside), "students": [[one["id"], one["name"]] for one in students], "closed": closed, "ai": speech,
+        typo = client.post("/api/go", json={"code": "000000"})
+print(json.dumps({"outside": sorted(outside), "students": [[one["id"], one["name"]] for one in students], "closed": closed, "ai": speech, "typo": [typo.status_code, typo.json()["detail"]],
                   "speech": "faster_whisper" in sys.modules}))
 """
 
@@ -120,6 +121,7 @@ def test_the_serverless_entry_boots_the_same_school_every_time(tmp_path):
     assert len(first["students"]) > 40 and first["students"] == second["students"]
     assert first["closed"] == 403
     assert first["ai"].startswith("체험판에는 AI 모델을 넣지 않았습니다")
+    assert first["typo"] == [404, "코드가 맞지 않거나 시간이 지났어요. 선생님께 확인해 주세요."]   # 어느 서버도 모르는 코드는 브라우저가 번호 없이 보낸다(visitor.ts)
     assert first["speech"] is False   # 체험판의 설치 목록(requirements.txt)에는 음성 인식 패키지가 없다
 
 

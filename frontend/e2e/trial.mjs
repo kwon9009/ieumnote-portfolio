@@ -2,14 +2,16 @@
 //  1. 첫 화면: 주소를 열면 이메일과 비밀번호 칸 대신 '체험하기' 버튼이 있고, 누르면 홈이 열린다
 //  2. 비밀번호로 들어오지 않으므로 비밀번호와 PIN을 바꾸는 칸이 없고, 주소로 직접 보내도 서버가 받지 않는다
 //  3. 잠금: 버튼으로 풀고, 쓰던 글이 그대로 남아 있다
-//  4. 검사 모드: 화면으로 실시하는 검사를 비밀번호 없이 끝낼 수 있다(방문자는 비밀번호를 모른다)
+//  4. 검사 모드: 화면으로 실시하는 검사를 비밀번호 없이 끝낼 수 있고, 시작하는 화면의 안내도 그렇게 말한다(방문자는 비밀번호를 모른다)
 //  5. 적은 것이 남는다(src/visitor.ts, backend/app/core/visitors.py): 메모와 새로 등록한 학생이 화면을 옮겨 다녀도 있고, 검사를 끝까지 마치면 총점이 나온다
 //  6. 같은 브라우저의 다른 탭에서 코드로 여는 검사: 답이 상담사 탭에 보인다
 //  7. 다른 방문자(다른 브라우저)에게는 앞사람이 적은 것이 보이지 않는다
+//  8. 휴대폰처럼 다른 브라우저에서 코드로 여는 검사: 끝내면 상담사 화면이 결과로 넘어간다
 // 체험판으로 빌드한 화면과 체험판 서버가 있어야 한다. 켜는 법:
 //   frontend에서 npm run build:trial, backend에서 FRONTEND_DIST=../frontend/dist uvicorn vercel_app:app --port 8100 (JWT_SECRET은 .env의 것을 쓴다)
-// 서버리스처럼 서버가 여러 대일 때를 보려면, 포트만 바꿔 서버를 둘 이상 켜고 BASES에 쉼표로 적는다. API 요청을 하나씩 번갈아 다른 서버로 보내는 가장 나쁜 경우를 만든다:
-//   BASES=http://localhost:8100,http://localhost:8101 node e2e/trial.mjs
+// 서버리스처럼 서버가 여러 대일 때를 보려면, 포트만 바꿔 서버를 셋 켜고 BASES에 쉼표로 적는다. API 요청을 하나씩 번갈아 다른 서버로 보내는 가장 나쁜 경우를 만든다:
+//   BASES=http://localhost:8100,http://localhost:8101,http://localhost:8102 node e2e/trial.mjs
+//   (둘이면 다시 보낸 요청이 앞의 서버로 되돌아가, 8번이 끊기는 고장이 드러나지 않았다)
 // 환경변수: BASE(기본 http://localhost:8100), BASES, EDGE, PROFILE
 import { spawn } from "node:child_process"
 import { rmSync } from "node:fs"
@@ -75,14 +77,24 @@ async function enter(tab) {
   return tab.waitFor("location.pathname === '/' && !!document.querySelector('.dash-columns')", 40000)
 }
 
-// 검사 시작 화면에서 학생과 GAD-7과 실시 방법을 고르고 시작한다
+// 검사 시작 화면에서 학생과 GAD-7과 실시 방법을 고르고 시작한다. 고른 실시 방법에 붙은 안내를 돌려준다
 async function start(tab, mode) {
   await tab.go("/assess"); await tab.waitFor("!!document.querySelector('.assess-start .student-search')")
   await tab.fill(".assess-start .student-search", STUDENT.split(" ")[0]); await tab.waitFor(`!!${byText(".student-pick-list .choice-name", STUDENT)}`)
   await tab.press(byText(".student-pick-list .choice-name", STUDENT), "학생 고르기"); await tab.waitFor("!!document.querySelector('.picked-student')")
   await tab.press(`${byText(".assess-start-columns .choice-name", "GAD-7")}?.closest('.choice').querySelector('input')`, "GAD-7")
   await tab.press(`[...document.querySelectorAll('.choice-mode')].find((row) => row.innerText.includes('${mode}'))?.querySelector('input')`, mode)
+  const note = await tab.evaluate("document.querySelector('.choice-mode[data-selected=true] .choice-description')?.innerText ?? ''")
   await tab.press("document.querySelector('.assess-start button[type=submit]')", "검사 시작")
+  return note
+}
+
+// 상담사 화면에 뜬 6자리 코드를 읽어, 학생 기기의 /go에 넣고 검사 화면이 열리기를 기다린다
+async function openByCode(counselor, device) {
+  await start(counselor, "다른 기기에서 실시"); await counselor.waitFor("location.pathname.endsWith('/code') && !!document.querySelector('.code-big')")
+  const code = await counselor.evaluate("document.querySelector('.code-big').innerText")
+  await device.go("/go"); await device.waitFor("!!document.querySelector('.go-code')"); await device.fill(".go-code", code); await device.press(PRIMARY, "시작할게요")
+  return device.waitFor(`location.pathname === '/take' && ${PRIMARY}?.disabled === false`, 20000) // 주소가 먼저 바뀌고 화면은 조금 뒤에 바뀐다. 그 틈에는 앞 화면의 '여는 중…' 버튼이 눌리지 않는 채로 남아 있다
 }
 
 // 학생 화면에서 문항마다 보기를 고르고 끝까지 간다(보기의 자리가 그대로 점수다)
@@ -132,13 +144,13 @@ try {
   check("잠그면 토큰이 지워지고, 비밀번호 없이 '잠금 해제' 버튼으로 풀면 쓰던 글이 그대로 있다", locked.title === "잠겼습니다" && locked.button === "잠금 해제" && locked.passwords === 0 && locked.token === null && reopened.open && reopened.draft === DRAFT && reopened.token, { locked, reopened })
 
   // 4. 검사 모드
-  await start(desk, "화면 실시")
+  const note = await start(desk, "화면 실시")
   if (!(await desk.waitFor(`location.pathname.endsWith('/take') && !!${PRIMARY}`))) throw new Error("학생 검사 화면이 열리지 않음")
   await desk.press("document.querySelector('.take-exit')", "종료는 선생님만"); await desk.waitFor(`!document.querySelector('.take-exit') && !!${PRIMARY}`)
   const confirm = await desk.evaluate(`({ passwords: document.querySelectorAll('.take-password').length, button: ${PRIMARY}?.innerText.trim() ?? null })`)
   await desk.press(PRIMARY, "확인")
   const ended = await desk.waitFor("!!document.querySelector('.take-ended')")
-  check("화면으로 실시하는 검사를 비밀번호 없이 '확인'만 눌러 끝낼 수 있다", confirm.passwords === 0 && confirm.button === "확인" && ended, { confirm, ended })
+  check("화면으로 실시하는 검사를 비밀번호 없이 '확인'만 눌러 끝낼 수 있고, 시작하는 화면의 안내도 그렇게 말한다", confirm.passwords === 0 && confirm.button === "확인" && ended && note.includes("'확인'만"), { confirm, ended, note })
   await desk.press(byText(".take-ended .link-button", "학생 목록으로"), "학생 목록으로")
   check("검사 모드를 끝내면 상담사 화면으로 돌아간다", await desk.waitFor("location.pathname === '/students' && document.querySelectorAll('.student-table tbody tr').length > 10"))
 
@@ -166,11 +178,8 @@ try {
   check("화면으로 문항 일곱에 끝까지 답하면 결과 화면에 총점 9점이 나온다", finished && scored, { finished, link, total: await desk.evaluate("document.querySelector('.result-total')?.innerText ?? document.body.innerText.slice(0, 200)") })
 
   // 6. 같은 브라우저의 다른 탭
-  await start(desk, "다른 기기에서 실시"); await desk.waitFor("location.pathname.endsWith('/code') && !!document.querySelector('.code-big')")
-  const code = await desk.evaluate("document.querySelector('.code-big').innerText")
   const beside = await connect((await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" })).json()).webSocketDebuggerUrl)
-  await beside.go("/go"); await beside.waitFor("!!document.querySelector('.go-code')"); await beside.fill(".go-code", code); await beside.press(PRIMARY, "시작할게요")
-  const opened = await beside.waitFor(`location.pathname === '/take' && !!${PRIMARY}`)
+  const opened = await openByCode(desk, beside)
   const done = opened && await answer(beside, [0, 1, 0, 1, 0, 1, 0])
   const followed = await desk.waitFor("!document.querySelector('.code-big') || /마쳤|제출|결과/.test(document.querySelector('.code-status')?.innerText ?? '')", 12000)
   check("다른 탭에서 코드로 연 검사를 끝내면 상담사 탭이 알아차린다", opened && done && followed, { opened, done, followed, status: await desk.evaluate("document.querySelector('.code-status')?.innerText ?? location.pathname") })
@@ -186,6 +195,12 @@ try {
   const leaked = await stranger.evaluate(`document.body.innerText.includes('${NEWCOMER.name}')`)
   await desk.go("/"); await desk.waitFor("!!document.querySelector('.memo-list')")
   check("다른 방문자에게는 앞사람의 메모와 학생이 보이지 않고, 내 것은 그대로 있다", came && !theirs && !leaked && await desk.evaluate(seesMemo), { came, theirs, leaked })
+
+  // 8. 휴대폰처럼 다른 브라우저
+  const joined = await openByCode(desk, stranger)
+  const handed = joined && await answer(stranger, [1, 1, 1, 1, 1, 1, 1])
+  const told = await desk.waitFor("document.querySelector('.result-total')?.innerText.startsWith('7')", 30000)
+  check("다른 브라우저에서 코드로 연 검사를 끝내면 상담사 화면이 총점 7점의 결과로 넘어간다", joined && handed && told, { joined, handed, told, phone: await stranger.evaluate("document.body.innerText.slice(0, 120)"), desk: await desk.evaluate("document.querySelector('.code-status')?.innerText ?? location.pathname") })
 
   const errors = [...desk.errors, ...beside.errors, ...stranger.errors]
   check("화면 오류가 없다", errors.length === 0, errors.slice(0, 3))

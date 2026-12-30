@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core import trial, visitors
 from app.core.clock import now_kst
-from app.core.visitors import ASK, ENVELOPE, HEADER, NEW, RESEND, RESTART, VisitorMiddleware, Visitors, read_database, unwrap, visitor_db, wrap
+from app.core.visitors import ASK, AWAY, ENVELOPE, HEADER, NEW, RESEND, RESTART, VisitorMiddleware, Visitors, read_database, unwrap, visitor_db, wrap
 from app.database import Base, get_db, make_engine
 from app.main import app
 from app.models import Counselor
@@ -71,6 +71,12 @@ class Browser:
 
     def memos(self, server):
         return {one["content"] for one in self.send(server, "GET", "/api/dashboard").json()["memos"]}
+
+    def code(self, server):
+        """검사를 시작하고 다른 기기에서 열 코드를 만든다: (실시 번호, 코드)"""
+        student = self.send(server, "GET", "/api/students").json()[0]["id"]
+        run = self.send(server, "POST", "/api/runs", json={"student_id": student, "assessment_id": "gad_7", "mode": "onscreen"}).json()["id"]
+        return run, self.send(server, "POST", f"/api/runs/{run}/code").json()["code"]
 
 
 @pytest.fixture
@@ -220,10 +226,7 @@ def test_a_phone_with_the_code_joins_the_counselor(new_server):
     server, elsewhere = new_server(), new_server()
     counselor, phone = Browser().enter(server), Browser()
     Browser().enter(server)   # 사이에 들어온 다른 방문자
-    student = counselor.send(server, "GET", "/api/students").json()[0]["id"]
-    run = counselor.send(server, "POST", "/api/runs", json={"student_id": student, "assessment_id": "gad_7", "mode": "onscreen"}).json()["id"]
-    code = counselor.send(server, "POST", f"/api/runs/{run}/code").json()["code"]
-    assert phone.send(server, "POST", "/api/go", json={"code": "000000"}).status == 404
+    run, code = counselor.code(server)
     phone.token = phone.send(server, "POST", "/api/go", json={"code": f"{code[:3]} {code[3:]}"}).json()["access_token"]
     assert phone.mark.split(".")[0] == counselor.mark.split(".")[0]
     for item in range(1, 8):
@@ -232,10 +235,72 @@ def test_a_phone_with_the_code_joins_the_counselor(new_server):
     assert phone.send(elsewhere, "POST", "/api/take/submit").status == 204   # 휴대폰의 마지막 요청만 다른 서버로 갔다
     assert phone.send(elsewhere, "GET", "/api/take/status").status == 200
     same = Browser()   # 같은 브라우저의 다른 탭: 번호와 자료를 함께 쓰므로 어느 서버로 가도 코드가 통한다
-    fresh = counselor.send(server, "POST", "/api/runs", json={"student_id": student, "assessment_id": "gad_7", "mode": "onscreen"}).json()["id"]
-    code = counselor.send(server, "POST", f"/api/runs/{fresh}/code").json()["code"]
+    _, code = counselor.code(server)
     same.mark, same.kept = counselor.mark, counselor.kept
     assert same.send(elsewhere, "POST", "/api/go", json={"code": code}).status == 200
+
+
+def test_a_phone_tries_again_until_a_server_knows_the_code(new_server):
+    """코드를 만든 방문자가 없는 서버는 그 코드가 틀린 것인지 모른다. 방문자를 만들지 않고 AWAY로 답하고, 상담사 화면이 그 서버에 다녀간 뒤에는 열린다"""
+    server, elsewhere = new_server(), new_server()
+    counselor, phone, guest = Browser().enter(server), Browser(), Browser().enter(elsewhere)
+    run, code = counselor.code(server)
+    assert phone.send(elsewhere, "POST", "/api/go", json={"code": code}) == AWAY
+    assert guest.send(elsewhere, "POST", "/api/go", json={"code": code}) == AWAY   # 체험판을 먼저 둘러본 휴대폰도 같다
+    assert len(elsewhere.store.here) == 1
+    counselor.send(elsewhere, "GET", f"/api/runs/{run}/code")
+    assert phone.send(elsewhere, "POST", "/api/go", json={"code": code}).status == 200   # 끝내 못 찾은 코드의 답은 test_trial의 부팅 시험이 본다
+
+
+def test_old_data_does_not_cover_what_the_phone_added(new_server):
+    """휴대폰의 자료가 다른 서버에 다녀와도, 상담사 화면이 든 옛 판에서 이어진 자료인 것을 안다. 옛 자료를 받아도 새 자료를 덮지 않는다"""
+    one, two = new_server(), new_server()
+    counselor, phone = Browser().enter(one), Browser()
+    run, code = counselor.code(one)
+    phone.token = phone.send(one, "POST", "/api/go", json={"code": code}).json()["access_token"]
+    for server, item in ((two, 1), (one, 2)):   # 둘째 서버에 다녀와서 첫째 서버로 돌아왔다
+        assert phone.send(server, "PUT", f"/api/take/answers/{item}", json={"value": 1}).status == 204
+    assert one.store.revive(counselor.kept).mark == phone.mark
+    assert counselor.send(one, "GET", f"/api/runs/{run}/code").json()["seen_count"] == 2 and counselor.asked == 0
+    assert counselor.mark == phone.mark
+
+
+def test_the_counselor_sees_the_phone_on_any_route(new_server):
+    """두 기기의 요청이 서버 세 대에 마구 흩어져도, 휴대폰으로 끝낸 검사를 상담사 화면이 알게 된다"""
+    dice, servers = random.Random(5), [new_server() for _ in range(3)]
+    for _ in range(6):
+        counselor, phone = Browser().enter(dice.choice(servers)), Browser()
+        run, code = counselor.code(dice.choice(servers))
+
+        def look():
+            return counselor.send(dice.choice(servers), "GET", f"/api/runs/{run}/code").json()
+
+        opened = AWAY
+        for _ in range(30):
+            look()
+            opened = phone.send(dice.choice(servers), "POST", "/api/go", json={"code": code})
+            if opened != AWAY:
+                break
+        phone.token = opened.json()["access_token"]
+        for item in range(1, 8):
+            assert phone.send(dice.choice(servers), "PUT", f"/api/take/answers/{item}", json={"value": 1}).status == 204
+            look()
+        assert phone.send(dice.choice(servers), "POST", "/api/take/submit").status == 204
+        told = False
+        for _ in range(30):
+            phone.send(dice.choice(servers), "GET", "/api/take/status")   # 제출한 휴대폰이 몇 번 더 묻는다
+            told = told or look()["finished_at"] is not None
+        assert told and look()["seen_count"] == 7
+
+
+def test_the_history_carried_along_stays_short(new_server, monkeypatch):
+    monkeypatch.setattr(visitors, "MAX_EDITIONS", 3)
+    server = new_server()
+    visitor = Browser().enter(server)
+    for no in range(5):
+        visitor.memo(server, f"메모 {no}")
+    held = server.store.here[visitor.mark.split(".")[0]]
+    assert len(held.editions) == 3 and held.mark == visitor.mark
 
 
 def test_a_class_code_is_found_too(new_server):

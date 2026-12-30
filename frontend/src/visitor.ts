@@ -3,6 +3,7 @@
 // - 요청마다 내 번호와 판('번호.판')을 머리글에 적어 보낸다. 처음이면 new
 // - 답이 봉투에 담겨 오면 열어서, 답은 화면에 넘기고 함께 온 자료(암호화한 내 DB)는 보관한다
 // - 내 자료가 없는 서버가 달라고 하면, 보관한 자료를 붙여 같은 요청을 다시 보낸다
+// - 휴대폰으로 코드를 넣었는데 그 코드를 만든 방문자가 없는 서버에 닿으면, 잠시 뒤 다시 보낸다. 검사를 제출한 뒤에는 몇 번 더 물어 답이 담긴 자료를 퍼뜨린다
 // api.ts와 화면들은 이 일을 모른다: 체험판으로 빌드했을 때만 window.fetch를 바꿔 끼운다(main.tsx)
 const HEADER = "X-Ieumnote-Visitor"
 const NEW = "new"
@@ -10,10 +11,14 @@ const ENVELOPE = "application/x-ieumnote-envelope" // [머리 길이 4바이트]
 const RESEND = "/api/trial/resend"
 const MARK_KEY = "ieumnote.visitor" // 보관한 '번호.판'. 같은 브라우저의 탭들이 함께 쓴다
 const DATA_KEY = "ieumnote.visitor.data" // 보관한 자료(base64)
+const CODE_TRIES = 6 // 코드를 만든 방문자를 찾아 보내 보는 횟수. 상담사 화면이 3초마다 묻고 다니므로 그사이에 그 방문자를 아는 서버가 는다
+const CODE_GAP = 1200 // 다시 보내기까지 기다리는 밀리초
+const LAST = "/api/take/submit" // 휴대폰이 마지막으로 보내는 요청. 이 답이 상담사 화면과 다른 서버에 닿으면 상담사 화면은 제출을 모른다
+const FOLLOWS = [1500, 4000, 8000] // 제출한 뒤 다시 묻는 때(밀리초)
 
 type Bytes = Uint8Array<ArrayBuffer>
 type Send = (address: string, init: RequestInit) => Promise<Response>
-type Opened = Response | "ask" | "restart" // 답, 보관한 자료를 달라, 그 자료로는 이어 갈 수 없으니 새로 시작하라
+type Opened = Response | "ask" | "restart" | "away" // 답, 보관한 자료를 달라, 그 자료로는 이어 갈 수 없으니 새로 시작하라, 그 코드를 만든 방문자가 이 서버에 없다
 
 let memory: { mark: string; data: string } | null = null // 브라우저 저장소가 꽉 찼을 때 이 창에서만 쓰는 자리
 
@@ -89,14 +94,27 @@ async function deliver(send: Send, request: Request): Promise<Response> {
         return open(await send(pathname + search, { method, headers, body: body.byteLength > 0 ? body : undefined, signal, keepalive }))
     }
 
-    let answer = await first(memory?.mark ?? localStorage.getItem(MARK_KEY) ?? NEW)
-    if (answer === "ask") {
-        const data = keptData()
-        answer = !data ? "restart" : await open(await send(RESEND, { method: "POST", body: refill(pathname + search, method, headers, body, data), signal }))
+    const once = async () => {
+        let answer = await first(memory?.mark ?? localStorage.getItem(MARK_KEY) ?? NEW)
+        if (answer === "ask") {
+            const data = keptData()
+            answer = !data ? "restart" : await open(await send(RESEND, { method: "POST", body: refill(pathname + search, method, headers, body, data), signal }))
+        }
+        if (answer === "restart") { // 체험판이 새 판으로 바뀌어 옛 자료를 열 수 없을 때: 처음 상태의 새 방문자가 된다
+            forget()
+            answer = await first(NEW)
+        }
+        return answer
     }
-    if (answer === "restart") { // 체험판이 새 판으로 바뀌어 옛 자료를 열 수 없을 때: 처음 상태의 새 방문자가 된다
-        forget()
-        answer = await first(NEW)
+
+    let answer = await once()
+    for (let tries = 1; answer === "away" && tries < CODE_TRIES; tries++) {
+        await new Promise((done) => setTimeout(done, CODE_GAP))
+        answer = await once()
+    }
+    if (answer === "away") { // 어느 서버도 모르는 코드: 번호 없이 보내면 '코드가 맞지 않거나 시간이 지났어요'라는 평소의 답이 온다
+        headers.delete(HEADER)
+        answer = await send(pathname + search, { method, headers, body, signal })
     }
     if (typeof answer === "string") {
         throw new TypeError(`체험판 서버의 답을 알 수 없습니다: ${answer}`) // fetch의 연결 오류와 같은 종류로 던져, 화면이 '서버에 연결할 수 없습니다'로 알린다
@@ -115,6 +133,15 @@ export function carryVisitorData(): void {
         // 한 번에 하나씩 보낸다(같은 브라우저의 탭 모두에서). 겹쳐 보내면 서버가 더 켜지고, 두 서버에 따로 적힌 것은 하나로 합칠 수 없다.
         // 줄을 세우는 기능(Web Locks)은 https와 localhost에만 있다. 없으면 그냥 보낸다
         const locks: LockManager | undefined = navigator.locks
-        return locks ? locks.request("ieumnote.visitor", () => deliver(original, request)) : deliver(original, request)
+        const answer = locks ? locks.request("ieumnote.visitor", () => deliver(original, request)) : deliver(original, request)
+        if (pathname === LAST) {
+            const headers = { Authorization: request.headers.get("Authorization") ?? "" }
+            answer.then((res) => {
+                if (res.ok) {
+                    FOLLOWS.forEach((wait) => setTimeout(() => window.fetch("/api/take/status", { headers }).catch(() => {}), wait)) // 못 물었으면 그만이다. 학생 화면은 이미 끝났다
+                }
+            }, () => {})
+        }
+        return answer
     }
 }

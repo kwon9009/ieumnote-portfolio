@@ -13,6 +13,7 @@ import { KIND_FULL, KIND_LABEL, isDrawingKind } from "../drawing"
 import StudentLabel from "../components/StudentLabel"
 import { assessmentChoice, seatText, studentMatches, todayISO } from "../format"
 import { RISK_LABEL } from "../labels"
+import { TRIAL } from "../trial"
 import type { AssessmentChoice, AssessmentListItem, DrawingKind, InterviewSheetData, RunMode, SheetLayout, StudentStatus } from "../types"
 
 // 실시 방식 (결정 5): 종이(A, 2-6)와 화면(B, 2-5). 학급(C, F7)은 반을 고르는 다른 화면(/assess/class)으로 가는 링크 한 줄
@@ -22,7 +23,8 @@ type StartMode = RunMode | "remote"
 
 const MODES: { mode: StartMode; title: string; note?: string }[] = [
   { mode: "paper", title: "종이 실시 (회수한 응답을 입력)" },
-  { mode: "onscreen", title: "화면 실시 (학생이 이 화면에서 답함)", note: "끝낼 때 상담사 비밀번호가 필요합니다" },
+  // 체험판의 방문자는 비밀번호를 모르고, 끝낼 때 '확인'만 누른다 (trial.ts)
+  { mode: "onscreen", title: "화면 실시 (학생이 이 화면에서 답함)", note: TRIAL ? "끝낼 때 상담사 비밀번호 대신 '확인'만 누르면 됩니다" : "끝낼 때 상담사 비밀번호가 필요합니다" },
   { mode: "remote", title: "다른 기기에서 실시 (태블릿, 휴대폰, 옆 PC)", note: "6자리 코드를 학생 기기에서 칩니다" },
 ]
 
