@@ -44,15 +44,12 @@
 ## 구조
 
 ```mermaid
-%%{init: {"flowchart": {"rankSpacing": 30}}}%%
 flowchart TB
-  A["상담사 화면 (React)"] -->|JWT| B["FastAPI 라우터"]
+  A["상담사 화면<br/>(React)"] -->|JWT| B["FastAPI 라우터"]
   S["학생 기기"] -->|"6자리 코드, 학생용 토큰"| B
-  B --> C["services<br/>채점, 판독, 서류, 음성, AI"]
-  B --> D["SQLAlchemy 모델<br/>컬럼 암호화"]
+  B --> C["services<br/>채점, 판독<br/>서류, 음성, AI"]
+  B --> D[("SQLite<br/>컬럼 암호화")]
   C --> D
-  D --> E[("SQLite")]
-  E --> F["암호화한 백업"]
 ```
 
 ```
