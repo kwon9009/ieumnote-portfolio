@@ -1,21 +1,22 @@
 import { useState } from "react"
 
-import { schoolYearOf, todayISO } from "../format"
+import { isoDate, schoolYearOf, todayISO } from "../format"
 import { DEFAULT_TERM, termRange, useSettings } from "../settings"
 
 export type Range = { start: string; end: string }
 // 학기는 학교 설정의 2학기 시작일을 따른다
 export type Preset = "last" | "this" | "first" | "second"
-const PRESETS: [Preset, string][] = [["last", "지난 달"], ["this", "이번 달"], ["first", "1학기"], ["second", "2학기"]]
-
-function iso(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
-}
+const PRESETS: [Preset, string][] = [
+  ["last", "지난 달"],
+  ["this", "이번 달"],
+  ["first", "1학기"],
+  ["second", "2학기"],
+]
 
 export function monthRange(today: string, back: number): Range {
   const year = Number(today.slice(0, 4))
   const month = Number(today.slice(5, 7)) - 1 - back
-  return { start: iso(new Date(year, month, 1)), end: iso(new Date(year, month + 1, 0)) }
+  return { start: isoDate(new Date(year, month, 1)), end: isoDate(new Date(year, month + 1, 0)) }
 }
 
 export function presetRange(preset: Preset, today: string, secondFrom: string): Range {
@@ -28,7 +29,12 @@ export function sameRange(a: Range, b: Range): boolean {
   return a.start === b.start && a.end === b.end
 }
 
-type Picker = { range: Range; pressed: (preset: Preset) => boolean; onPreset: (preset: Preset) => void; onRange: (range: Range) => void }
+type Picker = {
+  range: Range
+  pressed: (preset: Preset) => boolean
+  onPreset: (preset: Preset) => void
+  onRange: (range: Range) => void
+}
 
 // 버튼으로 고른 것은 이름으로 기억한다. 학교 설정이 늦게 와도 학기 기간이 맞는다
 export function usePeriod(initial: Preset) {
@@ -40,7 +46,10 @@ export function usePeriod(initial: Preset) {
   const valid = range.start !== "" && range.end !== "" && range.end >= range.start
   const picker: Picker = {
     range,
-    pressed: (preset) => (typeof choice === "string" ? choice === preset : sameRange(choice, presetRange(preset, today, secondFrom))),
+    pressed: (preset) =>
+      typeof choice === "string"
+        ? choice === preset
+        : sameRange(choice, presetRange(preset, today, secondFrom)),
     onPreset: setChoice,
     onRange: setChoice,
   }
@@ -50,9 +59,21 @@ export function usePeriod(initial: Preset) {
 export function PeriodDates({ range, onRange }: { range: Range; onRange: (range: Range) => void }) {
   return (
     <span className="export-custom">
-      <input type="date" aria-label="시작" value={range.start} max={range.end || undefined} onChange={(e) => onRange({ ...range, start: e.target.value })} />
+      <input
+        type="date"
+        aria-label="시작"
+        value={range.start}
+        max={range.end || undefined}
+        onChange={(e) => onRange({ ...range, start: e.target.value })}
+      />
       ~
-      <input type="date" aria-label="끝" value={range.end} min={range.start || undefined} onChange={(e) => onRange({ ...range, end: e.target.value })} />
+      <input
+        type="date"
+        aria-label="끝"
+        value={range.end}
+        min={range.start || undefined}
+        onChange={(e) => onRange({ ...range, end: e.target.value })}
+      />
     </span>
   )
 }
@@ -62,7 +83,15 @@ function PeriodPicker({ range, pressed, onPreset, onRange }: Picker) {
   return (
     <div className="export-period" role="group" aria-label="기간">
       {PRESETS.map(([key, label]) => (
-        <button key={key} type="button" className="chip" aria-pressed={pressed(key)} onClick={() => onPreset(key)}>{label}</button>
+        <button
+          key={key}
+          type="button"
+          className="chip"
+          aria-pressed={pressed(key)}
+          onClick={() => onPreset(key)}
+        >
+          {label}
+        </button>
       ))}
       <PeriodDates range={range} onRange={onRange} />
     </div>

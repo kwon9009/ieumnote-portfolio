@@ -7,17 +7,26 @@ import { isDrawingKind } from "../drawing"
 function DrawingFormPage() {
   const { kind } = useParams()
   if (!isDrawingKind(kind)) {
-    return <section className="drawing-form"><p>없는 기록지입니다.</p><Link to="/assess">개인 검사로</Link></section>
+    return (
+      <section className="drawing-form">
+        <p>없는 기록지입니다.</p>
+        <Link to="/assess">개인 검사로</Link>
+      </section>
+    )
   }
   return (
     <DrawingSheet
       kind={kind}
-      actions={(
+      actions={
         <div className="drawing-form-actions">
-          <Link to="/assess" className="link-button">← 개인 검사로</Link>
-          <button type="button" className="fill-button" onClick={() => window.print()}>인쇄</button>
+          <Link to="/assess" className="link-button">
+            ← 개인 검사로
+          </Link>
+          <button type="button" className="fill-button" onClick={() => window.print()}>
+            인쇄
+          </button>
         </div>
-      )}
+      }
     />
   )
 }

@@ -7,7 +7,11 @@ import { SEAL_PRINT_FAILED, printWithSeal, setSealChosen, useSeal } from "../sea
 import type { PrintSpan } from "../types"
 
 // 인쇄할 범위를 고르는 창. 고른 기간은 서류에만 적용하고, 창을 닫으면 전체로 돌아간다
-function PrintRange({ onSpan, onFormulation, seal }: {
+function PrintRange({
+  onSpan,
+  onFormulation,
+  seal,
+}: {
   onSpan: (span: PrintSpan) => void
   onFormulation?: (include: boolean) => void // 사례개념화를 인쇄할지. 주지 않으면 체크를 보이지 않는다
   seal?: string // 학교장의 줄이 있는 서류의 이름(접속기록에 남는다). 주지 않으면 직인 체크를 보이지 않는다
@@ -58,31 +62,90 @@ function PrintRange({ onSpan, onFormulation, seal }: {
 
   return (
     <>
-      <button type="button" className="line-button print-button" aria-expanded={open} onClick={() => setOpen(true)}>인쇄</button>
+      <button
+        type="button"
+        className="line-button print-button"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        인쇄
+      </button>
       {open && (
         <Modal labelledBy="print-range-title" onClose={close} className="form-modal print-range">
           <h3 id="print-range-title">인쇄</h3>
           <div className="export-period" role="group" aria-label="인쇄할 범위">
-            <button type="button" className="chip" aria-pressed={whole} onClick={() => setWhole(true)}>전체</button>
-            <button type="button" className="chip" aria-pressed={!whole} onClick={() => setWhole(false)}>기간</button>
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={whole}
+              onClick={() => setWhole(true)}
+            >
+              전체
+            </button>
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={!whole}
+              onClick={() => setWhole(false)}
+            >
+              기간
+            </button>
             {!whole && (
               <span className="export-custom">
-                <input type="date" aria-label="시작" value={start} max={end || undefined} onChange={(e) => setStart(e.target.value)} />
+                <input
+                  type="date"
+                  aria-label="시작"
+                  value={start}
+                  max={end || undefined}
+                  onChange={(e) => setStart(e.target.value)}
+                />
                 ~
-                <input type="date" aria-label="끝" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
+                <input
+                  type="date"
+                  aria-label="끝"
+                  value={end}
+                  min={start || undefined}
+                  onChange={(e) => setEnd(e.target.value)}
+                />
               </span>
             )}
           </div>
           {(onFormulation || sealOffered) && (
             <div className="export-options">
-              {onFormulation && <label><input type="checkbox" checked={formulation} onChange={(e) => setPicked(e.target.checked)} /> 사례개념화 포함</label>}
-              {sealOffered && <label><input type="checkbox" checked={stamp.chosen} onChange={(e) => setSealChosen(e.target.checked)} /> 직인 포함</label>}
+              {onFormulation && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={formulation}
+                    onChange={(e) => setPicked(e.target.checked)}
+                  />{" "}
+                  사례개념화 포함
+                </label>
+              )}
+              {sealOffered && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={stamp.chosen}
+                    onChange={(e) => setSealChosen(e.target.checked)}
+                  />{" "}
+                  직인 포함
+                </label>
+              )}
             </div>
           )}
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           <div className="print-range-actions">
-            <button type="button" className="fill-button" disabled={!valid || busy} onClick={print}>인쇄</button>
-            <button type="button" className="line-button" onClick={close}>닫기</button>
+            <button type="button" className="fill-button" disabled={!valid || busy} onClick={print}>
+              인쇄
+            </button>
+            <button type="button" className="line-button" onClick={close}>
+              닫기
+            </button>
           </div>
         </Modal>
       )}

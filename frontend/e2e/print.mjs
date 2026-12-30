@@ -3,8 +3,14 @@ import { readFileSync } from "node:fs"
 import { check, fail, finish, launch, sleep } from "./browser.mjs"
 
 // 소스 검사. 인쇄 규칙은 index.css 끝의 @media print 한 곳에만 둔다
-const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, " ")
-const medias = [...css.matchAll(/@media([^{]*)\{/g)].map((m) => ({ query: m[1].trim(), at: m.index }))
+const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8").replace(
+  /\/\*[\s\S]*?\*\//g,
+  " ",
+)
+const medias = [...css.matchAll(/@media([^{]*)\{/g)].map((m) => ({
+  query: m[1].trim(),
+  at: m.index,
+}))
 const prints = medias.filter((m) => /\bprint\b/.test(m.query))
 function blockAt(start) {
   let depth = 0
@@ -15,18 +21,42 @@ function blockAt(start) {
   return css.slice(start)
 }
 const printBlock = prints.length === 1 ? blockAt(prints[0].at) : ""
-check("index.css: @media print는 하나이고 파일의 맨 끝에 있다(안에 visibility와 .badge-soon 없음)", prints.length === 1 && css.trimEnd().endsWith(printBlock) && !/visibility|badge-soon/.test(printBlock), prints.map((m) => m.query))
+check(
+  "index.css: @media print는 하나이고 파일의 맨 끝에 있다(안에 visibility와 .badge-soon 없음)",
+  prints.length === 1 &&
+    css.trimEnd().endsWith(printBlock) &&
+    !/visibility|badge-soon/.test(printBlock),
+  prints.map((m) => m.query),
+)
 const others = medias.filter((m) => !/\bprint\b/.test(m.query))
-check(`index.css: 그 밖의 @media ${others.length}개는 모두 screen(화면에만 쓰는 배치라 인쇄에 닿지 않는다)`, others.length > 0 && others.every((m) => /^screen\b/.test(m.query)), others.map((m) => m.query))
+check(
+  `index.css: 그 밖의 @media ${others.length}개는 모두 screen(화면에만 쓰는 배치라 인쇄에 닿지 않는다)`,
+  others.length > 0 && others.every((m) => /^screen\b/.test(m.query)),
+  others.map((m) => m.query),
+)
 
 // 여백 상자를 두면 브라우저의 머리글과 바닥글이 찍히지 않는다
-const pageRules = [...css.matchAll(/@page([^{]*)[{]/g)].map((m) => ({ name: m[1].trim(), body: blockAt(m.index).replace(/ +/g, " ") }))
-const marginBox = (name, box) => { const body = pageRules.find((rule) => rule.name === name)?.body ?? "", at = body.indexOf(`@${box}`); return at < 0 ? "" : body.slice(at, body.indexOf("}", at) + 1) }
-check("index.css: 여백이 있는 종이는 위 여백에 쪽 구분 표시('(3쪽 중 1쪽)', 한 쪽짜리에는 없음), 아래 여백에 빈 상자. 상자를 끄는 곳은 여백이 0인 검사지뿐",
-  marginBox("", "top-right").includes('"(" counter(pages) "쪽 중 " counter(page) "쪽)"') && marginBox("", "bottom-center").includes('content: ""')
-  && marginBox(":first", "top-right").includes("counter(pages, page-mark-open) counter(pages, page-mark-total) counter(pages, page-mark-first)")
-  && pageRules.filter((rule) => rule.body.includes("content: none")).every((rule) => rule.body.includes("margin: 0;")),
-  pageRules.map((rule) => rule.name))
+const pageRules = [...css.matchAll(/@page([^{]*)[{]/g)].map((m) => ({
+  name: m[1].trim(),
+  body: blockAt(m.index).replace(/\s+/g, " "),
+}))
+const marginBox = (name, box) => {
+  const body = pageRules.find((rule) => rule.name === name)?.body ?? "",
+    at = body.indexOf(`@${box}`)
+  return at < 0 ? "" : body.slice(at, body.indexOf("}", at) + 1)
+}
+check(
+  "index.css: 여백이 있는 종이는 위 여백에 쪽 구분 표시('(3쪽 중 1쪽)', 한 쪽짜리에는 없음), 아래 여백에 빈 상자. 상자를 끄는 곳은 여백이 0인 검사지뿐",
+  marginBox("", "top-right").includes('"(" counter(pages) "쪽 중 " counter(page) "쪽)"') &&
+    marginBox("", "bottom-center").includes('content: ""') &&
+    marginBox(":first", "top-right").includes(
+      "counter(pages, page-mark-open) counter(pages, page-mark-total) counter(pages, page-mark-first)",
+    ) &&
+    pageRules
+      .filter((rule) => rule.body.includes("content: none"))
+      .every((rule) => rule.body.includes("margin: 0;")),
+  pageRules.map((rule) => rule.name),
+)
 
 // 화면 검사
 const browser = await launch()
@@ -35,16 +65,33 @@ const { send, evaluate, waitFor, go, fill, api, printing } = page
 
 // 브라우저의 머리글과 바닥글은 서류에 없는 글꼴로 찍힌다. 켠 PDF와 끈 PDF의 글꼴이 같으면 찍히지 않은 것이다
 async function pdfLook(headerFooter) {
-  const res = await send("Page.printToPDF", { printBackground: false, preferCSSPageSize: true, displayHeaderFooter: headerFooter })
+  const res = await send("Page.printToPDF", {
+    printBackground: false,
+    preferCSSPageSize: true,
+    displayHeaderFooter: headerFooter,
+  })
   const data = Buffer.from(res.result.data, "base64").toString("latin1")
-  const fonts = [...new Set((data.match(/BaseFont ?.[A-Z]+.[A-Za-z0-9_-]+/g) ?? []).map((name) => name.split("+").pop()))].sort().join()
+  const fonts = [
+    ...new Set(
+      (data.match(/BaseFont ?.[A-Z]+.[A-Za-z0-9_-]+/g) ?? []).map((name) => name.split("+").pop()),
+    ),
+  ]
+    .sort()
+    .join()
   return { fonts, pages: data.split("/Type /Page").length - data.split("/Type /Pages").length }
 }
-const browserMarks = async () => { const on = await pdfLook(true), off = await pdfLook(false); return { on, off, clean: on.fonts === off.fonts && on.pages === off.pages } }
+const browserMarks = async () => {
+  const on = await pdfLook(true),
+    off = await pdfLook(false)
+  return { on, off, clean: on.fonts === off.fonts && on.pages === off.pages }
+}
 const marks = {}
 
 const SHOWN = `((sel) => [...document.querySelectorAll(sel)].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 }))`
-const count = (selectors) => evaluate(`Object.fromEntries(${JSON.stringify(selectors)}.map((sel) => [sel, ${SHOWN}(sel).length]))`)
+const count = (selectors) =>
+  evaluate(
+    `Object.fromEntries(${JSON.stringify(selectors)}.map((sel) => [sel, ${SHOWN}(sel).length]))`,
+  )
 // 인쇄에 남으면 안 되는 것
 const CONTROLS = `[...${SHOWN}('.app-main :is(button, .fill-button, .line-button, .link-button, form, input, textarea, .pager, .chip, .discarded-notes, li.note-discarded)'),
   ...${SHOWN}('.app-header > :not(.server-status[data-status=demo])')].map((el) => el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0] + ' ' + el.textContent.trim().slice(0, 12))`
@@ -65,8 +112,10 @@ const CLOSING_LOOK = `(() => {
   return { kids: [...box.children].map((el) => el.className).join(), date: one('.doc-date'), lines: one('.doc-sign-lines') + ' ' + getComputedStyle(box.querySelector('.doc-sign-lines')).justifyContent,
     mark: one('.doc-sign-mark'), head: one('.doc-head'), headText: box.querySelector('.doc-head')?.textContent ?? '' }
 })()`
-const now = new Date(), todayWords = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`
-const PRINT_BUTTONS = (scope) => `[...document.querySelectorAll('${scope} button')].filter((one) => one.innerText.trim() === '인쇄' && one.getBoundingClientRect().height > 0).length`
+const now = new Date(),
+  todayWords = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`
+const PRINT_BUTTONS = (scope) =>
+  `[...document.querySelectorAll('${scope} button')].filter((one) => one.innerText.trim() === '인쇄' && one.getBoundingClientRect().height > 0).length`
 
 try {
   await page.login()
@@ -77,17 +126,23 @@ try {
   const headLine = `${(await api("GET", "/api/settings")).body.school.name} 학교장 (직인)`.trim()
   const haru = students.find((row) => row.display_code === "2-1-07")
   const caseUrl = `/cases/${haru.latest_case.id}`
-  const caseReady = "!!document.querySelector('.case-side .history-title') && !!document.querySelector('.trend-chart') && !!document.querySelector('.note-list')"
+  const caseReady =
+    "!!document.querySelector('.case-side .history-title') && !!document.querySelector('.trend-chart') && !!document.querySelector('.note-list')"
 
   // 케이스. 화면의 목록은 열 건씩 나뉘지만 종이에는 전부 실린다
   const detail = (await api("GET", `/api/cases/${haru.latest_case.id}`)).body
   const noteTotal = detail.notes.length
   const history = (await api("GET", `/api/students/${haru.id}/runs`)).body
-  const rowTotal = history.runs.length + history.external_results.length + history.drawing_records.length
-  await go(caseUrl); await waitFor(caseReady)
-  const onScreen = await evaluate(`({ notes: ${SHOWN}('.note-list:not(#discarded-notes) > li.note').length, rows: ${SHOWN}('.history-row:not(.history-head)').length, sheet: ${SHOWN}('.case-sheet, .history-sheet').length, printButton: ${SHOWN}('.case-head .print-button').length })`)
+  const rowTotal =
+    history.runs.length + history.external_results.length + history.drawing_records.length
+  await go(caseUrl)
+  await waitFor(caseReady)
+  const onScreen = await evaluate(
+    `({ notes: ${SHOWN}('.note-list:not(#discarded-notes) > li.note').length, rows: ${SHOWN}('.history-row:not(.history-head)').length, sheet: ${SHOWN}('.case-sheet, .history-sheet').length, printButton: ${SHOWN}('.case-head .print-button').length })`,
+  )
   await printing(true)
-  const onPaper = await evaluate(`({ entries: ${SHOWN}('.case-sheet-entry').length, rows: ${SHOWN}('.history-sheet tbody tr:not(.doc-end-row)').length, screenParts: ${SHOWN}('.case-head, .case-main, .note-list, .history-rows, .pager').length,
+  const onPaper =
+    await evaluate(`({ entries: ${SHOWN}('.case-sheet-entry').length, rows: ${SHOWN}('.history-sheet tbody tr:not(.doc-end-row)').length, screenParts: ${SHOWN}('.case-head, .case-main, .note-list, .history-rows, .pager').length,
     endRow: ${END_ROW}('.history-sheet'),
     whens: [...document.querySelectorAll('.case-sheet-entry')].map((entry) => [...entry.querySelectorAll('th')].find((th) => th.textContent === '상담일시')?.nextElementSibling.textContent ?? ''),
     dates: [...document.querySelectorAll('.history-sheet tbody tr:not(.doc-end-row)')].map((row) => row.cells[0].textContent),
@@ -96,89 +151,218 @@ try {
     labels: [...document.querySelectorAll('.case-sheet-entry')[0]?.querySelectorAll('th') ?? []].map((th) => th.textContent).join(','), signs: ${SHOWN}('.doc-signs').map((block) => ${SIGNS}(block)) })`)
   marks.case = await browserMarks()
   await printing(false)
-  check("케이스 화면: 상담일지와 검사 이력은 한 페이지에 열 건까지, 인쇄용 서류는 보이지 않음", onScreen.notes === Math.min(noteTotal, 10) && onScreen.rows === Math.min(rowTotal, 10) && onScreen.sheet === 0, { noteTotal, rowTotal, onScreen })
-  check("케이스 인쇄: 화면 대신 서류가 찍히고 상담일지와 검사 이력이 전부 실림", noteTotal > 0 && rowTotal > 0 && onPaper.entries === noteTotal && onPaper.rows === rowTotal && onPaper.screenParts === 0, { noteTotal, rowTotal, onPaper })
-  check("케이스 인쇄: 일지의 칸이 서식 4의 칸(상담회기, 상담일시, 상담방법, 상담대상, 상담유형, 상담영역, 상담주제, 상담내용, 향후계획)이고 맨 아래에 맺음 부분(날짜, 상담사의 서명 줄, 학교장과 직인)",
-    onPaper.labels === "상담회기,상담일시,상담방법,상담대상,상담유형,상담영역,상담주제,상담내용,향후계획" && onPaper.signs.length === 1 && onPaper.signs[0].date === todayWords && onPaper.signs[0].lines === signLines
-    && onPaper.signs[0].head === headLine, { labels: onPaper.labels, signs: onPaper.signs, todayWords, headLine })
+  check(
+    "케이스 화면: 상담일지와 검사 이력은 한 페이지에 열 건까지, 인쇄용 서류는 보이지 않음",
+    onScreen.notes === Math.min(noteTotal, 10) &&
+      onScreen.rows === Math.min(rowTotal, 10) &&
+      onScreen.sheet === 0,
+    { noteTotal, rowTotal, onScreen },
+  )
+  check(
+    "케이스 인쇄: 화면 대신 서류가 찍히고 상담일지와 검사 이력이 전부 실림",
+    noteTotal > 0 &&
+      rowTotal > 0 &&
+      onPaper.entries === noteTotal &&
+      onPaper.rows === rowTotal &&
+      onPaper.screenParts === 0,
+    { noteTotal, rowTotal, onPaper },
+  )
+  check(
+    "케이스 인쇄: 일지의 칸이 서식 4의 칸(상담회기, 상담일시, 상담방법, 상담대상, 상담유형, 상담영역, 상담주제, 상담내용, 향후계획)이고 맨 아래에 맺음 부분(날짜, 상담사의 서명 줄, 학교장과 직인)",
+    onPaper.labels ===
+      "상담회기,상담일시,상담방법,상담대상,상담유형,상담영역,상담주제,상담내용,향후계획" &&
+      onPaper.signs.length === 1 &&
+      onPaper.signs[0].date === todayWords &&
+      onPaper.signs[0].lines === signLines &&
+      onPaper.signs[0].head === headLine,
+    { labels: onPaper.labels, signs: onPaper.signs, todayWords, headLine },
+  )
   // 종이의 일지와 검사 이력은 시간순이다
-  const ascending = (list) => list.length > 1 && list.every((value, index) => index === 0 || list[index - 1] <= value)
-  check("케이스 인쇄: 상담일지와 검사 이력은 시간순(화면의 목록은 최근 것부터)", ascending(onPaper.whens) && ascending(onPaper.dates),
-    { whens: onPaper.whens.map((when) => when.slice(0, 13)), dates: onPaper.dates })
+  const ascending = (list) =>
+    list.length > 1 && list.every((value, index) => index === 0 || list[index - 1] <= value)
+  check(
+    "케이스 인쇄: 상담일지와 검사 이력은 시간순(화면의 목록은 최근 것부터)",
+    ascending(onPaper.whens) && ascending(onPaper.dates),
+    { whens: onPaper.whens.map((when) => when.slice(0, 13)), dates: onPaper.dates },
+  )
   // 화면이 만드는 상담주제 문장이 서버(services/exports.py)와 같은지
   const record = (await api("GET", `/api/exports/record/${haru.id}`)).body
-  const sameAsRecord = record.notes.filter((note) => note.case_id === haru.latest_case.id).map((note) => [
-    note.session_no !== null ? `${note.session_no}회기` : note.pre_intake ? "접수 전 기록" : note.target === "본인" ? "-" : `${note.target} 상담`,
-    note.method, note.target, note.group ?? "-", note.neis_type ?? "", note.topic ?? ""].join("|"))
-  check("케이스 인쇄: 일지 칸의 값(회기, 방법, 대상, 유형, 영역, 주제)이 서버가 학생별 상담기록에 적는 값과 같음",
-    sameAsRecord.length === noteTotal && JSON.stringify(onPaper.values) === JSON.stringify(sameAsRecord), { paper: onPaper.values.slice(0, 3), record: sameAsRecord.slice(0, 3) })
+  const sameAsRecord = record.notes
+    .filter((note) => note.case_id === haru.latest_case.id)
+    .map((note) =>
+      [
+        note.session_no !== null
+          ? `${note.session_no}회기`
+          : note.pre_intake
+            ? "접수 전 기록"
+            : note.target === "본인"
+              ? "-"
+              : `${note.target} 상담`,
+        note.method,
+        note.target,
+        note.group ?? "-",
+        note.neis_type ?? "",
+        note.topic ?? "",
+      ].join("|"),
+    )
+  check(
+    "케이스 인쇄: 일지 칸의 값(회기, 방법, 대상, 유형, 영역, 주제)이 서버가 학생별 상담기록에 적는 값과 같음",
+    sameAsRecord.length === noteTotal &&
+      JSON.stringify(onPaper.values) === JSON.stringify(sameAsRecord),
+    { paper: onPaper.values.slice(0, 3), record: sameAsRecord.slice(0, 3) },
+  )
 
   // 기간을 골라 인쇄. 인쇄 창이 열리지 않도록 window.print를 바꿔 둔다
   const noteDays = detail.notes.map((note) => note.held_at.slice(0, 10)).sort()
-  const spanFrom = noteDays[Math.floor(noteDays.length / 2)], spanTo = noteDays[noteDays.length - 1]
+  const spanFrom = noteDays[Math.floor(noteDays.length / 2)],
+    spanTo = noteDays[noteDays.length - 1]
   const inSpan = noteDays.filter((day) => day >= spanFrom && day <= spanTo).length
   await evaluate("window.print = () => { window.printCalls = (window.printCalls || 0) + 1 }")
   await evaluate("document.querySelector('.print-button').click()")
   await waitFor("!!document.querySelector('.print-range')")
-  await evaluate("[...document.querySelectorAll('.print-range .chip')].find((chip) => chip.innerText.trim() === '기간').click()")
+  await evaluate(
+    "[...document.querySelectorAll('.print-range .chip')].find((chip) => chip.innerText.trim() === '기간').click()",
+  )
   await waitFor("!!document.querySelector('.print-range input[aria-label=시작]')")
-  await fill(".print-range input[aria-label=시작]", spanFrom); await fill(".print-range input[aria-label=끝]", spanTo)
-  await evaluate("document.querySelector('.print-range .fill-button').click()"); await sleep(300)
+  await fill(".print-range input[aria-label=시작]", spanFrom)
+  await fill(".print-range input[aria-label=끝]", spanTo)
+  await evaluate("document.querySelector('.print-range .fill-button').click()")
+  await sleep(300)
   await printing(true)
-  const ranged = await evaluate(`({ entries: ${SHOWN}('.case-sheet-entry').length, calls: window.printCalls || 0, window: ${SHOWN}('.print-range').length, charts: ${SHOWN}('.trend-chart').length })`)
+  const ranged = await evaluate(
+    `({ entries: ${SHOWN}('.case-sheet-entry').length, calls: window.printCalls || 0, window: ${SHOWN}('.print-range').length, charts: ${SHOWN}('.trend-chart').length })`,
+  )
   await printing(false)
-  await evaluate("[...document.querySelectorAll('.print-range .line-button')].find((button) => button.innerText.trim() === '닫기').click()"); await sleep(300)
+  await evaluate(
+    "[...document.querySelectorAll('.print-range .line-button')].find((button) => button.innerText.trim() === '닫기').click()",
+  )
+  await sleep(300)
   await printing(true)
   const afterClose = await evaluate(`${SHOWN}('.case-sheet-entry').length`)
   await printing(false)
-  check("케이스 인쇄: 기간을 고르면 그 기간의 상담일지만 실리고 고르는 창은 찍히지 않음, 창을 닫으면 전부로 돌아감",
-    inSpan > 0 && inSpan < noteTotal && ranged.entries === inSpan && ranged.calls === 1 && ranged.window === 0 && ranged.charts === 0 && afterClose === noteTotal, { spanFrom, spanTo, inSpan, ranged, afterClose })
+  check(
+    "케이스 인쇄: 기간을 고르면 그 기간의 상담일지만 실리고 고르는 창은 찍히지 않음, 창을 닫으면 전부로 돌아감",
+    inSpan > 0 &&
+      inSpan < noteTotal &&
+      ranged.entries === inSpan &&
+      ranged.calls === 1 &&
+      ranged.window === 0 &&
+      ranged.charts === 0 &&
+      afterClose === noteTotal,
+    { spanFrom, spanTo, inSpan, ranged, afterClose },
+  )
 
   // '사례개념화 포함'은 사례개념화를 적은 케이스에서만 보인다
-  const written = Object.values(detail.formulation ?? {}).some((value) => typeof value === "string" && value.trim() !== "")
+  const written = Object.values(detail.formulation ?? {}).some(
+    (value) => typeof value === "string" && value.trim() !== "",
+  )
   const paperFormulation = async () => {
     await printing(true)
-    const shown = await evaluate(`({ bar: ${SHOWN}('.case-sheet-bar').filter((bar) => bar.textContent === '사례개념화').length, entries: ${SHOWN}('.case-sheet-entry').length })`)
+    const shown = await evaluate(
+      `({ bar: ${SHOWN}('.case-sheet-bar').filter((bar) => bar.textContent === '사례개념화').length, entries: ${SHOWN}('.case-sheet-entry').length })`,
+    )
     await printing(false)
     return shown
   }
-  const pressPrint = async () => { await evaluate("document.querySelector('.print-range .fill-button').click()"); await sleep(300) }
-  const closeWindow = async () => { await evaluate("[...document.querySelectorAll('.print-range .line-button')].find((button) => button.innerText.trim() === '닫기').click()"); await sleep(300) }
+  const pressPrint = async () => {
+    await evaluate("document.querySelector('.print-range .fill-button').click()")
+    await sleep(300)
+  }
+  const closeWindow = async () => {
+    await evaluate(
+      "[...document.querySelectorAll('.print-range .line-button')].find((button) => button.innerText.trim() === '닫기').click()",
+    )
+    await sleep(300)
+  }
   const box = "document.querySelector('.print-range input[type=checkbox]')"
-  await evaluate("document.querySelector('.print-button').click()"); await waitFor("!!document.querySelector('.print-range')")
+  await evaluate("document.querySelector('.print-button').click()")
+  await waitFor("!!document.querySelector('.print-range')")
   const option = await evaluate(`({ box: !!${box}, checked: ${box}?.checked ?? null })`)
   if (written) {
-    await pressPrint(); const periodOff = await paperFormulation()
-    await evaluate(`${box}.click()`); await pressPrint(); const periodOn = await paperFormulation()
-    await evaluate("[...document.querySelectorAll('.print-range .chip')].find((chip) => chip.innerText.trim() === '전체').click()")
-    await evaluate(`${box}.click()`); await pressPrint(); const wholeOff = await paperFormulation()
-    await closeWindow(); const closed = await paperFormulation()
-    check("케이스 인쇄: '사례개념화 포함'을 고르기 전에는 기간 인쇄에서 빠지고, 켜면 기간 인쇄에도 실리고, 끄면 전체 인쇄에서도 빠짐. 창을 닫으면 다시 전부",
-      option.box && option.checked === false && periodOff.bar === 0 && periodOn.bar === 1 && periodOn.entries === inSpan && wholeOff.bar === 0 && wholeOff.entries === noteTotal
-      && closed.bar === 1 && closed.entries === noteTotal, { option, periodOff, periodOn, wholeOff, closed })
+    await pressPrint()
+    const periodOff = await paperFormulation()
+    await evaluate(`${box}.click()`)
+    await pressPrint()
+    const periodOn = await paperFormulation()
+    await evaluate(
+      "[...document.querySelectorAll('.print-range .chip')].find((chip) => chip.innerText.trim() === '전체').click()",
+    )
+    await evaluate(`${box}.click()`)
+    await pressPrint()
+    const wholeOff = await paperFormulation()
+    await closeWindow()
+    const closed = await paperFormulation()
+    check(
+      "케이스 인쇄: '사례개념화 포함'을 고르기 전에는 기간 인쇄에서 빠지고, 켜면 기간 인쇄에도 실리고, 끄면 전체 인쇄에서도 빠짐. 창을 닫으면 다시 전부",
+      option.box &&
+        option.checked === false &&
+        periodOff.bar === 0 &&
+        periodOn.bar === 1 &&
+        periodOn.entries === inSpan &&
+        wholeOff.bar === 0 &&
+        wholeOff.entries === noteTotal &&
+        closed.bar === 1 &&
+        closed.entries === noteTotal,
+      { option, periodOff, periodOn, wholeOff, closed },
+    )
   } else {
     await closeWindow()
-    check("케이스 인쇄: 사례개념화를 적지 않은 케이스의 인쇄 창에는 '사례개념화 포함'이 보이지 않음", !option.box, option)
+    check(
+      "케이스 인쇄: 사례개념화를 적지 않은 케이스의 인쇄 창에는 '사례개념화 포함'이 보이지 않음",
+      !option.box,
+      option,
+    )
   }
 
   // 삭제한 일지를 펼친 채로 인쇄
-  await go(caseUrl); await waitFor(caseReady)
+  await go(caseUrl)
+  await waitFor(caseReady)
   await evaluate("document.querySelector('.discarded-notes > button')?.click()")
   const opened = await waitFor("!!document.getElementById('discarded-notes')", 5000)
-  const screenGrid = await evaluate("getComputedStyle(document.querySelector('.case-columns')).display")
+  const screenGrid = await evaluate(
+    "getComputedStyle(document.querySelector('.case-columns')).display",
+  )
   await printing(true)
-  const caseShown = await count([".case-sheet-title", ".case-sheet-table", ".case-sheet-bar", ".case-sheet-entry", ".history-title h3", ".history-sheet tbody tr", ".trend-chart svg"])
+  const caseShown = await count([
+    ".case-sheet-title",
+    ".case-sheet-table",
+    ".case-sheet-bar",
+    ".case-sheet-entry",
+    ".history-title h3",
+    ".history-sheet tbody tr",
+    ".trend-chart svg",
+  ])
   const caseState = await evaluate(`(() => {
     const cells = Object.fromEntries([...document.querySelectorAll('.case-sheet > .case-sheet-table:first-of-type th')].map((th) => [th.textContent, th.nextElementSibling.textContent]))
     const label = getComputedStyle(document.querySelector('.case-sheet-table th'))
     return { grid: getComputedStyle(document.querySelector('.case-columns')).display, cells, back: label.backgroundColor, exact: label.getPropertyValue('print-color-adjust') || label.getPropertyValue('-webkit-print-color-adjust') }
   })()`)
   const caseControls = await evaluate(CONTROLS)
-  check(`케이스 인쇄: 1단(화면은 ${screenGrid === "grid" ? "2단" : screenGrid})`, screenGrid === "grid" && caseState.grid !== "grid", caseState.grid)
-  check("케이스 인쇄: 서류의 제목, 표, 구역의 제목, 일지, 검사 이력의 표, 그래프가 남음", Object.values(caseShown).every((n) => n > 0), caseShown)
-  check("케이스 인쇄(삭제한 일지 펼친 채): 버튼, 링크 버튼, 입력 양식, 선택 버튼, 준비 중, 삭제한 일지, 헤더가 빠짐", opened && caseControls.length === 0, { opened, caseControls })
-  check("케이스 인쇄: 인적사항 표에 학생명, 학년/반, 상담 기간, 위험도가 적히고 이름 칸의 회색 바탕은 배경 설정과 상관없이 찍힘", caseState.cells["학생명"] === haru.name && caseState.cells["학년/반"] === "2-1 (7번)"
-    && caseState.cells["상담 기간"].startsWith(`${detail.opened_at.slice(0, 10)}~`) && ["위기", "주의", "관찰", "일반"].includes(caseState.cells["위험도"]) && caseState.back !== "rgba(0, 0, 0, 0)" && caseState.exact === "exact", caseState)
+  check(
+    `케이스 인쇄: 1단(화면은 ${screenGrid === "grid" ? "2단" : screenGrid})`,
+    screenGrid === "grid" && caseState.grid !== "grid",
+    caseState.grid,
+  )
+  check(
+    "케이스 인쇄: 서류의 제목, 표, 구역의 제목, 일지, 검사 이력의 표, 그래프가 남음",
+    Object.values(caseShown).every((n) => n > 0),
+    caseShown,
+  )
+  check(
+    "케이스 인쇄(삭제한 일지 펼친 채): 버튼, 링크 버튼, 입력 양식, 선택 버튼, 준비 중, 삭제한 일지, 헤더가 빠짐",
+    opened && caseControls.length === 0,
+    { opened, caseControls },
+  )
+  check(
+    "케이스 인쇄: 인적사항 표에 학생명, 학년/반, 상담 기간, 위험도가 적히고 이름 칸의 회색 바탕은 배경 설정과 상관없이 찍힘",
+    caseState.cells["학생명"] === haru.name &&
+      caseState.cells["학년/반"] === "2-1 (7번)" &&
+      caseState.cells["상담 기간"].startsWith(`${detail.opened_at.slice(0, 10)}~`) &&
+      ["위기", "주의", "관찰", "일반"].includes(caseState.cells["위험도"]) &&
+      caseState.back !== "rgba(0, 0, 0, 0)" &&
+      caseState.exact === "exact",
+    caseState,
+  )
   await printing(false)
 
   // 계정 창을 연 채로 인쇄
@@ -186,31 +370,62 @@ try {
   const manageOpen = await waitFor("!!document.querySelector('.manage-panel')", 5000)
   await printing(true)
   const manageShown = await evaluate(`${SHOWN}('.manage-panel, .manage-panel button').length`)
-  check("관리 창을 연 채 케이스 인쇄: 창과 그 안의 버튼이 남지 않음", manageOpen && manageShown === 0, { manageOpen, manageShown })
+  check(
+    "관리 창을 연 채 케이스 인쇄: 창과 그 안의 버튼이 남지 않음",
+    manageOpen && manageShown === 0,
+    { manageOpen, manageShown },
+  )
   await printing(false)
   await evaluate("document.querySelector('.manage-button')?.click()")
 
   // 케이스가 없는 학생
   const loose = students.find((row) => row.display_code === "2-3-11")
   const looseTotal = (await api("GET", `/api/students/${loose.id}/notes`)).body.length
-  await go(`/students/${loose.id}`); await waitFor("!!document.querySelector('.note-list')")
-  const looseScreen = await evaluate(`({ notes: ${SHOWN}('.note-list > li.note').length, sheet: ${SHOWN}('.case-sheet').length, printButton: ${SHOWN}('.case-head .print-button').length })`)
+  await go(`/students/${loose.id}`)
+  await waitFor("!!document.querySelector('.note-list')")
+  const looseScreen = await evaluate(
+    `({ notes: ${SHOWN}('.note-list > li.note').length, sheet: ${SHOWN}('.case-sheet').length, printButton: ${SHOWN}('.case-head .print-button').length })`,
+  )
   await printing(true)
-  const loosePaper = await evaluate(`({ title: ${SHOWN}('.case-sheet-title').length, entries: ${SHOWN}('.case-sheet-entry').length, screenParts: ${SHOWN}('.case-head, .quick-notes, .history-rows, .pager').length, controls: ${CONTROLS} })`)
+  const loosePaper = await evaluate(
+    `({ title: ${SHOWN}('.case-sheet-title').length, entries: ${SHOWN}('.case-sheet-entry').length, screenParts: ${SHOWN}('.case-head, .quick-notes, .history-rows, .pager').length, controls: ${CONTROLS} })`,
+  )
   await printing(false)
-  check("케이스 없는 학생 화면의 인쇄: 화면 대신 서류가 찍히고 기록이 전부 실림, 버튼과 페이지 번호는 빠짐", looseTotal > 0 && looseScreen.notes === Math.min(looseTotal, 10) && looseScreen.sheet === 0
-    && loosePaper.title === 1 && loosePaper.entries === looseTotal && loosePaper.screenParts === 0 && loosePaper.controls.length === 0, { looseTotal, looseScreen, loosePaper })
+  check(
+    "케이스 없는 학생 화면의 인쇄: 화면 대신 서류가 찍히고 기록이 전부 실림, 버튼과 페이지 번호는 빠짐",
+    looseTotal > 0 &&
+      looseScreen.notes === Math.min(looseTotal, 10) &&
+      looseScreen.sheet === 0 &&
+      loosePaper.title === 1 &&
+      loosePaper.entries === looseTotal &&
+      loosePaper.screenParts === 0 &&
+      loosePaper.controls.length === 0,
+    { looseTotal, looseScreen, loosePaper },
+  )
 
   // 검사 결과
   const runs = (await api("GET", `/api/students/${haru.id}/runs`)).body.runs
   const crisisRun = runs.find((run) => run.alert_level === "crisis")
   const run = (await api("GET", `/api/runs/${crisisRun.id}`)).body
-  await go(`/runs/${crisisRun.id}`); await waitFor("!!document.querySelector('.result-flag') && !!document.querySelector('.result-items')")
-  const resultScreen = await evaluate(`({ sheet: ${SHOWN}('.result-sheet').length, items: ${SHOWN}('.result-item').length, printButton: ${SHOWN}('.result-head .print-button').length })`)
-  await evaluate("window.print = () => { window.printCalls = (window.printCalls || 0) + 1 }; document.querySelector('.result-head .print-button')?.click()")
+  await go(`/runs/${crisisRun.id}`)
+  await waitFor(
+    "!!document.querySelector('.result-flag') && !!document.querySelector('.result-items')",
+  )
+  const resultScreen = await evaluate(
+    `({ sheet: ${SHOWN}('.result-sheet').length, items: ${SHOWN}('.result-item').length, printButton: ${SHOWN}('.result-head .print-button').length })`,
+  )
+  await evaluate(
+    "window.print = () => { window.printCalls = (window.printCalls || 0) + 1 }; document.querySelector('.result-head .print-button')?.click()",
+  )
   const resultPrintCalls = await evaluate("window.printCalls || 0")
   await printing(true)
-  const resultShown = await count([".case-sheet-title", ".case-sheet-table", ".case-sheet-bar", ".result-sheet-items tbody tr", ".result-sheet-note"])
+  const resultShown = await count([
+    ".case-sheet-title",
+    ".case-sheet-table",
+    ".case-sheet-bar",
+    ".result-sheet-items tbody tr",
+    ".result-sheet-note",
+  ])
   const resultPaper = await evaluate(`(() => {
     const cells = Object.fromEntries([...document.querySelectorAll('.result-sheet > .case-sheet-table:not(.result-sheet-items) th')].map((th) => [th.textContent, th.nextElementSibling.textContent]))
     return { cells, rows: ${SHOWN}('.result-sheet-items tbody tr:not(.doc-end-row)').length, signs: ${SHOWN}('.doc-signs').length, crisisRows: ${SHOWN}('.result-sheet-items tr[data-alert="crisis"]').length,
@@ -220,17 +435,38 @@ try {
   const resultControls = await evaluate(CONTROLS)
   marks.result = await browserMarks()
   await printing(false)
-  check("결과 화면: 문항은 그대로 보이고 인쇄용 서류는 보이지 않음", resultScreen.sheet === 0 && resultScreen.items === run.items.length, resultScreen)
-  check("결과 인쇄: 화면 대신 서류가 찍히고 문항이 전부 실림, 제목과 표와 안내 글이 남고 버튼은 빠짐", Object.values(resultShown).every((n) => n > 0) && resultPaper.rows === run.items.length
-    && resultPaper.screenParts === 0 && resultControls.length === 0, { resultShown, rows: resultPaper.rows, screenParts: resultPaper.screenParts, resultControls })
-  check("결과 인쇄: 표에 성명, 검사, 연도까지 적은 검사일시, 총점이 적히고 알림마다 확인했는지가 글자로 적힘, 위기 응답 문항의 줄 표시, 서명 줄은 없음", resultPaper.cells["성명"] === haru.name && resultPaper.cells["검사"] === run.assessment.name
-    && resultPaper.cells["검사일시"].startsWith(`${run.started_at.slice(0, 4)}년`) && resultPaper.cells["총점"].startsWith(`${run.total_score} / ${run.max_score}`)
-    && resultPaper.alertLines === run.alerts.length && run.alerts.length > 0 && resultPaper.crisisRows > 0 && resultPaper.signs === 0, resultPaper)
+  check(
+    "결과 화면: 문항은 그대로 보이고 인쇄용 서류는 보이지 않음",
+    resultScreen.sheet === 0 && resultScreen.items === run.items.length,
+    resultScreen,
+  )
+  check(
+    "결과 인쇄: 화면 대신 서류가 찍히고 문항이 전부 실림, 제목과 표와 안내 글이 남고 버튼은 빠짐",
+    Object.values(resultShown).every((n) => n > 0) &&
+      resultPaper.rows === run.items.length &&
+      resultPaper.screenParts === 0 &&
+      resultControls.length === 0,
+    { resultShown, rows: resultPaper.rows, screenParts: resultPaper.screenParts, resultControls },
+  )
+  check(
+    "결과 인쇄: 표에 성명, 검사, 연도까지 적은 검사일시, 총점이 적히고 알림마다 확인했는지가 글자로 적힘, 위기 응답 문항의 줄 표시, 서명 줄은 없음",
+    resultPaper.cells["성명"] === haru.name &&
+      resultPaper.cells["검사"] === run.assessment.name &&
+      resultPaper.cells["검사일시"].startsWith(`${run.started_at.slice(0, 4)}년`) &&
+      resultPaper.cells["총점"].startsWith(`${run.total_score} / ${run.max_score}`) &&
+      resultPaper.alertLines === run.alerts.length &&
+      run.alerts.length > 0 &&
+      resultPaper.crisisRows > 0 &&
+      resultPaper.signs === 0,
+    resultPaper,
+  )
 
   // 서류
   const docs = {}
   for (const tab of ["ledger", "results", "summary", "record", "certificate"]) {
-    await go(`/exports?tab=${tab}${tab === "record" || tab === "certificate" ? `&student=${haru.id}` : ""}`)
+    await go(
+      `/exports?tab=${tab}${tab === "record" || tab === "certificate" ? `&student=${haru.id}` : ""}`,
+    )
     await waitFor("!!document.querySelector('.ledger-sheet .form-table, .doc-sheet .form-table')")
     const printButton = await evaluate(PRINT_BUTTONS(".export-actions"))
     await printing(true)
@@ -245,75 +481,183 @@ try {
     })()`)
     docs[tab].printButton = printButton
     marks[tab] = await browserMarks()
-    if (tab === "certificate") { // 대조. 여백 상자를 끄면 브라우저의 머리글이 찍히는지 본다
-      await evaluate("document.head.insertAdjacentHTML('beforeend', '<style id=no-page-boxes>@page { @top-right { content: none; } @bottom-center { content: none; } } @page :first { @top-right { content: none; } }</style>')")
+    if (tab === "certificate") {
+      // 대조. 여백 상자를 끄면 브라우저의 머리글이 찍히는지 본다
+      await evaluate(
+        "document.head.insertAdjacentHTML('beforeend', '<style id=no-page-boxes>@page { @top-right { content: none; } @bottom-center { content: none; } } @page :first { @top-right { content: none; } }</style>')",
+      )
       marks.control = await browserMarks()
       await evaluate("document.getElementById('no-page-boxes').remove()")
     }
     await printing(false)
   }
   const looks = Object.values(docs)
-  check("내보내기 서류 인쇄: 다섯 서류의 제목이 상자 안 가운데에 같은 크기이고 이름 칸은 회색 바탕에 가운데(배경 설정과 상관없이 찍힘), 버튼은 빠짐",
-    looks.every((doc) => doc.title === "24px center" && doc.boxed && doc.label === "rgb(236, 236, 236) center exact" && doc.controls === 0)
-    && ["ledger", "results", "summary", "record"].every((tab) => docs[tab].school !== "") && docs.certificate.school === "", docs)
-  const signed = ["ledger", "results", "summary", "record"].every((tab) => docs[tab].signs?.date === todayWords && docs[tab].signs.lines === signLines && docs[tab].signs.head === headLine)
-  check("내보내기 서류 인쇄: 대장, 검사 결과, 실적 집계, 학생별 상담기록의 맨 아래에 맺음 부분(날짜, 상담사 이름과 '(서명)', 학교장과 '(직인)'), 확인서에도 공식 예시의 자리대로 '(서명)'과 '(직인)'",
-    signed && docs.certificate.signs === null && looks.every((doc) => doc.marks.join() === "(서명),(직인)"), { me: me.name, todayWords, headLine, docs })
+  check(
+    "내보내기 서류 인쇄: 다섯 서류의 제목이 상자 안 가운데에 같은 크기이고 이름 칸은 회색 바탕에 가운데(배경 설정과 상관없이 찍힘), 버튼은 빠짐",
+    looks.every(
+      (doc) =>
+        doc.title === "24px center" &&
+        doc.boxed &&
+        doc.label === "rgb(236, 236, 236) center exact" &&
+        doc.controls === 0,
+    ) &&
+      ["ledger", "results", "summary", "record"].every((tab) => docs[tab].school !== "") &&
+      docs.certificate.school === "",
+    docs,
+  )
+  const signed = ["ledger", "results", "summary", "record"].every(
+    (tab) =>
+      docs[tab].signs?.date === todayWords &&
+      docs[tab].signs.lines === signLines &&
+      docs[tab].signs.head === headLine,
+  )
+  check(
+    "내보내기 서류 인쇄: 대장, 검사 결과, 실적 집계, 학생별 상담기록의 맨 아래에 맺음 부분(날짜, 상담사 이름과 '(서명)', 학교장과 '(직인)'), 확인서에도 공식 예시의 자리대로 '(서명)'과 '(직인)'",
+    signed &&
+      docs.certificate.signs === null &&
+      looks.every((doc) => doc.marks.join() === "(서명),(직인)"),
+    { me: me.name, todayWords, headLine, docs },
+  )
   // 서명란의 모양
   const base = docs.certificate.look
-  const sameLook = ["ledger", "results", "summary", "record"].every((tab) => { const look = docs[tab].look
-    return look && look.kids === "doc-date,doc-sign-lines,doc-head" && look.date === base.date && look.lines === base.lines && look.mark === base.mark && look.head === base.head && look.headText === base.headText })
-  check("서명란이 있는 서류의 맺음 부분이 확인서와 같은 모양: 날짜(가운데), 서명 줄(오른쪽), 학교장의 줄(가운데 굵은 글자와 직인). 확인서만 확인 문구가 더 있음",
-    base !== null && base.kids === "doc-confirm,doc-date,doc-sign-lines,doc-head" && base.headText === headLine && sameLook,
-    { certificate: base, others: Object.fromEntries(["ledger", "results", "summary", "record"].map((tab) => [tab, docs[tab].look])) })
+  const sameLook = ["ledger", "results", "summary", "record"].every((tab) => {
+    const look = docs[tab].look
+    return (
+      look &&
+      look.kids === "doc-date,doc-sign-lines,doc-head" &&
+      look.date === base.date &&
+      look.lines === base.lines &&
+      look.mark === base.mark &&
+      look.head === base.head &&
+      look.headText === base.headText
+    )
+  })
+  check(
+    "서명란이 있는 서류의 맺음 부분이 확인서와 같은 모양: 날짜(가운데), 서명 줄(오른쪽), 학교장의 줄(가운데 굵은 글자와 직인). 확인서만 확인 문구가 더 있음",
+    base !== null &&
+      base.kids === "doc-confirm,doc-date,doc-sign-lines,doc-head" &&
+      base.headText === headLine &&
+      sameLook,
+    {
+      certificate: base,
+      others: Object.fromEntries(
+        ["ledger", "results", "summary", "record"].map((tab) => [tab, docs[tab].look]),
+      ),
+    },
+  )
   // 서명란이 표의 마지막 줄이면 다음 장에 혼자 남지 않는다
-  check("맺음 부분은 마지막 표의 마지막 줄: 케이스의 검사 이력, 대장, 검사 결과 목록, 실적 집계, 학생별 상담기록. 확인서도 맺음 부분이 한 덩어리로 표의 마지막 줄에",
-    onPaper.endRow && ["ledger", "results", "summary", "record"].every((tab) => docs[tab].endRow) && docs.certificate.closing === "doc-confirm,doc-date,doc-sign-lines,doc-head",
-    { case: onPaper.endRow, docs: Object.fromEntries(Object.entries(docs).map(([tab, doc]) => [tab, doc.endRow])), closing: docs.certificate.closing })
+  check(
+    "맺음 부분은 마지막 표의 마지막 줄: 케이스의 검사 이력, 대장, 검사 결과 목록, 실적 집계, 학생별 상담기록. 확인서도 맺음 부분이 한 덩어리로 표의 마지막 줄에",
+    onPaper.endRow &&
+      ["ledger", "results", "summary", "record"].every((tab) => docs[tab].endRow) &&
+      docs.certificate.closing === "doc-confirm,doc-date,doc-sign-lines,doc-head",
+    {
+      case: onPaper.endRow,
+      docs: Object.fromEntries(Object.entries(docs).map(([tab, doc]) => [tab, doc.endRow])),
+      closing: docs.certificate.closing,
+    },
+  )
 
   // 학생별 상담기록의 기간
   await go(`/exports?tab=record&student=${haru.id}`)
   await waitFor("!!document.querySelector('.record-sheet .session-table, .record-sheet .muted')")
-  const wholeRecord = await evaluate("({ sessions: document.querySelectorAll('.record-sheet .session-table').length, period: [...document.querySelectorAll('.record-sheet th')].some((th) => th.textContent === '기간'), seat: [...document.querySelectorAll('.record-sheet th')].find((th) => th.textContent === '학년/반')?.nextElementSibling.textContent ?? '' })")
+  const wholeRecord = await evaluate(
+    "({ sessions: document.querySelectorAll('.record-sheet .session-table').length, period: [...document.querySelectorAll('.record-sheet th')].some((th) => th.textContent === '기간'), seat: [...document.querySelectorAll('.record-sheet th')].find((th) => th.textContent === '학년/반')?.nextElementSibling.textContent ?? '' })",
+  )
   const recordWritten = record.cases.some((one) => one.formulation)
-  const caseTables = "document.querySelectorAll('.record-case .doc-table').length", recordBox = "document.querySelector('.exports .export-options input[type=checkbox]')"
-  const recordOption = { box: await evaluate(`!!${recordBox}`), checked: await evaluate(`${recordBox}?.checked ?? null`), before: await evaluate(caseTables) }
+  const caseTables = "document.querySelectorAll('.record-case .doc-table').length",
+    recordBox = "document.querySelector('.exports .export-options input[type=checkbox]')"
+  const recordOption = {
+    box: await evaluate(`!!${recordBox}`),
+    checked: await evaluate(`${recordBox}?.checked ?? null`),
+    before: await evaluate(caseTables),
+  }
   if (recordOption.box) {
-    await evaluate(`${recordBox}.click()`); await sleep(200); recordOption.after = await evaluate(caseTables)
-    await evaluate(`${recordBox}.click()`); await sleep(200)
+    await evaluate(`${recordBox}.click()`)
+    await sleep(200)
+    recordOption.after = await evaluate(caseTables)
+    await evaluate(`${recordBox}.click()`)
+    await sleep(200)
   }
-  check("학생별 상담기록: 사례개념화가 실린 기록에서만 '사례개념화 포함'이 보이고(처음 값은 실음), 끄면 사례개념화의 표가 빠짐",
-    recordOption.box === recordWritten && (!recordWritten || (recordOption.checked === true && recordOption.after < recordOption.before)), { recordWritten, recordOption })
-  const periodReady = await waitFor("!!document.querySelector('.export-period input[aria-label=시작]')", 4000)
-  const periodBox = await evaluate("({ chips: [...document.querySelectorAll('.export-period .chip')].map((chip) => chip.innerText.trim() + (chip.getAttribute('aria-pressed') === 'true' ? '(고름)' : '')).join(), dates: [...document.querySelectorAll('.export-period input[type=date]')].map((input) => input.value) })")
+  check(
+    "학생별 상담기록: 사례개념화가 실린 기록에서만 '사례개념화 포함'이 보이고(처음 값은 실음), 끄면 사례개념화의 표가 빠짐",
+    recordOption.box === recordWritten &&
+      (!recordWritten ||
+        (recordOption.checked === true && recordOption.after < recordOption.before)),
+    { recordWritten, recordOption },
+  )
+  const periodReady = await waitFor(
+    "!!document.querySelector('.export-period input[aria-label=시작]')",
+    4000,
+  )
+  const periodBox = await evaluate(
+    "({ chips: [...document.querySelectorAll('.export-period .chip')].map((chip) => chip.innerText.trim() + (chip.getAttribute('aria-pressed') === 'true' ? '(고름)' : '')).join(), dates: [...document.querySelectorAll('.export-period input[type=date]')].map((input) => input.value) })",
+  )
   if (periodReady) {
-    await fill(".export-period input[aria-label=시작]", spanFrom); await fill(".export-period input[aria-label=끝]", spanTo)
-    await waitFor("[...document.querySelectorAll('.record-sheet th')].some((th) => th.textContent === '기간')")
+    await fill(".export-period input[aria-label=시작]", spanFrom)
+    await fill(".export-period input[aria-label=끝]", spanTo)
+    await waitFor(
+      "[...document.querySelectorAll('.record-sheet th')].some((th) => th.textContent === '기간')",
+    )
   }
-  const partRecord = await evaluate("({ sessions: document.querySelectorAll('.record-sheet .session-table').length, period: [...document.querySelectorAll('.record-sheet th')].find((th) => th.textContent === '기간')?.nextElementSibling.textContent ?? '' })")
-  check("학생별 상담기록: 기간은 버튼 셋(전체가 처음 값, '직접' 없음)과 늘 보이는 날짜 칸 둘(첫 일지의 날짜부터), 날짜를 고치면 그 기간의 일지만 실리고 서류에 기간이 적힘, 학년/반은 케이스 서류와 같은 꼴",
-    periodReady && periodBox.chips === "전체(고름),이번 학년도,지난 학년도" && periodBox.dates.length === 2 && periodBox.dates.every((value) => value !== "") && periodBox.dates[0] <= periodBox.dates[1]
-      && !wholeRecord.period && wholeRecord.sessions >= partRecord.sessions && partRecord.sessions > 0 && partRecord.period === `${spanFrom}~${spanTo}` && wholeRecord.seat === "2-1 (7번)", { periodBox, wholeRecord, partRecord })
+  const partRecord = await evaluate(
+    "({ sessions: document.querySelectorAll('.record-sheet .session-table').length, period: [...document.querySelectorAll('.record-sheet th')].find((th) => th.textContent === '기간')?.nextElementSibling.textContent ?? '' })",
+  )
+  check(
+    "학생별 상담기록: 기간은 버튼 셋(전체가 처음 값, '직접' 없음)과 늘 보이는 날짜 칸 둘(첫 일지의 날짜부터), 날짜를 고치면 그 기간의 일지만 실리고 서류에 기간이 적힘, 학년/반은 케이스 서류와 같은 꼴",
+    periodReady &&
+      periodBox.chips === "전체(고름),이번 학년도,지난 학년도" &&
+      periodBox.dates.length === 2 &&
+      periodBox.dates.every((value) => value !== "") &&
+      periodBox.dates[0] <= periodBox.dates[1] &&
+      !wholeRecord.period &&
+      wholeRecord.sessions >= partRecord.sessions &&
+      partRecord.sessions > 0 &&
+      partRecord.period === `${spanFrom}~${spanTo}` &&
+      wholeRecord.seat === "2-1 (7번)",
+    { periodBox, wholeRecord, partRecord },
+  )
 
   // 나이스 업로드의 상태 필터와 기간
   await go("/exports?tab=neis")
-  const neisReady = await waitFor("!!document.querySelector('.export-period input[aria-label=시작]')", 6000)
-  const neisLook = "({ names: [...document.querySelectorAll('.export-period .chip')].map((chip) => chip.innerText.trim()).join(), on: [...document.querySelectorAll('.export-period .chip[aria-pressed=true]')].map((chip) => chip.innerText.trim()).join(), dates: [...document.querySelectorAll('.export-period input[type=date]')].map((input) => input.value) })"
+  const neisReady = await waitFor(
+    "!!document.querySelector('.export-period input[aria-label=시작]')",
+    6000,
+  )
+  const neisLook =
+    "({ names: [...document.querySelectorAll('.export-period .chip')].map((chip) => chip.innerText.trim()).join(), on: [...document.querySelectorAll('.export-period .chip[aria-pressed=true]')].map((chip) => chip.innerText.trim()).join(), dates: [...document.querySelectorAll('.export-period input[type=date]')].map((input) => input.value) })"
   const neisFirst = await evaluate(neisLook)
-  const lastMonth = await evaluate("(() => { const now = new Date(), iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return [iso(new Date(now.getFullYear(), now.getMonth() - 1, 1)), iso(new Date(now.getFullYear(), now.getMonth(), 0))] })()")
+  const lastMonth = await evaluate(
+    "(() => { const now = new Date(), iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return [iso(new Date(now.getFullYear(), now.getMonth() - 1, 1)), iso(new Date(now.getFullYear(), now.getMonth(), 0))] })()",
+  )
   if (neisReady) {
-    await evaluate("[...document.querySelectorAll('.export-period .chip')].find((chip) => chip.innerText.trim() === '지난 달')?.click()")
-    await waitFor(`document.querySelector('.export-period input[aria-label=시작]')?.value === '${lastMonth[0]}'`, 4000); await sleep(300)
+    await evaluate(
+      "[...document.querySelectorAll('.export-period .chip')].find((chip) => chip.innerText.trim() === '지난 달')?.click()",
+    )
+    await waitFor(
+      `document.querySelector('.export-period input[aria-label=시작]')?.value === '${lastMonth[0]}'`,
+      4000,
+    )
+    await sleep(300)
   }
   const neisLast = await evaluate(neisLook)
-  check("나이스 업로드 파일: 고르는 것은 '미업로드'(처음에 켜짐)와 기간 버튼 둘(지난 달, 이번 달, '직접' 없음), 늘 보이는 날짜 칸 둘. '지난 달'을 누르면 날짜 칸이 그 달의 첫날과 끝날이 되고 '미업로드'는 켜진 그대로",
-    neisReady && neisFirst.names === "미업로드,지난 달,이번 달" && neisFirst.on.split(",")[0] === "미업로드" && neisFirst.dates.length === 2 && neisFirst.dates.every((value) => value !== "")
-      && neisLast.on === "미업로드,지난 달" && neisLast.dates.join() === lastMonth.join(), { neisFirst, neisLast, lastMonth })
+  check(
+    "나이스 업로드 파일: 고르는 것은 '미업로드'(처음에 켜짐)와 기간 버튼 둘(지난 달, 이번 달, '직접' 없음), 늘 보이는 날짜 칸 둘. '지난 달'을 누르면 날짜 칸이 그 달의 첫날과 끝날이 되고 '미업로드'는 켜진 그대로",
+    neisReady &&
+      neisFirst.names === "미업로드,지난 달,이번 달" &&
+      neisFirst.on.split(",")[0] === "미업로드" &&
+      neisFirst.dates.length === 2 &&
+      neisFirst.dates.every((value) => value !== "") &&
+      neisLast.on === "미업로드,지난 달" &&
+      neisLast.dates.join() === lastMonth.join(),
+    { neisFirst, neisLast, lastMonth },
+  )
 
   // 그림검사 기록지는 A4 한 장이다
   const drawings = {}
   for (const kind of ["htp", "kfd"]) {
-    await go(`/forms/drawing/${kind}`); await waitFor("!!document.querySelector('.drawing-boxes')")
+    await go(`/forms/drawing/${kind}`)
+    await waitFor("!!document.querySelector('.drawing-boxes')")
     const printButton = await evaluate(PRINT_BUTTONS(".drawing-form"))
     await printing(true)
     drawings[kind] = await evaluate(`(() => {
@@ -325,49 +669,98 @@ try {
     drawings[kind].printButton = printButton
     await printing(false)
   }
-  check("그림검사 기록지 인쇄: 가운데 제목, 적는 칸은 표의 줄(HTP 다섯, KFD 셋), 서명 줄 없음, A4 한 장 안, 버튼은 빠짐",
-    drawings.htp.title === "24px center" && drawings.htp.rows === 5 && drawings.kfd.rows === 3 && drawings.htp.signs === 0 && drawings.kfd.signs === 0
-    && drawings.htp.fits && drawings.kfd.fits && drawings.htp.controls + drawings.kfd.controls === 0, drawings)
+  check(
+    "그림검사 기록지 인쇄: 가운데 제목, 적는 칸은 표의 줄(HTP 다섯, KFD 셋), 서명 줄 없음, A4 한 장 안, 버튼은 빠짐",
+    drawings.htp.title === "24px center" &&
+      drawings.htp.rows === 5 &&
+      drawings.kfd.rows === 3 &&
+      drawings.htp.signs === 0 &&
+      drawings.kfd.signs === 0 &&
+      drawings.htp.fits &&
+      drawings.kfd.fits &&
+      drawings.htp.controls + drawings.kfd.controls === 0,
+    drawings,
+  )
 
   // 인쇄 창의 '머리글과 바닥글'은 처음부터 켜져 있다
-  check("인쇄 창의 '머리글과 바닥글'을 켜도 브라우저의 날짜, 제목, 주소, 쪽 번호가 찍히지 않음: 케이스, 검사 결과, 내보내기 서류 다섯(여백의 상자를 끄면 찍힘)",
-    ["case", "result", "ledger", "record", "certificate", "results", "summary"].every((name) => marks[name]?.clean === true) && marks.control?.clean === false, marks)
+  check(
+    "인쇄 창의 '머리글과 바닥글'을 켜도 브라우저의 날짜, 제목, 주소, 쪽 번호가 찍히지 않음: 케이스, 검사 결과, 내보내기 서류 다섯(여백의 상자를 끄면 찍힘)",
+    ["case", "result", "ledger", "record", "certificate", "results", "summary"].every(
+      (name) => marks[name]?.clean === true,
+    ) && marks.control?.clean === false,
+    marks,
+  )
 
   // 인쇄되는 화면마다 '인쇄' 버튼이 있다
-  const buttons = { case: onScreen.printButton, student: looseScreen.printButton, result: resultScreen.printButton,
-    ...Object.fromEntries(Object.entries(docs).map(([tab, doc]) => [tab, doc.printButton])), htp: drawings.htp.printButton, kfd: drawings.kfd.printButton }
-  check("인쇄되는 화면마다 보이는 '인쇄' 버튼: 케이스, 학생, 검사 결과(누르면 인쇄 창), 내보내기 서류 다섯, 그림검사 기록지",
-    Object.values(buttons).every((n) => n === 1) && resultPrintCalls === 1, { buttons, resultPrintCalls })
+  const buttons = {
+    case: onScreen.printButton,
+    student: looseScreen.printButton,
+    result: resultScreen.printButton,
+    ...Object.fromEntries(Object.entries(docs).map(([tab, doc]) => [tab, doc.printButton])),
+    htp: drawings.htp.printButton,
+    kfd: drawings.kfd.printButton,
+  }
+  check(
+    "인쇄되는 화면마다 보이는 '인쇄' 버튼: 케이스, 학생, 검사 결과(누르면 인쇄 창), 내보내기 서류 다섯, 그림검사 기록지",
+    Object.values(buttons).every((n) => n === 1) && resultPrintCalls === 1,
+    { buttons, resultPrintCalls },
+  )
 
   // 홈, 학생 목록, 월간 일정은 인쇄하면 빈 종이다
   const blank = {}
-  for (const [path, ready] of [["/", ".dash-columns .memo-form"], ["/students", ".student-table"], ["/schedule", ".calendar-cell"]]) {
+  for (const [path, ready] of [
+    ["/", ".dash-columns .memo-form"],
+    ["/students", ".student-table"],
+    ["/schedule", ".calendar-cell"],
+  ]) {
     await go(path)
-    if (!(await waitFor(`!!document.querySelector(${JSON.stringify(ready)})`))) { blank[path] = "안 뜸"; continue }
+    if (!(await waitFor(`!!document.querySelector(${JSON.stringify(ready)})`))) {
+      blank[path] = "안 뜸"
+      continue
+    }
     await printing(true)
-    blank[path] = await evaluate(`${SHOWN}('.app-main *').filter((el) => !el.closest('.app-notices')).length`)
+    blank[path] = await evaluate(
+      `${SHOWN}('.app-main *').filter((el) => !el.closest('.app-notices')).length`,
+    )
     await printing(false)
   }
-  check("홈, 학생 목록, 월간 일정 인쇄: 빈 종이(본문이 하나도 안 보임)", Object.values(blank).every((n) => n === 0), blank)
+  check(
+    "홈, 학생 목록, 월간 일정 인쇄: 빈 종이(본문이 하나도 안 보임)",
+    Object.values(blank).every((n) => n === 0),
+    blank,
+  )
 
   // 시연 서버의 표시는 인쇄에도 남는다
   const health = (await api("GET", "/api/health")).body
   if (health?.env === "demo") {
-    await go(caseUrl); await waitFor("!!document.querySelector('.server-status')")
+    await go(caseUrl)
+    await waitFor("!!document.querySelector('.server-status')")
     await printing(true)
-    check("시연 서버 인쇄: '베타 테스트' 표시가 남음", (await evaluate(`${SHOWN}('.server-status[data-status=demo]').length`)) === 1)
+    check(
+      "시연 서버 인쇄: '베타 테스트' 표시가 남음",
+      (await evaluate(`${SHOWN}('.server-status[data-status=demo]').length`)) === 1,
+    )
     await printing(false)
   } else {
     console.log(`  (시연 서버의 표시는 APP_ENV가 demo일 때만 본다. 지금은 ${health?.env ?? "?"})`)
   }
 
   // 잠금 창이 떠 있을 때
-  await go(caseUrl); await waitFor("!!document.querySelector('.case-head')")
-  await evaluate("[...document.querySelectorAll('.account button')].find((b) => b.textContent.trim() === '잠금')?.click()")
+  await go(caseUrl)
+  await waitFor("!!document.querySelector('.case-head')")
+  await evaluate(
+    "[...document.querySelectorAll('.account button')].find((b) => b.textContent.trim() === '잠금')?.click()",
+  )
   const locked = await waitFor("!!document.querySelector('.relogin')", 5000)
   await printing(true)
-  const lock = await evaluate(`({ behind: ${SHOWN}('#root > :not(.relogin-backdrop)').length, window: ${SHOWN}('.relogin').length })`)
-  check("잠금 중 인쇄: 잠금 창만(뒤 화면은 자리까지 빠짐)", locked && lock.behind === 0 && lock.window === 1, lock)
+  const lock = await evaluate(
+    `({ behind: ${SHOWN}('#root > :not(.relogin-backdrop)').length, window: ${SHOWN}('.relogin').length })`,
+  )
+  check(
+    "잠금 중 인쇄: 잠금 창만(뒤 화면은 자리까지 빠짐)",
+    locked && lock.behind === 0 && lock.window === 1,
+    lock,
+  )
   await printing(false)
 } catch (err) {
   fail(err)

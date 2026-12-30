@@ -3,13 +3,13 @@
 const TEST_RUN_KEY = "ieumnote.testRun"
 
 export function getTestRun(): string | null {
-    return sessionStorage.getItem(TEST_RUN_KEY) // 검사 모드가 아니면 null
+  return sessionStorage.getItem(TEST_RUN_KEY) // 검사 모드가 아니면 null
 }
 
 export function startTestMode(runId: string) {
-    sessionStorage.setItem(TEST_RUN_KEY, runId)
+  sessionStorage.setItem(TEST_RUN_KEY, runId)
 }
 
 export function endTestMode() {
-    sessionStorage.removeItem(TEST_RUN_KEY)
+  sessionStorage.removeItem(TEST_RUN_KEY)
 }

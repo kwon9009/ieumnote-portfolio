@@ -9,28 +9,44 @@ import { PeriodDates, sameRange } from "./PeriodPicker"
 import type { Range } from "./PeriodPicker"
 import StudentPick from "./StudentPick"
 import { ApiError, getForm, getRecord } from "../api"
-import { clockText, schoolYearOf, schoolYearRange, seatText, todayISO } from "../format"
+import {
+  clockText,
+  endClock,
+  schoolYearOf,
+  schoolYearRange,
+  seatText,
+  todayISO,
+  weekdayChar,
+} from "../format"
 import { pageCount } from "../paging"
 import { FORMULATION_FIELDS, STATUS_LABEL } from "../labels"
-import type { CaseStatus, FormField, FormOut, FormSource, Formulation, RecordNote, RecordOut, StudentListItem } from "../types"
+import type {
+  CaseStatus,
+  FormField,
+  FormOut,
+  FormSource,
+  Formulation,
+  RecordNote,
+  RecordOut,
+  StudentListItem,
+} from "../types"
 
-const WEEKDAY = "일월화수목금토"
 const TEXT = new Set(["content", "next_plan"])
 
 export function form4When(heldAt: string, minutes: number | null): string {
-  const date = heldAt.slice(0, 10)
-  const d = new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)), Number(heldAt.slice(11, 13)), Number(heldAt.slice(14, 16)))
-  const start = `${date.slice(0, 4)}년 ${date.slice(5, 7)}월 ${date.slice(8, 10)}일(${WEEKDAY[d.getDay()]}) ${clockText(heldAt)}`
-  if (minutes === null) return start
-  const end = new Date(d.getTime() + minutes * 60_000)
-  return `${start}~${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}`
+  const [year, month, day] = heldAt.slice(0, 10).split("-")
+  const start = `${year}년 ${month}월 ${day}일(${weekdayChar(heldAt)}) ${clockText(heldAt)}`
+  return minutes === null ? start : `${start}~${endClock(heldAt, minutes)}`
 }
 
 // 여러 표의 세로선이 이어지도록 폭을 같게 한다. 폭은 index.css의 .record-col-*에 있다
 export function RecordColumns() {
   return (
     <colgroup>
-      <col className="record-col-label" /><col className="record-col-short" /><col className="record-col-label" /><col />
+      <col className="record-col-label" />
+      <col className="record-col-short" />
+      <col className="record-col-label" />
+      <col />
     </colgroup>
   )
 }
@@ -44,23 +60,38 @@ function sessionLabel(note: RecordNote): string {
 // 직접 적는 빈 칸은 빈 문자열
 function cellOf(note: RecordNote, source: string | null): string {
   switch (source) {
-    case "session_no": return sessionLabel(note)
-    case "held_at": return form4When(note.held_at, note.minutes)
-    case "method": return note.method
-    case "target": return note.target
-    case "group": return note.group ?? "-"
-    case "neis_type": return note.neis_type ?? ""
-    case "topic": return note.topic ?? ""
-    case "content": return note.content
-    case "next_plan": return note.next_plan ?? ""
-    case "author": return note.author ?? ""
-    case "minutes": return note.minutes === null ? "" : String(note.minutes)
-    default: return ""
+    case "session_no":
+      return sessionLabel(note)
+    case "held_at":
+      return form4When(note.held_at, note.minutes)
+    case "method":
+      return note.method
+    case "target":
+      return note.target
+    case "group":
+      return note.group ?? "-"
+    case "neis_type":
+      return note.neis_type ?? ""
+    case "topic":
+      return note.topic ?? ""
+    case "content":
+      return note.content
+    case "next_plan":
+      return note.next_plan ?? ""
+    case "author":
+      return note.author ?? ""
+    case "minutes":
+      return note.minutes === null ? "" : String(note.minutes)
+    default:
+      return ""
   }
 }
 
 // 짧은 칸은 한 줄에 둘씩, 긴 칸과 빈 칸은 한 줄에 하나씩
-export function layoutRows(fields: FormField[], sources: Record<string, FormSource>): FormField[][] {
+export function layoutRows(
+  fields: FormField[],
+  sources: Record<string, FormSource>,
+): FormField[][] {
   const rows: FormField[][] = []
   let pending: FormField | null = null
   for (const field of fields) {
@@ -90,13 +121,22 @@ export function SessionRows({ note, rows }: { note: RecordNote; rows: FormField[
         <tr key={r}>
           {line.length === 2 ? (
             <>
-              <th>{line[0].label}</th><td>{cellOf(note, line[0].source)}</td>
-              <th>{line[1].label}</th><td>{cellOf(note, line[1].source)}</td>
+              <th>{line[0].label}</th>
+              <td>{cellOf(note, line[0].source)}</td>
+              <th>{line[1].label}</th>
+              <td>{cellOf(note, line[1].source)}</td>
             </>
           ) : (
             <>
               <th>{line[0].label}</th>
-              <td colSpan={3} className={line[0].source !== null && TEXT.has(line[0].source) ? "doc-text" : undefined}>{cellOf(note, line[0].source)}</td>
+              <td
+                colSpan={3}
+                className={
+                  line[0].source !== null && TEXT.has(line[0].source) ? "doc-text" : undefined
+                }
+              >
+                {cellOf(note, line[0].source)}
+              </td>
             </>
           )}
         </tr>
@@ -106,7 +146,11 @@ export function SessionRows({ note, rows }: { note: RecordNote; rows: FormField[
 }
 
 type Preset = "all" | "this" | "last"
-const PRESETS: [Preset, string][] = [["all", "전체"], ["this", "이번 학년도"], ["last", "지난 학년도"]]
+const PRESETS: [Preset, string][] = [
+  ["all", "전체"],
+  ["this", "이번 학년도"],
+  ["last", "지난 학년도"],
+]
 
 function presetRange(preset: Preset, today: string): Range | null {
   const year = schoolYearOf(today)
@@ -140,10 +184,15 @@ function RecordExport() {
   const [formulation, setFormulation] = useState(true)
   const notesTop = useRef<HTMLDivElement>(null)
   const rangeKey = range === null ? "" : `${range.start}|${range.end}`
-  const rangeValid = range === null || (range.start !== "" && range.end !== "" && range.end >= range.start)
+  const rangeValid =
+    range === null || (range.start !== "" && range.end !== "" && range.end >= range.start)
 
   useEffect(() => {
-    getForm("record").then(setForm).catch((err) => setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."))
+    getForm("record")
+      .then(setForm)
+      .catch((err) =>
+        setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."),
+      )
   }, [])
 
   useEffect(() => {
@@ -160,9 +209,15 @@ function RecordExport() {
     setData(null)
     setError("")
     getRecord(student.id, start, end)
-      .then((body) => { if (!stale) setData(body) })
-      .catch((err) => { if (!stale) setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") })
-    return () => { stale = true }
+      .then((body) => {
+        if (!stale) setData(body)
+      })
+      .catch((err) => {
+        if (!stale) setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      })
+    return () => {
+      stale = true
+    }
   }, [student, rangeKey, rangeValid])
 
   const fields = form?.spec.groups[0]?.fields.filter((field) => field.show) ?? []
@@ -182,61 +237,144 @@ function RecordExport() {
       {student !== null && (
         <div className="export-period" role="group" aria-label="기간">
           {PRESETS.map(([key, label]) => (
-            <button key={key} type="button" className="chip" aria-pressed={pressed(key)} onClick={() => setChoice(key)}>{label}</button>
+            <button
+              key={key}
+              type="button"
+              className="chip"
+              aria-pressed={pressed(key)}
+              onClick={() => setChoice(key)}
+            >
+              {label}
+            </button>
           ))}
-          {shownSpan !== null && <PeriodDates range={shownSpan} onRange={(next) => setChoice(next.start === "" && next.end === "" ? "all" : next)} />}
+          {shownSpan !== null && (
+            <PeriodDates
+              range={shownSpan}
+              onRange={(next) => setChoice(next.start === "" && next.end === "" ? "all" : next)}
+            />
+          )}
         </div>
       )}
       {data?.cases.some((one) => one.formulation) && (
         <div className="export-options">
-          <label><input type="checkbox" checked={formulation} onChange={(e) => setFormulation(e.target.checked)} /> 사례개념화 포함</label>
+          <label>
+            <input
+              type="checkbox"
+              checked={formulation}
+              onChange={(e) => setFormulation(e.target.checked)}
+            />{" "}
+            사례개념화 포함
+          </label>
         </div>
       )}
       {error && <p className="form-error">{error}</p>}
-      {student !== null && (data === null || form === null) && !error && <p className="muted">불러오는 중…</p>}
+      {student !== null && (data === null || form === null) && !error && (
+        <p className="muted">불러오는 중…</p>
+      )}
       {data !== null && form !== null && (
         <>
           <div className="export-actions">
             <PrintButton title={form.spec.title} />
-            <button type="button" className="line-button" aria-expanded={editing} onClick={() => setEditing(!editing)}>양식 수정</button>
+            <button
+              type="button"
+              className="line-button"
+              aria-expanded={editing}
+              onClick={() => setEditing(!editing)}
+            >
+              양식 수정
+            </button>
             {!form.is_default && !editing && <span className="muted">수정된 양식</span>}
           </div>
-          {editing && <FormEditor form={form} onChange={setForm} onClose={() => setEditing(false)} />}
+          {editing && (
+            <FormEditor form={form} onChange={setForm} onClose={() => setEditing(false)} />
+          )}
           <div className="doc-sheet record-sheet">
-            <DocTitle><h4 className="sheet-title">{form.spec.title}</h4></DocTitle>
+            <DocTitle>
+              <h4 className="sheet-title">{form.spec.title}</h4>
+            </DocTitle>
             <table className="form-table doc-table">
               <RecordColumns />
               <tbody>
-                <tr><th>학생명</th><td>{data.student.name}</td><th>학년/반</th><td>{seatText(data.student.display_code)}</td></tr>
-                <tr><th>성별</th><td>{data.student.gender ?? ""}</td><th>생년월일</th><td>{data.student.birth_date ?? ""}</td></tr>
-                <tr><th>담당</th><td colSpan={3}>{data.student.counselor_name ?? ""}</td></tr>
-                {data.start !== null && data.end !== null && <tr><th>기간</th><td colSpan={3}>{data.start}~{data.end}</td></tr>}
+                <tr>
+                  <th>학생명</th>
+                  <td>{data.student.name}</td>
+                  <th>학년/반</th>
+                  <td>{seatText(data.student.display_code)}</td>
+                </tr>
+                <tr>
+                  <th>성별</th>
+                  <td>{data.student.gender ?? ""}</td>
+                  <th>생년월일</th>
+                  <td>{data.student.birth_date ?? ""}</td>
+                </tr>
+                <tr>
+                  <th>담당</th>
+                  <td colSpan={3}>{data.student.counselor_name ?? ""}</td>
+                </tr>
+                {data.start !== null && data.end !== null && (
+                  <tr>
+                    <th>기간</th>
+                    <td colSpan={3}>
+                      {data.start}~{data.end}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
             {data.cases.map((one) => (
               <section key={one.id} className="record-case">
                 <h5 className="doc-section">
-                  상담 {one.case_no ?? ""} <span className="muted">({STATUS_LABEL[one.status as CaseStatus] ?? one.status}, {one.opened_at.slice(0, 10)}{one.closed_at ? ` ~ ${one.closed_at.slice(0, 10)}` : " ~"})</span>
+                  상담 {one.case_no ?? ""}{" "}
+                  <span className="muted">
+                    ({STATUS_LABEL[one.status as CaseStatus] ?? one.status},{" "}
+                    {one.opened_at.slice(0, 10)}
+                    {one.closed_at ? ` ~ ${one.closed_at.slice(0, 10)}` : " ~"})
+                  </span>
                 </h5>
                 {one.formulation && formulation && (
                   <table className="form-table doc-table">
                     <RecordColumns />
                     <tbody>
-                      {FORMULATION_FIELDS.filter(([key]) => one.formulation?.[key as keyof Formulation]).map(([key, label]) => (
-                        <tr key={key}><th>{label}</th><td colSpan={3} className="doc-text">{one.formulation?.[key as keyof Formulation]}</td></tr>
+                      {FORMULATION_FIELDS.filter(
+                        ([key]) => one.formulation?.[key as keyof Formulation],
+                      ).map(([key, label]) => (
+                        <tr key={key}>
+                          <th>{label}</th>
+                          <td colSpan={3} className="doc-text">
+                            {one.formulation?.[key as keyof Formulation]}
+                          </td>
+                        </tr>
                       ))}
                     </tbody>
                   </table>
                 )}
                 {one.summary && (
-                  <table className="form-table doc-table"><RecordColumns /><tbody><tr><th>종결 요약</th><td colSpan={3} className="doc-text">{one.summary}</td></tr></tbody></table>
+                  <table className="form-table doc-table">
+                    <RecordColumns />
+                    <tbody>
+                      <tr>
+                        <th>종결 요약</th>
+                        <td colSpan={3} className="doc-text">
+                          {one.summary}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 )}
               </section>
             ))}
             {data.notes.length === 0 && <p className="muted">상담일지가 없습니다.</p>}
             <div ref={notesTop} tabIndex={-1} />
             {data.notes.map((note, index) => (
-              <table key={note.id} className="form-table doc-table session-table" data-offpage={index < shown * NOTES_PAGE || index >= (shown + 1) * NOTES_PAGE ? "true" : undefined}>
+              <table
+                key={note.id}
+                className="form-table doc-table session-table"
+                data-offpage={
+                  index < shown * NOTES_PAGE || index >= (shown + 1) * NOTES_PAGE
+                    ? "true"
+                    : undefined
+                }
+              >
                 <RecordColumns />
                 <tbody>
                   <SessionRows note={note} rows={rows} />
@@ -246,7 +384,9 @@ function RecordExport() {
               </table>
             ))}
             {/* 화면에서 보이는 맺음 부분. 일지가 없을 때만 인쇄된다 */}
-            <div className={data.notes.length > 0 ? "doc-signs-screen" : undefined}><DocSigns /></div>
+            <div className={data.notes.length > 0 ? "doc-signs-screen" : undefined}>
+              <DocSigns />
+            </div>
           </div>
           <Pager page={shown} count={count} onPage={setPage} label="상담일지 쪽" top={notesTop} />
         </>

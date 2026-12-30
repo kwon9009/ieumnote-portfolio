@@ -40,7 +40,12 @@ function FormEditor({ form, onChange, onClose }: Props) {
   function add(groupIndex: number) {
     setSpec((current) => {
       const next = copy(current)
-      next.groups[groupIndex].fields.push({ source: null, label: "새 항목", show: true, over: null })
+      next.groups[groupIndex].fields.push({
+        source: null,
+        label: "새 항목",
+        show: true,
+        over: null,
+      })
       return next
     })
   }
@@ -80,46 +85,143 @@ function FormEditor({ form, onChange, onClose }: Props) {
     <section className="form-editor" aria-label="양식 수정" data-over={hasOver}>
       <h4>양식 수정</h4>
       <p className="muted">기본 양식: {form.basis}</p>
-      <label className="editor-line">제목<input value={spec.title} maxLength={40} onChange={(e) => setSpec({ ...spec, title: e.target.value })} /></label>
+      <label className="editor-line">
+        제목
+        <input
+          value={spec.title}
+          maxLength={40}
+          onChange={(e) => setSpec({ ...spec, title: e.target.value })}
+        />
+      </label>
       {spec.groups.map((group, g) => (
         <div key={group.key} className="editor-group">
           {group.label !== null && (
-            <label className="editor-line">구분<input value={group.label} maxLength={40} onChange={(e) => setSpec((current) => { const next = copy(current); next.groups[g].label = e.target.value; return next })} /></label>
+            <label className="editor-line">
+              구분
+              <input
+                value={group.label}
+                maxLength={40}
+                onChange={(e) =>
+                  setSpec((current) => {
+                    const next = copy(current)
+                    next.groups[g].label = e.target.value
+                    return next
+                  })
+                }
+              />
+            </label>
           )}
           <ul className="editor-fields">
             {group.fields.map((field, i) => {
               const source = field.source !== null ? form.sources[field.source] : undefined
               return (
                 <li key={`${group.key}-${i}`} className="editor-field" data-hidden={!field.show}>
-                  <label className="check-cell"><input type="checkbox" checked={field.show} aria-label="표시" onChange={(e) => edit(g, i, { show: e.target.checked })} /></label>
-                  <input className="editor-label" value={field.label} maxLength={60} aria-label="항목명" onChange={(e) => edit(g, i, { label: e.target.value })} />
-                  <span className="muted editor-about">{source === undefined ? "직접 입력" : source.label !== field.label ? `(${source.label})` : ""}</span>
-                  {hasOver && <input className="editor-over" value={field.over ?? ""} maxLength={40} placeholder="상위 항목" aria-label="상위 항목" onChange={(e) => edit(g, i, { over: e.target.value || null })} />}
+                  <label className="check-cell">
+                    <input
+                      type="checkbox"
+                      checked={field.show}
+                      aria-label="표시"
+                      onChange={(e) => edit(g, i, { show: e.target.checked })}
+                    />
+                  </label>
+                  <input
+                    className="editor-label"
+                    value={field.label}
+                    maxLength={60}
+                    aria-label="항목명"
+                    onChange={(e) => edit(g, i, { label: e.target.value })}
+                  />
+                  <span className="muted editor-about">
+                    {source === undefined
+                      ? "직접 입력"
+                      : source.label !== field.label
+                        ? `(${source.label})`
+                        : ""}
+                  </span>
+                  {hasOver && (
+                    <input
+                      className="editor-over"
+                      value={field.over ?? ""}
+                      maxLength={40}
+                      placeholder="상위 항목"
+                      aria-label="상위 항목"
+                      onChange={(e) => edit(g, i, { over: e.target.value || null })}
+                    />
+                  )}
                   <span className="editor-move">
-                    <button type="button" className="chip" disabled={i === 0} onClick={() => move(g, i, -1)}>위</button>
-                    <button type="button" className="chip" disabled={i === group.fields.length - 1} onClick={() => move(g, i, 1)}>아래</button>
-                    {source === undefined && <button type="button" className="chip" onClick={() => remove(g, i)}>삭제</button>}
+                    <button
+                      type="button"
+                      className="chip"
+                      disabled={i === 0}
+                      onClick={() => move(g, i, -1)}
+                    >
+                      위
+                    </button>
+                    <button
+                      type="button"
+                      className="chip"
+                      disabled={i === group.fields.length - 1}
+                      onClick={() => move(g, i, 1)}
+                    >
+                      아래
+                    </button>
+                    {source === undefined && (
+                      <button type="button" className="chip" onClick={() => remove(g, i)}>
+                        삭제
+                      </button>
+                    )}
                   </span>
                 </li>
               )
             })}
           </ul>
-          <button type="button" className="line-button" onClick={() => add(g)}>항목 추가</button>
+          <button type="button" className="line-button" onClick={() => add(g)}>
+            항목 추가
+          </button>
         </div>
       ))}
       {textKeys.length > 0 && (
         <div className="editor-texts">
           {textKeys.map(([key, label]) => (
-            <label key={key} className="editor-line">{label}<input value={spec.texts[key] ?? ""} maxLength={80} onChange={(e) => setSpec({ ...spec, texts: { ...spec.texts, [key]: e.target.value } })} /></label>
+            <label key={key} className="editor-line">
+              {label}
+              <input
+                value={spec.texts[key] ?? ""}
+                maxLength={80}
+                onChange={(e) =>
+                  setSpec({ ...spec, texts: { ...spec.texts, [key]: e.target.value } })
+                }
+              />
+            </label>
           ))}
         </div>
       )}
       {error && <p className="form-error">{error}</p>}
       <div className="editor-actions">
-        <button type="button" className="fill-button" disabled={busy} onClick={() => run(() => saveForm(form.kind, spec))}>저장</button>
-        <button type="button" className="line-button" disabled={busy} onClick={onClose}>취소</button>
-        <button type="button" className="line-button" disabled={busy || form.is_default} onClick={reset}>기본 양식 복원</button>
-        {!form.is_default && form.updated_by && <span className="muted">최근 수정: {form.updated_by} {form.updated_at?.slice(0, 10)}</span>}
+        <button
+          type="button"
+          className="fill-button"
+          disabled={busy}
+          onClick={() => run(() => saveForm(form.kind, spec))}
+        >
+          저장
+        </button>
+        <button type="button" className="line-button" disabled={busy} onClick={onClose}>
+          취소
+        </button>
+        <button
+          type="button"
+          className="line-button"
+          disabled={busy || form.is_default}
+          onClick={reset}
+        >
+          기본 양식 복원
+        </button>
+        {!form.is_default && form.updated_by && (
+          <span className="muted">
+            최근 수정: {form.updated_by} {form.updated_at?.slice(0, 10)}
+          </span>
+        )}
       </div>
     </section>
   )

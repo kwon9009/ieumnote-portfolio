@@ -42,7 +42,11 @@ function RestorePage() {
       <main className="login-page">
         <h1 className="brand">이음노트</h1>
         <section className="login">
-          <p className="restart-text" role="status">{restarting}<br /><span className="muted">서버가 다시 켜지면 로그인 화면이 열립니다(10초쯤).</span></p>
+          <p className="restart-text" role="status">
+            {restarting}
+            <br />
+            <span className="muted">서버가 다시 켜지면 로그인 화면이 열립니다(10초쯤).</span>
+          </p>
         </section>
       </main>
     )
@@ -53,24 +57,48 @@ function RestorePage() {
       <h1 className="brand">이음노트</h1>
       <section className="login setup">
         <h2>백업 파일에서 복원</h2>
-        <p className="muted">다른 PC에서 쓰던 백업 파일(.inbak)과 그 학교에서 쓰던 이메일과 비밀번호를 넣으세요. 계정과 기록이 그대로 돌아옵니다.</p>
+        <p className="muted">
+          다른 PC에서 쓰던 백업 파일(.inbak)과 그 학교에서 쓰던 이메일과 비밀번호를 넣으세요. 계정과
+          기록이 그대로 돌아옵니다.
+        </p>
         <form onSubmit={handleSubmit}>
           <label>
             백업 파일
-            <input type="file" accept=".inbak" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <input
+              type="file"
+              accept=".inbak"
+              required
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
           </label>
           <label>
             이메일 (그 학교에서 쓰던 로그인 아이디)
-            <input type="email" value={email} autoComplete="username" required onChange={(e) => setEmail(e.target.value)} />
+            <input
+              type="email"
+              value={email}
+              autoComplete="username"
+              required
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </label>
           <label>
             비밀번호
-            <input type="password" value={password} autoComplete="current-password" required onChange={(e) => setPassword(e.target.value)} />
+            <input
+              type="password"
+              value={password}
+              autoComplete="current-password"
+              required
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </label>
           {error && <p className="form-error">{error}</p>}
-          <button type="submit" disabled={busy || !file}>{busy ? "복원 중…" : "복원"}</button>
+          <button type="submit" disabled={busy || !file}>
+            {busy ? "복원 중…" : "복원"}
+          </button>
         </form>
-        <p className="muted setup-link"><Link to="/setup">처음부터 새로 등록</Link></p>
+        <p className="muted setup-link">
+          <Link to="/setup">처음부터 새로 등록</Link>
+        </p>
       </section>
       <ServerCheck />
     </main>

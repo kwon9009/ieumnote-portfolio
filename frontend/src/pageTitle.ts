@@ -38,12 +38,19 @@ const TITLES: [RegExp, string][] = [
 
 // 서류 화면은 고른 서류의 이름을 쓴다(PDF로 저장할 때 파일 이름이 된다)
 const EXPORT_TITLES = new Map([
-  ["ledger", "상담관리대장"], ["record", "학생별 상담기록"], ["certificate", "상담 사실 확인서"], ["results", "검사 결과"], ["summary", "실적 집계"],
+  ["ledger", "상담관리대장"],
+  ["record", "학생별 상담기록"],
+  ["certificate", "상담 사실 확인서"],
+  ["results", "검사 결과"],
+  ["summary", "실적 집계"],
 ])
 
 // 예: "학생 목록 - 이음노트"
 export function pageTitle(pathname: string, search = ""): string {
-  const chosen = pathname === "/exports" ? EXPORT_TITLES.get(new URLSearchParams(search).get("tab") ?? "") : undefined
+  const chosen =
+    pathname === "/exports"
+      ? EXPORT_TITLES.get(new URLSearchParams(search).get("tab") ?? "")
+      : undefined
   const name = chosen ?? TITLES.find(([pattern]) => pattern.test(pathname))?.[1]
   return name ? `${name} - ${APP_NAME}` : APP_NAME
 }

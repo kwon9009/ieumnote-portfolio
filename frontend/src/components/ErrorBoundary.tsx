@@ -36,7 +36,9 @@ export function ScreenTrouble() {
     <section className="trouble" role="alert">
       <h2>화면을 여는 중에 문제가 생겼습니다</h2>
       <p>저장한 자료는 그대로 있습니다. 다시 불러와도 같으면 다른 메뉴는 그대로 쓸 수 있습니다.</p>
-      <button type="button" className="fill-button" onClick={() => window.location.reload()}>다시 불러오기</button>
+      <button type="button" className="fill-button" onClick={() => window.location.reload()}>
+        다시 불러오기
+      </button>
     </section>
   )
 }
@@ -49,7 +51,9 @@ export function AppTrouble() {
       <section className="login">
         <h2>화면을 여는 중에 문제가 생겼습니다</h2>
         <p>저장한 자료는 그대로 있습니다.</p>
-        <button type="button" className="fill-button" onClick={() => window.location.reload()}>다시 불러오기</button>
+        <button type="button" className="fill-button" onClick={() => window.location.reload()}>
+          다시 불러오기
+        </button>
       </section>
     </main>
   )

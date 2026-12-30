@@ -133,7 +133,8 @@ def test_the_screen_and_the_restore_preview_name_the_same_statuses():
         re.S,
     ).group(1)
     labels = dict(re.findall(r'(\w+): "([^"]+)"', block))
-    union = re.search(r"export type StudentStatus = (.*)", (front / "types.ts").read_text(encoding="utf-8")).group(1)
+    types = (front / "types.ts").read_text(encoding="utf-8")
+    union = re.search(r"export type StudentStatus =(.*?)\n\n", types, re.S).group(1)
 
     assert tuple(labels) == ENROLLMENT_STATUSES
     assert tuple(re.findall(r'"(\w+)"', union)) == ENROLLMENT_STATUSES

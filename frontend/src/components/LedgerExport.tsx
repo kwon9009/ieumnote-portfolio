@@ -8,20 +8,27 @@ import Pager from "./Pager"
 import PrintButton from "./PrintButton"
 import PeriodPicker, { usePeriod } from "./PeriodPicker"
 import { ApiError, downloadLedgerFile, getForm, getLedger, submitLedger } from "../api"
-import { clockText, dateText } from "../format"
+import { clockText, dateText, endClock, weekdayChar } from "../format"
 import { pageCount } from "../paging"
 import type { FormField, FormOut, LedgerOut, LedgerRow } from "../types"
 
-const WEEKDAY = "일월화수목금토"
-const NOWRAP = new Set(["when", "title", "seat", "name", "group", "target", "method", "minutes", "case_no"])
+const NOWRAP = new Set([
+  "when",
+  "title",
+  "seat",
+  "name",
+  "group",
+  "target",
+  "method",
+  "minutes",
+  "case_no",
+])
 
 // "2026.10.29.(목) 14:00~14:45". 서버의 when_text와 같은 형식
 export function whenText(heldAt: string, minutes: number | null): string {
-  const date = heldAt.slice(0, 10)
-  const start = `${date.replace(/-/g, ".")}.(${WEEKDAY[new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))).getDay()]}) ${clockText(heldAt)}`
-  if (minutes === null) return start
-  const end = new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)), Number(heldAt.slice(11, 13)), Number(heldAt.slice(14, 16)) + minutes)
-  return `${start}~${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}`
+  const day = `${heldAt.slice(0, 10).replace(/-/g, ".")}.(${weekdayChar(heldAt)})`
+  const start = `${day} ${clockText(heldAt)}`
+  return minutes === null ? start : `${start}~${endClock(heldAt, minutes)}`
 }
 
 function clientLink(row: LedgerRow): string {
@@ -31,27 +38,42 @@ function clientLink(row: LedgerRow): string {
 // 서버의 ledger_cells와 같은 키를 쓴다. 직접 적는 빈 칸은 빈 문자열
 function cellText(row: LedgerRow, source: string | null, hideNames: boolean): string {
   switch (source) {
-    case "no": return String(row.no)
-    case "when": return whenText(row.held_at, row.minutes)
-    case "title": return row.title ?? ""
-    case "seat": return row.seat
-    case "name": return hideNames ? "" : row.student_name
-    case "group": return row.group ?? ""
-    case "neis_type": return row.neis_type ?? ""
-    case "opinion": return row.opinion ?? ""
-    case "plan": return row.plan ?? ""
-    case "target": return row.target
-    case "method": return row.method
-    case "minutes": return row.minutes === null ? "" : String(row.minutes)
-    case "case_no": return row.case_no ?? ""
-    default: return ""
+    case "no":
+      return String(row.no)
+    case "when":
+      return whenText(row.held_at, row.minutes)
+    case "title":
+      return row.title ?? ""
+    case "seat":
+      return row.seat
+    case "name":
+      return hideNames ? "" : row.student_name
+    case "group":
+      return row.group ?? ""
+    case "neis_type":
+      return row.neis_type ?? ""
+    case "opinion":
+      return row.opinion ?? ""
+    case "plan":
+      return row.plan ?? ""
+    case "target":
+      return row.target
+    case "method":
+      return row.method
+    case "minutes":
+      return row.minutes === null ? "" : String(row.minutes)
+    case "case_no":
+      return row.case_no ?? ""
+    default:
+      return ""
   }
 }
 
 // over가 같은 이웃 칸은 윗줄을 한 칸으로 합치고, over가 없는 칸은 두 줄을 차지한다
 type HeadCell = { label: string; span: number; rows: number }
 export function headerRows(fields: FormField[]): HeadCell[][] {
-  if (!fields.some((field) => field.over)) return [fields.map((field) => ({ label: field.label, span: 1, rows: 1 }))]
+  if (!fields.some((field) => field.over))
+    return [fields.map((field) => ({ label: field.label, span: 1, rows: 1 }))]
   const top: HeadCell[] = []
   const bottom: HeadCell[] = []
   for (const field of fields) {
@@ -83,7 +105,11 @@ function LedgerExport() {
   const rangeKey = `${range.start}|${range.end}`
 
   useEffect(() => {
-    getForm("ledger").then(setForm).catch((err) => setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."))
+    getForm("ledger")
+      .then(setForm)
+      .catch((err) =>
+        setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."),
+      )
   }, [])
 
   useEffect(() => {
@@ -96,9 +122,15 @@ function LedgerExport() {
     setError("")
     setPage(0)
     getLedger(start, end)
-      .then((body) => { if (!stale) setData(body) })
-      .catch((err) => { if (!stale) setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") })
-    return () => { stale = true }
+      .then((body) => {
+        if (!stale) setData(body)
+      })
+      .catch((err) => {
+        if (!stale) setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      })
+    return () => {
+      stale = true
+    }
   }, [rangeKey, formVersion])
 
   async function run(action: () => Promise<unknown>) {
@@ -118,7 +150,9 @@ function LedgerExport() {
 
   async function submit() {
     const body = await submitLedger(range.end)
-    setData((current) => (current === null ? current : { ...current, ledger_until: body.ledger_until }))
+    setData((current) =>
+      current === null ? current : { ...current, ledger_until: body.ledger_until },
+    )
   }
 
   function changeForm(next: FormOut) {
@@ -135,8 +169,17 @@ function LedgerExport() {
     <>
       <PeriodPicker {...picker} />
       <div className="export-options">
-        <label><input type="checkbox" checked={hideNames} onChange={(e) => setHideNames(e.target.checked)} /> 이름 숨김</label>
-        {data?.ledger_until && <span className="muted">마지막 결재 상신: {dateText(data.ledger_until, today)}까지</span>}
+        <label>
+          <input
+            type="checkbox"
+            checked={hideNames}
+            onChange={(e) => setHideNames(e.target.checked)}
+          />{" "}
+          이름 숨김
+        </label>
+        {data?.ledger_until && (
+          <span className="muted">마지막 결재 상신: {dateText(data.ledger_until, today)}까지</span>
+        )}
       </div>
       {error && <p className="form-error">{error}</p>}
       {(data === null || form === null) && !error && <p className="muted">불러오는 중…</p>}
@@ -144,31 +187,87 @@ function LedgerExport() {
         <>
           <div className="export-actions">
             <PrintButton title={data.title} disabled={busy} />
-            <button type="button" className="line-button" disabled={busy} onClick={() => run(() => downloadLedgerFile(range.start, range.end, hideNames))}>엑셀 다운로드</button>
-            <button type="button" className="line-button" disabled={busy || data.ledger_until === range.end} onClick={() => run(submit)}>결재 상신 ({dateText(range.end, today)}까지)</button>
-            <button type="button" className="line-button" disabled={busy} aria-expanded={editing} onClick={() => setEditing(!editing)}>양식 수정</button>
+            <button
+              type="button"
+              className="line-button"
+              disabled={busy}
+              onClick={() => run(() => downloadLedgerFile(range.start, range.end, hideNames))}
+            >
+              엑셀 다운로드
+            </button>
+            <button
+              type="button"
+              className="line-button"
+              disabled={busy || data.ledger_until === range.end}
+              onClick={() => run(submit)}
+            >
+              결재 상신 ({dateText(range.end, today)}까지)
+            </button>
+            <button
+              type="button"
+              className="line-button"
+              disabled={busy}
+              aria-expanded={editing}
+              onClick={() => setEditing(!editing)}
+            >
+              양식 수정
+            </button>
             {!form.is_default && !editing && <span className="muted">수정된 양식</span>}
           </div>
-          {editing && <FormEditor form={form} onChange={changeForm} onClose={() => setEditing(false)} />}
+          {editing && (
+            <FormEditor form={form} onChange={changeForm} onClose={() => setEditing(false)} />
+          )}
           <div className="ledger-sheet" ref={sheetTop} tabIndex={-1}>
-            <DocTitle><h4 className="sheet-title">{data.title}</h4></DocTitle>
+            <DocTitle>
+              <h4 className="sheet-title">{data.title}</h4>
+            </DocTitle>
             <table className="form-table ledger-table">
               <thead>
                 {heads.map((cells, r) => (
                   <tr key={r}>
-                    {cells.map((cell, i) => <th key={i} colSpan={cell.span > 1 ? cell.span : undefined} rowSpan={cell.rows > 1 ? cell.rows : undefined}>{cell.label}</th>)}
+                    {cells.map((cell, i) => (
+                      <th
+                        key={i}
+                        colSpan={cell.span > 1 ? cell.span : undefined}
+                        rowSpan={cell.rows > 1 ? cell.rows : undefined}
+                      >
+                        {cell.label}
+                      </th>
+                    ))}
                   </tr>
                 ))}
               </thead>
               <tbody>
                 {data.rows.length === 0 && (
-                  <tr><td colSpan={fields.length} className="muted">이 기간에 상담이 없습니다.</td></tr>
+                  <tr>
+                    <td colSpan={fields.length} className="muted">
+                      이 기간에 상담이 없습니다.
+                    </td>
+                  </tr>
                 )}
                 {data.rows.map((row, index) => (
-                  <tr key={row.no} data-offpage={index < shown * PAGE || index >= (shown + 1) * PAGE ? "true" : undefined}>
+                  <tr
+                    key={row.no}
+                    data-offpage={
+                      index < shown * PAGE || index >= (shown + 1) * PAGE ? "true" : undefined
+                    }
+                  >
                     {fields.map((field, i) => (
-                      <td key={i} className={field.source === "no" ? "num" : field.source !== null && NOWRAP.has(field.source) ? "nowrap" : undefined}>
-                        {field.source === "name" && !hideNames ? <Link to={clientLink(row)}>{row.student_name}</Link> : cellText(row, field.source, hideNames)}
+                      <td
+                        key={i}
+                        className={
+                          field.source === "no"
+                            ? "num"
+                            : field.source !== null && NOWRAP.has(field.source)
+                              ? "nowrap"
+                              : undefined
+                        }
+                      >
+                        {field.source === "name" && !hideNames ? (
+                          <Link to={clientLink(row)}>{row.student_name}</Link>
+                        ) : (
+                          cellText(row, field.source, hideNames)
+                        )}
                       </td>
                     ))}
                   </tr>
@@ -177,7 +276,13 @@ function LedgerExport() {
               </tbody>
             </table>
           </div>
-          <Pager page={shown} count={count} onPage={setPage} label="상담관리대장 쪽" top={sheetTop} />
+          <Pager
+            page={shown}
+            count={count}
+            onPage={setPage}
+            label="상담관리대장 쪽"
+            top={sheetTop}
+          />
         </>
       )}
     </>

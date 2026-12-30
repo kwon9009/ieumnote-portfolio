@@ -32,7 +32,9 @@ function ClassStartPage() {
           setAssessmentId(list[0].id)
         }
       })
-      .catch((err) => setLoadError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."))
+      .catch((err) =>
+        setLoadError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."),
+      )
   }, [])
 
   // 일부만 체크했을 때의 가로줄(indeterminate)은 속성으로 줄 수 없어 DOM에 직접 넣는다
@@ -51,7 +53,12 @@ function ClassStartPage() {
     setOpening(true)
     try {
       // 모두 체크했으면 student_ids를 보내지 않는다(반 전체)
-      const session = await createClassSession({ assessment_id: assessmentId, grade, class_no: classNo, ...(checked.length < members.length ? { student_ids: checked.map((one) => one.id) } : {}) })
+      const session = await createClassSession({
+        assessment_id: assessmentId,
+        grade,
+        class_no: classNo,
+        ...(checked.length < members.length ? { student_ids: checked.map((one) => one.id) } : {}),
+      })
       navigate(`/class/${session.id}`, { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
@@ -79,24 +86,46 @@ function ClassStartPage() {
     classesOf.set(one.grade, byClass)
   }
   const grades = [...classesOf.keys()].sort((a, b) => a - b)
-  const classes = grade === null ? [] : [...(classesOf.get(grade) ?? new Map<number, number>()).entries()].sort((a, b) => a[0] - b[0])
+  const classes =
+    grade === null
+      ? []
+      : [...(classesOf.get(grade) ?? new Map<number, number>()).entries()].sort(
+          (a, b) => a[0] - b[0],
+        )
   const numberOf = (one: RosterItem) => Number(one.display_code.split("-")[2])
-  const members = grade === null || classNo === null ? [] : roster.filter((one) => one.grade === grade && one.class_no === classNo).sort((a, b) => numberOf(a) - numberOf(b))
+  const members =
+    grade === null || classNo === null
+      ? []
+      : roster
+          .filter((one) => one.grade === grade && one.class_no === classNo)
+          .sort((a, b) => numberOf(a) - numberOf(b))
   const checked = members.filter((one) => !unchecked.includes(one.id))
 
   return (
     <form className="assess-start class-start" onSubmit={handleSubmit}>
       <div className="assess-start-head">
-        <Link to="/assess" className="link-button">← 개인 검사로</Link>
+        <Link to="/assess" className="link-button">
+          ← 개인 검사로
+        </Link>
         <h2>학급 검사</h2>
       </div>
-      <p className="muted">PC마다 <b>{window.location.origin}/go</b> 에 세션 코드를 입력하고, 학생은 출석번호를 선택합니다.</p>
+      <p className="muted">
+        PC마다 <b>{window.location.origin}/go</b> 에 세션 코드를 입력하고, 학생은 출석번호를
+        선택합니다.
+      </p>
       {sessions.length > 0 && (
         <div className="class-open">
           <h3>진행 중인 학급 실시</h3>
           <ul>
             {sessions.map((one) => (
-              <li key={one.id}><Link to={`/class/${one.id}`}>{one.label} {one.assessment_name}</Link> <span className="muted">제출 {one.done} / {one.total}, 코드 {one.code.slice(0, 3)} {one.code.slice(3)}</span></li>
+              <li key={one.id}>
+                <Link to={`/class/${one.id}`}>
+                  {one.label} {one.assessment_name}
+                </Link>{" "}
+                <span className="muted">
+                  제출 {one.done} / {one.total}, 코드 {one.code.slice(0, 3)} {one.code.slice(3)}
+                </span>
+              </li>
             ))}
           </ul>
         </div>
@@ -104,27 +133,55 @@ function ClassStartPage() {
       <div className="assess-start-columns">
         <fieldset>
           <legend>1. 반</legend>
-          {grades.length === 0 && <p className="muted">올해 명단이 없습니다. 학생 등록에서 명단(CSV)을 먼저 업로드해 주세요.</p>}
+          {grades.length === 0 && (
+            <p className="muted">
+              올해 명단이 없습니다. 학생 등록에서 명단(CSV)을 먼저 업로드해 주세요.
+            </p>
+          )}
           <div className="class-pick">
             <label>
               학년
-              <select value={grade ?? ""} onChange={(e) => { setGrade(e.target.value === "" ? null : Number(e.target.value)); setClassNo(null); setUnchecked([]) }}>
+              <select
+                value={grade ?? ""}
+                onChange={(e) => {
+                  setGrade(e.target.value === "" ? null : Number(e.target.value))
+                  setClassNo(null)
+                  setUnchecked([])
+                }}
+              >
                 <option value="">선택</option>
-                {grades.map((one) => <option key={one} value={one}>{one}학년</option>)}
+                {grades.map((one) => (
+                  <option key={one} value={one}>
+                    {one}학년
+                  </option>
+                ))}
               </select>
             </label>
             <label>
               반
-              <select value={classNo ?? ""} disabled={grade === null} onChange={(e) => { setClassNo(e.target.value === "" ? null : Number(e.target.value)); setUnchecked([]) }}>
+              <select
+                value={classNo ?? ""}
+                disabled={grade === null}
+                onChange={(e) => {
+                  setClassNo(e.target.value === "" ? null : Number(e.target.value))
+                  setUnchecked([])
+                }}
+              >
                 <option value="">선택</option>
-                {classes.map(([no, count]) => <option key={no} value={no}>{no}반 ({count}명)</option>)}
+                {classes.map(([no, count]) => (
+                  <option key={no} value={no}>
+                    {no}반 ({count}명)
+                  </option>
+                ))}
               </select>
             </label>
           </div>
           {members.length > 0 && (
             <div className="class-members" role="group" aria-labelledby="class-members-title">
               <div className="class-members-head">
-                <span id="class-members-title" className="class-members-title">학생</span>
+                <span id="class-members-title" className="class-members-title">
+                  학생
+                </span>
                 <label className="class-member class-member-all">
                   <input
                     ref={everyone}
@@ -132,7 +189,9 @@ function ClassStartPage() {
                     aria-controls="class-members-list"
                     checked={checked.length === members.length}
                     data-some={checked.length > 0 && checked.length < members.length}
-                    onChange={(e) => setUnchecked(e.target.checked ? [] : members.map((one) => one.id))}
+                    onChange={(e) =>
+                      setUnchecked(e.target.checked ? [] : members.map((one) => one.id))
+                    }
                   />
                   <span>전체</span>
                 </label>
@@ -144,9 +203,15 @@ function ClassStartPage() {
                     <input
                       type="checkbox"
                       checked={!unchecked.includes(one.id)}
-                      onChange={(e) => setUnchecked((ids) => (e.target.checked ? ids.filter((id) => id !== one.id) : [...ids, one.id]))}
+                      onChange={(e) =>
+                        setUnchecked((ids) =>
+                          e.target.checked ? ids.filter((id) => id !== one.id) : [...ids, one.id],
+                        )
+                      }
                     />
-                    <span>{numberOf(one)}번 {one.name}</span>
+                    <span>
+                      {numberOf(one)}번 {one.name}
+                    </span>
                   </label>
                 ))}
               </div>
@@ -156,11 +221,31 @@ function ClassStartPage() {
         <fieldset>
           <legend>2. 검사</legend>
           {/* 종이로만 실시하는 검사는 학급 검사에 나오지 않는다 */}
-          <AssessmentChoices choices={assessments.filter((assessment) => assessment.modes.includes("onscreen") && !assessment.supervised).map(assessmentChoice)} value={assessmentId} onChange={setAssessmentId} />
+          <AssessmentChoices
+            choices={assessments
+              .filter(
+                (assessment) => assessment.modes.includes("onscreen") && !assessment.supervised,
+              )
+              .map(assessmentChoice)}
+            value={assessmentId}
+            onChange={setAssessmentId}
+          />
         </fieldset>
       </div>
       <div className="assess-start-actions">
-        <button type="submit" className="fill-button" disabled={grade === null || classNo === null || assessmentId === "" || checked.length === 0 || opening}>{opening ? "여는 중…" : "세션 열기"}</button>
+        <button
+          type="submit"
+          className="fill-button"
+          disabled={
+            grade === null ||
+            classNo === null ||
+            assessmentId === "" ||
+            checked.length === 0 ||
+            opening
+          }
+        >
+          {opening ? "여는 중…" : "세션 열기"}
+        </button>
       </div>
       {error && <p className="form-error">{error}</p>}
     </form>

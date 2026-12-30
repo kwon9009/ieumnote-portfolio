@@ -9,7 +9,12 @@ const SHOWN = 8
 
 // 양식 안에서 학생을 찾아 고른다. 고르지 않고 저장하면 브라우저가 이 칸에서 알린다(setCustomValidity)
 // 재학이 아니면 이름 뒤에 학적을 붙인다
-function StudentSearch({ students, value, onChange, focus = false }: {
+function StudentSearch({
+  students,
+  value,
+  onChange,
+  focus = false,
+}: {
   students: Brief[]
   value: string // 고른 학생의 id. 없으면 빈 문자열
   onChange: (id: string) => void
@@ -28,8 +33,19 @@ function StudentSearch({ students, value, onChange, focus = false }: {
       <div className="student-finder">
         <span className="student-finder-label">학생</span>
         <span className="pick-chosen">
-          <b className="pick-name"><StudentLabel student={picked} /></b>
-          <button type="button" className="link-button" onClick={() => { onChange(""); setQuery("") }}>변경</button>
+          <b className="pick-name">
+            <StudentLabel student={picked} />
+          </b>
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              onChange("")
+              setQuery("")
+            }}
+          >
+            변경
+          </button>
         </span>
       </div>
     )
@@ -51,14 +67,33 @@ function StudentSearch({ students, value, onChange, focus = false }: {
     <div className="student-finder">
       <label>
         학생
-        <input ref={box} className="pick-search schedule-student" placeholder="이름이나 코드(2-1-07)" value={query} autoComplete="off" autoFocus={focus} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKey} />
+        <input
+          ref={box}
+          className="pick-search schedule-student"
+          placeholder="이름이나 코드(2-1-07)"
+          value={query}
+          autoComplete="off"
+          autoFocus={focus}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onKey}
+        />
       </label>
       {searching && (
         <ul className="pick-list">
           {matches.slice(0, SHOWN).map((one) => (
-            <li key={one.id}><button type="button" className="link-button" onClick={() => onChange(String(one.id))}><StudentLabel student={one} /></button></li>
+            <li key={one.id}>
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => onChange(String(one.id))}
+              >
+                <StudentLabel student={one} />
+              </button>
+            </li>
           ))}
-          {matches.length > SHOWN && <li className="muted">학생이 더 있습니다. 이름을 더 적어 주세요</li>}
+          {matches.length > SHOWN && (
+            <li className="muted">학생이 더 있습니다. 이름을 더 적어 주세요</li>
+          )}
           {matches.length === 0 && <li className="muted">맞는 학생이 없습니다.</li>}
         </ul>
       )}

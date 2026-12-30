@@ -1,60 +1,54 @@
-
 import { useEffect, useId, useRef, useState, type SubmitEvent, type ReactNode } from "react"
 
-import { ApiError, createNote, getNeisTypes, updateNote, updateSchedule, writeScheduleLog } from "../api"
+import {
+  ApiError,
+  createNote,
+  getNeisTypes,
+  updateNote,
+  updateSchedule,
+  writeScheduleLog,
+} from "../api"
 import { nowISO } from "../format"
 import { NOTE_KIND_LABEL, NOTE_METHOD_LABEL } from "../labels"
 import { confirmLeave, useDraft } from "../draft"
+import {
+  defaultMethod,
+  lastMinutes,
+  lastNeisType,
+  LOG_EXAMPLE,
+  mentionsNeisField,
+  MINUTE_CHOICES,
+  namesInLine,
+  PLAN_EXAMPLE,
+} from "../notes"
 import AiDraft from "./AiDraft"
-import { LOG_EXAMPLE, PLAN_EXAMPLE } from "./LogForm"
 import type { DraftOut, NeisTypes, NoteKind, NoteMethod, NoteOut } from "../types"
 
-const MINUTE_CHOICES = [10, 20, 30, 45, 50, 60] // 분. 그 밖의 값은 '직접'으로 적는다
 // 분. 같은 대상의 지난 일지가 있으면 그 값을 쓴다
-const DEFAULT_MINUTES: Record<NoteKind, number> = { student: 45, guardian: 20, teacher: 20, other: 20 }
-// "2-1-07" 형식. 날짜(2026-11-05)는 빼기 위해 앞뒤에 숫자가 없는 것만 찾는다
-const SEAT_CODE = /(?<!\d)\d-\d{1,2}-\d{1,2}(?!\d)/
-const CLASS_WORDS = /\d학년 ?\d{1,2}반/ // "2학년 1반" 형식
-// "하루가"처럼 성을 뺀 이름을 찾는다. "하루 종일"과 구분하려고 조사가 붙은 것만 본다
-const PARTICLES = "(가|이|는|은|을|를|와|과|의|에게|도|랑)"
-// 서버의 422 문구에 이 낱말이 있으면 접힌 나이스 칸을 펼친다
-const NEIS_FIELD_WORDS = ["걸린 시간", "나이스 한 줄", "상담구분", "방법을"]
-
-// 보호자 상담은 전화가 많다
-function defaultMethod(kind: NoteKind): NoteMethod {
-  return kind === "guardian" ? "phone" : "in_person"
+const DEFAULT_MINUTES: Record<NoteKind, number> = {
+  student: 45,
+  guardian: 20,
+  teacher: 20,
+  other: 20,
 }
 
-// 새 일지의 기본값으로 같은 대상의 지난 일지 값을 쓴다. 케이스 없이 적은 짧은 기록은 제외한다
-function lastMinutes(history: NoteOut[], kind: NoteKind): number {
-  return history.find((note) => note.kind === kind && !note.pre_intake && note.minutes !== null)?.minutes ?? DEFAULT_MINUTES[kind]
-}
-
-function lastNeisType(history: NoteOut[], kind: NoteKind): string {
-  return history.find((note) => note.kind === kind && !note.pre_intake && note.neis_type !== null)?.neis_type ?? ""
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-}
-
-// 나이스에 올리는 문장에 학생 이름이나 학번이 있는지 찾는다. 경고만 하고 저장은 막지 않는다
-export function namesInLine(line: string, studentName: string | undefined): boolean {
-  if (SEAT_CODE.test(line) || CLASS_WORDS.test(line)) {
-    return true
-  }
-  if (!studentName || studentName.length < 2) {
-    return false
-  }
-  if (line.includes(studentName)) {
-    return true
-  }
-  const given = studentName.length >= 3 ? studentName.slice(1) : studentName // 성을 뺀 이름
-  return new RegExp(escapeRegExp(given) + PARTICLES).test(line)
+function defaultMinutes(history: NoteOut[], kind: NoteKind): number {
+  return lastMinutes(history, kind) ?? DEFAULT_MINUTES[kind]
 }
 
 // 상담일지를 쓰고 고치는 양식. note가 있으면 그 일지를 고친다
-function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, initialKind, scheduleId, aside, onSaved, onCancel }: {
+function NoteForm({
+  caseId,
+  note,
+  history = [],
+  studentName,
+  initialHeldAt,
+  initialKind,
+  scheduleId,
+  aside,
+  onSaved,
+  onCancel,
+}: {
   caseId: string
   scheduleId?: number // 예정 일정에 쓰는 일지면 그 일정의 번호
   note?: NoteOut
@@ -66,12 +60,28 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
   onSaved: (saved: NoteOut) => void
   onCancel?: () => void
 }) {
-  const firstKind: NoteKind = note ? note.kind : initialKind ?? "student"
+  const firstKind: NoteKind = note ? note.kind : (initialKind ?? "student")
   const initial = note
-    ? { heldAt: note.held_at.slice(0, 16), kind: note.kind, content: note.content, nextPlan: note.next_plan || "",
-        method: note.method, minutes: note.minutes, neisType: note.neis_type ?? "", neisLine: note.neis_line ?? "" }
-    : { heldAt: initialHeldAt ? initialHeldAt.slice(0, 16) : nowISO(), kind: firstKind, content: "", nextPlan: "",
-        method: defaultMethod(firstKind), minutes: lastMinutes(history, firstKind), neisType: lastNeisType(history, firstKind), neisLine: "" }
+    ? {
+        heldAt: note.held_at.slice(0, 16),
+        kind: note.kind,
+        content: note.content,
+        nextPlan: note.next_plan || "",
+        method: note.method,
+        minutes: note.minutes,
+        neisType: note.neis_type ?? "",
+        neisLine: note.neis_line ?? "",
+      }
+    : {
+        heldAt: initialHeldAt ? initialHeldAt.slice(0, 16) : nowISO(),
+        kind: firstKind,
+        content: "",
+        nextPlan: "",
+        method: defaultMethod(firstKind),
+        minutes: defaultMinutes(history, firstKind),
+        neisType: lastNeisType(history, firstKind),
+        neisLine: "",
+      }
   const contentRef = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (initialHeldAt) {
@@ -97,7 +107,11 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
 
   useEffect(() => {
     if (neisOpen && neisTypes === null) {
-      getNeisTypes().then(setNeisTypes).catch(() => setNeisError("상담구분 목록을 불러오지 못했습니다. 잠시 뒤 '변경'을 다시 눌러 주세요."))
+      getNeisTypes()
+        .then(setNeisTypes)
+        .catch(() =>
+          setNeisError("상담구분 목록을 불러오지 못했습니다. 잠시 뒤 '변경'을 다시 눌러 주세요."),
+        )
     }
   }, [neisOpen, neisTypes])
 
@@ -106,16 +120,24 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
     if (!methodTouched) {
       setMethod(defaultMethod(value))
     }
-    if (minutes === lastMinutes(history, kind)) {
-      setMinutes(lastMinutes(history, value))
+    if (minutes === defaultMinutes(history, kind)) {
+      setMinutes(defaultMinutes(history, value))
     }
-    setNeisType(note ? (value === note.kind ? note.neis_type ?? "" : "") : lastNeisType(history, value))
+    setNeisType(
+      note ? (value === note.kind ? (note.neis_type ?? "") : "") : lastNeisType(history, value),
+    )
     setKind(value)
   }
 
   const dirty = note
-    ? content !== note.content || nextPlan !== (note.next_plan || "") || heldAt !== note.held_at.slice(0, 16) || kind !== note.kind
-      || method !== note.method || minutes !== note.minutes || neisType !== (note.neis_type ?? "") || neisLine !== (note.neis_line ?? "")
+    ? content !== note.content ||
+      nextPlan !== (note.next_plan || "") ||
+      heldAt !== note.held_at.slice(0, 16) ||
+      kind !== note.kind ||
+      method !== note.method ||
+      minutes !== note.minutes ||
+      neisType !== (note.neis_type ?? "") ||
+      neisLine !== (note.neis_line ?? "")
     : content.trim() !== "" || nextPlan.trim() !== "" || neisLine.trim() !== ""
   useDraft(dirty)
 
@@ -127,22 +149,47 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
       let saved: NoteOut
       if (note) {
         // null은 '바꾸지 않음'이라 지운 칸은 빈 문자열로 보낸다
-        saved = await updateNote(note.id, { held_at: heldAt, kind, content, next_plan: nextPlan, method, minutes, neis_type: neisType, neis_line: neisLine.trim() })
+        saved = await updateNote(note.id, {
+          held_at: heldAt,
+          kind,
+          content,
+          next_plan: nextPlan,
+          method,
+          minutes,
+          neis_type: neisType,
+          neis_line: neisLine.trim(),
+        })
       } else if (scheduleId !== undefined) {
         // 일시나 대상을 고쳤으면 일정을 먼저 맞춘 뒤 일지를 붙인다
         if (heldAt !== (initialHeldAt ?? "") || kind !== (initialKind ?? "student")) {
           await updateSchedule(scheduleId, { starts_at: heldAt, relation: kind })
         }
-        saved = await writeScheduleLog(scheduleId, { content, next_plan: nextPlan || null, method, minutes, neis_type: neisType || null, neis_line: neisLine.trim() || null })
+        saved = await writeScheduleLog(scheduleId, {
+          content,
+          next_plan: nextPlan || null,
+          method,
+          minutes,
+          neis_type: neisType || null,
+          neis_line: neisLine.trim() || null,
+        })
       } else {
-        saved = await createNote(caseId, { held_at: heldAt, kind, content, next_plan: nextPlan || null, method, minutes, neis_type: neisType || null, neis_line: neisLine.trim() || null })
+        saved = await createNote(caseId, {
+          held_at: heldAt,
+          kind,
+          content,
+          next_plan: nextPlan || null,
+          method,
+          minutes,
+          neis_type: neisType || null,
+          neis_line: neisLine.trim() || null,
+        })
         setContent("")
         setNextPlan("")
         setNeisLine("")
         setKind("student") // 보호자 상담이 이어서 잘못 저장되지 않게 학생으로 되돌린다
         setMethod(defaultMethod("student"))
         setMethodTouched(false)
-        setMinutes(lastMinutes([saved, ...history], "student"))
+        setMinutes(defaultMinutes([saved, ...history], "student"))
         setNeisType(lastNeisType([saved, ...history], "student"))
         setNeisOpen(false)
       }
@@ -150,7 +197,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."
       setError(message)
-      if (NEIS_FIELD_WORDS.some((word) => message.includes(word))) {
+      if (mentionsNeisField(message)) {
         setNeisOpen(true) // 서버가 거절한 칸이 보이게 펼친다
       }
     } finally {
@@ -165,18 +212,24 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
     contentRef.current?.focus()
   }
 
-  const lineWarning = neisLine && namesInLine(neisLine, studentName)
-    ? "간결 일지에는 이름이나 학년반을 넣지 않습니다."
-    : ""
+  const lineWarning =
+    neisLine && namesInLine(neisLine, studentName)
+      ? "간결 일지에는 이름이나 학년반을 넣지 않습니다."
+      : ""
   const blocked = note !== undefined && minutes === null // 상담 시간은 한번 적으면 비울 수 없다
   const typesForKind = neisTypes?.kinds[kind]?.types ?? []
   const group = neisTypes?.kinds[kind]?.group
-  const minutesText = blocked ? "시간을 비울 수 없습니다. 수정할 값을 적어 주세요" : minutes === null ? "시간 안 적음" : `${minutes}분`
-  const summary = kind === "other"
-    ? `${NOTE_METHOD_LABEL[method]} ${minutesText}, 나이스에 업로드하지 않음`
-    : `${NOTE_METHOD_LABEL[method]} ${minutesText}, ${neisType || "상담구분 없음"}, ${neisLine.trim() ? "간결 일지 적음" : "간결 일지 자동"}`
+  const minutesText = blocked
+    ? "시간을 비울 수 없습니다. 수정할 값을 적어 주세요"
+    : minutes === null
+      ? "시간 안 적음"
+      : `${minutes}분`
+  const summary =
+    kind === "other"
+      ? `${NOTE_METHOD_LABEL[method]} ${minutesText}, 나이스에 업로드하지 않음`
+      : `${NOTE_METHOD_LABEL[method]} ${minutesText}, ${neisType || "상담구분 없음"}, ${neisLine.trim() ? "간결 일지 적음" : "간결 일지 자동"}`
 
-    return (
+  return (
     <form className="note-form" onSubmit={handleSubmit}>
       <div className="note-form-head">
         <h3 id="note-edit-title">{note ? "상담일지 수정" : "상담일지 추가"}</h3>
@@ -195,7 +248,13 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
         <legend>관계</legend>
         {(Object.keys(NOTE_KIND_LABEL) as NoteKind[]).map((value) => (
           <label key={value}>
-            <input type="radio" name="kind" value={value} checked={kind === value} onChange={() => changeKind(value)} />
+            <input
+              type="radio"
+              name="kind"
+              value={value}
+              checked={kind === value}
+              onChange={() => changeKind(value)}
+            />
             {NOTE_KIND_LABEL[value]}
           </label>
         ))}
@@ -211,15 +270,32 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
           placeholder={LOG_EXAMPLE}
         />
       </label>
-      <AiDraft target={{ case_id: caseId, note_id: note?.id }} memo={content} kind={kind} neisType={neisType} disabled={saving} onApply={applyDraft} />
+      <AiDraft
+        target={{ case_id: caseId, note_id: note?.id }}
+        memo={content}
+        kind={kind}
+        neisType={neisType}
+        disabled={saving}
+        onApply={applyDraft}
+      />
       <label>
         다음 계획
-        <input value={nextPlan} onChange={(e) => setNextPlan(e.target.value)} placeholder={PLAN_EXAMPLE} />
+        <input
+          value={nextPlan}
+          onChange={(e) => setNextPlan(e.target.value)}
+          placeholder={PLAN_EXAMPLE}
+        />
       </label>
       <div className="note-neis-row">
         <span className="note-neis-label">나이스</span>
         <span className="note-neis-summary">{summary}</span>
-        <button type="button" className="link-button" aria-expanded={neisOpen} aria-controls={fieldsId} onClick={() => setNeisOpen(!neisOpen)}>
+        <button
+          type="button"
+          className="link-button"
+          aria-expanded={neisOpen}
+          aria-controls={fieldsId}
+          onClick={() => setNeisOpen(!neisOpen)}
+        >
           {neisOpen ? "접기" : "변경"}
         </button>
       </div>
@@ -227,27 +303,65 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
         <div className="note-neis-fields" id={fieldsId}>
           <label>
             방법
-            <select value={method} onChange={(e) => { setMethod(e.target.value as NoteMethod); setMethodTouched(true) }}>
-              {(Object.keys(NOTE_METHOD_LABEL) as NoteMethod[]).map((value) => <option key={value} value={value}>{NOTE_METHOD_LABEL[value]}</option>)}
+            <select
+              value={method}
+              onChange={(e) => {
+                setMethod(e.target.value as NoteMethod)
+                setMethodTouched(true)
+              }}
+            >
+              {(Object.keys(NOTE_METHOD_LABEL) as NoteMethod[]).map((value) => (
+                <option key={value} value={value}>
+                  {NOTE_METHOD_LABEL[value]}
+                </option>
+              ))}
             </select>
           </label>
           <fieldset className="note-minutes">
             <legend>상담 시간</legend>
             {MINUTE_CHOICES.map((choice) => (
-              <button key={choice} type="button" className="chip" aria-pressed={minutes === choice} onClick={() => setMinutes(choice)}>{choice}분</button>
+              <button
+                key={choice}
+                type="button"
+                className="chip"
+                aria-pressed={minutes === choice}
+                onClick={() => setMinutes(choice)}
+              >
+                {choice}분
+              </button>
             ))}
             <label className="note-minutes-own">
               직접
               {/* 1보다 작은 값은 적지 않은 것으로 본다 */}
-              <input type="number" min={1} max={600} value={minutes ?? ""} onChange={(e) => setMinutes(e.target.value !== "" && Number(e.target.value) >= 1 ? Number(e.target.value) : null)} />
+              <input
+                type="number"
+                min={1}
+                max={600}
+                value={minutes ?? ""}
+                onChange={(e) =>
+                  setMinutes(
+                    e.target.value !== "" && Number(e.target.value) >= 1
+                      ? Number(e.target.value)
+                      : null,
+                  )
+                }
+              />
             </label>
           </fieldset>
           {kind !== "other" ? (
             <label>
               상담구분{group ? ` (${group})` : ""}
-              <select value={neisType} onChange={(e) => setNeisType(e.target.value)} disabled={neisTypes === null}>
+              <select
+                value={neisType}
+                onChange={(e) => setNeisType(e.target.value)}
+                disabled={neisTypes === null}
+              >
                 <option value="">선택</option>
-                {typesForKind.map((value) => <option key={value} value={value}>{value}</option>)}
+                {typesForKind.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
               </select>
             </label>
           ) : (
@@ -255,16 +369,31 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
           )}
           <label>
             나이스용 간결 일지
-            <input value={neisLine} maxLength={200} onChange={(e) => setNeisLine(e.target.value)} placeholder="비우면 자동 입력" />
+            <input
+              value={neisLine}
+              maxLength={200}
+              onChange={(e) => setNeisLine(e.target.value)}
+              placeholder="비우면 자동 입력"
+            />
           </label>
           {neisError && <p className="form-error">{neisError}</p>}
         </div>
       )}
-      {lineWarning && <p className="note-neis-warn" role="status">{lineWarning}</p>}
+      {lineWarning && (
+        <p className="note-neis-warn" role="status">
+          {lineWarning}
+        </p>
+      )}
       {error && <p className="form-error">{error}</p>}
       <div className="note-form-buttons">
         {onCancel && (
-          <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel?.() }}>
+          <button
+            type="button"
+            className="line-button"
+            onClick={() => {
+              if (confirmLeave()) onCancel?.()
+            }}
+          >
             취소
           </button>
         )}

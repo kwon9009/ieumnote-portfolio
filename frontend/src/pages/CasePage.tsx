@@ -2,7 +2,16 @@ import { useEffect, useRef, useState, type SubmitEvent } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 
 import { CLASS_SESSION, HOME, RESULT, SCHEDULE, STUDENT_LIST, useGoBack } from "../back"
-import { ApiError, discardNote, getCase, getStudentRuns, getStudentSchedule, restoreNote, updateCase, updateSchedule } from "../api"
+import {
+  ApiError,
+  discardNote,
+  getCase,
+  getStudentRuns,
+  getStudentSchedule,
+  restoreNote,
+  updateCase,
+  updateSchedule,
+} from "../api"
 import Pager from "../components/Pager"
 import { pageCount } from "../paging"
 import CaseSheet from "../components/CaseSheet"
@@ -20,8 +29,26 @@ import { confirmLeave, useDraft } from "../draft"
 import StudentInfo from "../components/StudentInfo"
 import { clockText, dateText, nowISO, timeText, todayISO } from "../format"
 import RunHistory from "../components/RunHistory"
-import { CASE_SHEET_TITLE, FORMULATION_FIELDS, NOTE_HEAD_LABEL, NOTE_KIND_LABEL, NOTE_METHOD_LABEL, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL, TRANSCRIPT_LINK_LABEL } from "../labels"
-import type { CaseDetail, CaseUpdate, NoteOut, PrintSpan, RiskLevel, ScheduleItemOut, ScheduleStatus } from "../types"
+import {
+  CASE_SHEET_TITLE,
+  FORMULATION_FIELDS,
+  NOTE_HEAD_LABEL,
+  NOTE_KIND_LABEL,
+  NOTE_METHOD_LABEL,
+  RISK_LABEL,
+  SCHEDULE_KIND_LABEL,
+  STATUS_LABEL,
+  TRANSCRIPT_LINK_LABEL,
+} from "../labels"
+import type {
+  CaseDetail,
+  CaseUpdate,
+  NoteOut,
+  PrintSpan,
+  RiskLevel,
+  ScheduleItemOut,
+  ScheduleStatus,
+} from "../types"
 
 const NOTES_PAGE = 10 // 한 페이지의 일지 수
 
@@ -41,7 +68,10 @@ function CaseView({ caseId }: { caseId: string }) {
   const scheduleId = searchParams.get("schedule")
   const scheduleAt = searchParams.get("at") // 그 일정의 시각. 새 일지의 상담 일시로 쓴다
   const kindParam = searchParams.get("kind")
-  const noteKind = kindParam === "guardian" || kindParam === "teacher" || kindParam === "other" ? kindParam : undefined
+  const noteKind =
+    kindParam === "guardian" || kindParam === "teacher" || kindParam === "other"
+      ? kindParam
+      : undefined
   const [detail, setDetail] = useState<CaseDetail | null>(null) // null이면 불러오는 중
   const [editingStudent, setEditingStudent] = useState(false)
   const [error, setError] = useState("")
@@ -79,8 +109,13 @@ function CaseView({ caseId }: { caseId: string }) {
       return
     }
     getStudentSchedule(studentId)
-      .then((items) => { setUpcoming(items); setUpcomingError("") })
-      .catch((err) => setUpcomingError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."))
+      .then((items) => {
+        setUpcoming(items)
+        setUpcomingError("")
+      })
+      .catch((err) =>
+        setUpcomingError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."),
+      )
   }, [studentId, scheduleCount])
 
   // 모레부터의 일정은 홈에 보이지 않아 여기서도 취소할 수 있게 한다
@@ -188,30 +223,69 @@ function CaseView({ caseId }: { caseId: string }) {
   // 접수 전 기록도 포함한다
   const lastSessionAt = detail.notes.find((note) => note.kind === "student")?.held_at ?? null
   // 없으면 -1
-  const revealIndex = revealId === null ? -1 : detail.notes.findIndex((note) => note.id === revealId)
+  const revealIndex =
+    revealId === null ? -1 : detail.notes.findIndex((note) => note.id === revealId)
   const notesCount = pageCount(detail.notes.length, NOTES_PAGE)
   // 일지를 지워 페이지가 없어졌으면 마지막 페이지로
-  const notesNow = Math.min(revealIndex >= 0 ? Math.floor(revealIndex / NOTES_PAGE) : notesPage, notesCount - 1)
-  const target: LogTarget | undefined = scheduleId === null ? undefined : { id: Number(scheduleId), starts_at: scheduleAt ?? nowISO(), relation: noteKind ?? "student" }
+  const notesNow = Math.min(
+    revealIndex >= 0 ? Math.floor(revealIndex / NOTES_PAGE) : notesPage,
+    notesCount - 1,
+  )
+  const target: LogTarget | undefined =
+    scheduleId === null
+      ? undefined
+      : {
+          id: Number(scheduleId),
+          starts_at: scheduleAt ?? nowISO(),
+          relation: noteKind ?? "student",
+        }
 
   return (
     <section className="case case-wide">
-      <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
+      <button type="button" className="link-button" onClick={() => goBack()}>
+        ← 돌아가기
+      </button>
       {/* 인쇄할 때만 보이는 서류 */}
-      <CaseSheet student={detail.student} detail={detail} upcoming={upcoming} notes={detail.notes} sessions={sessions} span={printSpan} formulation={printFormulation} />
+      <CaseSheet
+        student={detail.student}
+        detail={detail}
+        upcoming={upcoming}
+        notes={detail.notes}
+        sessions={sessions}
+        span={printSpan}
+        formulation={printFormulation}
+      />
 
       <div className="case-head">
         <h2>{detail.student.name}</h2>
         <span className="muted student-seat">{detail.student.display_code}</span>
         <StatusTag student={detail.student} />
-        {detail.case_no && <span className="muted case-no">{detail.case_no}</span>}  {/* 나이스 상담제목과 서식에 쓰는 번호 */}
+        {detail.case_no && <span className="muted case-no">{detail.case_no}</span>}{" "}
+        {/* 나이스 상담제목과 서식에 쓰는 번호 */}
         <ConcernTag student={detail.student} />
         <NoteGap student={detail.student} lastNoteAt={lastSessionAt} today={todayISO()} full />
         <ConsentTag student={detail.student} />
-        <button type="button" className="line-button student-info-button" aria-expanded={editingStudent} onClick={() => setEditingStudent((open) => !open)}>학생 정보</button>
-        <PrintRange seal={CASE_SHEET_TITLE} onSpan={setPrintSpan} onFormulation={FORMULATION_FIELDS.some(([key]) => (detail.formulation?.[key] ?? "").trim() !== "") ? setPrintFormulation : undefined} />
+        <button
+          type="button"
+          className="line-button student-info-button"
+          aria-expanded={editingStudent}
+          onClick={() => setEditingStudent((open) => !open)}
+        >
+          학생 정보
+        </button>
+        <PrintRange
+          seal={CASE_SHEET_TITLE}
+          onSpan={setPrintSpan}
+          onFormulation={
+            FORMULATION_FIELDS.some(([key]) => (detail.formulation?.[key] ?? "").trim() !== "")
+              ? setPrintFormulation
+              : undefined
+          }
+        />
         {closed ? (
-          <span className="risk" data-risk={detail.risk_level}>{RISK_LABEL[detail.risk_level]}</span>
+          <span className="risk" data-risk={detail.risk_level}>
+            {RISK_LABEL[detail.risk_level]}
+          </span>
         ) : (
           <select
             className="risk risk-select"
@@ -222,20 +296,41 @@ function CaseView({ caseId }: { caseId: string }) {
             onChange={(e) => change({ risk_level: e.target.value as RiskLevel })}
           >
             {(Object.keys(RISK_LABEL) as RiskLevel[]).map((level) => (
-              <option key={level} value={level}>{RISK_LABEL[level]}</option>
+              <option key={level} value={level}>
+                {RISK_LABEL[level]}
+              </option>
             ))}
           </select>
         )}
-        <Link className="fill-button start-assessment" to={`/assess?student=${detail.student.id}`}>검사 시작</Link>
+        <Link className="fill-button start-assessment" to={`/assess?student=${detail.student.id}`}>
+          검사 시작
+        </Link>
       </div>
       {editingStudent && (
         // 학생 정보는 종결한 케이스에서도 고칠 수 있다
-        <Modal labelledBy="student-info-title" onClose={() => setEditingStudent(false)} className="form-modal">
+        <Modal
+          labelledBy="student-info-title"
+          onClose={() => setEditingStudent(false)}
+          className="form-modal"
+        >
           <StudentInfo
             titleId="student-info-title"
             studentId={detail.student.id}
-            onSaved={(saved) => { setDetail((current) => (current === null ? current : { ...current, student: { ...current.student, ...saved } })); setEditingStudent(false) }}
-            onChanged={(saved) => setDetail((current) => (current === null ? current : { ...current, student: { ...current.student, ...saved } }))}
+            onSaved={(saved) => {
+              setDetail((current) =>
+                current === null
+                  ? current
+                  : { ...current, student: { ...current.student, ...saved } },
+              )
+              setEditingStudent(false)
+            }}
+            onChanged={(saved) =>
+              setDetail((current) =>
+                current === null
+                  ? current
+                  : { ...current, student: { ...current.student, ...saved } },
+              )
+            }
             onClose={() => setEditingStudent(false)}
           />
         </Modal>
@@ -251,13 +346,38 @@ function CaseView({ caseId }: { caseId: string }) {
               </>
             ) : (
               <>
-                <span><b className="case-status">{STATUS_LABEL.open}</b>, {dateText(detail.opened_at, todayISO())} 시작</span>
-                <span className="case-meta-action"><button type="button" className="line-button" onClick={() => setClosing(true)} disabled={busy || closing}>종결</button></span>
+                <span>
+                  <b className="case-status">{STATUS_LABEL.open}</b>,{" "}
+                  {dateText(detail.opened_at, todayISO())} 시작
+                </span>
+                <span className="case-meta-action">
+                  <button
+                    type="button"
+                    className="line-button"
+                    onClick={() => setClosing(true)}
+                    disabled={busy || closing}
+                  >
+                    종결
+                  </button>
+                </span>
               </>
             )}
           </p>
-          <Formulation caseId={detail.id} value={detail.formulation} readOnly={closed} onSaved={(saved) => setDetail((current) => (current === null ? current : { ...current, formulation: saved.formulation }))} />
-          {detail.summary && <Clamp lines={3} className="muted case-summary">{detail.summary}</Clamp>}
+          <Formulation
+            caseId={detail.id}
+            value={detail.formulation}
+            readOnly={closed}
+            onSaved={(saved) =>
+              setDetail((current) =>
+                current === null ? current : { ...current, formulation: saved.formulation },
+              )
+            }
+          />
+          {detail.summary && (
+            <Clamp lines={3} className="muted case-summary">
+              {detail.summary}
+            </Clamp>
+          )}
           {!closed && (upcoming !== null || upcomingError !== "") && (
             <div className="case-next">
               <span>다음 일정</span>
@@ -266,14 +386,27 @@ function CaseView({ caseId }: { caseId: string }) {
                   {upcoming.map((item) => (
                     <li key={item.id}>
                       <span>
-                        {dateText(item.starts_at, todayISO())} {clockText(item.starts_at)} {SCHEDULE_KIND_LABEL[item.kind] ?? item.kind}
+                        {dateText(item.starts_at, todayISO())} {clockText(item.starts_at)}{" "}
+                        {SCHEDULE_KIND_LABEL[item.kind] ?? item.kind}
                         {item.assessment_name && `, ${item.assessment_name}`}
                         {item.note && `, ${item.note}`}
                       </span>
                       {item.starts_at.slice(0, 16) <= nowISO() && (
-                        <button type="button" className="line-button" onClick={() => changeSchedule(item, "done")}>완료</button>
+                        <button
+                          type="button"
+                          className="line-button"
+                          onClick={() => changeSchedule(item, "done")}
+                        >
+                          완료
+                        </button>
                       )}
-                      <button type="button" className="line-button" onClick={() => changeSchedule(item, "cancelled")}>취소</button>
+                      <button
+                        type="button"
+                        className="line-button"
+                        onClick={() => changeSchedule(item, "cancelled")}
+                      >
+                        취소
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -286,7 +419,11 @@ function CaseView({ caseId }: { caseId: string }) {
           {saveError && <p className="form-error">{saveError}</p>}
 
           {closing && (
-            <Modal labelledBy="case-close-title" onClose={() => setClosing(false)} className="form-modal">
+            <Modal
+              labelledBy="case-close-title"
+              onClose={() => setClosing(false)}
+              className="form-modal"
+            >
               <CloseForm
                 initial={detail.summary ?? ""}
                 busy={busy}
@@ -302,15 +439,37 @@ function CaseView({ caseId }: { caseId: string }) {
 
           <div className="notes-head">
             <h3>상담일지</h3>
-            <button type="button" className="line-button" onClick={() => setLogOpen(true)}>상담일지 추가</button>
+            <button type="button" className="line-button" onClick={() => setLogOpen(true)}>
+              상담일지 추가
+            </button>
           </div>
           {(logOpen || scheduleId !== null) && (
             <Modal labelledBy="log-form-title" onClose={closeLog} className="form-modal">
               {closed ? (
-                <LogForm key="restart" titleId="log-form-title" fixedStudent={detail.student} schedule={target} onSaved={() => { setLogOpen(false); restarted() }} onCancel={closeLog} />
+                <LogForm
+                  key="restart"
+                  titleId="log-form-title"
+                  fixedStudent={detail.student}
+                  schedule={target}
+                  onSaved={() => {
+                    setLogOpen(false)
+                    restarted()
+                  }}
+                  onCancel={closeLog}
+                />
               ) : (
-                <LogForm key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`} titleId="log-form-title" fixedStudent={detail.student} history={detail.notes}
-                  schedule={target} onSaved={(result) => { setLogOpen(false); logSaved(result) }} onCancel={closeLog} />
+                <LogForm
+                  key={`${scheduleAt ?? "new"}-${noteKind ?? "student"}`}
+                  titleId="log-form-title"
+                  fixedStudent={detail.student}
+                  history={detail.notes}
+                  schedule={target}
+                  onSaved={(result) => {
+                    setLogOpen(false)
+                    logSaved(result)
+                  }}
+                  onCancel={closeLog}
+                />
               )}
             </Modal>
           )}
@@ -321,21 +480,41 @@ function CaseView({ caseId }: { caseId: string }) {
             <div className="notes-pages" ref={notesTop} tabIndex={-1}>
               <ul className="note-list">
                 {detail.notes.map((note, index) => (
-                  <NoteItem key={note.id} studentName={detail.student.name}
-                  caseId={caseId}
-                  note={note}
-                  session={sessions.includes(note) ? sessions.length - sessions.indexOf(note) : null}
-                  readOnly={closed}
-                  hidden={Math.floor(index / NOTES_PAGE) !== notesNow}
-                  onSaved={noteChanged}
-                  onChanged={reload}
+                  <NoteItem
+                    key={note.id}
+                    studentName={detail.student.name}
+                    caseId={caseId}
+                    note={note}
+                    session={
+                      sessions.includes(note) ? sessions.length - sessions.indexOf(note) : null
+                    }
+                    readOnly={closed}
+                    hidden={Math.floor(index / NOTES_PAGE) !== notesNow}
+                    onSaved={noteChanged}
+                    onChanged={reload}
                   />
                 ))}
               </ul>
-              <Pager page={notesNow} count={notesCount} onPage={(next) => { setRevealId(null); setNotesPage(next) }} label="상담일지 쪽" top={notesTop} />
+              <Pager
+                page={notesNow}
+                count={notesCount}
+                onPage={(next) => {
+                  setRevealId(null)
+                  setNotesPage(next)
+                }}
+                label="상담일지 쪽"
+                top={notesTop}
+              />
             </div>
           )}
-          {detail.discarded_notes.length > 0 && <DiscardedNotes notes={detail.discarded_notes} readOnly={closed} onChanged={reload} onRestored={noteChanged} />}
+          {detail.discarded_notes.length > 0 && (
+            <DiscardedNotes
+              notes={detail.discarded_notes}
+              readOnly={closed}
+              onChanged={reload}
+              onRestored={noteChanged}
+            />
+          )}
         </div>
         {/* 검사는 케이스가 아니라 학생에게 붙는다 */}
         <div className="case-side">
@@ -347,7 +526,12 @@ function CaseView({ caseId }: { caseId: string }) {
 }
 
 // 종결 양식. 접수할 때 적은 사유가 요약에 미리 들어 있다
-function CloseForm({ initial, busy, onCancel, onClose }: {
+function CloseForm({
+  initial,
+  busy,
+  onCancel,
+  onClose,
+}: {
   initial: string
   busy: boolean
   onCancel: () => void
@@ -366,12 +550,29 @@ function CloseForm({ initial, busy, onCancel, onClose }: {
       <h3 id="case-close-title">종결</h3>
       <label>
         종결 요약
-        <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={3} maxLength={500} placeholder="예: 8회기 진행. 수면이 안정되고 결석이 줄어 종결. 보호자와 통화로 확인" />
+        <textarea
+          value={summary}
+          onChange={(e) => setSummary(e.target.value)}
+          rows={3}
+          maxLength={500}
+          placeholder="예: 8회기 진행. 수면이 안정되고 결석이 줄어 종결. 보호자와 통화로 확인"
+        />
       </label>
       <p className="muted">종결 후에는 읽기만 할 수 있습니다.</p>
       <div className="note-form-buttons">
-        <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={busy}>취소</button>
-        <button type="submit" className="fill-button" disabled={busy}>{busy ? "저장 중…" : "종결"}</button>
+        <button
+          type="button"
+          className="line-button"
+          onClick={() => {
+            if (confirmLeave()) onCancel()
+          }}
+          disabled={busy}
+        >
+          취소
+        </button>
+        <button type="submit" className="fill-button" disabled={busy}>
+          {busy ? "저장 중…" : "종결"}
+        </button>
       </div>
     </form>
   )
@@ -383,14 +584,26 @@ function neisSummary(note: NoteOut): { text: string; empty: boolean } {
   if (empty) {
     return { text: "나이스 칸 비어 있음", empty }
   }
-  const parts = [NOTE_METHOD_LABEL[note.method], note.minutes === null ? "시간 안 적음" : `${note.minutes}분`]
+  const parts = [
+    NOTE_METHOD_LABEL[note.method],
+    note.minutes === null ? "시간 안 적음" : `${note.minutes}분`,
+  ]
   if (note.kind !== "other") {
     parts.push(note.neis_type ?? "상담구분 없음")
   }
   if (note.neis_line) {
     parts.push(note.neis_line)
   }
-  return { text: note.kind === "other" ? `나이스에 업로드하지 않음, ${parts.join(" ")}` : `나이스 ${parts[0]} ${parts[1]}${parts.slice(2).map((one) => `, ${one}`).join("")}`, empty }
+  return {
+    text:
+      note.kind === "other"
+        ? `나이스에 업로드하지 않음, ${parts.join(" ")}`
+        : `나이스 ${parts[0]} ${parts[1]}${parts
+            .slice(2)
+            .map((one) => `, ${one}`)
+            .join("")}`,
+    empty,
+  }
 }
 
 // 학생 상담은 "3회기", 그 밖의 상담과 접수 전 기록은 대상의 이름
@@ -404,7 +617,16 @@ function noteHead(note: NoteOut, session: number | null): string {
   return NOTE_HEAD_LABEL[note.kind]
 }
 
-function NoteItem({ caseId, note, session, studentName, readOnly, hidden, onSaved, onChanged }: {
+function NoteItem({
+  caseId,
+  note,
+  session,
+  studentName,
+  readOnly,
+  hidden,
+  onSaved,
+  onChanged,
+}: {
   caseId: string
   note: NoteOut
   session: number | null // 학생 상담이 아니면 null
@@ -436,28 +658,53 @@ function NoteItem({ caseId, note, session, studentName, readOnly, hidden, onSave
   }
 
   return (
-    <li className="note" data-kind={note.kind} data-pre-intake={note.pre_intake || undefined} tabIndex={-1}>
+    <li
+      className="note"
+      data-kind={note.kind}
+      data-pre-intake={note.pre_intake || undefined}
+      tabIndex={-1}
+    >
       <div className="note-when">
         {dateText(note.held_at, todayISO())} {timeText(note.held_at)}, {noteHead(note, session)}
       </div>
       {!readOnly && (
         <div className="note-actions">
-          <button type="button" className="line-button" onClick={() => setEditing(true)}>수정</button>
-          <button type="button" className="line-button" onClick={handleDelete}>삭제</button>
+          <button type="button" className="line-button" onClick={() => setEditing(true)}>
+            수정
+          </button>
+          <button type="button" className="line-button" onClick={handleDelete}>
+            삭제
+          </button>
           {/* 축어록은 회기마다 하나. 접수 전 기록에는 두지 않는다 */}
           {!note.pre_intake && (
-            <Link to={`/notes/${note.id}/transcript`} className="line-button note-transcript" data-status={note.transcript_status ?? undefined}>
+            <Link
+              to={`/notes/${note.id}/transcript`}
+              className="line-button note-transcript"
+              data-status={note.transcript_status ?? undefined}
+            >
               {note.transcript_status ? TRANSCRIPT_LINK_LABEL[note.transcript_status] : "축어록"}
             </Link>
           )}
         </div>
       )}
-      <Clamp lines={6} className="note-content">{note.content}</Clamp>
-      {note.next_plan && <Clamp lines={2} className="note-plan">다음 계획: {note.next_plan}</Clamp>}
-      <p className="note-neis" data-empty={neisSummary(note).empty}>{neisSummary(note).text}</p>
+      <Clamp lines={6} className="note-content">
+        {note.content}
+      </Clamp>
+      {note.next_plan && (
+        <Clamp lines={2} className="note-plan">
+          다음 계획: {note.next_plan}
+        </Clamp>
+      )}
+      <p className="note-neis" data-empty={neisSummary(note).empty}>
+        {neisSummary(note).text}
+      </p>
       {error && <p className="form-error">{error}</p>}
       {editing && !readOnly && (
-        <Modal labelledBy="note-edit-title" onClose={() => setEditing(false)} className="form-modal">
+        <Modal
+          labelledBy="note-edit-title"
+          onClose={() => setEditing(false)}
+          className="form-modal"
+        >
           <NoteForm
             caseId={caseId}
             note={note}
@@ -475,7 +722,12 @@ function NoteItem({ caseId, note, session, studentName, readOnly, hidden, onSave
 }
 
 // 지운 일지는 실제로 삭제하지 않고 폐기 대기로 남긴다(공공기록물 관리에 관한 법률 제27조)
-function DiscardedNotes({ notes, readOnly, onChanged, onRestored }: {
+function DiscardedNotes({
+  notes,
+  readOnly,
+  onChanged,
+  onRestored,
+}: {
   notes: NoteOut[]
   readOnly: boolean
   onChanged: () => void
@@ -504,7 +756,13 @@ function DiscardedNotes({ notes, readOnly, onChanged, onRestored }: {
 
   return (
     <div className="discarded-notes">
-      <button type="button" className="link-button" aria-expanded={open} aria-controls="discarded-notes" onClick={() => setOpen(!open)}>
+      <button
+        type="button"
+        className="link-button"
+        aria-expanded={open}
+        aria-controls="discarded-notes"
+        onClick={() => setOpen(!open)}
+      >
         {open ? "삭제한 일지 접기" : "삭제한 일지 보기"}
       </button>
       {open && (
@@ -512,14 +770,25 @@ function DiscardedNotes({ notes, readOnly, onChanged, onRestored }: {
           {notes.map((note) => (
             <li key={note.id} className="note note-discarded" data-kind={note.kind}>
               <div className="note-when">
-                {dateText(note.held_at, todayISO())} {timeText(note.held_at)}, {noteHead(note, null)}{note.discarded_at && `, ${dateText(note.discarded_at, todayISO())} 삭제`}
+                {dateText(note.held_at, todayISO())} {timeText(note.held_at)},{" "}
+                {noteHead(note, null)}
+                {note.discarded_at && `, ${dateText(note.discarded_at, todayISO())} 삭제`}
               </div>
               {!readOnly && (
                 <div className="note-actions">
-                  <button type="button" className="line-button" disabled={busy} onClick={() => restore(note)}>복원</button>
+                  <button
+                    type="button"
+                    className="line-button"
+                    disabled={busy}
+                    onClick={() => restore(note)}
+                  >
+                    복원
+                  </button>
                 </div>
               )}
-              <Clamp lines={6} className="note-content">{note.content}</Clamp>
+              <Clamp lines={6} className="note-content">
+                {note.content}
+              </Clamp>
             </li>
           ))}
         </ul>

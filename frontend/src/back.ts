@@ -5,7 +5,17 @@ import { useLocation, useNavigate } from "react-router"
 // 바로 앞 화면이 부모가 아니면 정해 둔 기본 화면으로 간다
 const KEY = "ieumnote.trail"
 const MAX = 40
-const TRANSIENT = [/^\/assess(\/class)?(\?|$)/, /^\/runs\/\d+\/(paper|take|code)(\?|$)/, /^\/login/, /^\/setup/, /^\/restore/, /^\/forms\//, /^\/students\/new(\?|$)/, /^\/go/, /^\/take/]
+const TRANSIENT = [
+  /^\/assess(\/class)?(\?|$)/,
+  /^\/runs\/\d+\/(paper|take|code)(\?|$)/,
+  /^\/login/,
+  /^\/setup/,
+  /^\/restore/,
+  /^\/forms\//,
+  /^\/students\/new(\?|$)/,
+  /^\/go/,
+  /^\/take/,
+]
 
 export const HOME = /^\/(\?|$)/
 export const STUDENT_LIST = /^\/students(\?|$)/
@@ -61,16 +71,22 @@ export function previousStop(current: string, parents: RegExp[]): string | null 
   return null
 }
 
-export function useGoBack(parents: RegExp[], fallback: string): (options?: { replace?: boolean }) => void {
+export function useGoBack(
+  parents: RegExp[],
+  fallback: string,
+): (options?: { replace?: boolean }) => void {
   const navigate = useNavigate()
   const location = useLocation()
-  return useCallback((options?: { replace?: boolean }) => {
-    const current = location.pathname + location.search
-    const target = previousStop(current, parents) ?? fallback
-    const list = read()
-    const at = list.lastIndexOf(target)
-    // 돌아간 화면 뒤의 기록은 지운다
-    write(at >= 0 ? list.slice(0, at + 1) : list.filter((path) => path !== current))
-    navigate(target, { replace: options?.replace === true })
-  }, [navigate, location.pathname, location.search, parents, fallback])
+  return useCallback(
+    (options?: { replace?: boolean }) => {
+      const current = location.pathname + location.search
+      const target = previousStop(current, parents) ?? fallback
+      const list = read()
+      const at = list.lastIndexOf(target)
+      // 돌아간 화면 뒤의 기록은 지운다
+      write(at >= 0 ? list.slice(0, at + 1) : list.filter((path) => path !== current))
+      navigate(target, { replace: options?.replace === true })
+    },
+    [navigate, location.pathname, location.search, parents, fallback],
+  )
 }

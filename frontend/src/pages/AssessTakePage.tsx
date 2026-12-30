@@ -1,7 +1,23 @@
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react"
 import { Navigate, useNavigate, useParams } from "react-router"
 
-import { ApiError, clearTakeToken, enterTrial, getMe, getRunForm, getSavedEmail, getTakeToken, login, saveAnswer, saveGate, submitRun, takeAnswer, takeForm, takeStatus, takeSubmit } from "../api"
+import {
+  ApiError,
+  clearTakeToken,
+  enterTrial,
+  getMe,
+  getRunForm,
+  getSavedEmail,
+  getTakeToken,
+  login,
+  saveAnswer,
+  saveGate,
+  submitRun,
+  takeAnswer,
+  takeForm,
+  takeStatus,
+  takeSubmit,
+} from "../api"
 import { endTestMode, startTestMode } from "../testMode"
 import { TRIAL } from "../trial"
 import type { AnswerIn, RunForm } from "../types"
@@ -137,14 +153,20 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
   if (exiting) {
     return (
       <TakeFrame>
-        <CounselorExit finished={step === "done"} onCancel={() => setExiting(false)} onUnlocked={() => setEnded(true)} />
+        <CounselorExit
+          finished={step === "done"}
+          onCancel={() => setExiting(false)}
+          onUnlocked={() => setEnded(true)}
+        />
       </TakeFrame>
     )
   }
   if (loadError) {
     return (
       <TakeFrame onExit={openExit}>
-        <div className="take-body"><p className="form-error">{loadError}</p></div>
+        <div className="take-body">
+          <p className="form-error">{loadError}</p>
+        </div>
       </TakeFrame>
     )
   }
@@ -154,7 +176,9 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
       <TakeFrame progress={1} onExit={openExit}>
         <div className="take-body">
           <p className="take-question">다 마쳤어요. 끝까지 해 줘서 고마워요.</p>
-          <p className="take-text">{device ? "기기를 선생님께 돌려주세요." : "선생님께 다 했다고 알려 주세요."}</p>
+          <p className="take-text">
+            {device ? "기기를 선생님께 돌려주세요." : "선생님께 다 했다고 알려 주세요."}
+          </p>
         </div>
       </TakeFrame>
     )
@@ -162,7 +186,9 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
   if (form === null) {
     return (
       <TakeFrame onExit={openExit}>
-        <div className="take-body"><p className="muted">불러오는 중…</p></div>
+        <div className="take-body">
+          <p className="muted">불러오는 중…</p>
+        </div>
       </TakeFrame>
     )
   }
@@ -172,9 +198,19 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
         <div className="take-body">
           <p className="take-question">천천히 읽고, 지금 내 마음에 가장 가까운 것을 골라 주세요.</p>
           {/* 먼저 묻는 질문의 답에 따라 문항 수가 달라져 수를 적지 않는다 */}
-          <p className="take-text">{form.gate ? "한 문항씩 나와요." : `모두 ${form.items.length}문항이고, 한 문항씩 나와요.`}</p>
+          <p className="take-text">
+            {form.gate
+              ? "한 문항씩 나와요."
+              : `모두 ${form.items.length}문항이고, 한 문항씩 나와요.`}
+          </p>
           <div className="take-nav">
-            <button type="button" className="take-primary" onClick={() => setStep(form.gate ? "gate" : "items")}>시작할게요</button>
+            <button
+              type="button"
+              className="take-primary"
+              onClick={() => setStep(form.gate ? "gate" : "items")}
+            >
+              시작할게요
+            </button>
           </div>
         </div>
       </TakeFrame>
@@ -212,8 +248,17 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
             <legend className="take-question">{gate.text}</legend>
             <div className="take-options">
               {form.options.map((option) => (
-                <label key={option.value} className="take-option" data-selected={option.value === gateValue}>
-                  <input type="radio" name="gate" checked={option.value === gateValue} onChange={() => setGateValue(option.value)} />
+                <label
+                  key={option.value}
+                  className="take-option"
+                  data-selected={option.value === gateValue}
+                >
+                  <input
+                    type="radio"
+                    name="gate"
+                    checked={option.value === gateValue}
+                    onChange={() => setGateValue(option.value)}
+                  />
                   {option.label}
                 </label>
               ))}
@@ -221,7 +266,9 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
           </fieldset>
           {error && <p className="form-error">{error}</p>}
           <div className="take-nav">
-            <button type="submit" className="take-primary" disabled={gateValue === null || saving}>다음</button>
+            <button type="submit" className="take-primary" disabled={gateValue === null || saving}>
+              다음
+            </button>
           </div>
         </form>
       </TakeFrame>
@@ -235,7 +282,10 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
   const options = item.options ?? form.options
   // 정해진 보기를 고르면 한 줄을 더 적는 문항. 해당하지 않으면 값이 없거나 null로 온다
   const followup = item.followup ?? null
-  const asked = followup !== null && draft.value !== null && followup.values.includes(draft.value) ? followup.label : null
+  const asked =
+    followup !== null && draft.value !== null && followup.values.includes(draft.value)
+      ? followup.label
+      : null
 
   function keep(next: Draft) {
     setDrafts({ ...drafts, [item.no]: next })
@@ -299,7 +349,11 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
   }
 
   return (
-    <TakeFrame count={`${index + 1} / ${form.items.length}`} progress={(index + 1) / form.items.length} onExit={openExit}>
+    <TakeFrame
+      count={`${index + 1} / ${form.items.length}`}
+      progress={(index + 1) / form.items.length}
+      onExit={openExit}
+    >
       <form className="take-body" onSubmit={handleNext}>
         {form.instruction !== "" && <p className="take-instruction">{form.instruction}</p>}
         {/* 보내는 동안 누른 것이 지금 문항의 답을 바꾸지 않도록 모두 잠근다 */}
@@ -307,7 +361,11 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
           <legend className="take-question">{item.text}</legend>
           <div className="take-options">
             {options.map((option) => (
-              <label key={option.value} className="take-option" data-selected={option.value === draft.value}>
+              <label
+                key={option.value}
+                className="take-option"
+                data-selected={option.value === draft.value}
+              >
                 <input
                   type="radio"
                   name="answer"
@@ -317,11 +375,17 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
                 {option.label}
               </label>
             ))}
-            <button type="button" className="take-skip" onClick={handleSkip}>이 문항은 넘어갈게요</button>
+            <button type="button" className="take-skip" onClick={handleSkip}>
+              이 문항은 넘어갈게요
+            </button>
           </div>
         </fieldset>
         {/* placeholder는 적기 시작하면 사라지므로 질문은 칸 위에 둔다 */}
-        {asked !== null && <label className="take-followup" htmlFor="take-note">{asked}</label>}
+        {asked !== null && (
+          <label className="take-followup" htmlFor="take-note">
+            {asked}
+          </label>
+        )}
         <input
           id="take-note"
           type="text"
@@ -336,7 +400,9 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
         {error && <p className="form-error">{error}</p>}
         <div className="take-nav">
           {(index > 0 || form.gate) && (
-            <button type="button" className="link-button" onClick={goPrevious} disabled={saving}>← 이전 문항</button>
+            <button type="button" className="link-button" onClick={goPrevious} disabled={saving}>
+              ← 이전 문항
+            </button>
           )}
           <button type="submit" className="take-primary" disabled={draft.value === null || saving}>
             {last ? "다 마쳤어요" : "다음"}
@@ -348,7 +414,12 @@ function AssessTakePage({ device = false }: { device?: boolean }) {
 }
 
 // 검사 화면의 공통 틀
-function TakeFrame({ count, progress = 0, onExit, children }: {
+function TakeFrame({
+  count,
+  progress = 0,
+  onExit,
+  children,
+}: {
   count?: string // 예: "4 / 9"
   progress?: number // 0부터 1까지
   onExit?: () => void // 주지 않으면 '종료는 선생님만' 버튼을 숨긴다
@@ -357,13 +428,26 @@ function TakeFrame({ count, progress = 0, onExit, children }: {
   return (
     <div className="take-page">
       <div className="take-bar">
-        <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"
-          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
           <rect x="4.5" y="9" width="11" height="8" rx="1.5" />
           <path d="M7 9 V6.5 a3 3 0 0 1 6 0 V9" />
         </svg>
         <span>검사 모드</span>
-        {onExit && <button type="button" className="take-exit" onClick={onExit}>종료는 선생님만 할 수 있어요</button>}
+        {onExit && (
+          <button type="button" className="take-exit" onClick={onExit}>
+            종료는 선생님만 할 수 있어요
+          </button>
+        )}
       </div>
       <main className="take-card">
         <div className="take-head">
@@ -379,7 +463,8 @@ function TakeFrame({ count, progress = 0, onExit, children }: {
         {/* 도움 전화는 응답과 상관없이 항상 보여 준다 */}
         <p className="take-help">
           <span>
-            이 검사는 진단이 아니에요. 많이 힘들 땐 <span className="take-phone">109</span>, <span className="take-phone">1388</span>
+            이 검사는 진단이 아니에요. 많이 힘들 땐 <span className="take-phone">109</span>,{" "}
+            <span className="take-phone">1388</span>
           </span>
         </p>
       </main>
@@ -389,7 +474,11 @@ function TakeFrame({ count, progress = 0, onExit, children }: {
 
 // 상담사의 비밀번호를 확인하고 검사 모드를 끝낸다
 // 브라우저만으로는 화면을 완전히 잠글 수 없어, 상담사가 옆에 있는 1:1 실시를 전제로 한다
-function CounselorExit({ finished, onCancel, onUnlocked }: {
+function CounselorExit({
+  finished,
+  onCancel,
+  onUnlocked,
+}: {
   finished: boolean // 학생이 제출까지 마쳤는지
   onCancel: () => void
   onUnlocked: () => void
@@ -425,22 +514,34 @@ function CounselorExit({ finished, onCancel, onUnlocked }: {
   return (
     <form className="take-body" onSubmit={handleSubmit}>
       <h2 className="take-question">선생님 확인</h2>
-      {!finished && <p className="take-text muted">아직 실시 중입니다. '다음'으로 넘긴 답까지만 남습니다.</p>}
-      {TRIAL ? <p className="take-text muted">실제로는 여기서 상담사 비밀번호를 넣습니다. 체험판은 '확인'만 누르면 됩니다.</p> : <label className="take-field">
-        상담사 비밀번호
-        <input
-          type="password"
-          className="take-password"
-          autoComplete="new-password" // 저장된 비밀번호가 채워지면 학생도 통과할 수 있다
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </label>}
+      {!finished && (
+        <p className="take-text muted">아직 실시 중입니다. '다음'으로 넘긴 답까지만 남습니다.</p>
+      )}
+      {TRIAL ? (
+        <p className="take-text muted">
+          실제로는 여기서 상담사 비밀번호를 넣습니다. 체험판은 '확인'만 누르면 됩니다.
+        </p>
+      ) : (
+        <label className="take-field">
+          상담사 비밀번호
+          <input
+            type="password"
+            className="take-password"
+            autoComplete="new-password" // 저장된 비밀번호가 채워지면 학생도 통과할 수 있다
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+      )}
       {error && <p className="form-error">{error}</p>}
       <div className="take-nav">
-        <button type="button" className="link-button" onClick={onCancel}>← 검사로 돌아가기</button>
-        <button type="submit" className="take-primary" disabled={checking}>{checking ? "확인 중…" : "확인"}</button>
+        <button type="button" className="link-button" onClick={onCancel}>
+          ← 검사로 돌아가기
+        </button>
+        <button type="submit" className="take-primary" disabled={checking}>
+          {checking ? "확인 중…" : "확인"}
+        </button>
       </div>
     </form>
   )
@@ -457,8 +558,18 @@ function TestModeEnded({ runId }: { runId: string }) {
         <p className="take-text">학생이 보고 있지 않을 때 결과를 여세요.</p>
         <div className="take-nav">
           {/* 뒤로 가기로 검사 화면에 돌아오지 않게 한다 */}
-          <button type="button" className="link-button" onClick={() => navigate("/students", { replace: true })}>학생 목록으로</button>
-          <button type="button" className="take-primary" onClick={() => navigate(`/runs/${runId}`, { replace: true })}>
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => navigate("/students", { replace: true })}
+          >
+            학생 목록으로
+          </button>
+          <button
+            type="button"
+            className="take-primary"
+            onClick={() => navigate(`/runs/${runId}`, { replace: true })}
+          >
             결과 보기
           </button>
         </div>
@@ -475,7 +586,11 @@ export function TakeTrouble({ device = false }: { device?: boolean }) {
   if (exiting) {
     return (
       <TakeFrame>
-        <CounselorExit finished={false} onCancel={() => setExiting(false)} onUnlocked={() => navigate("/students", { replace: true })} />
+        <CounselorExit
+          finished={false}
+          onCancel={() => setExiting(false)}
+          onUnlocked={() => navigate("/students", { replace: true })}
+        />
       </TakeFrame>
     )
   }
@@ -485,7 +600,9 @@ export function TakeTrouble({ device = false }: { device?: boolean }) {
         <p className="take-question">화면에 문제가 생겼어요.</p>
         <p className="take-text">선생님께 알려 주세요. 다시 열면 하던 곳부터 이어져요.</p>
         <div className="take-nav">
-          <button type="button" className="take-primary" onClick={() => window.location.reload()}>다시 열기</button>
+          <button type="button" className="take-primary" onClick={() => window.location.reload()}>
+            다시 열기
+          </button>
         </div>
       </div>
     </TakeFrame>

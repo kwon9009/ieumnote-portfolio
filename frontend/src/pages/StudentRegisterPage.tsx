@@ -4,7 +4,12 @@ import { Link, useNavigate } from "react-router"
 import { ApiError, createStudent, getRoster, importStudentsCsv, type CsvChoices } from "../api"
 import { HOME, STUDENT_LIST, useGoBack } from "../back"
 import Modal from "../components/Modal"
-import StudentFields, { checkStudentValues, emptyStudentValues, toStudentBody, type StudentValues } from "../components/StudentFields"
+import StudentFields, {
+  checkStudentValues,
+  emptyStudentValues,
+  toStudentBody,
+  type StudentValues,
+} from "../components/StudentFields"
 import { confirmLeave, useDraft } from "../draft"
 import StudentLabel from "../components/StudentLabel"
 import { schoolYearOf, todayISO } from "../format"
@@ -63,7 +68,10 @@ function StudentRegisterPage() {
   const goBack = useGoBack(REGISTER_PARENTS, "/students")
 
   // 자리를 다 적으면 명단에서 찾는다
-  const seat = values.grade !== "" && values.classNo !== "" && values.number !== "" ? seatCode(values.grade, values.classNo, values.number) : ""
+  const seat =
+    values.grade !== "" && values.classNo !== "" && values.number !== ""
+      ? seatCode(values.grade, values.classNo, values.number)
+      : ""
   useEffect(() => {
     if (seat === "") {
       setMatch(null)
@@ -80,12 +88,18 @@ function StudentRegisterPage() {
           const found = rows.find((one) => one.display_code === seat) ?? null
           setMatch(found)
           if (found !== null && !found.is_mine) {
-            setValues((current) => (current.name.trim() === "" || current.name === filledName.current ? { ...current, name: found.name } : current))
+            setValues((current) =>
+              current.name.trim() === "" || current.name === filledName.current
+                ? { ...current, name: found.name }
+                : current,
+            )
             filledName.current = found.name
           }
         })
         // 명단을 받지 못해도 등록할 수 있다. 같은 자리인지는 서버가 다시 확인한다
-        .catch(() => { if (!stale) setMatch(null) })
+        .catch(() => {
+          if (!stale) setMatch(null)
+        })
     }, SEAT_LOOKUP_DELAY)
     return () => {
       stale = true
@@ -103,7 +117,10 @@ function StudentRegisterPage() {
     }
     setSaving(true)
     try {
-      const created = await createStudent({ ...toStudentBody(values), school_year: Number(schoolYear) })
+      const created = await createStudent({
+        ...toStudentBody(values),
+        school_year: Number(schoolYear),
+      })
       setTouched(false)
       navigate(`/students/${created.id}`)
     } catch (err) {
@@ -134,7 +151,13 @@ function StudentRegisterPage() {
   // 같은 학생으로 고른 학생은 졸업하지 않으므로 졸업 인원에서 뺀다
   const pending = preview?.to_confirm ?? []
   const waiting = pending.filter((row) => picks[row.line] === undefined).length
-  const staying = new Set(pending.flatMap((row) => row.candidates.filter((one) => one.leaving && picks[row.line] === one.id).map((one) => one.id)))
+  const staying = new Set(
+    pending.flatMap((row) =>
+      row.candidates
+        .filter((one) => one.leaving && picks[row.line] === one.id)
+        .map((one) => one.id),
+    ),
+  )
   const leaving = preview?.graduating ? preview.graduating.count - staying.size : 0
   // 새로 넣거나 지난해 학생과 이어지는 줄의 수
   const total = preview === null ? 0 : preview.added + preview.linked + pending.length
@@ -189,100 +212,226 @@ function StudentRegisterPage() {
   if (match !== null) {
     seatNote = (
       <p className="seat-note" role="status">
-        {match.is_mine
-          ? <>이미 등록한 학생입니다: <Link to={`/students/${match.id}`}><StudentLabel student={match} /></Link></>
-          : <>명단에 있는 학생입니다: <StudentLabel student={match} />. 등록하면 담당 학생이 됩니다.</>}
+        {match.is_mine ? (
+          <>
+            이미 등록한 학생입니다:{" "}
+            <Link to={`/students/${match.id}`}>
+              <StudentLabel student={match} />
+            </Link>
+          </>
+        ) : (
+          <>
+            명단에 있는 학생입니다: <StudentLabel student={match} />. 등록하면 담당 학생이 됩니다.
+          </>
+        )}
       </p>
     )
   }
 
   return (
     <section className="register">
-      <button type="button" className="link-button" onClick={() => { if (confirmLeave()) goBack() }}>← 돌아가기</button>
+      <button
+        type="button"
+        className="link-button"
+        onClick={() => {
+          if (confirmLeave()) goBack()
+        }}
+      >
+        ← 돌아가기
+      </button>
       <div className="page-head">
-      <h2>학생 등록</h2>
-      <label className="register-year">
-        학년도
-        <select name="school_year" value={schoolYear} onChange={(e) => { setSchoolYear(e.target.value); clearCsv() }}>
-          {[thisYear - 1, thisYear, thisYear + 1].map((year) => <option key={year} value={year}>{year}학년도</option>)}
-        </select>
-      </label>
-      <button type="button" className="line-button register-csv-open" onClick={() => setCsvOpen(true)}>명단 업로드 (CSV)</button>
+        <h2>학생 등록</h2>
+        <label className="register-year">
+          학년도
+          <select
+            name="school_year"
+            value={schoolYear}
+            onChange={(e) => {
+              setSchoolYear(e.target.value)
+              clearCsv()
+            }}
+          >
+            {[thisYear - 1, thisYear, thisYear + 1].map((year) => (
+              <option key={year} value={year}>
+                {year}학년도
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className="line-button register-csv-open"
+          onClick={() => setCsvOpen(true)}
+        >
+          명단 업로드 (CSV)
+        </button>
       </div>
 
-      <form className="note-form register-one" onSubmit={registerOne} onChange={() => setTouched(true)}>
-        <StudentFields values={values} onChange={(patch) => setValues((current) => ({ ...current, ...patch }))} seatNote={seatNote} />
-        {oneError && <p className="form-error">{oneError}{!seatHidden && <> <Link to="/students">학생 목록에서 검색</Link></>}</p>}
+      <form
+        className="note-form register-one"
+        onSubmit={registerOne}
+        onChange={() => setTouched(true)}
+      >
+        <StudentFields
+          values={values}
+          onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
+          seatNote={seatNote}
+        />
+        {oneError && (
+          <p className="form-error">
+            {oneError}
+            {!seatHidden && (
+              <>
+                {" "}
+                <Link to="/students">학생 목록에서 검색</Link>
+              </>
+            )}
+          </p>
+        )}
         <div className="note-form-buttons">
-          <button type="submit" className="fill-button" disabled={saving}>{saving ? "등록 중…" : "등록"}</button>
-          <button type="button" className="line-button" onClick={() => { if (confirmLeave()) goBack() }} disabled={saving}>취소</button>
+          <button type="submit" className="fill-button" disabled={saving}>
+            {saving ? "등록 중…" : "등록"}
+          </button>
+          <button
+            type="button"
+            className="line-button"
+            onClick={() => {
+              if (confirmLeave()) goBack()
+            }}
+            disabled={saving}
+          >
+            취소
+          </button>
         </div>
       </form>
 
       {csvOpen && (
-      <Modal labelledBy="register-csv-title" onClose={() => setCsvOpen(false)} className="form-modal">
-      <form className="note-form register-csv" onSubmit={uploadCsv}>
-        <h3 id="register-csv-title">전교생 명단 (CSV)</h3>
-        <p id="csv-hint" className="muted">명단은 학급 실시의 반 명단과 등록할 때 이름 확인에 씁니다. 학생 목록에는 등록한 학생만 보입니다. CSV 열: 학년, 반, 번호, 이름 (학년도 열이 없으면 {schoolYear}학년도). 새 학년도 명단에 이전 반, 이전 번호 열이 있으면 지난해 학생과 연결해 기록이 이어집니다. 다른 열은 읽지 않습니다.</p>
-        <label>
-          명단 파일 (CSV)
-          {/* 같은 이름의 파일을 다시 고르면 Chromium이 change를 보내지 않으므로 입력을 비운다 */}
-          <input
-            name="file"
-            type="file"
-            accept=".csv,text/csv"
-            aria-describedby="csv-hint"
-            disabled={busy}
-            onClick={(e) => { e.currentTarget.value = ""; pickFile(null) }}
-            onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
-          />
-        </label>
-        {csvError && <p className="form-error">{csvError}</p>}
-        <div role="status">
-          {preview && (
-            <div className="csv-preview">
-              <p>{preview.school_years.join(", ")}학년도: <b>{preview.added}</b>명 추가, {preview.linked > 0 && <><b>{preview.linked}</b>명 지난해 학생과 연결, </>}<b>{preview.skipped}</b>명 이미 있음, <b>{preview.conflicts.length}</b>건 겹침</p>
-              <CsvConflicts conflicts={preview.conflicts} />
-            </div>
-          )}
-          {done && (
-            <div className="csv-done">
-              <p>
-                <b>{done.added}</b>명을 명단에 넣었습니다.{" "}
-                {done.linked > 0 && <><b>{done.linked}</b>명을 지난해 학생과 연결했습니다. </>}
-                {done.graduated > 0 && <><b>{done.graduated}</b>명을 졸업으로 처리했습니다. </>}
-                {done.skipped}명 이미 있음, {done.conflicts.length}건 겹침. 학급 실시는 <Link to="/assess/class">학급 검사</Link>에서 엽니다.
-              </p>
-              <CsvConflicts conflicts={done.conflicts} />
-            </div>
-          )}
-        </div>
-        {preview !== null && pending.length > 0 && (
-          <CsvConfirm rows={pending} picks={picks} onPick={(changes) => setPicks((current) => ({ ...current, ...changes }))} />
-        )}
-        {preview !== null && preview.graduating !== null && leaving > 0 && (
-          <div className="csv-graduate">
-            <label className="csv-check">
-              <input type="checkbox" name="graduate" checked={graduate} onChange={(e) => setGraduate(e.target.checked)} />
-              새 명단에 없는 {preview.graduating.school_year}학년도 {preview.graduating.grade}학년 {leaving}명을 졸업으로 처리
+        <Modal
+          labelledBy="register-csv-title"
+          onClose={() => setCsvOpen(false)}
+          className="form-modal"
+        >
+          <form className="note-form register-csv" onSubmit={uploadCsv}>
+            <h3 id="register-csv-title">전교생 명단 (CSV)</h3>
+            <p id="csv-hint" className="muted">
+              명단은 학급 실시의 반 명단과 등록할 때 이름 확인에 씁니다. 학생 목록에는 등록한 학생만
+              보입니다. CSV 열: 학년, 반, 번호, 이름 (학년도 열이 없으면 {schoolYear}학년도). 새
+              학년도 명단에 이전 반, 이전 번호 열이 있으면 지난해 학생과 연결해 기록이 이어집니다.
+              다른 열은 읽지 않습니다.
+            </p>
+            <label>
+              명단 파일 (CSV)
+              {/* 같은 이름의 파일을 다시 고르면 Chromium이 change를 보내지 않으므로 입력을 비운다 */}
+              <input
+                name="file"
+                type="file"
+                accept=".csv,text/csv"
+                aria-describedby="csv-hint"
+                disabled={busy}
+                onClick={(e) => {
+                  e.currentTarget.value = ""
+                  pickFile(null)
+                }}
+                onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+              />
             </label>
-            {graduate && (
-              <label className="csv-date">
-                졸업일 (선택)
-                <input name="graduated_on" type="date" min="2000-01-01" max={todayISO()} value={graduatedOn} onChange={(e) => setGraduatedOn(e.target.value)} />
-              </label>
+            {csvError && <p className="form-error">{csvError}</p>}
+            <div role="status">
+              {preview && (
+                <div className="csv-preview">
+                  <p>
+                    {preview.school_years.join(", ")}학년도: <b>{preview.added}</b>명 추가,{" "}
+                    {preview.linked > 0 && (
+                      <>
+                        <b>{preview.linked}</b>명 지난해 학생과 연결,{" "}
+                      </>
+                    )}
+                    <b>{preview.skipped}</b>명 이미 있음, <b>{preview.conflicts.length}</b>건 겹침
+                  </p>
+                  <CsvConflicts conflicts={preview.conflicts} />
+                </div>
+              )}
+              {done && (
+                <div className="csv-done">
+                  <p>
+                    <b>{done.added}</b>명을 명단에 넣었습니다.{" "}
+                    {done.linked > 0 && (
+                      <>
+                        <b>{done.linked}</b>명을 지난해 학생과 연결했습니다.{" "}
+                      </>
+                    )}
+                    {done.graduated > 0 && (
+                      <>
+                        <b>{done.graduated}</b>명을 졸업으로 처리했습니다.{" "}
+                      </>
+                    )}
+                    {done.skipped}명 이미 있음, {done.conflicts.length}건 겹침. 학급 실시는{" "}
+                    <Link to="/assess/class">학급 검사</Link>에서 엽니다.
+                  </p>
+                  <CsvConflicts conflicts={done.conflicts} />
+                </div>
+              )}
+            </div>
+            {preview !== null && pending.length > 0 && (
+              <CsvConfirm
+                rows={pending}
+                picks={picks}
+                onPick={(changes) => setPicks((current) => ({ ...current, ...changes }))}
+              />
             )}
-          </div>
-        )}
-        <div className="note-form-buttons">
-          <button type="button" className="line-button" onClick={() => setCsvOpen(false)}>닫기</button>
-          {preview === null
-            ? <button type="button" className="fill-button" onClick={previewCsv} disabled={file === null || busy}>{busy ? "세어 보는 중…" : "미리 보기"}</button>
-            : <button type="submit" className="fill-button" disabled={busy || waiting > 0 || (total === 0 && !onlyGraduating)}>{busy ? "업로드 중…" : onlyGraduating ? "졸업 처리" : `${total}명 업로드`}</button>}
-          {waiting > 0 && <span className="csv-waiting">고르지 않은 줄 {waiting}개</span>}
-        </div>
-      </form>
-      </Modal>
+            {preview !== null && preview.graduating !== null && leaving > 0 && (
+              <div className="csv-graduate">
+                <label className="csv-check">
+                  <input
+                    type="checkbox"
+                    name="graduate"
+                    checked={graduate}
+                    onChange={(e) => setGraduate(e.target.checked)}
+                  />
+                  새 명단에 없는 {preview.graduating.school_year}학년도 {preview.graduating.grade}
+                  학년 {leaving}명을 졸업으로 처리
+                </label>
+                {graduate && (
+                  <label className="csv-date">
+                    졸업일 (선택)
+                    <input
+                      name="graduated_on"
+                      type="date"
+                      min="2000-01-01"
+                      max={todayISO()}
+                      value={graduatedOn}
+                      onChange={(e) => setGraduatedOn(e.target.value)}
+                    />
+                  </label>
+                )}
+              </div>
+            )}
+            <div className="note-form-buttons">
+              <button type="button" className="line-button" onClick={() => setCsvOpen(false)}>
+                닫기
+              </button>
+              {preview === null ? (
+                <button
+                  type="button"
+                  className="fill-button"
+                  onClick={previewCsv}
+                  disabled={file === null || busy}
+                >
+                  {busy ? "세어 보는 중…" : "미리 보기"}
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className="fill-button"
+                  disabled={busy || waiting > 0 || (total === 0 && !onlyGraduating)}
+                >
+                  {busy ? "업로드 중…" : onlyGraduating ? "졸업 처리" : `${total}명 업로드`}
+                </button>
+              )}
+              {waiting > 0 && <span className="csv-waiting">고르지 않은 줄 {waiting}개</span>}
+            </div>
+          </form>
+        </Modal>
       )}
     </section>
   )
@@ -293,7 +442,15 @@ function StudentRegisterPage() {
 // 나머지(한 학년 아래의 후보 한 명)는 버튼으로 한꺼번에 고를 수 있다
 const gradeOf = (code: string) => Number(code.split("-")[0]) // "2-1-07"의 학년
 
-function CsvConfirm({ rows, picks, onPick }: { rows: CsvPending[]; picks: CsvPicks; onPick: (changes: CsvPicks) => void }) {
+function CsvConfirm({
+  rows,
+  picks,
+  onPick,
+}: {
+  rows: CsvPending[]
+  picks: CsvPicks
+  onPick: (changes: CsvPicks) => void
+}) {
   const offered = new Map<number, number>() // 후보 학생별로 몇 줄의 후보인지
   for (const row of rows) {
     for (const one of row.candidates) {
@@ -301,8 +458,12 @@ function CsvConfirm({ rows, picks, onPick }: { rows: CsvPending[]; picks: CsvPic
     }
   }
   // 그 줄보다 한 학년 아래였던 학생
-  const promoted = (row: CsvPending, code: string) => gradeOf(code) === gradeOf(row.display_code) - 1
-  const simple = (row: CsvPending) => row.candidates.length === 1 && offered.get(row.candidates[0].id) === 1 && promoted(row, row.candidates[0].display_code)
+  const promoted = (row: CsvPending, code: string) =>
+    gradeOf(code) === gradeOf(row.display_code) - 1
+  const simple = (row: CsvPending) =>
+    row.candidates.length === 1 &&
+    offered.get(row.candidates[0].id) === 1 &&
+    promoted(row, row.candidates[0].display_code)
   const ordered = [...rows.filter((row) => !simple(row)), ...rows.filter(simple)]
   const open = rows.filter((row) => simple(row) && picks[row.line] === undefined) // 버튼으로 한꺼번에 고를 줄
   const taken = new Set(Object.values(picks).filter((id): id is number => id !== null))
@@ -310,15 +471,27 @@ function CsvConfirm({ rows, picks, onPick }: { rows: CsvPending[]; picks: CsvPic
     <fieldset className="form-section csv-confirm">
       <legend>같은 학생인지 확인</legend>
       {open.length > 0 && (
-        <button type="button" className="line-button" onClick={() => onPick(Object.fromEntries(open.map((row) => [row.line, row.candidates[0].id])))}>
+        <button
+          type="button"
+          className="line-button"
+          onClick={() =>
+            onPick(Object.fromEntries(open.map((row) => [row.line, row.candidates[0].id])))
+          }
+        >
           지난해 학생이 한 명뿐인 줄은 모두 같은 학생으로
         </button>
       )}
       <ul className="csv-confirm-list">
         {ordered.map((row) => (
           <li key={row.line}>
-            <div className="csv-confirm-row" role="radiogroup" aria-label={`${row.line}줄 ${row.name} ${row.display_code}`}>
-              <span className="csv-confirm-who">{row.line}줄 {row.name} {row.display_code}</span>
+            <div
+              className="csv-confirm-row"
+              role="radiogroup"
+              aria-label={`${row.line}줄 ${row.name} ${row.display_code}`}
+            >
+              <span className="csv-confirm-who">
+                {row.line}줄 {row.name} {row.display_code}
+              </span>
               <div className="csv-confirm-options">
                 {row.candidates.map((one) => (
                   <label key={one.id}>
@@ -329,11 +502,18 @@ function CsvConfirm({ rows, picks, onPick }: { rows: CsvPending[]; picks: CsvPic
                       disabled={taken.has(one.id) && picks[row.line] !== one.id}
                       onChange={() => onPick({ [row.line]: one.id })}
                     />
-                    지난해 {one.display_code}{one.status !== "enrolled" && ` ${STUDENT_STATUS_LABEL[one.status]}`}{!promoted(row, one.display_code) && " (같은 학년)"}
+                    지난해 {one.display_code}
+                    {one.status !== "enrolled" && ` ${STUDENT_STATUS_LABEL[one.status]}`}
+                    {!promoted(row, one.display_code) && " (같은 학년)"}
                   </label>
                 ))}
                 <label>
-                  <input type="radio" name={`link-${row.line}`} checked={picks[row.line] === null} onChange={() => onPick({ [row.line]: null })} />
+                  <input
+                    type="radio"
+                    name={`link-${row.line}`}
+                    checked={picks[row.line] === null}
+                    onChange={() => onPick({ [row.line]: null })}
+                  />
                   새 학생
                 </label>
               </div>
@@ -355,7 +535,9 @@ function conflictReason(one: CsvResult["conflicts"][number]): string {
     case "occupied":
       return "그 자리에 같은 이름으로 등록한 학생이 있어 넣지 않습니다"
     default:
-      return one.existing_name === null ? "이미 있는 자리라 넣지 않습니다" : `그 자리에 이미 ${one.existing_name} 학생이 있어 넣지 않습니다`
+      return one.existing_name === null
+        ? "이미 있는 자리라 넣지 않습니다"
+        : `그 자리에 이미 ${one.existing_name} 학생이 있어 넣지 않습니다`
   }
 }
 
@@ -367,7 +549,7 @@ function CsvConflicts({ conflicts }: { conflicts: CsvResult["conflicts"] }) {
   // 누른 버튼이 사라지므로 처음 드러난 줄로 초점을 옮긴다
   useEffect(() => {
     if (all) {
-      (list.current?.children[CONFLICTS_SHOWN] as HTMLElement | undefined)?.focus()
+      ;(list.current?.children[CONFLICTS_SHOWN] as HTMLElement | undefined)?.focus()
     }
   }, [all])
   if (conflicts.length === 0) {
@@ -377,11 +559,15 @@ function CsvConflicts({ conflicts }: { conflicts: CsvResult["conflicts"] }) {
     <>
       <ul className="csv-conflicts" ref={list}>
         {(all ? conflicts : conflicts.slice(0, CONFLICTS_SHOWN)).map((one) => (
-          <li key={one.line} tabIndex={-1}>{one.line}줄 {one.name} {one.display_code}: {conflictReason(one)}</li>
+          <li key={one.line} tabIndex={-1}>
+            {one.line}줄 {one.name} {one.display_code}: {conflictReason(one)}
+          </li>
         ))}
       </ul>
       {!all && conflicts.length > CONFLICTS_SHOWN && (
-        <button type="button" className="link-button" onClick={() => setAll(true)}>나머지 {conflicts.length - CONFLICTS_SHOWN}건 보기</button>
+        <button type="button" className="link-button" onClick={() => setAll(true)}>
+          나머지 {conflicts.length - CONFLICTS_SHOWN}건 보기
+        </button>
       )}
     </>
   )

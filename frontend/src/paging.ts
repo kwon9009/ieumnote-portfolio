@@ -1,4 +1,3 @@
-
 // 줄이 없어도 1페이지
 export function pageCount(total: number, size: number): number {
   return Math.max(1, Math.ceil(total / size))

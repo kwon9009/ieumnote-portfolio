@@ -29,9 +29,16 @@ function ExternalResultsPage() {
   useEffect(() => {
     let stale = false
     getRoster({ past: true })
-      .then((rows) => { if (!stale) setStudents(rows) })
-      .catch((err) => { if (!stale) setLoadError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") })
-    return () => { stale = true }
+      .then((rows) => {
+        if (!stale) setStudents(rows)
+      })
+      .catch((err) => {
+        if (!stale)
+          setLoadError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      })
+    return () => {
+      stale = true
+    }
   }, [])
 
   if (loadError) {
@@ -44,7 +51,11 @@ function ExternalResultsPage() {
 
   function keep(who: Brief, result: ExternalResult) {
     setSaved((rows) => [{ student: who, result }, ...rows])
-    setPreset({ test_name: result.test_name, administered_on: result.administered_on, agency: result.agency })
+    setPreset({
+      test_name: result.test_name,
+      administered_on: result.administered_on,
+      agency: result.agency,
+    })
     setStudentId("")
     setEntered((count) => count + 1)
     toast(`${studentLabel(who)} 외부 검사 결과를 저장했습니다.`)
@@ -58,7 +69,13 @@ function ExternalResultsPage() {
       <div className="external-columns">
         <div className="external-entry">
           {/* 저장할 때마다 key를 바꿔 찾기 칸을 비운다 */}
-          <StudentSearch key={entered} students={students} value={studentId} onChange={setStudentId} focus />
+          <StudentSearch
+            key={entered}
+            students={students}
+            value={studentId}
+            onChange={setStudentId}
+            focus
+          />
           {student !== null && (
             <ExternalResultForm
               key={student.id}
@@ -78,15 +95,35 @@ function ExternalResultsPage() {
           ) : (
             <div className="history-rows">
               <div className="history-row history-head">
-                <span>학생</span><span>검사</span><span>점수</span><span>실시일, 기관</span><span />
+                <span>학생</span>
+                <span>검사</span>
+                <span>점수</span>
+                <span>실시일, 기관</span>
+                <span />
               </div>
               {saved.map((row) => (
                 <div key={row.result.id} className="history-row">
-                  <span><Link to={`/students/${row.student.id}`}><StudentLabel student={row.student} /></Link></span>
-                  <span><span className="history-name" title={row.result.test_name}><KeepWords text={row.result.test_name} /></span></span>
+                  <span>
+                    <Link to={`/students/${row.student.id}`}>
+                      <StudentLabel student={row.student} />
+                    </Link>
+                  </span>
+                  <span>
+                    <span className="history-name" title={row.result.test_name}>
+                      <KeepWords text={row.result.test_name} />
+                    </span>
+                  </span>
                   <span>{scorePreview(row.result)}</span>
-                  <span className="history-note">{[dateText(row.result.administered_on, todayISO()), row.result.agency].filter(Boolean).join(", ")}</span>
-                  <span><button type="button" className="line-button" onClick={() => setEditing(row)}>수정</button></span>
+                  <span className="history-note">
+                    {[dateText(row.result.administered_on, todayISO()), row.result.agency]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </span>
+                  <span>
+                    <button type="button" className="line-button" onClick={() => setEditing(row)}>
+                      수정
+                    </button>
+                  </span>
                 </div>
               ))}
             </div>
@@ -94,13 +131,25 @@ function ExternalResultsPage() {
         </div>
       </div>
       {editing !== null && (
-        <Modal labelledBy="external-result-title" onClose={() => setEditing(null)} className="form-modal">
+        <Modal
+          labelledBy="external-result-title"
+          onClose={() => setEditing(null)}
+          className="form-modal"
+        >
           <ExternalResultForm
             titleId="external-result-title"
             studentId={editing.student.id}
             initial={editing.result}
-            onSaved={(result) => { setSaved((rows) => rows.map((row) => (row.result.id === result.id ? { ...row, result } : row))); setEditing(null) }}
-            onDeleted={() => { setSaved((rows) => rows.filter((row) => row.result.id !== editing.result.id)); setEditing(null) }}
+            onSaved={(result) => {
+              setSaved((rows) =>
+                rows.map((row) => (row.result.id === result.id ? { ...row, result } : row)),
+              )
+              setEditing(null)
+            }}
+            onDeleted={() => {
+              setSaved((rows) => rows.filter((row) => row.result.id !== editing.result.id))
+              setEditing(null)
+            }}
             onCancel={() => setEditing(null)}
           />
         </Modal>

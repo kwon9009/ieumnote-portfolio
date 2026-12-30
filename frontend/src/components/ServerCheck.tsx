@@ -38,12 +38,18 @@ function ServerCheck({ notice = false }: { notice?: boolean }) {
   }, [])
 
   if (serverStatus === "down") {
-    return <span className="server-status" data-status="down">서버에 연결되지 않았습니다</span>
+    return (
+      <span className="server-status" data-status="down">
+        서버에 연결되지 않았습니다
+      </span>
+    )
   }
   if (env === "demo") {
     return (
       <>
-        <span className="server-status" data-status="demo">{TRIAL ? "체험판" : "베타 테스트"}</span>
+        <span className="server-status" data-status="demo">
+          {TRIAL ? "체험판" : "베타 테스트"}
+        </span>
         {notice && <p className="server-note">실제 학생 정보는 입력하지 마세요.</p>}
       </>
     )

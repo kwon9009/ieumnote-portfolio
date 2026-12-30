@@ -14,7 +14,10 @@ import type { NeisList, NeisQuery, NeisRow } from "../types"
 const PAGE = 20 // 화면 한 페이지의 줄 수. 파일과 업로드 완료 처리는 표 전체에 적용된다
 
 // [이름, 몇 달 전인지]
-const MONTHS: [string, number][] = [["지난 달", 1], ["이번 달", 0]]
+const MONTHS: [string, number][] = [
+  ["지난 달", 1],
+  ["이번 달", 0],
+]
 
 // 기간을 고르기 전에 보여 줄 날짜. 첫 미업로드 내역부터 오늘까지
 function spanOf(rows: NeisRow[], today: string): Range {
@@ -49,7 +52,10 @@ function NeisExport() {
   const [page, setPage] = useState(0) // 0부터. 기간을 바꾸면 처음으로
   const tableTop = useRef<HTMLDivElement>(null)
 
-  const query: NeisQuery = range === null ? { pending: true } : { start: range.start || undefined, end: range.end || undefined, pending }
+  const query: NeisQuery =
+    range === null
+      ? { pending: true }
+      : { start: range.start || undefined, end: range.end || undefined, pending }
   const queryKey = JSON.stringify(query)
 
   // 두 날짜를 잇달아 고치면 먼저 보낸 요청의 응답이 늦게 올 수 있어 버린다
@@ -58,8 +64,13 @@ function NeisExport() {
     const mine = ++latest.current
     setError("")
     getNeisRows(JSON.parse(queryKey) as NeisQuery)
-      .then((body) => { if (mine === latest.current) setList(body) })
-      .catch((err) => { if (mine === latest.current) setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") })
+      .then((body) => {
+        if (mine === latest.current) setList(body)
+      })
+      .catch((err) => {
+        if (mine === latest.current)
+          setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      })
   }, [queryKey])
 
   useEffect(() => {
@@ -77,7 +88,11 @@ function NeisExport() {
     setError("")
     try {
       await downloadNeisFile(query)
-      setDownloaded(list.rows.filter((row) => row.issues.length === 0 && row.uploaded_at === null).map((row) => row.key))
+      setDownloaded(
+        list.rows
+          .filter((row) => row.issues.length === 0 && row.uploaded_at === null)
+          .map((row) => row.key),
+      )
       load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
@@ -104,7 +119,9 @@ function NeisExport() {
   }
 
   const rows = list?.rows ?? []
-  const toMark = downloaded.filter((key) => rows.some((row) => row.key === key && row.uploaded_at === null))
+  const toMark = downloaded.filter((key) =>
+    rows.some((row) => row.key === key && row.uploaded_at === null),
+  )
   const count = pageCount(rows.length, PAGE)
   const shown = Math.min(page, count - 1)
   const span = range ?? (list !== null ? spanOf(rows, today) : null)
@@ -121,16 +138,29 @@ function NeisExport() {
   return (
     <>
       <div className="export-period">
-        <button type="button" className="chip" aria-pressed={query.pending} onClick={togglePending}>미업로드</button>
+        <button type="button" className="chip" aria-pressed={query.pending} onClick={togglePending}>
+          미업로드
+        </button>
         <span className="export-period-set" role="group" aria-label="기간">
           {MONTHS.map(([label, back]) => (
-            <button key={label} type="button" className="chip" aria-pressed={span !== null && sameRange(span, monthRange(today, back))} onClick={() => setRange(monthRange(today, back))}>{label}</button>
+            <button
+              key={label}
+              type="button"
+              className="chip"
+              aria-pressed={span !== null && sameRange(span, monthRange(today, back))}
+              onClick={() => setRange(monthRange(today, back))}
+            >
+              {label}
+            </button>
           ))}
           {span !== null && <PeriodDates range={span} onRange={setRange} />}
         </span>
       </div>
       {settings !== null && (
-        <p className="export-values">파일 값: {settings.me.neis_category}, {settings.school.wee}, {settings.me.neis_affiliation} <Link to="/me">내 정보</Link></p>
+        <p className="export-values">
+          파일 값: {settings.me.neis_category}, {settings.school.wee},{" "}
+          {settings.me.neis_affiliation} <Link to="/me">내 정보</Link>
+        </p>
       )}
 
       {error && <p className="form-error">{error}</p>}
@@ -138,49 +168,112 @@ function NeisExport() {
       {list !== null && (
         <>
           <div className="export-actions">
-            <button type="button" className="fill-button" disabled={busy || list.ready === 0} onClick={download}>엑셀 다운로드</button>
+            <button
+              type="button"
+              className="fill-button"
+              disabled={busy || list.ready === 0}
+              onClick={download}
+            >
+              엑셀 다운로드
+            </button>
             {toMark.length > 0 && (
-              <button type="button" className="line-button" disabled={busy} onClick={() => mark(toMark, true)}>업로드 완료 처리</button>
+              <button
+                type="button"
+                className="line-button"
+                disabled={busy}
+                onClick={() => mark(toMark, true)}
+              >
+                업로드 완료 처리
+              </button>
             )}
             {list.fill > 0 && <span className="export-issue">미입력 항목 있음</span>}
           </div>
           {rows.length === 0 ? (
-            <p className="muted">{!query.pending ? "해당 기간의 내역이 없습니다." : range === null ? "미업로드 내역이 없습니다." : "해당 기간의 미업로드 내역이 없습니다."}</p>
+            <p className="muted">
+              {!query.pending
+                ? "해당 기간의 내역이 없습니다."
+                : range === null
+                  ? "미업로드 내역이 없습니다."
+                  : "해당 기간의 미업로드 내역이 없습니다."}
+            </p>
           ) : (
             <div ref={tableTop} tabIndex={-1}>
-            <table className="export-table">
-              <thead>
-                <tr>
-                  <th>일시</th>
-                  <th>대상</th>
-                  <th>분류</th>
-                  <th>상담내용</th>
-                  <th className="export-minutes">시간</th>
-                  <th className="export-title">제목</th>
-                  <th>상태</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pageSlice(rows, shown, PAGE).map((row) => (
-                  <tr key={row.key} data-fill={row.issues.length > 0} data-uploaded={row.uploaded_at !== null}>
-                    <td className="export-when">{dateText(row.held_at, today)} {clockText(row.held_at)}</td>
-                    <td>{row.who}{row.student_label && <> <span className="muted"><KeepWords text={row.student_label} /></span></>}</td>
-                    <td>{row.group ?? "-"}{row.neis_type && ` › ${row.neis_type}`}{row.headcount !== null && row.headcount > 1 && <span className="muted"> {row.headcount}명</span>}</td>
-                    <td>{row.line ?? ""}</td>
-                    <td className="export-minutes">{row.minutes !== null ? `${row.minutes}분` : ""}</td>
-                    <td className="export-title">{row.title ?? ""}</td>
-                    <td className="export-mark">
-                      {row.issues.length > 0 ? (
-                        <><span className="export-issue">{row.issues.join(", ")}</span> <Link to={fillLink(row)}>입력</Link></>
-                      ) : row.uploaded_at !== null ? (
-                        <>완료 {dateText(row.uploaded_at, today)} <button type="button" className="link-button" disabled={busy} onClick={() => mark([row.key], false)}>취소</button></>
-                      ) : null}
-                    </td>
+              <table className="export-table">
+                <thead>
+                  <tr>
+                    <th>일시</th>
+                    <th>대상</th>
+                    <th>분류</th>
+                    <th>상담내용</th>
+                    <th className="export-minutes">시간</th>
+                    <th className="export-title">제목</th>
+                    <th>상태</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            <Pager page={shown} count={count} onPage={setPage} label="나이스 내역 쪽" top={tableTop} />
+                </thead>
+                <tbody>
+                  {pageSlice(rows, shown, PAGE).map((row) => (
+                    <tr
+                      key={row.key}
+                      data-fill={row.issues.length > 0}
+                      data-uploaded={row.uploaded_at !== null}
+                    >
+                      <td className="export-when">
+                        {dateText(row.held_at, today)} {clockText(row.held_at)}
+                      </td>
+                      <td>
+                        {row.who}
+                        {row.student_label && (
+                          <>
+                            {" "}
+                            <span className="muted">
+                              <KeepWords text={row.student_label} />
+                            </span>
+                          </>
+                        )}
+                      </td>
+                      <td>
+                        {row.group ?? "-"}
+                        {row.neis_type && ` › ${row.neis_type}`}
+                        {row.headcount !== null && row.headcount > 1 && (
+                          <span className="muted"> {row.headcount}명</span>
+                        )}
+                      </td>
+                      <td>{row.line ?? ""}</td>
+                      <td className="export-minutes">
+                        {row.minutes !== null ? `${row.minutes}분` : ""}
+                      </td>
+                      <td className="export-title">{row.title ?? ""}</td>
+                      <td className="export-mark">
+                        {row.issues.length > 0 ? (
+                          <>
+                            <span className="export-issue">{row.issues.join(", ")}</span>{" "}
+                            <Link to={fillLink(row)}>입력</Link>
+                          </>
+                        ) : row.uploaded_at !== null ? (
+                          <>
+                            완료 {dateText(row.uploaded_at, today)}{" "}
+                            <button
+                              type="button"
+                              className="link-button"
+                              disabled={busy}
+                              onClick={() => mark([row.key], false)}
+                            >
+                              취소
+                            </button>
+                          </>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <Pager
+                page={shown}
+                count={count}
+                onPage={setPage}
+                label="나이스 내역 쪽"
+                top={tableTop}
+              />
             </div>
           )}
         </>

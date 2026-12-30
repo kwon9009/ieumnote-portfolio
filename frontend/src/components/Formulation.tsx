@@ -12,7 +12,12 @@ function draftOf(value: FormulationValues | null): Record<string, string> {
 }
 
 // 사례개념화. 화면에는 적은 칸만 보이고 창에서 고친다. 종결한 케이스는 읽기만 한다
-function Formulation({ caseId, value, readOnly, onSaved }: {
+function Formulation({
+  caseId,
+  value,
+  readOnly,
+  onSaved,
+}: {
   caseId: number
   value: FormulationValues | null
   readOnly: boolean
@@ -36,7 +41,11 @@ function Formulation({ caseId, value, readOnly, onSaved }: {
     setError("")
     setSaving(true)
     try {
-      const saved = await updateCase(caseId, { formulation: Object.fromEntries(FORMULATION_FIELDS.map(([key]) => [key, draft[key].trim() || null])) as FormulationValues })
+      const saved = await updateCase(caseId, {
+        formulation: Object.fromEntries(
+          FORMULATION_FIELDS.map(([key]) => [key, draft[key].trim() || null]),
+        ) as FormulationValues,
+      })
       onSaved(saved)
       setOpen(false)
     } catch (err) {
@@ -50,14 +59,20 @@ function Formulation({ caseId, value, readOnly, onSaved }: {
     <div className="formulation">
       <div className="formulation-head">
         <h3>사례개념화</h3>
-        {!readOnly && <button type="button" className="line-button" onClick={openForm}>{filled.length > 0 ? "수정" : "입력"}</button>}
+        {!readOnly && (
+          <button type="button" className="line-button" onClick={openForm}>
+            {filled.length > 0 ? "수정" : "입력"}
+          </button>
+        )}
       </div>
       {filled.length > 0 && (
         <dl className="formulation-list">
           {filled.map(([key, label]) => (
             <div key={key}>
               <dt>{label}</dt>
-              <dd><Clamp lines={4}>{value?.[key]}</Clamp></dd>
+              <dd>
+                <Clamp lines={4}>{value?.[key]}</Clamp>
+              </dd>
             </div>
           ))}
         </dl>
@@ -69,13 +84,30 @@ function Formulation({ caseId, value, readOnly, onSaved }: {
             {FORMULATION_FIELDS.map(([key, label]) => (
               <label key={key}>
                 {label}
-                <textarea value={draft[key]} rows={2} maxLength={2000} placeholder={FORMULATION_EXAMPLE[key]} onChange={(e) => setDraft((current) => ({ ...current, [key]: e.target.value }))} />
+                <textarea
+                  value={draft[key]}
+                  rows={2}
+                  maxLength={2000}
+                  placeholder={FORMULATION_EXAMPLE[key]}
+                  onChange={(e) => setDraft((current) => ({ ...current, [key]: e.target.value }))}
+                />
               </label>
             ))}
             {error && <p className="form-error">{error}</p>}
             <div className="note-form-buttons">
-              <button type="button" className="line-button" onClick={() => { if (confirmLeave()) setOpen(false) }} disabled={saving}>취소</button>
-              <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>
+              <button
+                type="button"
+                className="line-button"
+                onClick={() => {
+                  if (confirmLeave()) setOpen(false)
+                }}
+                disabled={saving}
+              >
+                취소
+              </button>
+              <button type="submit" className="fill-button" disabled={saving}>
+                {saving ? "저장 중…" : "저장"}
+              </button>
             </div>
           </form>
         </Modal>

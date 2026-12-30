@@ -6,7 +6,12 @@ export const SEAL_SIDE = 600
 const SEAL_READ_SIDE = 1200 // 둘레를 잘라 낸 뒤에도 600px이 남도록 크게 읽는다
 
 // paper를 주면 투명한 배경을 그 색으로 칠한다
-async function redraw(file: File, maxSide: number, paper: string | null, unreadable: string): Promise<HTMLCanvasElement> {
+async function redraw(
+  file: File,
+  maxSide: number,
+  paper: string | null,
+  unreadable: string,
+): Promise<HTMLCanvasElement> {
   let bitmap: ImageBitmap
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" })
@@ -44,15 +49,25 @@ export async function fitSheetPhoto(file: File): Promise<Blob> {
   }
   try {
     const canvas = await redraw(file, SHEET_SIDE, "#fff", "")
-    return (await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9))) ?? file
+    return (
+      (await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9))) ??
+      file
+    )
   } catch {
     return file
   }
 }
 
 export async function shrinkImage(file: File): Promise<Blob> {
-  const canvas = await redraw(file, MAX_SIDE, "#fff", "이미지 파일을 읽을 수 없습니다. JPG, PNG, WEBP 사진을 골라 주세요.")
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", QUALITY))
+  const canvas = await redraw(
+    file,
+    MAX_SIDE,
+    "#fff",
+    "이미지 파일을 읽을 수 없습니다. JPG, PNG, WEBP 사진을 골라 주세요.",
+  )
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/jpeg", QUALITY),
+  )
   if (!blob) {
     throw new Error("그림을 줄이지 못했습니다. 다른 사진으로 해 보세요.")
   }
@@ -60,7 +75,11 @@ export async function shrinkImage(file: File): Promise<Blob> {
 }
 
 // 직인이 그려진 영역. 여백이 있으면 규격(한 변 2.4cm)보다 작게 찍힌다
-function inkBox(context: CanvasRenderingContext2D, width: number, height: number): { x: number; y: number; width: number; height: number } | null {
+function inkBox(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+): { x: number; y: number; width: number; height: number } | null {
   const { data } = context.getImageData(0, 0, width, height)
   let left = width
   let top = height
@@ -69,25 +88,40 @@ function inkBox(context: CanvasRenderingContext2D, width: number, height: number
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const at = (y * width + x) * 4
-      if (data[at + 3] <= 16 || (data[at] >= 245 && data[at + 1] >= 245 && data[at + 2] >= 245)) continue
+      if (data[at + 3] <= 16 || (data[at] >= 245 && data[at + 1] >= 245 && data[at + 2] >= 245))
+        continue
       if (x < left) left = x
       if (x > right) right = x
       if (y < top) top = y
       if (y > bottom) bottom = y
     }
   }
-  return right < left ? null : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 }
+  return right < left
+    ? null
+    : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 }
 }
 
 export async function shrinkSeal(file: File): Promise<Blob> {
-  const read = await redraw(file, SEAL_READ_SIDE, null, "그림 파일을 읽을 수 없습니다. PNG, JPG, WEBP 파일을 골라 주세요.")
+  const read = await redraw(
+    file,
+    SEAL_READ_SIDE,
+    null,
+    "그림 파일을 읽을 수 없습니다. PNG, JPG, WEBP 파일을 골라 주세요.",
+  )
   const ink = read.getContext("2d")
-  const box = (ink && inkBox(ink, read.width, read.height)) ?? { x: 0, y: 0, width: read.width, height: read.height }
+  const box = (ink && inkBox(ink, read.width, read.height)) ?? {
+    x: 0,
+    y: 0,
+    width: read.width,
+    height: read.height,
+  }
   const scale = Math.min(1, SEAL_SIDE / Math.max(box.width, box.height))
   const canvas = document.createElement("canvas")
   canvas.width = Math.max(1, Math.round(box.width * scale))
   canvas.height = Math.max(1, Math.round(box.height * scale))
-  canvas.getContext("2d")?.drawImage(read, box.x, box.y, box.width, box.height, 0, 0, canvas.width, canvas.height)
+  canvas
+    .getContext("2d")
+    ?.drawImage(read, box.x, box.y, box.width, box.height, 0, 0, canvas.width, canvas.height)
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"))
   if (!blob) {
     throw new Error("그림을 줄이지 못했습니다. 다른 파일로 해 보세요.")

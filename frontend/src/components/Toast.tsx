@@ -18,11 +18,17 @@ function ToastProvider({ children }: { children: ReactNode }) {
     setList((current) => current.filter((one) => one.id !== id))
   }, [])
 
-  const show = useCallback((text: string) => {
-    const id = nextId.current++
-    setList((current) => [{ id, text }, ...current].slice(0, MAX_SHOWN))
-    timers.current.set(id, window.setTimeout(() => close(id), STAY_MS))
-  }, [close])
+  const show = useCallback(
+    (text: string) => {
+      const id = nextId.current++
+      setList((current) => [{ id, text }, ...current].slice(0, MAX_SHOWN))
+      timers.current.set(
+        id,
+        window.setTimeout(() => close(id), STAY_MS),
+      )
+    },
+    [close],
+  )
 
   useEffect(() => {
     const all = timers.current
@@ -41,7 +47,9 @@ function ToastProvider({ children }: { children: ReactNode }) {
         {list.map((one) => (
           <div key={one.id} className="toast">
             <span className="toast-text">{one.text}</span>
-            <button type="button" className="link-button toast-close" onClick={() => close(one.id)}>닫기</button>
+            <button type="button" className="link-button toast-close" onClick={() => close(one.id)}>
+              닫기
+            </button>
           </div>
         ))}
       </div>

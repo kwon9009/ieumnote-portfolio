@@ -20,9 +20,15 @@ function StudentPick({ onPick }: { onPick: (student: StudentListItem | null) => 
   useEffect(() => {
     let stale = false
     getStudents()
-      .then((rows) => { if (!stale) setStudents(rows) })
-      .catch((err) => { if (!stale) setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") })
-    return () => { stale = true }
+      .then((rows) => {
+        if (!stale) setStudents(rows)
+      })
+      .catch((err) => {
+        if (!stale) setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      })
+    return () => {
+      stale = true
+    }
   }, [])
 
   useEffect(() => {
@@ -49,8 +55,12 @@ function StudentPick({ onPick }: { onPick: (student: StudentListItem | null) => 
   if (picked !== null) {
     return (
       <div className="pick-chosen">
-        <span className="pick-name"><StudentLabel student={picked} /></span>
-        <button type="button" className="link-button" onClick={() => choose(null)}>변경</button>
+        <span className="pick-name">
+          <StudentLabel student={picked} />
+        </span>
+        <button type="button" className="link-button" onClick={() => choose(null)}>
+          변경
+        </button>
       </div>
     )
   }
@@ -59,17 +69,31 @@ function StudentPick({ onPick }: { onPick: (student: StudentListItem | null) => 
   const matches = searching ? students.filter((one) => studentMatches(one, query)) : []
   return (
     <div className="pick">
-      <input className="pick-search" placeholder="학생 이름이나 코드(2-1-07)" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+      <input
+        className="pick-search"
+        placeholder="학생 이름이나 코드(2-1-07)"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        autoFocus
+      />
       {students.length === 0 ? (
         <p className="muted">담당 학생이 없습니다.</p>
-      ) : searching && (
-        <ul className="pick-list">
-          {matches.slice(0, SHOWN).map((one) => (
-            <li key={one.id}><button type="button" className="link-button" onClick={() => choose(one)}><StudentLabel student={one} /></button></li>
-          ))}
-          {matches.length > SHOWN && <li className="muted">학생이 더 있습니다. 이름을 더 적어 주세요</li>}
-          {matches.length === 0 && <li className="muted">맞는 학생이 없습니다.</li>}
-        </ul>
+      ) : (
+        searching && (
+          <ul className="pick-list">
+            {matches.slice(0, SHOWN).map((one) => (
+              <li key={one.id}>
+                <button type="button" className="link-button" onClick={() => choose(one)}>
+                  <StudentLabel student={one} />
+                </button>
+              </li>
+            ))}
+            {matches.length > SHOWN && (
+              <li className="muted">학생이 더 있습니다. 이름을 더 적어 주세요</li>
+            )}
+            {matches.length === 0 && <li className="muted">맞는 학생이 없습니다.</li>}
+          </ul>
+        )
       )}
     </div>
   )

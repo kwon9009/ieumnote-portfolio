@@ -6,7 +6,13 @@ import LogForm from "./LogForm"
 
 // 예정 일정에 상담일지를 쓰는 창. 저장하면 일정이 완료된다
 // 진행 중인 케이스가 있으면 지난 일지를 받아 기본값으로 쓴다. 받지 못해도 일지는 쓸 수 있다
-function ScheduleLog({ item, caseId, titleId, onSaved, onCancel }: {
+function ScheduleLog({
+  item,
+  caseId,
+  titleId,
+  onSaved,
+  onCancel,
+}: {
   item: ScheduleItemOut
   caseId: number | null // 진행 중인 케이스. 없으면 null
   titleId: string // 창 제목의 id
@@ -21,16 +27,26 @@ function ScheduleLog({ item, caseId, titleId, onSaved, onCancel }: {
     }
     let stale = false
     getCase(String(caseId))
-      .then((detail) => { if (!stale) setHistory(detail.notes) })
-      .catch(() => { if (!stale) setHistory([]) })
-    return () => { stale = true }
+      .then((detail) => {
+        if (!stale) setHistory(detail.notes)
+      })
+      .catch(() => {
+        if (!stale) setHistory([])
+      })
+    return () => {
+      stale = true
+    }
   }, [caseId])
 
   if (item.student === null) {
     return null
   }
   if (history === null) {
-    return <p className="muted" id={titleId}>불러오는 중…</p>
+    return (
+      <p className="muted" id={titleId}>
+        불러오는 중…
+      </p>
+    )
   }
   return (
     <LogForm

@@ -8,7 +8,6 @@ from ts_text import ts_lines_without_comments
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "frontend" / "src"
-# 메뉴 한 줄
 LEAF = re.compile(r'\{ key: "[^"]+", to: "([^"]+)", label: "([^"]+)"')
 OWN_TITLE = ("/", "/schedule")
 # 메뉴의 주소와 화면 파일. /exports는 아래에서 따로 확인한다
@@ -30,8 +29,9 @@ LINK = re.compile(r'<Link\b[^>]*\bto="([^"]+)"[^>]*>([^<]*)')
 
 
 def code(rel: str) -> str:
-    """주석을 지운 화면 코드."""
-    return "\n".join(ts_lines_without_comments((SRC / rel).read_text(encoding="utf-8")))
+    """주석을 지우고 줄바꿈과 들여쓰기를 빈칸 하나로 줄인 화면 코드."""
+    lines = ts_lines_without_comments((SRC / rel).read_text(encoding="utf-8"))
+    return re.sub(r"\s+", " ", "\n".join(lines))
 
 
 def menu() -> list[tuple[str, str]]:
@@ -60,14 +60,14 @@ def test_page_title_is_the_menu_label():
         if page is None:
             wrong.append(f"{label}: 이 테스트의 PAGES에 {to}의 화면 파일을 적어 주세요")
             continue
-        heads = [line.strip() for line in code(f"pages/{page}").split("\n") if "<h2" in line]
-        if not any(f">{label}</h2>" in line or f'"{label}"}}</h2>' in line for line in heads):
+        heads = re.findall(r"<h2\b.*?</h2>", code(f"pages/{page}"))
+        if not any(re.search(rf'[>"] ?{label}"?}}? ?</h2>', head) for head in heads):
             wrong.append(f"{label}: pages/{page}의 제목 줄에 이 이름이 없음: {heads}")
     assert not wrong, "화면 제목이 메뉴의 이름과 다름:\n" + "\n".join(wrong)
 
 
 def test_browser_title_is_the_menu_label():
-    titles = (SRC / "pageTitle.ts").read_text(encoding="utf-8")
+    titles = code("pageTitle.ts")
     wrong = []
     for to, label in menu():
         if "?" in to:

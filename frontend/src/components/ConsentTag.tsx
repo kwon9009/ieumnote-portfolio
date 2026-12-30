@@ -4,7 +4,11 @@ function ConsentTag({ student }: { student: { consent_at: string | null; under_1
   if (student.consent_at !== null) {
     return null
   }
-  return <span className="consent-tag">{student.under_14 ? "보호자 동의 확인 전" : "상담 동의 확인 전"}</span>
+  return (
+    <span className="consent-tag">
+      {student.under_14 ? "보호자 동의 확인 전" : "상담 동의 확인 전"}
+    </span>
+  )
 }
 
 export default ConsentTag

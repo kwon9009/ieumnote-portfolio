@@ -2,11 +2,18 @@ import { useEffect, useRef, type ReactNode } from "react"
 
 import { confirmLeave } from "../draft"
 
-const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])"
+const FOCUSABLE =
+  "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])"
 
 // 잠금 창(SessionExpired, z-index 50)보다 아래에 뜨는 창
 // <dialog>의 showModal()은 top layer에 올라가 잠금 창까지 덮으므로 쓰지 않는다
-function Modal({ labelledBy, onClose, onEscape, className, children }: {
+function Modal({
+  labelledBy,
+  onClose,
+  onEscape,
+  className,
+  children,
+}: {
   labelledBy: string // 창 제목의 id
   onClose: () => void
   onEscape?: () => void // 창 안에 열린 칸만 닫고 싶을 때 준다. 기본값은 onClose
@@ -82,8 +89,20 @@ function Modal({ labelledBy, onClose, onEscape, className, children }: {
 
   return (
     // 안에서 누르고 바깥에서 뗀 경우에는 닫지 않도록 mousedown으로 판단한다
-    <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && confirmLeave()) onClose() }}>
-      <div ref={panel} className={className ? `modal ${className}` : "modal"} role="dialog" aria-modal="true" aria-labelledby={labelledBy} tabIndex={-1}>
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && confirmLeave()) onClose()
+      }}
+    >
+      <div
+        ref={panel}
+        className={className ? `modal ${className}` : "modal"}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={labelledBy}
+        tabIndex={-1}
+      >
         {children}
       </div>
     </div>

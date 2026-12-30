@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react"
 import { Link, useOutletContext } from "react-router"
 
-import { ackAlert, ApiError, createMemo, deleteMemo, getDashboard, updateMemo, updateSchedule } from "../api"
+import {
+  ackAlert,
+  ApiError,
+  createMemo,
+  deleteMemo,
+  getDashboard,
+  updateMemo,
+  updateSchedule,
+} from "../api"
 import type { AlertsContext } from "../components/AppLayout"
 import Clamp from "../components/Clamp"
 import { TrashIcon } from "../components/Icon"
@@ -11,10 +19,27 @@ import Modal from "../components/Modal"
 import ScheduleLog from "../components/ScheduleLog"
 import ScheduleRow, { scheduleLinks } from "../components/ScheduleRow"
 import StudentLabel from "../components/StudentLabel"
-import { clockText, dateText, dayHeading, dayText, nowISO, studentLabel, timeText, weekdayText } from "../format"
+import {
+  clockText,
+  dateText,
+  dayHeading,
+  dayText,
+  nowISO,
+  studentLabel,
+  timeText,
+  weekdayText,
+} from "../format"
 import { pageCount, pageSlice } from "../paging"
 import { useToast } from "../toast"
-import type { CrisisBanner, DashboardOut, DashboardStudentRow, MemoOut, ScheduleItemOut, ScheduleNeisFields, ScheduleStatus } from "../types"
+import type {
+  CrisisBanner,
+  DashboardOut,
+  DashboardStudentRow,
+  MemoOut,
+  ScheduleItemOut,
+  ScheduleNeisFields,
+  ScheduleStatus,
+} from "../types"
 
 // 홈. 오늘 할 일만 보여 주고, 담당 학생 표와 지난 일정은 각 메뉴에 둔다
 // 열 때마다 열람 기록이 남으므로, 사이드바의 폴링 값이 바뀌었을 때만 다시 불러온다
@@ -46,10 +71,11 @@ function DashboardPage() {
     if (pending === null || current === null) {
       return
     }
-    const changed = pending.unacked !== current.counts.unacked_alerts
-      || pending.newest_unacked_id !== current.counts.newest_unacked_id
-      || pending.crisis_unacked !== (current.banner ? current.banner.more + 1 : 0)
-      || pending.newest_crisis_id !== (current.banner?.alert.id ?? null)
+    const changed =
+      pending.unacked !== current.counts.unacked_alerts ||
+      pending.newest_unacked_id !== current.counts.newest_unacked_id ||
+      pending.crisis_unacked !== (current.banner ? current.banner.more + 1 : 0) ||
+      pending.newest_crisis_id !== (current.banner?.alert.id ?? null)
     if (changed) {
       load()
     }
@@ -84,12 +110,22 @@ function DashboardPage() {
   const overdueLeft = data.overdue.filter((item) => item.status === "planned").length
   return (
     <section className="dash">
-      {data.banner && <CrisisBand banner={data.banner} today={today} busy={acking !== null} onAck={ack} />}
+      {data.banner && (
+        <CrisisBand banner={data.banner} today={today} busy={acking !== null} onAck={ack} />
+      )}
       <div className="dash-head">
-        <h2 id="dash-heading" tabIndex={-1}>오늘의 상담 노트</h2>
-        <span className="dash-date">{dateText(today)} {weekdayText(today)}</span>
+        <h2 id="dash-heading" tabIndex={-1}>
+          오늘의 상담 노트
+        </h2>
+        <span className="dash-date">
+          {dateText(today)} {weekdayText(today)}
+        </span>
       </div>
-      {(error || pollFailed) && <p className="form-error dash-notice">{error || "연결이 끊겨 새 알림을 받지 못하고 있습니다."}</p>}
+      {(error || pollFailed) && (
+        <p className="form-error dash-notice">
+          {error || "연결이 끊겨 새 알림을 받지 못하고 있습니다."}
+        </p>
+      )}
 
       <div className="dash-cards">
         <DashCard label="오늘 상담" count={todays.length}>
@@ -98,8 +134,14 @@ function DashboardPage() {
         <DashCard label="미작성 상담일지" count={overdueLeft} urgent={overdueLeft > 0}>
           <Link to="/schedule">{overdueLeft > 0 ? "상담일지 작성" : "지난 일정 보기"}</Link>
         </DashCard>
-        <DashCard label="미확인 알림" count={counts.unacked_alerts} urgent={counts.unacked_alerts > 0}>
-          <button type="button" className="link-button" onClick={() => openAlerts(true)}>알림 보기</button>
+        <DashCard
+          label="미확인 알림"
+          count={counts.unacked_alerts}
+          urgent={counts.unacked_alerts > 0}
+        >
+          <button type="button" className="link-button" onClick={() => openAlerts(true)}>
+            알림 보기
+          </button>
         </DashCard>
       </div>
 
@@ -116,32 +158,71 @@ function DashboardPage() {
 }
 
 // urgent면 수를 강조한다
-function DashCard({ label, count, urgent = false, children }: { label: string; count: number; urgent?: boolean; children: ReactNode }) {
+function DashCard({
+  label,
+  count,
+  urgent = false,
+  children,
+}: {
+  label: string
+  count: number
+  urgent?: boolean
+  children: ReactNode
+}) {
   return (
     <div className="dash-card" data-urgent={urgent}>
       <p className="dash-card-label">{label}</p>
-      <p className="dash-card-count"><b>{count}</b>건</p>
+      <p className="dash-card-count">
+        <b>{count}</b>건
+      </p>
       <p className="dash-card-link">{children}</p>
     </div>
   )
 }
 
 // 확인하지 않은 위기 알림. 가장 최근 한 건과 나머지 건수를 보여 준다
-function CrisisBand({ banner, today, busy, onAck }: { banner: CrisisBanner; today: string; busy: boolean; onAck: (alertId: number) => void }) {
+function CrisisBand({
+  banner,
+  today,
+  busy,
+  onAck,
+}: {
+  banner: CrisisBanner
+  today: string
+  busy: boolean
+  onAck: (alertId: number) => void
+}) {
   const { alert, more } = banner
   return (
     <div className="crisis-band" role="alert">
       <span className="crisis-band-label">먼저 확인해 주세요</span>
       <span className="crisis-band-text">
-        <Link className="crisis-band-student" to={alert.case_id !== null ? `/cases/${alert.case_id}` : `/students/${alert.student_id}`}>
-          <b><StudentLabel student={alert} /></b>
+        <Link
+          className="crisis-band-student"
+          to={alert.case_id !== null ? `/cases/${alert.case_id}` : `/students/${alert.student_id}`}
+        >
+          <b>
+            <StudentLabel student={alert} />
+          </b>
         </Link>
-        {", "}{alert.detail}, {dayText(alert.created_at, today)} {timeText(alert.created_at)}
+        {", "}
+        {alert.detail}, {dayText(alert.created_at, today)} {timeText(alert.created_at)}
       </span>
       {more > 0 && <span className="crisis-band-more">외 {more}건 미확인</span>}
       <span className="crisis-band-actions">
-        {alert.run_id !== null && <Link className="crisis-band-link" to={`/runs/${alert.run_id}`}>결과 보기</Link>}
-        <button type="button" className="line-button ack-button" disabled={busy} onClick={() => onAck(alert.id)}>확인</button>
+        {alert.run_id !== null && (
+          <Link className="crisis-band-link" to={`/runs/${alert.run_id}`}>
+            결과 보기
+          </Link>
+        )}
+        <button
+          type="button"
+          className="line-button ack-button"
+          disabled={busy}
+          onClick={() => onAck(alert.id)}
+        >
+          확인
+        </button>
       </span>
     </div>
   )
@@ -153,7 +234,10 @@ function sortMemos(list: MemoOut[]): MemoOut[] {
     if ((a.done_at === null) !== (b.done_at === null)) {
       return a.done_at === null ? -1 : 1
     }
-    const [x, y] = a.done_at === null || b.done_at === null ? [a.created_at, b.created_at] : [b.done_at, a.done_at]
+    const [x, y] =
+      a.done_at === null || b.done_at === null
+        ? [a.created_at, b.created_at]
+        : [b.done_at, a.done_at]
     return x < y ? -1 : x > y ? 1 : a.id - b.id
   })
 }
@@ -192,7 +276,11 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
       const created = await createMemo(text)
       setItems((prev) => sortMemos([...prev, created]))
       // 새 메모는 '안 한 것'의 맨 뒤에 들어가므로 그 페이지로 옮긴다
-      setPage(Math.floor(sortMemos([...items, created]).findIndex((one) => one.id === created.id) / MEMOS_PAGE))
+      setPage(
+        Math.floor(
+          sortMemos([...items, created]).findIndex((one) => one.id === created.id) / MEMOS_PAGE,
+        ),
+      )
     })
     if (ok) {
       setContent("") // 실패하면 쓴 글을 남겨 둔다
@@ -233,7 +321,9 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
   const current = Math.min(page, count - 1) // 지워서 페이지가 없어졌으면 마지막 페이지로
   return (
     <div className="dash-block">
-      <div className="dash-label"><h3>메모</h3></div>
+      <div className="dash-label">
+        <h3>메모</h3>
+      </div>
       <ul className="memo-list">
         {pageSlice(items, current, MEMOS_PAGE).map((memo) => (
           <li key={memo.id} className="memo" data-done={memo.done_at !== null}>
@@ -246,7 +336,9 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
                 onChange={(e) => toggle(memo, e.target.checked)}
               />
             </label>
-            <Clamp lines={3} className="memo-text" labelFor={`memo-${memo.id}`}>{memo.content}</Clamp>
+            <Clamp lines={3} className="memo-text" labelFor={`memo-${memo.id}`}>
+              {memo.content}
+            </Clamp>
             <button
               type="button"
               className="line-button trash-only"
@@ -271,7 +363,9 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
           aria-label="새 메모"
           maxLength={500} // 서버와 같은 한도
         />
-        <button type="submit" className="line-button" disabled={adding}>추가</button>
+        <button type="submit" className="line-button" disabled={adding}>
+          추가
+        </button>
       </form>
       {error && <p className="form-error">{error}</p>}
     </div>
@@ -279,7 +373,12 @@ function MemoList({ memos }: { memos: MemoOut[] }) {
 }
 
 // 홈의 오늘 일정. 하루 일정이 뒤로 숨지 않도록 페이지로 나누지 않는다
-function TodayBlock({ todays, today, students, onChanged }: {
+function TodayBlock({
+  todays,
+  today,
+  students,
+  onChanged,
+}: {
   todays: ScheduleItemOut[]
   today: string
   students: DashboardStudentRow[] // 일정 추가에서 고를 학생
@@ -301,7 +400,8 @@ function TodayBlock({ todays, today, students, onChanged }: {
     return latest && latest.status !== "closed" ? latest.id : null
   }
 
-  const linksFor = (item: ScheduleItemOut) => scheduleLinks(item, item.student ? rowOf.get(item.student.id) : undefined, now)
+  const linksFor = (item: ScheduleItemOut) =>
+    scheduleLinks(item, item.student ? rowOf.get(item.student.id) : undefined, now)
 
   // 학생이 없는 일정의 완료. 실패하면 던져서 줄 아래에 문구를 보여 준다
   async function finishWithNeis(item: ScheduleItemOut, fields: ScheduleNeisFields) {
@@ -328,7 +428,9 @@ function TodayBlock({ todays, today, students, onChanged }: {
       <div className="dash-label">
         <h3>오늘 일정</h3>
         <Link to="/schedule">이번 달</Link>
-        <button type="button" className="line-button" onClick={() => setAdding(true)}>상담일지 추가</button>
+        <button type="button" className="line-button" onClick={() => setAdding(true)}>
+          상담일지 추가
+        </button>
       </div>
       {adding && (
         <Modal labelledBy="log-form-title" onClose={() => setAdding(false)} className="form-modal">
@@ -339,7 +441,9 @@ function TodayBlock({ todays, today, students, onChanged }: {
               setAdding(false)
               // 오늘 일정은 바로 보이므로 알리지 않는다
               if (item !== null && item.starts_at.slice(0, 10) !== today) {
-                toast(`${dayHeading(item.starts_at.slice(0, 10), today)} ${clockText(item.starts_at)} 일정을 잡았습니다.`)
+                toast(
+                  `${dayHeading(item.starts_at.slice(0, 10), today)} ${clockText(item.starts_at)} 일정을 잡았습니다.`,
+                )
               }
               onChanged()
             }}
@@ -348,14 +452,19 @@ function TodayBlock({ todays, today, students, onChanged }: {
         </Modal>
       )}
       {logItem && (
-        <Modal labelledBy="schedule-log-title" onClose={() => setLogItem(null)} className="form-modal">
+        <Modal
+          labelledBy="schedule-log-title"
+          onClose={() => setLogItem(null)}
+          className="form-modal"
+        >
           <ScheduleLog
             key={logItem.id}
             item={logItem}
             caseId={openCaseOf(logItem)}
             titleId="schedule-log-title"
             onSaved={() => {
-              if (logItem.student) toast(`${studentLabel(logItem.student)} 상담일지를 저장했습니다.`)
+              if (logItem.student)
+                toast(`${studentLabel(logItem.student)} 상담일지를 저장했습니다.`)
               setLogItem(null)
               onChanged()
             }}
@@ -364,9 +473,22 @@ function TodayBlock({ todays, today, students, onChanged }: {
         </Modal>
       )}
       {error && <p className="form-error">{error}</p>}
-      {todays.length === 0
-        ? <p className="muted">오늘 일정이 없습니다.</p>
-        : <ul className="schedule-list">{todays.map((item) => <ScheduleRow key={item.id} item={item} links={linksFor(item)} onStatus={setStatus} onDone={finishWithNeis} onLog={setLogItem} />)}</ul>}
+      {todays.length === 0 ? (
+        <p className="muted">오늘 일정이 없습니다.</p>
+      ) : (
+        <ul className="schedule-list">
+          {todays.map((item) => (
+            <ScheduleRow
+              key={item.id}
+              item={item}
+              links={linksFor(item)}
+              onStatus={setStatus}
+              onDone={finishWithNeis}
+              onLog={setLogItem}
+            />
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

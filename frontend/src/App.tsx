@@ -38,18 +38,38 @@ function App() {
   return (
     <Routes>
       <Route path="/login" element={TRIAL ? <TrialPage /> : <LoginPage />} />
+      {/* 상담사가 한 명도 없을 때 로그인 화면에서 보낸다 */}
       <Route path="/setup" element={<SetupPage />} />
-      <Route path="/restore" element={<RestorePage />} />    {/* 상담사가 한 명도 없을 때 로그인 화면에서 보낸다 */}
-      {/* 학생 기기. 로그인 대신 실시 토큰을 쓴다 */}
-      {/* 학생 화면에서 오류가 나면 학생용 안내를 보여 준다 */}
-      <Route path="/go" element={<ErrorBoundary fallback={<TakeTrouble device />}><GoPage /></ErrorBoundary>} />
-      <Route path="/take" element={<ErrorBoundary fallback={<TakeTrouble device />}><AssessTakePage device /></ErrorBoundary>} />
-
+      <Route path="/restore" element={<RestorePage />} />
+      {/* 학생 기기. 로그인 대신 실시 토큰을 쓰고, 오류가 나면 학생용 안내를 보여 준다 */}
+      <Route
+        path="/go"
+        element={
+          <ErrorBoundary fallback={<TakeTrouble device />}>
+            <GoPage />
+          </ErrorBoundary>
+        }
+      />
+      <Route
+        path="/take"
+        element={
+          <ErrorBoundary fallback={<TakeTrouble device />}>
+            <AssessTakePage device />
+          </ErrorBoundary>
+        }
+      />
       <Route element={<RequireLogin />}>
         {/* 검사 모드인 탭에서는 실시 중인 검사 화면만 연다 */}
         <Route element={<TestModeGuard />}>
           {/* 상담사 메뉴가 보이지 않도록 AppLayout 밖에 둔다 */}
-          <Route path="/runs/:runId/take" element={<ErrorBoundary fallback={<TakeTrouble />}><AssessTakePage /></ErrorBoundary>} />
+          <Route
+            path="/runs/:runId/take"
+            element={
+              <ErrorBoundary fallback={<TakeTrouble />}>
+                <AssessTakePage />
+              </ErrorBoundary>
+            }
+          />
           <Route element={<AppLayout />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/schedule" element={<SchedulePage />} />
@@ -73,7 +93,14 @@ function App() {
             <Route path="/assessments/new" element={<AssessmentEditPage />} />
             <Route path="/assessments/:assessmentId" element={<AssessmentEditPage />} />
             <Route path="/planned" element={<PlannedPage />} />
-            <Route path="*" element={<p>없는 주소입니다. <Link to="/">← 홈으로</Link></p>} />
+            <Route
+              path="*"
+              element={
+                <p>
+                  없는 주소입니다. <Link to="/">← 홈으로</Link>
+                </p>
+              }
+            />
           </Route>
         </Route>
       </Route>

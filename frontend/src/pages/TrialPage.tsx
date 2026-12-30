@@ -9,7 +9,9 @@ function TrialPage() {
   const navigate = useNavigate()
 
   // 글을 읽는 동안 서버가 켜지도록 미리 요청한다
-  useEffect(() => { wakeServer() }, [])
+  useEffect(() => {
+    wakeServer()
+  }, [])
 
   async function enter() {
     await enterTrial()
@@ -22,7 +24,10 @@ function TrialPage() {
       <section className="login trial-intro">
         <h2>체험판</h2>
         <p>학교 상담사가 학생 상담과 심리검사를 기록하고 관리하는 웹 앱입니다.</p>
-        <p className="muted">가상의 학교와 학생으로 채워 두었습니다. 입력한 내용은 다른 방문자에게 보이지 않고 하루가 지나면 처음으로 돌아가니 자유롭게 써 보세요. 실제 학생 정보는 입력하지 마세요.</p>
+        <p className="muted">
+          가상의 학교와 학생으로 채워 두었습니다. 입력한 내용은 다른 방문자에게 보이지 않고 하루가
+          지나면 처음으로 돌아가니 자유롭게 써 보세요. 실제 학생 정보는 입력하지 마세요.
+        </p>
         <TrialDoor label="체험하기" enter={enter} />
       </section>
     </main>

@@ -15,33 +15,95 @@ type Group = { key: NavGroupKey; label: string; items: Leaf[] }
 // 서류 화면은 주소가 모두 /exports이고 ?tab=으로 구분한다. 값이 없거나 모르는 값이면 나이스 업로드
 // 이름을 바꾸면 화면의 제목과 pageTitle.ts도 바꾼다(tests/test_screen_names.py에서 확인한다)
 const DOC_TABS = ["ledger", "record", "certificate", "results", "summary"]
-const onDocs = (...tabs: string[]) => (path: string, tab: string | null) => path === "/exports" && tabs.includes(tab ?? "")
+const onDocs =
+  (...tabs: string[]) =>
+  (path: string, tab: string | null) =>
+    path === "/exports" && tabs.includes(tab ?? "")
 
 const MENU: (Leaf | Group)[] = [
   { key: "home", to: "/", label: "홈", on: (path) => path === "/" },
   { key: "schedule", to: "/schedule", label: "일정", on: (path) => path === "/schedule" },
   {
-    key: "students", label: "학생", items: [
+    key: "students",
+    label: "학생",
+    items: [
       // 학생 화면과 케이스 화면도 학생 목록에 속한다
-      { key: "student-list", to: "/students", label: "학생 목록", on: (path) => path === "/students" || (path.startsWith("/students/") && path !== "/students/new") || path.startsWith("/cases/") },
-      { key: "student-new", to: "/students/new", label: "학생 등록", on: (path) => path === "/students/new" },
+      {
+        key: "student-list",
+        to: "/students",
+        label: "학생 목록",
+        on: (path) =>
+          path === "/students" ||
+          (path.startsWith("/students/") && path !== "/students/new") ||
+          path.startsWith("/cases/"),
+      },
+      {
+        key: "student-new",
+        to: "/students/new",
+        label: "학생 등록",
+        on: (path) => path === "/students/new",
+      },
     ],
   },
   {
-    key: "tests", label: "검사", items: [
+    key: "tests",
+    label: "검사",
+    items: [
       { key: "assess", to: "/assess", label: "개인 검사", on: (path) => path === "/assess" },
-      { key: "assess-class", to: "/assess/class", label: "학급 검사", on: (path) => path === "/assess/class" || path.startsWith("/class/") },
-      { key: "external", to: "/external", label: "외부 검사 결과", on: (path) => path === "/external" },
-      { key: "assessments", to: "/assessments", label: "검사 관리", on: (path) => path === "/assessments" || path.startsWith("/assessments/") },
+      {
+        key: "assess-class",
+        to: "/assess/class",
+        label: "학급 검사",
+        on: (path) => path === "/assess/class" || path.startsWith("/class/"),
+      },
+      {
+        key: "external",
+        to: "/external",
+        label: "외부 검사 결과",
+        on: (path) => path === "/external",
+      },
+      {
+        key: "assessments",
+        to: "/assessments",
+        label: "검사 관리",
+        on: (path) => path === "/assessments" || path.startsWith("/assessments/"),
+      },
     ],
   },
   {
-    key: "docs", label: "서류", items: [
-      { key: "docs-neis", to: "/exports", label: "나이스 업로드", on: (path, tab) => path === "/exports" && !DOC_TABS.includes(tab ?? "") },
-      { key: "docs-ledger", to: "/exports?tab=ledger", label: "상담관리대장", on: onDocs("ledger") },
-      { key: "docs-record", to: "/exports?tab=record", label: "상담기록과 확인서", on: onDocs("record", "certificate") },
-      { key: "docs-results", to: "/exports?tab=results", label: "검사 결과", on: onDocs("results") },
-      { key: "docs-summary", to: "/exports?tab=summary", label: "실적 집계", on: onDocs("summary") },
+    key: "docs",
+    label: "서류",
+    items: [
+      {
+        key: "docs-neis",
+        to: "/exports",
+        label: "나이스 업로드",
+        on: (path, tab) => path === "/exports" && !DOC_TABS.includes(tab ?? ""),
+      },
+      {
+        key: "docs-ledger",
+        to: "/exports?tab=ledger",
+        label: "상담관리대장",
+        on: onDocs("ledger"),
+      },
+      {
+        key: "docs-record",
+        to: "/exports?tab=record",
+        label: "상담기록과 확인서",
+        on: onDocs("record", "certificate"),
+      },
+      {
+        key: "docs-results",
+        to: "/exports?tab=results",
+        label: "검사 결과",
+        on: onDocs("results"),
+      },
+      {
+        key: "docs-summary",
+        to: "/exports?tab=summary",
+        label: "실적 집계",
+        on: onDocs("summary"),
+      },
     ],
   },
   { key: "settings", to: "/settings", label: "설정", on: (path) => path === "/settings" },
@@ -64,7 +126,9 @@ function savedCollapsed(): NavGroupKey[] {
   if (Array.isArray(raw)) {
     return MENU.flatMap((one) => ("items" in one && raw.includes(one.key) ? [one.key] : []))
   }
-  const fits = window.innerHeight >= (window.matchMedia("(pointer: coarse)").matches ? FITS_ALL.coarse : FITS_ALL.fine)
+  const fits =
+    window.innerHeight >=
+    (window.matchMedia("(pointer: coarse)").matches ? FITS_ALL.coarse : FITS_ALL.fine)
   return fits ? [] : ["docs"]
 }
 
@@ -89,7 +153,12 @@ function reveal(nav: HTMLElement | null, row: HTMLElement | null | undefined) {
 
 // 왼쪽 메뉴. 두 단계까지만 두고, 묶음을 누르면 하위 메뉴가 펼쳐진다
 // KRDS의 사이드 메뉴와 IBM Carbon의 UI shell left panel을 따랐다
-function NavMenu({ navOpen, flyout, onFlyout, onLeave }: {
+function NavMenu({
+  navOpen,
+  flyout,
+  onFlyout,
+  onLeave,
+}: {
   navOpen: boolean // 접으면 아이콘만 보인다
   flyout: NavGroupKey | null // 접힌 메뉴에서 하위 메뉴 창을 띄운 묶음
   onFlyout: (key: NavGroupKey | null) => void
@@ -98,7 +167,10 @@ function NavMenu({ navOpen, flyout, onFlyout, onLeave }: {
   const { pathname, search } = useLocation()
   const tab = new URLSearchParams(search).get("tab")
   const [collapsed, setCollapsed] = useState<NavGroupKey[]>(savedCollapsed)
-  const current = MENU.find((one): one is Group => "items" in one && one.items.some((leaf) => leaf.on(pathname, tab)))?.key ?? null
+  const current =
+    MENU.find(
+      (one): one is Group => "items" in one && one.items.some((leaf) => leaf.on(pathname, tab)),
+    )?.key ?? null
   // 지금 화면이 있는 묶음을 사용자가 접었는지
   const [closedHere, setClosedHere] = useState<NavGroupKey | null>(null)
   const [seen, setSeen] = useState(current)
@@ -113,11 +185,14 @@ function NavMenu({ navOpen, flyout, onFlyout, onLeave }: {
   const [opened, setOpened] = useState<{ key: NavGroupKey } | null>(null)
   const floating = navOpen ? null : flyout
 
-  const isOpen = (key: NavGroupKey) => (key === current ? closedHere !== key : !collapsed.includes(key))
+  const isOpen = (key: NavGroupKey) =>
+    key === current ? closedHere !== key : !collapsed.includes(key)
 
   function toggle(key: NavGroupKey) {
     const open = isOpen(key)
-    const next = open ? [...collapsed.filter((one) => one !== key), key] : collapsed.filter((one) => one !== key)
+    const next = open
+      ? [...collapsed.filter((one) => one !== key), key]
+      : collapsed.filter((one) => one !== key)
     setCollapsed(next)
     setClosedHere(open && key === current ? key : null)
     if (!open) {
@@ -158,7 +233,10 @@ function NavMenu({ navOpen, flyout, onFlyout, onLeave }: {
     if (!head || !box) {
       return
     }
-    const top = Math.max(12, Math.min(head.getBoundingClientRect().top, window.innerHeight - box.offsetHeight - 12))
+    const top = Math.max(
+      12,
+      Math.min(head.getBoundingClientRect().top, window.innerHeight - box.offsetHeight - 12),
+    )
     box.style.top = `${top}px`
   }, [floating])
 
@@ -168,19 +246,31 @@ function NavMenu({ navOpen, flyout, onFlyout, onLeave }: {
     }
     function onPointerDown(event: MouseEvent) {
       const target = event.target as Node
-      if (!panel.current?.contains(target) && !heads.current[floating as NavGroupKey]?.contains(target)) {
+      if (
+        !panel.current?.contains(target) &&
+        !heads.current[floating as NavGroupKey]?.contains(target)
+      ) {
         onFlyout(null)
       }
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.isComposing || document.querySelector(".relogin-backdrop")) {
+      if (
+        event.key !== "Escape" ||
+        event.isComposing ||
+        document.querySelector(".relogin-backdrop")
+      ) {
         return // 잠금 창이 떠 있으면 키를 가로채지 않는다
       }
       const head = heads.current[floating as NavGroupKey]
       const active = document.activeElement
       // 날짜 창(Modal)은 이 창이 열려 있으면 Esc를 처리하지 않는다
       const inModal = active instanceof Element && active.closest(".modal") !== null
-      if (panel.current?.contains(active) || active === head || active === document.body || inModal) {
+      if (
+        panel.current?.contains(active) ||
+        active === head ||
+        active === document.body ||
+        inModal
+      ) {
         event.preventDefault()
         onFlyout(null)
         if (!inModal) {
@@ -232,7 +322,9 @@ function NavMenu({ navOpen, flyout, onFlyout, onLeave }: {
             <li key={one.key} className="nav-group">
               {/* 접혀 있으면 지금 화면이 있는 묶음을 활성으로 표시한다 */}
               <button
-                ref={(el) => { heads.current[one.key] = el }}
+                ref={(el) => {
+                  heads.current[one.key] = el
+                }}
                 type="button"
                 className="link-button nav-group-head"
                 data-nav={one.key}
@@ -240,12 +332,24 @@ function NavMenu({ navOpen, flyout, onFlyout, onLeave }: {
                 title={one.label}
                 aria-expanded={shown}
                 aria-controls={sub}
-                onClick={() => (navOpen ? toggle(one.key) : onFlyout(flyout === one.key ? null : one.key))}
+                onClick={() =>
+                  navOpen ? toggle(one.key) : onFlyout(flyout === one.key ? null : one.key)
+                }
               >
                 <span className="nav-label">{one.label}</span>
               </button>
-              <ul ref={floating === one.key ? panel : undefined} id={sub} className={floating === one.key ? "nav-sub header-panel nav-flyout" : "nav-sub"} aria-label={one.label} hidden={!shown}>
-                {floating === one.key && <li className="nav-flyout-title" aria-hidden="true">{one.label}</li>}
+              <ul
+                ref={floating === one.key ? panel : undefined}
+                id={sub}
+                className={floating === one.key ? "nav-sub header-panel nav-flyout" : "nav-sub"}
+                aria-label={one.label}
+                hidden={!shown}
+              >
+                {floating === one.key && (
+                  <li className="nav-flyout-title" aria-hidden="true">
+                    {one.label}
+                  </li>
+                )}
                 {one.items.map((leaf) => link(leaf, false))}
               </ul>
             </li>

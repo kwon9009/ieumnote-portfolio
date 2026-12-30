@@ -47,7 +47,7 @@ COLUMN_WIDTHS = [10, 12, 8, 12, 16, 9, 8, 11, 8, 6, 13, 40, 11, 11, 13, 12]
 GENDER_LABEL = {"M": "남", "F": "여"}
 HEADCOUNT_GROUPS = ("집단상담", "심리검사", "프로그램 운영", "연수")  # 상담인원을 꼭 적어야 하는 분류
 SCHEDULE_WHO = {"program": "프로그램", "admin": "행정 업무"}
-SEAT_CODE = re.compile(r"(?<!\d)\d-\d{1,2}-\d{1,2}(?!\d)")  # 예: 2-1-07. NoteForm.tsx의 SEAT_CODE와 같다
+SEAT_CODE = re.compile(r"(?<!\d)\d-\d{1,2}-\d{1,2}(?!\d)")  # 예: 2-1-07. frontend/src/notes.ts의 SEAT_CODE와 같다
 CLASS_WORDS = re.compile(r"\d학년 ?\d{1,2}반")
 PARTICLES = "(가|이|는|은|을|를|와|과|의|에게|도|랑)"  # 성을 뺀 이름은 조사가 붙은 경우만 찾는다
 

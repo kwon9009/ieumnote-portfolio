@@ -16,7 +16,13 @@ function pageNumbers(page: number, count: number): (number | null)[] {
   return [0, ...(start > 1 ? [null] : []), ...middle, ...(end < count - 2 ? [null] : []), count - 1]
 }
 
-function Pager({ page, count, onPage, label, top }: {
+function Pager({
+  page,
+  count,
+  onPage,
+  label,
+  top,
+}: {
   page: number // 0부터
   count: number // 페이지 수
   onPage: (page: number) => void
@@ -43,15 +49,42 @@ function Pager({ page, count, onPage, label, top }: {
   // disabled로 바꾸면 초점을 잃으므로 aria-disabled를 쓴다
   return (
     <nav className="pager" aria-label={label}>
-      <button type="button" className="chip" aria-label="이전 쪽" aria-disabled={page === 0} onClick={() => go(page - 1)}>‹</button>
-      {pageNumbers(page, count).map((one, index) => (one === null
-        ? <span key={`gap-${index}`} className="pager-gap" aria-hidden="true">…</span>
-        : (
-          <button type="button" key={one} className="chip" aria-label={`${one + 1}쪽`} aria-current={one === page ? "page" : undefined} onClick={() => go(one)}>
+      <button
+        type="button"
+        className="chip"
+        aria-label="이전 쪽"
+        aria-disabled={page === 0}
+        onClick={() => go(page - 1)}
+      >
+        ‹
+      </button>
+      {pageNumbers(page, count).map((one, index) =>
+        one === null ? (
+          <span key={`gap-${index}`} className="pager-gap" aria-hidden="true">
+            …
+          </span>
+        ) : (
+          <button
+            type="button"
+            key={one}
+            className="chip"
+            aria-label={`${one + 1}쪽`}
+            aria-current={one === page ? "page" : undefined}
+            onClick={() => go(one)}
+          >
             {one + 1}
           </button>
-        )))}
-      <button type="button" className="chip" aria-label="다음 쪽" aria-disabled={page === count - 1} onClick={() => go(page + 1)}>›</button>
+        ),
+      )}
+      <button
+        type="button"
+        className="chip"
+        aria-label="다음 쪽"
+        aria-disabled={page === count - 1}
+        onClick={() => go(page + 1)}
+      >
+        ›
+      </button>
     </nav>
   )
 }

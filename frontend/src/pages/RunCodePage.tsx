@@ -23,7 +23,11 @@ function RunCodePage() {
   const [now, setNow] = useState(() => Date.now()) // 남은 시간을 계산할 현재 시각
 
   useEffect(() => {
-    getRun(runId).then(setRun).catch((err) => setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."))
+    getRun(runId)
+      .then(setRun)
+      .catch((err) =>
+        setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."),
+      )
   }, [runId])
 
   useEffect(() => {
@@ -78,12 +82,23 @@ function RunCodePage() {
 
   return (
     <section className="code-page">
-      <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
+      <button type="button" className="link-button" onClick={() => goBack()}>
+        ← 돌아가기
+      </button>
       <div className="paper-head">
-        <h2><span className="result-student"><StudentLabel student={run.student} /></span> <KeepWords text={run.assessment.name} /> 다른 기기에서 실시</h2>
+        <h2>
+          <span className="result-student">
+            <StudentLabel student={run.student} />
+          </span>{" "}
+          <KeepWords text={run.assessment.name} /> 다른 기기에서 실시
+        </h2>
       </div>
-      <p className="code-step">학생 기기의 브라우저에서 <b className="code-address">{address}</b> 를 열고 이 코드를 치세요.</p>
-      <div className="code-big" aria-label={`코드 ${code.code}`}>{code.code.slice(0, 3)} {code.code.slice(3)}</div>
+      <p className="code-step">
+        학생 기기의 브라우저에서 <b className="code-address">{address}</b> 를 열고 이 코드를 치세요.
+      </p>
+      <div className="code-big" aria-label={`코드 ${code.code}`}>
+        {code.code.slice(0, 3)} {code.code.slice(3)}
+      </div>
       <p className="code-status" role="status">
         {expired
           ? "시간이 지났습니다. 코드를 다시 만드세요."
@@ -92,8 +107,16 @@ function RunCodePage() {
             : `답하는 중, ${code.seen_count} / ${code.item_count}문항. 제출하면 결과로 넘어갑니다`}
       </p>
       <div className="code-actions">
-        <button type="button" className="line-button" onClick={regenerate} disabled={busy}>{busy ? "만드는 중…" : "코드 재발급"}</button>
-        <button type="button" className="line-button" onClick={() => navigate(`/runs/${runId}/take`)}>이 PC에서 실시</button>
+        <button type="button" className="line-button" onClick={regenerate} disabled={busy}>
+          {busy ? "만드는 중…" : "코드 재발급"}
+        </button>
+        <button
+          type="button"
+          className="line-button"
+          onClick={() => navigate(`/runs/${runId}/take`)}
+        >
+          이 PC에서 실시
+        </button>
       </div>
       <p className="muted">코드는 2시간 동안 한 번만 유효합니다.</p>
       {error && <p className="form-error">{error}</p>}

@@ -6,7 +6,12 @@ import type { GoOut } from "../types"
 
 // 검사 화면에서 돌려보낸 이유. 없으면 빈 문자열
 function noticeOf(state: unknown): string {
-  if (typeof state === "object" && state !== null && "notice" in state && typeof state.notice === "string") {
+  if (
+    typeof state === "object" &&
+    state !== null &&
+    "notice" in state &&
+    typeof state.notice === "string"
+  ) {
     return state.notice
   }
   return ""
@@ -46,7 +51,9 @@ function GoPage() {
         navigate("/take", { replace: true })
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없어요. 선생님께 알려 주세요.")
+      setError(
+        err instanceof ApiError ? err.message : "서버에 연결할 수 없어요. 선생님께 알려 주세요.",
+      )
       setBusy(false)
     }
   }
@@ -58,7 +65,9 @@ function GoPage() {
       await joinClass(code.replace(/\D/g, ""), number)
       navigate("/take", { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없어요. 선생님께 알려 주세요.")
+      setError(
+        err instanceof ApiError ? err.message : "서버에 연결할 수 없어요. 선생님께 알려 주세요.",
+      )
       setBusy(false)
     }
   }
@@ -88,29 +97,53 @@ function GoPage() {
             </label>
             {error && <p className="form-error">{error}</p>}
             <div className="take-nav">
-              <button type="submit" className="take-primary" disabled={busy}>{busy ? "여는 중…" : "시작할게요"}</button>
+              <button type="submit" className="take-primary" disabled={busy}>
+                {busy ? "여는 중…" : "시작할게요"}
+              </button>
             </div>
           </form>
         ) : (
           <div className="take-body">
-            <p className="take-question">{session.class_label} {session.assessment_name}. 자기 출석번호를 골라 주세요.</p>
+            <p className="take-question">
+              {session.class_label} {session.assessment_name}. 자기 출석번호를 골라 주세요.
+            </p>
             <div className="go-numbers">
               {(session.numbers ?? []).map((one) => (
-                <button key={one.number} type="button" className="go-number" data-status={one.status} disabled={busy || one.status === "done"} onClick={() => pick(one.number)}>
+                <button
+                  key={one.number}
+                  type="button"
+                  className="go-number"
+                  data-status={one.status}
+                  disabled={busy || one.status === "done"}
+                  onClick={() => pick(one.number)}
+                >
                   {one.number}
                 </button>
               ))}
             </div>
-            <p className="take-text muted">흐린 번호는 이미 제출한 번호예요. 내 번호가 없으면 선생님께 말해 주세요.</p>
+            <p className="take-text muted">
+              흐린 번호는 이미 제출한 번호예요. 내 번호가 없으면 선생님께 말해 주세요.
+            </p>
             {error && <p className="form-error">{error}</p>}
             <div className="take-nav">
-              <button type="button" className="link-button" onClick={() => { setSession(null); setError("") }} disabled={busy}>← 코드 다시 입력</button>
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => {
+                  setSession(null)
+                  setError("")
+                }}
+                disabled={busy}
+              >
+                ← 코드 다시 입력
+              </button>
             </div>
           </div>
         )}
         <p className="take-help">
           <span>
-            이 검사는 진단이 아니에요. 많이 힘들 땐 <span className="take-phone">109</span>, <span className="take-phone">1388</span>
+            이 검사는 진단이 아니에요. 많이 힘들 땐 <span className="take-phone">109</span>,{" "}
+            <span className="take-phone">1388</span>
           </span>
         </p>
       </main>

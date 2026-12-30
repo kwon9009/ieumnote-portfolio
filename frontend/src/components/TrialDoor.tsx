@@ -18,7 +18,11 @@ function TrialDoor({ label, enter }: { label: string; enter: () => Promise<void>
     try {
       await enter()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다. 잠시 뒤 다시 눌러 주세요.")
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "서버에 연결할 수 없습니다. 잠시 뒤 다시 눌러 주세요.",
+      )
     } finally {
       window.clearTimeout(timer)
       setSlow(false)
@@ -28,9 +32,19 @@ function TrialDoor({ label, enter }: { label: string; enter: () => Promise<void>
 
   return (
     <form className="trial-door" onSubmit={handleSubmit}>
-      <button type="submit" disabled={busy} autoFocus>{busy ? "여는 중…" : label}</button>
-      {slow && <p className="muted" role="status">서버를 켜는 중입니다. 처음 열 때는 10초쯤 걸릴 수 있습니다.</p>}
-      {error && <p className="form-error" role="alert">{error}</p>}
+      <button type="submit" disabled={busy} autoFocus>
+        {busy ? "여는 중…" : label}
+      </button>
+      {slow && (
+        <p className="muted" role="status">
+          서버를 켜는 중입니다. 처음 열 때는 10초쯤 걸릴 수 있습니다.
+        </p>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
     </form>
   )
 }

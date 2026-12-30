@@ -8,7 +8,7 @@ import { getTestRun } from "../testMode"
 function LoginPage() {
   const navigate = useNavigate()
   // 마지막으로 로그인한 이메일을 채운다. 검사 모드인 탭에는 채우지 않는다
-  const [email, setEmail] = useState(getTestRun() !== null ? "" : getSavedEmail() ?? "")
+  const [email, setEmail] = useState(getTestRun() !== null ? "" : (getSavedEmail() ?? ""))
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
@@ -17,7 +17,12 @@ function LoginPage() {
   // 상담사가 한 명도 없으면(설치 직후) 첫 등록 화면으로 보낸다
   useEffect(() => {
     if (getTestRun() !== null) return
-    getSetupState().then((state) => { setSchool(state.school); if (state.needed) navigate("/setup", { replace: true }) }).catch(() => undefined)
+    getSetupState()
+      .then((state) => {
+        setSchool(state.school)
+        if (state.needed) navigate("/setup", { replace: true })
+      })
+      .catch(() => undefined)
   }, [navigate])
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -34,7 +39,7 @@ function LoginPage() {
     }
   }
 
-    return (
+  return (
     <main className="login-page">
       <h1 className="brand">이음노트</h1>
       <section className="login">

@@ -8,7 +8,12 @@ import AlertRow from "./AlertRow"
 
 // 사이드바의 알림 버튼과 알림 창
 // 알림 창과 관리 창은 한 번에 하나만 열리므로 열림 상태는 AppLayout이 갖는다
-function AlertsMenu({ pending, onChanged, open, onOpen }: {
+function AlertsMenu({
+  pending,
+  onChanged,
+  open,
+  onOpen,
+}: {
   pending: PendingAlerts | null // 마지막으로 폴링한 값. 아직 없으면 null
   onChanged: () => void // 알림을 확인했을 때. 버튼의 수와 홈 화면을 다시 맞춘다
   open: boolean
@@ -28,13 +33,22 @@ function AlertsMenu({ pending, onChanged, open, onOpen }: {
       }
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.isComposing || document.querySelector(".relogin-backdrop")) {
+      if (
+        event.key !== "Escape" ||
+        event.isComposing ||
+        document.querySelector(".relogin-backdrop")
+      ) {
         return // 잠금 창이 떠 있으면 키를 가로채지 않는다
       }
       const active = document.activeElement
       // 날짜 창(Modal)은 이 창이 열려 있으면 Esc를 처리하지 않는다
       const inModal = active instanceof Element && active.closest(".modal") !== null
-      if (panel.current?.contains(active) || active === button.current || active === document.body || inModal) {
+      if (
+        panel.current?.contains(active) ||
+        active === button.current ||
+        active === document.body ||
+        inModal
+      ) {
         event.preventDefault()
         onOpen(false)
         if (!inModal) {
@@ -68,21 +82,38 @@ function AlertsMenu({ pending, onChanged, open, onOpen }: {
         className="line-button alerts-button"
         aria-expanded={open}
         aria-controls="alerts-panel"
-        aria-label={unacked > 0 ? `알림, 미확인 ${unacked}건${crisis > 0 ? `, ${ALERT_LEVEL_LABEL.crisis} ${crisis}건` : ""}` : "알림"}
+        aria-label={
+          unacked > 0
+            ? `알림, 미확인 ${unacked}건${crisis > 0 ? `, ${ALERT_LEVEL_LABEL.crisis} ${crisis}건` : ""}`
+            : "알림"
+        }
         data-crisis={crisis > 0}
         data-nav="alerts"
         title="알림"
         onClick={() => onOpen(!open)}
       >
-        <span className="nav-label">알림</span>{unacked > 0 && <span className="alerts-count">{unacked}</span>}
+        <span className="nav-label">알림</span>
+        {unacked > 0 && <span className="alerts-count">{unacked}</span>}
       </button>
-      {open && <AlertsPanel panelRef={panel} onClose={() => onOpen(false)} onDismiss={dismiss} onChanged={onChanged} />}
+      {open && (
+        <AlertsPanel
+          panelRef={panel}
+          onClose={() => onOpen(false)}
+          onDismiss={dismiss}
+          onChanged={onChanged}
+        />
+      )}
     </>
   )
 }
 
 // 확인한 알림은 목록에서 빼지 않고 확인한 사람을 표시한다
-function AlertsPanel({ panelRef, onClose, onDismiss, onChanged }: {
+function AlertsPanel({
+  panelRef,
+  onClose,
+  onDismiss,
+  onChanged,
+}: {
   panelRef: RefObject<HTMLDivElement | null>
   onClose: () => void
   onDismiss: () => void
@@ -111,7 +142,9 @@ function AlertsPanel({ panelRef, onClose, onDismiss, onChanged }: {
           setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
         }
       })
-    return () => { stale = true }
+    return () => {
+      stale = true
+    }
   }, [])
 
   // 이 창에서 방금 확인한 알림이 다음 묶음에 또 오면 뺀다
@@ -145,9 +178,19 @@ function AlertsPanel({ panelRef, onClose, onDismiss, onChanged }: {
     setError("")
     try {
       const done = await ackAlert(alertId)
-      setUnacked((rows) => rows && rows.map((row) => (
-        row.id === alertId ? { ...row, acknowledged_at: done.acknowledged_at, acknowledged_by_name: done.acknowledged_by_name } : row
-      )))
+      setUnacked(
+        (rows) =>
+          rows &&
+          rows.map((row) =>
+            row.id === alertId
+              ? {
+                  ...row,
+                  acknowledged_at: done.acknowledged_at,
+                  acknowledged_by_name: done.acknowledged_by_name,
+                }
+              : row,
+          ),
+      )
       onChanged()
       document.getElementById("alerts-panel-title")?.focus()
     } catch (err) {
@@ -171,12 +214,18 @@ function AlertsPanel({ panelRef, onClose, onDismiss, onChanged }: {
       className="header-panel alerts-panel"
       role="dialog"
       aria-labelledby="alerts-panel-title"
-      onClick={(event) => { if ((event.target as HTMLElement).closest("a")) onClose() }}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest("a")) onClose()
+      }}
     >
       <div className="header-panel-head">
-        <h3 id="alerts-panel-title" tabIndex={-1}>알림</h3>
+        <h3 id="alerts-panel-title" tabIndex={-1}>
+          알림
+        </h3>
         {left > 0 && <span className="badge-crisis">미확인 {left}</span>}
-        <button type="button" className="line-button modal-close" onClick={onDismiss}>닫기</button>
+        <button type="button" className="line-button modal-close" onClick={onDismiss}>
+          닫기
+        </button>
       </div>
       {error && <p className="form-error">{error}</p>}
       {unacked === null ? (
@@ -185,24 +234,48 @@ function AlertsPanel({ panelRef, onClose, onDismiss, onChanged }: {
         <p className="muted">알림이 없습니다.</p>
       ) : (
         <>
-          {groups.map(([title, rows]) => rows.length > 0 && (
-            <Fragment key={title}>
-              <p className="alerts-section">{title}</p>
-              <ul className="alert-list">
-                {rows.map((alert) => <AlertRow key={alert.id} alert={alert} today={today} busy={acking !== null} onAck={ack} />)}
-              </ul>
-            </Fragment>
-          ))}
+          {groups.map(
+            ([title, rows]) =>
+              rows.length > 0 && (
+                <Fragment key={title}>
+                  <p className="alerts-section">{title}</p>
+                  <ul className="alert-list">
+                    {rows.map((alert) => (
+                      <AlertRow
+                        key={alert.id}
+                        alert={alert}
+                        today={today}
+                        busy={acking !== null}
+                        onAck={ack}
+                      />
+                    ))}
+                  </ul>
+                </Fragment>
+              ),
+          )}
           {acked.length > 0 && (
             <>
               <p className="alerts-section">확인한 알림</p>
               <ul className="alert-list">
-                {acked.map((alert) => <AlertRow key={alert.id} alert={alert} today={today} busy={acking !== null} onAck={ack} />)}
+                {acked.map((alert) => (
+                  <AlertRow
+                    key={alert.id}
+                    alert={alert}
+                    today={today}
+                    busy={acking !== null}
+                    onAck={ack}
+                  />
+                ))}
               </ul>
             </>
           )}
           {more && (
-            <button type="button" className="link-button alerts-more" disabled={loadingMore} onClick={loadMore}>
+            <button
+              type="button"
+              className="link-button alerts-more"
+              disabled={loadingMore}
+              onClick={loadMore}
+            >
               {loadingMore ? "불러오는 중…" : "더 보기"}
             </button>
           )}

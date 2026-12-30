@@ -21,10 +21,12 @@ const day = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate(
 const code = ([grade, classNo, number]) => `${grade}-${classNo}-${two(number)}`
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 // 화면을 거치지 않고 서버의 미리 보기를 받아 화면과 비교한다
-const dry = (text, year) => evaluate(`(() => { const form = new FormData(); form.append('file', new Blob([${JSON.stringify(text)}], { type: 'text/csv' }), 'roster.csv')
+const dry = (text, year) =>
+  evaluate(`(() => { const form = new FormData(); form.append('file', new Blob([${JSON.stringify(text)}], { type: 'text/csv' }), 'roster.csv')
   return fetch('/api/students/csv?school_year=${year}&dry_run=1', { method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem('ieumnote.token') }, body: form }).then(async (r) => ({ status: r.status, body: await r.json() })) })()`)
 // 파일 선택 창을 열지 않고 입력에 파일을 넣는다
-const attach = (text) => evaluate(`(() => { const input = document.querySelector('.modal form.register-csv input[name=file]'); if (!input) return false
+const attach = (text) =>
+  evaluate(`(() => { const input = document.querySelector('.modal form.register-csv input[name=file]'); if (!input) return false
   const data = new DataTransfer(); data.items.add(new File([${JSON.stringify(text)}], 'roster.csv', { type: 'text/csv' }))
   input.files = data.files; input.dispatchEvent(new Event('change', { bubbles: true })); return input.files.length === 1 })()`)
 const CSV = `(() => { const form = document.querySelector('.modal form.register-csv'); if (!form) return null
@@ -47,11 +49,31 @@ const FIT = `(() => { const modal = document.querySelector('.modal'), box = moda
   const panel = modal.getBoundingClientRect()
   return { rows: rows.length, outside, wide: modal.scrollWidth > modal.clientWidth + 1 || list.scrollWidth > list.clientWidth + 1, lowest: Math.min(...heights), whoLines: Math.max(...lines), under, wrapped,
     inView: panel.left >= 0 && panel.right <= innerWidth + 1, coarse: matchMedia('(pointer: coarse)').matches } })()`
-const read = async () => { await sleep(250); return evaluate(CSV) }
-const pick = (line, text) => press(`[...[...document.querySelectorAll('.modal .csv-confirm-row')].find((row) => row.querySelector('.csv-confirm-who').innerText.trim().startsWith(${JSON.stringify(line + "줄 ")}))?.querySelectorAll('label') ?? []].find((label) => label.innerText.replace(/\\s+/g, ' ').trim() === ${JSON.stringify(text)})?.querySelector('input')`, `${line}줄의 '${text}'`)
-const mainButton = (text) => press(`[...document.querySelectorAll('.modal form.register-csv .note-form-buttons .fill-button')].find((el) => el.innerText.trim() === ${JSON.stringify(text)})`, text)
-const tickGraduate = () => press("document.querySelector('.modal .csv-graduate input[name=graduate]')", "졸업 처리 체크")
-const previewFile = async (text) => { if (!(await attach(text))) throw new Error("명단 파일을 걸지 못함"); await sleep(200); await mainButton("미리 보기"); await waitFor("!!document.querySelector('.modal .csv-preview') || !!document.querySelector('.modal .form-error')"); return read() }
+const read = async () => {
+  await sleep(250)
+  return evaluate(CSV)
+}
+const pick = (line, text) =>
+  press(
+    `[...[...document.querySelectorAll('.modal .csv-confirm-row')].find((row) => row.querySelector('.csv-confirm-who').innerText.trim().startsWith(${JSON.stringify(line + "줄 ")}))?.querySelectorAll('label') ?? []].find((label) => label.innerText.replace(/\\s+/g, ' ').trim() === ${JSON.stringify(text)})?.querySelector('input')`,
+    `${line}줄의 '${text}'`,
+  )
+const mainButton = (text) =>
+  press(
+    `[...document.querySelectorAll('.modal form.register-csv .note-form-buttons .fill-button')].find((el) => el.innerText.trim() === ${JSON.stringify(text)})`,
+    text,
+  )
+const tickGraduate = () =>
+  press("document.querySelector('.modal .csv-graduate input[name=graduate]')", "졸업 처리 체크")
+const previewFile = async (text) => {
+  if (!(await attach(text))) throw new Error("명단 파일을 걸지 못함")
+  await sleep(200)
+  await mainButton("미리 보기")
+  await waitFor(
+    "!!document.querySelector('.modal .csv-preview') || !!document.querySelector('.modal .form-error')",
+  )
+  return read()
+}
 
 try {
   await page.login()
@@ -59,51 +81,147 @@ try {
   // 이전 실행이 도중에 멈춰 다음 학년도에 남아 있으면 되돌리고 시작한다
   const mine = async () => (await api("GET", "/api/students")).body
   const found = MOVED.map((one) => ({ ...one, row: null }))
-  for (const one of found) { one.row = (await mine()).find((row) => row.name === one.name); if (!one.row) throw new Error(`seed의 학생이 없음: ${one.name}`) }
+  for (const one of found) {
+    one.row = (await mine()).find((row) => row.name === one.name)
+    if (!one.row) throw new Error(`seed의 학생이 없음: ${one.name}`)
+  }
   const anchor = (await mine()).find((row) => row.name === "강하루")
   if (!anchor) throw new Error("seed의 학생이 없음: 강하루")
-  const YEAR = anchor.school_year, NEXT = YEAR + 1
-  home = found.map((one) => ({ id: one.row.id, school_year: YEAR, grade: one.from[0], class_no: one.from[1], number: one.from[2] }))
-  const back = async () => { for (const seat of home) { const { id: studentId, ...body } = seat; const res = await api("PATCH", `/api/students/${studentId}`, body); if (res.status !== 200) throw new Error(`제자리로 되돌리지 못함: ${res.status} ${JSON.stringify(res.body)}`) } }
-  if (found.some((one) => one.row.school_year !== YEAR || one.row.display_code !== code(one.from))) { await back(); for (const one of found) one.row = (await mine()).find((row) => row.id === one.row.id) }
-  if (found.some((one) => one.row.school_year !== YEAR || one.row.display_code !== code(one.from) || one.row.status !== "enrolled")) throw new Error("seed가 달라짐: 세 학생이 올해의 제자리에 재학으로 있어야 한다(python -m app.seed를 다시 돌린다)")
+  const YEAR = anchor.school_year,
+    NEXT = YEAR + 1
+  home = found.map((one) => ({
+    id: one.row.id,
+    school_year: YEAR,
+    grade: one.from[0],
+    class_no: one.from[1],
+    number: one.from[2],
+  }))
+  const back = async () => {
+    for (const seat of home) {
+      const { id: studentId, ...body } = seat
+      const res = await api("PATCH", `/api/students/${studentId}`, body)
+      if (res.status !== 200)
+        throw new Error(`제자리로 되돌리지 못함: ${res.status} ${JSON.stringify(res.body)}`)
+    }
+  }
+  if (
+    found.some((one) => one.row.school_year !== YEAR || one.row.display_code !== code(one.from))
+  ) {
+    await back()
+    for (const one of found) one.row = (await mine()).find((row) => row.id === one.row.id)
+  }
+  if (
+    found.some(
+      (one) =>
+        one.row.school_year !== YEAR ||
+        one.row.display_code !== code(one.from) ||
+        one.row.status !== "enrolled",
+    )
+  )
+    throw new Error(
+      "seed가 달라짐: 세 학생이 올해의 제자리에 재학으로 있어야 한다(python -m app.seed를 다시 돌린다)",
+    )
   const [auto, byName, repeater] = found
   const seatCell = (seat) => `${seat[0]},${seat[1]},${seat[2]}`
 
   // 1. 미리 보기
   const HEAD = "학년,반,번호,이름,이전 반,이전 번호"
-  const LOOK = [HEAD, `${seatCell(auto.to)},${auto.name},${auto.from[1]},${auto.from[2]}`, "3,5,9,오라은,4,19", `${seatCell(byName.to)},${byName.name},,`, `2,5,3,${byName.name},,`,
-    "3,5,2,백다온,,", `${seatCell(repeater.to)},${repeater.name},,`, "1,5,1,새내기하나,,"].join("\n")
-  await go("/students/new"); await waitFor("!!document.querySelector('form.register-one')")
-  await choose("select[name=school_year]", String(NEXT)); await sleep(200)
-  await press("document.querySelector('.page-head .register-csv-open')", "명단 업로드 (CSV)"); await waitFor("!!document.querySelector('.modal input[name=file]')")
+  const LOOK = [
+    HEAD,
+    `${seatCell(auto.to)},${auto.name},${auto.from[1]},${auto.from[2]}`,
+    "3,5,9,오라은,4,19",
+    `${seatCell(byName.to)},${byName.name},,`,
+    `2,5,3,${byName.name},,`,
+    "3,5,2,백다온,,",
+    `${seatCell(repeater.to)},${repeater.name},,`,
+    "1,5,1,새내기하나,,",
+  ].join("\n")
+  await go("/students/new")
+  await waitFor("!!document.querySelector('form.register-one')")
+  await choose("select[name=school_year]", String(NEXT))
+  await sleep(200)
+  await press("document.querySelector('.page-head .register-csv-open')", "명단 업로드 (CSV)")
+  await waitFor("!!document.querySelector('.modal input[name=file]')")
   const counted = (await dry(LOOK, NEXT)).body
   const shown = await previewFile(LOOK)
   const rowOf = (line) => counted.to_confirm.find((one) => one.line === line)
   const whoOf = (line) => `${line}줄 ${rowOf(line).name} ${rowOf(line).display_code}`
-  check("미리 보기의 수가 서버의 세어 보기와 같고, 지난해 학생과 이은 수가 함께 나온다",
-    shown.preview === `${NEXT}학년도: ${counted.added}명 추가, ${counted.linked}명 지난해 학생과 연결, ${counted.skipped}명 이미 있음, ${counted.conflicts.length}건 겹침`
-      && same([counted.added, counted.linked, counted.skipped, counted.to_confirm.map((one) => one.line)], [1, 1, 0, [4, 5, 6, 7]]), { shown: shown.preview, counted })
-  check("이전 자리의 학생과 이름이 다른 줄은 넣지 않고 누구였는지 알린다", same(shown.conflicts, ["3줄 오라은 3-5-09: 지난해 2-4-19의 학생(오라온)과 이름이 달라 넣지 않습니다"]), shown.conflicts)
+  check(
+    "미리 보기의 수가 서버의 세어 보기와 같고, 지난해 학생과 이은 수가 함께 나온다",
+    shown.preview ===
+      `${NEXT}학년도: ${counted.added}명 추가, ${counted.linked}명 지난해 학생과 연결, ${counted.skipped}명 이미 있음, ${counted.conflicts.length}건 겹침` &&
+      same(
+        [counted.added, counted.linked, counted.skipped, counted.to_confirm.map((one) => one.line)],
+        [1, 1, 0, [4, 5, 6, 7]],
+      ),
+    { shown: shown.preview, counted },
+  )
+  check(
+    "이전 자리의 학생과 이름이 다른 줄은 넣지 않고 누구였는지 알린다",
+    same(shown.conflicts, [
+      "3줄 오라은 3-5-09: 지난해 2-4-19의 학생(오라온)과 이름이 달라 넣지 않습니다",
+    ]),
+    shown.conflicts,
+  )
   const from = { byName: code(byName.from), repeater: code(repeater.from) }
-  check("확인할 줄은 하나씩 봐야 하는 줄(후보가 겹치는 두 줄, 같은 학년의 후보)이 위에 있고, 아무것도 골라져 있지 않으며, 업로드는 막혀 있다",
-    shown.legend === "같은 학생인지 확인" && same(shown.rows.map((row) => row.who), [whoOf(4), whoOf(5), whoOf(7), whoOf(6)])
-      && same(shown.rows.map((row) => row.picks), [[`- 지난해 ${from.byName}`, "- 새 학생"], [`- 지난해 ${from.byName}`, "- 새 학생"], [`- 지난해 ${from.repeater} (같은 학년)`, "- 새 학생"], ["- 지난해 2-2-05", "- 새 학생"]])
-      && shown.bulk === BULK && shown.waiting === "고르지 않은 줄 4개" && shown.main.disabled && shown.main.text === "6명 업로드", shown)
+  check(
+    "확인할 줄은 하나씩 봐야 하는 줄(후보가 겹치는 두 줄, 같은 학년의 후보)이 위에 있고, 아무것도 골라져 있지 않으며, 업로드는 막혀 있다",
+    shown.legend === "같은 학생인지 확인" &&
+      same(
+        shown.rows.map((row) => row.who),
+        [whoOf(4), whoOf(5), whoOf(7), whoOf(6)],
+      ) &&
+      same(
+        shown.rows.map((row) => row.picks),
+        [
+          [`- 지난해 ${from.byName}`, "- 새 학생"],
+          [`- 지난해 ${from.byName}`, "- 새 학생"],
+          [`- 지난해 ${from.repeater} (같은 학년)`, "- 새 학생"],
+          ["- 지난해 2-2-05", "- 새 학생"],
+        ],
+      ) &&
+      shown.bulk === BULK &&
+      shown.waiting === "고르지 않은 줄 4개" &&
+      shown.main.disabled &&
+      shown.main.text === "6명 업로드",
+    shown,
+  )
 
   // 2. 같은 학생 고르기
   await press("document.querySelector('.modal .csv-confirm > .line-button')", BULK)
   const bulked = await read()
-  check("버튼은 한 학년 아래의 지난해 학생이 한 명뿐인 줄만 고른다(후보가 겹치는 줄과 같은 학년의 후보는 그대로). 고른 뒤 버튼은 사라진다",
-    same(bulked.rows.map((row) => row.picks[0].slice(0, 1)), ["-", "-", "-", "v"]) && bulked.bulk === null && bulked.waiting === "고르지 않은 줄 3개" && bulked.main.disabled, bulked)
+  check(
+    "버튼은 한 학년 아래의 지난해 학생이 한 명뿐인 줄만 고른다(후보가 겹치는 줄과 같은 학년의 후보는 그대로). 고른 뒤 버튼은 사라진다",
+    same(
+      bulked.rows.map((row) => row.picks[0].slice(0, 1)),
+      ["-", "-", "-", "v"],
+    ) &&
+      bulked.bulk === null &&
+      bulked.waiting === "고르지 않은 줄 3개" &&
+      bulked.main.disabled,
+    bulked,
+  )
   const before = bulked.graduate?.label ?? null
   await pick(4, `지난해 ${from.byName}`)
   const taken = await read()
-  await pick(5, "새 학생"); await pick(7, `지난해 ${from.repeater} (같은 학년)`)
+  await pick(5, "새 학생")
+  await pick(7, `지난해 ${from.repeater} (같은 학년)`)
   const all = await read()
-  check("한 줄이 고른 지난해 학생은 다른 줄에서 고를 수 없게 되고, 다 고르면 업로드가 열린다",
-    same(taken.rows.slice(0, 2).map((row) => row.picks), [[`v 지난해 ${from.byName}`, "- 새 학생"], [`x 지난해 ${from.byName}`, "- 새 학생"]])
-      && same(all.rows[1].picks, [`x 지난해 ${from.byName}`, "v 새 학생"]) && all.waiting === null && !all.main.disabled && all.main.text === "6명 업로드", { taken: taken.rows, all })
+  check(
+    "한 줄이 고른 지난해 학생은 다른 줄에서 고를 수 없게 되고, 다 고르면 업로드가 열린다",
+    same(
+      taken.rows.slice(0, 2).map((row) => row.picks),
+      [
+        [`v 지난해 ${from.byName}`, "- 새 학생"],
+        [`x 지난해 ${from.byName}`, "- 새 학생"],
+      ],
+    ) &&
+      same(all.rows[1].picks, [`x 지난해 ${from.byName}`, "v 새 학생"]) &&
+      all.waiting === null &&
+      !all.main.disabled &&
+      all.main.text === "6명 업로드",
+    { taken: taken.rows, all },
+  )
 
   // 3. 졸업 처리
   const top = counted.graduating
@@ -112,55 +230,144 @@ try {
   const ticked = await read()
   await tickGraduate()
   const unticked = await read()
-  check("졸업 처리의 수는 서버가 센 수이고, 같은 학생으로 고른 지난해 맨 위 학년의 학생만큼 준다. 체크하면 졸업일 칸(오늘까지)이 나오고 풀면 사라진다",
-    top !== null && top.school_year === YEAR && rowOf(7).candidates[0].leaving === true && before === grad(top.count) && all.graduate?.label === grad(top.count - 1) && !all.graduate.checked
-      && ticked.graduate.checked && same(ticked.date, { label: "졸업일 (선택)", max: day(new Date()), value: "" }) && unticked.date === null && !unticked.graduate.checked, { top, before, after: all.graduate, ticked: ticked.date })
+  check(
+    "졸업 처리의 수는 서버가 센 수이고, 같은 학생으로 고른 지난해 맨 위 학년의 학생만큼 준다. 체크하면 졸업일 칸(오늘까지)이 나오고 풀면 사라진다",
+    top !== null &&
+      top.school_year === YEAR &&
+      rowOf(7).candidates[0].leaving === true &&
+      before === grad(top.count) &&
+      all.graduate?.label === grad(top.count - 1) &&
+      !all.graduate.checked &&
+      ticked.graduate.checked &&
+      same(ticked.date, { label: "졸업일 (선택)", max: day(new Date()), value: "" }) &&
+      unticked.date === null &&
+      !unticked.graduate.checked,
+    { top, before, after: all.graduate, ticked: ticked.date },
+  )
 
   // 4. PC와 태블릿의 창 모양
-  const wide = await evaluate(FIT); await shot("promote-confirm-1280.png")
+  const wide = await evaluate(FIT)
+  await shot("promote-confirm-1280.png")
   await resize(820, 1100, { touch: true })
-  const narrow = await evaluate(FIT); await shot("promote-confirm-820.png")
+  const narrow = await evaluate(FIT)
+  await shot("promote-confirm-820.png")
   await resize(1280, 900)
-  check("확인할 줄이 구역 밖으로 나가거나 옆으로 넘치지 않고 줄 이름이 한 줄이며, 손가락으로 누르는 글은 44px 이상이다(PC 1280, 태블릿 820)",
-    [wide, narrow].every((m) => m && m.rows === 4 && m.outside === 0 && !m.wide && m.whoLines === 1 && m.inView) && wide.lowest >= 36 && narrow.coarse && narrow.lowest >= 44, { wide, narrow })
-  check("좁은 화면에서 고를 것의 줄이 바뀌어도 오른쪽 칸 안에 있다(이름 아래로 내려가지 않는다). 태블릿 820에서 줄이 바뀌는 경우가 실제로 있다",
-    [wide, narrow].every((m) => m && m.under === 0) && narrow.wrapped >= 1, { wide: wide && { under: wide.under, wrapped: wide.wrapped }, narrow: narrow && { under: narrow.under, wrapped: narrow.wrapped } })
+  check(
+    "확인할 줄이 구역 밖으로 나가거나 옆으로 넘치지 않고 줄 이름이 한 줄이며, 손가락으로 누르는 글은 44px 이상이다(PC 1280, 태블릿 820)",
+    [wide, narrow].every(
+      (m) => m && m.rows === 4 && m.outside === 0 && !m.wide && m.whoLines === 1 && m.inView,
+    ) &&
+      wide.lowest >= 36 &&
+      narrow.coarse &&
+      narrow.lowest >= 44,
+    { wide, narrow },
+  )
+  check(
+    "좁은 화면에서 고를 것의 줄이 바뀌어도 오른쪽 칸 안에 있다(이름 아래로 내려가지 않는다). 태블릿 820에서 줄이 바뀌는 경우가 실제로 있다",
+    [wide, narrow].every((m) => m && m.under === 0) && narrow.wrapped >= 1,
+    {
+      wide: wide && { under: wide.under, wrapped: wide.wrapped },
+      narrow: narrow && { under: narrow.under, wrapped: narrow.wrapped },
+    },
+  )
 
   // 5. 업로드
-  const UP = [HEAD, `${seatCell(auto.to)},${auto.name},${auto.from[1]},${auto.from[2]}`, `${seatCell(byName.to)},${byName.name},,`, `${seatCell(repeater.to)},${repeater.name},,`].join("\n")
+  const UP = [
+    HEAD,
+    `${seatCell(auto.to)},${auto.name},${auto.from[1]},${auto.from[2]}`,
+    `${seatCell(byName.to)},${byName.name},,`,
+    `${seatCell(repeater.to)},${repeater.name},,`,
+  ].join("\n")
   const again = await previewFile(UP)
-  check("다른 파일을 고르면 앞에서 고른 것이 비워지고 새로 센다", again.preview === `${NEXT}학년도: 0명 추가, 1명 지난해 학생과 연결, 0명 이미 있음, 0건 겹침` && again.rows.length === 2
-    && again.rows.every((row) => row.picks.every((one) => one.startsWith("- "))) && again.main.text === "3명 업로드" && again.main.disabled && again.graduate?.label === grad(top.count), again)
-  await press("document.querySelector('.modal .csv-confirm > .line-button')", BULK); await pick(4, `지난해 ${from.repeater} (같은 학년)`); await sleep(200)
-  await mainButton("3명 업로드"); await waitFor("!!document.querySelector('.modal .csv-done')")
+  check(
+    "다른 파일을 고르면 앞에서 고른 것이 비워지고 새로 센다",
+    again.preview === `${NEXT}학년도: 0명 추가, 1명 지난해 학생과 연결, 0명 이미 있음, 0건 겹침` &&
+      again.rows.length === 2 &&
+      again.rows.every((row) => row.picks.every((one) => one.startsWith("- "))) &&
+      again.main.text === "3명 업로드" &&
+      again.main.disabled &&
+      again.graduate?.label === grad(top.count),
+    again,
+  )
+  await press("document.querySelector('.modal .csv-confirm > .line-button')", BULK)
+  await pick(4, `지난해 ${from.repeater} (같은 학년)`)
+  await sleep(200)
+  await mainButton("3명 업로드")
+  await waitFor("!!document.querySelector('.modal .csv-done')")
   const done = await read()
   const after = (await mine()).filter((row) => found.some((one) => one.row.id === row.id))
-  const where = (one) => { const row = after.find((r) => r.id === one.row.id); return row ? [row.school_year, row.display_code, row.status, row.latest_case?.id ?? null] : null }
-  check("올리면 세 학생이 같은 학생(같은 번호)으로 새 학년도의 새 자리에 있고 케이스가 그대로 붙어 있다. 명단에 새 줄은 생기지 않는다",
-    done.done === "0명을 명단에 넣었습니다. 3명을 지난해 학생과 연결했습니다. 0명 이미 있음, 0건 겹침. 학급 실시는 학급 검사에서 엽니다." && done.error === null && done.rows.length === 0
-      && found.every((one) => same(where(one), [NEXT, code(one.to), "enrolled", one.row.latest_case?.id ?? null])), { done: done.done, error: done.error, after: found.map(where) })
+  const where = (one) => {
+    const row = after.find((r) => r.id === one.row.id)
+    return row ? [row.school_year, row.display_code, row.status, row.latest_case?.id ?? null] : null
+  }
+  check(
+    "올리면 세 학생이 같은 학생(같은 번호)으로 새 학년도의 새 자리에 있고 케이스가 그대로 붙어 있다. 명단에 새 줄은 생기지 않는다",
+    done.done ===
+      "0명을 명단에 넣었습니다. 3명을 지난해 학생과 연결했습니다. 0명 이미 있음, 0건 겹침. 학급 실시는 학급 검사에서 엽니다." &&
+      done.error === null &&
+      done.rows.length === 0 &&
+      found.every((one) =>
+        same(where(one), [NEXT, code(one.to), "enrolled", one.row.latest_case?.id ?? null]),
+      ),
+    { done: done.done, error: done.error, after: found.map(where) },
+  )
 
   // 다시 올리면 넣을 학생이 없다
   const repeat = await previewFile(UP)
   const idle = { text: repeat.main?.text, disabled: repeat.main?.disabled }
-  await tickGraduate(); const only = await read(); await tickGraduate(); const off = await read()
-  check("같은 명단을 다시 미리 보면 모두 이미 있는 줄이고 올릴 것이 없다. 졸업 처리를 체크하면 버튼이 '졸업 처리'로 열리고, 풀면 다시 막힌다",
-    repeat.preview === `${NEXT}학년도: 0명 추가, 3명 이미 있음, 0건 겹침` && repeat.rows.length === 0 && same(idle, { text: "0명 업로드", disabled: true }) && repeat.graduate?.label === grad(top.count - 1)
-      && same([only.main.text, only.main.disabled], ["졸업 처리", false]) && same([off.main.text, off.main.disabled], ["0명 업로드", true]), { preview: repeat.preview, idle, only: only.main, off: off.main, graduate: repeat.graduate })
+  await tickGraduate()
+  const only = await read()
+  await tickGraduate()
+  const off = await read()
+  check(
+    "같은 명단을 다시 미리 보면 모두 이미 있는 줄이고 올릴 것이 없다. 졸업 처리를 체크하면 버튼이 '졸업 처리'로 열리고, 풀면 다시 막힌다",
+    repeat.preview === `${NEXT}학년도: 0명 추가, 3명 이미 있음, 0건 겹침` &&
+      repeat.rows.length === 0 &&
+      same(idle, { text: "0명 업로드", disabled: true }) &&
+      repeat.graduate?.label === grad(top.count - 1) &&
+      same([only.main.text, only.main.disabled], ["졸업 처리", false]) &&
+      same([off.main.text, off.main.disabled], ["0명 업로드", true]),
+    { preview: repeat.preview, idle, only: only.main, off: off.main, graduate: repeat.graduate },
+  )
 
-  await go(`/students/${auto.row.id}`); await waitFor("!!document.querySelector('.case-head .student-seat')")
-  const seat = await evaluate("document.querySelector('.case-head .student-seat')?.innerText.trim() ?? null")
-  check("이어진 학생의 화면을 열면 헤더의 자리가 새 자리다", typeof seat === "string" && seat.includes(code(auto.to)), seat)
+  await go(`/students/${auto.row.id}`)
+  await waitFor("!!document.querySelector('.case-head .student-seat')")
+  const seat = await evaluate(
+    "document.querySelector('.case-head .student-seat')?.innerText.trim() ?? null",
+  )
+  check(
+    "이어진 학생의 화면을 열면 헤더의 자리가 새 자리다",
+    typeof seat === "string" && seat.includes(code(auto.to)),
+    seat,
+  )
 
   // 6. 되돌리기
   await back()
   const restored = (await mine()).filter((row) => found.some((one) => one.row.id === row.id))
-  check("세 학생을 올해의 제자리로 되돌렸다(다음 검사를 위해)", found.every((one) => { const row = restored.find((r) => r.id === one.row.id); return row && row.school_year === YEAR && row.display_code === code(one.from) && row.status === "enrolled" }),
-    restored.map((row) => [row.name, row.school_year, row.display_code, row.status]))
+  check(
+    "세 학생을 올해의 제자리로 되돌렸다(다음 검사를 위해)",
+    found.every((one) => {
+      const row = restored.find((r) => r.id === one.row.id)
+      return (
+        row &&
+        row.school_year === YEAR &&
+        row.display_code === code(one.from) &&
+        row.status === "enrolled"
+      )
+    }),
+    restored.map((row) => [row.name, row.school_year, row.display_code, row.status]),
+  )
   home = null
 } catch (err) {
   fail(err)
 } finally {
-  if (home !== null) { for (const seat of home) { const { id: studentId, ...body } = seat; try { await api("PATCH", `/api/students/${studentId}`, body) } catch { } } }
+  if (home !== null) {
+    for (const seat of home) {
+      const { id: studentId, ...body } = seat
+      try {
+        await api("PATCH", `/api/students/${studentId}`, body)
+      } catch {}
+    }
+  }
   await finish(browser)
 }

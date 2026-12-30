@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { OUT, PASSWORD, check, fail, finish, isLocal, launch, sleep } from "./browser.mjs"
 
-const WIDTH = Number(process.env.WIDTH || 1440), HEIGHT = Number(process.env.HEIGHT || 900)
+const WIDTH = Number(process.env.WIDTH || 1440),
+  HEIGHT = Number(process.env.HEIGHT || 900)
 const TOUCH = process.env.TOUCH === "1"
 const MIN = Number(process.env.MIN || 40) // 누르는 영역의 최소 높이(px). 터치 환경에서만 본다
 const AXE = process.env.AXE ? readFileSync(resolve(process.env.AXE), "utf8") : null
@@ -13,7 +14,10 @@ const browser = await launch()
 const page = await browser.firstPage()
 const { send, evaluate, waitFor, go, fill, choose, api, resize, shot, errors } = page
 
-const clickText = (scope, text) => evaluate(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(scope)})].find((b) => b.innerText.trim() === ${JSON.stringify(text)}); if (el) el.click(); return !!el })()`)
+const clickText = (scope, text) =>
+  evaluate(
+    `(() => { const el = [...document.querySelectorAll(${JSON.stringify(scope)})].find((b) => b.innerText.trim() === ${JSON.stringify(text)}); if (el) el.click(); return !!el })()`,
+  )
 
 // 페이지 안에서 실행한다. 대비의 기준은 보통 글자 4.5:1, 큰 글자 3:1이고 일부러 흐리게 둔 곳(QUIET)은 뺀다
 const MEASURE = `(() => {
@@ -107,16 +111,34 @@ async function record(name) {
   const m = await evaluate(MEASURE)
   if (!m) throw new Error(`${name}: 화면을 재지 못했습니다`)
   if (AXE) {
-    if (!(await evaluate("typeof window.axe === 'object'"))) await send("Runtime.evaluate", { expression: AXE })
-    m.axe = await evaluate("axe.run(document, { resultTypes: ['violations'] }).then((r) => r.violations.map((v) => v.impact + ' ' + v.id + ' ' + v.nodes.length + '곳'))")
+    if (!(await evaluate("typeof window.axe === 'object'")))
+      await send("Runtime.evaluate", { expression: AXE })
+    m.axe = await evaluate(
+      "axe.run(document, { resultTypes: ['violations'] }).then((r) => r.violations.map((v) => v.impact + ' ' + v.id + ' ' + v.nodes.length + '곳'))",
+    )
   }
-  const height = Math.min(Math.max(await evaluate("document.documentElement.scrollHeight"), HEIGHT), 3000)
+  const height = Math.min(
+    Math.max(await evaluate("document.documentElement.scrollHeight"), HEIGHT),
+    3000,
+  )
   await resize(WIDTH, height, { touch: TOUCH })
   await shot(`${TAG}-${name}.png`)
   await resize(WIDTH, HEIGHT, { touch: TOUCH })
-  rows.push({ name, ...m, title: await evaluate("document.title"), tab: await evaluate("document.querySelector('.export-tabs [aria-pressed=true]')?.innerText.trim() ?? null"), heading: await evaluate("document.querySelector('.exports-head h2')?.innerText.trim() ?? null"),
-    trouble: await evaluate("!!document.querySelector('.trouble, .take-body[role=alert], .login-page[role=alert]')") })
-  console.log(`${name.padEnd(16)} 시작 ${String(m.x ?? "-").padStart(4)}px  넘침 ${m.overflowX}  상자 밖 ${m.outside.length}  붙은 상자 ${m.glued.length}  대비 미달 ${m.contrast.length}  꺾인 글자 ${m.broken.length}${TOUCH ? `  작은 곳 ${m.small.length}` : ""}`)
+  rows.push({
+    name,
+    ...m,
+    title: await evaluate("document.title"),
+    tab: await evaluate(
+      "document.querySelector('.export-tabs [aria-pressed=true]')?.innerText.trim() ?? null",
+    ),
+    heading: await evaluate("document.querySelector('.exports-head h2')?.innerText.trim() ?? null"),
+    trouble: await evaluate(
+      "!!document.querySelector('.trouble, .take-body[role=alert], .login-page[role=alert]')",
+    ),
+  })
+  console.log(
+    `${name.padEnd(16)} 시작 ${String(m.x ?? "-").padStart(4)}px  넘침 ${m.overflowX}  상자 밖 ${m.outside.length}  붙은 상자 ${m.glued.length}  대비 미달 ${m.contrast.length}  꺾인 글자 ${m.broken.length}${TOUCH ? `  작은 곳 ${m.small.length}` : ""}`,
+  )
 }
 
 try {
@@ -125,124 +147,335 @@ try {
   await waitFor("!!document.querySelector('input[type=email]')")
   await record("login")
   await page.login()
-  await waitFor("!!document.querySelector('.dash-columns')"); await record("home")
-  await evaluate("document.querySelector('.alerts-button')?.click()"); await sleep(500); await record("home-alerts")
-  await evaluate("document.querySelector('.manage-button')?.click()"); await sleep(600); await record("home-manage")
-  if (WIDTH <= 600) { // 휴대폰에서는 메뉴가 접힌 채 시작하고, 펼치면 내용 위에 뜬다
+  await waitFor("!!document.querySelector('.dash-columns')")
+  await record("home")
+  await evaluate("document.querySelector('.alerts-button')?.click()")
+  await sleep(500)
+  await record("home-alerts")
+  await evaluate("document.querySelector('.manage-button')?.click()")
+  await sleep(600)
+  await record("home-manage")
+  if (WIDTH <= 600) {
+    // 휴대폰에서는 메뉴가 접힌 채 시작하고, 펼치면 내용 위에 뜬다
     const nav = "document.querySelector('.app-shell')?.dataset.nav"
-    await go("/"); await waitFor("!!document.querySelector('.dash-columns')")
-    if ((await evaluate(nav)) !== "closed") throw new Error("휴대폰 폭인데 메뉴가 펼쳐진 채 시작합니다")
-    await evaluate("document.querySelector('.nav-toggle').click()"); await waitFor(`${nav} === 'open'`); await record("home-menu")
+    await go("/")
+    await waitFor("!!document.querySelector('.dash-columns')")
+    if ((await evaluate(nav)) !== "closed")
+      throw new Error("휴대폰 폭인데 메뉴가 펼쳐진 채 시작합니다")
+    await evaluate("document.querySelector('.nav-toggle').click()")
+    await waitFor(`${nav} === 'open'`)
+    await record("home-menu")
     await evaluate("document.querySelector('.app-nav a[href=\"/schedule\"]')?.click()")
-    if (!(await waitFor(`location.pathname === '/schedule' && ${nav} === 'closed'`, 3000))) throw new Error("휴대폰 폭에서 메뉴의 '일정'을 눌러도 일정 화면으로 가면서 메뉴가 접히지 않습니다")
-    await go("/"); await waitFor("!!document.querySelector('.dash-columns')")
-    if ((await evaluate(nav)) !== "closed") throw new Error("휴대폰 폭에서 전에 펼친 메뉴가 새로 연 화면을 덮습니다")
+    if (!(await waitFor(`location.pathname === '/schedule' && ${nav} === 'closed'`, 3000)))
+      throw new Error(
+        "휴대폰 폭에서 메뉴의 '일정'을 눌러도 일정 화면으로 가면서 메뉴가 접히지 않습니다",
+      )
+    await go("/")
+    await waitFor("!!document.querySelector('.dash-columns')")
+    if ((await evaluate(nav)) !== "closed")
+      throw new Error("휴대폰 폭에서 전에 펼친 메뉴가 새로 연 화면을 덮습니다")
   }
-  await go("/schedule"); await waitFor("!!document.querySelector('.calendar-grid')"); await record("schedule")
-  await evaluate("document.querySelector('.calendar-cell[aria-current]')?.click()"); await sleep(600); await record("schedule-day")
-  await go("/students"); await waitFor("!!document.querySelector('.student-table')"); await record("students")
-  await go("/students/new"); await waitFor("!!document.querySelector('form.register-one')"); await record("register")
-  await clickText(".page-head button", "명단 업로드 (CSV)"); await waitFor("!!document.querySelector('.modal input[name=file]')", 4000); await record("register-csv")
+  await go("/schedule")
+  await waitFor("!!document.querySelector('.calendar-grid')")
+  await record("schedule")
+  await evaluate("document.querySelector('.calendar-cell[aria-current]')?.click()")
+  await sleep(600)
+  await record("schedule-day")
+  await go("/students")
+  await waitFor("!!document.querySelector('.student-table')")
+  await record("students")
+  await go("/students/new")
+  await waitFor("!!document.querySelector('form.register-one')")
+  await record("register")
+  await clickText(".page-head button", "명단 업로드 (CSV)")
+  await waitFor("!!document.querySelector('.modal input[name=file]')", 4000)
+  await record("register-csv")
   const students = (await api("GET", "/api/students")).body
-  const haru = students.find((r) => r.display_code === "2-1-07"), noCase = students.find((r) => r.latest_case === null)
-  if (!haru?.latest_case) throw new Error("2-1-07 학생의 케이스가 없습니다. seed 직후의 DB에서 돌려 주세요")
-  await go(`/cases/${haru.latest_case.id}`); await waitFor("!!document.querySelector('.note-list, .note-form')"); await waitFor("!!document.querySelector('.history')"); await record("case")
-  await clickText(".notes-head button", "상담일지 추가"); await waitFor("!!document.querySelector('.modal form')", 4000); await record("case-log")
+  const haru = students.find((r) => r.display_code === "2-1-07"),
+    noCase = students.find((r) => r.latest_case === null)
+  if (!haru?.latest_case)
+    throw new Error("2-1-07 학생의 케이스가 없습니다. seed 직후의 DB에서 돌려 주세요")
+  await go(`/cases/${haru.latest_case.id}`)
+  await waitFor("!!document.querySelector('.note-list, .note-form')")
+  await waitFor("!!document.querySelector('.history')")
+  await record("case")
+  await clickText(".notes-head button", "상담일지 추가")
+  await waitFor("!!document.querySelector('.modal form')", 4000)
+  await record("case-log")
   // 축어록
-  const caseNotes = ((await api("GET", `/api/cases/${haru.latest_case.id}`)).body)?.notes ?? []
+  const caseNotes = (await api("GET", `/api/cases/${haru.latest_case.id}`)).body?.notes ?? []
   const talk = caseNotes.find((note) => !note.pre_intake)
-  if (talk) { await go(`/notes/${talk.id}/transcript`); await waitFor("!!document.querySelector('.transcript-page h2')"); await record("transcript") }
+  if (talk) {
+    await go(`/notes/${talk.id}/transcript`)
+    await waitFor("!!document.querySelector('.transcript-page h2')")
+    await record("transcript")
+  }
   // 축어록이 있는 회기
-  const kept = caseNotes.find((note) => !note.pre_intake && note.transcript_status && note.id !== talk?.id)
-  if (kept) { await go(`/notes/${kept.id}/transcript`); await waitFor("!!document.querySelector('.transcript-page h2')"); await record("transcript-kept") }
-  if (noCase) { await go(`/students/${noCase.id}`); await waitFor("!!document.querySelector('.history')"); await record("student") }
-  await clickText("button, a", "학생 정보"); await sleep(600); await record("student-info")
-  await go(`/assess?student=${haru.id}`); await waitFor("!!document.querySelector('.picked-student')"); await record("assess-start")
-  await go("/assess"); await waitFor("!!document.querySelector('.assess-start .student-search')"); await fill(".assess-start .student-search", "강"); await sleep(400); await record("assess-search")
-  await go("/assess/class"); await sleep(700); await record("class-start")
+  const kept = caseNotes.find(
+    (note) => !note.pre_intake && note.transcript_status && note.id !== talk?.id,
+  )
+  if (kept) {
+    await go(`/notes/${kept.id}/transcript`)
+    await waitFor("!!document.querySelector('.transcript-page h2')")
+    await record("transcript-kept")
+  }
+  if (noCase) {
+    await go(`/students/${noCase.id}`)
+    await waitFor("!!document.querySelector('.history')")
+    await record("student")
+  }
+  await clickText("button, a", "학생 정보")
+  await sleep(600)
+  await record("student-info")
+  await go(`/assess?student=${haru.id}`)
+  await waitFor("!!document.querySelector('.picked-student')")
+  await record("assess-start")
+  await go("/assess")
+  await waitFor("!!document.querySelector('.assess-start .student-search')")
+  await fill(".assess-start .student-search", "강")
+  await sleep(400)
+  await record("assess-search")
+  await go("/assess/class")
+  await sleep(700)
+  await record("class-start")
   // 학급 검사에서 반을 고른 화면
   await choose(".class-pick label:nth-child(1) select", 2)
   await sleep(250)
   await choose(".class-pick label:nth-child(2) select", 1)
-  if (!(await waitFor("!!document.querySelector('.class-members')", 4000))) throw new Error("학급 검사 화면에서 2학년 1반을 골라도 학생 체크 목록이 나오지 않습니다")
+  if (!(await waitFor("!!document.querySelector('.class-members')", 4000)))
+    throw new Error("학급 검사 화면에서 2학년 1반을 골라도 학생 체크 목록이 나오지 않습니다")
   await record("class-members")
   // 외부 검사 결과
-  await go("/external"); await waitFor("!!document.querySelector('.external-page .pick-search')"); await record("external")
-  await fill(".external-page .pick-search", "강하"); await sleep(400); await clickText(".external-page .pick-list button", "강하루 2-1-07"); await waitFor("!!document.querySelector('.external-entry form')", 4000); await record("external-form")
+  await go("/external")
+  await waitFor("!!document.querySelector('.external-page .pick-search')")
+  await record("external")
+  await fill(".external-page .pick-search", "강하")
+  await sleep(400)
+  await clickText(".external-page .pick-list button", "강하루 2-1-07")
+  await waitFor("!!document.querySelector('.external-entry form')", 4000)
+  await record("external-form")
   const history = (await api("GET", `/api/students/${haru.id}/runs`)).body
   const run = (history.runs ?? []).find((r) => r.finished_at)
-  if (run) { await go(`/runs/${run.id}`); await sleep(900); await record("result") }
+  if (run) {
+    await go(`/runs/${run.id}`)
+    await sleep(900)
+    await record("result")
+  }
   // 서류
-  await go("/exports"); await waitFor("!!document.querySelector('.exports-head h2')"); await record("exports")
+  await go("/exports")
+  await waitFor("!!document.querySelector('.exports-head h2')")
+  await record("exports")
   for (const [i, tab] of ["ledger", "record", "certificate", "results", "summary"].entries()) {
     if (tab === "certificate") {
       await evaluate("document.querySelectorAll('.export-tabs button')[1]?.click()")
-      if (!(await waitFor("new URLSearchParams(location.search).get('tab') === 'certificate'", 4000))) throw new Error("'상담기록과 확인서' 화면에서 둘째 버튼(상담 사실 확인서)을 눌러도 확인서가 열리지 않습니다")
+      if (
+        !(await waitFor("new URLSearchParams(location.search).get('tab') === 'certificate'", 4000))
+      )
+        throw new Error(
+          "'상담기록과 확인서' 화면에서 둘째 버튼(상담 사실 확인서)을 눌러도 확인서가 열리지 않습니다",
+        )
+    } else {
+      await go(`/exports?tab=${tab}`)
+      await waitFor("!!document.querySelector('.exports-head h2')")
     }
-    else { await go(`/exports?tab=${tab}`); await waitFor("!!document.querySelector('.exports-head h2')") }
-    await sleep(700); await record(`exports-${i + 2}`)
+    await sleep(700)
+    await record(`exports-${i + 2}`)
   }
   // 학생을 고른 서류와 그림검사 기록지
-  for (const tab of ["record", "certificate"]) { await go(`/exports?tab=${tab}&student=${haru.id}`); await waitFor("!!document.querySelector('.doc-sheet')"); await sleep(400); await record(`doc-${tab}`) }
-  await go("/forms/drawing/htp"); await waitFor("!!document.querySelector('.drawing-form')"); await record("doc-drawing")
-  await go("/settings"); await sleep(1200); await record("settings")
+  for (const tab of ["record", "certificate"]) {
+    await go(`/exports?tab=${tab}&student=${haru.id}`)
+    await waitFor("!!document.querySelector('.doc-sheet')")
+    await sleep(400)
+    await record(`doc-${tab}`)
+  }
+  await go("/forms/drawing/htp")
+  await waitFor("!!document.querySelector('.drawing-form')")
+  await record("doc-drawing")
+  await go("/settings")
+  await sleep(1200)
+  await record("settings")
   // 설정과 내 정보
-  for (const key of ["seal", "accounts", "ai"]) { await go(`/settings?s=${key}`); await sleep(900); await record(`settings-${key}`) }
-  await go("/me"); await sleep(900); await record("me")
-  await go("/assessments"); await sleep(900); await record("assessments")
-  await go("/assessments/new"); await sleep(900); await record("assessment-new")
-  await go("/planned"); await sleep(500); await record("planned")
+  for (const key of ["seal", "accounts", "ai"]) {
+    await go(`/settings?s=${key}`)
+    await sleep(900)
+    await record(`settings-${key}`)
+  }
+  await go("/me")
+  await sleep(900)
+  await record("me")
+  await go("/assessments")
+  await sleep(900)
+  await record("assessments")
+  await go("/assessments/new")
+  await sleep(900)
+  await record("assessment-new")
+  await go("/planned")
+  await sleep(500)
+  await record("planned")
   // 학생 화면. 검사 화면을 열면 탭이 검사 모드가 되므로 비밀번호를 넣어 끝낸다
-  await go("/go"); await waitFor("!!document.querySelector('.go-code')"); await record("go")
+  await go("/go")
+  await waitFor("!!document.querySelector('.go-code')")
+  await record("go")
   if (isLocal) {
     const post = async (path, body = {}) => (await api("POST", path, body)).body
     // 상담사가 보는 실시 화면
-    const paper = await post("/api/runs", { student_id: haru.id, assessment_id: "gad_7", mode: "paper" })
+    const paper = await post("/api/runs", {
+      student_id: haru.id,
+      assessment_id: "gad_7",
+      mode: "paper",
+    })
     if (!paper?.id) throw new Error("종이 응답 입력 화면을 잴 실시를 만들지 못했습니다")
-    await go(`/runs/${paper.id}/paper`); await waitFor("!!document.querySelector('.paper-row[role=radiogroup]')"); await record("paper")
+    await go(`/runs/${paper.id}/paper`)
+    await waitFor("!!document.querySelector('.paper-row[role=radiogroup]')")
+    await record("paper")
     await api("DELETE", `/api/runs/${paper.id}`)
-    const klass = await post("/api/class-sessions", { assessment_id: "gad_7", grade: 2, class_no: 1 })
+    const klass = await post("/api/class-sessions", {
+      assessment_id: "gad_7",
+      grade: 2,
+      class_no: 1,
+    })
     if (!klass?.id) throw new Error("학급 실시 화면을 잴 학급 실시를 열지 못했습니다")
-    await go(`/class/${klass.id}`); await waitFor("!!document.querySelector('.class-row:not(.class-row-head)')"); await record("class"); await post(`/api/class-sessions/${klass.id}/close`)
-    const made = await post("/api/runs", { student_id: haru.id, assessment_id: "gad_7", mode: "onscreen" })
+    await go(`/class/${klass.id}`)
+    await waitFor("!!document.querySelector('.class-row:not(.class-row-head)')")
+    await record("class")
+    await post(`/api/class-sessions/${klass.id}/close`)
+    const made = await post("/api/runs", {
+      student_id: haru.id,
+      assessment_id: "gad_7",
+      mode: "onscreen",
+    })
     if (!made?.id) throw new Error("학생 검사 화면을 잴 실시를 만들지 못했습니다")
-    await post(`/api/runs/${made.id}/code`); await go(`/runs/${made.id}/code`); await waitFor("!!document.querySelector('.code-big')"); await record("code")
-    await go(`/runs/${made.id}/take`); await waitFor("!!document.querySelector('.take-nav .take-primary')"); await sleep(500); await record("take-intro")
-    await evaluate("document.querySelector('.take-nav .take-primary').click()"); await waitFor("!!document.querySelector('.take-option')"); await record("take-item")
-    await evaluate("document.querySelector('.take-exit').click()"); await waitFor("!!document.querySelector('.take-password')"); await record("take-exit")
-    await fill(".take-password", PASSWORD); await evaluate("document.querySelector('.take-nav .take-primary').click()"); await waitFor("!!document.querySelector('.take-ended')"); await record("take-ended")
+    await post(`/api/runs/${made.id}/code`)
+    await go(`/runs/${made.id}/code`)
+    await waitFor("!!document.querySelector('.code-big')")
+    await record("code")
+    await go(`/runs/${made.id}/take`)
+    await waitFor("!!document.querySelector('.take-nav .take-primary')")
+    await sleep(500)
+    await record("take-intro")
+    await evaluate("document.querySelector('.take-nav .take-primary').click()")
+    await waitFor("!!document.querySelector('.take-option')")
+    await record("take-item")
+    await evaluate("document.querySelector('.take-exit').click()")
+    await waitFor("!!document.querySelector('.take-password')")
+    await record("take-exit")
+    await fill(".take-password", PASSWORD)
+    await evaluate("document.querySelector('.take-nav .take-primary').click()")
+    await waitFor("!!document.querySelector('.take-ended')")
+    await record("take-ended")
     await api("DELETE", `/api/runs/${made.id}`)
-  } else console.log("종이 응답 입력, 코드, 학급 실시, 학생 검사 화면은 건너뜁니다. 실시를 만들었다가 지워야 해서 이 PC의 개발 서버에서만 잽니다")
+  } else
+    console.log(
+      "종이 응답 입력, 코드, 학급 실시, 학생 검사 화면은 건너뜁니다. 실시를 만들었다가 지워야 해서 이 PC의 개발 서버에서만 잽니다",
+    )
 
   // 판정
   const inside = rows.filter((r) => r.x !== null)
-  check("본문이 시작하는 자리가 모든 상담사 화면에서 같다", new Set(inside.map((r) => r.x)).size === 1, inside.map((r) => `${r.name} ${r.x}px`))
-  check("가로 넘침 없음", rows.every((r) => r.overflowX === 0), rows.filter((r) => r.overflowX !== 0).map((r) => `${r.name} ${r.overflowX}px`))
-  check("입력창, 버튼, 링크, 표가 제 상자 밖으로 나가지 않는다", rows.every((r) => r.outside.length === 0), rows.flatMap((r) => r.outside.map((o) => `${r.name}: ${o}`)))
-  check("상자끼리 맞닿거나 창의 가장자리에 붙지 않는다", rows.every((r) => r.glued.length === 0), rows.flatMap((r) => r.glued.map((g) => `${r.name}: ${g}`)))
-  check("글자 대비 4.5:1 이상(일부러 흐리게 둔 곳은 빼고)", rows.every((r) => r.contrast.length === 0), rows.flatMap((r) => r.contrast.map((c) => `${r.name}: ${c}`)))
-  check("글자가 어색하게 꺾이지 않는다(버튼과 짧은 링크는 한 줄, 붙임표가 든 이름은 붙임표에서 갈리지 않음)", rows.every((r) => r.broken.length === 0), rows.flatMap((r) => r.broken.map((b) => `${r.name}: ${b}`)))
-  if (TOUCH) check(`누르는 곳의 높이 ${MIN}px 이상, 폭 24px 이상`, rows.every((r) => r.small.length === 0), rows.flatMap((r) => r.small.map((s) => `${r.name}: ${s}`)))
+  check(
+    "본문이 시작하는 자리가 모든 상담사 화면에서 같다",
+    new Set(inside.map((r) => r.x)).size === 1,
+    inside.map((r) => `${r.name} ${r.x}px`),
+  )
+  check(
+    "가로 넘침 없음",
+    rows.every((r) => r.overflowX === 0),
+    rows.filter((r) => r.overflowX !== 0).map((r) => `${r.name} ${r.overflowX}px`),
+  )
+  check(
+    "입력창, 버튼, 링크, 표가 제 상자 밖으로 나가지 않는다",
+    rows.every((r) => r.outside.length === 0),
+    rows.flatMap((r) => r.outside.map((o) => `${r.name}: ${o}`)),
+  )
+  check(
+    "상자끼리 맞닿거나 창의 가장자리에 붙지 않는다",
+    rows.every((r) => r.glued.length === 0),
+    rows.flatMap((r) => r.glued.map((g) => `${r.name}: ${g}`)),
+  )
+  check(
+    "글자 대비 4.5:1 이상(일부러 흐리게 둔 곳은 빼고)",
+    rows.every((r) => r.contrast.length === 0),
+    rows.flatMap((r) => r.contrast.map((c) => `${r.name}: ${c}`)),
+  )
+  check(
+    "글자가 어색하게 꺾이지 않는다(버튼과 짧은 링크는 한 줄, 붙임표가 든 이름은 붙임표에서 갈리지 않음)",
+    rows.every((r) => r.broken.length === 0),
+    rows.flatMap((r) => r.broken.map((b) => `${r.name}: ${b}`)),
+  )
+  if (TOUCH)
+    check(
+      `누르는 곳의 높이 ${MIN}px 이상, 폭 24px 이상`,
+      rows.every((r) => r.small.length === 0),
+      rows.flatMap((r) => r.small.map((s) => `${r.name}: ${s}`)),
+    )
   // 오류 안내가 뜬 화면은 재지 못한 것이므로 실패로 본다
-  check("화면을 그리지 못했다는 안내가 뜬 화면이 없다", rows.every((r) => !r.trouble), rows.filter((r) => r.trouble).map((r) => r.name))
+  check(
+    "화면을 그리지 못했다는 안내가 뜬 화면이 없다",
+    rows.every((r) => !r.trouble),
+    rows.filter((r) => r.trouble).map((r) => r.name),
+  )
   // 탭 제목은 화면 이름이 먼저 온다(WCAG 2.4.2). 학생 이름은 넣지 않는다
-  const TITLE = { login: "로그인", home: "홈", schedule: "일정", students: "학생 목록", register: "학생 등록", case: "상담 및 검사 기록", student: "상담 및 검사 기록",
-    "assess-start": "개인 검사", "class-start": "학급 검사", external: "외부 검사 결과", "external-form": "외부 검사 결과", result: "검사 결과", exports: "나이스 업로드", settings: "설정", me: "내 정보", assessments: "검사 관리", "assessment-new": "검사 등록", planned: "준비 중인 기능",
-    "doc-record": "학생별 상담기록", "doc-certificate": "상담 사실 확인서", "doc-drawing": "그림검사 기록지", paper: "응답 입력", class: "학급 실시", code: "다른 기기에서 실시",
-    go: "마음 체크인", "take-intro": "마음 체크인", "take-item": "마음 체크인", "take-exit": "마음 체크인", "take-ended": "마음 체크인" }
+  const TITLE = {
+    login: "로그인",
+    home: "홈",
+    schedule: "일정",
+    students: "학생 목록",
+    register: "학생 등록",
+    case: "상담 및 검사 기록",
+    student: "상담 및 검사 기록",
+    "assess-start": "개인 검사",
+    "class-start": "학급 검사",
+    external: "외부 검사 결과",
+    "external-form": "외부 검사 결과",
+    result: "검사 결과",
+    exports: "나이스 업로드",
+    settings: "설정",
+    me: "내 정보",
+    assessments: "검사 관리",
+    "assessment-new": "검사 등록",
+    planned: "준비 중인 기능",
+    "doc-record": "학생별 상담기록",
+    "doc-certificate": "상담 사실 확인서",
+    "doc-drawing": "그림검사 기록지",
+    paper: "응답 입력",
+    class: "학급 실시",
+    code: "다른 기기에서 실시",
+    go: "마음 체크인",
+    "take-intro": "마음 체크인",
+    "take-item": "마음 체크인",
+    "take-exit": "마음 체크인",
+    "take-ended": "마음 체크인",
+  }
   const people = students.flatMap((one) => [one.name, one.display_code])
-  const wrongTitle = (r) => !r.title.endsWith(" - 이음노트") || (TITLE[r.name] !== undefined && r.title !== `${TITLE[r.name]} - 이음노트`) || people.some((word) => r.title.includes(word))
-    || (r.name.startsWith("exports-") && r.title !== `${r.tab ?? r.heading} - 이음노트`)
-  check("탭의 제목이 화면마다 그 화면의 이름이고(서류 화면은 고른 서류의 이름) 학생의 이름과 코드가 없다", !rows.some(wrongTitle), rows.filter(wrongTitle).map((r) => `${r.name}: ${r.title}`))
+  const wrongTitle = (r) =>
+    !r.title.endsWith(" - 이음노트") ||
+    (TITLE[r.name] !== undefined && r.title !== `${TITLE[r.name]} - 이음노트`) ||
+    people.some((word) => r.title.includes(word)) ||
+    (r.name.startsWith("exports-") && r.title !== `${r.tab ?? r.heading} - 이음노트`)
+  check(
+    "탭의 제목이 화면마다 그 화면의 이름이고(서류 화면은 고른 서류의 이름) 학생의 이름과 코드가 없다",
+    !rows.some(wrongTitle),
+    rows.filter(wrongTitle).map((r) => `${r.name}: ${r.title}`),
+  )
   if (AXE) {
     const found = new Map()
-    for (const r of rows) for (const v of r.axe || []) { const key = v.split(" ").slice(0, 2).join(" "); found.set(key, (found.get(key) || 0) + 1) }
-    console.log(`axe-core 규칙(참고, 판정에는 넣지 않는다): ${found.size === 0 ? "걸린 것 없음" : `${found.size}가지`}`)
+    for (const r of rows)
+      for (const v of r.axe || []) {
+        const key = v.split(" ").slice(0, 2).join(" ")
+        found.set(key, (found.get(key) || 0) + 1)
+      }
+    console.log(
+      `axe-core 규칙(참고, 판정에는 넣지 않는다): ${found.size === 0 ? "걸린 것 없음" : `${found.size}가지`}`,
+    )
     for (const [key, n] of found) console.log(`     ${key}: 화면 ${n}개`)
   }
-  if (errors.length > 0) { console.log("화면 오류:"); for (const e of [...new Set(errors)].slice(0, 5)) console.log("     " + e) }
+  if (errors.length > 0) {
+    console.log("화면 오류:")
+    for (const e of [...new Set(errors)].slice(0, 5)) console.log("     " + e)
+  }
   writeFileSync(`${OUT}/${TAG}.json`, JSON.stringify(rows, null, 1))
-  console.log(`화면 ${rows.length}개, 폭 ${WIDTH}px${TOUCH ? ", 터치 환경" : ""}. 그림과 ${TAG}.json은 ${OUT}`)
+  console.log(
+    `화면 ${rows.length}개, 폭 ${WIDTH}px${TOUCH ? ", 터치 환경" : ""}. 그림과 ${TAG}.json은 ${OUT}`,
+  )
 } catch (err) {
   fail(err)
 } finally {

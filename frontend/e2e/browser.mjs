@@ -56,7 +56,9 @@ async function connect(url) {
   const socket = new WebSocket(url)
   await new Promise((done, stop) => {
     socket.addEventListener("open", done)
-    socket.addEventListener("error", () => stop(new Error(`브라우저에 연결하지 못했습니다: ${url}`)))
+    socket.addEventListener("error", () =>
+      stop(new Error(`브라우저에 연결하지 못했습니다: ${url}`)),
+    )
   })
   let id = 0
   const waiting = new Map()
@@ -82,7 +84,9 @@ async function openPage(url, base) {
   const { on, send } = await connect(url)
   const errors = [] // 화면에서 난 오류
   const dialogs = [] // 브라우저가 띄운 확인 창의 글. 모두 '확인'으로 답한다
-  on("Runtime.exceptionThrown", ({ exceptionDetails }) => errors.push(quote(exceptionDetails).slice(0, 200)))
+  on("Runtime.exceptionThrown", ({ exceptionDetails }) =>
+    errors.push(quote(exceptionDetails).slice(0, 200)),
+  )
   on("Page.javascriptDialogOpening", ({ message }) => {
     dialogs.push(message)
     send("Page.handleJavaScriptDialog", { accept: true })
@@ -91,7 +95,11 @@ async function openPage(url, base) {
   await send("Runtime.enable")
 
   async function evaluate(expression) {
-    const { result } = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })
+    const { result } = await send("Runtime.evaluate", {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    })
     return result?.result?.value
   }
 
@@ -144,8 +152,16 @@ async function openPage(url, base) {
     }).then(async (res) => ({ status: res.status, body: await res.json().catch(() => null) }))`)
 
   async function resize(width, height, { touch = false, phone = false } = {}) {
-    await send("Emulation.setTouchEmulationEnabled", touch || phone ? { enabled: true, maxTouchPoints: 5 } : { enabled: false })
-    await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: phone ? 2 : 1, mobile: phone })
+    await send(
+      "Emulation.setTouchEmulationEnabled",
+      touch || phone ? { enabled: true, maxTouchPoints: 5 } : { enabled: false },
+    )
+    await send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: phone ? 2 : 1,
+      mobile: phone,
+    })
     await sleep(350)
   }
 
@@ -166,14 +182,35 @@ async function openPage(url, base) {
     await fill("input[type=email]", email)
     await fill("input[type=password]", PASSWORD)
     await press("document.querySelector('button[type=submit]')", "로그인")
-    if (!(await waitFor("location.pathname === '/' && !!document.querySelector('.dash-columns')"))) {
-      throw new Error("로그인하지 못했습니다. 서버 둘이 켜져 있는지, seed 계정의 비밀번호가 맞는지 확인하세요")
+    if (
+      !(await waitFor("location.pathname === '/' && !!document.querySelector('.dash-columns')"))
+    ) {
+      throw new Error(
+        "로그인하지 못했습니다. 서버 둘이 켜져 있는지, seed 계정의 비밀번호가 맞는지 확인하세요",
+      )
     }
     await sleep(500)
   }
 
   await resize(1280, 900)
-  return { on, send, evaluate, waitFor, go, fill, choose, press, lines, api, resize, printing, shot, login, errors, dialogs }
+  return {
+    on,
+    send,
+    evaluate,
+    waitFor,
+    go,
+    fill,
+    choose,
+    press,
+    lines,
+    api,
+    resize,
+    printing,
+    shot,
+    login,
+    errors,
+    dialogs,
+  }
 }
 
 // Edge는 포트를 스스로 골라 프로필 폴더의 DevToolsActivePort에 적는다
@@ -190,7 +227,9 @@ async function debuggingPort(profile) {
 export async function launch({ base = BASE } = {}) {
   const profile = mkdtempSync(join(tmpdir(), "ieumnote-e2e-"))
   const flags = ["--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-port=0"]
-  const edge = spawn(EDGE, [...flags, `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" })
+  const edge = spawn(EDGE, [...flags, `--user-data-dir=${profile}`, "about:blank"], {
+    stdio: "ignore",
+  })
   const closed = new Promise((done) => edge.once("exit", done))
 
   const host = `127.0.0.1:${await debuggingPort(profile)}`
@@ -204,8 +243,13 @@ export async function launch({ base = BASE } = {}) {
     },
     // isolated를 주면 저장소와 쿠키를 다른 창과 공유하지 않는다
     async newPage({ isolated = false } = {}) {
-      const context = isolated ? (await send("Target.createBrowserContext")).result.browserContextId : undefined
-      const target = await send("Target.createTarget", { url: "about:blank", browserContextId: context })
+      const context = isolated
+        ? (await send("Target.createBrowserContext")).result.browserContextId
+        : undefined
+      const target = await send("Target.createTarget", {
+        url: "about:blank",
+        browserContextId: context,
+      })
       return openPage(`ws://${host}/devtools/page/${target.result.targetId}`, base)
     },
     async close() {

@@ -1,7 +1,29 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react"
 import { useNavigate } from "react-router"
 
-import { ApiError, EMAIL_KEY, enterTrial, LOCK_EVENT, LOCK_KEY, LOCK_TICKET_EVENT, SESSION_EXPIRED_EVENT, TOKEN_KEY, clearLockTicket, clearSavedEmail, expiredDuringLoad, getLockTicket, getSavedEmail, getToken, lockNow, login, logout, resetExpired, tokenSubject, unlockWithPin, type LockTicket } from "../api"
+import {
+  ApiError,
+  EMAIL_KEY,
+  enterTrial,
+  LOCK_EVENT,
+  LOCK_KEY,
+  LOCK_TICKET_EVENT,
+  SESSION_EXPIRED_EVENT,
+  TOKEN_KEY,
+  clearLockTicket,
+  clearSavedEmail,
+  expiredDuringLoad,
+  getLockTicket,
+  getSavedEmail,
+  getToken,
+  lockNow,
+  login,
+  logout,
+  resetExpired,
+  tokenSubject,
+  unlockWithPin,
+  type LockTicket,
+} from "../api"
 import { getTestRun } from "../testMode"
 import { TRIAL } from "../trial"
 import TrialDoor from "./TrialDoor"
@@ -96,7 +118,13 @@ function SessionExpired() {
         setTicket(getLockTicket())
         setUsePin(true)
         setReason((current) => current ?? "locked")
-      } else if (event.key === TOKEN_KEY && event.newValue !== null && sessionSub !== null && tokenSubject(event.newValue) === sessionSub && (getTestRun() !== null || reasonRef.current !== null)) {
+      } else if (
+        event.key === TOKEN_KEY &&
+        event.newValue !== null &&
+        sessionSub !== null &&
+        tokenSubject(event.newValue) === sessionSub &&
+        (getTestRun() !== null || reasonRef.current !== null)
+      ) {
         // 같은 상담사가 다른 창에서 잠금을 풀면 이 창도 이어서 쓴다. 다른 상담사의 토큰이면 잠긴 채로 둔다
         if (expiredDuringLoad()) {
           window.location.reload()
@@ -251,7 +279,12 @@ function SessionExpired() {
   }
 
   return (
-    <div className="relogin-backdrop" role="dialog" aria-modal="true" aria-labelledby="relogin-title">
+    <div
+      className="relogin-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="relogin-title"
+    >
       <section className="login relogin">
         {testMode ? (
           <>
@@ -260,61 +293,86 @@ function SessionExpired() {
           </>
         ) : (
           <>
-            <h2 id="relogin-title">{reason === "locked" ? "잠겼습니다" : "로그인이 만료되었습니다"}</h2>
+            <h2 id="relogin-title">
+              {reason === "locked" ? "잠겼습니다" : "로그인이 만료되었습니다"}
+            </h2>
             <p className="muted">작성 중인 내용은 그대로 유지됩니다.</p>
           </>
         )}
-        {TRIAL ? <TrialDoor label={testMode ? "확인" : reason === "locked" ? "잠금 해제" : "다시 들어가기"} enter={reenter} /> : <form onSubmit={pinMode ? handlePinSubmit : handleSubmit}>
-          {savedEmail && !testMode && <p className="relogin-email">{savedEmail}</p>}
-          {pinMode ? (
-            <label>
-              {testMode ? "선생님 PIN" : "PIN"}
-              <input
-                className="relogin-pin"
-                type="password"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={6}
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, ""))}
-                autoComplete="one-time-code" // 저장된 비밀번호가 자동으로 채워지지 않게 한다
-                autoFocus
-                required
-              />
-            </label>
-          ) : (
-            <>
-              {!savedEmail && (
-                <label>
-                  {testMode ? "상담사 이메일" : "이메일"}
-                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />
-                </label>
-              )}
+        {TRIAL ? (
+          <TrialDoor
+            label={testMode ? "확인" : reason === "locked" ? "잠금 해제" : "다시 들어가기"}
+            enter={reenter}
+          />
+        ) : (
+          <form onSubmit={pinMode ? handlePinSubmit : handleSubmit}>
+            {savedEmail && !testMode && <p className="relogin-email">{savedEmail}</p>}
+            {pinMode ? (
               <label>
-                {testMode ? "상담사 비밀번호" : "비밀번호"}
+                {testMode ? "선생님 PIN" : "PIN"}
                 <input
+                  className="relogin-pin"
                   type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  // 학생 화면에서는 저장된 비밀번호를 채우지 않는다
-                  autoComplete={testMode ? "new-password" : "current-password"}
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, ""))}
+                  autoComplete="one-time-code" // 저장된 비밀번호가 자동으로 채워지지 않게 한다
                   autoFocus
                   required
                 />
               </label>
-            </>
-          )}
-          {error && <p className="form-error">{error}</p>}
-          <button type="submit" disabled={submitting}>
-            {submitting ? "확인 중…" : testMode ? "확인" : reason === "locked" ? "잠금 해제" : "다시 로그인"}
-          </button>
-        </form>}
+            ) : (
+              <>
+                {!savedEmail && (
+                  <label>
+                    {testMode ? "상담사 이메일" : "이메일"}
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      autoComplete="username"
+                      required
+                    />
+                  </label>
+                )}
+                <label>
+                  {testMode ? "상담사 비밀번호" : "비밀번호"}
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    // 학생 화면에서는 저장된 비밀번호를 채우지 않는다
+                    autoComplete={testMode ? "new-password" : "current-password"}
+                    autoFocus
+                    required
+                  />
+                </label>
+              </>
+            )}
+            {error && <p className="form-error">{error}</p>}
+            <button type="submit" disabled={submitting}>
+              {submitting
+                ? "확인 중…"
+                : testMode
+                  ? "확인"
+                  : reason === "locked"
+                    ? "잠금 해제"
+                    : "다시 로그인"}
+            </button>
+          </form>
+        )}
         <div className="relogin-links">
           {reason === "locked" && ticket?.has_pin && !TRIAL && (
-            <button type="button" className="link-button relogin-switch" onClick={switchMode}>{usePin ? "비밀번호로 풀기" : "PIN으로 풀기"}</button>
+            <button type="button" className="link-button relogin-switch" onClick={switchMode}>
+              {usePin ? "비밀번호로 풀기" : "PIN으로 풀기"}
+            </button>
           )}
           {!testMode && !TRIAL && (
-            <button type="button" className="link-button relogin-other" onClick={handleLogout}>다른 계정으로 로그인</button>
+            <button type="button" className="link-button relogin-other" onClick={handleLogout}>
+              다른 계정으로 로그인
+            </button>
           )}
         </div>
       </section>

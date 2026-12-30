@@ -6,7 +6,13 @@ import { clockText, dayText, todayISO } from "../format"
 import type { BackupAttention, BackupStatus } from "../types"
 
 // 사이드바의 이름 버튼과 관리 창. 백업 상태를 보여 주고 바로 백업할 수 있다
-function ManageMenu({ name, attention, open, onOpen, onChanged }: {
+function ManageMenu({
+  name,
+  attention,
+  open,
+  onOpen,
+  onChanged,
+}: {
   name: string
   attention: BackupAttention // 마지막으로 폴링한 값
   open: boolean
@@ -27,13 +33,22 @@ function ManageMenu({ name, attention, open, onOpen, onChanged }: {
       }
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.isComposing || document.querySelector(".relogin-backdrop")) {
+      if (
+        event.key !== "Escape" ||
+        event.isComposing ||
+        document.querySelector(".relogin-backdrop")
+      ) {
         return // 잠금 창이 떠 있으면 키를 가로채지 않는다
       }
       const active = document.activeElement
       // 날짜 창(Modal)은 이 창이 열려 있으면 Esc를 처리하지 않는다
       const inModal = active instanceof Element && active.closest(".modal") !== null
-      if (panel.current?.contains(active) || active === button.current || active === document.body || inModal) {
+      if (
+        panel.current?.contains(active) ||
+        active === button.current ||
+        active === document.body ||
+        inModal
+      ) {
         event.preventDefault()
         onOpen(false)
         if (!inModal) {
@@ -79,7 +94,11 @@ function ManageMenu({ name, attention, open, onOpen, onChanged }: {
   )
 }
 
-function ManagePanel({ panelRef, onClose, onChanged }: {
+function ManagePanel({
+  panelRef,
+  onClose,
+  onChanged,
+}: {
   panelRef: RefObject<HTMLDivElement | null>
   onClose: () => void
   onChanged: () => void
@@ -106,7 +125,9 @@ function ManagePanel({ panelRef, onClose, onChanged }: {
           setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
         }
       })
-    return () => { stale = true }
+    return () => {
+      stale = true
+    }
   }, [])
 
   useEffect(() => {
@@ -147,10 +168,20 @@ function ManagePanel({ panelRef, onClose, onChanged }: {
   }
 
   return (
-    <div ref={panelRef} id="manage-panel" className="header-panel manage-panel" role="dialog" aria-labelledby="manage-panel-title">
+    <div
+      ref={panelRef}
+      id="manage-panel"
+      className="header-panel manage-panel"
+      role="dialog"
+      aria-labelledby="manage-panel-title"
+    >
       <div className="header-panel-head">
-        <h3 id="manage-panel-title" tabIndex={-1}>관리</h3>
-        <button type="button" className="line-button modal-close" onClick={onClose}>닫기</button>
+        <h3 id="manage-panel-title" tabIndex={-1}>
+          관리
+        </h3>
+        <button type="button" className="line-button modal-close" onClick={onClose}>
+          닫기
+        </button>
       </div>
       {/* 내용이 바뀌면 스크린 리더가 읽도록 항상 그려 둔다 */}
       <div className="manage-status" role="status">
@@ -161,11 +192,21 @@ function ManagePanel({ panelRef, onClose, onChanged }: {
         )}
         {error && <p className="form-error">{error}</p>}
       </div>
-      <button ref={nowButton} type="button" className="line-button manage-now" disabled={busy} onClick={backUp}>
+      <button
+        ref={nowButton}
+        type="button"
+        className="line-button manage-now"
+        disabled={busy}
+        onClick={backUp}
+      >
         {busy ? "백업 중…" : "지금 백업"}
       </button>
-      <Link to="/me" className="manage-me" onClick={onClose}>내 정보</Link>
-      <Link to="/planned" className="manage-planned" onClick={onClose}>준비 중인 기능</Link>
+      <Link to="/me" className="manage-me" onClick={onClose}>
+        내 정보
+      </Link>
+      <Link to="/planned" className="manage-planned" onClick={onClose}>
+        준비 중인 기능
+      </Link>
     </div>
   )
 }
@@ -177,14 +218,18 @@ function BackupLines({ backup, today }: { backup: BackupStatus; today: string })
   return (
     <>
       {backup.last_at !== null ? (
-        <p className="manage-line">마지막 백업: {dayText(backup.last_at, today)} {clockText(backup.last_at)}</p>
+        <p className="manage-line">
+          마지막 백업: {dayText(backup.last_at, today)} {clockText(backup.last_at)}
+        </p>
       ) : backup.running ? (
         <p className="muted">백업 중…</p>
       ) : (
         backup.failure === null && <p className="muted">아직 백업이 없습니다.</p>
       )}
       {backup.failure !== null && <p className="form-error">{backup.failure}</p>}
-      {stale && <p className="form-error">마지막 백업이 이틀 넘게 지났습니다. '지금 백업'을 눌러 주세요.</p>}
+      {stale && (
+        <p className="form-error">마지막 백업이 이틀 넘게 지났습니다. '지금 백업'을 눌러 주세요.</p>
+      )}
     </>
   )
 }

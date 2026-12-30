@@ -10,7 +10,9 @@ function PlannedPage() {
           <li key={item.key} data-planned={item.key}>
             <span className="planned-name">{item.name}</span>
             <span className="planned-line">{item.line}</span>
-            <span className="badge-soon" data-stage={item.stage}>{PLANNED_STAGE_LABEL[item.stage]}</span>
+            <span className="badge-soon" data-stage={item.stage}>
+              {PLANNED_STAGE_LABEL[item.stage]}
+            </span>
           </li>
         ))}
       </ul>

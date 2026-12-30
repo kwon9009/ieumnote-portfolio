@@ -34,9 +34,15 @@ function ResultsExport() {
     setError("")
     setPage(0)
     getResults(start, end)
-      .then((body) => { if (!stale) setData(body) })
-      .catch((err) => { if (!stale) setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.") })
-    return () => { stale = true }
+      .then((body) => {
+        if (!stale) setData(body)
+      })
+      .catch((err) => {
+        if (!stale) setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다.")
+      })
+    return () => {
+      stale = true
+    }
   }, [rangeKey, valid])
 
   async function download() {
@@ -61,8 +67,17 @@ function ResultsExport() {
     <>
       <PeriodPicker {...picker} />
       <div className="export-options">
-        <label><input type="checkbox" checked={hideNames} onChange={(e) => setHideNames(e.target.checked)} /> 이름 숨김</label>
-        {data !== null && data.unfinished > 0 && <span className="muted results-unfinished">답하는 중인 실시는 빠집니다</span>}
+        <label>
+          <input
+            type="checkbox"
+            checked={hideNames}
+            onChange={(e) => setHideNames(e.target.checked)}
+          />{" "}
+          이름 숨김
+        </label>
+        {data !== null && data.unfinished > 0 && (
+          <span className="muted results-unfinished">답하는 중인 실시는 빠집니다</span>
+        )}
       </div>
       {error && <p className="form-error">{error}</p>}
       {data === null && !error && <p className="muted">불러오는 중…</p>}
@@ -70,27 +85,63 @@ function ResultsExport() {
         <>
           <div className="export-actions">
             <PrintButton title={data.title} disabled={busy} />
-            <button type="button" className="line-button" disabled={busy} onClick={download}>엑셀 다운로드</button>
+            <button type="button" className="line-button" disabled={busy} onClick={download}>
+              엑셀 다운로드
+            </button>
           </div>
           <div className="ledger-sheet results-sheet" ref={sheetTop} tabIndex={-1}>
-            <DocTitle><h4 className="sheet-title">{data.title}</h4></DocTitle>
+            <DocTitle>
+              <h4 className="sheet-title">{data.title}</h4>
+            </DocTitle>
             <table className="form-table results-table">
               <thead>
-                <tr><th>연번</th><th>실시일</th><th>학년-반-번호</th><th>이름</th><th>검사</th><th>방식</th><th>총점</th><th>수준</th><th>{ALERT_LEVEL_LABEL.crisis}</th></tr>
+                <tr>
+                  <th>연번</th>
+                  <th>실시일</th>
+                  <th>학년-반-번호</th>
+                  <th>이름</th>
+                  <th>검사</th>
+                  <th>방식</th>
+                  <th>총점</th>
+                  <th>수준</th>
+                  <th>{ALERT_LEVEL_LABEL.crisis}</th>
+                </tr>
               </thead>
               <tbody>
                 {data.rows.length === 0 && (
-                  <tr><td colSpan={9} className="muted">이 기간에 마친 검사가 없습니다.</td></tr>
+                  <tr>
+                    <td colSpan={9} className="muted">
+                      이 기간에 마친 검사가 없습니다.
+                    </td>
+                  </tr>
                 )}
                 {data.rows.map((row, index) => (
-                  <tr key={row.run_id} data-crisis={row.crisis ? "true" : undefined} data-offpage={index < shown * PAGE || index >= (shown + 1) * PAGE ? "true" : undefined}>
+                  <tr
+                    key={row.run_id}
+                    data-crisis={row.crisis ? "true" : undefined}
+                    data-offpage={
+                      index < shown * PAGE || index >= (shown + 1) * PAGE ? "true" : undefined
+                    }
+                  >
                     <td className="num">{row.no}</td>
                     <td className="nowrap">{row.administered_on.replace(/-/g, ".")}</td>
                     <td className="nowrap">{row.seat}</td>
-                    <td>{hideNames ? "" : <Link to={`/students/${row.student_id}`}>{row.student_name}</Link>}</td>
-                    <td><Link to={`/runs/${row.run_id}`}>{row.assessment_name}</Link></td>
+                    <td>
+                      {hideNames ? (
+                        ""
+                      ) : (
+                        <Link to={`/students/${row.student_id}`}>{row.student_name}</Link>
+                      )}
+                    </td>
+                    <td>
+                      <Link to={`/runs/${row.run_id}`}>{row.assessment_name}</Link>
+                    </td>
                     <td className="nowrap">{row.mode}</td>
-                    <td className="num">{row.total_score === null ? "" : `${row.total_score}${row.prorated ? " (환산)" : ""}`}</td>
+                    <td className="num">
+                      {row.total_score === null
+                        ? ""
+                        : `${row.total_score}${row.prorated ? " (환산)" : ""}`}
+                    </td>
                     <td>{row.band_label ?? ""}</td>
                     <td className="nowrap">{row.crisis ? "있음" : ""}</td>
                   </tr>
