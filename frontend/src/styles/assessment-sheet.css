@@ -92,9 +92,10 @@
 @page sheet {
   size: A4 portrait;
   margin: 0;
+  /* 여백이 없는 페이지라 페이지 번호를 넣지 않는다 */
   @top-right {
     content: none;
-  } /* 여백이 없는 페이지라 페이지 번호를 넣지 않는다 */
+  }
   @bottom-center {
     content: none;
   }

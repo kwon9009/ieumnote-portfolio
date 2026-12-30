@@ -200,13 +200,6 @@ export const CONCERN_CHOICE_LABEL: Record<ConcernChoice, string> = {
   suicide: "우선관리군(자살위험)",
 }
 
-export const CONCERN_BADGE: Record<ConcernChoice, string | null> = {
-  none: null,
-  general: "일반관리군",
-  priority: "우선관리군",
-  suicide: "자살위험",
-}
-
 // 학생을 골라야 하는 유형. 서버의 schemas/schedule.py와 같은 규칙
 export const STUDENT_KINDS: ScheduleKind[] = ["student"]
 

@@ -1,40 +1,54 @@
 # 이음노트
 
-학교 상담사가 학생 상담과 심리검사를 기록하고 관리하는 웹 앱입니다.
-상담 일정, 상담일지, 심리검사, 위기 알림, 서류 만들기를 한 흐름으로 이었습니다. 한 번 적은 기록이 화면과 채점과 서류에 모두 쓰입니다.
+학교 상담사를 위한 상담 기록과 심리검사 관리 웹 앱입니다.
 
-- 체험판: https://ieumnote.cloud (로그인 없이 버튼 하나로 들어갑니다)
-- 들어 있는 학교, 학생, 상담 기록은 모두 가상입니다.
+체험판: https://ieumnote.cloud (가입 없이 들어갈 수 있고, 들어 있는 학교와 학생은 모두 가상입니다)
 
 | 홈 | 학생의 케이스 |
-|---|---|
+| --- | --- |
 | ![홈 화면](screenshots/home.webp) | ![케이스 화면](screenshots/case.webp) |
 | **종이 검사지를 사진으로 읽은 화면** | **학생이 보는 검사 화면** |
 | ![종이 검사지 판독 화면](screenshots/sheet.webp) | ![학생 검사 화면](screenshots/take.webp) |
 
-## 핵심 기능과 코드
+## 소개
 
-| 기능 | 어떻게 만들었나 | 코드 |
-|---|---|---|
-| 종이 검사지 판독 | 휴대폰 사진에서 모서리 표식 네 개(ArUco)를 찾아 종이를 반듯하게 펴고, 동그라미 안이 얼마나 어두운지 같은 줄의 빈 칸과 견줍니다. 애매한 문항은 짐작하지 않고 상담사에게 확인을 청합니다 | [paper.py](backend/app/services/paper.py) |
-| 검사 실시와 채점 | 검사를 JSON 정의 파일로 두고, 화면과 종이와 다른 기기와 학급 실시를 모두 같은 채점 함수로 채점합니다 | [scoring.py](backend/app/services/scoring.py), [runs.py](backend/app/routers/runs.py), [정의 파일](backend/data/assessments) |
-| 위기 응답 알림 | 답을 저장하는 순간 규칙으로 판단해 상담사에게 알립니다. AI를 쓰지 않고, 학생 화면은 아무 반응도 하지 않습니다 | [runs.py](backend/app/routers/runs.py), [alerts.py](backend/app/routers/alerts.py) |
-| 학생 기록 암호화 | 민감한 칸을 AES-256-GCM으로 암호화해 저장합니다. SQLAlchemy의 열 타입으로 만들어 라우터 코드는 평문처럼 다룹니다 | [crypto.py](backend/app/core/crypto.py), [encrypted_types.py](backend/app/core/encrypted_types.py) |
-| 로그인과 잠금 | JWT와 Argon2를 씁니다. 자리를 비우거나 로그인이 만료되면 화면 위에 잠금 창을 덮어, 쓰던 상담일지가 사라지지 않습니다 | [security.py](backend/app/core/security.py), [auth.py](backend/app/routers/auth.py), [api.ts](frontend/src/api.ts), [SessionExpired.tsx](frontend/src/components/SessionExpired.tsx) |
-| 다른 기기와 학급 실시 | 6자리 코드로 학생 기기를 연결합니다. 학생용 토큰으로는 그 검사 하나에 답하는 일만 할 수 있습니다 | [remote.py](backend/app/routers/remote.py), [classroom.py](backend/app/routers/classroom.py) |
-| 축어록 | 녹음 파일을 PC 안에서 글로 바꿉니다(faster-whisper). 자신 없는 구간에는 '확인 필요'를 붙이고 상담사가 검수해야 확정됩니다 | [stt.py](backend/app/services/stt.py), [transcripts.py](backend/app/routers/transcripts.py) |
-| AI 도우미 | 상담일지 초안을 PC 안에서 도는 언어 모델로 씁니다(llama.cpp). 보내기 전에 이름을 가리고, 초안은 상담사가 고쳐 저장해야 기록이 됩니다 | [assistant.py](backend/app/services/assistant.py), [engine.py](backend/app/services/engine.py), [llm.py](backend/app/services/llm.py) |
-| 백업과 복원 | 켜진 채로 일관된 사본을 떠서 암호화하고, 다시 열어 확인한 뒤에만 백업으로 인정합니다. 비밀번호로 감싼 열쇠가 함께 있어 다른 PC에서도 복원됩니다 | [backups.py](backend/app/core/backups.py), [keywrap.py](backend/app/core/keywrap.py), [restores.py](backend/app/core/restores.py) |
-| 서류 | 상담 기록에서 나이스 업로드 파일(xlsx), 상담관리대장, 확인서, 실적 집계를 만들고 A4로 인쇄합니다 | [exports.py](backend/app/services/exports.py), [neis.py](backend/app/services/neis.py) |
+상담 일정, 상담일지, 심리검사, 보고 서류가 이어져 있어 한 번 적은 기록을 다시 옮겨 적지 않습니다.
+학생의 상담 기록을 다루기 때문에 상담실 PC에 설치해 쓰는 것을 기본으로 했고, 음성 인식과 언어 모델도 PC 안에서 실행합니다.
+
+## 주요 기능
+
+| 기능 | 내용 | 코드 |
+| --- | --- | --- |
+| 상담 일정과 일지 | 월간 일정에서 상담일지를 바로 쓰고, 케이스별로 모아 봅니다 | [schedule.py](backend/app/routers/schedule.py), [notes.py](backend/app/routers/notes.py) |
+| 심리검사 | 화면, 종이, 다른 기기, 학급 단위로 실시하고 같은 규칙으로 채점합니다 | [runs.py](backend/app/routers/runs.py), [scoring.py](backend/app/services/scoring.py) |
+| 종이 검사지 판독 | 휴대폰으로 찍은 검사지에서 표시한 답을 읽습니다 | [paper.py](backend/app/services/paper.py) |
+| 위기 응답 알림 | 위기 문항에 답하면 저장하는 즉시 상담사에게 알립니다. 학생 화면에는 나타나지 않습니다 | [alerts.py](backend/app/routers/alerts.py) |
+| 다른 기기와 학급 실시 | 6자리 코드로 학생의 기기를 연결합니다. 학생용 토큰으로는 그 검사에 답하는 일만 할 수 있습니다 | [remote.py](backend/app/routers/remote.py), [classroom.py](backend/app/routers/classroom.py) |
+| 축어록 | 상담 녹음을 글로 바꾸고, 인식이 불확실한 구간을 표시합니다 | [stt.py](backend/app/services/stt.py) |
+| 상담일지 초안 | 짧은 메모를 언어 모델이 일지 형식으로 정리합니다 | [assistant.py](backend/app/services/assistant.py) |
+| 서류 | 나이스 업로드 파일(xlsx), 상담관리대장, 확인서를 만들고 A4로 인쇄합니다 | [exports.py](backend/app/services/exports.py) |
+| 암호화와 백업 | 상담 내용을 암호화해 저장하고, 암호화한 백업에서 복원합니다 | [encrypted_types.py](backend/app/core/encrypted_types.py), [backups.py](backend/app/core/backups.py) |
+
+## 기술 스택
+
+| 분류 | 사용한 것 |
+| --- | --- |
+| 백엔드 | Python 3.12, FastAPI, SQLAlchemy, Alembic, SQLite |
+| 프론트엔드 | React 19, TypeScript, Vite |
+| 영상 처리, 음성, 언어 모델 | OpenCV, faster-whisper, llama.cpp |
+| 테스트와 코드 형식 | pytest, Node로 만든 브라우저 검사, ruff, oxlint, prettier |
+| 배포 | Vercel(체험판), Caddy와 systemd(리눅스), Inno Setup(윈도우) |
+
+상담실 PC 한 대에서 쓰는 프로그램이라 DB 서버 없이 SQLite를 썼습니다. 상태 관리나 UI 컴포넌트 라이브러리는 쓰지 않았습니다.
 
 ## 구조
 
 ```mermaid
 flowchart LR
-  A["상담사 화면<br/>React, TypeScript"] -->|"/api, JWT"| B["FastAPI 라우터"]
+  A["상담사 화면<br/>React"] -->|"JWT"| B["FastAPI 라우터"]
   S["학생 기기"] -->|"6자리 코드, 학생용 토큰"| B
   B --> C["services<br/>채점, 판독, 서류, 음성, AI"]
-  B --> D["SQLAlchemy 모델<br/>칸 암호화"]
+  B --> D["SQLAlchemy 모델<br/>컬럼 암호화"]
   C --> D
   D --> E[("SQLite")]
   E --> F["암호화한 백업"]
@@ -42,99 +56,107 @@ flowchart LR
 
 ```
 backend/
-  app/main.py        서버가 켜질 때 하는 일, 라우터 등록, 빌드한 화면 내보내기
-  app/routers/       주소마다 하는 일. 권한을 확인하고 저장한다
-  app/services/      채점, 사진 판독, 서류, 음성 인식, AI처럼 화면과 상관없는 계산
-  app/core/          암호화, 토큰, 백업, 설정
-  app/models.py      표 21개. 한눈에 보려면 db-schema.sql
-  alembic/versions/  표 구조가 바뀌어 온 기록
-  data/              검사 정의, 공휴일, 나이스 분류 목록
-  tests/             서버 테스트
-  vercel_app.py      체험판 서버의 입구
+  app/routers/       API
+  app/services/      채점, 사진 판독, 서류, 음성 인식, AI
+  app/core/          인증, 암호화, 백업과 복원, 설정
+  app/models.py      테이블 21개 (한눈에 보려면 db-schema.sql)
+  alembic/versions/  마이그레이션
+  data/              검사 정의, 공휴일, 나이스 분류
+  tests/
+  vercel_app.py      체험판 서버
 frontend/
-  src/pages/         화면 하나에 파일 하나
-  src/components/    여러 화면이 함께 쓰는 부품
-  src/api.ts         서버에 보내는 모든 요청이 지나는 곳
-  e2e/               브라우저를 직접 눌러 보는 검사
-deploy/              리눅스 서버 설치 스크립트, 윈도우 설치 파일 만들기
-vercel.json          체험판 배포 설정
+  src/pages/         화면 26개
+  src/components/
+  src/api.ts         서버 요청
+  e2e/               브라우저 검사
+deploy/              리눅스 서버 설치 스크립트, 윈도우 설치 파일
 ```
 
-| 쓴 것 | 까닭 |
-|---|---|
-| FastAPI, SQLAlchemy, Alembic | 요청과 응답의 모양을 타입으로 정하고, 표 구조의 변화를 파일로 남기려고 |
-| SQLite | 상담실 PC 한 대에 깔아 쓰는 것이 기본이라 DB 서버를 따로 두지 않으려고 |
-| React, TypeScript, Vite | 화면 스물여섯 개가 같은 부품과 타입을 나눠 쓰게 하려고. 상태 관리와 화면 부품 라이브러리는 쓰지 않았습니다 |
-| OpenCV, faster-whisper, llama.cpp | 학생 기록이 PC 밖으로 나가지 않도록 모두 PC 안에서 돌리려고 |
+## 개발하면서 고민한 점
+
+### 검사지 판독에 딥러닝을 쓰지 않은 이유
+
+검사지는 앱이 직접 인쇄하므로 동그라미의 위치를 이미 알고 있습니다. 그래서 모델을 학습하는 대신 네 귀퉁이의 ArUco 마커로 원근을 되돌리고, 동그라미 안에 어두운 픽셀이 얼마나 있는지 같은 줄의 다른 칸과 비교했습니다.
+표시가 없거나 두 칸 이상이면 답을 고르지 않고 상담사에게 넘깁니다. 검사지 그림을 돌리고, 흐리게 하고, 한쪽을 어둡게 해서 시험했을 때는 모두 맞게 읽었습니다. 그림자 경계가 보기 칸을 지나가면 전부 상담사에게 넘어가는데, 이 부분은 아직 고치지 못했습니다.
+
+### 서버가 여러 대일 때 사라지는 기록
+
+체험판을 Vercel에 올리니 방금 쓴 메모가 보였다 안 보였다 했습니다. 서버 인스턴스가 여러 개 켜지고 SQLite 파일도 인스턴스마다 따로 있었기 때문입니다. 외부 DB를 붙이는 대신 방문자마다 DB를 하나씩 주고, 암호화한 DB를 브라우저가 보관하다가 요청에 실어 보내게 했습니다([visitors.py](backend/app/core/visitors.py), [visitor.ts](frontend/src/visitor.ts)).
+
+그 뒤에도 휴대폰 세 대가 함께 검사에 답하면 DB가 갈라져 한 명의 답만 남았습니다. 트리거로 행마다 수정 시각을 남기고, 갈라진 DB가 만나면 행별로 나중 값을 남겨 합치게 했습니다([merging.py](backend/app/core/merging.py)). 배포한 사이트에서 세 대씩 세 번 해 보니 남은 답이 9개 중 3개에서 9개로 늘었습니다.
+
+### 언어 모델이 지어낸 내용
+
+상담일지 초안에 메모에 없던 상담 계획이 들어가거나, 상담사가 관찰한 내용이 학생이 한 말로 바뀌곤 했습니다. 지어내지 말라고 지시해도 계속 나와서, 모델이 쓰는 양식에서 '다음 계획' 칸을 없애고 지난 상담 기록도 함께 보내지 않게 했습니다. 이름은 모델에 보내기 전에 가리고, 초안은 상담사가 확인해 저장해야 기록이 됩니다.
+
+### 잠금과 작성 중인 글
+
+자리를 비우면 화면이 잠겨야 하지만, 로그인 화면으로 보내면 쓰던 상담일지가 사라집니다. 화면은 그대로 두고 그 위에 불투명한 잠금 창을 덮은 다음, 다시 로그인하면 이어서 쓸 수 있게 했습니다([SessionExpired.tsx](frontend/src/components/SessionExpired.tsx)).
 
 ## 실행
 
-Python 3.12와 Node 22 이상이 필요합니다. PowerShell 기준입니다.
+Python 3.12와 Node 22 이상이 필요합니다. 아래는 PowerShell 기준입니다.
 
-```
-git clone <이 저장소의 주소>
-cd <받은 폴더>\backend
+```powershell
+cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 copy .env.example .env
 ```
 
-`Activate.ps1`에서 "스크립트를 실행할 수 없습니다"라고 나오면 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`를 한 번 실행한 뒤 다시 합니다.
+아래 명령을 두 번 실행해 나온 값을 `.env`의 `JWT_SECRET`과 `DATA_KEY`에 하나씩 넣습니다.
 
-`.env`의 `JWT_SECRET`과 `DATA_KEY`에 넣을 값을 만듭니다. 아래 명령을 두 번 돌려 나온 서로 다른 값을 하나씩 넣습니다.
-
-```
+```powershell
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-```
+```powershell
 alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --reload
 ```
 
-터미널을 하나 더 열어 화면을 켭니다.
+다른 터미널에서 화면을 실행합니다.
 
-```
-cd <받은 폴더>\frontend
+```powershell
+cd frontend
 npm ci
 npm run dev
 ```
 
-http://localhost:5173 을 열고 `seoyeon@school.kr`, 비밀번호 `maum1234!`로 들어갑니다. API 문서는 http://localhost:8000/docs 에 있습니다.
-음성 인식과 AI 모델은 용량이 커서 저장소에 없습니다. 받는 법은 `backend/.env.example`에 적었습니다.
+http://localhost:5173 에서 `seoyeon@school.kr` / `maum1234!`로 로그인합니다. API 문서는 http://localhost:8000/docs 에 있습니다.
+음성 인식과 언어 모델은 따로 받아야 하며, 방법은 [backend/.env.example](backend/.env.example)에 있습니다.
 
 ## 테스트
 
-```
+```powershell
 cd backend
 pytest
+ruff check .
 ```
 
-- 서버 테스트 975개: 채점, 권한, 암호화, 백업과 복원, 표 구조 이행, 서류의 내용
-- 화면 검사 16가지: 상담사의 하루를 처음부터 끝까지 눌러 보고, 화면 46개의 넘침과 글자 대비, 인쇄물의 배치를 잽니다. 방법은 [frontend/e2e/README.md](frontend/e2e/README.md)
+- 서버 테스트 975개: 채점, 권한, 암호화, 백업과 복원, 마이그레이션, 서류
+- 브라우저 검사 16가지: 상담사의 하루 업무, 인쇄물의 배치, 화면 넘침과 글자 대비 ([frontend/e2e](frontend/e2e/README.md))
 
 ## 배포
 
-- 체험판(Vercel): `vercel.json`에 화면과 API가 정해져 있습니다. 저장소를 연결하고 환경변수 `JWT_SECRET` 하나만 넣으면 됩니다. 서버가 여러 대 켜지는데 서로 나눠 쓰는 저장소가 없으므로, 방문자마다 가상 데이터가 든 DB를 따로 주고 그 DB를 암호화해 방문자의 브라우저가 들고 다니게 했습니다([visitors.py](backend/app/core/visitors.py), [visitor.ts](frontend/src/visitor.ts)). 휴대폰 여러 대가 함께 답해 서버마다 달라진 DB는, 줄마다 나중에 고친 쪽을 남겨 합칩니다([merging.py](backend/app/core/merging.py)). 음성 인식과 AI 도우미는 돌지 않습니다.
+- Vercel(체험판): 저장소를 연결하고 환경변수 `JWT_SECRET`을 넣으면 `vercel.json`대로 배포됩니다. 음성 인식과 상담일지 초안은 동작하지 않습니다.
 - 리눅스 서버: [deploy/README.md](deploy/README.md)
-- 상담사 PC에 까는 윈도우 설치 파일: [deploy/windows/README.md](deploy/windows/README.md)
+- 윈도우 설치 파일: [deploy/windows/README.md](deploy/windows/README.md)
 
 ## 한계
 
-- 실제 학교에서 실제 학생에게 써 본 적은 없습니다. 모든 확인은 가상 데이터로 했습니다.
-- 검사는 선별 참고용이고 진단이 아닙니다. PHQ-A, CATS-2, PC-PTSD-5의 한국어 문항은 원판을 직접 번역한 것이라 국내에서 타당화되지 않았습니다.
-- 사진 판독은 이 앱이 인쇄한 검사지만 읽습니다.
-- 이름, 학년, 반, 번호는 찾기와 정렬에 쓰여 암호화하지 않습니다. 디스크 암호화(BitLocker)로 보호하는 것을 전제로 합니다.
+- 실제 학교에서 학생에게 사용한 적이 없습니다. 모두 가상 데이터로 확인했습니다.
+- 사진 판독은 앱이 인쇄한 검사지만 읽습니다. 실제 종이를 휴대폰으로 찍은 사진의 정확도는 아직 재지 않았습니다.
+- 검사 결과는 선별 참고용이며 진단이 아닙니다. PHQ-A, CATS-2, PC-PTSD-5의 한국어 문항은 원문을 직접 번역한 것이라 국내에서 타당화되지 않았습니다.
+- 이름, 학년, 반, 번호는 검색과 정렬에 쓰기 때문에 암호화하지 않습니다. 디스크 암호화(BitLocker)를 함께 쓰는 것을 전제로 합니다.
 
 ## 만든 방식
 
 2026년 10월 6일부터 12월 11일까지 만들고, 12월 말에 체험판을 더했습니다.
 처음 2주(로그인, 학생 목록, 케이스 화면, 상담일지)는 개념을 익히며 직접 코드를 썼습니다. 10월 20일부터는 AI 코딩 도구가 코드를 쓰고, 저는 무엇을 왜 만들지 정하고, 화면을 직접 써 보며 고칠 점을 찾고, 변경 내용을 검토해 커밋했습니다.
 
-주석의 `F5-1`, `결정 98` 같은 표시는 개발할 때 쓴 작업 번호입니다. 그렇게 한 까닭은 주석 안에 함께 적혀 있습니다.
+## 라이선스
 
-## 사용 조건
-
-코드에는 라이선스를 붙이지 않았습니다. 글꼴은 SIL Open Font License를 따르고([frontend/public/fonts](frontend/public/fonts)), 검사 문항의 출처와 사용 조건은 각 [정의 파일](backend/data/assessments)의 `license_note`에 적었습니다.
+코드에는 라이선스를 붙이지 않았습니다. 글꼴은 [SIL Open Font License](frontend/public/fonts)를 따르고, 검사 문항의 출처와 사용 조건은 각 [정의 파일](backend/data/assessments)의 `license_note`에 있습니다.

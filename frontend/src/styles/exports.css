@@ -1,11 +1,12 @@
 /* 서류의 용지는 A4, 여백은 15mm */
-/* 두 페이지 이상인 서류에는 오른쪽 위에 "(3쪽 중 1쪽)"처럼 적는다(「행정업무의 운영 및 혁신에 관한 규정 시행규칙」 별표 4)
+/* 두 페이지 이상인 서류에는 오른쪽 위에 "(3쪽 중 1쪽)"처럼 적고, 한 페이지면 비운다
+   (「행정업무의 운영 및 혁신에 관한 규정 시행규칙」 별표 4)
    여백 상자를 쓰면 브라우저의 머리글과 바닥글도 찍히지 않는다(Chrome, Edge 131 이상) */
 @counter-style page-mark-open {
   system: fixed 1;
   symbols: "";
   fallback: page-mark-open-rest;
-} /* 한 페이지면 비운다 */
+}
 @counter-style page-mark-open-rest {
   system: cyclic;
   symbols: "(";
@@ -37,9 +38,10 @@
     vertical-align: bottom;
     padding-bottom: 1.5mm;
   }
+  /* 브라우저의 주소와 페이지 번호를 막는다 */
   @bottom-center {
     content: "";
-  } /* 브라우저의 주소와 페이지 번호를 막는다 */
+  }
 }
 
 @page :first {
