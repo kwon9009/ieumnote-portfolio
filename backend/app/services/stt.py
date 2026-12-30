@@ -4,6 +4,7 @@
 '확인 필요' 표시(엔진의 확신이 낮은 구간) → 상담사 검수 → 확정하면 음성 삭제. 서버가 꺼져 멈춘 변환은 켤 때 다시 줄에(requeue_pending).
 엔진 · 모델은 처음 변환할 때 한 번 올린다(서버 시작은 기다리지 않는다). 패키지 · 모델이 없으면 올리기부터 503 — status()가 까닭을 준다.
 시험은 ENGINE을 가짜로 바꾸고 INLINE=True로 그 자리에서 돌린다(작업 스레드 · 서버 DB를 쓰지 않는다)."""
+import importlib.util
 import io
 import logging
 import queue
@@ -67,9 +68,9 @@ def status() -> dict:
     """화면 · 올리기가 보는 엔진 상태 — available이 거짓이면 reason에 할 일 한 줄(패키지 설치 · 모델 받기)"""
     if TRIAL:   # 체험판에는 음성 인식 패키지(약 270MB)와 모델을 넣지 않았다
         return {"available": False, "model": current_model(), "reason": "체험판에는 음성 인식을 넣지 않았습니다. 직접 입력으로 축어록을 써 볼 수 있습니다."}
-    try:
-        import faster_whisper  # noqa: F401  — 패키지가 있는지만 본다(모델은 올리지 않는다)
-    except ImportError:
+    # 패키지가 있는지 찾아보기만 한다(0.3ms). 전에는 여기서 불러와(import) 보았는데, 딸린 모듈 수백 개를 디스크에서 읽느라
+    # 서버를 켜고 축어록 화면을 처음 열 때 6초를 넘긴 적이 있다(2026-12-30, e2e/icons.mjs). 불러오는 일은 변환을 시작할 때 한다(_load)
+    if importlib.util.find_spec("faster_whisper") is None:
         return {"available": False, "model": current_model(),
                 "reason": "음성 인식 패키지(faster-whisper)가 설치되지 않았습니다. backend 폴더에서 .venv\\Scripts\\python.exe -m pip install -r requirements-stt.txt 를 실행하세요."}
     if model_path() is None:

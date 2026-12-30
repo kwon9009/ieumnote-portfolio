@@ -2,8 +2,11 @@
 음성 듣기 · 먼저 지우기, 검수 저장(발화 수 그대로), 확정은 확인 필요가 0이어야 하고 음성을 지움, 직접 입력, 실패 → 다시, 지우기(확정은 409), 남의 학생은 404,
 케이스 화면 NoteOut의 transcript_status, 학생 정보의 녹음 동의 칸, 접속기록, 서버 켤 때 다시 줄에(requeue_pending)."""
 import queue
+import subprocess
+import sys
 from datetime import timedelta
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 
@@ -219,6 +222,18 @@ def test_requeue_pending_on_startup(client, login_as, engine, db):
     assert stt.requeue_pending(db) == 1
     db.refresh(a), db.refresh(b)
     assert a.status == "queued" and a.progress == 0 and b.status == "failed" and "다시 업로드해" in b.error
+
+
+def test_status_only_looks_for_the_package(monkeypatch):
+    """엔진 상태를 묻는 것만으로 음성 인식 패키지를 불러오지 않는다: 축어록 화면을 열 때마다 묻는 값이라, 불러오면 첫 화면이 몇 초씩 늦어진다.
+    다른 테스트가 먼저 불러왔을 수 있으니 새 파이썬에서 본다. 패키지가 없는 PC에서는 설치하라고 알린다"""
+    code = "import sys; from app.services import stt; print(stt.status()['available'], 'faster_whisper' in sys.modules)"
+    seen = subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).parents[1], capture_output=True, encoding="utf-8", timeout=60)
+    assert seen.returncode == 0, seen.stderr[-2000:]
+    assert seen.stdout.split()[1] == "False"
+    monkeypatch.setitem(sys.modules, "faster_whisper", None)   # 설치하지 않은 PC처럼
+    missing = stt.status()
+    assert missing["available"] is False and "설치되지 않았습니다" in missing["reason"]
 
 
 def test_typed_segments_and_flags():
