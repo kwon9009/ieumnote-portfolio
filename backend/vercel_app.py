@@ -5,6 +5,7 @@
 로컬에서 켜기 (backend 폴더에서, 화면은 frontend에서 npm run build:trial):
     FRONTEND_DIST=../frontend/dist uvicorn vercel_app:app --port 8100
 """
+
 import base64
 import hmac
 import os
@@ -23,19 +24,23 @@ def shared_key(purpose: str) -> str:
 
 
 os.environ.update(
-    APP_ENV="demo", TRIAL="1",
+    APP_ENV="demo",
+    TRIAL="1",
     DATABASE_URL=f"sqlite:///{(WORK / 'trial.db').as_posix()}",
-    DATA_KEY=shared_key("ieumnote/trial/data/v1"), DEMO_PASSWORD=secrets.token_urlsafe(16),
-    AUDIO_DIR=str(WORK / "audio"), STT_MODEL_DIR=str(WORK / "models"), BACKUP_DIR="",
+    DATA_KEY=shared_key("ieumnote/trial/data/v1"),
+    DEMO_PASSWORD=secrets.token_urlsafe(16),
+    AUDIO_DIR=str(WORK / "audio"),
+    STT_MODEL_DIR=str(WORK / "models"),
+    BACKUP_DIR="",
 )
 
 
 def make_database() -> str:
     """테이블을 만들고 가상 데이터를 채운 뒤, 마이그레이션 번호를 돌려준다."""
-    from alembic import command
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
+    from alembic import command
     from app import seed
 
     config = Config()  # alembic.ini의 로그 설정이 서버리스 로그를 덮지 않게 한다

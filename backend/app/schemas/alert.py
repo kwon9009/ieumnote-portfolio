@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 class AlertRowOut(BaseModel):
     """알림 한 줄. 홈과 알림 창이 함께 쓴다."""
+
     id: int
     student_id: int
     display_code: str
@@ -24,6 +25,7 @@ class AlertRowOut(BaseModel):
 
 class AlertAckOut(BaseModel):
     """확인 처리 결과. 이미 확인한 알림이면 처음 확인한 사람과 시각을 돌려준다."""
+
     id: int
     acknowledged_by: int
     acknowledged_by_name: str
@@ -33,6 +35,7 @@ class AlertAckOut(BaseModel):
 
 class PendingAlertsOut(BaseModel):
     """폴링 응답. 열람 기록을 남기지 않으므로 학생이나 문항은 넣지 않는다."""
+
     unacked: int
     crisis_unacked: int  # 지금도 위기 상태인 알림의 수
     newest_crisis_id: int | None
@@ -42,6 +45,7 @@ class PendingAlertsOut(BaseModel):
 
 class AlertListOut(BaseModel):
     """unacked는 처음 조회할 때만 채우고, acked는 20건씩 이어서 조회한다."""
+
     unacked: list[AlertRowOut]
     acked: list[AlertRowOut]
     more: bool

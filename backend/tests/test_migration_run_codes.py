@@ -12,8 +12,21 @@ COLUMNS = {"id", "run_id", "code", "key", "expires_at", "opened_at", "created_by
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
-    env = {**os.environ, "DATABASE_URL": f"sqlite:///{db_path.as_posix()}", "JWT_SECRET": "test-only-secret-" + "0" * 24, "PYTHONUTF8": "1"}
-    return subprocess.run([sys.executable, "-m", "alembic", *args], cwd=BACKEND, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    env = {
+        **os.environ,
+        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
+        "JWT_SECRET": "test-only-secret-" + "0" * 24,
+        "PYTHONUTF8": "1",
+    }
+    return subprocess.run(
+        [sys.executable, "-m", "alembic", *args],
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
 
 
 def tables_of(db_path: Path) -> set[str]:
@@ -34,11 +47,13 @@ def test_run_codes_table_comes_and_goes(tmp_path):
     done = alembic(db, "upgrade", THIS)
 
     assert done.returncode == 0, done.stderr
-    assert "run_codes" in tables_of(db) and columns_of(db) == COLUMNS
+    assert "run_codes" in tables_of(db)
+    assert columns_of(db) == COLUMNS
     with sqlite3.connect(db) as con:
         assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(THIS,)]
         assert any(row[1] == "ix_run_codes_code" for row in con.execute("PRAGMA index_list(run_codes)"))
-    assert alembic(db, "upgrade", THIS).returncode == 0 and "run_codes" in tables_of(db)
+    assert alembic(db, "upgrade", THIS).returncode == 0
+    assert "run_codes" in tables_of(db)
 
     assert alembic(db, "downgrade", PREVIOUS).returncode == 0
     assert "run_codes" not in tables_of(db)

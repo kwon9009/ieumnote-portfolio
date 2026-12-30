@@ -8,9 +8,9 @@
 - small: 약 0.5GB. 7분쯤 걸리지만 잘못 알아듣는 일이 잦다.
 - medium: 약 1.5GB.
 """
-import sys
 
 import os
+import sys
 from pathlib import Path
 
 # 비밀키(JWT_SECRET, DATA_KEY)가 없어도 받을 수 있도록 core/config를 쓰지 않는다
@@ -23,7 +23,9 @@ def main(argv: list[str]) -> int:
     try:
         from faster_whisper import download_model
     except ImportError:
-        print("faster-whisper 패키지가 없습니다. 먼저:  .venv\\Scripts\\python.exe -m pip install -r requirements-stt.txt")
+        print(
+            "faster-whisper 패키지가 없습니다. 먼저:  .venv\\Scripts\\python.exe -m pip install -r requirements-stt.txt"
+        )
         return 1
     target = STT_MODEL_DIR / name
     if (target / "model.bin").is_file():

@@ -80,6 +80,7 @@ def pin_problem(pin: str) -> str | None:
 
 class MyPinIn(BaseModel):
     """처음 정할 때는 current에 계정 비밀번호를 보낸다. PIN을 잊었을 때도 비밀번호로 바꿀 수 있다."""
+
     current: str
     pin: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)]
 

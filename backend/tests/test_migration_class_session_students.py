@@ -12,8 +12,21 @@ TABLE = "class_session_students"
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
-    env = {**os.environ, "DATABASE_URL": f"sqlite:///{db_path.as_posix()}", "JWT_SECRET": "test-only-secret-" + "0" * 24, "PYTHONUTF8": "1"}
-    return subprocess.run([sys.executable, "-m", "alembic", *args], cwd=BACKEND, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    env = {
+        **os.environ,
+        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
+        "JWT_SECRET": "test-only-secret-" + "0" * 24,
+        "PYTHONUTF8": "1",
+    }
+    return subprocess.run(
+        [sys.executable, "-m", "alembic", *args],
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
 
 
 def tables_of(db_path: Path) -> set[str]:
@@ -25,7 +38,8 @@ def test_class_session_students_table_comes_and_goes(tmp_path):
     db = tmp_path / "picked.db"
     assert alembic(db, "upgrade", PREVIOUS).returncode == 0
     before = tables_of(db)
-    assert TABLE not in before and "class_sessions" in before
+    assert TABLE not in before
+    assert "class_sessions" in before
 
     done = alembic(db, "upgrade", THIS)
 

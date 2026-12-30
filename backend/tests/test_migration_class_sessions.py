@@ -8,12 +8,36 @@ BACKEND = Path(__file__).resolve().parents[1]
 THIS = "b8c7d6e5f4a3"
 PREVIOUS = "a9b8c7d6e5f4"
 HEAD = "a1b2c3d4e5f6"
-COLUMNS = {"id", "counselor_id", "assessment_id", "school_year", "grade", "class_no", "code", "expires_at", "closed_at", "created_at"}
+COLUMNS = {
+    "id",
+    "counselor_id",
+    "assessment_id",
+    "school_year",
+    "grade",
+    "class_no",
+    "code",
+    "expires_at",
+    "closed_at",
+    "created_at",
+}
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
-    env = {**os.environ, "DATABASE_URL": f"sqlite:///{db_path.as_posix()}", "JWT_SECRET": "test-only-secret-" + "0" * 24, "PYTHONUTF8": "1"}
-    return subprocess.run([sys.executable, "-m", "alembic", *args], cwd=BACKEND, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    env = {
+        **os.environ,
+        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
+        "JWT_SECRET": "test-only-secret-" + "0" * 24,
+        "PYTHONUTF8": "1",
+    }
+    return subprocess.run(
+        [sys.executable, "-m", "alembic", *args],
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
 
 
 def tables_of(db_path: Path) -> set[str]:
@@ -35,20 +59,27 @@ def runs_autoincrement(db_path: Path) -> bool:
 def test_class_sessions_table_and_runs_column_come_and_go(tmp_path):
     db = tmp_path / "class.db"
     assert alembic(db, "upgrade", PREVIOUS).returncode == 0
-    assert "class_sessions" not in tables_of(db) and "session_id" not in columns_of(db, "assessment_runs") and runs_autoincrement(db)
+    assert "class_sessions" not in tables_of(db)
+    assert "session_id" not in columns_of(db, "assessment_runs")
+    assert runs_autoincrement(db)
 
     done = alembic(db, "upgrade", THIS)
 
     assert done.returncode == 0, done.stderr
-    assert "class_sessions" in tables_of(db) and columns_of(db, "class_sessions") == COLUMNS
-    assert "session_id" in columns_of(db, "assessment_runs") and runs_autoincrement(db)
+    assert "class_sessions" in tables_of(db)
+    assert columns_of(db, "class_sessions") == COLUMNS
+    assert "session_id" in columns_of(db, "assessment_runs")
+    assert runs_autoincrement(db)
     with sqlite3.connect(db) as con:
         assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(THIS,)]
     assert alembic(db, "upgrade", THIS).returncode == 0
 
     assert alembic(db, "downgrade", PREVIOUS).returncode == 0
-    assert "class_sessions" not in tables_of(db) and "session_id" not in columns_of(db, "assessment_runs") and runs_autoincrement(db)
+    assert "class_sessions" not in tables_of(db)
+    assert "session_id" not in columns_of(db, "assessment_runs")
+    assert runs_autoincrement(db)
     assert alembic(db, "upgrade", "head").returncode == 0
-    assert "class_sessions" in tables_of(db) and "session_id" in columns_of(db, "assessment_runs")
+    assert "class_sessions" in tables_of(db)
+    assert "session_id" in columns_of(db, "assessment_runs")
     with sqlite3.connect(db) as con:
         assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(HEAD,)]

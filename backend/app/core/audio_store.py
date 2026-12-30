@@ -3,6 +3,7 @@
 축어록을 확정할 때까지만 암호화해서 두고, 변환할 때는 메모리에서 푼다.
 AAD에 축어록 번호를 넣어 다른 축어록의 파일로 바꿔치기할 수 없다.
 """
+
 import os
 from pathlib import Path
 
@@ -43,7 +44,9 @@ def load(path: str | Path, transcript_id: int) -> bytes:
     try:
         return AESGCM(AUDIO_KEY).decrypt(raw[:NONCE_BYTES], raw[NONCE_BYTES:], _aad(transcript_id))
     except InvalidTag:
-        raise DecryptError(f"음성 파일을 풀 수 없습니다: transcripts.audio:{transcript_id}. DATA_KEY가 이 DB의 키인지, 파일이 바뀌지 않았는지 확인하세요") from None
+        raise DecryptError(
+            f"음성 파일을 풀 수 없습니다: transcripts.audio:{transcript_id}. DATA_KEY가 이 DB의 키인지, 파일이 바뀌지 않았는지 확인하세요"
+        ) from None
 
 
 def exists(path: str | Path | None) -> bool:

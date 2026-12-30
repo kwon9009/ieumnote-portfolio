@@ -3,6 +3,7 @@
 상담분류와 Wee 설치 구분, 상담사 소속의 보기는 「2025 위(Wee) 클래스 및 센터 운영 가이드」 129쪽 서식 3을 따른다.
 1학기는 3월 1일에 시작하고, 2학기 시작일은 학교장이 정한다(초·중등교육법 시행령 제44조).
 """
+
 import json
 
 from sqlalchemy import select
@@ -30,9 +31,22 @@ def school_values(db: Session) -> dict:
     """학교 공용 설정. 저장한 적이 없으면 기본값."""
     row = load_school(db)
     if row is None:
-        return {"name": "", "wee": DEFAULT_WEE, "second_term_from": DEFAULT_TERM, "periods": list(DEFAULT_PERIODS), "updated_at": None, "updated_by": None}
-    return {"name": row.name, "wee": row.wee, "second_term_from": row.second_term_from, "periods": json.loads(row.periods),
-            "updated_at": row.updated_at, "updated_by": row.editor.name if row.editor is not None else None}
+        return {
+            "name": "",
+            "wee": DEFAULT_WEE,
+            "second_term_from": DEFAULT_TERM,
+            "periods": list(DEFAULT_PERIODS),
+            "updated_at": None,
+            "updated_by": None,
+        }
+    return {
+        "name": row.name,
+        "wee": row.wee,
+        "second_term_from": row.second_term_from,
+        "periods": json.loads(row.periods),
+        "updated_at": row.updated_at,
+        "updated_by": row.editor.name if row.editor is not None else None,
+    }
 
 
 def check_school(values: dict) -> dict:
@@ -51,7 +65,12 @@ def check_school(values: dict) -> dict:
         minutes.append(hour * 60 + minute)
     if any(later <= earlier for earlier, later in zip(minutes, minutes[1:])):
         raise ValueError("교시 시각은 앞 교시보다 늦어야 합니다.")
-    return {"name": values["name"].strip(), "wee": values["wee"], "second_term_from": term, "periods": list(values["periods"])}
+    return {
+        "name": values["name"].strip(),
+        "wee": values["wee"],
+        "second_term_from": term,
+        "periods": list(values["periods"]),
+    }
 
 
 def save_school(db: Session, values: dict, counselor: Counselor) -> None:
@@ -70,13 +89,19 @@ def save_school(db: Session, values: dict, counselor: Counselor) -> None:
 
 def my_values(counselor: Counselor) -> dict:
     """나이스 파일에 넣을 내 값. 비어 있으면 기본값."""
-    return {"neis_category": counselor.neis_category or DEFAULT_CATEGORY, "neis_affiliation": counselor.neis_affiliation or DEFAULT_AFFILIATION}
+    return {
+        "neis_category": counselor.neis_category or DEFAULT_CATEGORY,
+        "neis_affiliation": counselor.neis_affiliation or DEFAULT_AFFILIATION,
+    }
 
 
 def seal_values(db: Session) -> dict | None:
     """직인 그림의 정보(형식, 크기, 올린 시각과 사람)."""
-    row = db.execute(select(SchoolSeal.content_type, SchoolSeal.size, SchoolSeal.uploaded_at, Counselor.name)
-                     .outerjoin(Counselor, Counselor.id == SchoolSeal.uploaded_by).where(SchoolSeal.id == 1)).one_or_none()
+    row = db.execute(
+        select(SchoolSeal.content_type, SchoolSeal.size, SchoolSeal.uploaded_at, Counselor.name)
+        .outerjoin(Counselor, Counselor.id == SchoolSeal.uploaded_by)
+        .where(SchoolSeal.id == 1)
+    ).one_or_none()
     if row is None:
         return None
     return {"content_type": row.content_type, "size": row.size, "uploaded_at": row.uploaded_at, "uploaded_by": row.name}
@@ -105,5 +130,8 @@ def delete_seal(db: Session) -> bool:
 
 
 def settings_out(db: Session, counselor: Counselor) -> dict:
-    return {"school": {**school_values(db), "seal": seal_values(db)}, "me": my_values(counselor),
-            "options": {"category": list(CATEGORIES), "wee": list(WEE), "affiliation": list(AFFILIATIONS)}}
+    return {
+        "school": {**school_values(db), "seal": seal_values(db)},
+        "me": my_values(counselor),
+        "options": {"category": list(CATEGORIES), "wee": list(WEE), "affiliation": list(AFFILIATIONS)},
+    }

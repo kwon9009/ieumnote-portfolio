@@ -9,6 +9,7 @@ Revision ID: e1f2a3b4c5d6
 Revises: d0e1f2a3b4c5
 Create Date: 2026-10-29
 """
+
 import json
 import os
 from typing import Sequence, Union
@@ -19,8 +20,8 @@ from alembic import op
 from app.core import crypto
 
 # revision identifiers, used by Alembic.
-revision: str = 'e1f2a3b4c5d6'
-down_revision: Union[str, Sequence[str], None] = 'd0e1f2a3b4c5'
+revision: str = "e1f2a3b4c5d6"
+down_revision: Union[str, Sequence[str], None] = "d0e1f2a3b4c5"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -54,8 +55,10 @@ def upgrade() -> None:
     conn = op.get_bind()
     _sqlite_only(conn)
     print(f"학생 기록 암호화, 대상 DB: {_db_path(conn)}", flush=True)
-    _vacuum("파일 정리(VACUUM)를 시작하지 못해 아무것도 바꾸지 않았습니다. 이 DB를 연 다른 프로그램을 닫고 "
-            "디스크에 DB 크기만큼 여유가 있는지 확인한 뒤 다시 실행하세요.")
+    _vacuum(
+        "파일 정리(VACUUM)를 시작하지 못해 아무것도 바꾸지 않았습니다. 이 DB를 연 다른 프로그램을 닫고 "
+        "디스크에 DB 크기만큼 여유가 있는지 확인한 뒤 다시 실행하세요."
+    )
     _lock(conn)
     plans, problems = [], []
     for table, column, kind in COLUMNS:  # 바꾸기 전에 모두 읽어 확인한다
@@ -69,10 +72,15 @@ def upgrade() -> None:
                 updates.append({"v": sealed, "id": row_id})
         plans.append((table, column, updates))
     if problems:
-        _refuse("암호화할 수 없는 값이 있어 멈췄습니다. '풀 수 없는 암호문'이면 .env의 DATA_KEY가 이 DB를 암호화할 때의 키가 아닙니다", problems)
+        _refuse(
+            "암호화할 수 없는 값이 있어 멈췄습니다. '풀 수 없는 암호문'이면 .env의 DATA_KEY가 이 DB를 암호화할 때의 키가 아닙니다",
+            problems,
+        )
     changed = _write(conn, plans)
-    _vacuum("암호화는 저장됐지만 마지막 파일 정리(VACUUM)에서 멈췄습니다. 이 DB를 연 다른 프로그램을 닫고 다시 실행하세요"
-            "(이미 암호문인 값은 그대로 두므로 두 번 암호화되지 않습니다).")
+    _vacuum(
+        "암호화는 저장됐지만 마지막 파일 정리(VACUUM)에서 멈췄습니다. 이 DB를 연 다른 프로그램을 닫고 다시 실행하세요"
+        "(이미 암호문인 값은 그대로 두므로 두 번 암호화되지 않습니다)."
+    )
     print(f"암호화한 값 {changed}개 (칸 {len(COLUMNS)}개)", flush=True)
 
 
@@ -96,7 +104,10 @@ def downgrade() -> None:
                 updates.append({"v": int(plain) if type(plain) is bool else plain, "id": row_id})
         plans.append((table, column, updates))
     if problems:
-        _refuse("풀 수 없는 암호문이 있어 되돌리지 않았습니다. .env의 DATA_KEY가 이 DB를 암호화할 때의 키인지 확인하세요", problems)
+        _refuse(
+            "풀 수 없는 암호문이 있어 되돌리지 않았습니다. .env의 DATA_KEY가 이 DB를 암호화할 때의 키인지 확인하세요",
+            problems,
+        )
     changed = _write(conn, plans)
     print(f"평문으로 되돌린 값 {changed}개", flush=True)
 

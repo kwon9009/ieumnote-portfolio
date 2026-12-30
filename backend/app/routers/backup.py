@@ -1,4 +1,5 @@
 """백업 상태 조회와 지금 백업 API."""
+
 from pathlib import Path
 from typing import Annotated
 
@@ -42,7 +43,9 @@ def back_up_now(
     try:
         backups.run(db_file, "manual", counselor_id=counselor.id, ip=current_client_ip())
     except backups.Busy:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="백업 중입니다. 잠시 뒤 다시 눌러 주세요.") from None
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="백업 중입니다. 잠시 뒤 다시 눌러 주세요."
+        ) from None
     except backups.BackupError as error:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=error.message) from None
     return backups.status(db_file)

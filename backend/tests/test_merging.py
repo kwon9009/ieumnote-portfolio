@@ -1,4 +1,5 @@
 """갈라진 두 DB 합치기(core/merging.py). 서버를 오가며 합치는 것은 test_visitors.py에 있다."""
+
 import shutil
 import sqlite3
 from contextlib import closing
@@ -83,30 +84,46 @@ def test_a_row_whose_owner_is_gone_goes_too(pair):
     run(second, "UPDATE memos SET content = '나중에 고침' WHERE id = 1")
     set_time(first, "memos", 1, 10)
     merge(first, second)
-    assert [name for _, name, _ in rows(first, "students")] == ["나", "다"] and rows(first, "memos") == []
+    assert [name for _, name, _ in rows(first, "students")] == ["나", "다"]
+    assert rows(first, "memos") == []
 
 
 def test_a_seat_taken_on_both_sides_ends_with_one_row(pair):
     """응답이 끊겨서 다른 서버에 같은 학생을 다시 등록한 경우."""
     first, second = pair
-    run(first, "INSERT INTO students VALUES (101, '라', 4)", "INSERT INTO memos VALUES (101, 101, '답이 끊긴 쪽의 메모')")
+    run(
+        first,
+        "INSERT INTO students VALUES (101, '라', 4)",
+        "INSERT INTO memos VALUES (101, 101, '답이 끊긴 쪽의 메모')",
+    )
     run(second, "INSERT INTO students VALUES (102, '라', 4)")
     merge(first, second)
-    assert rows(first, "students")[3:] == [(102, "라", 4)] and rows(first, "memos") == [(1, 1, "처음 메모")]
+    assert rows(first, "students")[3:] == [(102, "라", 4)]
+    assert rows(first, "memos") == [(1, 1, "처음 메모")]
     merge(second, first)
     assert rows(second, "students") == rows(first, "students")
 
 
 def test_seats_exchanged_on_one_side_come_over_whole(pair):
     first, second = pair
-    run(second, "UPDATE students SET seat = 9 WHERE id = 1", "UPDATE students SET seat = 1 WHERE id = 2", "UPDATE students SET seat = 2 WHERE id = 1")
+    run(
+        second,
+        "UPDATE students SET seat = 9 WHERE id = 1",
+        "UPDATE students SET seat = 1 WHERE id = 2",
+        "UPDATE students SET seat = 2 WHERE id = 1",
+    )
     merge(first, second)
     assert rows(first, "students") == rows(second, "students") == [(1, "가", 2), (2, "나", 1), (3, "다", 3)]
 
 
 def test_either_order_ends_the_same_and_merging_again_changes_nothing(pair, tmp_path):
     first, second = pair
-    run(first, "INSERT INTO memos VALUES (101, 1, '왼쪽')", "UPDATE students SET name = '왼쪽' WHERE id = 2", "DELETE FROM students WHERE id = 3")
+    run(
+        first,
+        "INSERT INTO memos VALUES (101, 1, '왼쪽')",
+        "UPDATE students SET name = '왼쪽' WHERE id = 2",
+        "DELETE FROM students WHERE id = 3",
+    )
     run(second, "INSERT INTO memos VALUES (102, 2, '오른쪽')", "UPDATE students SET name = '오른쪽' WHERE id = 2")
     set_time(first, "students", 2, 10)
     old = shutil.copyfile(first, tmp_path / "old.db")
@@ -138,11 +155,15 @@ def test_every_table_of_the_app_is_watched(tmp_path):
     watch_rows(file)
     with closing(sqlite3.connect(file)) as db:
         keys = key_columns(db)
-        watched = dict(db.execute("SELECT tbl_name, count(*) FROM sqlite_master WHERE type = 'trigger' GROUP BY tbl_name"))
-    assert set(keys) == set(Base.metadata.tables) and all(keys.values())
+        watched = dict(
+            db.execute("SELECT tbl_name, count(*) FROM sqlite_master WHERE type = 'trigger' GROUP BY tbl_name")
+        )
+    assert set(keys) == set(Base.metadata.tables)
+    assert all(keys.values())
     assert watched == dict.fromkeys(keys, 3)
 
 
 def test_numbers_never_repeat_and_fit_in_javascript():
     made = [new_number() for _ in range(2000)]
-    assert made == sorted(set(made)) and made[-1] < 2**53
+    assert made == sorted(set(made))
+    assert made[-1] < 2**53

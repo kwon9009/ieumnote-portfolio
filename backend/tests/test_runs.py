@@ -1,14 +1,14 @@
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
+from sample_interview import ASSESSMENTS_DIR
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Query, sessionmaker
 
 from app.models import Assessment, AssessmentRun, AuditLog, Counselor, RiskAlert
 from app.routers import runs
 from app.services.builtin_assessments import sync_builtin_assessments
-from sample_interview import ASSESSMENTS_DIR
 
 ALL_IDS = sorted(path.stem for path in ASSESSMENTS_DIR.glob("*.json"))
 
@@ -60,8 +60,12 @@ def test_start_run_for_my_student(client, login_as, db):
     assert response.status_code == 201
     body = response.json()
     assert (body["student_id"], body["assessment_id"], body["mode"], body["finished_at"]) == (
-        student_id_of(client, me, "2-1-07"), "phq_a", "onscreen", None)
-    korea_now = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
+        student_id_of(client, me, "2-1-07"),
+        "phq_a",
+        "onscreen",
+        None,
+    )
+    korea_now = datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=9)
     assert abs(datetime.fromisoformat(body["started_at"]) - korea_now) < timedelta(minutes=1)
     run = db.get(AssessmentRun, body["id"])
     assert (run.responses, run.total_score, run.band_label, run.crisis_flag) == (None, None, None, False)
@@ -71,8 +75,12 @@ def test_start_for_others_or_missing_student_is_404(client, login_as):
     others_student = student_id_of(client, login_as("other@school.kr"), "1-1-02")
     me = login_as("test@school.kr")
 
-    others = client.post("/api/runs", json={"student_id": others_student, "assessment_id": "phq_a", "mode": "onscreen"}, headers=me)
-    missing = client.post("/api/runs", json={"student_id": 9999, "assessment_id": "phq_a", "mode": "onscreen"}, headers=me)
+    others = client.post(
+        "/api/runs", json={"student_id": others_student, "assessment_id": "phq_a", "mode": "onscreen"}, headers=me
+    )
+    missing = client.post(
+        "/api/runs", json={"student_id": 9999, "assessment_id": "phq_a", "mode": "onscreen"}, headers=me
+    )
 
     assert others.status_code == missing.status_code == 404
     assert others.json() == missing.json() == {"detail": "학생을 찾을 수 없습니다."}
@@ -81,10 +89,21 @@ def test_start_for_others_or_missing_student_is_404(client, login_as):
 def test_only_usable_assessments_can_be_started(client, login_as, db):
     me_id = db.query(Counselor).filter(Counselor.email == "test@school.kr").one().id
     other_id = db.query(Counselor).filter(Counselor.email == "other@school.kr").one().id
-    db.add_all([
-        Assessment(id="my_scale", name="내가 등록한 검사", definition={}, version="1", owner_id=me_id, visibility="private"),
-        Assessment(id="others_scale", name="남이 등록한 검사", definition={}, version="1", owner_id=other_id, visibility="private"),
-    ])
+    db.add_all(
+        [
+            Assessment(
+                id="my_scale", name="내가 등록한 검사", definition={}, version="1", owner_id=me_id, visibility="private"
+            ),
+            Assessment(
+                id="others_scale",
+                name="남이 등록한 검사",
+                definition={},
+                version="1",
+                owner_id=other_id,
+                visibility="private",
+            ),
+        ]
+    )
     db.get(Assessment, "gad_7").status = "retired"
     db.commit()
     me = login_as("test@school.kr")
@@ -121,10 +140,17 @@ def test_form_has_only_instruction_options_and_items(client, login_as, assessmen
         extra |= {"gate", "continue_values"}
     assert keys_in(form) == (FORM_KEYS - {"skipped", "note"}) | extra
     # 학생용 안내문이 따로 있으면 그것을 보낸다
-    shown = definition["instruction_self"] if mode == "onscreen" and "instruction_self" in definition else definition["instruction"]
+    shown = (
+        definition["instruction_self"]
+        if mode == "onscreen" and "instruction_self" in definition
+        else definition["instruction"]
+    )
     assert (form["run_id"], form["instruction"]) == (run_id, shown)
     assert form["options"] == [{"value": option["value"], "label": option["label"]} for option in definition["scale"]]
-    assert form["items"] == [{"no": item["no"], "text": item["text"], **{key: item[key] for key in ("options", "followup") if key in item}} for item in definition["items"]]
+    assert form["items"] == [
+        {"no": item["no"], "text": item["text"], **{key: item[key] for key in ("options", "followup") if key in item}}
+        for item in definition["items"]
+    ]
     assert form["answers"] == []
 
 
@@ -195,16 +221,18 @@ def alerts_of(db, run_id):
 
 def without_times(responses):
     """답한 시각은 매번 달라서 비교에서 뺀다."""
+
     def strip(entry):
         entry = {key: value for key, value in entry.items() if key != "at"}
         if "history" in entry:
             entry["history"] = [strip(old) for old in entry["history"]]
         return entry
+
     return [strip(entry) for entry in responses]
 
 
 def korea_now():
-    return datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=9)
+    return datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=9)
 
 
 def fail_to_alert(*args, **kwargs):
@@ -232,7 +260,9 @@ def test_answering_again_replaces_and_keeps_order(client, login_as, db):
     answer(client, me, run_id, 1, 0)
 
     assert without_times(saved_run(db, run_id).responses) == [
-        {"no": 1, "value": 0, "history": [{"value": 1}]}, {"no": 2, "value": 3}]
+        {"no": 1, "value": 0, "history": [{"value": 1}]},
+        {"no": 2, "value": 3},
+    ]
 
 
 def test_crisis_answer_alerts_the_counselor_at_once(client, login_as, db):
@@ -244,7 +274,11 @@ def test_crisis_answer_alerts_the_counselor_at_once(client, login_as, db):
     [alert] = alerts_of(db, run_id)
     run = saved_run(db, run_id)
     assert (alert.student_id, alert.item_no, alert.source, alert.detail) == (
-        run.student_id, 9, "assessment_item", "PHQ-A 9번 문항 며칠 동안(1점)")
+        run.student_id,
+        9,
+        "assessment_item",
+        "PHQ-A 9번 문항 며칠 동안(1점)",
+    )
     assert abs(alert.created_at - korea_now()) < timedelta(minutes=1)
     assert (alert.acknowledged_by, alert.acknowledged_at) == (None, None)
     assert run.finished_at is None
@@ -270,13 +304,18 @@ def test_crisis_alert_is_made_once_and_never_removed(client, login_as, db):
     answer(client, me, run_id, 9, 0)
 
     assert len(alerts_of(db, run_id)) == 1
-    assert without_times(saved_run(db, run_id).responses) == [{"no": 9, "value": 0, "history": [{"value": 1}, {"value": 3}]}]
+    assert without_times(saved_run(db, run_id).responses) == [
+        {"no": 9, "value": 0, "history": [{"value": 1}, {"value": 3}]}
+    ]
 
 
-@pytest.mark.parametrize(("assessment_id", "values"), [
-    ("phq_a", [3, 3, 3, 3, 3, 3, 3, 3, 0]),
-    ("gad_7", [3, 3, 3, 3, 3, 3, 3]),
-])
+@pytest.mark.parametrize(
+    ("assessment_id", "values"),
+    [
+        ("phq_a", [3, 3, 3, 3, 3, 3, 3, 3, 0]),
+        ("gad_7", [3, 3, 3, 3, 3, 3, 3]),
+    ],
+)
 def test_no_alert_without_a_crisis_answer(client, login_as, db, assessment_id, values):
     me = login_as("test@school.kr")
     run_id = run_id_of(client, me, assessment_id)
@@ -286,19 +325,22 @@ def test_no_alert_without_a_crisis_answer(client, login_as, db, assessment_id, v
     assert alerts_of(db, run_id) == []
 
 
-@pytest.mark.parametrize(("no", "body", "reason"), [
-    (10, {"value": 0}, "검사에 없는 문항: 10"),
-    (9, {"value": 4}, "9번 문항의 응답이 보기에 없음: 4"),
-    (9, {"value": -1}, "9번 문항의 응답이 보기에 없음: -1"),
-    (9, {"value": "1"}, "value"),
-    (9, {"value": True}, "value"),
-    (9, {"value": 1.5}, "value"),
-    (9, {}, "body"),
-    (9, {"value": 1, "skipped": True}, "body"),
-    (9, {"skipped": "true"}, "skipped"),
-    (10, {"skipped": True}, "검사에 없는 문항: 10"),
-    (9, {"value": 1, "note": "가" * 201}, "note"),
-])
+@pytest.mark.parametrize(
+    ("no", "body", "reason"),
+    [
+        (10, {"value": 0}, "검사에 없는 문항: 10"),
+        (9, {"value": 4}, "9번 문항의 응답이 보기에 없음: 4"),
+        (9, {"value": -1}, "9번 문항의 응답이 보기에 없음: -1"),
+        (9, {"value": "1"}, "value"),
+        (9, {"value": True}, "value"),
+        (9, {"value": 1.5}, "value"),
+        (9, {}, "body"),
+        (9, {"value": 1, "skipped": True}, "body"),
+        (9, {"skipped": "true"}, "skipped"),
+        (10, {"skipped": True}, "검사에 없는 문항: 10"),
+        (9, {"value": 1, "note": "가" * 201}, "note"),
+    ],
+)
 def test_invalid_answers_are_422_and_leave_nothing(client, login_as, db, no, body, reason):
     me = login_as("test@school.kr")
     run_id = run_id_of(client, me)
@@ -325,10 +367,13 @@ def test_others_or_missing_run_cannot_be_answered_or_submitted(client, login_as,
     assert alerts_of(db, others_run) == []
 
 
-@pytest.mark.parametrize(("alert_function", "body"), [
-    ("add_crisis_alert", {"value": 1}),
-    ("add_skip_alert", {"skipped": True}),
-])
+@pytest.mark.parametrize(
+    ("alert_function", "body"),
+    [
+        ("add_crisis_alert", {"value": 1}),
+        ("add_skip_alert", {"skipped": True}),
+    ],
+)
 def test_answer_and_alert_are_saved_together(client, login_as, db, monkeypatch, alert_function, body):
     me = login_as("test@school.kr")
     run_id = run_id_of(client, me)
@@ -444,7 +489,9 @@ def test_skip_is_saved_and_can_carry_a_note(client, login_as, db):
     response = skip(client, me, run_id, 4, note="이 질문은 답하기 어려워요")
 
     assert (response.status_code, response.content) == (204, b"")
-    assert without_times(saved_run(db, run_id).responses) == [{"no": 4, "skipped": True, "note": "이 질문은 답하기 어려워요"}]
+    assert without_times(saved_run(db, run_id).responses) == [
+        {"no": 4, "skipped": True, "note": "이 질문은 답하기 어려워요"}
+    ]
 
 
 def test_skipping_the_crisis_item_asks_for_a_check(client, login_as, db):
@@ -508,15 +555,22 @@ def test_sending_the_same_answer_again_keeps_when_it_was_chosen(client, login_as
 
     answer(client, me, run_id, 2, 1, note="잠이 안 와요")
 
-    assert saved_run(db, run_id).responses == [{"no": 2, "value": 1, "at": "2026-10-21T09:00:00", "note": "잠이 안 와요"}]
+    assert saved_run(db, run_id).responses == [
+        {"no": 2, "value": 1, "at": "2026-10-21T09:00:00", "note": "잠이 안 와요"}
+    ]
 
 
-@pytest.mark.parametrize(("assessment_id", "values", "skips", "total", "band"), [
-    ("phq_a", [1, 1, 1, 1, 1, 1, 1, 1, 1], (9,), 9, "경미한 수준"),
-    ("phq_a", [1, 1, 1, 1, 1, 1, 1, 1, 1], (7, 8, 9), None, None),
-    ("gad_7", [1, 1, 1, 1, 1, 1, 1], (7,), None, None),
-])
-def test_submit_with_skips_follows_each_tests_missing_rule(client, login_as, db, assessment_id, values, skips, total, band):
+@pytest.mark.parametrize(
+    ("assessment_id", "values", "skips", "total", "band"),
+    [
+        ("phq_a", [1, 1, 1, 1, 1, 1, 1, 1, 1], (9,), 9, "경미한 수준"),
+        ("phq_a", [1, 1, 1, 1, 1, 1, 1, 1, 1], (7, 8, 9), None, None),
+        ("gad_7", [1, 1, 1, 1, 1, 1, 1], (7,), None, None),
+    ],
+)
+def test_submit_with_skips_follows_each_tests_missing_rule(
+    client, login_as, db, assessment_id, values, skips, total, band
+):
     me = login_as("test@school.kr")
     run_id = run_id_of(client, me, assessment_id)
     for no, value in enumerate(values, start=1):
@@ -587,15 +641,28 @@ def test_submitted_result_shows_scores_band_guidance_and_notes(client, login_as)
 
     body = result_of(client, me, run_id).json()
 
-    assert (body["student"]["display_code"], body["assessment"]["name"], body["mode"]) == ("2-1-07", "PHQ-A", "onscreen")
+    assert (body["student"]["display_code"], body["assessment"]["name"], body["mode"]) == (
+        "2-1-07",
+        "PHQ-A",
+        "onscreen",
+    )
     a07 = next(row for row in client.get("/api/students", headers=me).json() if row["display_code"] == "2-1-07")
     assert body["student"]["case_id"] == a07["latest_case"]["id"]
-    assert (body["total_score"], body["max_score"], body["total_prorated"], body["band_label"]) == (12, 27, False, "중간 수준")
+    assert (body["total_score"], body["max_score"], body["total_prorated"], body["band_label"]) == (
+        12,
+        27,
+        False,
+        "중간 수준",
+    )
     assert body["band_guidance"] == "상담 개입 검토 (절단점 10 이상)"
     assert (body["crisis_flag"], body["alerts"]) == (False, [])
     item_4, item_9 = body["items"][3], body["items"][8]
     assert (item_4["status"], item_4["value"], item_4["label"], item_4["score"]) == ("answered", 3, "거의 매일", 3)
-    assert (item_9["crisis_item"], item_9["note"], body["items"][0]["crisis_item"]) == (True, "그런 생각은 없어요", False)
+    assert (item_9["crisis_item"], item_9["note"], body["items"][0]["crisis_item"]) == (
+        True,
+        "그런 생각은 없어요",
+        False,
+    )
     assert body["finished_at"] is not None
 
 
@@ -611,7 +678,13 @@ def test_result_marks_which_statement_of_a_group_counts(client, login_as):
     rows = {item["no"]: (item["group"], item["score"], item["counted"]) for item in body["items"]}
     assert [rows[no] for no in (9, 10, 11, 12)] == [("9", 3, True), ("9", 3, False), ("9", 3, False), ("9", 3, False)]
     assert (rows[1], rows[8], rows[13], rows[14], rows[19], rows[20]) == (
-        (None, 3, True), (None, 0, True), ("10", 0, True), ("10", 0, False), ("15", 0, True), ("15", 0, False))
+        (None, 3, True),
+        (None, 0, True),
+        ("10", 0, True),
+        ("10", 0, False),
+        ("15", 0, True),
+        ("15", 0, False),
+    )
     assert sum(item["score"] for item in body["items"] if item["counted"]) == body["total_score"]
     assert sum(item["counted"] for item in body["items"]) == 20
 
@@ -623,7 +696,11 @@ def test_crisis_alert_reads_as_crisis_until_the_answer_is_lowered(client, login_
     answer(client, me, run_id, 9, 1)
     [alert] = result_of(client, me, run_id).json()["alerts"]
     assert (alert["item_no"], alert["level"], alert["answer_changed"], alert["detail"]) == (
-        9, "crisis", False, "PHQ-A 9번 문항 며칠 동안(1점)")
+        9,
+        "crisis",
+        False,
+        "PHQ-A 9번 문항 며칠 동안(1점)",
+    )
 
     answer(client, me, run_id, 9, 0)
     body = result_of(client, me, run_id).json()
@@ -657,7 +734,12 @@ def test_result_before_submit_shows_the_answers_so_far(client, login_as):
 
     body = result_of(client, me, run_id).json()
 
-    assert (body["finished_at"], body["total_score"], body["band_label"], body["total_prorated"]) == (None, None, None, False)
+    assert (body["finished_at"], body["total_score"], body["band_label"], body["total_prorated"]) == (
+        None,
+        None,
+        None,
+        False,
+    )
     assert [item["status"] for item in body["items"]] == ["answered"] + ["unanswered"] * 8
 
 
@@ -707,25 +789,43 @@ def test_history_is_newest_first_with_summaries(client, login_as):
 
     body = history_of(client, me).json()
 
-    assert {key: body["student"][key] for key in ("id", "display_code", "name", "grade")} == {"id": student_id_of(client, me, "2-1-07"), "display_code": "2-1-07", "name": "강하루", "grade": 2}
+    assert {key: body["student"][key] for key in ("id", "display_code", "name", "grade")} == {
+        "id": student_id_of(client, me, "2-1-07"),
+        "display_code": "2-1-07",
+        "name": "강하루",
+        "grade": 2,
+    }
     assert body["student"]["case_id"] is not None
     assert [run["id"] for run in body["runs"]] == [still_open, done]
     latest, earlier = body["runs"]
     assert (latest["assessment"]["name"], latest["finished_at"], latest["total_score"]) == ("GAD-7", None, None)
     assert (latest["seen_count"], latest["item_count"]) == (2, 7)
-    assert (earlier["assessment"]["name"], earlier["total_score"], earlier["max_score"], earlier["band_label"]) == ("PHQ-A", 3, 27, "정상 수준")
+    assert (earlier["assessment"]["name"], earlier["total_score"], earlier["max_score"], earlier["band_label"]) == (
+        "PHQ-A",
+        3,
+        27,
+        "정상 수준",
+    )
     assert (earlier["assessment"]["cutoff"], latest["assessment"]["cutoff"]) == (10, 10)
-    assert (earlier["total_prorated"], earlier["seen_count"], earlier["item_count"], earlier["mode"]) == (False, 9, 9, "onscreen")
+    assert (earlier["total_prorated"], earlier["seen_count"], earlier["item_count"], earlier["mode"]) == (
+        False,
+        9,
+        9,
+        "onscreen",
+    )
     assert earlier["finished_at"] is not None
 
 
-@pytest.mark.parametrize("steps, level, items", [
-    ([("answer", 9, 2)], "crisis", [9]),
-    ([("answer", 9, 1), ("answer", 9, 0)], "check", [9]),
-    ([("skip", 9)], "check", [9]),
-    ([("skip", 9), ("answer", 9, 2)], "crisis", [9]),
-    ([("answer", 1, 3)], None, []),
-])
+@pytest.mark.parametrize(
+    "steps, level, items",
+    [
+        ([("answer", 9, 2)], "crisis", [9]),
+        ([("answer", 9, 1), ("answer", 9, 0)], "check", [9]),
+        ([("skip", 9)], "check", [9]),
+        ([("skip", 9), ("answer", 9, 2)], "crisis", [9]),
+        ([("answer", 1, 3)], None, []),
+    ],
+)
 def test_history_shows_the_current_alert_state(client, login_as, steps, level, items):
     me = login_as("test@school.kr")
     run_id = run_id_of(client, me)
@@ -776,12 +876,15 @@ def test_opening_the_history_leaves_an_audit_row(client, login_as, db):
     assert (log.target_type, log.target_id) == ("student", student_id)
 
 
-@pytest.mark.parametrize("assessment_id, answers", [
-    ("phq_a", [1, 2, 0, 3, 1, 0, 2, 1, 1]),
-    ("phq_a", [1, "skip", 1, 1, 1, 1, 1, 1, 0]),
-    ("gad_7", [3, 3, 2, 2, 1, 0, 1]),
-    ("gad_7", [3, "skip", 2, 2, 1, 0, 1]),
-])
+@pytest.mark.parametrize(
+    "assessment_id, answers",
+    [
+        ("phq_a", [1, 2, 0, 3, 1, 0, 2, 1, 1]),
+        ("phq_a", [1, "skip", 1, 1, 1, 1, 1, 1, 0]),
+        ("gad_7", [3, 3, 2, 2, 1, 0, 1]),
+        ("gad_7", [3, "skip", 2, 2, 1, 0, 1]),
+    ],
+)
 def test_paper_and_onscreen_score_the_same(client, login_as, assessment_id, answers):
     me = login_as("test@school.kr")
     outcomes = {}
@@ -795,8 +898,13 @@ def test_paper_and_onscreen_score_the_same(client, login_as, assessment_id, answ
         assert client.post(f"/api/runs/{run_id}/submit", headers=me).status_code == 204
         body = result_of(client, me, run_id).json()
         assert body["mode"] == mode
-        outcomes[mode] = (body["total_score"], body["total_prorated"], body["band_label"], body["crisis_flag"],
-                          [(alert["item_no"], alert["source"], alert["level"]) for alert in body["alerts"]])
+        outcomes[mode] = (
+            body["total_score"],
+            body["total_prorated"],
+            body["band_label"],
+            body["crisis_flag"],
+            [(alert["item_no"], alert["source"], alert["level"]) for alert in body["alerts"]],
+        )
 
     assert outcomes["paper"] == outcomes["onscreen"]
 
@@ -826,8 +934,16 @@ def test_administered_date_is_not_in_the_future_and_only_for_paper(client, login
     future = start_paper(client, me, tomorrow)
     typo = start_paper(client, me, "0226-10-20")
     earliest = start_paper(client, me, "2000-01-01")
-    onscreen = client.post("/api/runs", json={"student_id": student_id_of(client, me, "2-1-07"), "assessment_id": "phq_a",
-                                              "mode": "onscreen", "administered_on": "2026-10-20"}, headers=me)
+    onscreen = client.post(
+        "/api/runs",
+        json={
+            "student_id": student_id_of(client, me, "2-1-07"),
+            "assessment_id": "phq_a",
+            "mode": "onscreen",
+            "administered_on": "2026-10-20",
+        },
+        headers=me,
+    )
 
     assert (future.status_code, future.json()["detail"]) == (422, "실시일은 오늘 이후일 수 없습니다.")
     assert (typo.status_code, typo.json()["detail"]) == (422, "실시일의 연도를 확인해 주세요. (2000년 이후)")
@@ -856,9 +972,11 @@ def test_paper_crisis_alert_says_when_the_paper_was_answered(client, login_as):
 
     details = [result_of(client, me, run_id).json()["alerts"][0]["detail"] for run_id in (paper, old_paper, screen)]
 
-    assert details == ["PHQ-A 9번 문항 며칠 동안(1점), 종이(실시 10월 20일)",
-                       f"PHQ-A 9번 문항 며칠 동안(1점), 종이(실시 {last_year}년 12월 28일)",
-                       "PHQ-A 9번 문항 며칠 동안(1점)"]
+    assert details == [
+        "PHQ-A 9번 문항 며칠 동안(1점), 종이(실시 10월 20일)",
+        f"PHQ-A 9번 문항 며칠 동안(1점), 종이(실시 {last_year}년 12월 28일)",
+        "PHQ-A 9번 문항 며칠 동안(1점)",
+    ]
 
 
 def delete_run(client, headers, run_id):
@@ -868,7 +986,9 @@ def delete_run(client, headers, run_id):
 def delete_logs(db):
     """실시를 지운 접속기록."""
     db.expire_all()
-    return [(log.target_type, log.target_id) for log in db.query(AuditLog).filter(AuditLog.action == "delete_run").all()]
+    return [
+        (log.target_type, log.target_id) for log in db.query(AuditLog).filter(AuditLog.action == "delete_run").all()
+    ]
 
 
 def test_an_empty_run_can_be_deleted_and_leaves_an_audit_row(client, login_as, db):
@@ -909,7 +1029,15 @@ def test_a_run_with_a_saved_answer_or_already_submitted_is_kept(client, login_as
 def test_a_run_with_an_alert_is_kept_even_without_answers(client, login_as, db):
     me = login_as("test@school.kr")
     run_id = run_id_of(client, me)
-    db.add(RiskAlert(student_id=student_id_of(client, me, "2-1-07"), run_id=run_id, item_no=None, source="keyword", detail="시험용 알림"))
+    db.add(
+        RiskAlert(
+            student_id=student_id_of(client, me, "2-1-07"),
+            run_id=run_id,
+            item_no=None,
+            source="keyword",
+            detail="시험용 알림",
+        )
+    )
     db.commit()
 
     response = delete_run(client, me, run_id)
@@ -962,7 +1090,10 @@ def test_an_answer_saved_just_before_the_delete_keeps_the_run(client, login_as, 
     finally:
         student_screen.dispose()
 
-    assert (response.status_code, response.json()["detail"]) == (409, "답이 저장된 검사는 삭제할 수 없습니다. 이어서 입력하거나 그대로 두세요.")
+    assert (response.status_code, response.json()["detail"]) == (
+        409,
+        "답이 저장된 검사는 삭제할 수 없습니다. 이어서 입력하거나 그대로 두세요.",
+    )
     assert saved_run(db, run_id).responses == answer_from_student
     assert delete_logs(db) == []
 

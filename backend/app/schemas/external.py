@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 class ScaleScore(BaseModel):
     """value는 글자로 받는다. T점수뿐 아니라 백분위나 '높음' 같은 말도 적는다."""
+
     scale: str = Field(min_length=1, max_length=40)  # 예: "D(우울)"
     value: str = Field(max_length=40)  # 예: "71"
 

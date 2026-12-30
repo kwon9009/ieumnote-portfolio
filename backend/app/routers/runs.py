@@ -1,4 +1,5 @@
 """검사 실시 API. 시작, 문항 조회, 응답 저장, 제출, 결과와 이력 조회."""
+
 from datetime import date, datetime, time
 from typing import Annotated
 
@@ -8,17 +9,58 @@ from sqlalchemy.orm import Session
 
 from ..core.clock import now_kst
 from ..database import get_db
-from ..deps import claim_student, get_current_counselor, get_my_run, get_my_student, get_open_run, mine_or_unassigned, usable_assessments
-from ..models import Assessment, AssessmentRun, AuditLog, Counselor, DrawingRecord, ExternalResult, RiskAlert, RunCode, Student
-from ..services.scoring import administration_modes
+from ..deps import (
+    claim_student,
+    get_current_counselor,
+    get_my_run,
+    get_my_student,
+    get_open_run,
+    mine_or_unassigned,
+    usable_assessments,
+)
+from ..models import (
+    Assessment,
+    AssessmentRun,
+    AuditLog,
+    Counselor,
+    DrawingRecord,
+    ExternalResult,
+    RiskAlert,
+    RunCode,
+    Student,
+)
 from ..schemas.run import AnswerIn, GateIn, RunCreate, RunDetail, RunForm, RunOut, StudentRuns
-from ..services.run_summary import (acknowledger_names, administered_suffix, alert_out, newest_first, saved_answer, seen_count,
-                                    total_prorated)
+from ..services.run_summary import (
+    acknowledger_names,
+    administered_suffix,
+    alert_out,
+    newest_first,
+    saved_answer,
+    seen_count,
+    total_prorated,
+)
+from ..services.scoring import (
+    GATE_NO,
+    InvalidResponses,
+    administration_modes,
+    category_guidance,
+    check_answer,
+    check_gate_answer,
+    check_item,
+    counted_items,
+    gate_stopped,
+    is_crisis_answer,
+    is_crisis_item,
+    is_risk_answer,
+    item_score,
+    next_interview_of,
+    options_of,
+    score,
+    scoring_method,
+)
 from ..services.student_rows import latest_case_of, student_brief
 from .drawings import record_out as drawing_out
 from .external import result_out
-from ..services.scoring import (GATE_NO, InvalidResponses, category_guidance, check_answer, check_gate_answer, check_item, counted_items, gate_stopped,
-                                is_crisis_answer, is_crisis_item, is_risk_answer, item_score, next_interview_of, options_of, score, scoring_method)
 
 router = APIRouter()
 
@@ -42,14 +84,16 @@ def _add_alert(db: Session, run: AssessmentRun, no: int, source: str, detail: st
     )
     if already is not None:
         return
-    db.add(RiskAlert(
-        student_id=run.student_id,
-        run_id=run.id,
-        item_no=no,
-        source=source,
-        detail=detail,
-        created_at=now_kst(),
-    ))
+    db.add(
+        RiskAlert(
+            student_id=run.student_id,
+            run_id=run.id,
+            item_no=no,
+            source=source,
+            detail=detail,
+            created_at=now_kst(),
+        )
+    )
 
 
 def add_crisis_alert(db: Session, run: AssessmentRun, no: int, value: int) -> None:
@@ -61,13 +105,17 @@ def add_crisis_alert(db: Session, run: AssessmentRun, no: int, value: int) -> No
     definition = run.assessment.definition
     label = next(option["label"] for option in options_of(definition, no) if option["value"] == value)
     points = f"({value}점)" if scoring_method(definition) == "sum" else ""
-    _add_alert(db, run, no, "assessment_item", f"{run.assessment.name} {no}번 문항 {label}{points}{administered_suffix(run)}")
+    _add_alert(
+        db, run, no, "assessment_item", f"{run.assessment.name} {no}번 문항 {label}{points}{administered_suffix(run)}"
+    )
 
 
 def add_skip_alert(db: Session, run: AssessmentRun, no: int) -> None:
     """위기 문항을 건너뛰면 '확인 권장' 알림을 만든다. 그 문항에 이미 알림이 있으면 만들지 않는다."""
     if db.query(RiskAlert).filter(RiskAlert.run_id == run.id, RiskAlert.item_no == no).first() is None:
-        _add_alert(db, run, no, "crisis_item_skipped", f"{run.assessment.name} {no}번 문항 무응답{administered_suffix(run)}")
+        _add_alert(
+            db, run, no, "crisis_item_skipped", f"{run.assessment.name} {no}번 문항 무응답{administered_suffix(run)}"
+        )
 
 
 def _labels(definition: dict, no: int) -> dict[int, str]:
@@ -97,12 +145,7 @@ def start_run(
     db: Annotated[Session, Depends(get_db)],
 ):
     """검사를 시작한다. 담당이 없는 학생이면 시작한 상담사가 담당이 된다."""
-    student = (
-        db.query(Student)
-        .filter(Student.id == run_in.student_id)
-        .filter(mine_or_unassigned(counselor))
-        .first()
-    )
+    student = db.query(Student).filter(Student.id == run_in.student_id).filter(mine_or_unassigned(counselor)).first()
     if student is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="학생을 찾을 수 없습니다.")
     claim_student(db, student, counselor)
@@ -111,17 +154,25 @@ def start_run(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="사용할 수 있는 검사가 아닙니다.")
     allowed = administration_modes(assessment.definition)
     if ("paper" if run_in.mode == "paper" else "onscreen") not in allowed:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                            detail="이 검사는 종이(면담)로만 실시합니다." if run_in.mode != "paper" else "이 검사는 화면으로만 실시합니다.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="이 검사는 종이(면담)로만 실시합니다."
+            if run_in.mode != "paper"
+            else "이 검사는 화면으로만 실시합니다.",
+        )
 
     if run_in.mode == "paper":
         # 종이 검사는 학생이 답한 날을 실시일로 쓴다. 시각은 알 수 없어 00:00으로 둔다
         today = now_kst().date()
         administered_on = run_in.administered_on or today
         if administered_on > today:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시일은 오늘 이후일 수 없습니다.")
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시일은 오늘 이후일 수 없습니다."
+            )
         if administered_on < EARLIEST_ADMINISTERED_ON:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시일의 연도를 확인해 주세요. (2000년 이후)")
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시일의 연도를 확인해 주세요. (2000년 이후)"
+            )
         started_at = datetime.combine(administered_on, time.min)
     else:
         started_at = now_kst()
@@ -146,22 +197,34 @@ def read_run_form(run: Annotated[AssessmentRun, Depends(get_open_run)]):
     definition = run.assessment.definition
     on_screen = run.mode != "paper"
     # 학생에게 보일 안내문이 따로 있으면(instruction_self) 그것을 쓴다. 빈 글이면 안내문 없이 문항만 보인다
-    instruction = definition["instruction_self"] if on_screen and "instruction_self" in definition else definition["instruction"]
+    instruction = (
+        definition["instruction_self"] if on_screen and "instruction_self" in definition else definition["instruction"]
+    )
     form = {
         "run_id": run.id,
         "instruction": instruction,
         "options": [{"value": option["value"], "label": option["label"]} for option in definition["scale"]],
         "items": [_form_item(item) for item in definition["items"]],
         "answers": [
-            {"no": saved["no"], "value": saved.get("value"), "skipped": bool(saved.get("skipped")), "note": saved.get("note")}
-            for saved in run.responses or [] if saved["no"] != GATE_NO
+            {
+                "no": saved["no"],
+                "value": saved.get("value"),
+                "skipped": bool(saved.get("skipped")),
+                "note": saved.get("note"),
+            }
+            for saved in run.responses or []
+            if saved["no"] != GATE_NO
         ],
     }
     # 문항보다 먼저 묻는 질문. 이미 저장한 답이 있으면 함께 보낸다
     gate = definition.get("gate")
     if gate is not None:
         saved_gate = saved_answer(run, GATE_NO)
-        form["gate"] = {"text": gate["text"], "continue_values": gate["continue_values"], "value": saved_gate["value"] if saved_gate else None}
+        form["gate"] = {
+            "text": gate["text"],
+            "continue_values": gate["continue_values"],
+            "value": saved_gate["value"] if saved_gate else None,
+        }
     return form
 
 
@@ -288,7 +351,9 @@ def _item_out(definition: dict, labels: dict[int, str], item: dict, saved: dict 
         "status": status_,
         "value": saved["value"] if answered else None,
         "label": labels.get(saved["value"]) if answered else None,
-        "score": item_score(definition, item["no"], saved["value"]) if answered and scoring_method(definition) == "sum" else None,
+        "score": item_score(definition, item["no"], saved["value"])
+        if answered and scoring_method(definition) == "sum"
+        else None,
         "group": item.get("group"),  # 묶음 이름. 이름이 같은 문항끼리는 가장 높은 점수 하나만 총점에 들어간다
         "counted": item["no"] in counted,
         "risk": answered and is_risk_answer(definition, item["no"], saved["value"]),
@@ -328,14 +393,23 @@ def _next_interview(db: Session, counselor: Counselor, run: AssessmentRun, alert
         return None
     done = (
         db.query(AssessmentRun)
-        .filter(AssessmentRun.student_id == run.student_id, AssessmentRun.assessment_id == target.id, AssessmentRun.finished_at.is_not(None))
+        .filter(
+            AssessmentRun.student_id == run.student_id,
+            AssessmentRun.assessment_id == target.id,
+            AssessmentRun.finished_at.is_not(None),
+        )
         # 종이 검사는 시각이 00:00이라 날짜로만 비교한다
         .filter(func.date(AssessmentRun.started_at) >= run.started_at.date().isoformat())
         .order_by(*newest_first())
         .first()
     )
-    return {"assessment_id": target.id, "name": target.name, "run_id": done.id if done else None,
-            "band_label": done.band_label if done else None, "administered_on": done.started_at.date() if done else None}
+    return {
+        "assessment_id": target.id,
+        "name": target.name,
+        "run_id": done.id if done else None,
+        "band_label": done.band_label if done else None,
+        "administered_on": done.started_at.date() if done else None,
+    }
 
 
 @router.get("/runs/{run_id}", response_model=RunDetail)
@@ -349,7 +423,15 @@ def read_run(
     scoring = definition["scoring"]
     summed = scoring_method(definition) == "sum"
     saved = {entry["no"]: entry for entry in (run.responses or [])}
-    item_scores = {no: item_score(definition, no, entry["value"]) for no, entry in saved.items() if entry.get("skipped") is not True} if summed else {}
+    item_scores = (
+        {
+            no: item_score(definition, no, entry["value"])
+            for no, entry in saved.items()
+            if entry.get("skipped") is not True
+        }
+        if summed
+        else {}
+    )
     counted = set(counted_items(definition, item_scores)) if summed else set()
     if summed:
         band = next((band for band in scoring["bands"] if band["label"] == run.band_label), None)
@@ -362,10 +444,15 @@ def read_run(
     result = {
         "id": run.id,
         "student": {**student_brief(run.student), "case_id": latest_case.id if latest_case else None},
-        "assessment": {"id": run.assessment.id, "name": run.assessment.name,
-                       "full_name": definition.get("full_name"), "version": run.assessment.version,
-                           "cutoff": scoring.get("cutoff"), "scoring": "sum" if summed else "category",
-                           "source": definition.get("print_source") or run.assessment.license_note},
+        "assessment": {
+            "id": run.assessment.id,
+            "name": run.assessment.name,
+            "full_name": definition.get("full_name"),
+            "version": run.assessment.version,
+            "cutoff": scoring.get("cutoff"),
+            "scoring": "sum" if summed else "category",
+            "source": definition.get("print_source") or run.assessment.license_note,
+        },
         "mode": run.mode,
         "started_at": run.started_at,
         "finished_at": run.finished_at,
@@ -376,11 +463,19 @@ def read_run(
         "band_guidance": guidance,
         "cutoff_note": scoring.get("cutoff_note") or scoring.get("basis_note"),
         "crisis_flag": run.crisis_flag,
-        "items": [_item_out(definition, _labels(definition, item["no"]), item, saved.get(item["no"]), counted) for item in definition["items"]],
+        "items": [
+            _item_out(definition, _labels(definition, item["no"]), item, saved.get(item["no"]), counted)
+            for item in definition["items"]
+        ],
         "gate": _gate_out(definition, saved.get(GATE_NO), run.finished_at is not None),
         "stopped": gate_stopped(definition, run.responses),
-        "alerts": [{**alert_out(definition, alert, saved.get(alert.item_no)), "acknowledged_by_name": names.get(alert.acknowledged_by)}
-                   for alert in alerts],
+        "alerts": [
+            {
+                **alert_out(definition, alert, saved.get(alert.item_no)),
+                "acknowledged_by_name": names.get(alert.acknowledged_by),
+            }
+            for alert in alerts
+        ],
     }
     for alert in result["alerts"]:
         alert["next_interview"] = _next_interview(db, counselor, run, alert)
@@ -396,12 +491,7 @@ def list_student_runs(
     db: Annotated[Session, Depends(get_db)],
 ):
     """학생별 검사 이력. 외부 검사 결과와 그림검사 기록도 함께 준다. 열람 기록을 남긴다."""
-    runs = (
-        db.query(AssessmentRun)
-        .filter(AssessmentRun.student_id == student.id)
-        .order_by(*newest_first())
-        .all()
-    )
+    runs = db.query(AssessmentRun).filter(AssessmentRun.student_id == student.id).order_by(*newest_first()).all()
     alerts_by_run: dict[int, list[RiskAlert]] = {run.id: [] for run in runs}
     for alert in db.query(RiskAlert).filter(RiskAlert.run_id.in_(list(alerts_by_run))).all():
         alerts_by_run[alert.run_id].append(alert)
@@ -411,36 +501,57 @@ def list_student_runs(
         definition = run.assessment.definition
         alerts = [alert_out(definition, alert, saved_answer(run, alert.item_no)) for alert in alerts_by_run[run.id]]
         levels = {alert["level"] for alert in alerts}
-        rows.append({
-            "id": run.id,
-            "assessment": {"id": run.assessment.id, "name": run.assessment.name,
-                           "full_name": definition.get("full_name"), "version": run.assessment.version,
-                           "cutoff": definition["scoring"].get("cutoff"),
-                           "scoring": "category" if scoring_method(definition) == "category" else "sum",
-                           "source": definition.get("print_source") or run.assessment.license_note},
-            "mode": run.mode,
-            "started_at": run.started_at,
-            "finished_at": run.finished_at,
-            "total_score": run.total_score,
-            "max_score": definition["scoring"].get("max_score"),
-            "total_prorated": total_prorated(run),
-            "band_label": run.band_label,
-            "crisis_flag": run.crisis_flag,
-            "alert_level": "crisis" if "crisis" in levels else ("check" if levels else None),
-            "alert_items": sorted({alert["item_no"] for alert in alerts if alert["item_no"] is not None}),
-            "seen_count": seen_count(run),
-            "item_count": len(definition["items"]),
-        })
-    outside = db.query(ExternalResult).filter(ExternalResult.student_id == student.id).order_by(ExternalResult.administered_at.desc(), ExternalResult.id.desc()).all()
-    drawings = db.query(DrawingRecord).filter(DrawingRecord.student_id == student.id).order_by(DrawingRecord.tested_on.desc(), DrawingRecord.id.desc()).all()
+        rows.append(
+            {
+                "id": run.id,
+                "assessment": {
+                    "id": run.assessment.id,
+                    "name": run.assessment.name,
+                    "full_name": definition.get("full_name"),
+                    "version": run.assessment.version,
+                    "cutoff": definition["scoring"].get("cutoff"),
+                    "scoring": "category" if scoring_method(definition) == "category" else "sum",
+                    "source": definition.get("print_source") or run.assessment.license_note,
+                },
+                "mode": run.mode,
+                "started_at": run.started_at,
+                "finished_at": run.finished_at,
+                "total_score": run.total_score,
+                "max_score": definition["scoring"].get("max_score"),
+                "total_prorated": total_prorated(run),
+                "band_label": run.band_label,
+                "crisis_flag": run.crisis_flag,
+                "alert_level": "crisis" if "crisis" in levels else ("check" if levels else None),
+                "alert_items": sorted({alert["item_no"] for alert in alerts if alert["item_no"] is not None}),
+                "seen_count": seen_count(run),
+                "item_count": len(definition["items"]),
+            }
+        )
+    outside = (
+        db.query(ExternalResult)
+        .filter(ExternalResult.student_id == student.id)
+        .order_by(ExternalResult.administered_at.desc(), ExternalResult.id.desc())
+        .all()
+    )
+    drawings = (
+        db.query(DrawingRecord)
+        .filter(DrawingRecord.student_id == student.id)
+        .order_by(DrawingRecord.tested_on.desc(), DrawingRecord.id.desc())
+        .all()
+    )
     recorders = {one.recorded_by for one in outside} | {one.counselor_id for one in drawings}
-    names = {row.id: row.name for row in db.query(Counselor).filter(Counselor.id.in_(recorders)).all()} if recorders else {}
+    names = (
+        {row.id: row.name for row in db.query(Counselor).filter(Counselor.id.in_(recorders)).all()} if recorders else {}
+    )
     db.add(AuditLog(counselor_id=counselor.id, action="list_runs", target_type="student", target_id=student.id))
     db.commit()
     latest = latest_case_of(student)
-    return {"student": {**student_brief(student), "case_id": latest.id if latest else None}, "runs": rows,
-            "external_results": [result_out(one, names.get(one.recorded_by)) for one in outside],
-            "drawing_records": [drawing_out(one, names.get(one.counselor_id)) for one in drawings]}
+    return {
+        "student": {**student_brief(student), "case_id": latest.id if latest else None},
+        "runs": rows,
+        "external_results": [result_out(one, names.get(one.recorded_by)) for one in outside],
+        "drawing_records": [drawing_out(one, names.get(one.counselor_id)) for one in drawings],
+    }
 
 
 @router.delete("/runs/{run_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -463,6 +574,9 @@ def delete_run(
     )
     if deleted == 0:
         db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="답이 저장된 검사는 삭제할 수 없습니다. 이어서 입력하거나 그대로 두세요.")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="답이 저장된 검사는 삭제할 수 없습니다. 이어서 입력하거나 그대로 두세요.",
+        )
     db.add(AuditLog(counselor_id=counselor.id, action="delete_run", target_type="run", target_id=run.id))
     db.commit()

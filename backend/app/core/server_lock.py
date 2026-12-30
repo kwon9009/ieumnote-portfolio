@@ -3,6 +3,7 @@
 서버가 켜져 있는 동안 쥐고 있고, 복원 명령은 이 잠금을 얻어야 DB를 바꾼다. 프로세스가 끝나면 OS가 푼다.
 잠금 파일은 지우지 않는다. 지우면 두 프로세스가 서로 다른 파일을 잠글 수 있다.
 """
+
 import multiprocessing
 import os
 import time
@@ -49,6 +50,7 @@ def release(fd: int | None) -> None:
     try:
         if os.name == "nt":
             import msvcrt
+
             os.lseek(fd, 0, os.SEEK_SET)
             msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
     except OSError:
@@ -71,10 +73,12 @@ def _try(fd: int) -> bool:
     try:
         if os.name == "nt":
             import msvcrt
+
             os.lseek(fd, 0, os.SEEK_SET)  # 파일이 비어 있어도 첫 바이트는 잠글 수 있다
             msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
         else:
             import fcntl
+
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return False
@@ -86,7 +90,7 @@ def _note(fd: int, role: str) -> None:
     try:
         parent = multiprocessing.parent_process()  # --reload로 켜면 감시 프로세스가 따로 있다
         watcher = f"(감시 PID {parent.pid})" if parent is not None else ""
-        text = f"{role} PID {os.getpid()}{watcher}, {now_kst():%m-%d %H:%M}부터".encode("utf-8")
+        text = f"{role} PID {os.getpid()}{watcher}, {now_kst():%m-%d %H:%M}부터".encode()
         os.lseek(fd, 1, os.SEEK_SET)
         os.write(fd, text)
         os.ftruncate(fd, 1 + len(text))

@@ -2,6 +2,7 @@
 
 MMPI-A처럼 프로그램에 문항을 넣을 수 없는 검사나 외부 기관에서 받은 검사의 결과만 기록한다.
 """
+
 from datetime import date, datetime, time
 from typing import Annotated
 
@@ -21,7 +22,10 @@ EARLIEST_ADMINISTERED_ON = date(2000, 1, 1)
 
 def result_out(result: ExternalResult, recorder_name: str | None) -> dict:
     """화면에 보낼 결과. 예전에 저장한 {scale, t} 모양도 {scale, value}로 맞춘다."""
-    scores = [{"scale": str(one.get("scale", "")), "value": str(one.get("value", one.get("t", "")))} for one in (result.scores or [])]
+    scores = [
+        {"scale": str(one.get("scale", "")), "value": str(one.get("value", one.get("t", "")))}
+        for one in (result.scores or [])
+    ]
     return {
         "id": result.id,
         "student_id": result.student_id,
@@ -38,9 +42,13 @@ def result_out(result: ExternalResult, recorder_name: str | None) -> dict:
 def _check_date(administered_on: date) -> None:
     today = now_kst().date()
     if administered_on > today:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시일은 오늘 이후일 수 없습니다.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시일은 오늘 이후일 수 없습니다."
+        )
     if administered_on < EARLIEST_ADMINISTERED_ON:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시일의 연도를 확인해 주세요. (2000년 이후)")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시일의 연도를 확인해 주세요. (2000년 이후)"
+        )
 
 
 def _apply(result: ExternalResult, body: ExternalResultIn) -> None:
@@ -69,7 +77,9 @@ def get_my_result(
     return result
 
 
-@router.post("/students/{student_id}/external-results", status_code=status.HTTP_201_CREATED, response_model=ExternalResultOut)
+@router.post(
+    "/students/{student_id}/external-results", status_code=status.HTTP_201_CREATED, response_model=ExternalResultOut
+)
 def create_external_result(
     body: ExternalResultIn,
     student: Annotated[Student, Depends(get_my_student)],

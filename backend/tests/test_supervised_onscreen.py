@@ -1,8 +1,9 @@
 """상담사 옆에서만 실시하는 검사. 예시 검사로 테스트한다."""
+
 import pytest
+from sample_interview import ASSESSMENTS_DIR
 
 from app.services.builtin_assessments import sync_builtin_assessments
-from sample_interview import ASSESSMENTS_DIR
 
 
 @pytest.fixture(autouse=True)
@@ -14,7 +15,9 @@ def builtin_assessments(db):
 def start(client, headers, mode, code="2-1-07"):
     rows = client.get("/api/students", headers=headers).json()
     student_id = next(row["id"] for row in rows if row["display_code"] == code)
-    response = client.post("/api/runs", json={"student_id": student_id, "assessment_id": "sample_interview", "mode": mode}, headers=headers)
+    response = client.post(
+        "/api/runs", json={"student_id": student_id, "assessment_id": "sample_interview", "mode": mode}, headers=headers
+    )
     assert response.status_code == 201, response.text
     return response.json()["id"]
 
@@ -26,11 +29,19 @@ def test_the_student_screen_gets_the_first_question_and_each_items_options(clien
     paper = client.get(f"/api/runs/{start(client, me, 'paper', code='2-3-11')}/form", headers=me).json()
 
     assert on_screen["instruction"] == ""
-    assert on_screen["gate"] == {"text": "예시 질문: 이어서 물어볼 일이 있습니까?", "continue_values": [1], "value": None}
-    assert paper["instruction"].startswith("학생이 검사지나 말로 답한 것을 입력합니다.") and paper["gate"] == on_screen["gate"]
+    assert on_screen["gate"] == {
+        "text": "예시 질문: 이어서 물어볼 일이 있습니까?",
+        "continue_values": [1],
+        "value": None,
+    }
+    assert paper["instruction"].startswith("학생이 검사지나 말로 답한 것을 입력합니다.")
+    assert paper["gate"] == on_screen["gate"]
     by_no = {item["no"]: item for item in on_screen["items"]}
     assert [option["label"] for option in by_no[3]["options"]] == ["전혀 없다", "어느 정도 있다", "매우 높다"]
-    assert (by_no[2]["followup"], by_no[4]["followup"]) == ({"values": [1], "label": "무엇을 생각했습니까?"}, {"values": [1], "label": "무엇입니까?"})
+    assert (by_no[2]["followup"], by_no[4]["followup"]) == (
+        {"values": [1], "label": "무엇을 생각했습니까?"},
+        {"values": [1], "label": "무엇입니까?"},
+    )
     assert "options" not in by_no[1]
 
 
@@ -39,7 +50,12 @@ def test_answers_on_the_screen_are_scored_and_alerted_like_paper(client, login_a
     run_id = start(client, me, "onscreen")
 
     assert client.put(f"/api/runs/{run_id}/gate", json={"value": 1}, headers=me).status_code == 204
-    for no, body in {1: {"value": 0}, 2: {"value": 1, "note": "예시로 적은 말"}, 3: {"value": 2}, 4: {"value": 0}}.items():
+    for no, body in {
+        1: {"value": 0},
+        2: {"value": 1, "note": "예시로 적은 말"},
+        3: {"value": 2},
+        4: {"value": 0},
+    }.items():
         assert client.put(f"/api/runs/{run_id}/answers/{no}", json=body, headers=me).status_code == 204
     assert client.put(f"/api/runs/{run_id}/answers/3", json={"value": 5}, headers=me).status_code == 422
     assert client.post(f"/api/runs/{run_id}/submit", headers=me).status_code == 204
@@ -55,6 +71,14 @@ def test_a_code_for_another_device_and_a_class_session_are_refused(client, login
     run_id = start(client, me, "onscreen")
 
     code = client.post(f"/api/runs/{run_id}/code", headers=me)
-    assert (code.status_code, code.json()["detail"]) == (422, "이 검사는 상담사 옆에서만 실시합니다. 다른 기기에서 열 수 없습니다.")
-    session = client.post("/api/class-sessions", json={"assessment_id": "sample_interview", "grade": 2, "class_no": 1}, headers=me)
-    assert (session.status_code, session.json()["detail"]) == (422, "이 검사는 상담사 옆에서만 실시합니다. 학급 실시를 열 수 없습니다.")
+    assert (code.status_code, code.json()["detail"]) == (
+        422,
+        "이 검사는 상담사 옆에서만 실시합니다. 다른 기기에서 열 수 없습니다.",
+    )
+    session = client.post(
+        "/api/class-sessions", json={"assessment_id": "sample_interview", "grade": 2, "class_no": 1}, headers=me
+    )
+    assert (session.status_code, session.json()["detail"]) == (
+        422,
+        "이 검사는 상담사 옆에서만 실시합니다. 학급 실시를 열 수 없습니다.",
+    )

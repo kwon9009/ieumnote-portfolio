@@ -4,8 +4,9 @@
 학생 기기는 그 검사에만 쓸 수 있는 토큰(scope take)을 받고, 문항 조회와 저장, 제출만 할 수 있다.
 코드를 다시 만들면 먼저 만든 코드와 토큰은 무효가 된다.
 """
+
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -20,8 +21,8 @@ from ..deps import get_current_counselor, get_my_run, get_take_open_run, get_tak
 from ..models import AssessmentRun, AuditLog, ClassSession, Counselor, RunCode
 from ..schemas.remote import GoIn, GoOut, RunCodeOut
 from ..schemas.run import AnswerIn, RunForm
-from . import runs
 from ..services.scoring import is_supervised
+from . import runs
 
 router = APIRouter()
 
@@ -63,12 +64,21 @@ def create_run_code(
     if run.finished_at is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 제출한 검사입니다.")
     if is_supervised(run.assessment.definition):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="이 검사는 상담사 옆에서만 실시합니다. 다른 기기에서 열 수 없습니다.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="이 검사는 상담사 옆에서만 실시합니다. 다른 기기에서 열 수 없습니다.",
+        )
     old = db.query(RunCode).filter(RunCode.run_id == run.id).first()
     if old is not None:
         db.delete(old)
         db.flush()
-    code = RunCode(run_id=run.id, code=fresh_code(db), key=secrets.token_hex(16), expires_at=now_kst() + CODE_LIFETIME, created_by=counselor.id)
+    code = RunCode(
+        run_id=run.id,
+        code=fresh_code(db),
+        key=secrets.token_hex(16),
+        expires_at=now_kst() + CODE_LIFETIME,
+        created_by=counselor.id,
+    )
     db.add(code)
     db.add(AuditLog(counselor_id=counselor.id, action="create_code", target_type="run", target_id=run.id))
     db.commit()
@@ -95,30 +105,50 @@ def open_code(body: GoIn, request: Request, db: Annotated[Session, Depends(get_d
     guard_key = f"go:{ip}"  # IP마다 센다. 로그인 실패 제한과 같은 테이블을 쓴다
     if login_guard.is_locked(guard_key):
         seconds = login_guard.retry_after(guard_key)
-        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=f"코드를 여러 번 틀렸어요. {max(1, -(-seconds // 60))}분 뒤에 다시 해 주세요.",
-                            headers={"Retry-After": str(seconds)})
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"코드를 여러 번 틀렸어요. {max(1, -(-seconds // 60))}분 뒤에 다시 해 주세요.",
+            headers={"Retry-After": str(seconds)},
+        )
     digits = "".join(ch for ch in body.code if ch.isdigit())
     now = now_kst()
-    code = db.query(RunCode).filter(RunCode.code == digits, RunCode.expires_at > now).first() if len(digits) == 6 else None
+    code = (
+        db.query(RunCode).filter(RunCode.code == digits, RunCode.expires_at > now).first() if len(digits) == 6 else None
+    )
     if code is None and len(digits) == 6:
         from .classroom import class_name, open_session_by_code, session_numbers
+
         session = open_session_by_code(db, digits)
         if session is not None:
             login_guard.clear(guard_key)
-            return {"kind": "class", "class_label": class_name(session), "assessment_name": session.assessment.name, "numbers": session_numbers(db, session)}
+            return {
+                "kind": "class",
+                "class_label": class_name(session),
+                "assessment_name": session.assessment.name,
+                "numbers": session_numbers(db, session),
+            }
     if code is None:
         login_guard.record_failure(guard_key)
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="코드가 맞지 않거나 시간이 지났어요. 선생님께 확인해 주세요.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="코드가 맞지 않거나 시간이 지났어요. 선생님께 확인해 주세요."
+        )
     if code.opened_at is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 다른 기기에서 연 코드예요. 선생님께 새 코드를 받아 주세요.")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="이미 다른 기기에서 연 코드예요. 선생님께 새 코드를 받아 주세요.",
+        )
     if code.run.finished_at is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 끝난 검사예요.")
     login_guard.clear(guard_key)
     code.opened_at = now
     db.add(AuditLog(counselor_id=code.created_by, action="open_code", target_type="run", target_id=code.run_id))
     db.commit()
-    expires_utc = datetime.now(timezone.utc) + (code.expires_at - now)
-    return {"kind": "run", "access_token": create_take_token(code.run_id, code.key, expires_utc), "expires_at": code.expires_at}
+    expires_utc = datetime.now(UTC) + (code.expires_at - now)
+    return {
+        "kind": "run",
+        "access_token": create_take_token(code.run_id, code.key, expires_utc),
+        "expires_at": code.expires_at,
+    }
 
 
 @router.get("/take/form", response_model=RunForm, response_model_exclude_unset=True)
@@ -131,7 +161,12 @@ def take_form(run: Annotated[AssessmentRun, Depends(get_take_open_run)]):
 
 
 @router.put("/take/answers/{no}", status_code=status.HTTP_204_NO_CONTENT)
-def take_answer(no: int, answer_in: AnswerIn, run: Annotated[AssessmentRun, Depends(get_take_open_run)], db: Annotated[Session, Depends(get_db)]):
+def take_answer(
+    no: int,
+    answer_in: AnswerIn,
+    run: Annotated[AssessmentRun, Depends(get_take_open_run)],
+    db: Annotated[Session, Depends(get_db)],
+):
     """학생 기기에서 응답을 저장한다."""
     runs.save_answer(no, answer_in, run, db)
 

@@ -3,9 +3,9 @@
 주소는 이 PC나 사설망만 허용한다(config.check_local_url).
 상담실 PC가 느려지지 않도록 생성은 한 번에 하나만 하고, 겹치면 바로 거절한다.
 """
+
 import json
 import re
-import socket
 import threading
 import urllib.error
 import urllib.request
@@ -33,7 +33,9 @@ class OpenAICompatible:
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         body = json.dumps(payload).encode("utf-8") if payload is not None else None
-        request = urllib.request.Request(self.url + path, data=body, headers=headers, method="POST" if payload is not None else "GET")
+        request = urllib.request.Request(
+            self.url + path, data=body, headers=headers, method="POST" if payload is not None else "GET"
+        )
         with urllib.request.urlopen(request, timeout=timeout or self.timeout) as response:
             return json.loads(response.read().decode("utf-8"))
 
@@ -43,8 +45,13 @@ class OpenAICompatible:
         return [str(row.get("id", "")) for row in data.get("data", [])]
 
     def complete(self, system: str, user: str, *, max_tokens: int = 900, temperature: float = 0.3) -> str:
-        payload = {"model": self.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                   "max_tokens": max_tokens, "temperature": temperature, "stream": False}
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "stream": False,
+        }
         data = self._request("/chat/completions", payload)
         choices = data.get("choices") or []
         if not choices:
@@ -53,7 +60,9 @@ class OpenAICompatible:
         text = _THINK.sub("", message.get("content") or "").strip()
         if not text and (message.get("reasoning") or message.get("reasoning_content")):
             # 생각 모드 모델은 답을 쓰기 전에 길이 제한에 걸린다. Ollama의 OpenAI 호환 API로는 생각 모드를 끌 수 없다
-            raise LLMError(f"모델 {self.model}이(가) 답 대신 생각만 쓰다 끝났습니다. 생각 모드가 없는 모델(qwen3:4b-instruct)을 다운로드해 .env의 LLM_MODEL에 적어 주세요.")
+            raise LLMError(
+                f"모델 {self.model}이(가) 답 대신 생각만 쓰다 끝났습니다. 생각 모드가 없는 모델(qwen3:4b-instruct)을 다운로드해 .env의 LLM_MODEL에 적어 주세요."
+            )
         return text
 
 
@@ -82,6 +91,7 @@ def model_listed(name: str, names: list[str]) -> bool:
 def tier_label(model: str) -> str | None:
     """내장 모델의 이름을 화면에 보일 이름(경량, 균형, 고성능)으로 바꾼다. 내장 모델이 아니면 None."""
     from . import engine
+
     for key, spec in engine.LLM_MODELS.items():
         if model == engine.alias(key):
             return spec["label"]
@@ -97,25 +107,49 @@ def status() -> dict:
 def _status() -> dict:
     """모델의 상태. 쓸 수 없으면 reason에 해야 할 일을 적는다."""
     if TRIAL:  # 가장 작은 모델도 1GB라 체험판에는 넣지 않았다
-        return {"available": False, "model": "", "reason": "체험판에는 AI 모델을 넣지 않았습니다. 설치해서 쓰는 판에서는 그 PC 안의 모델이 일지 초안을 만듭니다."}
+        return {
+            "available": False,
+            "model": "",
+            "reason": "체험판에는 AI 모델을 넣지 않았습니다. 설치해서 쓰는 판에서는 그 PC 안의 모델이 일지 초안을 만듭니다.",
+        }
     from . import engine
+
     if engine.bundled():
         chosen = engine.selected()["llm"]
         if chosen is None or not (engine.model_ready(chosen) or engine.fake() is not None):
-            return {"available": False, "model": "", "reason": "AI 모델을 아직 다운로드하지 않았습니다. 설정의 AI 도우미에서 모델을 다운로드하세요(인터넷 필요, 1GB에서 5GB)."}
+            return {
+                "available": False,
+                "model": "",
+                "reason": "AI 모델을 아직 다운로드하지 않았습니다. 설정의 AI 도우미에서 모델을 다운로드하세요(인터넷 필요, 1GB에서 5GB).",
+            }
         if engine.loading():
-            return {"available": False, "model": engine.alias(chosen), "reason": "AI 엔진을 켜는 중입니다(모델을 불러오는 데 10~30초). 잠시 뒤 다시 눌러 주세요."}
+            return {
+                "available": False,
+                "model": engine.alias(chosen),
+                "reason": "AI 엔진을 켜는 중입니다(모델을 불러오는 데 10~30초). 잠시 뒤 다시 눌러 주세요.",
+            }
         if not engine.running():
-            return {"available": False, "model": engine.alias(chosen), "reason": engine.last_error() or "AI 엔진이 꺼져 있습니다. 설정의 AI 도우미에서 'AI 엔진 켜 두기'를 켜세요."}
+            return {
+                "available": False,
+                "model": engine.alias(chosen),
+                "reason": engine.last_error()
+                or "AI 엔진이 꺼져 있습니다. 설정의 AI 도우미에서 'AI 엔진 켜 두기'를 켜세요.",
+            }
     model = model_name()
     try:
         names = ADAPTER.models()
     except Exception:
-        return {"available": False, "model": model,
-                "reason": "AI 도우미 서버에 연결할 수 없습니다. 설치형이면 설정의 AI 도우미에서 모델을 다운로드하고, 개발 서버나 시연 서버면 LLM_URL의 서버(Ollama 등)를 켜 두세요."}
+        return {
+            "available": False,
+            "model": model,
+            "reason": "AI 도우미 서버에 연결할 수 없습니다. 설치형이면 설정의 AI 도우미에서 모델을 다운로드하고, 개발 서버나 시연 서버면 LLM_URL의 서버(Ollama 등)를 켜 두세요.",
+        }
     if names and not model_listed(model, names):
-        return {"available": False, "model": model,
-                "reason": f"모델 {model}이(가) 아직 없습니다. LLM_URL의 서버에 그 모델을 다운로드해 두세요(Ollama면 ollama pull {model})."}
+        return {
+            "available": False,
+            "model": model,
+            "reason": f"모델 {model}이(가) 아직 없습니다. LLM_URL의 서버에 그 모델을 다운로드해 두세요(Ollama면 ollama pull {model}).",
+        }
     return {"available": True, "model": model, "reason": None}
 
 
@@ -143,10 +177,14 @@ def complete(system: str, user: str, *, max_tokens: int = 900) -> str:
         raise
     except urllib.error.HTTPError as error:
         if error.code == 404:
-            raise LLMError(f"모델 {model_name()}이(가) 없습니다. 설정의 AI 도우미에서 모델을 다운로드한 뒤 다시 눌러 주세요.") from None
+            raise LLMError(
+                f"모델 {model_name()}이(가) 없습니다. 설정의 AI 도우미에서 모델을 다운로드한 뒤 다시 눌러 주세요."
+            ) from None
         raise LLMError("AI 도우미 서버가 요청을 거절했습니다. 서버 기록을 확인해 주세요.") from None
-    except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError):
-        raise LLMError("AI 도우미 서버가 응답하지 않습니다. 설정의 AI 도우미에서 상태를 확인하고 다시 눌러 주세요.") from None
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        raise LLMError(
+            "AI 도우미 서버가 응답하지 않습니다. 설정의 AI 도우미에서 상태를 확인하고 다시 눌러 주세요."
+        ) from None
     except Exception:
         raise LLMError("AI 초안을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.") from None
     if not text:

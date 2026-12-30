@@ -13,8 +13,10 @@ from app.services.builtin_assessments import sync_builtin_assessments
 @pytest.fixture(autouse=True)
 def never_touch_the_db(monkeypatch):
     """DB를 지우는 코드까지 가지 못하게 막는다."""
+
     def refuse():
         raise AssertionError("DB를 열기 전에 거절해야 한다")
+
     monkeypatch.setattr(seed, "SessionLocal", refuse)
 
 
@@ -57,10 +59,14 @@ def test_bulk_school_fills_empty_seats_and_keeps_the_demo_home(client, login_as,
     db.commit()
     home = client.get("/api/dashboard", headers=login_as("test@school.kr")).json()
 
-    assert made["owner"] + made["other"] + made["none"] == 600 and db.query(Student).count() == 6 + 600
-    assert len(home["students"]) == 5 + made["owner"] and home["banner"] is None
+    assert made["owner"] + made["other"] + made["none"] == 600
+    assert db.query(Student).count() == 6 + 600
+    assert len(home["students"]) == 5 + made["owner"]
+    assert home["banner"] is None
     assert home["counts"]["unacked_alerts"] == made["check_alerts"] == 8
-    assert {alert.source for alert in db.query(RiskAlert).filter(RiskAlert.acknowledged_at.is_(None))} == {"crisis_item_skipped"}
+    assert {alert.source for alert in db.query(RiskAlert).filter(RiskAlert.acknowledged_at.is_(None))} == {
+        "crisis_item_skipped"
+    }
     assert max(run.started_at.date() for run in db.query(AssessmentRun)) <= today - timedelta(days=3)
     assert min(item.starts_at.date() for item in db.query(ScheduleItem)) >= today + timedelta(days=2)
 
@@ -89,12 +95,18 @@ def bulk_rows(path) -> list[tuple]:
     Base.metadata.create_all(bind=engine)
     with sessionmaker(bind=engine)() as db:
         sync_builtin_assessments(db)
-        owner, other = Counselor(email="a@school.kr", name="가", password_hash="-"), Counselor(email="b@school.kr", name="나", password_hash="-")
+        owner, other = (
+            Counselor(email="a@school.kr", name="가", password_hash="-"),
+            Counselor(email="b@school.kr", name="나", password_hash="-"),
+        )
         db.add_all([owner, other])
         db.flush()
         seed.add_bulk_school(db, owner, other, 40, date(2026, 10, 28))
         db.commit()
-        rows = [(s.display_code, s.name, s.counselor_id, s.concern_group, s.consent_at) for s in db.query(Student).order_by(Student.id)]
+        rows = [
+            (s.display_code, s.name, s.counselor_id, s.concern_group, s.consent_at)
+            for s in db.query(Student).order_by(Student.id)
+        ]
     engine.dispose()
     return rows
 
@@ -117,12 +129,17 @@ def test_demo_school_fills_the_class_lists_and_keeps_the_home_as_it_was(client, 
     home = client.get("/api/dashboard", headers=login_as("test@school.kr")).json()
 
     seats = sum(sum(sizes) for sizes in seed.DEMO_CLASS_SIZES.values())
-    assert made["seats"] == seats == db.query(Student).count() and made["cases"] == 4
+    assert made["seats"] == seats == db.query(Student).count()
+    assert made["cases"] == 4
     assert db.query(Student).filter(Student.counselor_id == me.id).count() == mine_before + made["joined"]
     runs = db.query(AssessmentRun).filter(AssessmentRun.mode == "class").all()
-    assert len(runs) == made["joined"] and all(run.session_id is not None and run.finished_at.date() < today for run in runs)
+    assert len(runs) == made["joined"]
+    assert all(run.session_id is not None and run.finished_at.date() < today for run in runs)
     assert (home["banner"], home["counts"]["unacked_alerts"]) == (before["banner"], before["counts"]["unacked_alerts"])
     assert len(home["students"]) == len(before["students"]) + made["joined"]
-    assert min(item.starts_at.date() for item in db.query(ScheduleItem).filter(ScheduleItem.id > last_item)) >= today + timedelta(days=3)
+    assert min(
+        item.starts_at.date() for item in db.query(ScheduleItem).filter(ScheduleItem.id > last_item)
+    ) >= today + timedelta(days=3)
     theirs = client.get("/api/students/roster", headers=login_as("other@school.kr")).json()
-    assert len(theirs) == seats - mine_before - made["joined"] and all(row["is_mine"] or row["counselor_name"] is None for row in theirs)
+    assert len(theirs) == seats - mine_before - made["joined"]
+    assert all(row["is_mine"] or row["counselor_name"] is None for row in theirs)

@@ -35,6 +35,7 @@ class MissingIn(BaseModel):
 
 class LicenseIn(BaseModel):
     """own: 학교 자체 제작, public: 사용 조건을 확인한 공개 척도, permitted: 서면 허락."""
+
     source: Literal["own", "public", "permitted"] | None = None
     basis: Text = ""  # 사용 조건이나 허락의 근거
     confirmed: bool = False  # 확인 문구에 체크했는지
@@ -121,6 +122,7 @@ class RegistryListOut(BaseModel):
 
 class ImportOut(BaseModel):
     """엑셀에서 읽은 값. 저장하지 않는다."""
+
     name: str | None
     full_name: str | None
     topic: str | None

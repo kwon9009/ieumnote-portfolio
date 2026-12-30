@@ -73,4 +73,5 @@ class SegmentIn(BaseModel):
 
 class SegmentsIn(BaseModel):
     """발화의 개수와 순서는 바꿀 수 없다."""
+
     segments: list[SegmentIn] = Field(max_length=5000)

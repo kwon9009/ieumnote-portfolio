@@ -12,6 +12,7 @@ Long = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 
 class Formulation(BaseModel):
     """사례개념화. 채운 칸만 저장한다."""
+
     personal: Long | None = None  # 인적사항
     route: Long | None = None  # 상담 신청경위
     presenting: Long | None = None  # 주 호소 문제
@@ -29,10 +30,12 @@ class CaseCreate(BaseModel):
 
 class CaseUpdate(BaseModel):
     """보낸 칸만 바뀐다. status를 closed로 보내면 종결한다."""
+
     risk_level: Literal["none", "watch", "elevated", "crisis"] | None = None
     status: Literal["open", "monitoring", "closed"] | None = None
     summary: Summary | None = None  # null이면 그대로 두고, ""이면 비운다
     formulation: Formulation | None = None
+
 
 class CaseDetail(BaseModel):
     id: int

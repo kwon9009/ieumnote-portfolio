@@ -1,4 +1,5 @@
 """체험판에서 막는 요청."""
+
 from starlette.responses import JSONResponse
 
 MESSAGE = "체험판에서는 할 수 없는 작업입니다."

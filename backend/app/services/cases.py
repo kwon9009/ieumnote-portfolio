@@ -1,4 +1,5 @@
 """상담 케이스 만들기. 따로 접수하는 단계 없이, 학생과 한 첫 상담일지가 케이스를 연다."""
+
 from datetime import datetime
 
 from sqlalchemy.orm import Session
@@ -21,8 +22,12 @@ def start_case(db: Session, student: Student, opened_at: datetime | None = None)
     진행 중인 케이스가 있는지는 호출한 쪽에서 확인한다. 놓치더라도 DB 인덱스가 막는다.
     """
     opened = opened_at or now_kst()
-    case = Case(student_id=student.id, opened_at=opened, status="open", risk_level="none", case_no=next_case_no(db, opened))
+    case = Case(
+        student_id=student.id, opened_at=opened, status="open", risk_level="none", case_no=next_case_no(db, opened)
+    )
     db.add(case)
     db.flush()
-    db.query(SessionNote).filter(SessionNote.student_id == student.id, SessionNote.case_id.is_(None)).update({"case_id": case.id}, synchronize_session=False)
+    db.query(SessionNote).filter(SessionNote.student_id == student.id, SessionNote.case_id.is_(None)).update(
+        {"case_id": case.id}, synchronize_session=False
+    )
     return case

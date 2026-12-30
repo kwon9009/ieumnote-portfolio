@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 class SessionCreate(BaseModel):
     """student_ids를 비우면 반 전체를 대상으로 한다."""
+
     assessment_id: str
     grade: int = Field(ge=1, le=6)
     class_no: int = Field(ge=1, le=50)

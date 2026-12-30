@@ -11,7 +11,9 @@ Phone = Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)]
 Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)]
 MAX_GUARDIANS = 5
 # 재학, 전출, 휴학, 면제, 유예, 제적, 자퇴, 퇴학, 졸업(models.ENROLLMENT_STATUSES)
-StudentStatus = Literal["enrolled", "transferred", "on_leave", "exempted", "deferred", "removed", "withdrawn", "expelled", "graduated"]
+StudentStatus = Literal[
+    "enrolled", "transferred", "on_leave", "exempted", "deferred", "removed", "withdrawn", "expelled", "graduated"
+]
 MAX_AGENCIES = 20
 
 
@@ -39,15 +41,19 @@ class Agency(BaseModel):
     def phone_looks_like_a_number(cls, value: str | None) -> str | None:
         return check_phone(value)
 
+
 class CaseSummary(BaseModel):
     """가장 최근 케이스."""
+
     id: int
     status: str  # open | monitoring | closed
     risk_level: str  # crisis | elevated | watch | none
     opened_at: datetime
 
+
 class LatestRunOut(BaseModel):
     """가장 최근 검사. 실시 중이면 점수가 비어 있다."""
+
     id: int
     assessment_name: str
     total_score: int | None
@@ -59,6 +65,7 @@ class LatestRunOut(BaseModel):
 
 class EnrollmentLine(BaseModel):
     """학적 이력 한 줄(학년도마다 하나)."""
+
     school_year: int
     display_code: str  # 예: 1-3-04
     status: StudentStatus
@@ -67,6 +74,7 @@ class EnrollmentLine(BaseModel):
 
 class StudentListItem(BaseModel):
     """학생 목록과 홈의 담당 학생 표에 쓰는 한 줄."""
+
     id: int
     display_code: str  # 학년-반-번호. 예: 2-1-07
     name: str
@@ -84,8 +92,10 @@ class StudentListItem(BaseModel):
     next_schedule_at: datetime | None
     enrollments: list[EnrollmentLine] = []
 
+
 class StudentBrief(BaseModel):
     """다른 응답에 함께 싣는 학생 정보."""
+
     id: int
     display_code: str
     name: str
@@ -99,6 +109,7 @@ class StudentBrief(BaseModel):
 
 class StudentWithCase(StudentBrief):
     """학생을 누르면 가장 최근 케이스로 이동한다."""
+
     case_id: int | None
 
 
@@ -123,6 +134,7 @@ class StudentDetail(StudentBrief):
 
 class RosterItem(BaseModel):
     """명단 한 줄. 열람 기록을 남기지 않으므로 이름과 자리, 담당만 넣는다."""
+
     id: int
     display_code: str
     name: str
@@ -135,6 +147,7 @@ class RosterItem(BaseModel):
 
 class IntakeFields(BaseModel):
     """등록과 수정에서 함께 받는 칸. 보낸 칸만 바뀐다."""
+
     concern_group: Literal["general", "priority"] | None = None  # null이면 해당 없음
     suicide_risk: bool | None = None
     consent_at: date | None = None  # 동의자(consent_by)와 함께 보낸다
@@ -166,6 +179,7 @@ class IntakeFields(BaseModel):
 
 class StudentCreate(IntakeFields):
     """이름과 자리만 필수다. 학년도를 비우면 올해로 등록한다."""
+
     name: str = Field(min_length=1, max_length=30)
     school_year: int | None = Field(default=None, ge=2000, le=2100)
     grade: int = Field(ge=1, le=6)
@@ -184,6 +198,7 @@ class StudentCreate(IntakeFields):
 
 class StudentUpdate(IntakeFields):
     """보낸 칸만 바뀐다."""
+
     name: str | None = Field(default=None, min_length=1, max_length=30)
     school_year: int | None = Field(default=None, ge=2000, le=2100)
     grade: int | None = Field(default=None, ge=1, le=6)
@@ -218,6 +233,7 @@ class CsvConflict(BaseModel):
     - moved: 지난해 자리의 학생이 이미 다른 자리로 옮겼다.
     - occupied: 새 자리에 같은 이름의 학생이 이미 등록돼 있다.
     """
+
     line: int
     display_code: str
     name: str
@@ -228,6 +244,7 @@ class CsvConflict(BaseModel):
 
 class CsvCandidate(BaseModel):
     """확인할 줄의 후보(이름이 같은 지난해 학생)."""
+
     id: int
     name: str
     display_code: str  # 지난해의 자리
@@ -237,6 +254,7 @@ class CsvCandidate(BaseModel):
 
 class CsvPending(BaseModel):
     """같은 학생인지 상담사가 골라야 하는 줄."""
+
     line: int
     name: str
     display_code: str  # 새 자리
@@ -245,6 +263,7 @@ class CsvPending(BaseModel):
 
 class CsvGraduating(BaseModel):
     """새 명단에 없는 지난해 최고 학년 학생의 수."""
+
     school_year: int
     grade: int
     count: int
@@ -252,6 +271,7 @@ class CsvGraduating(BaseModel):
 
 class CsvResult(BaseModel):
     """CSV 일괄 등록 결과. dry_run이면 세어 본 값이다."""
+
     school_years: list[int]  # 등록되는 학년도
     added: int
     skipped: int

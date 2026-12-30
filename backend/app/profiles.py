@@ -5,6 +5,7 @@
 DPAPI로 잠근 값은 PC나 Windows 계정이 바뀌면 풀 수 없어서, 첫 등록 때 복구 코드(DATA_KEY)를 보여 주고 보관하게 한다.
 비밀키 없이도 import할 수 있도록 core/config는 쓰지 않는다.
 """
+
 import json
 import os
 import re
@@ -76,6 +77,7 @@ def _crypt_blob(data: bytes):
 
     class Blob(ctypes.Structure):
         _fields_ = [("cbData", ctypes.wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
     buffer = ctypes.create_string_buffer(data, len(data))
     return Blob(len(data), ctypes.cast(buffer, ctypes.POINTER(ctypes.c_char))), Blob
 
@@ -85,10 +87,13 @@ def protect(data: bytes) -> bytes:
     if not IS_WINDOWS:
         raise NotImplementedError("DPAPI는 윈도에서만")
     import ctypes
+
     blob, Blob = _crypt_blob(data)
     entropy, _ = _crypt_blob(ENTROPY)
     out = Blob()
-    if not ctypes.windll.crypt32.CryptProtectData(ctypes.byref(blob), "ieumnote", ctypes.byref(entropy), None, None, 0x01, ctypes.byref(out)):
+    if not ctypes.windll.crypt32.CryptProtectData(
+        ctypes.byref(blob), "ieumnote", ctypes.byref(entropy), None, None, 0x01, ctypes.byref(out)
+    ):
         raise OSError("비밀키를 잠그지 못했습니다(DPAPI).")
     try:
         return ctypes.string_at(out.pbData, out.cbData)
@@ -100,10 +105,13 @@ def unprotect(data: bytes) -> bytes:
     if not IS_WINDOWS:
         raise NotImplementedError("DPAPI는 윈도에서만")
     import ctypes
+
     blob, Blob = _crypt_blob(data)
     entropy, _ = _crypt_blob(ENTROPY)
     out = Blob()
-    if not ctypes.windll.crypt32.CryptUnprotectData(ctypes.byref(blob), None, ctypes.byref(entropy), None, None, 0x01, ctypes.byref(out)):
+    if not ctypes.windll.crypt32.CryptUnprotectData(
+        ctypes.byref(blob), None, ctypes.byref(entropy), None, None, 0x01, ctypes.byref(out)
+    ):
         raise OSError("비밀키를 풀지 못했습니다. 이 프로필을 만든 윈도 계정으로 로그인했는지 확인하세요.")
     try:
         return ctypes.string_at(out.pbData, out.cbData)
@@ -150,7 +158,20 @@ class Profile:
         return self.folder / "ieumnote.db"
 
     def save(self) -> None:
-        (self.folder / "profile.json").write_text(json.dumps({"name": self.name, "port": self.port, "lan": self.lan, "created_at": self.created_at, "backup_dir": self.backup_dir}, ensure_ascii=False, indent=1), encoding="utf-8")
+        (self.folder / "profile.json").write_text(
+            json.dumps(
+                {
+                    "name": self.name,
+                    "port": self.port,
+                    "lan": self.lan,
+                    "created_at": self.created_at,
+                    "backup_dir": self.backup_dir,
+                },
+                ensure_ascii=False,
+                indent=1,
+            ),
+            encoding="utf-8",
+        )
 
     def secrets(self) -> dict:
         return json.loads(unprotect((self.folder / "secret.bin").read_bytes()).decode("utf-8"))
@@ -163,20 +184,22 @@ class Profile:
         for sub in ("backups", "audio"):
             (self.folder / sub).mkdir(exist_ok=True)
         models_dir().mkdir(parents=True, exist_ok=True)
-        env.update({
-            "DATABASE_URL": "sqlite:///" + self.db_path.resolve().as_posix(),
-            "APP_ENV": "prod",
-            "BACKUP_DIR": self.backup_dir or str(self.folder / "backups"),
-            "AUDIO_DIR": str(self.folder / "audio"),
-            "STT_MODEL_DIR": str(models_dir()),
-            "IEUMNOTE_HOME": str(home_dir()),
-            "IEUMNOTE_PROFILE": self.slug,
-            "IEUMNOTE_ROOT": str(root_dir()),
-            "IEUMNOTE_PYTHON": str(python_exe()),
-            "IEUMNOTE_PORT": str(self.port),
-            "PYTHONUTF8": "1",
-            "PYTHONDONTWRITEBYTECODE": "1",
-        })
+        env.update(
+            {
+                "DATABASE_URL": "sqlite:///" + self.db_path.resolve().as_posix(),
+                "APP_ENV": "prod",
+                "BACKUP_DIR": self.backup_dir or str(self.folder / "backups"),
+                "AUDIO_DIR": str(self.folder / "audio"),
+                "STT_MODEL_DIR": str(models_dir()),
+                "IEUMNOTE_HOME": str(home_dir()),
+                "IEUMNOTE_PROFILE": self.slug,
+                "IEUMNOTE_ROOT": str(root_dir()),
+                "IEUMNOTE_PYTHON": str(python_exe()),
+                "IEUMNOTE_PORT": str(self.port),
+                "PYTHONUTF8": "1",
+                "PYTHONDONTWRITEBYTECODE": "1",
+            }
+        )
         if dist_dir().is_dir():  # 빌드한 화면이 없으면 API만 켠다
             env["FRONTEND_DIST"] = str(dist_dir())
         else:
@@ -193,12 +216,25 @@ def list_profiles() -> list[Profile]:
 
 def find_profile(slug: str) -> Profile | None:
     folder = profiles_dir() / slug
-    return Profile(folder) if slug and "/" not in slug and "\\" not in slug and (folder / "profile.json").is_file() else None
+    return (
+        Profile(folder)
+        if slug and "/" not in slug and "\\" not in slug and (folder / "profile.json").is_file()
+        else None
+    )
 
 
 def run_backend(args: list[str], env: dict, *, timeout: int = 600) -> subprocess.CompletedProcess:
-    return subprocess.run([str(python_exe()), *args], cwd=backend_dir(), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
-                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return subprocess.run(
+        [str(python_exe()), *args],
+        cwd=backend_dir(),
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
 
 
 def new_folder(name: str, keys: dict) -> Profile:
@@ -212,8 +248,19 @@ def new_folder(name: str, keys: dict) -> Profile:
         suffix += 1
     folder.mkdir(parents=True)
     (folder / "secret.bin").write_bytes(protect(json.dumps(keys).encode("utf-8")))
-    (folder / "profile.json").write_text(json.dumps({"name": name.strip(), "port": free_port(taken=taken), "lan": False, "created_at": datetime.now().isoformat(timespec="seconds")},
-                                                    ensure_ascii=False, indent=1), encoding="utf-8")
+    (folder / "profile.json").write_text(
+        json.dumps(
+            {
+                "name": name.strip(),
+                "port": free_port(taken=taken),
+                "lan": False,
+                "created_at": datetime.now().isoformat(timespec="seconds"),
+            },
+            ensure_ascii=False,
+            indent=1,
+        ),
+        encoding="utf-8",
+    )
     return Profile(folder)
 
 
@@ -226,7 +273,9 @@ def import_profile(name: str, code: str, db_file: Path) -> Profile:
     """다른 PC에서 옮겨 온 DB와 복구 코드로 학교를 만든다. 코드가 그 DB의 키인지 먼저 확인한다."""
     code = code.strip()
     if not RECOVERY_CODE.match(code):
-        raise ValueError("복구 코드 모양이 아닙니다(영문, 숫자, 붙임표(-), 밑줄(_)로 43자). 적어 둔 코드를 그대로 넣어 주세요.")
+        raise ValueError(
+            "복구 코드 모양이 아닙니다(영문, 숫자, 붙임표(-), 밑줄(_)로 43자). 적어 둔 코드를 그대로 넣어 주세요."
+        )
     db_file = Path(db_file)
     if not db_file.is_file():
         raise ValueError("DB 파일(ieumnote.db)을 찾을 수 없습니다.")
@@ -239,7 +288,9 @@ def import_profile(name: str, code: str, db_file: Path) -> Profile:
             raise RuntimeError("표를 맞추지 못했습니다(alembic): " + (done.stderr or done.stdout)[-800:])
         done = run_backend(["-m", "app.check_encryption"], env)
         if done.returncode not in (0, 2):  # 2는 암호문이 없는 빈 DB라 키를 확인할 수 없다는 뜻
-            raise RuntimeError("복구 코드가 이 DB의 키가 아닙니다. 그 학교를 만들 때 적어 둔 복구 코드와 그 학교의 ieumnote.db인지 확인하세요.")
+            raise RuntimeError(
+                "복구 코드가 이 DB의 키가 아닙니다. 그 학교를 만들 때 적어 둔 복구 코드와 그 학교의 ieumnote.db인지 확인하세요."
+            )
     except Exception:
         shutil.rmtree(profile.folder, ignore_errors=True)  # 실패하면 만들던 폴더를 지운다
         raise
@@ -361,6 +412,7 @@ def removable_drives() -> list[dict]:
         return []
     import ctypes
     import string
+
     found = []
     mask = ctypes.windll.kernel32.GetLogicalDrives()
     for index, letter in enumerate(string.ascii_uppercase):

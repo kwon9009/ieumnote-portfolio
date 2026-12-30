@@ -11,12 +11,17 @@ LAYOUTS: dict[str, tuple[str, ...]] = {"htp": ("combined", "separate"), "kfd": (
 # 사후질문은 종이 수와 상관없이 그림 대상마다 묻는다
 INQUIRY_PARTS: dict[str, tuple[str, ...]] = {"htp": ("house", "tree", "person1", "person2"), "kfd": ("family",)}
 # 그림 이미지는 종이마다 한 장
-IMAGE_PARTS: dict[str, tuple[str, ...]] = {"combined": ("combined",), "separate": ("house", "tree", "person1", "person2"), "single": ("family",)}
+IMAGE_PARTS: dict[str, tuple[str, ...]] = {
+    "combined": ("combined",),
+    "separate": ("house", "tree", "person1", "person2"),
+    "single": ("family",),
+}
 TEXT_MAX = 4000
 
 
 class DrawingRecordIn(BaseModel):
     """검사 종류(kind)는 고칠 때 바꿀 수 없다."""
+
     kind: Kind
     tested_on: date
     minutes: int | None = Field(default=None, ge=1, le=600)  # 분
@@ -39,6 +44,7 @@ class DrawingRecordIn(BaseModel):
 
 class DrawingImageOut(BaseModel):
     """그림의 정보. 이미지는 /api/drawing-images/{id}에서 따로 받는다."""
+
     id: int
     part: str
     content_type: str

@@ -8,6 +8,7 @@ Revision ID: f2a3b4c5d6e7
 Revises: e1f2a3b4c5d6
 Create Date: 2026-10-31
 """
+
 from datetime import datetime
 from typing import Sequence, Union
 
@@ -18,8 +19,8 @@ from app.core import crypto
 from app.core.clock import school_year_of
 
 # revision identifiers, used by Alembic.
-revision: str = 'f2a3b4c5d6e7'
-down_revision: Union[str, Sequence[str], None] = 'e1f2a3b4c5d6'
+revision: str = "f2a3b4c5d6e7"
+down_revision: Union[str, Sequence[str], None] = "e1f2a3b4c5d6"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -47,16 +48,27 @@ def upgrade() -> None:
         if name not in existing:
             op.add_column("session_notes", column)
 
-    rows = conn.execute(sa.text(
-        "SELECT n.id, n.held_at, s.school_year, s.grade, s.class_no FROM session_notes n "
-        "LEFT JOIN cases c ON c.id = n.case_id LEFT JOIN students s ON s.id = c.student_id WHERE n.neis_type IS NULL ORDER BY n.id"
-    )).fetchall()
+    rows = conn.execute(
+        sa.text(
+            "SELECT n.id, n.held_at, s.school_year, s.grade, s.class_no FROM session_notes n "
+            "LEFT JOIN cases c ON c.id = n.case_id LEFT JOIN students s ON s.id = c.student_id WHERE n.neis_type IS NULL ORDER BY n.id"
+        )
+    ).fetchall()
     for note_id, held_at, school_year, grade, class_no in rows:
         year = _school_year(held_at)
         same_year = year is not None and year == school_year
-        conn.execute(sa.text("UPDATE session_notes SET neis_type = :token, school_year = :year, grade = :grade, class_no = :class_no WHERE id = :id"),
-                     {"token": crypto.encrypt(crypto.pack(None, NEIS_TYPE_BLOCK), NEIS_TYPE_AAD), "id": note_id,
-                      "year": year, "grade": grade if same_year else None, "class_no": class_no if same_year else None})
+        conn.execute(
+            sa.text(
+                "UPDATE session_notes SET neis_type = :token, school_year = :year, grade = :grade, class_no = :class_no WHERE id = :id"
+            ),
+            {
+                "token": crypto.encrypt(crypto.pack(None, NEIS_TYPE_BLOCK), NEIS_TYPE_AAD),
+                "id": note_id,
+                "year": year,
+                "grade": grade if same_year else None,
+                "class_no": class_no if same_year else None,
+            },
+        )
 
 
 def downgrade() -> None:
@@ -78,7 +90,9 @@ def _check_key(conn) -> None:
         try:
             crypto.decrypt(token, f"{table}.{column}")
         except crypto.DecryptError:
-            raise RuntimeError(f"풀 수 없는 암호문이 있어 아무것도 바꾸지 않았습니다({table}.{column}). .env의 DATA_KEY가 이 DB를 암호화할 때의 키인지 확인하세요.") from None
+            raise RuntimeError(
+                f"풀 수 없는 암호문이 있어 아무것도 바꾸지 않았습니다({table}.{column}). .env의 DATA_KEY가 이 DB를 암호화할 때의 키인지 확인하세요."
+            ) from None
         return
 
 

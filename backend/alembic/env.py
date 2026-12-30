@@ -1,10 +1,8 @@
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config, event
-from sqlalchemy import pool
+from sqlalchemy import engine_from_config, event, pool
 
 from alembic import context
-
 from app import models  # noqa: F401  (Base.metadata에 테이블을 등록한다)
 from app.core.config import DATABASE_URL
 from app.core.encrypted_types import EncryptedType
@@ -85,13 +83,15 @@ def run_migrations_online() -> None:
         hide_parameters=True,  # 오류 문구에 학생 기록이 나오지 않게 한다
     )
     if connectable.dialect.name == "sqlite":
+
         @event.listens_for(connectable, "connect")
         def secure_delete(dbapi_connection, _record):
             dbapi_connection.execute("PRAGMA secure_delete=ON")  # 고친 줄의 이전 값도 파일에서 지운다
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata,
+            connection=connection,
+            target_metadata=target_metadata,
             render_as_batch=True,
             compare_type=compare_type,
         )

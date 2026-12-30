@@ -24,6 +24,7 @@ class RunCreate(BaseModel):
 
 class RunOut(BaseModel):
     """점수와 위기 여부는 넣지 않는다."""
+
     id: int
     student_id: int
     assessment_id: str
@@ -39,12 +40,14 @@ class FormOption(BaseModel):
 
 class FormFollowup(BaseModel):
     """values 중 하나를 골랐을 때 보이는 추가 질문."""
+
     values: list[int]
     label: str
 
 
 class FormItem(BaseModel):
     """학생에게 보이는 문항. 위기 문항인지는 넣지 않는다."""
+
     no: int
     text: str
     options: list[FormOption] | None = None  # 이 문항에만 쓰는 보기
@@ -53,6 +56,7 @@ class FormItem(BaseModel):
 
 class FormAnswer(BaseModel):
     """이미 저장한 답. 새로고침한 뒤 이어서 답할 때 쓴다."""
+
     no: int
     value: int | None  # 건너뛰었으면 null
     skipped: bool
@@ -61,6 +65,7 @@ class FormAnswer(BaseModel):
 
 class FormGate(BaseModel):
     """문항보다 먼저 묻는 질문. continue_values에 없는 답이면 문항을 묻지 않고 마친다."""
+
     text: str
     continue_values: list[int]
     value: int | None = None
@@ -72,6 +77,7 @@ class GateIn(BaseModel):
 
 class RunForm(BaseModel):
     """학생 화면에 보낼 문항. 점수 구간과 위기 규칙은 넣지 않는다."""
+
     run_id: int
     instruction: str
     options: list[FormOption]
@@ -82,6 +88,7 @@ class RunForm(BaseModel):
 
 class AnswerIn(BaseModel):
     """value와 skipped 중 하나만 보낸다."""
+
     value: StrictInt | None = None  # 글자나 true/false는 받지 않는다
     skipped: StrictBool = False
     note: str | None = Field(default=None, max_length=200)
@@ -105,6 +112,7 @@ class AssessmentBrief(BaseModel):
 
 class PastChoiceOut(BaseModel):
     """바뀌기 전 답."""
+
     value: int | None
     label: str | None
     skipped: bool
@@ -160,6 +168,7 @@ class AlertOut(BaseModel):
 
 class RunDetail(BaseModel):
     """상담사가 보는 검사 결과."""
+
     id: int
     student: StudentWithCase
     assessment: AssessmentBrief
@@ -181,6 +190,7 @@ class RunDetail(BaseModel):
 
 class RunSummary(BaseModel):
     """검사 이력의 한 줄. 문항별 응답은 넣지 않는다."""
+
     id: int
     assessment: AssessmentBrief
     mode: str

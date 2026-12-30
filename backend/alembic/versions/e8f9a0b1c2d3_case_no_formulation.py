@@ -8,6 +8,7 @@ Revision ID: e8f9a0b1c2d3
 Revises: d7e8f9a0b1c2
 Create Date: 2026-11-03
 """
+
 from datetime import datetime
 from typing import Sequence, Union
 
@@ -15,8 +16,8 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = 'e8f9a0b1c2d3'
-down_revision: Union[str, Sequence[str], None] = 'd7e8f9a0b1c2'
+revision: str = "e8f9a0b1c2d3"
+down_revision: Union[str, Sequence[str], None] = "d7e8f9a0b1c2"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -56,14 +57,22 @@ def upgrade() -> None:
             continue
         year = school_year_of(opened_at)
         counters[year] = counters.get(year, 0) + 1
-        conn.execute(sa.text("UPDATE cases SET case_no = :no WHERE id = :id"), {"no": f"{year}-{counters[year]:03d}", "id": _id})
+        conn.execute(
+            sa.text("UPDATE cases SET case_no = :no WHERE id = :id"), {"no": f"{year}-{counters[year]:03d}", "id": _id}
+        )
 
 
 def downgrade() -> None:
     conn = op.get_bind()
-    written = conn.execute(sa.text("SELECT (SELECT COUNT(*) FROM cases WHERE formulation IS NOT NULL) + (SELECT COUNT(*) FROM students WHERE memo IS NOT NULL)")).scalar()
+    written = conn.execute(
+        sa.text(
+            "SELECT (SELECT COUNT(*) FROM cases WHERE formulation IS NOT NULL) + (SELECT COUNT(*) FROM students WHERE memo IS NOT NULL)"
+        )
+    ).scalar()
     if written:
-        raise RuntimeError(f"사례개념화나 메모가 적힌 줄이 {written}건 있어 되돌릴 수 없습니다. 앱에서 비운 뒤 다시 내리세요.")
+        raise RuntimeError(
+            f"사례개념화나 메모가 적힌 줄이 {written}건 있어 되돌릴 수 없습니다. 앱에서 비운 뒤 다시 내리세요."
+        )
     with op.batch_alter_table("cases") as batch:
         batch.drop_constraint("uq_cases_case_no", type_="unique")
         batch.drop_column("formulation")

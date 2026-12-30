@@ -6,6 +6,7 @@
 3. 새 줄의 id는 시각으로 만든다. 인스턴스마다 1씩 늘리면 서로 다른 줄이 같은 id를 갖는다.
 같은 줄을 양쪽에서 고쳤으면 나중 것만 남는다.
 """
+
 import sqlite3
 import threading
 import time
@@ -35,8 +36,15 @@ def number_new_rows(session, _context, _rows) -> None:
 
 def key_columns(db: sqlite3.Connection) -> dict[str, list[str]]:
     """테이블별 기본 키 칸들."""
-    names = [name for (name,) in db.execute("SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT IN ('row_times', 'alembic_version') AND name NOT LIKE 'sqlite%'")]
-    return {name: [column[1] for column in db.execute(f'PRAGMA main.table_info("{name}")') if column[5]] for name in names}
+    names = [
+        name
+        for (name,) in db.execute(
+            "SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT IN ('row_times', 'alembic_version') AND name NOT LIKE 'sqlite%'"
+        )
+    ]
+    return {
+        name: [column[1] for column in db.execute(f'PRAGMA main.table_info("{name}")') if column[5]] for name in names
+    }
 
 
 def key_of(columns: list[str], row: str = "") -> str:
@@ -49,7 +57,9 @@ def watch_rows(file: Path) -> None:
     with closing(sqlite3.connect(file, isolation_level=None)) as db:
         db.execute(FAST)
         db.execute("BEGIN")
-        db.execute("CREATE TABLE row_times (name TEXT, row_key TEXT, at INTEGER, PRIMARY KEY (name, row_key)) WITHOUT ROWID")
+        db.execute(
+            "CREATE TABLE row_times (name TEXT, row_key TEXT, at INTEGER, PRIMARY KEY (name, row_key)) WITHOUT ROWID"
+        )
         for name, columns in key_columns(db).items():
             for change, row in (("INSERT", "NEW."), ("UPDATE", "NEW."), ("DELETE", "OLD.")):
                 key = key_of(columns, row)

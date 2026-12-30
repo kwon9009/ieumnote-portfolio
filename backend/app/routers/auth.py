@@ -1,17 +1,25 @@
 """로그인 API. 로그인과 실패, 로그아웃은 접속기록에 남긴다."""
+
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from ..core import login_guard, pin_guard
+from ..core import keywrap, login_guard, pin_guard
 from ..core.config import PIN_MAX_FAILURES, SESSION_MAX_MINUTES, TRIAL
 from ..core.request_context import current_client_ip
-from ..core import keywrap
-from ..core.security import DUMMY_HASH, create_access_token, create_lock_token, decode_access_token_payload, decode_lock_token, session_started_at, verify_password
+from ..core.security import (
+    DUMMY_HASH,
+    create_access_token,
+    create_lock_token,
+    decode_access_token_payload,
+    decode_lock_token,
+    session_started_at,
+    verify_password,
+)
 from ..database import get_db
 from ..deps import get_current_counselor, oauth2_scheme
 from ..models import AuditLog, Counselor
@@ -22,8 +30,15 @@ router = APIRouter()
 
 def record(db: Session, action: str, counselor: Counselor | None, detail: str | None = None) -> None:
     """접속기록을 남긴다. IP는 AuditLog의 기본값이 요청에서 채운다."""
-    db.add(AuditLog(counselor_id=counselor.id if counselor else None, action=action, target_type="counselor",
-                    target_id=counselor.id if counselor else None, detail=detail))
+    db.add(
+        AuditLog(
+            counselor_id=counselor.id if counselor else None,
+            action=action,
+            target_type="counselor",
+            target_id=counselor.id if counselor else None,
+            detail=detail,
+        )
+    )
     db.commit()
 
 
@@ -48,9 +63,11 @@ def login(
     email = form.username.strip().lower()
     if login_guard.is_locked(email):
         seconds = login_guard.retry_after(email)
-        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                            detail=f"로그인 시도가 너무 많습니다. {max(1, -(-seconds // 60))}분 뒤에 다시 시도하세요.",
-                            headers={"Retry-After": str(seconds)})
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"로그인 시도가 너무 많습니다. {max(1, -(-seconds // 60))}분 뒤에 다시 시도하세요.",
+            headers={"Retry-After": str(seconds)},
+        )
     counselor = db.query(Counselor).filter(Counselor.email == email).first()
 
     # 없는 이메일이어도 해시를 한 번 계산한다. 응답 시간으로 가입 여부를 알 수 없게 하기 위해서다
@@ -123,10 +140,15 @@ def unlock(body: UnlockIn, db: Annotated[Session, Depends(get_db)]):
     """
     payload = decode_lock_token(body.lock_token)
     if payload is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="잠금 표가 없거나 만료되었습니다. 비밀번호로 로그인하세요.")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="잠금 표가 없거나 만료되었습니다. 비밀번호로 로그인하세요."
+        )
     jti = payload["jti"]
     if pin_guard.is_burned(jti):
-        raise HTTPException(status_code=status.HTTP_423_LOCKED, detail="이 잠금은 더 이상 PIN으로 풀 수 없습니다. 비밀번호로 로그인하세요.")
+        raise HTTPException(
+            status_code=status.HTTP_423_LOCKED,
+            detail="이 잠금은 더 이상 PIN으로 풀 수 없습니다. 비밀번호로 로그인하세요.",
+        )
     counselor = db.get(Counselor, int(payload["sub"]))
     if counselor is None or counselor.pin_hash is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="PIN이 없습니다. 비밀번호로 로그인하세요.")
@@ -135,13 +157,19 @@ def unlock(body: UnlockIn, db: Annotated[Session, Depends(get_db)]):
         if login_guard.may_record_failure(current_client_ip()):
             record(db, "login_failed", counselor, detail="pin")
         if count >= PIN_MAX_FAILURES:
-            raise HTTPException(status_code=status.HTTP_423_LOCKED, detail=f"PIN을 {PIN_MAX_FAILURES}번 틀렸습니다. 비밀번호로 로그인하세요.")
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
-                            detail=f"PIN이 맞지 않습니다. {PIN_MAX_FAILURES - count}번 더 틀리면 비밀번호로만 풀 수 있습니다.")
+            raise HTTPException(
+                status_code=status.HTTP_423_LOCKED,
+                detail=f"PIN을 {PIN_MAX_FAILURES}번 틀렸습니다. 비밀번호로 로그인하세요.",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"PIN이 맞지 않습니다. {PIN_MAX_FAILURES - count}번 더 틀리면 비밀번호로만 풀 수 있습니다.",
+        )
     pin_guard.burn(jti, payload["exp"])
     token = create_access_token(counselor.id, auth_time=session_started_at(payload))
     record(db, "login", counselor, detail="pin")
     return {"access_token": token, "token_type": "bearer"}
+
 
 @router.post("/auth/refresh", response_model=TokenOut)
 def refresh(
@@ -153,8 +181,12 @@ def refresh(
     비밀번호로 로그인한 지 SESSION_MAX_MINUTES가 지났으면 401. 유출된 토큰을 계속 갱신할 수 없게 하기 위해서다.
     """
     started = session_started_at(decode_access_token_payload(token) or {})
-    if datetime.now(timezone.utc) >= started + timedelta(minutes=SESSION_MAX_MINUTES):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="로그인이 필요합니다.", headers={"WWW-Authenticate": "Bearer"})
+    if datetime.now(UTC) >= started + timedelta(minutes=SESSION_MAX_MINUTES):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="로그인이 필요합니다.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return {"access_token": create_access_token(counselor.id, auth_time=started), "token_type": "bearer"}
 
 

@@ -2,6 +2,7 @@
 
 스레드에서 받고, 화면은 /api/system/state를 2초마다 불러 진행률을 보여 준다.
 """
+
 import threading
 import time
 import urllib.request
@@ -25,7 +26,14 @@ class Job:
         self._lock = threading.Lock()
 
     def snapshot(self) -> dict:
-        return {"running": self.running, "progress": self.progress, "message": self.message, "error": self.error, "done": self.done, "target": self.target}
+        return {
+            "running": self.running,
+            "progress": self.progress,
+            "message": self.message,
+            "error": self.error,
+            "done": self.done,
+            "target": self.target,
+        }
 
     def start(self, target, *args) -> bool:
         """스레드에서 실행한다. 이미 실행 중이면 False."""
@@ -88,7 +96,13 @@ def stt_selected() -> str:
 
 def stt_state() -> dict:
     chosen = stt_selected()
-    return {"model": chosen, "ready": engine.stt_ready(chosen), "selected": chosen, "models": engine.stt_models(), "job": stt_job.snapshot()}
+    return {
+        "model": chosen,
+        "ready": engine.stt_ready(chosen),
+        "selected": chosen,
+        "models": engine.stt_models(),
+        "job": stt_job.snapshot(),
+    }
 
 
 def stt_download(job: Job, name: str) -> None:
@@ -100,6 +114,7 @@ def stt_download(job: Job, name: str) -> None:
         job.message = "이미 있습니다."
         return
     import huggingface_hub
+
     target.mkdir(parents=True, exist_ok=True)
     expected = row["size"]
     job.message = f"{row['label']} 모델 다운로드 중… ({expected / 2**30:.1f}GB)"
@@ -110,9 +125,14 @@ def stt_download(job: Job, name: str) -> None:
             got = folder_size(target)
             job.progress = min(99, int(got * 100 / expected))
             job.message = f"{row['label']} 모델 다운로드 중… {got / 2**20:.0f}MB / 약 {expected / 2**20:.0f}MB"
+
     threading.Thread(target=watch, daemon=True).start()
     try:
-        huggingface_hub.snapshot_download(row["repo"], local_dir=str(target), allow_patterns=["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"])
+        huggingface_hub.snapshot_download(
+            row["repo"],
+            local_dir=str(target),
+            allow_patterns=["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"],
+        )
     finally:
         finished.set()
     if not (target / "model.bin").is_file():
@@ -126,7 +146,13 @@ def start_stt_download(name: str | None = None) -> bool:
 
 def ai_state() -> dict:
     status = llm.status()
-    return {**engine.state(), "ready": bool(status["available"]), "model": status.get("model") or "", "reason": status.get("reason"), "job": llm_job.snapshot()}
+    return {
+        **engine.state(),
+        "ready": bool(status["available"]),
+        "model": status.get("model") or "",
+        "reason": status.get("reason"),
+        "job": llm_job.snapshot(),
+    }
 
 
 def llm_download(job: Job, key: str, start_engine: bool = True) -> None:
@@ -148,7 +174,9 @@ def llm_download(job: Job, key: str, start_engine: bool = True) -> None:
             size, head = 0, b""
         if size != row["size"] or head != engine.GGUF_MAGIC:
             target.unlink(missing_ok=True)
-            raise RuntimeError("다운로드한 모델 파일이 온전하지 않습니다(크기, 형식). 인터넷 연결을 확인하고 다시 눌러 주세요.")
+            raise RuntimeError(
+                "다운로드한 모델 파일이 온전하지 않습니다(크기, 형식). 인터넷 연결을 확인하고 다시 눌러 주세요."
+            )
         job.message = f"{row['label']} 모델을 다운로드했습니다."
     chosen = engine.selected()
     if chosen["llm"] is None or not engine.model_ready(chosen["llm"]):
@@ -160,7 +188,9 @@ def llm_download(job: Job, key: str, start_engine: bool = True) -> None:
             if not engine.loading():
                 break
             time.sleep(0.5)
-        job.message = f"{row['label']} 모델을 다운로드했습니다. " + ("AI 엔진이 켜졌습니다." if engine.running() else (engine.last_error() or "AI 엔진이 아직 뜨지 않았습니다."))
+        job.message = f"{row['label']} 모델을 다운로드했습니다. " + (
+            "AI 엔진이 켜졌습니다." if engine.running() else (engine.last_error() or "AI 엔진이 아직 뜨지 않았습니다.")
+        )
 
 
 def start_llm_download(key: str) -> bool:

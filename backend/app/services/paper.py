@@ -4,6 +4,7 @@
 사진은 네 귀퉁이의 ArUco 마커로 평평하게 편 뒤, 동그라미 안이 얼마나 어두운지로 고른 보기를 찾는다.
 사진은 저장하지 않는다.
 """
+
 import base64
 from dataclasses import dataclass
 
@@ -55,10 +56,14 @@ class SheetError(ValueError):
 def is_printable(definition: dict) -> bool:
     """인쇄용 검사지를 만들 수 있는 검사인지. 사용 조건을 확인했고(print_allowed) 한 장에 들어가야 한다."""
     items = definition.get("items", [])
-    return (definition.get("print_allowed") is True and isinstance(definition.get("print_marker_id"), int)
-            # 문항마다 보기가 다른 검사는 이 양식으로 그릴 수 없다
-            and not any(item.get("options") for item in items)
-            and len(items) <= MAX_ITEMS and first_row_top(definition) + row_height(definition) * len(items) <= ROWS_BOTTOM)
+    return (
+        definition.get("print_allowed") is True
+        and isinstance(definition.get("print_marker_id"), int)
+        # 문항마다 보기가 다른 검사는 이 양식으로 그릴 수 없다
+        and not any(item.get("options") for item in items)
+        and len(items) <= MAX_ITEMS
+        and first_row_top(definition) + row_height(definition) * len(items) <= ROWS_BOTTOM
+    )
 
 
 def has_interview_sheet(definition: dict) -> bool:
@@ -77,14 +82,21 @@ def interview_sheet(definition: dict) -> dict:
     items = []
     for item in definition["items"]:
         followup = item.get("followup") or {}
-        items.append({
-            "no": item["no"],
-            "text": item["text"],
-            "options": [
-                {"label": option["label"], "followup": followup.get("label") if option["value"] in (followup.get("values") or []) else None}
-                for option in options_of(definition, item["no"])
-            ],
-        })
+        items.append(
+            {
+                "no": item["no"],
+                "text": item["text"],
+                "options": [
+                    {
+                        "label": option["label"],
+                        "followup": followup.get("label")
+                        if option["value"] in (followup.get("values") or [])
+                        else None,
+                    }
+                    for option in options_of(definition, item["no"])
+                ],
+            }
+        )
     return {
         "assessment_id": definition["id"],
         "title": sheet["title"],
@@ -149,7 +161,11 @@ def text_width(definition: dict) -> float:
 def row_height(definition: dict) -> float:
     """문항 줄의 높이(mm)."""
     width = text_width(definition) - 2.0  # index.css의 .sheet-item padding-right
-    lines = max(_wrapped_lines(f"{item['no']}. {item['text']}", width, ITEM_UNIT) for item in definition["items"]) if definition.get("items") else 1
+    lines = (
+        max(_wrapped_lines(f"{item['no']}. {item['text']}", width, ITEM_UNIT) for item in definition["items"])
+        if definition.get("items")
+        else 1
+    )
     return max(ROW_H, round(lines * ITEM_LINE + ROW_PAD, 1))
 
 
@@ -192,7 +208,13 @@ def sheet_layout(definition: dict) -> dict:
         "page_width": PAGE_W,
         "page_height": PAGE_H,
         "markers": [
-            {"id": marker_id, "x": cx - MARKER / 2, "y": cy - MARKER / 2, "size": MARKER, "bits": marker_bits(marker_id)}
+            {
+                "id": marker_id,
+                "x": cx - MARKER / 2,
+                "y": cy - MARKER / 2,
+                "size": MARKER,
+                "bits": marker_bits(marker_id),
+            }
             for marker_id, (cx, cy) in zip(marker_ids(definition), _marker_centers())
         ],
         "options": [{"value": option["value"], "label": option["label"], "x": x} for option, x in zip(options, xs)],
@@ -203,7 +225,10 @@ def sheet_layout(definition: dict) -> dict:
         "header_height": header_height(definition),
         "row_height": row_h,
         "row_top": top,
-        "items": [{"no": item["no"], "text": item["text"], "y": round(top + row_h * index + row_h / 2, 2)} for index, item in enumerate(definition["items"])],
+        "items": [
+            {"no": item["no"], "text": item["text"], "y": round(top + row_h * index + row_h / 2, 2)}
+            for index, item in enumerate(definition["items"])
+        ],
         "template_version": TEMPLATE_VERSION,
     }
 
@@ -211,6 +236,7 @@ def sheet_layout(definition: dict) -> dict:
 @dataclass
 class Reading:
     """사진 한 장의 판독 결과."""
+
     assessment_id: str
     answers: list[dict]  # {"no", "value", "status": "read" | "blank" | "unclear", "fills"}
     image: str  # 평평하게 편 검사지(JPEG, base64)
@@ -248,10 +274,10 @@ def _fill_of(warped: np.ndarray, cx: float, cy: float, paper: float) -> float:
     radius = BUBBLE_R * SAMPLE_R * PX_PER_MM
     x, y = round(cx * PX_PER_MM), round(cy * PX_PER_MM)
     size = round(radius)
-    patch = warped[max(y - size, 0):y + size + 1, max(x - size, 0):x + size + 1]
-    ys, xs = np.ogrid[-size:size + 1, -size:size + 1]
+    patch = warped[max(y - size, 0) : y + size + 1, max(x - size, 0) : x + size + 1]
+    ys, xs = np.ogrid[-size : size + 1, -size : size + 1]
     mask = (xs * xs + ys * ys) <= radius * radius
-    mask = mask[:patch.shape[0], :patch.shape[1]]
+    mask = mask[: patch.shape[0], : patch.shape[1]]
     inside = patch[mask]
     if inside.size == 0:
         return 0.0
@@ -267,7 +293,9 @@ def read_sheet(data: bytes, definitions: list[dict]) -> Reading:
         if not found:
             raise SheetError("검사지의 네 귀퉁이 표식을 찾지 못했습니다. 종이 전체가 들어가게, 그늘 없이 찍어 주세요.")
         if len(found) >= 4 and all(marker_id in RETIRED_MARKER_IDS for marker_id in found):
-            raise SheetError("지난 판(v2까지)으로 인쇄한 검사지입니다. 문항 자리가 달라 읽을 수 없으니 새로 인쇄한 검사지로 실시해 주세요.")
+            raise SheetError(
+                "지난 판(v2까지)으로 인쇄한 검사지입니다. 문항 자리가 달라 읽을 수 없으니 새로 인쇄한 검사지로 실시해 주세요."
+            )
         raise SheetError(f"네 귀퉁이 표식이 다 보이게 찍어 주세요. (찾은 표식 {len(found)}개)")
 
     source = np.float32([found[marker_id] for marker_id in marker_ids(definition)])
@@ -292,9 +320,19 @@ def read_sheet(data: bytes, definitions: list[dict]) -> Reading:
             status, value = "unclear", None
         else:
             status, value = "read", layout["options"][best]["value"]
-        answers.append({"no": item["no"], "value": value, "status": status, "fills": [round(fill, 2) for fill in fills]})
+        answers.append(
+            {"no": item["no"], "value": value, "status": status, "fills": [round(fill, 2) for fill in fills]}
+        )
         for option in layout["options"]:
-            marks.append({"no": item["no"], "value": option["value"], "x": option["x"] * PX_PER_MM, "y": item["y"] * PX_PER_MM, "r": BUBBLE_R * PX_PER_MM})
+            marks.append(
+                {
+                    "no": item["no"],
+                    "value": option["value"],
+                    "x": option["x"] * PX_PER_MM,
+                    "y": item["y"] * PX_PER_MM,
+                    "r": BUBBLE_R * PX_PER_MM,
+                }
+            )
 
     ok, encoded = cv2.imencode(".jpg", warped, [cv2.IMWRITE_JPEG_QUALITY, 70])
     if not ok:

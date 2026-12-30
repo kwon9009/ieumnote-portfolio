@@ -1,7 +1,6 @@
 import pytest
-from sqlalchemy.exc import IntegrityError
-
 from sqlalchemy import delete
+from sqlalchemy.exc import IntegrityError
 
 from app.core.clock import now_kst
 from app.models import AssessmentRun, Student

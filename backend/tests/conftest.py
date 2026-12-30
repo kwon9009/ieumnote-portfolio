@@ -1,4 +1,5 @@
 """테스트에 함께 쓰는 fixture."""
+
 import os
 import secrets
 import tempfile
@@ -17,9 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
-from app.core import login_guard
-from app.core import pin_guard
-from app.core import restore_mark
+from app.core import login_guard, pin_guard, restore_mark
 from app.core.clock import current_school_year
 from app.core.security import hash_password
 from app.database import Base, get_db, make_engine
@@ -82,14 +81,26 @@ def add_test_data(db):
 
     def student(seat, name, counselor):  # seat는 '2-1-07' 형식
         grade, class_no, number = (int(part) for part in seat.split("-"))
-        s = Student(name=name, school_year=current_school_year(), grade=grade, class_no=class_no, number=number, counselor_id=counselor.id)
+        s = Student(
+            name=name,
+            school_year=current_school_year(),
+            grade=grade,
+            class_no=class_no,
+            number=number,
+            counselor_id=counselor.id,
+        )
         db.add(s)
         db.flush()
         return s
 
     def case(s, risk, status, opened, closed=None):
-        c = Case(student_id=s.id, risk_level=risk, status=status, opened_at=datetime.fromisoformat(opened),
-                 closed_at=datetime.fromisoformat(closed) if closed else None)
+        c = Case(
+            student_id=s.id,
+            risk_level=risk,
+            status=status,
+            opened_at=datetime.fromisoformat(opened),
+            closed_at=datetime.fromisoformat(closed) if closed else None,
+        )
         db.add(c)
         db.flush()
         return c
@@ -105,8 +116,15 @@ def add_test_data(db):
 
     # 정렬을 확인하려고 날짜를 섞어 넣는다
     for held in ("2026-05-12 14:00", "2026-08-12 14:00", "2026-06-30 14:00"):
-        db.add(SessionNote(case_id=a07_case.id, student_id=a07_case.student_id, counselor_id=me.id,
-                           held_at=datetime.fromisoformat(held), content=f"{held} 상담 기록"))
+        db.add(
+            SessionNote(
+                case_id=a07_case.id,
+                student_id=a07_case.student_id,
+                counselor_id=me.id,
+                held_at=datetime.fromisoformat(held),
+                content=f"{held} 상담 기록",
+            )
+        )
     db.commit()
 
 
@@ -134,14 +152,18 @@ def client(tmp_path):
     app.dependency_overrides.clear()
     engine.dispose()
 
+
 @pytest.fixture
 def login_as(client):
     """로그인하고 Authorization 헤더를 돌려준다."""
+
     def _login_as(email):
         response = client.post("/api/auth/login", data={"username": email, "password": "test-pass-1234"})
         assert response.status_code == 200, response.text
         return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
     return _login_as
+
 
 @pytest.fixture
 def db(client, tmp_path):
@@ -151,4 +173,3 @@ def db(client, tmp_path):
     yield session
     session.close()
     engine.dispose()
-    

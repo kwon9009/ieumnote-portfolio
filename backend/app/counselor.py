@@ -7,6 +7,7 @@
 다른 프로세스가 명령줄을 볼 수 있어서 비밀번호는 인자로 받지 않고 입력받는다.
 --password-env로 환경변수의 이름을 주면 그 값을 쓴다.
 """
+
 import argparse
 import getpass
 import os
@@ -47,10 +48,16 @@ def add(db, email: str, name: str, role: str, password: str) -> Counselor:
         raise SystemExit("역할은 counselor 또는 admin입니다.")
     if db.query(Counselor).filter(Counselor.email == email).first() is not None:
         raise SystemExit(f"이미 있는 이메일입니다: {email}")
-    counselor = Counselor(email=email, name=name.strip(), role=role, password_hash=hash_password(password), key_wrap=stored_for(password))
+    counselor = Counselor(
+        email=email, name=name.strip(), role=role, password_hash=hash_password(password), key_wrap=stored_for(password)
+    )
     db.add(counselor)
     db.flush()
-    db.add(AuditLog(counselor_id=None, action="create_counselor", target_type="counselor", target_id=counselor.id, detail="cli"))
+    db.add(
+        AuditLog(
+            counselor_id=None, action="create_counselor", target_type="counselor", target_id=counselor.id, detail="cli"
+        )
+    )
     db.commit()
     return counselor
 
@@ -61,13 +68,19 @@ def reset(db, email: str, password: str) -> Counselor:
         raise SystemExit(f"없는 이메일입니다: {email}")
     counselor.password_hash = hash_password(password)
     counselor.key_wrap = stored_for(password)
-    db.add(AuditLog(counselor_id=None, action="reset_password", target_type="counselor", target_id=counselor.id, detail="cli"))
+    db.add(
+        AuditLog(
+            counselor_id=None, action="reset_password", target_type="counselor", target_id=counselor.id, detail="cli"
+        )
+    )
     db.commit()
     return counselor
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m app.counselor", description="상담사 계정 만들기, 목록, 비밀번호 바꾸기")
+    parser = argparse.ArgumentParser(
+        prog="python -m app.counselor", description="상담사 계정 만들기, 목록, 비밀번호 바꾸기"
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     adding = commands.add_parser("add", help="계정 만들기")
     adding.add_argument("--email", required=True)
@@ -81,6 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     from .database import SessionLocal
+
     with SessionLocal() as db:
         if args.command == "list":
             rows = db.query(Counselor).order_by(Counselor.id).all()

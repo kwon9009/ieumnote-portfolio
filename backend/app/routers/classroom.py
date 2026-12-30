@@ -4,8 +4,9 @@
 출석번호를 고르면 검사가 시작된다. 학생 PC는 실시 토큰(scope take)으로 문항 조회와 저장, 제출만 할 수 있다.
 참여한 학생은 세션을 연 상담사의 담당이 된다. 위기 알림을 받을 상담사가 있어야 하기 때문이다.
 """
+
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -19,9 +20,8 @@ from ..deps import claim_student, get_current_counselor, mine_or_unassigned_of, 
 from ..models import Assessment, AssessmentRun, AuditLog, ClassSession, ClassSessionStudent, Counselor, RunCode, Student
 from ..schemas.classroom import JoinIn, SessionBrief, SessionCreate, SessionOut
 from ..schemas.remote import GoOut
-from .remote import fresh_code
-
 from ..services.scoring import administration_modes, is_supervised
+from .remote import fresh_code
 
 router = APIRouter()
 
@@ -30,7 +30,10 @@ SESSION_LIFETIME = timedelta(hours=3)
 
 def _picked_ids(db: Session, session: ClassSession) -> set[int]:
     """이 세션에 고른 학생들의 id."""
-    return {row.student_id for row in db.query(ClassSessionStudent).filter(ClassSessionStudent.session_id == session.id).all()}
+    return {
+        row.student_id
+        for row in db.query(ClassSessionStudent).filter(ClassSessionStudent.session_id == session.id).all()
+    }
 
 
 def class_name(session: ClassSession) -> str:
@@ -44,7 +47,9 @@ def class_label(db: Session, session: ClassSession) -> str:
     return class_name(session) + (f" {picked}명" if picked else "")
 
 
-def class_roster(db: Session, counselor_id: int, school_year: int, grade: int, class_no: int, keep: frozenset[int] = frozenset()) -> list[Student]:
+def class_roster(
+    db: Session, counselor_id: int, school_year: int, grade: int, class_no: int, keep: frozenset[int] = frozenset()
+) -> list[Student]:
     """상담사에게 보이는 반 명단(출석번호순). 다른 상담사의 학생과 전출, 졸업한 학생은 빠진다.
 
     keep에 있는 학생은 전출했어도 남긴다.
@@ -65,7 +70,9 @@ def _runs_of(db: Session, session: ClassSession) -> dict[int, AssessmentRun]:
 
 def _students_of(db: Session, session: ClassSession, runs: dict[int, AssessmentRun]) -> list[Student]:
     """세션에 참여할 학생. 일부만 골랐으면 고른 학생만. 이미 검사를 시작한 학생은 그 뒤에 전출해도 남는다."""
-    students = class_roster(db, session.counselor_id, session.school_year, session.grade, session.class_no, keep=frozenset(runs))
+    students = class_roster(
+        db, session.counselor_id, session.school_year, session.grade, session.class_no, keep=frozenset(runs)
+    )
     picked = _picked_ids(db, session)
     return [student for student in students if student.id in picked] if picked else students
 
@@ -81,17 +88,33 @@ def session_out(db: Session, session: ClassSession) -> dict:
     for student in _students_of(db, session, runs):
         run = runs.get(student.id)
         row_status = "none" if run is None else "done" if run.finished_at is not None else "joined"
-        rows.append({
-            "number": student.number, "name": student.name, "student_id": student.id, "run_id": run.id if run else None, "status": row_status,
-            "seen_count": len(run.responses or []) if run else 0,
-            "total_score": run.total_score if run is not None and run.finished_at is not None else None,
-            "band_label": run.band_label if run is not None and run.finished_at is not None else None,
-        })
+        rows.append(
+            {
+                "number": student.number,
+                "name": student.name,
+                "student_id": student.id,
+                "run_id": run.id if run else None,
+                "status": row_status,
+                "seen_count": len(run.responses or []) if run else 0,
+                "total_score": run.total_score if run is not None and run.finished_at is not None else None,
+                "band_label": run.band_label if run is not None and run.finished_at is not None else None,
+            }
+        )
     return {
-        "id": session.id, "code": session.code, "assessment_id": session.assessment_id, "assessment_name": session.assessment.name,
-        "school_year": session.school_year, "grade": session.grade, "class_no": session.class_no, "label": class_label(db, session),
-        "expires_at": session.expires_at, "closed_at": session.closed_at, "item_count": len(session.assessment.definition["items"]),
-        "rows": rows, "joined": sum(1 for row in rows if row["status"] in ("joined", "done")), "done": sum(1 for row in rows if row["status"] == "done"),
+        "id": session.id,
+        "code": session.code,
+        "assessment_id": session.assessment_id,
+        "assessment_name": session.assessment.name,
+        "school_year": session.school_year,
+        "grade": session.grade,
+        "class_no": session.class_no,
+        "label": class_label(db, session),
+        "expires_at": session.expires_at,
+        "closed_at": session.closed_at,
+        "item_count": len(session.assessment.definition["items"]),
+        "rows": rows,
+        "joined": sum(1 for row in rows if row["status"] in ("joined", "done")),
+        "done": sum(1 for row in rows if row["status"] == "done"),
     }
 
 
@@ -100,7 +123,9 @@ def get_my_session(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ) -> ClassSession:
-    session = db.query(ClassSession).filter(ClassSession.id == session_id, ClassSession.counselor_id == counselor.id).first()
+    session = (
+        db.query(ClassSession).filter(ClassSession.id == session_id, ClassSession.counselor_id == counselor.id).first()
+    )
     if session is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="학급 실시를 찾을 수 없습니다.")
     return session
@@ -117,25 +142,46 @@ def create_session(
     if assessment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="사용할 수 있는 검사가 아닙니다.")
     if "onscreen" not in administration_modes(assessment.definition):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="이 검사는 종이(면담)로만 실시합니다. 학급 실시를 열 수 없습니다.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="이 검사는 종이(면담)로만 실시합니다. 학급 실시를 열 수 없습니다.",
+        )
     if is_supervised(assessment.definition):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="이 검사는 상담사 옆에서만 실시합니다. 학급 실시를 열 수 없습니다.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="이 검사는 상담사 옆에서만 실시합니다. 학급 실시를 열 수 없습니다.",
+        )
     year = current_school_year()
     roster = class_roster(db, counselor.id, year, body.grade, body.class_no)
     if not roster:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{body.grade}학년 {body.class_no}반의 명단이 없습니다. 학생 등록에서 명단(CSV)을 먼저 업로드해 주세요.")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"{body.grade}학년 {body.class_no}반의 명단이 없습니다. 학생 등록에서 명단(CSV)을 먼저 업로드해 주세요.",
+        )
     # 일부만 고른 경우 모두 그 반의 학생이어야 한다. 반 전원을 골랐으면 반 전체로 연다
     picked: set[int] = set()
     if body.student_ids is not None:
         picked = set(body.student_ids)
         if not picked:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시할 학생을 한 명 이상 선택해 주세요.")
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시할 학생을 한 명 이상 선택해 주세요."
+            )
         if not picked <= {student.id for student in roster}:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"{body.grade}학년 {body.class_no}반의 학생이 아닌 학생이 선택되어 있습니다.")
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"{body.grade}학년 {body.class_no}반의 학생이 아닌 학생이 선택되어 있습니다.",
+            )
         if picked == {student.id for student in roster}:
             picked = set()
-    session = ClassSession(counselor_id=counselor.id, assessment_id=assessment.id, school_year=year, grade=body.grade, class_no=body.class_no,
-                           code=fresh_code(db), expires_at=now_kst() + SESSION_LIFETIME)
+    session = ClassSession(
+        counselor_id=counselor.id,
+        assessment_id=assessment.id,
+        school_year=year,
+        grade=body.grade,
+        class_no=body.class_no,
+        code=fresh_code(db),
+        expires_at=now_kst() + SESSION_LIFETIME,
+    )
     db.add(session)
     db.flush()
     for student_id in sorted(picked):
@@ -155,14 +201,25 @@ def list_open_sessions(
     now = now_kst()
     sessions = (
         db.query(ClassSession)
-        .filter(ClassSession.counselor_id == counselor.id, ClassSession.closed_at.is_(None), ClassSession.expires_at > now)
+        .filter(
+            ClassSession.counselor_id == counselor.id, ClassSession.closed_at.is_(None), ClassSession.expires_at > now
+        )
         .order_by(ClassSession.id.desc())
         .all()
     )
     briefs = []
     for session in sessions:
         out = session_out(db, session)
-        briefs.append({"id": session.id, "label": out["label"], "assessment_name": out["assessment_name"], "code": session.code, "done": out["done"], "total": len(out["rows"])})
+        briefs.append(
+            {
+                "id": session.id,
+                "label": out["label"],
+                "assessment_name": out["assessment_name"],
+                "code": session.code,
+                "done": out["done"],
+                "total": len(out["rows"]),
+            }
+        )
     return briefs
 
 
@@ -216,41 +273,83 @@ def join_session(code: str, body: JoinIn, db: Annotated[Session, Depends(get_db)
     digits = "".join(ch for ch in code if ch.isdigit())
     session = open_session_by_code(db, digits)
     if session is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="세션 코드가 맞지 않거나 끝났어요. 선생님께 확인해 주세요.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="세션 코드가 맞지 않거나 끝났어요. 선생님께 확인해 주세요."
+        )
     student = (
         db.query(Student)
-        .filter(Student.school_year == session.school_year, Student.grade == session.grade, Student.class_no == session.class_no, Student.number == body.number)
+        .filter(
+            Student.school_year == session.school_year,
+            Student.grade == session.grade,
+            Student.class_no == session.class_no,
+            Student.number == body.number,
+        )
         .filter(mine_or_unassigned_of(session.counselor_id))
         .first()
     )
     if student is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="그 번호의 학생이 명단에 없어요. 선생님께 말해 주세요.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="그 번호의 학생이 명단에 없어요. 선생님께 말해 주세요."
+        )
     picked = _picked_ids(db, session)
     # 화면에는 고른 학생의 번호만 나오지만, API를 직접 부를 수 있으므로 여기서도 막는다
     if picked and student.id not in picked:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="이번 검사의 대상이 아닌 번호예요. 선생님께 말해 주세요.")
-    run = db.query(AssessmentRun).filter(AssessmentRun.session_id == session.id, AssessmentRun.student_id == student.id).first()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="이번 검사의 대상이 아닌 번호예요. 선생님께 말해 주세요."
+        )
+    run = (
+        db.query(AssessmentRun)
+        .filter(AssessmentRun.session_id == session.id, AssessmentRun.student_id == student.id)
+        .first()
+    )
     # 전출, 졸업한 학생은 없는 번호로 답한다. 떠나기 전에 시작한 검사는 이어서 할 수 있다
     if run is None and student.status != "enrolled":
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="그 번호의 학생이 명단에 없어요. 선생님께 말해 주세요.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="그 번호의 학생이 명단에 없어요. 선생님께 말해 주세요."
+        )
     if run is not None and run.finished_at is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 제출한 번호예요. 선생님께 말해 주세요.")
     now = now_kst()
     counselor = db.get(Counselor, session.counselor_id)
     if run is None:
         claim_student(db, student, counselor)
-        run = AssessmentRun(student_id=student.id, assessment_id=session.assessment_id, mode="class", started_at=now, session_id=session.id)
+        run = AssessmentRun(
+            student_id=student.id,
+            assessment_id=session.assessment_id,
+            mode="class",
+            started_at=now,
+            session_id=session.id,
+        )
         db.add(run)
         db.flush()
     code_row = db.query(RunCode).filter(RunCode.run_id == run.id).first()
     if code_row is None:
         # 세션 코드로 들어오므로 실시 코드는 비워 둔다
-        code_row = RunCode(run_id=run.id, code="", key=secrets.token_hex(16), expires_at=session.expires_at, opened_at=now, created_by=session.counselor_id)
+        code_row = RunCode(
+            run_id=run.id,
+            code="",
+            key=secrets.token_hex(16),
+            expires_at=session.expires_at,
+            opened_at=now,
+            created_by=session.counselor_id,
+        )
         db.add(code_row)
     else:
         code_row.key = secrets.token_hex(16)
         code_row.opened_at = now
-    db.add(AuditLog(counselor_id=session.counselor_id, action="join_session", target_type="run", target_id=run.id, detail=f"{session.grade}-{session.class_no} {body.number}번"))
+    db.add(
+        AuditLog(
+            counselor_id=session.counselor_id,
+            action="join_session",
+            target_type="run",
+            target_id=run.id,
+            detail=f"{session.grade}-{session.class_no} {body.number}번",
+        )
+    )
     db.commit()
-    expires_utc = datetime.now(timezone.utc) + (session.expires_at - now)
-    return {"kind": "run", "access_token": create_take_token(run.id, code_row.key, expires_utc), "expires_at": session.expires_at}
+    expires_utc = datetime.now(UTC) + (session.expires_at - now)
+    return {
+        "kind": "run",
+        "access_token": create_take_token(run.id, code_row.key, expires_utc),
+        "expires_at": session.expires_at,
+    }

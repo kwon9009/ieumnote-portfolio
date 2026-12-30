@@ -3,6 +3,7 @@
 학교에서는 여러 PC가 같은 IP로 보여(NAT) IP가 아니라 이메일을 기준으로 센다.
 서버 프로세스가 하나라서 메모리에만 두고, 서버를 다시 켜면 풀린다.
 """
+
 import hashlib
 import math
 import time

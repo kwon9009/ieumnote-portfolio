@@ -1,8 +1,9 @@
 """접속기록 월간 점검. 개인정보의 안전성 확보조치 기준 제8조에 따라 월 1회 이상 확인한다.
 
-    python -m app.audit_report            # 지난달
-    python -m app.audit_report 2026-10    # 2026년 10월
+python -m app.audit_report            # 지난달
+python -m app.audit_report 2026-10    # 2026년 10월
 """
+
 import re
 import sys
 from collections import Counter, defaultdict
@@ -11,6 +12,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from .core.backups import OLD_JOIN
 from .core.clock import now_kst
 from .database import SessionLocal
 from .models import AuditLog, Counselor
@@ -39,12 +41,21 @@ def last_month() -> str:
 def report(db: Session, month: str) -> str:
     start, end = (edge.strftime("%Y-%m-%d %H:%M:%S") for edge in month_range(month))
     # 저장된 시각의 형식이 두 가지(초 뒤의 소수점 유무)라 글자로 비교한다
-    rows = (db.query(AuditLog).filter(text("audit_logs.created_at >= :start AND audit_logs.created_at < :end")).params(start=start, end=end)
-            .order_by(AuditLog.created_at, AuditLog.id).all())
+    rows = (
+        db.query(AuditLog)
+        .filter(text("audit_logs.created_at >= :start AND audit_logs.created_at < :end"))
+        .params(start=start, end=end)
+        .order_by(AuditLog.created_at, AuditLog.id)
+        .all()
+    )
     names = {c.id: f"{c.name} <{c.email}>" for c in db.query(Counselor).all()}
 
     def who(row: AuditLog) -> str:
-        if row.counselor_id is None and (row.detail or "").startswith(CARRIED) and "계정 " in re.split(r" · |: ", row.detail or "")[0]:  # text-ok: 이전 기록은 가운뎃점으로 이어져 있다
+        if (
+            row.counselor_id is None
+            and (row.detail or "").startswith(CARRIED)
+            and "계정 " in re.split(f"{OLD_JOIN}|: ", row.detail or "")[0]
+        ):
             return "(복구 전 계정)"  # 백업한 뒤에 만든 계정이라 복원한 DB에는 없다
         if row.counselor_id is None and row.action in SYSTEM_ACTIONS:
             return "(자동, 명령)"
@@ -64,7 +75,9 @@ def report(db: Session, month: str) -> str:
         else:
             works[who(row)][row.action] += 1
         if row.action == "login_failed":
-            flagged.append(f"  로그인 실패 {local:%m-%d %H:%M} {row.detail or '-'} → {who(row)}, 접속지 {row.ip or '-'}")
+            flagged.append(
+                f"  로그인 실패 {local:%m-%d %H:%M} {row.detail or '-'} → {who(row)}, 접속지 {row.ip or '-'}"
+            )
         elif row.action == "restore_check":
             flagged.append(f"  복구 미리 보기 {local:%m-%d %H:%M} {row.detail}, 접속지 {row.ip or '-'}")
         elif row.action == "restore_db":
@@ -79,7 +92,9 @@ def report(db: Session, month: str) -> str:
             flagged.append(f"  업무 시간 밖 로그인 {local:%m-%d %H:%M} {who(row)}, 접속지 {row.ip or '-'}")
     for name, counts in logins.items():
         where = ", ".join(f"{ip}({n})" for ip, n in places[name].most_common())
-        lines.append(f"  {name}: 로그인 {counts['login']}, 로그아웃 {counts['logout']}, 실패 {counts['login_failed']}  접속지 {where}")
+        lines.append(
+            f"  {name}: 로그인 {counts['login']}, 로그아웃 {counts['logout']}, 실패 {counts['login_failed']}  접속지 {where}"
+        )
     if not logins:
         lines.append("  없음")
     lines += ["", "[열람, 처리]"]

@@ -14,6 +14,7 @@ class DashboardStudentRow(StudentListItem):
 
 class CrisisBanner(BaseModel):
     """확인하지 않은 위기 알림 가운데 가장 최근 것과 나머지 수."""
+
     alert: AlertRowOut
     more: int
 

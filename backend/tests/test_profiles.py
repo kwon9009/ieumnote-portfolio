@@ -1,4 +1,5 @@
 """학교 프로필(app/profiles.py)과 부팅 스크립트(deploy/windows/ieumnote.py)."""
+
 import importlib.util
 import json
 import sys
@@ -48,21 +49,31 @@ def post_json(url: str, body: dict, token: str | None = None) -> tuple[int, dict
 
 def login(port: int, email: str, password: str) -> str:
     body = f"username={email}&password={password}".encode()
-    request = urllib.request.Request(f"http://127.0.0.1:{port}/api/auth/login", data=body, headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}/api/auth/login",
+        data=body,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
     with urllib.request.urlopen(request, timeout=5) as response:
         return json.loads(response.read())["access_token"]
 
 
 def test_slug_and_port():
-    assert profiles.slugify(" 대전 ○○중학교! ") == "대전-중학교" and profiles.slugify("///") == "school" and len(profiles.slugify("가" * 80)) == 40
+    assert profiles.slugify(" 대전 ○○중학교! ") == "대전-중학교"
+    assert profiles.slugify("///") == "school"
+    assert len(profiles.slugify("가" * 80)) == 40
     port = profiles.free_port(taken={profiles.FIRST_PORT})
-    assert port != profiles.FIRST_PORT and port > profiles.FIRST_PORT
+    assert port != profiles.FIRST_PORT
+    assert port > profiles.FIRST_PORT
 
 
 @windows_only
 def test_dpapi_round_trip():
     sealed = profiles.protect(b"secret-bytes")
-    assert sealed != b"secret-bytes" and b"secret-bytes" not in sealed and profiles.unprotect(sealed) == b"secret-bytes"
+    assert sealed != b"secret-bytes"
+    assert b"secret-bytes" not in sealed
+    assert profiles.unprotect(sealed) == b"secret-bytes"
     with pytest.raises(OSError):
         profiles.unprotect(b"not a dpapi blob")
 
@@ -70,44 +81,77 @@ def test_dpapi_round_trip():
 @windows_only
 def test_new_school_then_start_and_stop(home):
     profile = profiles.create_profile("대전 시험중학교")
-    assert profile.slug == "대전-시험중학교" and profile.folder == home / "profiles" / "대전-시험중학교" and profile.db_path.is_file()
+    assert profile.slug == "대전-시험중학교"
+    assert profile.folder == home / "profiles" / "대전-시험중학교"
+    assert profile.db_path.is_file()
     raw = (profile.folder / "secret.bin").read_bytes()
     keys = profile.secrets()
-    assert set(keys) == {"JWT_SECRET", "DATA_KEY"} and keys["DATA_KEY"].encode() not in raw and keys["JWT_SECRET"].encode() not in raw
+    assert set(keys) == {"JWT_SECRET", "DATA_KEY"}
+    assert keys["DATA_KEY"].encode() not in raw
+    assert keys["JWT_SECRET"].encode() not in raw
     env = profile.env()
-    assert env["DATABASE_URL"] == "sqlite:///" + profile.db_path.resolve().as_posix() and env["APP_ENV"] == "prod" and env["DATA_KEY"] == keys["DATA_KEY"]
-    assert Path(env["BACKUP_DIR"]).is_dir() and Path(env["AUDIO_DIR"]).is_dir() and Path(env["STT_MODEL_DIR"]) == home / "models"
-    assert env["IEUMNOTE_PROFILE"] == profile.slug and env["IEUMNOTE_HOME"] == str(home) and env["IEUMNOTE_PORT"] == str(profile.port)
+    assert env["DATABASE_URL"] == "sqlite:///" + profile.db_path.resolve().as_posix()
+    assert env["APP_ENV"] == "prod"
+    assert env["DATA_KEY"] == keys["DATA_KEY"]
+    assert Path(env["BACKUP_DIR"]).is_dir()
+    assert Path(env["AUDIO_DIR"]).is_dir()
+    assert Path(env["STT_MODEL_DIR"]) == home / "models"
+    assert env["IEUMNOTE_PROFILE"] == profile.slug
+    assert env["IEUMNOTE_HOME"] == str(home)
+    assert env["IEUMNOTE_PORT"] == str(profile.port)
     assert [p.slug for p in profiles.list_profiles()] == ["대전-시험중학교"]
     second = profiles.create_profile("대전 시험중학교")
-    assert second.slug == "대전-시험중학교-2" and second.port != profile.port
+    assert second.slug == "대전-시험중학교-2"
+    assert second.port != profile.port
 
     process = boot.start_server(profile, profile.port)
     try:
         assert boot.is_up(profile.port)
         assert get_json(f"http://127.0.0.1:{profile.port}/api/health")["env"] == "prod"
         assert get_json(f"http://127.0.0.1:{profile.port}/api/setup") == {"needed": True, "school": ""}
-        status, body = post_json(f"http://127.0.0.1:{profile.port}/api/setup", {"school_name": "대전 시험중학교", "email": "Seo@School.kr", "name": "김서연", "password": "launch-pass-1234"})
-        assert status == 201 and body["recovery_code"] == keys["DATA_KEY"]
+        status, body = post_json(
+            f"http://127.0.0.1:{profile.port}/api/setup",
+            {
+                "school_name": "대전 시험중학교",
+                "email": "Seo@School.kr",
+                "name": "김서연",
+                "password": "launch-pass-1234",
+            },
+        )
+        assert status == 201
+        assert body["recovery_code"] == keys["DATA_KEY"]
         token = login(profile.port, "seo%40school.kr", "launch-pass-1234")
-        status, _ = post_json(f"http://127.0.0.1:{profile.port}/api/students", {"name": "가나다", "grade": 2, "class_no": 1, "number": 7}, token)
+        status, _ = post_json(
+            f"http://127.0.0.1:{profile.port}/api/students",
+            {"name": "가나다", "grade": 2, "class_no": 1, "number": 7},
+            token,
+        )
         assert status == 201
         state = get_json(f"http://127.0.0.1:{profile.port}/api/system/state", token)
-        assert state["installed"] and state["school"]["slug"] == profile.slug and state["lan_url"] is None and state["stt"]["ready"] is False
+        assert state["installed"]
+        assert state["school"]["slug"] == profile.slug
+        assert state["lan_url"] is None
+        assert state["stt"]["ready"] is False
         with pytest.raises(urllib.error.HTTPError) as refused:
             urllib.request.urlopen(f"http://127.0.0.1:{profile.port}/openapi.json", timeout=5)
         assert refused.value.code == 404
         assert (profile.db_path.parent / "ieumnote.db.server-lock").exists()
     finally:
         boot.stop_server(process)
-    assert process.poll() is not None and not boot.is_up(profile.port)
+    assert process.poll() is not None
+    assert not boot.is_up(profile.port)
     assert "launch-pass" not in (profile.folder / "server.log").read_text(encoding="utf-8", errors="replace")
 
     # 다른 PC에서 옮겨 온 DB와 복구 코드로 학교를 만들면 같은 계정으로 로그인된다
     code = profiles.recovery_code(profile)
-    assert code == keys["DATA_KEY"] and profiles.RECOVERY_CODE.match(code)
+    assert code == keys["DATA_KEY"]
+    assert profiles.RECOVERY_CODE.match(code)
     moved = profiles.import_profile("옮긴 학교", code, profile.db_path)
-    assert moved.slug == "옮긴-학교" and moved.verified and moved.secrets()["DATA_KEY"] == code and moved.secrets()["JWT_SECRET"] != keys["JWT_SECRET"] and moved.port not in (profile.port, second.port)
+    assert moved.slug == "옮긴-학교"
+    assert moved.verified
+    assert moved.secrets()["DATA_KEY"] == code
+    assert moved.secrets()["JWT_SECRET"] != keys["JWT_SECRET"]
+    assert moved.port not in (profile.port, second.port)
     process = boot.start_server(moved, moved.port)
     try:
         assert login(moved.port, "seo%40school.kr", "launch-pass-1234")
@@ -121,24 +165,31 @@ def test_new_school_then_start_and_stop(home):
     with pytest.raises(ValueError, match="찾을 수 없습니다"):
         profiles.import_profile("없는 파일", code, home / "nope.db")
     empty = profiles.import_profile("빈 학교", "B" * 43, second.db_path)
-    assert not empty.verified and empty.db_path.is_file()
+    assert not empty.verified
+    assert empty.db_path.is_file()
 
 
 @windows_only
 def test_current_and_restart_flag(home, monkeypatch):
-    assert profiles.choose_profile() is None and profiles.read_current() is None
+    assert profiles.choose_profile() is None
+    assert profiles.read_current() is None
     first = profiles.create_profile("나 학교")
     second = profiles.create_profile("가 학교")
     chosen = profiles.choose_profile()
-    assert chosen.slug == "가-학교" and profiles.read_current() == "가-학교"
+    assert chosen.slug == "가-학교"
+    assert profiles.read_current() == "가-학교"
     profiles.write_current(first.slug)
-    assert profiles.choose_profile().slug == first.slug and profiles.find_profile("없는-학교") is None and profiles.find_profile("../x") is None
+    assert profiles.choose_profile().slug == first.slug
+    assert profiles.find_profile("없는-학교") is None
+    assert profiles.find_profile("../x") is None
     signals = []
     monkeypatch.setattr(profiles, "_signal_self", lambda: signals.append("stop"))
     assert not profiles.restart_requested()
     profiles.request_restart(second.slug, delay=0.05)
     time.sleep(0.5)
-    assert profiles.restart_requested() and profiles.read_current() == second.slug and signals == ["stop"]
+    assert profiles.restart_requested()
+    assert profiles.read_current() == second.slug
+    assert signals == ["stop"]
     profiles.clear_restart()
     assert not profiles.restart_requested()
 
@@ -148,7 +199,10 @@ def test_boot_first_run_switch_and_second_launch(home):
     port = profiles.free_port(start=8200)
     stop = threading.Event()
     result = {}
-    thread = threading.Thread(target=lambda: result.setdefault("code", boot.main(["--no-window", "--port", str(port)], until=stop)), daemon=True)
+    thread = threading.Thread(
+        target=lambda: result.setdefault("code", boot.main(["--no-window", "--port", str(port)], until=stop)),
+        daemon=True,
+    )
     thread.start()
     try:
         for _ in range(240):
@@ -156,17 +210,23 @@ def test_boot_first_run_switch_and_second_launch(home):
                 break
             time.sleep(0.5)
         assert boot.is_up(port)
-        assert [p.name for p in profiles.list_profiles()] == [profiles.DEFAULT_SCHOOL] and profiles.read_current() == "우리-학교"
+        assert [p.name for p in profiles.list_profiles()] == [profiles.DEFAULT_SCHOOL]
+        assert profiles.read_current() == "우리-학교"
         assert get_json(f"http://127.0.0.1:{port}/api/setup")["needed"] is True
         assert boot.main(["--no-window", "--port", str(port)]) == 0
-        post_json(f"http://127.0.0.1:{port}/api/setup", {"school_name": "우리 중학교", "email": "a@school.kr", "name": "관리자", "password": "boot-pass-1234"})
+        post_json(
+            f"http://127.0.0.1:{port}/api/setup",
+            {"school_name": "우리 중학교", "email": "a@school.kr", "name": "관리자", "password": "boot-pass-1234"},
+        )
         token = login(port, "a%40school.kr", "boot-pass-1234")
         status, made = post_json(f"http://127.0.0.1:{port}/api/system/schools", {"name": "분교"}, token)
-        assert status == 201 and made["slug"] == "분교"
+        assert status == 201
+        assert made["slug"] == "분교"
         rows = get_json(f"http://127.0.0.1:{port}/api/system/schools", token)
         assert [(r["slug"], r["current"]) for r in rows] == [("분교", False), ("우리-학교", True)]
         status, switched = post_json(f"http://127.0.0.1:{port}/api/system/switch", {"slug": "분교"}, token)
-        assert status == 202 and switched["restarting"] is True
+        assert status == 202
+        assert switched["restarting"] is True
         for _ in range(60):
             if not boot.is_up(port):
                 break
@@ -175,7 +235,9 @@ def test_boot_first_run_switch_and_second_launch(home):
             if boot.is_up(port):
                 break
             time.sleep(0.5)
-        assert boot.is_up(port) and profiles.read_current() == "분교" and not profiles.restart_requested()
+        assert boot.is_up(port)
+        assert profiles.read_current() == "분교"
+        assert not profiles.restart_requested()
         assert get_json(f"http://127.0.0.1:{port}/api/setup") == {"needed": True, "school": ""}
         with pytest.raises(urllib.error.HTTPError) as refused:
             get_json(f"http://127.0.0.1:{port}/api/system/state", token)
@@ -183,13 +245,15 @@ def test_boot_first_run_switch_and_second_launch(home):
     finally:
         stop.set()
         thread.join(timeout=30)
-    assert result.get("code") == 0 and not boot.is_up(port)
+    assert result.get("code") == 0
+    assert not boot.is_up(port)
 
 
 def test_app_window_command(home, monkeypatch):
     monkeypatch.setattr(boot, "edge_path", lambda: Path("C:/fake/Edge/msedge.exe"))
     command = boot.app_window_command("http://127.0.0.1:8100/")
-    assert command[0].endswith("msedge.exe") and "--app=http://127.0.0.1:8100/" in command
+    assert command[0].endswith("msedge.exe")
+    assert "--app=http://127.0.0.1:8100/" in command
     assert any(arg.startswith("--user-data-dir=") and arg.endswith("window") and "home" in arg for arg in command)
     monkeypatch.setattr(boot, "edge_path", lambda: None)
     assert boot.app_window_command("http://127.0.0.1:8100/") is None

@@ -4,6 +4,7 @@
 Argon2id로 비밀번호에서 키를 만들고 AES-256-GCM으로 감싼다: kw1$salt$nonce$암호문 (base64url)
 비밀번호의 원문은 로그인할 때만 있으므로 그때 만들어 둔다.
 """
+
 import base64
 import binascii
 import hashlib
@@ -26,7 +27,15 @@ def _raw(text: str) -> bytes:
 
 
 def _kdf(password: str, salt: bytes) -> bytes:
-    return hash_secret_raw(password.encode("utf-8"), salt, time_cost=TIME_COST, memory_cost=MEMORY_KIB, parallelism=LANES, hash_len=32, type=Type.ID)
+    return hash_secret_raw(
+        password.encode("utf-8"),
+        salt,
+        time_cost=TIME_COST,
+        memory_cost=MEMORY_KIB,
+        parallelism=LANES,
+        hash_len=32,
+        type=Type.ID,
+    )
 
 
 def wrap(password: str, data_key: str) -> str:
@@ -42,7 +51,11 @@ def unwrap(password: str, blob: str) -> str | None:
         prefix, salt, nonce, sealed = blob.split("$")
         if prefix != PREFIX:
             return None
-        return AESGCM(_kdf(password, _raw(salt))).decrypt(_raw(nonce), _raw(sealed), PREFIX.encode("ascii")).decode("ascii")
+        return (
+            AESGCM(_kdf(password, _raw(salt)))
+            .decrypt(_raw(nonce), _raw(sealed), PREFIX.encode("ascii"))
+            .decode("ascii")
+        )
     except (ValueError, InvalidTag, binascii.Error, UnicodeDecodeError):
         return None
 

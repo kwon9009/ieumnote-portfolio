@@ -1,4 +1,5 @@
 """검사 실시의 요약. 결과 화면과 검사 이력, 홈이 같은 계산을 쓰도록 모아 두었다."""
+
 from typing import Any
 
 from sqlalchemy import func
@@ -51,8 +52,11 @@ def alert_out(definition: dict[str, Any], alert: RiskAlert, saved: dict[str, Any
     - 위기 문항을 건너뜀: 항상 check
     """
     if alert.source == "assessment_item":
-        answer_changed = (saved is None or saved.get("skipped") is True
-                          or not is_crisis_answer(definition, alert.item_no, saved["value"]))
+        answer_changed = (
+            saved is None
+            or saved.get("skipped") is True
+            or not is_crisis_answer(definition, alert.item_no, saved["value"])
+        )
     elif alert.source == "crisis_item_skipped":
         answer_changed = saved is not None and saved.get("skipped") is not True
     else:
@@ -70,7 +74,9 @@ def alert_out(definition: dict[str, Any], alert: RiskAlert, saved: dict[str, Any
     }
 
 
-def alert_row(alert: RiskAlert, student: Student, case_id: int | None, run: AssessmentRun | None, acknowledged_by_name: str | None) -> dict[str, Any]:
+def alert_row(
+    alert: RiskAlert, student: Student, case_id: int | None, run: AssessmentRun | None, acknowledged_by_name: str | None
+) -> dict[str, Any]:
     """홈과 알림 창에 보이는 알림 한 줄."""
     if run is not None:
         state = alert_out(run.assessment.definition, alert, saved_answer(run, alert.item_no))

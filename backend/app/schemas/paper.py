@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 class SheetMarker(BaseModel):
     """마커 하나. 화면이 6×6 격자를 그대로 그린다(1이 검정)."""
+
     id: int
     x: float  # mm, 왼쪽 위
     y: float
@@ -14,6 +15,7 @@ class SheetMarker(BaseModel):
 
 class SheetOption(BaseModel):
     """x는 동그라미의 중심(mm)."""
+
     value: int
     label: str
     x: float
@@ -21,6 +23,7 @@ class SheetOption(BaseModel):
 
 class SheetItem(BaseModel):
     """y는 줄의 중심(mm)."""
+
     no: int
     text: str
     y: float
@@ -28,6 +31,7 @@ class SheetItem(BaseModel):
 
 class SheetLayout(BaseModel):
     """검사지의 배치표. 단위는 mm."""
+
     assessment_id: str
     name: str
     title: str
@@ -61,6 +65,7 @@ class InterviewSheetItem(BaseModel):
 
 class InterviewSheet(BaseModel):
     """면담 검사지에 찍을 내용."""
+
     assessment_id: str
     title: str
     gate: str  # 번호 없이 먼저 묻는 질문
@@ -72,6 +77,7 @@ class InterviewSheet(BaseModel):
 
 class ScanAnswer(BaseModel):
     """read: 하나만 표시, blank: 표시 없음, unclear: 둘 이상 표시."""
+
     no: int
     value: int | None
     status: Literal["read", "blank", "unclear"]
@@ -80,6 +86,7 @@ class ScanAnswer(BaseModel):
 
 class ScanMark(BaseModel):
     """편 사진에서 동그라미의 위치(픽셀)."""
+
     no: int
     value: int
     x: float
@@ -89,6 +96,7 @@ class ScanMark(BaseModel):
 
 class ScanResult(BaseModel):
     """사진 판독 결과. 저장하지 않고 화면에 채우기만 한다."""
+
     assessment_id: str
     answers: list[ScanAnswer]
     image: str  # 평평하게 편 검사지(JPEG, base64)

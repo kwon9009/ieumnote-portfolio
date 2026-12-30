@@ -112,6 +112,7 @@ class RecordCase(BaseModel):
 
 class RecordNote(BaseModel):
     """상담 한 건. 가이드 서식 4의 칸을 따른다."""
+
     id: int
     case_id: int | None
     session_no: int | None  # 케이스마다 학생과 한 상담만 1부터 센다

@@ -16,7 +16,9 @@ def load(directory, assessment_id: str) -> dict:
 
 
 def save(directory, definition: dict) -> None:
-    (directory / f"{definition['id']}.json").write_text(json.dumps(definition, ensure_ascii=False, indent=2), encoding="utf-8")
+    (directory / f"{definition['id']}.json").write_text(
+        json.dumps(definition, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
 
 
 def statuses(db) -> dict[str, str]:
@@ -45,7 +47,11 @@ def test_every_definition_file_becomes_a_builtin_assessment(db):
     for assessment_id in ALL_IDS:
         row, definition = db.get(Assessment, assessment_id), load(ASSESSMENTS_DIR, assessment_id)
         assert row.definition == definition
-        assert (row.name, row.version, row.license_note) == (definition["name"], definition["version"], definition["license_note"])
+        assert (row.name, row.version, row.license_note) == (
+            definition["name"],
+            definition["version"],
+            definition["license_note"],
+        )
         assert (row.owner_id, row.visibility, row.status) == (None, "builtin", "active")
         assert row.license_confirmed == definition["license_confirmed"]
 
@@ -56,7 +62,7 @@ def test_running_again_updates_instead_of_adding(db):
     sync_builtin_assessments(db)
     db.commit()
 
-    assert statuses(db) == {assessment_id: "active" for assessment_id in ALL_IDS}
+    assert statuses(db) == dict.fromkeys(ALL_IDS, "active")
 
 
 def test_edited_file_updates_the_row(db, copied_dir):
@@ -74,11 +80,14 @@ def test_edited_file_updates_the_row(db, copied_dir):
     assert (row.version, row.definition["items"][0]["text"]) == ("0.2-draft", "고친 문항")
 
 
-@pytest.mark.parametrize(("value", "confirmed"), [
-    (True, True),
-    (False, False),
-    ("false", False),
-])
+@pytest.mark.parametrize(
+    ("value", "confirmed"),
+    [
+        (True, True),
+        (False, False),
+        ("false", False),
+    ],
+)
 def test_license_is_confirmed_only_by_an_exact_true(db, copied_dir, value, confirmed):
     phq_a = load(copied_dir, "phq_a")
     phq_a["license_confirmed"] = value
@@ -91,8 +100,16 @@ def test_license_is_confirmed_only_by_an_exact_true(db, copied_dir, value, confi
 
 
 def test_removed_file_retires_the_assessment(db, copied_dir):
-    db.add(Assessment(id="my_scale", name="상담사 등록 검사", definition={}, version="1",
-                      owner_id=counselor_id(db), visibility="private"))
+    db.add(
+        Assessment(
+            id="my_scale",
+            name="상담사 등록 검사",
+            definition={},
+            version="1",
+            owner_id=counselor_id(db),
+            visibility="private",
+        )
+    )
     sync_builtin_assessments(db, copied_dir)
     db.commit()
     gad_7_text = (copied_dir / "gad_7.json").read_text(encoding="utf-8")
@@ -129,12 +146,15 @@ def _remove_all_files(directory):
         path.unlink()
 
 
-@pytest.mark.parametrize(("break_files", "message"), [
-    (_add_stray_comma, "phq_a.json: JSON 형식 오류"),
-    (_rename_file, "phq.json: 파일 이름과 id가 다름"),
-    (_leave_band_gap, "phq_a: 구간이 끊기거나 겹침"),
-    (_remove_all_files, "검사 정의 파일이 없음"),
-])
+@pytest.mark.parametrize(
+    ("break_files", "message"),
+    [
+        (_add_stray_comma, "phq_a.json: JSON 형식 오류"),
+        (_rename_file, "phq.json: 파일 이름과 id가 다름"),
+        (_leave_band_gap, "phq_a: 구간이 끊기거나 겹침"),
+        (_remove_all_files, "검사 정의 파일이 없음"),
+    ],
+)
 def test_broken_files_stop_before_touching_the_db(db, copied_dir, break_files, message):
     break_files(copied_dir)
 
@@ -145,8 +165,16 @@ def test_broken_files_stop_before_touching_the_db(db, copied_dir, break_files, m
 
 
 def test_counselor_assessment_with_the_same_id_is_not_overwritten(db):
-    db.add(Assessment(id="phq_a", name="상담사가 고친 PHQ-A", definition={}, version="1",
-                      owner_id=counselor_id(db), visibility="private"))
+    db.add(
+        Assessment(
+            id="phq_a",
+            name="상담사가 고친 PHQ-A",
+            definition={},
+            version="1",
+            owner_id=counselor_id(db),
+            visibility="private",
+        )
+    )
     db.commit()
 
     with pytest.raises(DefinitionError, match="phq_a: 상담사가 등록한 검사와 id가 겹침"):

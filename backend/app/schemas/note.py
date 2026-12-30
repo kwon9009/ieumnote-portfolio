@@ -13,6 +13,7 @@ Minutes = Annotated[int, Field(ge=1, le=600)]
 # 나이스 상담내용. 비우면 내보낼 때 자동으로 만든다
 NeisLine = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 
+
 class NoteOut(BaseModel):
     id: int
     held_at: datetime
@@ -29,8 +30,10 @@ class NoteOut(BaseModel):
     discarded_at: datetime | None = None
     transcript_status: str | None = None  # queued, running, done, failed, confirmed
 
+
 class NoteCreate(BaseModel):
     """작성자와 케이스는 받지 않는다. 토큰과 주소에서 정한다."""
+
     held_at: NaiveDatetime  # 한국 시간. 시간대가 붙으면 422
     kind: NoteKind = "student"
     content: Content
@@ -40,8 +43,10 @@ class NoteCreate(BaseModel):
     neis_type: str | None = None
     neis_line: NeisLine | None = None
 
+
 class NoteUpdate(BaseModel):
     """보낸 칸만 바뀐다. null이면 그대로 두고, 비우려면 ""을 보낸다."""
+
     held_at: NaiveDatetime | None = None
     kind: NoteKind | None = None
     content: Content | None = None

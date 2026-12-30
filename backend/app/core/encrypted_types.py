@@ -5,6 +5,7 @@
 - 암호문이 아닌 값을 읽으면 DecryptError. 평문이 섞인 DB를 조용히 읽지 않는다.
 - 오류 문장에는 칸 이름만 싣고 값은 싣지 않는다.
 """
+
 import json
 
 from sqlalchemy import Text
@@ -20,11 +21,16 @@ _UNREADABLE = object()
 
 class _NoSqlCompare(TypeDecorator.Comparator):
     """암호화한 칸을 SQL에서 비교하거나 정렬하면 TypeError."""
+
     __slots__ = ()
 
     def operate(self, op, *other, **kwargs):
-        if (self.type.allow_is_null and op in (operators.is_, operators.is_not)
-                and len(other) == 1 and (other[0] is None or isinstance(other[0], Null))):
+        if (
+            self.type.allow_is_null
+            and op in (operators.is_, operators.is_not)
+            and len(other) == 1
+            and (other[0] is None or isinstance(other[0], Null))
+        ):
             return super().operate(op, *other, **kwargs)
         raise TypeError(self.type.refuse_message())
 
@@ -34,6 +40,7 @@ class _NoSqlCompare(TypeDecorator.Comparator):
 
 class EncryptedType(TypeDecorator):
     """암호화 타입의 공통 부모."""
+
     impl = Text
     cache_ok = True  # SQLAlchemy는 상속한 값을 인정하지 않아 클래스마다 적는다
     allow_is_null = True  # SQL에서 IS NULL로 찾을 수 있는가
@@ -44,8 +51,10 @@ class EncryptedType(TypeDecorator):
         self.aad = aad  # SQLAlchemy가 타입을 복사할 수 있도록 인자와 이름을 같게 둔다
 
     def refuse_message(self) -> str:
-        return (f"암호 칸({self.aad})은 SQL 식에 쓸 수 없습니다(거르기, 정렬, 한 문장으로 여러 줄 고치기). 암호문은 같은 값도 매번 다릅니다. "
-                "읽은 뒤 파이썬에서 거르고, 고칠 땐 객체마다 고치세요(비어 있음만 .is_(None)).")
+        return (
+            f"암호 칸({self.aad})은 SQL 식에 쓸 수 없습니다(거르기, 정렬, 한 문장으로 여러 줄 고치기). 암호문은 같은 값도 매번 다릅니다. "
+            "읽은 뒤 파이썬에서 거르고, 고칠 땐 객체마다 고치세요(비어 있음만 .is_(None))."
+        )
 
     def process_bind_param(self, value, dialect):
         if value is None:
@@ -63,6 +72,7 @@ class EncryptedType(TypeDecorator):
 
 class EncryptedText(EncryptedType):
     """글자 칸."""
+
     cache_ok = True
 
     def to_bytes(self, value) -> bytes:
@@ -80,6 +90,7 @@ class EncryptedText(EncryptedType):
 
 class EncryptedJSON(EncryptedType):
     """JSON 칸. block 단위로 채워 암호화한다."""
+
     cache_ok = True
     hashable = False
 
@@ -100,6 +111,7 @@ class EncryptedJSON(EncryptedType):
 
 class EncryptedBytes(EncryptedType):
     """파일 칸."""
+
     cache_ok = True
     hashable = False
 
@@ -117,6 +129,7 @@ class EncryptedValue(EncryptedType):
 
     일정한 길이로 채우고 None도 암호화해서, NULL이나 암호문 길이로 값을 알 수 없게 한다.
     """
+
     cache_ok = True
     allow_is_null = False
 
@@ -128,14 +141,18 @@ class EncryptedValue(EncryptedType):
         self.grow = grow
 
     def refuse_message(self) -> str:
-        return (f"암호 칸({self.aad})은 SQL 식에 쓸 수 없습니다(거르기, 정렬, 한 문장으로 여러 줄 고치기). 비어 있음(None)까지 암호문이라 "
-                "IS NULL로도 찾을 수 없습니다. 읽은 뒤 파이썬에서 거르고, 고칠 땐 객체마다 고치세요.")
+        return (
+            f"암호 칸({self.aad})은 SQL 식에 쓸 수 없습니다(거르기, 정렬, 한 문장으로 여러 줄 고치기). 비어 있음(None)까지 암호문이라 "
+            "IS NULL로도 찾을 수 없습니다. 읽은 뒤 파이썬에서 거르고, 고칠 땐 객체마다 고치세요."
+        )
 
     def process_bind_param(self, value, dialect):
         if value is None and not self.nullable:
             raise TypeError(f"{self.aad}: 비울 수 없는 칸입니다(None)")
         if value is not None and type(value) is not self.value_type:
-            raise TypeError(f"{self.aad}: {self.value_type.__name__} 값만 넣을 수 있습니다. 받은 것: {type(value).__name__}")
+            raise TypeError(
+                f"{self.aad}: {self.value_type.__name__} 값만 넣을 수 있습니다. 받은 것: {type(value).__name__}"
+            )
         return crypto.encrypt(crypto.pack(value, self.block, grow=self.grow), self.aad)
 
     def from_bytes(self, data: bytes):

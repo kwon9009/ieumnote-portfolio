@@ -24,29 +24,48 @@ def test_delete_moves_the_note_to_discarded_and_restore_brings_it_back(client, l
     case_id = case_id_of(client, me, "2-1-07")
     before = detail(client, me, case_id)
     target = before["notes"][1]
-    assert before["discarded_notes"] == [] and all(note["discarded_at"] is None for note in before["notes"])
+    assert before["discarded_notes"] == []
+    assert all(note["discarded_at"] is None for note in before["notes"])
 
     assert client.delete(f"/api/notes/{target['id']}", headers=me).status_code == 204
 
     after = detail(client, me, case_id)
     assert [n["id"] for n in after["notes"]] == [n["id"] for n in before["notes"] if n["id"] != target["id"]]
-    discarded, = after["discarded_notes"]
-    assert (discarded["id"], discarded["content"], discarded["kind"]) == (target["id"], target["content"], target["kind"]) and discarded["discarded_at"] is not None
+    (discarded,) = after["discarded_notes"]
+    assert (discarded["id"], discarded["content"], discarded["kind"]) == (
+        target["id"],
+        target["content"],
+        target["kind"],
+    )
+    assert discarded["discarded_at"] is not None
     assert db.query(SessionNote).filter_by(id=target["id"]).one().discarded_at is not None
     assert client.patch(f"/api/notes/{target['id']}", json={"content": "고침"}, headers=me).status_code == 409
     assert client.delete(f"/api/notes/{target['id']}", headers=me).status_code == 409
-    assert client.delete(f"/api/notes/{target['id']}", headers=me).json()["detail"] == "삭제한 일지입니다. 복원한 뒤 수정할 수 있습니다."
+    assert (
+        client.delete(f"/api/notes/{target['id']}", headers=me).json()["detail"]
+        == "삭제한 일지입니다. 복원한 뒤 수정할 수 있습니다."
+    )
 
     restored = client.post(f"/api/notes/{target['id']}/restore", headers=me)
 
-    assert restored.status_code == 200 and restored.json()["discarded_at"] is None and restored.json()["content"] == target["content"]
+    assert restored.status_code == 200
+    assert restored.json()["discarded_at"] is None
+    assert restored.json()["content"] == target["content"]
     back = detail(client, me, case_id)
-    assert [n["id"] for n in back["notes"]] == [n["id"] for n in before["notes"]] and back["discarded_notes"] == []
+    assert [n["id"] for n in back["notes"]] == [n["id"] for n in before["notes"]]
+    assert back["discarded_notes"] == []
     assert client.post(f"/api/notes/{target['id']}/restore", headers=me).status_code == 409
-    patched = client.patch(f"/api/notes/{target['id']}", json={"content": "고침", "discarded_at": "2026-01-01T00:00:00"}, headers=me)
-    assert patched.status_code == 200 and patched.json()["discarded_at"] is None
-    assert [(row.action, row.target_type, row.target_id) for row in
-            db.query(AuditLog).filter(AuditLog.action.in_(["discard_note", "restore_note"])).order_by(AuditLog.id)] == [("discard_note", "note", target["id"]), ("restore_note", "note", target["id"])]
+    patched = client.patch(
+        f"/api/notes/{target['id']}", json={"content": "고침", "discarded_at": "2026-01-01T00:00:00"}, headers=me
+    )
+    assert patched.status_code == 200
+    assert patched.json()["discarded_at"] is None
+    assert [
+        (row.action, row.target_type, row.target_id)
+        for row in db.query(AuditLog)
+        .filter(AuditLog.action.in_(["discard_note", "restore_note"]))
+        .order_by(AuditLog.id)
+    ] == [("discard_note", "note", target["id"]), ("restore_note", "note", target["id"])]
 
 
 def test_discarded_notes_do_not_count_for_last_session(client, login_as):
@@ -65,14 +84,19 @@ def test_restore_is_blocked_for_others_and_closed_cases(client, login_as):
     other = login_as("other@school.kr")
     others_case = case_id_of(client, other, "1-1-02")
     note = client.post(f"/api/cases/{others_case}/notes", json=NEW_NOTE, headers=other).json()
-    live = client.post(f"/api/cases/{others_case}/notes", json={**NEW_NOTE, "held_at": "2026-09-08T14:00:00"}, headers=other).json()
+    live = client.post(
+        f"/api/cases/{others_case}/notes", json={**NEW_NOTE, "held_at": "2026-09-08T14:00:00"}, headers=other
+    ).json()
     assert client.delete(f"/api/notes/{note['id']}", headers=other).status_code == 204
 
     assert client.post(f"/api/notes/{note['id']}/restore", headers=login_as("test@school.kr")).status_code == 404
     assert client.patch(f"/api/cases/{others_case}", json={"status": "closed"}, headers=other).status_code == 200
     closed = client.post(f"/api/notes/{note['id']}/restore", headers=other)
-    assert closed.status_code == 409 and closed.json()["detail"].startswith("종결한 상담입니다")
-    assert client.post(f"/api/notes/{live['id']}/restore", headers=other).json()["detail"].startswith("종결한 상담입니다")
+    assert closed.status_code == 409
+    assert closed.json()["detail"].startswith("종결한 상담입니다")
+    assert (
+        client.post(f"/api/notes/{live['id']}/restore", headers=other).json()["detail"].startswith("종결한 상담입니다")
+    )
     assert [n["id"] for n in detail(client, other, others_case)["discarded_notes"]] == [note["id"]]
 
 

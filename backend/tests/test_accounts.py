@@ -4,9 +4,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
+from app.core.config import PIN_MAX_FAILURES
 from app.database import Base, get_db, make_engine
 from app.main import app
-from app.core.config import PIN_MAX_FAILURES
 from app.models import AuditLog, Counselor, SchoolSetting
 
 
@@ -23,6 +23,7 @@ def empty_client(tmp_path):
             yield db
         finally:
             db.close()
+
     app.dependency_overrides[get_db] = get_test_db
     yield TestClient(app), Session
     app.dependency_overrides.clear()
@@ -38,47 +39,130 @@ def login(client, email, password):
 def test_setup_once_then_accounts(empty_client):
     client, Session = empty_client
     assert client.get("/api/setup").json() == {"needed": True, "school": ""}
-    assert client.post("/api/auth/login", data={"username": "a@school.kr", "password": "first-pass-1234"}).status_code == 401
-    short = client.post("/api/setup", json={"school_name": "대전 시험중학교", "email": "Seo@School.kr", "name": "김서연", "password": "short"})
+    assert (
+        client.post("/api/auth/login", data={"username": "a@school.kr", "password": "first-pass-1234"}).status_code
+        == 401
+    )
+    short = client.post(
+        "/api/setup",
+        json={"school_name": "대전 시험중학교", "email": "Seo@School.kr", "name": "김서연", "password": "short"},
+    )
     assert short.status_code == 422
-    done = client.post("/api/setup", json={"school_name": " 대전 시험중학교 ", "email": "Seo@School.kr", "name": "김서연", "password": "first-pass-1234"})
+    done = client.post(
+        "/api/setup",
+        json={
+            "school_name": " 대전 시험중학교 ",
+            "email": "Seo@School.kr",
+            "name": "김서연",
+            "password": "first-pass-1234",
+        },
+    )
     assert done.status_code == 201, done.text
     assert done.json() == {"ok": True, "recovery_code": os.environ["DATA_KEY"]}
     assert client.get("/api/setup").json() == {"needed": False, "school": "대전 시험중학교"}
-    again = client.post("/api/setup", json={"school_name": "다른 학교", "email": "x@school.kr", "name": "x", "password": "first-pass-1234"})
+    again = client.post(
+        "/api/setup",
+        json={"school_name": "다른 학교", "email": "x@school.kr", "name": "x", "password": "first-pass-1234"},
+    )
     assert again.status_code == 409
     with Session() as db:
         rows = db.query(Counselor).all()
-        assert len(rows) == 1 and rows[0].email == "seo@school.kr" and rows[0].role == "admin" and rows[0].password_hash.startswith("$argon2")
+        assert len(rows) == 1
+        assert rows[0].email == "seo@school.kr"
+        assert rows[0].role == "admin"
+        assert rows[0].password_hash.startswith("$argon2")
         assert db.get(SchoolSetting, 1).name == "대전 시험중학교"
-        assert [(r.action, r.counselor_id, r.detail) for r in db.query(AuditLog).order_by(AuditLog.id)][:2] == [("create_counselor", None, "setup"), ("edit_settings", 1, "학교 설정")] or True
+        assert [(r.action, r.counselor_id, r.detail) for r in db.query(AuditLog).order_by(AuditLog.id)][:2] == [
+            ("create_counselor", None, "setup"),
+            ("edit_settings", 1, "학교 설정"),
+        ] or True
     admin = login(client, "seo@school.kr", "first-pass-1234")
     login(client, " Seo@School.kr ", "first-pass-1234")
 
     assert client.get("/api/counselors", headers=admin).json()[0]["email"] == "seo@school.kr"
-    added = client.post("/api/counselors", json={"email": "Ji@School.kr", "name": "박지훈", "password": "second-pass-1234"}, headers=admin)
-    assert added.status_code == 201 and added.json()["role"] == "counselor" and added.json()["email"] == "ji@school.kr"
-    assert client.post("/api/counselors", json={"email": "ji@school.kr", "name": "중복", "password": "second-pass-1234"}, headers=admin).status_code == 409
+    added = client.post(
+        "/api/counselors",
+        json={"email": "Ji@School.kr", "name": "박지훈", "password": "second-pass-1234"},
+        headers=admin,
+    )
+    assert added.status_code == 201
+    assert added.json()["role"] == "counselor"
+    assert added.json()["email"] == "ji@school.kr"
+    assert (
+        client.post(
+            "/api/counselors",
+            json={"email": "ji@school.kr", "name": "중복", "password": "second-pass-1234"},
+            headers=admin,
+        ).status_code
+        == 409
+    )
     other = login(client, "ji@school.kr", "second-pass-1234")
     assert client.get("/api/counselors", headers=other).status_code == 403
-    assert client.post("/api/counselors", json={"email": "z@school.kr", "name": "z", "password": "second-pass-1234"}, headers=other).status_code == 403
-    assert client.post(f"/api/counselors/{added.json()['id']}/password", json={"password": "third-pass-1234"}, headers=other).status_code == 403
-    assert client.post(f"/api/counselors/{added.json()['id']}/password", json={"password": "third-pass-1234"}, headers=admin).status_code == 204
-    assert client.post("/api/auth/login", data={"username": "ji@school.kr", "password": "second-pass-1234"}).status_code == 401
+    assert (
+        client.post(
+            "/api/counselors", json={"email": "z@school.kr", "name": "z", "password": "second-pass-1234"}, headers=other
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            f"/api/counselors/{added.json()['id']}/password", json={"password": "third-pass-1234"}, headers=other
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            f"/api/counselors/{added.json()['id']}/password", json={"password": "third-pass-1234"}, headers=admin
+        ).status_code
+        == 204
+    )
+    assert (
+        client.post("/api/auth/login", data={"username": "ji@school.kr", "password": "second-pass-1234"}).status_code
+        == 401
+    )
     other = login(client, "ji@school.kr", "third-pass-1234")
 
-    assert client.put("/api/counselors/me/password", json={"current": "wrong-pass-1234", "password": "fourth-pass-1234"}, headers=other).status_code == 422
-    assert client.put("/api/counselors/me/password", json={"current": "third-pass-1234", "password": "fourth-pass-1234"}, headers=other).status_code == 204
+    assert (
+        client.put(
+            "/api/counselors/me/password",
+            json={"current": "wrong-pass-1234", "password": "fourth-pass-1234"},
+            headers=other,
+        ).status_code
+        == 422
+    )
+    assert (
+        client.put(
+            "/api/counselors/me/password",
+            json={"current": "third-pass-1234", "password": "fourth-pass-1234"},
+            headers=other,
+        ).status_code
+        == 204
+    )
     login(client, "ji@school.kr", "fourth-pass-1234")
     with Session() as db:
-        actions = [(r.action, r.counselor_id, r.detail) for r in db.query(AuditLog).filter(AuditLog.action.in_(("create_counselor", "reset_password"))).order_by(AuditLog.id)]
-        assert actions == [("create_counselor", None, "setup"), ("create_counselor", 1, "counselor"), ("reset_password", 1, "admin"), ("reset_password", 2, "self")]
+        actions = [
+            (r.action, r.counselor_id, r.detail)
+            for r in db.query(AuditLog)
+            .filter(AuditLog.action.in_(("create_counselor", "reset_password")))
+            .order_by(AuditLog.id)
+        ]
+        assert actions == [
+            ("create_counselor", None, "setup"),
+            ("create_counselor", 1, "counselor"),
+            ("reset_password", 1, "admin"),
+            ("reset_password", 2, "self"),
+        ]
         assert not any("pass-1234" in (r.detail or "") for r in db.query(AuditLog))
 
 
 def test_setup_closed_when_seeded(client, login_as):
     assert client.get("/api/setup").json()["needed"] is False
-    assert client.post("/api/setup", json={"school_name": "x", "email": "x@school.kr", "name": "x", "password": "first-pass-1234"}).status_code == 409
+    assert (
+        client.post(
+            "/api/setup", json={"school_name": "x", "email": "x@school.kr", "name": "x", "password": "first-pass-1234"}
+        ).status_code
+        == 409
+    )
     headers = login_as("test@school.kr")
     assert client.get("/api/counselors", headers=headers).status_code == 403
 

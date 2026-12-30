@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 
@@ -12,6 +12,7 @@ from app.routers import auth as auth_router
 def login(client, email, password):
     return client.post("/api/auth/login", data={"username": email, "password": password})
 
+
 def test_login_success(client):
     response = login(client, "test@school.kr", "test-pass-1234")
 
@@ -20,10 +21,12 @@ def test_login_success(client):
     assert body["token_type"] == "bearer"
     assert decode_access_token(body["access_token"]) is not None
 
+
 def test_login_wrong_password(client):
     response = login(client, "test@school.kr", "wrong-password")
 
     assert response.status_code == 401
+
 
 def test_unknown_email_gets_same_answer(client):
     """가입된 이메일인지 알 수 없게 같은 문구로 답한다."""
@@ -33,8 +36,10 @@ def test_unknown_email_gets_same_answer(client):
     assert unknown_email.status_code == 401
     assert unknown_email.json() == wrong_password.json()
 
+
 def auth_header(token):
     return {"Authorization": f"Bearer {token}"}
+
 
 def test_too_many_failures_lock_the_email_for_a_while(client, monkeypatch):
     clock = [1000.0]
@@ -43,7 +48,10 @@ def test_too_many_failures_lock_the_email_for_a_while(client, monkeypatch):
         assert login(client, "test@school.kr", "wrong-password").status_code == 401
 
     locked = login(client, "test@school.kr", "test-pass-1234")
-    assert (locked.status_code, locked.json()["detail"]) == (429, f"로그인 시도가 너무 많습니다. {LOGIN_LOCK_MINUTES}분 뒤에 다시 시도하세요.")
+    assert (locked.status_code, locked.json()["detail"]) == (
+        429,
+        f"로그인 시도가 너무 많습니다. {LOGIN_LOCK_MINUTES}분 뒤에 다시 시도하세요.",
+    )
     assert locked.headers["retry-after"] == str(LOGIN_LOCK_MINUTES * 60)
     assert login(client, "other@school.kr", "test-pass-1234").status_code == 200
 
@@ -87,15 +95,18 @@ def test_me_with_real_token(client):
     assert body["email"] == "test@school.kr"
     assert set(body) == {"id", "email", "name", "role", "has_pin"}
 
+
 def test_me_without_token(client):
     response = client.get("/api/auth/me")
 
     assert response.status_code == 401
 
+
 def test_me_with_fake_token(client):
     response = client.get("/api/auth/me", headers=auth_header("not-a-real-token"))
 
     assert response.status_code == 401
+
 
 def test_me_with_expired_token(client):
     token = create_access_token(1, expires_delta=timedelta(seconds=-1))
@@ -103,6 +114,7 @@ def test_me_with_expired_token(client):
     response = client.get("/api/auth/me", headers=auth_header(token))
 
     assert response.status_code == 401
+
 
 def test_me_for_missing_counselor(client):
     token = create_access_token(999)
@@ -133,7 +145,8 @@ def test_refresh_rejects_expired_or_missing_token(client):
 def test_token_carries_issued_at():
     token = create_access_token(1)
     payload = jwt.decode(token, options={"verify_signature": False})
-    assert "iat" in payload and payload["exp"] > payload["iat"]
+    assert "iat" in payload
+    assert payload["exp"] > payload["iat"]
 
 
 def test_refresh_keeps_session_start_and_never_passes_the_cap(client):
@@ -150,7 +163,7 @@ def test_refresh_keeps_session_start_and_never_passes_the_cap(client):
 def test_refresh_refused_after_session_cap_even_if_token_still_valid(client, monkeypatch):
     counselor_id = decode_access_token(login(client, "test@school.kr", "test-pass-1234").json()["access_token"])
     monkeypatch.setattr(auth_router, "SESSION_MAX_MINUTES", 1)
-    token = create_access_token(counselor_id, timedelta(minutes=10), auth_time=datetime.now(timezone.utc) - timedelta(minutes=2))
+    token = create_access_token(counselor_id, timedelta(minutes=10), auth_time=datetime.now(UTC) - timedelta(minutes=2))
 
     assert client.get("/api/auth/me", headers=auth_header(token)).status_code == 200
     assert client.post("/api/auth/refresh", headers=auth_header(token)).status_code == 401
@@ -175,7 +188,8 @@ def test_lock_gives_a_ticket_and_the_pin_unlocks_it_once(client, db):
     assert client.get("/api/auth/me", headers=auth_header(token)).json()["has_pin"] is True
 
     locked = lock(client, token)
-    assert locked.status_code == 200 and locked.json()["has_pin"] is True
+    assert locked.status_code == 200
+    assert locked.json()["has_pin"] is True
     ticket = locked.json()["lock_token"]
     assert client.get("/api/auth/me", headers=auth_header(ticket)).status_code == 401
 
@@ -186,7 +200,10 @@ def test_lock_gives_a_ticket_and_the_pin_unlocks_it_once(client, db):
     unsigned = {"options": {"verify_signature": False}}
     assert jwt.decode(new_token, **unsigned)["auth_time"] == jwt.decode(token, **unsigned)["auth_time"]
     assert unlock(client, ticket, "2580").status_code == 423
-    actions = [(row.action, row.detail) for row in db.query(AuditLog).filter(AuditLog.action.in_(["login", "logout", "set_pin"])).order_by(AuditLog.id)]
+    actions = [
+        (row.action, row.detail)
+        for row in db.query(AuditLog).filter(AuditLog.action.in_(["login", "logout", "set_pin"])).order_by(AuditLog.id)
+    ]
     assert actions[-3:] == [("set_pin", "self"), ("logout", "lock"), ("login", "pin")]
 
 
@@ -196,9 +213,15 @@ def test_wrong_pins_burn_the_ticket_after_the_limit(client):
     ticket = lock(client, token).json()["lock_token"]
     for n in range(1, PIN_MAX_FAILURES):
         wrong = unlock(client, ticket, "0000")
-        assert (wrong.status_code, wrong.json()["detail"]) == (401, f"PIN이 맞지 않습니다. {PIN_MAX_FAILURES - n}번 더 틀리면 비밀번호로만 풀 수 있습니다.")
+        assert (wrong.status_code, wrong.json()["detail"]) == (
+            401,
+            f"PIN이 맞지 않습니다. {PIN_MAX_FAILURES - n}번 더 틀리면 비밀번호로만 풀 수 있습니다.",
+        )
     last = unlock(client, ticket, "0000")
-    assert (last.status_code, last.json()["detail"]) == (423, f"PIN을 {PIN_MAX_FAILURES}번 틀렸습니다. 비밀번호로 로그인하세요.")
+    assert (last.status_code, last.json()["detail"]) == (
+        423,
+        f"PIN을 {PIN_MAX_FAILURES}번 틀렸습니다. 비밀번호로 로그인하세요.",
+    )
     assert unlock(client, ticket, "2580").status_code == 423
     assert login(client, "test@school.kr", "test-pass-1234").status_code == 200
 
@@ -209,8 +232,10 @@ def test_ticket_without_pin_expired_or_forged_is_refused(client):
     assert locked["has_pin"] is False
     assert unlock(client, locked["lock_token"], "2580").json()["detail"] == "PIN이 없습니다. 비밀번호로 로그인하세요."
     set_pin(client, token)
-    past = datetime.now(timezone.utc) - timedelta(minutes=1)
+    past = datetime.now(UTC) - timedelta(minutes=1)
     expired = create_lock_token(decode_access_token(token), past - timedelta(hours=1), past)
-    assert unlock(client, expired, "2580").json()["detail"] == "잠금 표가 없거나 만료되었습니다. 비밀번호로 로그인하세요."
+    assert (
+        unlock(client, expired, "2580").json()["detail"] == "잠금 표가 없거나 만료되었습니다. 비밀번호로 로그인하세요."
+    )
     assert unlock(client, token, "2580").status_code == 401
     assert unlock(client, "not-a-token", "2580").status_code == 401

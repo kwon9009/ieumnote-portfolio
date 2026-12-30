@@ -4,9 +4,10 @@
 음력 명절과 선거일, 임시공휴일은 data/holidays.json에서 읽는다. 학교 내부망에서도 보여야 해서 외부 API는 쓰지 않는다.
 이름은 네이버 달력을 따른다(신정, 성탄절, 대체 휴일). 설날과 추석의 앞뒤 날은 이름을 비워 둔다.
 """
+
 import json
 from datetime import date, timedelta
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 HOLIDAY_FILE = Path(__file__).resolve().parents[2] / "data" / "holidays.json"
@@ -46,7 +47,7 @@ def holiday_table() -> dict:
     return data
 
 
-@lru_cache(maxsize=None)
+@cache
 def holidays_of(year: int) -> dict[date, str]:
     """한 해의 공휴일({날짜: 이름}). 일요일은 넣지 않는다.
 

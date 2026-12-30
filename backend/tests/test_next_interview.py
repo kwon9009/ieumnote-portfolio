@@ -1,15 +1,16 @@
 """위기 응답 뒤에 이어서 할 면담 검사(crisis_rule.next_interview). 예시 검사로 테스트한다."""
+
 import copy
 import json
 from datetime import timedelta
 
 import pytest
+from sample_interview import ASSESSMENTS_DIR
 
 from app.core.clock import now_kst
 from app.models import Assessment
 from app.services.builtin_assessments import read_definitions, sync_builtin_assessments
 from app.services.scoring import DefinitionError, check_definition, next_interview_of
-from sample_interview import ASSESSMENTS_DIR
 
 
 def definition(name: str) -> dict:
@@ -17,9 +18,15 @@ def definition(name: str) -> dict:
 
 
 def test_only_the_self_harm_items_point_to_the_interview():
-    assert (next_interview_of(definition("phq_a"), 9), next_interview_of(definition("phq_9"), 9)) == ("sample_interview", "sample_interview")
+    assert (next_interview_of(definition("phq_a"), 9), next_interview_of(definition("phq_9"), 9)) == (
+        "sample_interview",
+        "sample_interview",
+    )
     assert next_interview_of(definition("phq_a"), 1) is None
-    assert [next_interview_of(definition(name), no) for name, no in (("sample_interview", 3), ("sample_interview", 4), ("gad_7", 1))] == [None, None, None]
+    assert [
+        next_interview_of(definition(name), no)
+        for name, no in (("sample_interview", 3), ("sample_interview", 4), ("gad_7", 1))
+    ] == [None, None, None]
 
 
 def test_next_interview_must_be_another_test():
@@ -93,7 +100,13 @@ def test_crisis_answer_on_the_self_harm_item_offers_the_interview(client, login_
 
     [alert] = alerts_of(client, me, run_id)
     assert (alert["item_no"], alert["level"]) == (9, "crisis")
-    assert alert["next_interview"] == {"assessment_id": "sample_interview", "name": "예시 면담 검사", "run_id": None, "band_label": None, "administered_on": None}
+    assert alert["next_interview"] == {
+        "assessment_id": "sample_interview",
+        "name": "예시 면담 검사",
+        "run_id": None,
+        "band_label": None,
+        "administered_on": None,
+    }
 
 
 def test_the_interview_done_afterwards_is_reported(client, login_as):
@@ -108,10 +121,18 @@ def test_the_interview_done_afterwards_is_reported(client, login_as):
 
     first = run(client, me, "sample_interview", {1: 1, 2: 0, 3: 0, 4: 1})
     assert alerts_of(client, me, phq)[0]["next_interview"] == {
-        "assessment_id": "sample_interview", "name": "예시 면담 검사", "run_id": first, "band_label": "낮은 위험", "administered_on": today.isoformat()}
+        "assessment_id": "sample_interview",
+        "name": "예시 면담 검사",
+        "run_id": first,
+        "band_label": "낮은 위험",
+        "administered_on": today.isoformat(),
+    }
 
     second = run(client, me, "sample_interview", {1: 1, 2: 0, 3: 1, 4: 1})
-    assert (alerts_of(client, me, phq)[0]["next_interview"]["run_id"], alerts_of(client, me, phq)[0]["next_interview"]["band_label"]) == (second, "높은 위험")
+    assert (
+        alerts_of(client, me, phq)[0]["next_interview"]["run_id"],
+        alerts_of(client, me, phq)[0]["next_interview"]["band_label"],
+    ) == (second, "높은 위험")
 
 
 def test_skipped_or_lowered_answers_do_not_offer_the_interview(client, login_as):
@@ -143,4 +164,5 @@ def test_other_crisis_alerts_have_no_interview(client, login_as):
     run_id = run(client, me, "sample_interview", {1: 0, 2: 0, 3: 2, 4: 0})
 
     alerts = alerts_of(client, me, run_id)
-    assert [alert["item_no"] for alert in alerts] == [3, 4] and all(alert["next_interview"] is None for alert in alerts)
+    assert [alert["item_no"] for alert in alerts] == [3, 4]
+    assert all(alert["next_interview"] is None for alert in alerts)

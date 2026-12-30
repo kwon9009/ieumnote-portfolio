@@ -1,4 +1,5 @@
 """화면의 제목과 링크가 메뉴의 이름과 같은지 확인한다."""
+
 import ast
 import re
 from pathlib import Path
@@ -12,11 +13,18 @@ LEAF = re.compile(r'\{ key: "[^"]+", to: "([^"]+)", label: "([^"]+)"')
 OWN_TITLE = ("/", "/schedule")
 # 메뉴의 주소와 화면 파일. /exports는 아래에서 따로 확인한다
 PAGES = {
-    "/students": "StudentsPage.tsx", "/students/new": "StudentRegisterPage.tsx", "/assess": "AssessStartPage.tsx", "/assess/class": "ClassStartPage.tsx",
-    "/external": "ExternalResultsPage.tsx", "/assessments": "AssessmentsPage.tsx", "/settings": "SettingsPage.tsx",
+    "/students": "StudentsPage.tsx",
+    "/students/new": "StudentRegisterPage.tsx",
+    "/assess": "AssessStartPage.tsx",
+    "/assess/class": "ClassStartPage.tsx",
+    "/external": "ExternalResultsPage.tsx",
+    "/assessments": "AssessmentsPage.tsx",
+    "/settings": "SettingsPage.tsx",
 }
 # 더는 쓰지 않는 화면 이름
-OLD_NAMES = re.compile(r"""실적 내보내기|검사 시작['"’]?(?:의|으로|에서| 화면| 목록| 메뉴)|← 검사 시작|학급 실시['"’]? 화면""")
+OLD_NAMES = re.compile(
+    r"""실적 내보내기|검사 시작['"’]?(?:의|으로|에서| 화면| 목록| 메뉴)|← 검사 시작|학급 실시['"’]? 화면"""
+)
 # 주소를 글자로 적은 링크와 그 문구
 LINK = re.compile(r'<Link\b[^>]*\bto="([^"]+)"[^>]*>([^<]*)')
 
@@ -31,7 +39,9 @@ def menu() -> list[tuple[str, str]]:
     source = code("components/NavMenu.tsx")
     leaves = LEAF.findall(source)
     rows = len(re.findall(r'\bto: "', source))
-    assert len(leaves) == rows and rows >= 10, f"components/NavMenu.tsx의 메뉴 {rows}줄 가운데 {len(leaves)}줄만 읽었다(메뉴를 적는 꼴이 바뀌었으면 LEAF를 고친다): {leaves}"
+    assert len(leaves) == rows and rows >= 10, (
+        f"components/NavMenu.tsx의 메뉴 {rows}줄 가운데 {len(leaves)}줄만 읽었다(메뉴를 적는 꼴이 바뀌었으면 LEAF를 고친다): {leaves}"
+    )
     return leaves
 
 
@@ -96,9 +106,17 @@ def server_strings(path: Path) -> list[tuple[int, str]]:
     for node in ast.walk(tree):
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             first = node.body[0] if node.body else None
-            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+            if (
+                isinstance(first, ast.Expr)
+                and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)
+            ):
                 docstrings.add(id(first.value))
-    return [(node.lineno, node.value) for node in ast.walk(tree) if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings]
+    return [
+        (node.lineno, node.value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings
+    ]
 
 
 def test_no_server_sentence_calls_a_screen_by_its_old_title():

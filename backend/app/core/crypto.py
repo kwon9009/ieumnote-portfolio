@@ -4,6 +4,7 @@
 이미 저장한 값과 마이그레이션이 쓰므로 v1의 함수는 바꾸지 않는다. 키를 바꾸려면 v2를 새로 만든다.
 키와 평문은 오류 문장에 싣지 않는다.
 """
+
 import base64
 import binascii
 import json
@@ -16,7 +17,9 @@ try:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 except ImportError:
-    raise RuntimeError("cryptography 패키지가 없습니다. backend 폴더에서:  .venv\\Scripts\\python.exe -m pip install -r requirements.txt") from None
+    raise RuntimeError(
+        "cryptography 패키지가 없습니다. backend 폴더에서:  .venv\\Scripts\\python.exe -m pip install -r requirements.txt"
+    ) from None
 
 from .config import DATA_KEY
 
@@ -60,7 +63,9 @@ def decrypt(token, aad: str, key: bytes = FIELD_KEY) -> bytes:
     """encrypt의 반대. 풀 수 없으면 DecryptError."""
     plaintext = _open(token, aad, key)
     if plaintext is None:
-        raise DecryptError(f"암호문을 풀 수 없습니다: {aad}. DATA_KEY가 이 DB의 키인지, 값이 바뀌지 않았는지 확인하세요")
+        raise DecryptError(
+            f"암호문을 풀 수 없습니다: {aad}. DATA_KEY가 이 DB의 키인지, 값이 바뀌지 않았는지 확인하세요"
+        )
     return plaintext
 
 
@@ -68,7 +73,7 @@ def _open(token, aad: str, key: bytes) -> bytes | None:
     """풀 수 없으면 None. 예외 체인에 원래 값이 남지 않도록 여기서 끝낸다."""
     if not is_token(token):
         return None
-    body = token[len(PREFIX):]
+    body = token[len(PREFIX) :]
     if not _BODY.fullmatch(body) or len(body) % 4 == 1:
         return None
     try:

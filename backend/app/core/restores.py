@@ -6,6 +6,7 @@
 - 읽을 수 있는 DB는 SQLite 백업 API로 덮어쓴다. 중간에 멈추면 원래대로 돌아간다.
 - 인덱스만 손상됐으면 복원하지 않고 인덱스를 다시 만든다.
 """
+
 import hashlib
 import os
 import re
@@ -34,7 +35,7 @@ SWAP_SECONDS = 60  # 다른 프로그램이 DB를 쓰고 있을 때 기다리는
 SEQ_GAP = 1000  # 지금 DB의 순번을 읽지 못하면 이만큼 띄운다. 사라진 번호를 다시 쓰지 않기 위해서다
 MEMO_MAX = 500
 MARK = "복구 전 기록"  # 옮긴 접속기록의 detail 앞에 붙인다
-MARKED = re.compile(r"^복구 전 기록(?:\((?P<notes>[^)]*)\))?(?:(?: · |: )(?P<core>.*))?$", re.S)  # text-ok: 이전 기록은 가운뎃점으로 이어져 있다
+MARKED = re.compile(rf"^복구 전 기록(?:\((?P<notes>[^)]*)\))?(?:(?:{backups.OLD_JOIN}|: )(?P<core>.*))?$", re.S)
 DETAIL_MAX = 200
 RAW_KIND = "pre-restore-raw"  # 손상된 DB를 그대로 보관한 파일. 복원에는 쓰지 않는다
 NOT_FOR_RESTORE = (RAW_KIND, backups.REINDEX_KIND)
@@ -42,10 +43,18 @@ SIDES = ("-journal", "-wal", "-shm")  # 새 DB에 옛 저널이 적용되지 않
 # integrity_check가 인덱스 문제만 말하는가
 INDEX_ONLY = re.compile(r"^(row \d+ missing from index |wrong # of entries in index |non-unique entry in index )")
 # 접속기록의 대상이 복원한 DB에서도 같은 것인지 만든 시각으로 확인한다. 번호는 다시 쓰일 수 있다
-IDENTITY = {"case": ("cases", "opened_at"), "run": ("assessment_runs", "started_at"),
-            "student": ("students", "created_at"), "note": ("session_notes", "created_at")}
-WRITE_NOTE = {"disk": "백업 폴더의 디스크 공간이 모자랍니다", "write": "백업 폴더에 쓸 수 없습니다",
-              "verify": "쓴 파일을 다시 열어 보지 못했습니다(디스크, USB 상태를 확인하세요)", "too_big": "DB가 너무 큽니다(1GB 넘음)"}
+IDENTITY = {
+    "case": ("cases", "opened_at"),
+    "run": ("assessment_runs", "started_at"),
+    "student": ("students", "created_at"),
+    "note": ("session_notes", "created_at"),
+}
+WRITE_NOTE = {
+    "disk": "백업 폴더의 디스크 공간이 모자랍니다",
+    "write": "백업 폴더에 쓸 수 없습니다",
+    "verify": "쓴 파일을 다시 열어 보지 못했습니다(디스크, USB 상태를 확인하세요)",
+    "too_big": "DB가 너무 큽니다(1GB 넘음)",
+}
 left_behind: list[Path] = []  # 지우지 못한 임시 파일. 명령이 끝날 때 알린다
 
 
@@ -104,7 +113,9 @@ def code_head() -> tuple[str, set[str]]:
     script = ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini")))
     heads = script.get_heads()
     if len(heads) != 1:
-        raise RestoreError(f"코드의 마이그레이션 단계가 하나가 아닙니다({', '.join(heads)}). 코드를 최신으로 받은 뒤 다시 하세요.")
+        raise RestoreError(
+            f"코드의 마이그레이션 단계가 하나가 아닙니다({', '.join(heads)}). 코드를 최신으로 받은 뒤 다시 하세요."
+        )
     return heads[0], {revision.revision for revision in script.walk_revisions()}
 
 
@@ -128,16 +139,27 @@ def bring_to_head(opened: Opened, db_file: Path) -> tuple[str, str]:
     if step is None:
         raise RestoreError("이 백업에는 마이그레이션 단계가 없습니다. 이 백업은 쓰지 말고 다른 백업을 고르세요.")
     if step not in known:
-        raise RestoreError(f"지금 코드가 모르는 마이그레이션 단계({step})의 백업입니다. 코드를 그 판 이상으로 받은 뒤 다시 하세요.")
+        raise RestoreError(
+            f"지금 코드가 모르는 마이그레이션 단계({step})의 백업입니다. 코드를 그 판 이상으로 받은 뒤 다시 하세요."
+        )
     temp = temp_file(db_file)
     try:
         write_db(opened.db, temp)
-        done = subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, capture_output=True,
-                              text=True, encoding="utf-8", errors="replace",
-                              env={**os.environ, "DATABASE_URL": f"sqlite:///{temp.as_posix()}", "PYTHONUTF8": "1"})
+        done = subprocess.run(
+            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            cwd=BACKEND,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env={**os.environ, "DATABASE_URL": f"sqlite:///{temp.as_posix()}", "PYTHONUTF8": "1"},
+        )
         if done.returncode != 0:
             tail = [line for line in (done.stderr + done.stdout).splitlines() if line.strip()][-4:]
-            raise RestoreError("백업의 마이그레이션 단계를 올리지 못했습니다. 지금 DB는 그대로입니다.\n" + "\n".join("    " + line for line in tail))
+            raise RestoreError(
+                "백업의 마이그레이션 단계를 올리지 못했습니다. 지금 DB는 그대로입니다.\n"
+                + "\n".join("    " + line for line in tail)
+            )
         upgraded = read_db(temp)
     finally:
         remove_temp(temp)
@@ -201,8 +223,12 @@ def current(db_file: Path) -> Current:
             return Current("busy")
         if error.kind in ("db_check", "unreadable", "key"):
             return _loose(db_file, error.kind)
-        raise RestoreError({"too_big": "지금 DB가 너무 큽니다(1GB 넘음). 복구 전 백업을 만들 수 없어 바꾸지 않았습니다.",
-                            "unsupported": "이 PC의 SQLite가 백업 기능(serialize)을 지원하지 않습니다."}.get(error.kind, error.message)) from None
+        raise RestoreError(
+            {
+                "too_big": "지금 DB가 너무 큽니다(1GB 넘음). 복구 전 백업을 만들 수 없어 바꾸지 않았습니다.",
+                "unsupported": "이 PC의 SQLite가 백업 기능(serialize)을 지원하지 않습니다.",
+            }.get(error.kind, error.message)
+        ) from None
     if snap is None:
         return Current("empty", sides=side_files(db_file))
     data, _step = snap
@@ -216,7 +242,9 @@ def _loose(db_file: Path, kind: str) -> Current:
     try:
         data = db_file.read_bytes()
     except OSError:
-        raise RestoreError(f"지금 DB 파일을 읽지 못했습니다. 다른 프로그램이 열고 있으면 닫고 같은 명령을 다시 하세요: {db_file}") from None
+        raise RestoreError(
+            f"지금 DB 파일을 읽지 못했습니다. 다른 프로그램이 열고 있으면 닫고 같은 명령을 다시 하세요: {db_file}"
+        ) from None
     sides = side_files(db_file)
     memory = sqlite3.connect(":memory:")
     try:
@@ -257,7 +285,13 @@ def seal_before(cur: Current, db_file: Path, when: datetime) -> tuple[Path | Non
     if not parts:
         return None, False
     data = b"".join(chunk for _name, chunk in parts)
-    return _seal(folder, db_file, data, {"step": None, "kind": RAW_KIND, "parts": [[name, len(chunk)] for name, chunk in parts]}, when), False
+    return _seal(
+        folder,
+        db_file,
+        data,
+        {"step": None, "kind": RAW_KIND, "parts": [[name, len(chunk)] for name, chunk in parts]},
+        when,
+    ), False
 
 
 def seal_reindex(data: bytes, db_file: Path) -> Path:
@@ -266,7 +300,13 @@ def seal_reindex(data: bytes, db_file: Path) -> Path:
     problem = folder_note(folder)
     if problem:
         raise RestoreError(f"고치기 전 보관 파일을 만들지 못해 바꾸지 않았습니다. {problem}")
-    return _seal(folder, db_file, data, {"step": None, "kind": backups.REINDEX_KIND, "parts": [[db_file.name, len(data)]]}, now_kst())
+    return _seal(
+        folder,
+        db_file,
+        data,
+        {"step": None, "kind": backups.REINDEX_KIND, "parts": [[db_file.name, len(data)]]},
+        now_kst(),
+    )
 
 
 def undoable(cur: Current) -> bool:
@@ -296,7 +336,9 @@ def _read(path: Path) -> bytes:
     try:
         return path.read_bytes()
     except OSError:
-        raise RestoreError(f"DB 옆 파일을 읽지 못했습니다. 다른 프로그램이 열고 있으면 닫고 같은 명령을 다시 하세요: {path}") from None
+        raise RestoreError(
+            f"DB 옆 파일을 읽지 못했습니다. 다른 프로그램이 열고 있으면 닫고 같은 명령을 다시 하세요: {path}"
+        ) from None
 
 
 def _seal(folder: Path, db_file: Path, data: bytes, meta: dict, now: datetime) -> Path:
@@ -306,7 +348,13 @@ def _seal(folder: Path, db_file: Path, data: bytes, meta: dict, now: datetime) -
     except backup_format.BackupFileError:
         raise RestoreError(f"복구 전 백업을 만들지 못해 바꾸지 않았습니다. {WRITE_NOTE['too_big']}.") from None
     try:
-        return backups.write_sealed(folder, f"이음노트-복구전-{db_file.stem}-{now:%Y%m%d-%H%M%S}.inbak", blob, hashlib.sha256(data).digest(), db_file)
+        return backups.write_sealed(
+            folder,
+            f"이음노트-복구전-{db_file.stem}-{now:%Y%m%d-%H%M%S}.inbak",
+            blob,
+            hashlib.sha256(data).digest(),
+            db_file,
+        )
     except backups.BackupError as error:
         note = WRITE_NOTE.get(error.kind) or folder_note(folder) or error.message
         raise RestoreError(f"복구 전 백업을 만들지 못해 바꾸지 않았습니다. {note}: {folder}") from None
@@ -332,8 +380,10 @@ def _drive_hint(folder: Path) -> str:
     drive = text[:2].upper() if len(text) > 2 and text[1] == ":" else "E:"
     other = "F:" if drive != "F:" else "G:"
     example = other + text[2:] if text[1:2] == ":" else other + "\\이음노트백업"
-    return (f"\n드라이브 글자가 바뀌었으면(예: {drive} → {other}) 이 창에서만 새 경로를 넣은 뒤 같은 명령을 다시 하세요: "
-            f"$env:BACKUP_DIR='{example}'")
+    return (
+        f"\n드라이브 글자가 바뀌었으면(예: {drive} → {other}) 이 창에서만 새 경로를 넣은 뒤 같은 명령을 다시 하세요: "
+        f"$env:BACKUP_DIR='{example}'"
+    )
 
 
 def carry_audit(cur: sqlite3.Connection, new: sqlite3.Connection) -> int | None:
@@ -373,8 +423,10 @@ def carry_audit(cur: sqlite3.Connection, new: sqlite3.Connection) -> int | None:
             target_now = target if now is not None and then in (None, now) else None
         if target is not None and target_now is None:
             notes.append(f"{kind} #{target} 없음")
-        new.execute("INSERT INTO audit_logs (counselor_id, action, target_type, target_id, ip, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (who_now, action, kind, target_now, ip, _marked(notes, core), at))
+        new.execute(
+            "INSERT INTO audit_logs (counselor_id, action, target_type, target_id, ip, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (who_now, action, kind, target_now, ip, _marked(notes, core), at),
+        )
         moved += 1
     return moved
 
@@ -394,7 +446,8 @@ def _split(detail: str | None) -> tuple[list[str], str | None]:
     found = MARKED.match(detail)
     if not found:
         return [], detail
-    return [note for note in re.split(r" · |, ", found["notes"] or "") if note], found["core"]  # text-ok: 이전 기록은 가운뎃점으로 이어져 있다
+    notes = re.split(f"{backups.OLD_JOIN}|, ", found["notes"] or "")
+    return [note for note in notes if note], found["core"]
 
 
 def _same(core: str | None, other: str | None) -> bool:
@@ -431,7 +484,9 @@ def _identities(db: sqlite3.Connection) -> dict:
 def keep_acks(cur: sqlite3.Connection, new: sqlite3.Connection) -> int | None:
     """백업한 뒤에 확인한 알림을 복원한 DB에도 확인한 것으로 남긴다."""
     try:
-        acked = cur.execute("SELECT id, created_at, acknowledged_by, acknowledged_at FROM risk_alerts NOT INDEXED WHERE acknowledged_at IS NOT NULL").fetchall()
+        acked = cur.execute(
+            "SELECT id, created_at, acknowledged_by, acknowledged_at FROM risk_alerts NOT INDEXED WHERE acknowledged_at IS NOT NULL"
+        ).fetchall()
     except sqlite3.DatabaseError:
         return None
     email_of = _emails(cur, new)
@@ -441,24 +496,37 @@ def keep_acks(cur: sqlite3.Connection, new: sqlite3.Connection) -> int | None:
         row = new.execute("SELECT created_at, acknowledged_at FROM risk_alerts WHERE id = ?", (number,)).fetchone()
         if row is None or row[0] != at or row[1] is not None:
             continue
-        new.execute("UPDATE risk_alerts SET acknowledged_by = ?, acknowledged_at = ? WHERE id = ?", (id_of.get(email_of.get(who)), when, number))
+        new.execute(
+            "UPDATE risk_alerts SET acknowledged_by = ?, acknowledged_at = ? WHERE id = ?",
+            (id_of.get(email_of.get(who)), when, number),
+        )
         kept += 1
     return kept
 
 
-def keep_memos(cur: sqlite3.Connection, new: sqlite3.Connection, skip: str | None = None) -> tuple[int, int, int] | None:
+def keep_memos(
+    cur: sqlite3.Connection, new: sqlite3.Connection, skip: str | None = None
+) -> tuple[int, int, int] | None:
     """백업한 뒤에 쓰거나 고친 메모를 복원한 DB로 옮긴다.
 
     (옮긴 수, 계정이 없어 옮기지 못한 수, 건너뛴 수). 메모 테이블을 읽지 못하면 None.
     """
     try:
-        rows = cur.execute("SELECT id, counselor_id, content, done_at, created_at FROM memos NOT INDEXED ORDER BY id").fetchall()
+        rows = cur.execute(
+            "SELECT id, counselor_id, content, done_at, created_at FROM memos NOT INDEXED ORDER BY id"
+        ).fetchall()
     except sqlite3.DatabaseError:
         return None
     email_of = _emails(cur, new)
     id_of = {email: number for number, email in new.execute("SELECT id, email FROM counselors")}
-    then = {number: (at, content, done) for number, at, content, done in new.execute("SELECT id, created_at, content, done_at FROM memos")}
-    copies = {(at, owner, content): number for number, owner, content, at in new.execute("SELECT id, counselor_id, content, created_at FROM memos")}
+    then = {
+        number: (at, content, done)
+        for number, at, content, done in new.execute("SELECT id, created_at, content, done_at FROM memos")
+    }
+    copies = {
+        (at, owner, content): number
+        for number, owner, content, at in new.execute("SELECT id, counselor_id, content, created_at FROM memos")
+    }
     text = _memo_type()
     kept = lost = skipped = 0
     for number, who, content, done, at in rows:
@@ -476,7 +544,10 @@ def keep_memos(cur: sqlite3.Connection, new: sqlite3.Connection, skip: str | Non
                 new.execute("UPDATE memos SET content = ?, done_at = ? WHERE id = ?", (content, done, same))
                 kept += 1
             continue
-        new.execute("INSERT INTO memos (counselor_id, content, done_at, created_at) VALUES (?, ?, ?, ?)", (owner, content, done, at))
+        new.execute(
+            "INSERT INTO memos (counselor_id, content, done_at, created_at) VALUES (?, ?, ?, ?)",
+            (owner, content, done, at),
+        )
         kept += 1
     return kept, lost, skipped
 
@@ -485,12 +556,19 @@ def keep_sequences(cur: sqlite3.Connection | None, new: sqlite3.Connection, unkn
     """검사 번호가 다시 쓰이지 않도록 AUTOINCREMENT 순번을 지금 DB보다 뒤로 맞춘다."""
     if cur is None and not unknown:
         return
-    tables = [name for (name,) in new.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE '%AUTOINCREMENT%'")]
+    tables = [
+        name
+        for (name,) in new.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE '%AUTOINCREMENT%'")
+    ]
     for name in tables:
         row = new.execute("SELECT seq FROM sqlite_sequence WHERE name = ?", (name,)).fetchone()
         mine = row[0] if row else 0
         theirs = _seq_of(cur, name)
-        target = max(mine, theirs) if theirs is not None else max(mine, new.execute(f"SELECT coalesce(max(id), 0) FROM {name}").fetchone()[0]) + SEQ_GAP
+        target = (
+            max(mine, theirs)
+            if theirs is not None
+            else max(mine, new.execute(f"SELECT coalesce(max(id), 0) FROM {name}").fetchone()[0]) + SEQ_GAP
+        )
         if row is None:
             new.execute("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", (name, target))
         else:
@@ -528,26 +606,47 @@ def leave_memos(new: sqlite3.Connection, changes: Changes, when: datetime, made:
         if change.new_only:
             folded[owners].append(change)
         elif change.back_only:
-            back.append((owners, f"{stamp}로 다시 나타난 기록, {change.line(after=True)}. 복구 뒤에 다시 적었다면 겹친 것을 지우세요."))
+            back.append(
+                (
+                    owners,
+                    f"{stamp}로 다시 나타난 기록, {change.line(after=True)}. 복구 뒤에 다시 적었다면 겹친 것을 지우세요.",
+                )
+            )
         else:
-            (first if change.urgent else rest).append((owners, f"{stamp}로 되돌아간 기록, {change.line(after=True)}. 다시 맞춘 뒤 체크하세요."))
+            (first if change.urgent else rest).append(
+                (owners, f"{stamp}로 되돌아간 기록, {change.line(after=True)}. 다시 맞춘 뒤 체크하세요.")
+            )
     if changes.unread:
         names = ", ".join(changes.unread_names)
-        first.append((everyone, f"{stamp} 때 지금 DB의 {names} 표를 읽지 못했습니다. 백업({made}) 뒤에 생긴 {names} 기록은 확인하지 못했으니, "
-                                "그 뒤에 적은 것은 다시 적으세요."))
+        first.append(
+            (
+                everyone,
+                f"{stamp} 때 지금 DB의 {names} 표를 읽지 못했습니다. 백업({made}) 뒤에 생긴 {names} 기록은 확인하지 못했으니, "
+                "그 뒤에 적은 것은 다시 적으세요.",
+            )
+        )
     for owners, group in folded.items():
         named = f"({', '.join(f'{change.seat} {change.name}' for change in group)})" if len(group) <= FOLD else ""
-        back.append((owners, f"{stamp}로 되돌아간 기록, 백업 뒤에 등록한 학생 {len(group)}명{named}이 명단에서 빠졌습니다. "
-                             "필요한 학생이면 다시 등록하세요(잘못 올린 명단이었다면 그대로 두면 됩니다)."))
+        back.append(
+            (
+                owners,
+                f"{stamp}로 되돌아간 기록, 백업 뒤에 등록한 학생 {len(group)}명{named}이 명단에서 빠졌습니다. "
+                "필요한 학생이면 다시 등록하세요(잘못 올린 명단이었다면 그대로 두면 됩니다).",
+            )
+        )
     texts: dict[int, list[str]] = defaultdict(list)
     for owners, line in first + rest + back:
         for owner in owners:
             texts[owner].append(line if len(line) <= MEMO_MAX else line[: MEMO_MAX - 1] + "…")
     for owner, lines in texts.items():
-        oldest = new.execute("SELECT min(created_at) FROM memos WHERE counselor_id = ? AND done_at IS NULL", (owner,)).fetchone()[0]
+        oldest = new.execute(
+            "SELECT min(created_at) FROM memos WHERE counselor_id = ? AND done_at IS NULL", (owner,)
+        ).fetchone()[0]
         for index, line in enumerate(lines):
-            new.execute("INSERT INTO memos (counselor_id, content, created_at) VALUES (?, ?, datetime(coalesce(?, CURRENT_TIMESTAMP), ?))",
-                        (owner, content.process_bind_param(line, None), oldest, f"-{len(lines) - index} seconds"))
+            new.execute(
+                "INSERT INTO memos (counselor_id, content, created_at) VALUES (?, ?, datetime(coalesce(?, CURRENT_TIMESTAMP), ?))",
+                (owner, content.process_bind_param(line, None), oldest, f"-{len(lines) - index} seconds"),
+            )
     return {owner: len(lines) for owner, lines in texts.items()}
 
 
@@ -566,8 +665,11 @@ def _plain_starts(column_type, value, head: str) -> bool:
 
 def note_restore(new: sqlite3.Connection, detail: str, ip: str | None = None) -> None:
     """복원했다는 접속기록을 남긴다."""
-    new.execute("INSERT INTO audit_logs (counselor_id, action, target_type, target_id, ip, detail, created_at) "
-                "VALUES (NULL, 'restore_db', 'db', NULL, ?, ?, CURRENT_TIMESTAMP)", (ip, detail[:DETAIL_MAX]))
+    new.execute(
+        "INSERT INTO audit_logs (counselor_id, action, target_type, target_id, ip, detail, created_at) "
+        "VALUES (NULL, 'restore_db', 'db', NULL, ?, ?, CURRENT_TIMESTAMP)",
+        (ip, detail[:DETAIL_MAX]),
+    )
 
 
 def swap_in_place(new: sqlite3.Connection, db_file: Path) -> None:
@@ -584,7 +686,9 @@ def swap_in_place(new: sqlite3.Connection, db_file: Path) -> None:
         with closing(backups._connect(db_file, timeout=2)) as target:
             new.backup(target, pages=-1, progress=progress, sleep=0.25)
     except _Deadline:
-        raise Untouched("다른 프로그램이 DB를 열고 있습니다(DB 보기 프로그램 등). 닫고 같은 명령을 다시 하세요. 지금 DB는 그대로입니다.") from None
+        raise Untouched(
+            "다른 프로그램이 DB를 열고 있습니다(DB 보기 프로그램 등). 닫고 같은 명령을 다시 하세요. 지금 DB는 그대로입니다."
+        ) from None
 
 
 def unchanged(cur: Current, db_file: Path) -> bool:
@@ -603,13 +707,17 @@ def swap_new(new: sqlite3.Connection, db_file: Path, remove: list[Path]) -> None
         try:
             path.unlink(missing_ok=True)
         except OSError:
-            raise RestoreError(f"DB 옆 파일을 지우지 못했습니다. 다른 프로그램이 열고 있으면 닫고 같은 명령을 다시 하세요: {path}") from None
+            raise RestoreError(
+                f"DB 옆 파일을 지우지 못했습니다. 다른 프로그램이 열고 있으면 닫고 같은 명령을 다시 하세요: {path}"
+            ) from None
     temp = temp_file(db_file)
     try:
         write_db(new, temp)
         os.replace(temp, db_file)
     except PermissionError:
-        raise RestoreError(f"DB 파일을 바꾸지 못했습니다. 다른 프로그램이 열고 있으면 닫고 같은 명령을 다시 하세요: {db_file}") from None
+        raise RestoreError(
+            f"DB 파일을 바꾸지 못했습니다. 다른 프로그램이 열고 있으면 닫고 같은 명령을 다시 하세요: {db_file}"
+        ) from None
     finally:
         remove_temp(temp)
 
@@ -641,8 +749,10 @@ def reindex_file(db_file: Path) -> None:
             db.execute("REINDEX")
     except sqlite3.DatabaseError as error:
         reason = str(error) if isinstance(error, sqlite3.IntegrityError) else type(error).__name__
-        raise RestoreError(f"색인을 다시 만들지 못했습니다({reason}). 지금 DB는 그대로입니다. 백업으로 복구하세요. 백업 목록:\n"
-                           "    " + _list_command()) from None
+        raise RestoreError(
+            f"색인을 다시 만들지 못했습니다({reason}). 지금 DB는 그대로입니다. 백업으로 복구하세요. 백업 목록:\n"
+            "    " + _list_command()
+        ) from None
 
 
 def temp_file(db_file: Path) -> Path:
@@ -665,13 +775,17 @@ def remove_stale(db_file: Path) -> None:
 def leftovers(db_file: Path) -> list[Path]:
     """다른 프로세스가 남긴 임시 DB들."""
     mine = temp_file(db_file).name
-    return sorted(item for item in db_file.parent.glob(f"{db_file.stem}-복구중-*.db*") if not item.name.startswith(mine))
+    return sorted(
+        item for item in db_file.parent.glob(f"{db_file.stem}-복구중-*.db*") if not item.name.startswith(mine)
+    )
 
 
 def write_db(source: sqlite3.Connection, path: Path) -> None:
     """메모리 DB를 새 파일로 쓴다. 권한은 0600."""
     if remove_temp(path):
-        raise RestoreError(f"지난 복구가 남긴 임시 파일을 지우지 못했습니다. 다른 프로그램이 열고 있으면 닫고 같은 명령을 다시 하세요: {path}")
+        raise RestoreError(
+            f"지난 복구가 남긴 임시 파일을 지우지 못했습니다. 다른 프로그램이 열고 있으면 닫고 같은 명령을 다시 하세요: {path}"
+        )
     os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
     with closing(sqlite3.connect(path)) as target:
         source.backup(target)

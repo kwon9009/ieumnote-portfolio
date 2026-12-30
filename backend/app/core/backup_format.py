@@ -9,6 +9,7 @@
 32~     메타데이터 JSON: made, db, step, kind, bytes, school, wraps
 그 뒤    암호문과 태그
 """
+
 import json
 import os
 import struct
@@ -67,7 +68,11 @@ def read_head(blob: bytes) -> Head:
     if blob[8] != FORMAT or blob[9] != KEY_VERSION:
         raise BackupFileError(DAMAGED)
     (meta_len,) = struct.unpack(">H", blob[30:32])
-    meta = _meta(blob[_FIXED:_FIXED + meta_len]) if meta_len <= MAX_META and len(blob) >= _FIXED + meta_len + TAG_BYTES else None
+    meta = (
+        _meta(blob[_FIXED : _FIXED + meta_len])
+        if meta_len <= MAX_META and len(blob) >= _FIXED + meta_len + TAG_BYTES
+        else None
+    )
     if meta is None:
         raise BackupFileError(DAMAGED)
     return Head(key_id=blob[10:18], nonce=blob[18:30], meta=meta, size=_FIXED + meta_len)
@@ -86,7 +91,7 @@ def open_sealed(blob: bytes) -> tuple[dict, bytes]:
 
 def _open(blob: bytes, head: Head) -> bytes | None:
     try:
-        return AESGCM(BACKUP_KEY).decrypt(head.nonce, blob[head.size:], blob[:head.size])
+        return AESGCM(BACKUP_KEY).decrypt(head.nonce, blob[head.size :], blob[: head.size])
     except InvalidTag:
         return None
 

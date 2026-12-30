@@ -1,4 +1,5 @@
 """위기 알림 API. 확인 처리, 새 알림 확인(폴링), 알림 목록."""
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -94,14 +95,19 @@ def list_alerts(
         cursor = db.get(RiskAlert, before)
         if cursor is None or cursor.student.counselor_id != counselor.id:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="알림을 찾을 수 없습니다.")
-        acked = acked.filter(or_(RiskAlert.created_at < cursor.created_at,
-                                 and_(RiskAlert.created_at == cursor.created_at, RiskAlert.id < cursor.id)))
+        acked = acked.filter(
+            or_(
+                RiskAlert.created_at < cursor.created_at,
+                and_(RiskAlert.created_at == cursor.created_at, RiskAlert.id < cursor.id),
+            )
+        )
     # 한 건 더 조회해서 다음 페이지가 있는지 확인한다
     page = acked.order_by(*newest).limit(ALERTS_PAGE + 1).all()
     more = len(page) > ALERTS_PAGE
     page = page[:ALERTS_PAGE]
 
     names = acknowledger_names(db, unacked + page)
+
     def row(alert: RiskAlert) -> dict:
         case = latest_case_of(alert.student)
         return alert_row(alert, alert.student, case.id if case else None, alert.run, names.get(alert.acknowledged_by))

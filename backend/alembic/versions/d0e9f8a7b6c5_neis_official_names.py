@@ -7,29 +7,46 @@ Revision ID: d0e9f8a7b6c5
 Revises: c9d8e7f6a5b4
 Create Date: 2026-11-04
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = 'd0e9f8a7b6c5'
-down_revision: Union[str, Sequence[str], None] = 'c9d8e7f6a5b4'
+revision: str = "d0e9f8a7b6c5"
+down_revision: Union[str, Sequence[str], None] = "c9d8e7f6a5b4"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-GROUPS = {"프로그램운영": "프로그램 운영", "자기계발": "자기 계발", "직무계발": "직무 계발", "교내외의뢰": "교내외 의뢰"}
-TYPES = {"개인심리검사": "개인 심리검사", "집단심리검사": "집단 심리검사", "상담프로그램개발": "상담 프로그램 개발", "상담 연간계획서작성": "상담 연간계획서 작성",
-         "외부전문가에게 상담의뢰": "외부 전문가 상담의뢰", "교내 교사에게 상담의뢰": "교내 교사 상담의뢰"}
+GROUPS = {
+    "프로그램운영": "프로그램 운영",
+    "자기계발": "자기 계발",
+    "직무계발": "직무 계발",
+    "교내외의뢰": "교내외 의뢰",
+}
+TYPES = {
+    "개인심리검사": "개인 심리검사",
+    "집단심리검사": "집단 심리검사",
+    "상담프로그램개발": "상담 프로그램 개발",
+    "상담 연간계획서작성": "상담 연간계획서 작성",
+    "외부전문가에게 상담의뢰": "외부 전문가 상담의뢰",
+    "교내 교사에게 상담의뢰": "교내 교사 상담의뢰",
+}
 GROUP_TYPES = {"성격": "성격/대인관계", "대인관계": "성격/대인관계"}  # 집단상담만
 
 
 def _rename(conn, column: str, mapping: dict, where_group: str | None = None) -> None:
     for old, new in mapping.items():
         if where_group is None:
-            conn.execute(sa.text(f"UPDATE schedule_items SET {column} = :new WHERE {column} = :old"), {"new": new, "old": old})
+            conn.execute(
+                sa.text(f"UPDATE schedule_items SET {column} = :new WHERE {column} = :old"), {"new": new, "old": old}
+            )
         else:
-            conn.execute(sa.text(f"UPDATE schedule_items SET {column} = :new WHERE {column} = :old AND neis_group = :group"), {"new": new, "old": old, "group": where_group})
+            conn.execute(
+                sa.text(f"UPDATE schedule_items SET {column} = :new WHERE {column} = :old AND neis_group = :group"),
+                {"new": new, "old": old, "group": where_group},
+            )
 
 
 def upgrade() -> None:

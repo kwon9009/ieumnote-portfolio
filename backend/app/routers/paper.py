@@ -1,4 +1,5 @@
 """종이 검사지 API. 인쇄할 검사지의 배치와 사진 판독."""
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
@@ -60,13 +61,19 @@ def scan_sheet(
     data = file.file.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="사진이 너무 큽니다 (15MB까지).")
-    printable = [one.definition for one in db.query(Assessment).filter(Assessment.status == "active").all() if is_printable(one.definition)]
+    printable = [
+        one.definition
+        for one in db.query(Assessment).filter(Assessment.status == "active").all()
+        if is_printable(one.definition)
+    ]
     try:
         reading = read_sheet(data, printable)
     except SheetError as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error))
     if reading.assessment_id != run.assessment_id:
         name = next(one["name"] for one in printable if one["id"] == reading.assessment_id)
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                            detail=f"이 사진은 {name} 검사지입니다. 지금 입력하는 검사는 {run.assessment.name}입니다.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"이 사진은 {name} 검사지입니다. 지금 입력하는 검사는 {run.assessment.name}입니다.",
+        )
     return reading

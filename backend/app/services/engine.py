@@ -4,6 +4,7 @@
 모델(GGUF)은 STT_MODEL_DIR의 llm 폴더에 두고, 고른 모델은 같은 폴더의 selected.json에 적는다.
 실행 파일은 LLAMA_SERVER로, 테스트용 가짜 서버는 IEUMNOTE_FAKE_ENGINE으로 지정할 수 있다.
 """
+
 import json
 import logging
 import os
@@ -14,8 +15,8 @@ import time
 import urllib.request
 from pathlib import Path
 
-from ..core.config import STT_MODEL_DIR, STT_THREADS
 from .. import profiles
+from ..core.config import STT_MODEL_DIR, STT_THREADS
 from . import llm
 
 log = logging.getLogger("uvicorn.error")
@@ -26,17 +27,53 @@ LOAD_WAIT = 180  # 초. 큰 모델과 느린 디스크를 고려한 값
 
 # 모두 Apache-2.0. size는 내려받은 파일을 확인할 때 쓴다
 LLM_MODELS = {
-    "light": {"label": "경량", "desc": "빠르고 가볍습니다. 램 4GB 이상.", "file": "Qwen3-1.7B-Q4_K_M.gguf", "size": 1107409472, "ram": 4,
-              "url": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf"},
-    "balanced": {"label": "균형", "desc": "한국어 정리 품질이 좋습니다(기본). 램 8GB 이상.", "file": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf", "size": 2497281120, "ram": 8,
-                 "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf"},
-    "strong": {"label": "고성능", "desc": "더 정확하지만 느립니다. 램 16GB 이상.", "file": "Qwen3-8B-Q4_K_M.gguf", "size": 5027783488, "ram": 16,
-               "url": "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf"},
+    "light": {
+        "label": "경량",
+        "desc": "빠르고 가볍습니다. 램 4GB 이상.",
+        "file": "Qwen3-1.7B-Q4_K_M.gguf",
+        "size": 1107409472,
+        "ram": 4,
+        "url": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
+    },
+    "balanced": {
+        "label": "균형",
+        "desc": "한국어 정리 품질이 좋습니다(기본). 램 8GB 이상.",
+        "file": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+        "size": 2497281120,
+        "ram": 8,
+        "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+    },
+    "strong": {
+        "label": "고성능",
+        "desc": "더 정확하지만 느립니다. 램 16GB 이상.",
+        "file": "Qwen3-8B-Q4_K_M.gguf",
+        "size": 5027783488,
+        "ram": 16,
+        "url": "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf",
+    },
 }
 STT_MODELS = {  # faster-whisper용으로 변환한 모델
-    "small": {"label": "경량", "desc": "가장 빠르지만 오인식이 잦습니다. 램 4GB 이상.", "size": 487_000_000, "ram": 4, "repo": "Systran/faster-whisper-small"},
-    "turbo": {"label": "균형", "desc": "한국어가 또렷합니다(기본). 램 8GB 이상.", "size": 1_620_000_000, "ram": 8, "repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo"},
-    "large-v3": {"label": "정확", "desc": "시간이 오래 걸려도 정확하게. 램 16GB 이상.", "size": 3_090_000_000, "ram": 16, "repo": "Systran/faster-whisper-large-v3"},
+    "small": {
+        "label": "경량",
+        "desc": "가장 빠르지만 오인식이 잦습니다. 램 4GB 이상.",
+        "size": 487_000_000,
+        "ram": 4,
+        "repo": "Systran/faster-whisper-small",
+    },
+    "turbo": {
+        "label": "균형",
+        "desc": "한국어가 또렷합니다(기본). 램 8GB 이상.",
+        "size": 1_620_000_000,
+        "ram": 8,
+        "repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+    },
+    "large-v3": {
+        "label": "정확",
+        "desc": "시간이 오래 걸려도 정확하게. 램 16GB 이상.",
+        "size": 3_090_000_000,
+        "ram": 16,
+        "repo": "Systran/faster-whisper-large-v3",
+    },
 }
 DEFAULT_STT = "turbo"
 
@@ -48,9 +85,17 @@ def pc_ram_gb() -> float | None:
             import ctypes
 
             class MemoryStatus(ctypes.Structure):
-                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
-                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong), ("ullTotalVirtual", ctypes.c_ulonglong),
-                            ("ullAvailVirtual", ctypes.c_ulonglong), ("sullAvailExtendedVirtual", ctypes.c_ulonglong)]
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("sullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
 
             status = MemoryStatus()
             status.dwLength = ctypes.sizeof(MemoryStatus)
@@ -61,7 +106,9 @@ def pc_ram_gb() -> float | None:
             total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
     except (OSError, ValueError, AttributeError):
         return None
-    return round(total / 2 ** 30, 1) if total > 0 else None
+    return round(total / 2**30, 1) if total > 0 else None
+
+
 GGUF_MAGIC = b"GGUF"
 
 
@@ -131,8 +178,19 @@ def model_ready(key: str) -> bool:
 
 def llm_models() -> list[dict]:
     chosen = selected()["llm"]
-    return [{"key": key, "label": row["label"], "desc": row["desc"], "size": row["size"], "ram": row["ram"], "file": row["file"], "ready": model_ready(key), "selected": key == chosen}
-            for key, row in LLM_MODELS.items()]
+    return [
+        {
+            "key": key,
+            "label": row["label"],
+            "desc": row["desc"],
+            "size": row["size"],
+            "ram": row["ram"],
+            "file": row["file"],
+            "ready": model_ready(key),
+            "selected": key == chosen,
+        }
+        for key, row in LLM_MODELS.items()
+    ]
 
 
 def stt_ready(name: str) -> bool:
@@ -141,8 +199,18 @@ def stt_ready(name: str) -> bool:
 
 def stt_models() -> list[dict]:
     chosen = selected()["stt"]
-    return [{"key": name, "label": row["label"], "desc": row["desc"], "size": row["size"], "ram": row["ram"], "ready": stt_ready(name), "selected": name == chosen}
-            for name, row in STT_MODELS.items()]
+    return [
+        {
+            "key": name,
+            "label": row["label"],
+            "desc": row["desc"],
+            "size": row["size"],
+            "ram": row["ram"],
+            "ready": stt_ready(name),
+            "selected": name == chosen,
+        }
+        for name, row in STT_MODELS.items()
+    ]
 
 
 class _State:
@@ -182,9 +250,28 @@ def command(key: str) -> list[str]:
     stub = fake()
     if stub is not None:
         return [sys.executable, str(stub), str(port()), alias(key)]
-    return [str(exe()), "-m", str(model_file(key)), "--host", "127.0.0.1", "--port", str(port()), "-c", str(CONTEXT), "-t", str(STT_THREADS),
-            # Qwen3의 생각 모드를 끈다
-            "--jinja", "--reasoning-budget", "0", "--chat-template-kwargs", '{"enable_thinking":false}', "--no-webui", "-a", alias(key)]
+    return [
+        str(exe()),
+        "-m",
+        str(model_file(key)),
+        "--host",
+        "127.0.0.1",
+        "--port",
+        str(port()),
+        "-c",
+        str(CONTEXT),
+        "-t",
+        str(STT_THREADS),
+        # Qwen3의 생각 모드를 끈다
+        "--jinja",
+        "--reasoning-budget",
+        "0",
+        "--chat-template-kwargs",
+        '{"enable_thinking":false}',
+        "--no-webui",
+        "-a",
+        alias(key),
+    ]
 
 
 def is_up(timeout: float = 2.0) -> bool:
@@ -201,19 +288,35 @@ def _bind_job(process: subprocess.Popen):
         return None
     import ctypes
     import ctypes.wintypes
+
     kernel = ctypes.windll.kernel32
     job = kernel.CreateJobObjectW(None, None)
     if not job:
         return None
 
     class JobLimit(ctypes.Structure):
-        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64), ("LimitFlags", ctypes.wintypes.DWORD),
-                    ("MinimumWorkingSetSize", ctypes.c_size_t), ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", ctypes.wintypes.DWORD),
-                    ("Affinity", ctypes.c_size_t), ("PriorityClass", ctypes.wintypes.DWORD), ("SchedulingClass", ctypes.wintypes.DWORD)]
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_int64),
+            ("PerJobUserTimeLimit", ctypes.c_int64),
+            ("LimitFlags", ctypes.wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", ctypes.wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", ctypes.wintypes.DWORD),
+            ("SchedulingClass", ctypes.wintypes.DWORD),
+        ]
 
     class JobLimitEx(ctypes.Structure):
-        _fields_ = [("BasicLimitInformation", JobLimit), ("IoInfo", ctypes.c_uint64 * 6), ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
-                    ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+        _fields_ = [
+            ("BasicLimitInformation", JobLimit),
+            ("IoInfo", ctypes.c_uint64 * 6),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
     info = JobLimitEx()
     info.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
     # JobObjectExtendedLimitInformation
@@ -240,8 +343,12 @@ def start(key: str | None = None, *, wait: bool = False) -> None:
         try:
             env = dict(os.environ)
             if not IS_WINDOWS and exe() is not None:  # 리눅스에서는 실행 파일 옆의 .so를 찾게 한다
-                env["LD_LIBRARY_PATH"] = str(exe().parent) + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
-            _state.process = subprocess.Popen(command(key), stdout=log_file, stderr=subprocess.STDOUT, creationflags=flags, close_fds=True, env=env)
+                env["LD_LIBRARY_PATH"] = str(exe().parent) + (
+                    ":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else ""
+                )
+            _state.process = subprocess.Popen(
+                command(key), stdout=log_file, stderr=subprocess.STDOUT, creationflags=flags, close_fds=True, env=env
+            )
         except OSError as error:
             _state.error = "AI 엔진을 켜지 못했습니다: " + type(error).__name__
             _state.process = _state.port = None
@@ -298,8 +405,15 @@ def last_error() -> str:
 
 def state() -> dict:
     chosen = selected()
-    return {"bundled": bundled(), "running": running(), "loading": _state.loading, "error": _state.error, "selected": chosen["llm"], "engine_on": chosen["engine_on"],
-            "models": llm_models()}
+    return {
+        "bundled": bundled(),
+        "running": running(),
+        "loading": _state.loading,
+        "error": _state.error,
+        "selected": chosen["llm"],
+        "engine_on": chosen["engine_on"],
+        "models": llm_models(),
+    }
 
 
 def autostart() -> None:

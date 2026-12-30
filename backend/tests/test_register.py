@@ -12,6 +12,7 @@ def builtin_assessments(db):
     sync_builtin_assessments(db)
     db.commit()
 
+
 ME = "test@school.kr"
 NO_LINKS = {"linked": 0, "to_confirm": [], "graduating": None, "graduated": 0}
 OTHER = "other@school.kr"
@@ -34,7 +35,9 @@ def student_named(db, name: str) -> Student:
 def add_unassigned(db, name: str, seat: str) -> int:
     """담당이 없는 학생을 넣고 번호를 돌려준다."""
     grade, class_no, number = (int(part) for part in seat.split("-"))
-    student = Student(name=name, school_year=current_school_year(), grade=grade, class_no=class_no, number=number, counselor_id=None)
+    student = Student(
+        name=name, school_year=current_school_year(), grade=grade, class_no=class_no, number=number, counselor_id=None
+    )
     db.add(student)
     db.commit()
     return student.id
@@ -47,15 +50,34 @@ def counselor_id_of(db, email: str) -> int:
 def test_create_student_makes_them_mine_right_away(client, login_as, db):
     me, other = login_as(ME), login_as(OTHER)
 
-    response = client.post("/api/students", json={"name": " 김새벽 ", "grade": 1, "class_no": 1, "number": 3, "birth_date": "2013-04-02"}, headers=me)
+    response = client.post(
+        "/api/students",
+        json={"name": " 김새벽 ", "grade": 1, "class_no": 1, "number": 3, "birth_date": "2013-04-02"},
+        headers=me,
+    )
 
     assert response.status_code == 201, response.text
     body = response.json()
-    assert (body["display_code"], body["name"], body["grade"], body["school_year"], body["class_no"], body["number"], body["birth_date"], body["counselor_name"], body["is_mine"]) \
-        == ("1-1-03", "김새벽", 1, current_school_year(), 1, 3, "2013-04-02", "테스트상담사", True)
+    assert (
+        body["display_code"],
+        body["name"],
+        body["grade"],
+        body["school_year"],
+        body["class_no"],
+        body["number"],
+        body["birth_date"],
+        body["counselor_name"],
+        body["is_mine"],
+    ) == ("1-1-03", "김새벽", 1, current_school_year(), 1, 3, "2013-04-02", "테스트상담사", True)
     assert "1-1-03" in my_codes(client, me)
     row = next(r for r in client.get("/api/students", headers=me).json() if r["display_code"] == "1-1-03")
-    assert (row["school_year"], row["gender"], row["concern_group"], row["suicide_risk"], row["latest_case"]) == (current_school_year(), None, None, False, None)
+    assert (row["school_year"], row["gender"], row["concern_group"], row["suicide_risk"], row["latest_case"]) == (
+        current_school_year(),
+        None,
+        None,
+        False,
+        None,
+    )
     log = db.query(AuditLog).filter(AuditLog.action == "create_student").one()
     assert (log.counselor_id, log.target_type, log.target_id) == (counselor_id_of(db, ME), "student", body["id"])
     assert db.query(AuditLog).filter(AuditLog.action == "claim_student").count() == 0
@@ -63,32 +85,74 @@ def test_create_student_makes_them_mine_right_away(client, login_as, db):
 
 
 INTAKE = {
-    "gender": "F", "concern_group": "priority", "suicide_risk": True, "consent_at": "2026-03-05", "consent_by": "guardian",
-    "phone": "010-0000-0103", "guardians": [{"relation": "어머니", "name": "김보라", "phone": "010-0000-1103"}],
-    "agencies": [{"kind": "wee_center", "name": "교육지원청 Wee센터", "contact": None, "phone": None, "referred_on": "2026-04-01", "note": None}],
-    "memo": "보호자 연락은 저녁에", "recording_consent_at": "2026-03-05", "recording_consent_note": "수퍼비전용",
+    "gender": "F",
+    "concern_group": "priority",
+    "suicide_risk": True,
+    "consent_at": "2026-03-05",
+    "consent_by": "guardian",
+    "phone": "010-0000-0103",
+    "guardians": [{"relation": "어머니", "name": "김보라", "phone": "010-0000-1103"}],
+    "agencies": [
+        {
+            "kind": "wee_center",
+            "name": "교육지원청 Wee센터",
+            "contact": None,
+            "phone": None,
+            "referred_on": "2026-04-01",
+            "note": None,
+        }
+    ],
+    "memo": "보호자 연락은 저녁에",
+    "recording_consent_at": "2026-03-05",
+    "recording_consent_note": "수퍼비전용",
 }
 
 
 def test_create_takes_the_student_info_fields_too(client, login_as, db):
     me = login_as(ME)
 
-    response = client.post("/api/students", json={"name": "김새벽", "grade": 1, "class_no": 1, "number": 3, "birth_date": "2013-04-02", **INTAKE}, headers=me)
+    response = client.post(
+        "/api/students",
+        json={"name": "김새벽", "grade": 1, "class_no": 1, "number": 3, "birth_date": "2013-04-02", **INTAKE},
+        headers=me,
+    )
 
     assert response.status_code == 201, response.text
     body = response.json()
     assert {key: body[key] for key in INTAKE} == INTAKE
     row = next(r for r in client.get("/api/students", headers=me).json() if r["display_code"] == "1-1-03")
-    assert (row["gender"], row["concern_group"], row["suicide_risk"], row["consent_at"]) == ("F", "priority", True, "2026-03-05")
+    assert (row["gender"], row["concern_group"], row["suicide_risk"], row["consent_at"]) == (
+        "F",
+        "priority",
+        True,
+        "2026-03-05",
+    )
     stored = student_named(db, "김새벽")
-    assert (stored.gender, stored.concern_group, stored.suicide_risk, stored.phone, stored.memo) == ("F", "priority", True, "010-0000-0103", "보호자 연락은 저녁에")
+    assert (stored.gender, stored.concern_group, stored.suicide_risk, stored.phone, stored.memo) == (
+        "F",
+        "priority",
+        True,
+        "010-0000-0103",
+        "보호자 연락은 저녁에",
+    )
 
 
 def test_create_rejects_a_consent_that_breaks_the_rule_and_writes_nothing(client, login_as, db):
     me = login_as(ME)
 
-    response = client.post("/api/students", json={"name": "김새벽", "grade": 1, "class_no": 1, "number": 3, "birth_date": "2018-04-02",
-                                                  "consent_at": "2026-03-05", "consent_by": "student"}, headers=me)
+    response = client.post(
+        "/api/students",
+        json={
+            "name": "김새벽",
+            "grade": 1,
+            "class_no": 1,
+            "number": 3,
+            "birth_date": "2018-04-02",
+            "consent_at": "2026-03-05",
+            "consent_by": "student",
+        },
+        headers=me,
+    )
 
     assert response.status_code == 422
     assert "보호자" in response.json()["detail"]
@@ -99,15 +163,31 @@ def test_create_on_a_roster_seat_with_the_same_name_registers_that_student(clien
     me, other = login_as(ME), login_as(OTHER)
     free_id = add_unassigned(db, "홍길동", "1-1-09")
 
-    response = client.post("/api/students", json={"name": "홍 길동", "grade": 1, "class_no": 1, "number": 9, "gender": "M", "concern_group": "general"}, headers=me)
+    response = client.post(
+        "/api/students",
+        json={"name": "홍 길동", "grade": 1, "class_no": 1, "number": 9, "gender": "M", "concern_group": "general"},
+        headers=me,
+    )
 
     assert response.status_code == 201, response.text
     body = response.json()
-    assert (body["id"], body["name"], body["is_mine"], body["counselor_name"], body["gender"], body["concern_group"]) == (free_id, "홍 길동", True, "테스트상담사", "M", "general")
+    assert (
+        body["id"],
+        body["name"],
+        body["is_mine"],
+        body["counselor_name"],
+        body["gender"],
+        body["concern_group"],
+    ) == (free_id, "홍 길동", True, "테스트상담사", "M", "general")
     assert db.query(Student).filter_by(school_year=current_school_year(), grade=1, class_no=1, number=9).count() == 1
     assert "1-1-09" in my_codes(client, me)
     assert client.get(f"/api/students/{free_id}", headers=other).status_code == 404
-    actions = [(log.action, log.target_id) for log in db.query(AuditLog).filter(AuditLog.target_type == "student", AuditLog.target_id == free_id).order_by(AuditLog.id)]
+    actions = [
+        (log.action, log.target_id)
+        for log in db.query(AuditLog)
+        .filter(AuditLog.target_type == "student", AuditLog.target_id == free_id)
+        .order_by(AuditLog.id)
+    ]
     assert actions == [("claim_student", free_id), ("update_student", free_id)]
 
 
@@ -118,35 +198,49 @@ def test_create_on_a_seat_that_is_already_mine_or_someone_elses_is_409(client, l
     others = client.post("/api/students", json={"name": "문소율", "grade": 1, "class_no": 1, "number": 2}, headers=me)
 
     assert (mine.status_code, mine.json()["detail"]) == (409, "이미 등록한 학생입니다: 강하루 2-1-07")
-    renamed = client.post("/api/students", json={"name": "다른이름", "grade": 1, "class_no": 1, "number": 2}, headers=me)
+    renamed = client.post(
+        "/api/students", json={"name": "다른이름", "grade": 1, "class_no": 1, "number": 2}, headers=me
+    )
     assert (others.status_code, others.json()["detail"]) == (409, "이미 있는 자리입니다.")
     assert (renamed.status_code, renamed.json()["detail"]) == (409, "이미 있는 자리입니다.")
-    assert db.query(AuditLog).filter(AuditLog.action.in_(["create_student", "claim_student", "update_student"])).count() == 0
+    assert (
+        db.query(AuditLog).filter(AuditLog.action.in_(["create_student", "claim_student", "update_student"])).count()
+        == 0
+    )
 
 
 def test_create_rejects_a_taken_seat_but_allows_the_same_seat_next_year(client, login_as):
     me = login_as(ME)
 
     taken = client.post("/api/students", json={"name": "다른이", "grade": 2, "class_no": 1, "number": 7}, headers=me)
-    next_year = client.post("/api/students", json={"name": "다른이", "grade": 2, "class_no": 1, "number": 7, "school_year": current_school_year() + 1}, headers=me)
+    next_year = client.post(
+        "/api/students",
+        json={"name": "다른이", "grade": 2, "class_no": 1, "number": 7, "school_year": current_school_year() + 1},
+        headers=me,
+    )
 
     assert (taken.status_code, taken.json()["detail"]) == (409, "이미 있는 자리입니다: 강하루 2-1-07")
     assert next_year.status_code == 201
 
 
-@pytest.mark.parametrize("body", [
-    {"name": "김새벽", "grade": 7, "class_no": 1, "number": 3},
-    {"name": "   ", "grade": 1, "class_no": 1, "number": 3},
-    {"name": "김새벽", "grade": 1, "class_no": 1, "number": 0},
-    {"name": "김새벽", "grade": 1, "class_no": 1, "number": 3, "birth_date": "2035-01-01"},
-    {"name": "김새벽", "grade": 1, "class_no": 1, "number": 3, "school_year": 26},
-])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"name": "김새벽", "grade": 7, "class_no": 1, "number": 3},
+        {"name": "   ", "grade": 1, "class_no": 1, "number": 3},
+        {"name": "김새벽", "grade": 1, "class_no": 1, "number": 0},
+        {"name": "김새벽", "grade": 1, "class_no": 1, "number": 3, "birth_date": "2035-01-01"},
+        {"name": "김새벽", "grade": 1, "class_no": 1, "number": 3, "school_year": 26},
+    ],
+)
 def test_create_rejects_bad_values(client, login_as, body):
     assert client.post("/api/students", json=body, headers=login_as(ME)).status_code == 422
 
 
 def test_create_requires_login(client):
-    assert client.post("/api/students", json={"name": "김새벽", "grade": 1, "class_no": 1, "number": 3}).status_code == 401
+    assert (
+        client.post("/api/students", json={"name": "김새벽", "grade": 1, "class_no": 1, "number": 3}).status_code == 401
+    )
 
 
 def test_update_student_name_seat_and_birth_date(client, login_as, db):
@@ -156,8 +250,18 @@ def test_update_student_name_seat_and_birth_date(client, login_as, db):
     renamed = client.patch(f"/api/students/{uju.id}", json={"name": "정우주2", "birth_date": "2012-09-09"}, headers=me)
     moved = client.patch(f"/api/students/{uju.id}", json={"number": 12, "birth_date": None}, headers=me)
 
-    assert (renamed.status_code, renamed.json()["name"], renamed.json()["display_code"], renamed.json()["birth_date"]) == (200, "정우주2", "2-3-11", "2012-09-09")
-    assert (moved.status_code, moved.json()["name"], moved.json()["display_code"], moved.json()["birth_date"]) == (200, "정우주2", "2-3-12", None)
+    assert (
+        renamed.status_code,
+        renamed.json()["name"],
+        renamed.json()["display_code"],
+        renamed.json()["birth_date"],
+    ) == (200, "정우주2", "2-3-11", "2012-09-09")
+    assert (moved.status_code, moved.json()["name"], moved.json()["display_code"], moved.json()["birth_date"]) == (
+        200,
+        "정우주2",
+        "2-3-12",
+        None,
+    )
     assert db.query(AuditLog).filter(AuditLog.action == "update_student", AuditLog.target_id == uju.id).count() == 2
 
 
@@ -179,8 +283,14 @@ def test_update_of_someone_elses_student_is_404_but_unassigned_is_allowed(client
     denied = client.patch(f"/api/students/{others.id}", json={"name": "바꿈"}, headers=me)
     fixed = client.patch(f"/api/students/{free_id}", json={"name": "홍길똥"}, headers=me)
 
-    assert denied.status_code == 404 and student_named(db, "문소율").name == "문소율"
-    assert (fixed.status_code, fixed.json()["name"], fixed.json()["counselor_name"], fixed.json()["is_mine"]) == (200, "홍길똥", None, False)
+    assert denied.status_code == 404
+    assert student_named(db, "문소율").name == "문소율"
+    assert (fixed.status_code, fixed.json()["name"], fixed.json()["counselor_name"], fixed.json()["is_mine"]) == (
+        200,
+        "홍길똥",
+        None,
+        False,
+    )
 
 
 CSV = (
@@ -198,8 +308,22 @@ def test_csv_import_adds_skips_and_reports_conflicts(client, login_as, db):
     response = client.post("/api/students/csv", files=csv_file(CSV), headers=me)
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"school_years": [current_school_year()], "added": 1, "skipped": 1,
-                               "conflicts": [{"line": 4, "display_code": "3-2-12", "name": "다른이", "existing_name": "서도담", "kind": "seat", "previous_code": None}], **NO_LINKS}
+    assert response.json() == {
+        "school_years": [current_school_year()],
+        "added": 1,
+        "skipped": 1,
+        "conflicts": [
+            {
+                "line": 4,
+                "display_code": "3-2-12",
+                "name": "다른이",
+                "existing_name": "서도담",
+                "kind": "seat",
+                "previous_code": None,
+            }
+        ],
+        **NO_LINKS,
+    }
     added = student_named(db, "김새벽")
     assert (added.display_code, added.birth_date, added.counselor_id) == ("1-1-01", None, None)
     assert student_named(db, "서도담").name == "서도담"
@@ -214,30 +338,37 @@ def test_csv_reads_cp949_and_header_aliases_in_any_order(client, login_as, db):
     response = client.post("/api/students/csv", files=csv_file(text, encoding="cp949"), headers=login_as(ME))
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"school_years": [current_school_year()], "added": 2, "skipped": 0, "conflicts": [], **NO_LINKS}
-    assert student_named(db, "이한결").display_code == "1-1-04" and student_named(db, "박서준").school_year == current_school_year()
+    assert response.json() == {
+        "school_years": [current_school_year()],
+        "added": 2,
+        "skipped": 0,
+        "conflicts": [],
+        **NO_LINKS,
+    }
+    assert student_named(db, "이한결").display_code == "1-1-04"
+    assert student_named(db, "박서준").school_year == current_school_year()
 
 
 def test_csv_with_a_bad_row_writes_nothing_and_names_the_lines(client, login_as, db):
-    text = ("학년,반,번호,이름\n"
-            "1,1,1,김새벽\n"
-            "9,1,2,이한결\n"
-            "1,1,3,\n"
-            "1,1,1,박서준\n")
+    text = "학년,반,번호,이름\n1,1,1,김새벽\n9,1,2,이한결\n1,1,3,\n1,1,1,박서준\n"
     before = db.query(Student).count()
 
     response = client.post("/api/students/csv", files=csv_file(text), headers=login_as(ME))
 
     assert response.status_code == 422
     detail = response.json()["detail"]
-    assert "3줄" in detail and "4줄" in detail and "5줄" in detail and "2줄과 같은 자리" in detail
+    assert "3줄" in detail
+    assert "4줄" in detail
+    assert "5줄" in detail
+    assert "2줄과 같은 자리" in detail
     assert db.query(Student).count() == before
 
 
 def test_csv_without_the_required_headers_is_rejected(client, login_as):
     response = client.post("/api/students/csv", files=csv_file("이름,나이\n김새벽,13\n"), headers=login_as(ME))
 
-    assert response.status_code == 422 and "학년" in response.json()["detail"]
+    assert response.status_code == 422
+    assert "학년" in response.json()["detail"]
 
 
 def test_roster_lists_everyone_this_year_with_their_counselor(client, login_as, db):
@@ -249,13 +380,20 @@ def test_roster_lists_everyone_this_year_with_their_counselor(client, login_as, 
     by_seat = client.get("/api/students/roster", params={"q": "2-1"}, headers=me).json()
 
     assert [(row["display_code"], row["name"], row["counselor_name"], row["is_mine"]) for row in everyone] == [
-        ("1-1-09", "홍길동", None, False), ("1-2-09", "임시우", "테스트상담사", True),
-        ("2-1-07", "강하루", "테스트상담사", True), ("2-3-11", "정우주", "테스트상담사", True), ("3-2-12", "서도담", "테스트상담사", True),
-        ("3-3-21", "류한결", "테스트상담사", True)]
+        ("1-1-09", "홍길동", None, False),
+        ("1-2-09", "임시우", "테스트상담사", True),
+        ("2-1-07", "강하루", "테스트상담사", True),
+        ("2-3-11", "정우주", "테스트상담사", True),
+        ("3-2-12", "서도담", "테스트상담사", True),
+        ("3-3-21", "류한결", "테스트상담사", True),
+    ]
     assert [row["name"] for row in by_name] == ["강하루"]
     assert [row["display_code"] for row in by_seat] == ["2-1-07"]
     assert client.get("/api/students/roster", params={"q": "문소율"}, headers=me).json() == []
-    assert [row["name"] for row in client.get("/api/students/roster", headers=login_as(OTHER)).json()] == ["문소율", "홍길동"]
+    assert [row["name"] for row in client.get("/api/students/roster", headers=login_as(OTHER)).json()] == [
+        "문소율",
+        "홍길동",
+    ]
     assert db.query(AuditLog).filter(AuditLog.action.like("%roster%")).count() == 0
 
 
@@ -268,7 +406,10 @@ def test_roster_rows_carry_no_sensitive_fields(client, login_as, db):
     rows = client.get("/api/students/roster", headers=me).json()
 
     assert len(rows) == 6
-    assert all(set(row) == {"id", "display_code", "name", "grade", "class_no", "counselor_name", "is_mine", "status"} for row in rows)
+    assert all(
+        set(row) == {"id", "display_code", "name", "grade", "class_no", "counselor_name", "is_mine", "status"}
+        for row in rows
+    )
 
 
 def test_the_unassigned_list_is_gone(client, login_as, db):
@@ -290,7 +431,8 @@ def test_intake_claims_an_unassigned_student_and_hides_them_from_others(client, 
 
     assert opened.status_code == 201, opened.text
     assert student_named(db, "홍길동").counselor_id == counselor_id_of(db, ME)
-    assert "1-1-09" in my_codes(client, me) and "1-1-09" not in my_codes(client, other)
+    assert "1-1-09" in my_codes(client, me)
+    assert "1-1-09" not in my_codes(client, other)
     assert client.get(f"/api/students/{free_id}/runs", headers=other).status_code == 404
     assert client.post(f"/api/students/{free_id}/cases", json={}, headers=other).status_code == 404
 
@@ -299,7 +441,9 @@ def test_starting_a_test_claims_an_unassigned_student(client, login_as, db):
     me = login_as(ME)
     free_id = add_unassigned(db, "홍길동", "1-1-09")
 
-    started = client.post("/api/runs", json={"student_id": free_id, "assessment_id": "phq_a", "mode": "onscreen"}, headers=me)
+    started = client.post(
+        "/api/runs", json={"student_id": free_id, "assessment_id": "phq_a", "mode": "onscreen"}, headers=me
+    )
 
     assert started.status_code == 201, started.text
     assert student_named(db, "홍길동").counselor_id == counselor_id_of(db, ME)
@@ -310,7 +454,9 @@ def test_adding_a_schedule_claims_an_unassigned_student(client, login_as, db):
     free_id = add_unassigned(db, "홍길동", "1-1-09")
     tomorrow = datetime.combine(now_kst().date() + timedelta(days=1), time(14))
 
-    added = client.post("/api/schedule", json={"kind": "student", "starts_at": tomorrow.isoformat(), "student_id": free_id}, headers=me)
+    added = client.post(
+        "/api/schedule", json={"kind": "student", "starts_at": tomorrow.isoformat(), "student_id": free_id}, headers=me
+    )
 
     assert added.status_code == 201, added.text
     assert student_named(db, "홍길동").counselor_id == counselor_id_of(db, ME)
@@ -322,8 +468,20 @@ def test_someone_elses_student_stays_hidden_at_every_door(client, login_as, db):
     tomorrow = datetime.combine(now_kst().date() + timedelta(days=1), time(14))
 
     assert client.post(f"/api/students/{others_id}/cases", json={}, headers=me).status_code == 404
-    assert client.post("/api/runs", json={"student_id": others_id, "assessment_id": "phq_a", "mode": "onscreen"}, headers=me).status_code == 404
-    assert client.post("/api/schedule", json={"kind": "student", "starts_at": tomorrow.isoformat(), "student_id": others_id}, headers=me).status_code == 404
+    assert (
+        client.post(
+            "/api/runs", json={"student_id": others_id, "assessment_id": "phq_a", "mode": "onscreen"}, headers=me
+        ).status_code
+        == 404
+    )
+    assert (
+        client.post(
+            "/api/schedule",
+            json={"kind": "student", "starts_at": tomorrow.isoformat(), "student_id": others_id},
+            headers=me,
+        ).status_code
+        == 404
+    )
     assert client.patch(f"/api/students/{others_id}", json={"name": "바꿈"}, headers=me).status_code == 404
     assert client.get(f"/api/students/{others_id}/runs", headers=me).status_code == 404
     assert student_named(db, "문소율").counselor_id == counselor_id_of(db, OTHER)
@@ -333,9 +491,15 @@ def test_roster_seat_query_compares_numbers_not_letters(client, login_as, db):
     me = login_as(ME)
     add_unassigned(db, "열반", "2-10-05")
 
-    assert [row["display_code"] for row in client.get("/api/students/roster", params={"q": "2-1"}, headers=me).json()] == ["2-1-07"]
-    assert [row["display_code"] for row in client.get("/api/students/roster", params={"q": "2-1-7"}, headers=me).json()] == ["2-1-07"]
-    assert [row["display_code"] for row in client.get("/api/students/roster", params={"q": "2"}, headers=me).json()] == ["2-1-07", "2-3-11", "2-10-05"]
+    assert [
+        row["display_code"] for row in client.get("/api/students/roster", params={"q": "2-1"}, headers=me).json()
+    ] == ["2-1-07"]
+    assert [
+        row["display_code"] for row in client.get("/api/students/roster", params={"q": "2-1-7"}, headers=me).json()
+    ] == ["2-1-07"]
+    assert [
+        row["display_code"] for row in client.get("/api/students/roster", params={"q": "2"}, headers=me).json()
+    ] == ["2-1-07", "2-3-11", "2-10-05"]
 
 
 def test_roster_shows_one_school_year_and_moving_a_student_to_next_year_hides_them(client, login_as, db):
@@ -347,7 +511,8 @@ def test_roster_shows_one_school_year_and_moving_a_student_to_next_year_hides_th
     this_year = [row["name"] for row in client.get("/api/students/roster", headers=me).json()]
     later = [row["name"] for row in client.get("/api/students/roster", params={"year": next_year}, headers=me).json()]
 
-    assert "정우주" not in this_year and later == ["정우주"]
+    assert "정우주" not in this_year
+    assert later == ["정우주"]
 
 
 def test_unassigned_student_schedule_list_is_visible_and_empty(client, login_as, db):
@@ -365,11 +530,18 @@ def test_claims_are_recorded(client, login_as, db):
     tomorrow = datetime.combine(now_kst().date() + timedelta(days=1), time(14))
 
     client.post("/api/runs", json={"student_id": by_run, "assessment_id": "phq_a", "mode": "onscreen"}, headers=me)
-    client.post("/api/schedule", json={"kind": "student", "starts_at": tomorrow.isoformat(), "student_id": by_schedule}, headers=me)
+    client.post(
+        "/api/schedule",
+        json={"kind": "student", "starts_at": tomorrow.isoformat(), "student_id": by_schedule},
+        headers=me,
+    )
     client.post("/api/runs", json={"student_id": by_run, "assessment_id": "gad_7", "mode": "onscreen"}, headers=me)
 
     logs = db.query(AuditLog).filter(AuditLog.action == "claim_student").order_by(AuditLog.id).all()
-    assert [(log.counselor_id, log.target_type, log.target_id) for log in logs] == [(counselor_id_of(db, ME), "student", by_run), (counselor_id_of(db, ME), "student", by_schedule)]
+    assert [(log.counselor_id, log.target_type, log.target_id) for log in logs] == [
+        (counselor_id_of(db, ME), "student", by_run),
+        (counselor_id_of(db, ME), "student", by_schedule),
+    ]
 
 
 def test_claim_loses_to_a_counselor_who_got_there_first(client, login_as, db):
@@ -400,7 +572,8 @@ def test_csv_blank_year_and_explicit_this_year_are_the_same_seat(client, login_a
 
     response = client.post("/api/students/csv", files=csv_file(text), headers=login_as(ME))
 
-    assert response.status_code == 422 and "3줄: 2줄과 같은 자리" in response.json()["detail"]
+    assert response.status_code == 422
+    assert "3줄: 2줄과 같은 자리" in response.json()["detail"]
     assert db.query(Student).count() == before
 
 
@@ -409,7 +582,12 @@ def test_csv_dry_run_counts_but_writes_nothing(client, login_as, db):
 
     response = client.post("/api/students/csv", params={"dry_run": 1}, files=csv_file(CSV), headers=login_as(ME))
 
-    assert response.status_code == 200 and (response.json()["added"], response.json()["skipped"], len(response.json()["conflicts"])) == (1, 1, 1)
+    assert response.status_code == 200
+    assert (
+        response.json()["added"],
+        response.json()["skipped"],
+        len(response.json()["conflicts"]),
+    ) == (1, 1, 1)
     assert db.query(Student).count() == before
     assert db.query(AuditLog).filter(AuditLog.action == "import_students").count() == 0
 
@@ -420,14 +598,18 @@ def test_csv_numbers_must_be_plain_and_the_value_is_shown(client, login_as, db):
     response = client.post("/api/students/csv", files=csv_file(text), headers=login_as(ME))
 
     detail = response.json()["detail"]
-    assert response.status_code == 422 and "'2-3'" in detail and "'7.0'" in detail
+    assert response.status_code == 422
+    assert "'2-3'" in detail
+    assert "'7.0'" in detail
 
 
 def test_csv_reads_quoted_names_crlf_trailing_commas_and_a_title_row(client, login_as, db):
-    text = ("2026학년도 1학년 명단,,,\r\n"
-            "학년,반,번호,이름,생년월일,,,\r\n"
-            "1,1,9,\"홍,길동\",2013. 4. 2.,,,\r\n"
-            "1,1,10,홍길순,2013-04-02 00:00:00,,,\r\n")
+    text = (
+        "2026학년도 1학년 명단,,,\r\n"
+        "학년,반,번호,이름,생년월일,,,\r\n"
+        '1,1,9,"홍,길동",2013. 4. 2.,,,\r\n'
+        "1,1,10,홍길순,2013-04-02 00:00:00,,,\r\n"
+    )
 
     response = client.post("/api/students/csv", files=csv_file(text, encoding="utf-8"), headers=login_as(ME))
 
@@ -436,15 +618,19 @@ def test_csv_reads_quoted_names_crlf_trailing_commas_and_a_title_row(client, log
     assert (student_named(db, "홍,길동").birth_date, student_named(db, "홍길순").birth_date) == (None, None)
 
 
-@pytest.mark.parametrize("data, hint", [
-    (b"", "빈 파일"),
-    ("학년,반,번호,이름\n".encode("utf-8-sig"), "학생 줄이 없습니다"),
-    (b"PK\x03\x04" + b"\x00" * 20, "엑셀 파일"),
-    (("학년,반,번호,이름\n" + "1,1,1,홍길동\n" * 3001).encode("utf-8-sig"), "3000명까지"),
-    (b"a" * 1_000_001, "너무 큽니다"),
-    (("학년,반,번호,이름\n1,1,1," + "가" * 200_000 + "\n").encode("utf-8-sig"), "파일 모양을 읽을 수 없습니다"),
-    ("학년,반,번호,이름\n1,1,1,홍\x01길동\n".encode("utf-8-sig"), "줄바꿈 같은 글자"),
-], ids=["empty", "header-only", "xlsx-bytes", "too-many-rows", "too-big", "huge-field", "control-char"])
+@pytest.mark.parametrize(
+    "data, hint",
+    [
+        (b"", "빈 파일"),
+        ("학년,반,번호,이름\n".encode("utf-8-sig"), "학생 줄이 없습니다"),
+        (b"PK\x03\x04" + b"\x00" * 20, "엑셀 파일"),
+        (("학년,반,번호,이름\n" + "1,1,1,홍길동\n" * 3001).encode("utf-8-sig"), "3000명까지"),
+        (b"a" * 1_000_001, "너무 큽니다"),
+        (("학년,반,번호,이름\n1,1,1," + "가" * 200_000 + "\n").encode("utf-8-sig"), "파일 모양을 읽을 수 없습니다"),
+        ("학년,반,번호,이름\n1,1,1,홍\x01길동\n".encode("utf-8-sig"), "줄바꿈 같은 글자"),
+    ],
+    ids=["empty", "header-only", "xlsx-bytes", "too-many-rows", "too-big", "huge-field", "control-char"],
+)
 def test_csv_refuses_broken_files_with_a_reason(client, login_as, db, data, hint):
     before = db.query(Student).count()
 
@@ -455,16 +641,23 @@ def test_csv_refuses_broken_files_with_a_reason(client, login_as, db, data, hint
 
 
 def test_xlsx_file_name_is_refused_with_the_excel_hint(client, login_as):
-    response = client.post("/api/students/csv", files={"file": ("명단.xlsx", "학년,반,번호,이름\n1,1,1,홍길동\n".encode("utf-8-sig"), "text/csv")}, headers=login_as(ME))
+    response = client.post(
+        "/api/students/csv",
+        files={"file": ("명단.xlsx", "학년,반,번호,이름\n1,1,1,홍길동\n".encode("utf-8-sig"), "text/csv")},
+        headers=login_as(ME),
+    )
 
-    assert response.status_code == 422 and "엑셀 파일" in response.json()["detail"]
+    assert response.status_code == 422
+    assert "엑셀 파일" in response.json()["detail"]
 
 
 def test_concern_group_is_saved_and_carried_on_every_student_shape(client, login_as, db):
     me = login_as(ME)
     haru = student_named(db, "강하루")
 
-    saved = client.patch(f"/api/students/{haru.id}", json={"concern_group": "priority", "suicide_risk": True}, headers=me)
+    saved = client.patch(
+        f"/api/students/{haru.id}", json={"concern_group": "priority", "suicide_risk": True}, headers=me
+    )
 
     assert (saved.status_code, saved.json()["concern_group"], saved.json()["suicide_risk"]) == (200, "priority", True)
     row = next(r for r in client.get("/api/students", headers=me).json() if r["display_code"] == "2-1-07")
@@ -473,7 +666,9 @@ def test_concern_group_is_saved_and_carried_on_every_student_shape(client, login
     assert (case["student"]["concern_group"], case["student"]["suicide_risk"]) == ("priority", True)
     untouched = client.patch(f"/api/students/{haru.id}", json={"name": "강하루"}, headers=me).json()
     assert (untouched["concern_group"], untouched["suicide_risk"]) == ("priority", True)
-    cleared = client.patch(f"/api/students/{haru.id}", json={"concern_group": None, "suicide_risk": False}, headers=me).json()
+    cleared = client.patch(
+        f"/api/students/{haru.id}", json={"concern_group": None, "suicide_risk": False}, headers=me
+    ).json()
     assert (cleared["concern_group"], cleared["suicide_risk"]) == (None, False)
     assert client.patch(f"/api/students/{haru.id}", json={"concern_group": "high"}, headers=me).status_code == 422
 
@@ -487,7 +682,13 @@ def test_read_one_student_is_for_mine_or_unassigned_only(client, login_as, db):
     mine = client.get(f"/api/students/{haru.id}", headers=me)
 
     assert mine.status_code == 200
-    assert (mine.json()["display_code"], mine.json()["class_no"], mine.json()["number"], mine.json()["concern_group"], mine.json()["is_mine"]) == ("2-1-07", 1, 7, None, True)
+    assert (
+        mine.json()["display_code"],
+        mine.json()["class_no"],
+        mine.json()["number"],
+        mine.json()["concern_group"],
+        mine.json()["is_mine"],
+    ) == ("2-1-07", 1, 7, None, True)
     assert client.get(f"/api/students/{free_id}", headers=me).json()["counselor_name"] is None
     assert client.get(f"/api/students/{others.id}", headers=me).status_code == 404
     assert client.get("/api/students/roster", headers=me).status_code == 200
@@ -495,13 +696,26 @@ def test_read_one_student_is_for_mine_or_unassigned_only(client, login_as, db):
 
 CONTACTS = {
     "phone": "010-0000-0107",
-    "guardians": [{"relation": "어머니", "name": "강보라", "phone": "010-0000-1107"}, {"relation": "아버지", "name": None, "phone": None}],
-    "agencies": [{"kind": "wee_center", "name": "○○교육지원청 Wee센터", "contact": "담당 상담사", "phone": "02-000-0000", "referred_on": "2026-06-30", "note": "심층 상담 의뢰"}],
+    "guardians": [
+        {"relation": "어머니", "name": "강보라", "phone": "010-0000-1107"},
+        {"relation": "아버지", "name": None, "phone": None},
+    ],
+    "agencies": [
+        {
+            "kind": "wee_center",
+            "name": "○○교육지원청 Wee센터",
+            "contact": "담당 상담사",
+            "phone": "02-000-0000",
+            "referred_on": "2026-06-30",
+            "note": "심층 상담 의뢰",
+        }
+    ],
 }
 
 
 def raw(path, sql, *params):
     import sqlite3
+
     with sqlite3.connect(path) as con:
         return con.execute(sql, params).fetchall()
 
@@ -516,26 +730,36 @@ def test_contacts_round_trip_and_are_stored_encrypted(client, login_as, db, tmp_
 
     assert saved.status_code == 200, saved.text
     body = client.get(f"/api/students/{sid}", headers=me).json()
-    assert body["phone"] == "010-0000-0107" and body["guardians"] == CONTACTS["guardians"] and body["agencies"] == CONTACTS["agencies"]
+    assert body["phone"] == "010-0000-0107"
+    assert body["guardians"] == CONTACTS["guardians"]
+    assert body["agencies"] == CONTACTS["agencies"]
     stored = raw(tmp_path / "test.db", "SELECT phone, guardians, agencies FROM students WHERE id = ?", sid)[0]
-    assert all(value.startswith("enc:v1:") for value in stored) and not any("0107" in value or "Wee" in value for value in stored)
+    assert all(value.startswith("enc:v1:") for value in stored)
+    assert not any("0107" in value or "Wee" in value for value in stored)
     # 보내지 않은 칸은 그대로다
     client.patch(f"/api/students/{sid}", json={"name": "강하루"}, headers=me)
     assert client.get(f"/api/students/{sid}", headers=me).json()["guardians"] == CONTACTS["guardians"]
-    cleared = client.patch(f"/api/students/{sid}", json={"phone": "", "guardians": [], "agencies": None}, headers=me).json()
+    cleared = client.patch(
+        f"/api/students/{sid}", json={"phone": "", "guardians": [], "agencies": None}, headers=me
+    ).json()
     assert (cleared["phone"], cleared["guardians"], cleared["agencies"]) == (None, [], [])
-    assert raw(tmp_path / "test.db", "SELECT phone, guardians, agencies FROM students WHERE id = ?", sid) == [(None, None, None)]
+    assert raw(tmp_path / "test.db", "SELECT phone, guardians, agencies FROM students WHERE id = ?", sid) == [
+        (None, None, None)
+    ]
 
 
-@pytest.mark.parametrize("body", [
-    {"phone": "강하루 엄마"},
-    {"guardians": [{"relation": "", "phone": "010-0000-0000"}]},
-    {"guardians": [{"relation": "어머니", "phone": "010-abcd"}]},
-    {"guardians": [{"relation": "어머니"}] * 6},
-    {"agencies": [{"kind": "church", "name": "어딘가"}]},
-    {"agencies": [{"kind": "hospital", "name": ""}]},
-    {"agencies": [{"kind": "hospital", "name": "병원", "referred_on": "어제"}]},
-])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"phone": "강하루 엄마"},
+        {"guardians": [{"relation": "", "phone": "010-0000-0000"}]},
+        {"guardians": [{"relation": "어머니", "phone": "010-abcd"}]},
+        {"guardians": [{"relation": "어머니"}] * 6},
+        {"agencies": [{"kind": "church", "name": "어딘가"}]},
+        {"agencies": [{"kind": "hospital", "name": ""}]},
+        {"agencies": [{"kind": "hospital", "name": "병원", "referred_on": "어제"}]},
+    ],
+)
 def test_contacts_reject_bad_values(client, login_as, db, body):
     me = login_as(ME)
     sid = student_named(db, "강하루").id
@@ -551,17 +775,36 @@ def test_contacts_of_someone_elses_student_are_404(client, login_as, db):
 def test_csv_takes_only_the_seat_and_name_and_the_chosen_school_year(client, login_as, db):
     me = login_as(ME)
     year = current_school_year() + 1
-    text = ("학년도,학년,반,번호,이름,생년월일,연락처,보호자관계,보호자연락처\n"
-            ",1,1,1,김새벽,2013-04-02,010-0000-0001,어머니,010-0000-1001\n"
-            f"{current_school_year()},1,1,3,박하늘,2013-05-06,엄마 번호,,\n")
+    text = (
+        "학년도,학년,반,번호,이름,생년월일,연락처,보호자관계,보호자연락처\n"
+        ",1,1,1,김새벽,2013-04-02,010-0000-0001,어머니,010-0000-1001\n"
+        f"{current_school_year()},1,1,3,박하늘,2013-05-06,엄마 번호,,\n"
+    )
 
-    preview = client.post("/api/students/csv", params={"dry_run": 1, "school_year": year}, files=csv_file(text), headers=me)
+    preview = client.post(
+        "/api/students/csv", params={"dry_run": 1, "school_year": year}, files=csv_file(text), headers=me
+    )
 
     assert preview.status_code == 200, preview.text
-    assert preview.json() == {"school_years": [current_school_year(), year], "added": 2, "skipped": 0, "conflicts": [], **NO_LINKS}
+    assert preview.json() == {
+        "school_years": [current_school_year(), year],
+        "added": 2,
+        "skipped": 0,
+        "conflicts": [],
+        **NO_LINKS,
+    }
     done = client.post("/api/students/csv", params={"school_year": year}, files=csv_file(text), headers=me)
     assert done.status_code == 200, done.text
     new = student_named(db, "김새벽")
-    assert (new.school_year, new.display_code, new.birth_date, new.phone, new.guardians) == (year, "1-1-01", None, None, None)
+    assert (new.school_year, new.display_code, new.birth_date, new.phone, new.guardians) == (
+        year,
+        "1-1-01",
+        None,
+        None,
+        None,
+    )
     assert (student_named(db, "박하늘").school_year, student_named(db, "박하늘").phone) == (current_school_year(), None)
-    assert client.post("/api/students/csv", params={"school_year": 1999}, files=csv_file(text), headers=me).status_code == 422
+    assert (
+        client.post("/api/students/csv", params={"school_year": 1999}, files=csv_file(text), headers=me).status_code
+        == 422
+    )

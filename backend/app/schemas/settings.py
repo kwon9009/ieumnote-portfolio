@@ -19,6 +19,7 @@ class SchoolSettingsIn(BaseModel):
 
 class SealOut(BaseModel):
     """직인 그림의 정보. 그림은 GET /settings/seal에서 받는다."""
+
     content_type: str
     size: int  # 바이트
     uploaded_at: datetime
@@ -27,6 +28,7 @@ class SealOut(BaseModel):
 
 class SealUseIn(BaseModel):
     """직인을 넣어 인쇄한 서류의 이름."""
+
     document: DocumentName
 
 

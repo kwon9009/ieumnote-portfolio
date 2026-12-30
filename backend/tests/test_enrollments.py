@@ -24,7 +24,9 @@ def broken_students(db) -> list[int]:
     for student in db.query(Student).all():
         rows = db.query(StudentEnrollment).filter_by(student_id=student.id).all()
         now = [(row.grade, row.class_no, row.number) for row in rows if row.school_year == student.school_year]
-        if now != [(student.grade, student.class_no, student.number)] or any(row.school_year > student.school_year for row in rows):
+        if now != [(student.grade, student.class_no, student.number)] or any(
+            row.school_year > student.school_year for row in rows
+        ):
             broken.append(student.id)
     return broken
 
@@ -36,7 +38,8 @@ def named(db, name: str) -> Student:
 
 def test_every_way_of_adding_a_student_writes_the_line(client, login_as, db):
     me = login_as(ME)
-    assert db.query(StudentEnrollment).count() == db.query(Student).count() == 6 and broken_students(db) == []
+    assert db.query(StudentEnrollment).count() == db.query(Student).count() == 6
+    assert broken_students(db) == []
 
     made = client.post("/api/students", json={"name": "김새벽", "grade": 1, "class_no": 1, "number": 3}, headers=me)
     roster = "학년,반,번호,이름\n1,4,1,명단하나\n1,4,2,명단둘\n".encode("utf-8-sig")
@@ -45,7 +48,8 @@ def test_every_way_of_adding_a_student_writes_the_line(client, login_as, db):
     assert made.status_code == 201 and uploaded.status_code == 200, (made.text, uploaded.text)
     assert lines_of(db, made.json()["id"]) == [(YEAR, 1, 1, 3, "enrolled")]
     assert lines_of(db, named(db, "명단둘").id) == [(YEAR, 1, 4, 2, "enrolled")]
-    assert db.query(StudentEnrollment).count() == db.query(Student).count() == 9 and broken_students(db) == []
+    assert db.query(StudentEnrollment).count() == db.query(Student).count() == 9
+    assert broken_students(db) == []
     assert all(row.started_on is None and row.ended_on is None for row in db.query(StudentEnrollment))
 
 
@@ -54,7 +58,9 @@ def test_registering_a_roster_student_does_not_add_a_second_line(client, login_a
     db.add(Student(name="명단학생", school_year=YEAR, grade=1, class_no=5, number=9, counselor_id=None))
     db.commit()
 
-    claimed = client.post("/api/students", json={"name": "명단학생", "grade": 1, "class_no": 5, "number": 9}, headers=me)
+    claimed = client.post(
+        "/api/students", json={"name": "명단학생", "grade": 1, "class_no": 5, "number": 9}, headers=me
+    )
 
     assert claimed.status_code == 201, claimed.text
     assert lines_of(db, claimed.json()["id"]) == [(YEAR, 1, 5, 9, "enrolled")]
@@ -67,15 +73,20 @@ def test_fixing_the_seat_within_the_year_moves_the_same_line(client, login_as, d
     fixed = client.patch(f"/api/students/{haru.id}", json={"class_no": 2, "number": 30}, headers=me)
 
     assert fixed.status_code == 200, fixed.text
-    assert lines_of(db, haru.id) == [(YEAR, 2, 2, 30, "enrolled")] and broken_students(db) == []
+    assert lines_of(db, haru.id) == [(YEAR, 2, 2, 30, "enrolled")]
+    assert broken_students(db) == []
 
 
 def test_moving_up_a_year_keeps_the_old_line_and_adds_a_new_one(client, login_as, db):
     me = login_as(ME)
     haru, dodam = named(db, "강하루"), named(db, "서도담")
 
-    up = client.patch(f"/api/students/{haru.id}", json={"school_year": YEAR + 1, "grade": 3, "class_no": 4, "number": 2}, headers=me)
-    skipped = client.patch(f"/api/students/{dodam.id}", json={"school_year": YEAR + 2, "grade": 3, "class_no": 1, "number": 1}, headers=me)
+    up = client.patch(
+        f"/api/students/{haru.id}", json={"school_year": YEAR + 1, "grade": 3, "class_no": 4, "number": 2}, headers=me
+    )
+    skipped = client.patch(
+        f"/api/students/{dodam.id}", json={"school_year": YEAR + 2, "grade": 3, "class_no": 1, "number": 1}, headers=me
+    )
 
     assert up.status_code == 200 and skipped.status_code == 200, (up.text, skipped.text)
     assert lines_of(db, haru.id) == [(YEAR, 2, 1, 7, "enrolled"), (YEAR + 1, 3, 4, 2, "enrolled")]
@@ -86,9 +97,13 @@ def test_moving_up_a_year_keeps_the_old_line_and_adds_a_new_one(client, login_as
 def test_going_back_a_year_drops_the_later_line(client, login_as, db):
     me = login_as(ME)
     haru, dodam = named(db, "강하루"), named(db, "서도담")
-    client.patch(f"/api/students/{haru.id}", json={"school_year": YEAR + 1, "grade": 3, "class_no": 4, "number": 2}, headers=me)
+    client.patch(
+        f"/api/students/{haru.id}", json={"school_year": YEAR + 1, "grade": 3, "class_no": 4, "number": 2}, headers=me
+    )
 
-    back = client.patch(f"/api/students/{haru.id}", json={"school_year": YEAR, "grade": 2, "class_no": 1, "number": 8}, headers=me)
+    back = client.patch(
+        f"/api/students/{haru.id}", json={"school_year": YEAR, "grade": 2, "class_no": 1, "number": 8}, headers=me
+    )
     earlier = client.patch(f"/api/students/{dodam.id}", json={"school_year": YEAR - 1}, headers=me)
 
     assert back.status_code == 200 and earlier.status_code == 200, (back.text, earlier.text)
@@ -119,7 +134,8 @@ def test_a_refused_seat_change_writes_nothing(client, login_as, db):
     refused = client.patch(f"/api/students/{haru.id}", json={"grade": 3, "class_no": 2, "number": 12}, headers=me)
 
     assert refused.status_code == 409
-    assert lines_of(db, haru.id) == [(YEAR, 2, 1, 7, "enrolled")] and broken_students(db) == []
+    assert lines_of(db, haru.id) == [(YEAR, 2, 1, 7, "enrolled")]
+    assert broken_students(db) == []
 
 
 def test_demo_data_also_gets_lines(client, db):
@@ -134,8 +150,11 @@ def test_demo_data_also_gets_lines(client, db):
 
     students = db.query(Student).count()
     earlier = db.query(StudentEnrollment).filter(StudentEnrollment.school_year == YEAR - 1).count()
-    assert students > 300 and db.query(StudentEnrollment).filter_by(school_year=YEAR).count() == students and broken_students(db) == []
-    assert 1 <= earlier <= 4 and db.query(StudentEnrollment).count() == students + earlier
+    assert students > 300
+    assert db.query(StudentEnrollment).filter_by(school_year=YEAR).count() == students
+    assert broken_students(db) == []
+    assert 1 <= earlier <= 4
+    assert db.query(StudentEnrollment).count() == students + earlier
 
 
 def test_the_pack_skips_a_last_year_seat_that_is_taken(client, db):
@@ -144,19 +163,28 @@ def test_the_pack_skips_a_last_year_seat_that_is_taken(client, db):
     me, other = (db.query(Counselor).filter_by(email=email).one() for email in (ME, OTHER))
 
     def last_year() -> dict[tuple, int]:
-        return {(row.grade, row.class_no, row.number): row.student_id for row in db.query(StudentEnrollment).filter_by(school_year=YEAR - 1)}
+        return {
+            (row.grade, row.class_no, row.number): row.student_id
+            for row in db.query(StudentEnrollment).filter_by(school_year=YEAR - 1)
+        }
 
     demo_pack.add_pack(db, other, students=10, rng_seed=1)
     planned = sorted(last_year())
     db.rollback()
     holder = db.query(Student).filter_by(counselor_id=me.id).first().id
     grade, class_no, number = planned[0]
-    db.execute(StudentEnrollment.__table__.insert().values(student_id=holder, school_year=YEAR - 1, grade=grade, class_no=class_no, number=number))
+    db.execute(
+        StudentEnrollment.__table__.insert().values(
+            student_id=holder, school_year=YEAR - 1, grade=grade, class_no=class_no, number=number
+        )
+    )
     db.commit()
 
     made = demo_pack.add_pack(db, other, students=10, rng_seed=1)
     db.commit()
 
     owners = last_year()
-    assert 1 <= len(planned) <= 4 and owners[planned[0]] == holder
-    assert made["earlier"] == len(owners) - 1 >= len(planned) - 1 and broken_students(db) == []
+    assert 1 <= len(planned) <= 4
+    assert owners[planned[0]] == holder
+    assert made["earlier"] == len(owners) - 1 >= len(planned) - 1
+    assert broken_students(db) == []

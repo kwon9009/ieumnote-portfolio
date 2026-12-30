@@ -19,5 +19,6 @@ class MemoCreate(BaseModel):
 
 class MemoUpdate(BaseModel):
     """done이 true면 지금 시각으로 완료 처리하고, false면 되돌린다."""
+
     content: MemoContent | None = None
     done: bool | None = None

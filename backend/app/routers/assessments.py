@@ -1,4 +1,5 @@
 """검사 목록 API."""
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
@@ -20,11 +21,7 @@ def list_assessments(
     db: Annotated[Session, Depends(get_db)],
 ):
     """쓸 수 있는 검사 목록. 기본 제공 검사가 먼저 나온다."""
-    assessments = (
-        usable_assessments(db, counselor)
-        .order_by(Assessment.owner_id.is_not(None), Assessment.name)
-        .all()
-    )
+    assessments = usable_assessments(db, counselor).order_by(Assessment.owner_id.is_not(None), Assessment.name).all()
     return [
         {
             "id": assessment.id,
@@ -33,7 +30,9 @@ def list_assessments(
             "topic": assessment.definition.get("topic"),
             "item_count": len(assessment.definition["items"]),
             "minutes": assessment.definition.get("minutes"),
-            "has_crisis_item": any(is_crisis_item(assessment.definition, item["no"]) for item in assessment.definition["items"]),
+            "has_crisis_item": any(
+                is_crisis_item(assessment.definition, item["no"]) for item in assessment.definition["items"]
+            ),
             "builtin": assessment.owner_id is None,
             "printable": is_printable(assessment.definition),
             "interview": assessment.definition.get("interview") is True,

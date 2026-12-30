@@ -53,7 +53,9 @@ def at(days, hour, minute=0):
 
 
 def add_schedule(db, counselor_id, kind, starts_at, student_id=None, status="planned", **extra):
-    item = ScheduleItem(counselor_id=counselor_id, kind=kind, starts_at=starts_at, student_id=student_id, status=status, **extra)
+    item = ScheduleItem(
+        counselor_id=counselor_id, kind=kind, starts_at=starts_at, student_id=student_id, status=status, **extra
+    )
     db.add(item)
     db.commit()
     return item.id
@@ -61,8 +63,14 @@ def add_schedule(db, counselor_id, kind, starts_at, student_id=None, status="pla
 
 def add_alert(db, student_id, created_at, acknowledged_by=None):
     """실시와 연결되지 않은 알림."""
-    alert = RiskAlert(student_id=student_id, source="assessment_item", detail="시험용 알림", created_at=created_at,
-                      acknowledged_by=acknowledged_by, acknowledged_at=created_at if acknowledged_by else None)
+    alert = RiskAlert(
+        student_id=student_id,
+        source="assessment_item",
+        detail="시험용 알림",
+        created_at=created_at,
+        acknowledged_by=acknowledged_by,
+        acknowledged_at=created_at if acknowledged_by else None,
+    )
     db.add(alert)
     db.commit()
     return alert.id
@@ -87,6 +95,7 @@ def test_students_are_mine_in_risk_order(client, login_as):
 def student_at(db, seat):
     """자리('2-3-11')로 학생을 찾는다."""
     from app.models import Student
+
     grade, class_no, number = (int(part) for part in seat.split("-"))
     return db.query(Student).filter_by(grade=grade, class_no=class_no, number=number).one()
 
@@ -112,7 +121,19 @@ def test_band_counts_follow_the_table_order(client, login_as, db):
 def test_home_counts_do_not_mention_unassigned_students(client, login_as, db):
     from app.core.clock import current_school_year
     from app.models import Student
-    db.add(Student(name="명단만", school_year=current_school_year(), grade=1, class_no=8, number=1, counselor_id=None, concern_group="priority", suicide_risk=True))
+
+    db.add(
+        Student(
+            name="명단만",
+            school_year=current_school_year(),
+            grade=1,
+            class_no=8,
+            number=1,
+            counselor_id=None,
+            concern_group="priority",
+            suicide_risk=True,
+        )
+    )
     db.commit()
 
     counts = dashboard(client, login_as("test@school.kr"))["counts"]
@@ -134,14 +155,23 @@ def test_latest_run_last_note_and_next_schedule(client, login_as, db):
     add_schedule(db, me_id, "student", at(0, 23, 58), student_id=a07, status="done")
 
     row = next(row for row in dashboard(client, me)["students"] if row["display_code"] == "2-1-07")
-    assert (row["latest_run"]["assessment_name"], row["latest_run"]["total_score"], row["latest_run"]["band_label"], row["latest_run"]["max_score"]) == ("PHQ-A", 3, "정상 수준", 27)
+    assert (
+        row["latest_run"]["assessment_name"],
+        row["latest_run"]["total_score"],
+        row["latest_run"]["band_label"],
+        row["latest_run"]["max_score"],
+    ) == ("PHQ-A", 3, "정상 수준", 27)
     assert row["latest_run"]["finished_at"] is not None
     assert row["last_note_at"] == "2026-08-12T14:00:00"
     assert row["next_schedule_at"] == at(1, 13).isoformat()
 
     start_run(client, me, "2-1-07", "gad_7")
     row = next(row for row in dashboard(client, me)["students"] if row["display_code"] == "2-1-07")
-    assert (row["latest_run"]["assessment_name"], row["latest_run"]["total_score"], row["latest_run"]["finished_at"]) == ("GAD-7", None, None)
+    assert (
+        row["latest_run"]["assessment_name"],
+        row["latest_run"]["total_score"],
+        row["latest_run"]["finished_at"],
+    ) == ("GAD-7", None, None)
 
     no_run = next(row for row in dashboard(client, me)["students"] if row["display_code"] == "2-3-11")
     assert (no_run["latest_run"], no_run["last_note_at"], no_run["next_schedule_at"]) == (None, None, None)
@@ -153,7 +183,13 @@ def test_banner_shows_the_newest_unacknowledged_crisis_and_counts_the_rest(clien
 
     submit_run(client, me, "2-1-07", [0, 0, 0, 0, 0, 0, 0, 0, 1])
     banner = dashboard(client, me)["banner"]
-    assert (banner["alert"]["display_code"], banner["alert"]["name"], banner["alert"]["level"], banner["alert"]["acknowledged_by_name"], banner["more"]) == ("2-1-07", "강하루", "crisis", None, 0)
+    assert (
+        banner["alert"]["display_code"],
+        banner["alert"]["name"],
+        banner["alert"]["level"],
+        banner["alert"]["acknowledged_by_name"],
+        banner["more"],
+    ) == ("2-1-07", "강하루", "crisis", None, 0)
 
     submit_run(client, me, "3-2-12", [0, 0, 0, 0, 0, 0, 0, 0, 2])
     banner = dashboard(client, me)["banner"]
@@ -174,7 +210,11 @@ def test_banner_shows_the_newest_unacknowledged_crisis_and_counts_the_rest(clien
     answer(client, me, run_id, 9, 0)
     body = dashboard(client, me)
     lowered = next(alert for alert in body["alerts"] if alert["display_code"] == "1-2-09")
-    assert (lowered["level"], lowered["answer_changed"], body["banner"]["alert"]["display_code"]) == ("check", True, "2-1-07")
+    assert (lowered["level"], lowered["answer_changed"], body["banner"]["alert"]["display_code"]) == (
+        "check",
+        True,
+        "2-1-07",
+    )
     assert body["counts"]["unacked_alerts"] == 2
     assert body["counts"]["newest_unacked_id"] == lowered["id"]
 
@@ -201,7 +241,9 @@ def test_schedule_is_today_and_tomorrow_only_mine_not_cancelled(client, login_as
     other_id = counselor_id_of(db, "other@school.kr")
     a07 = student_id_of(client, me, "2-1-07")
     add_schedule(db, me_id, "student", at(-1, 10), student_id=a07, status="done")
-    tomorrow = add_schedule(db, me_id, "program", at(1, 11), title="2-3반 학급 검사", assessment_id="gad_7", note="4교시 컴퓨터실")
+    tomorrow = add_schedule(
+        db, me_id, "program", at(1, 11), title="2-3반 학급 검사", assessment_id="gad_7", note="4교시 컴퓨터실"
+    )
     today = add_schedule(db, me_id, "student", at(0, 14), student_id=a07, note="검사 먼저")
     add_schedule(db, me_id, "admin", at(0, 16), title="취소된 회의", status="cancelled")
     later_retest = add_schedule(db, me_id, "student", at(2, 13), student_id=a07, assessment_id="phq_a")
@@ -215,8 +257,19 @@ def test_schedule_is_today_and_tomorrow_only_mine_not_cancelled(client, login_as
 
     assert [item["id"] for item in schedule] == [today, tomorrow]
     assert [item["id"] for item in body["later"]] == [later_retest, far_done]
-    assert (schedule[0]["student"]["display_code"], schedule[0]["student"]["name"], schedule[0]["kind"], schedule[0]["note"], schedule[0]["assessment_name"]) == ("2-1-07", "강하루", "student", "검사 먼저", None)
-    assert (schedule[1]["student"], schedule[1]["title"], schedule[1]["assessment_name"], schedule[1]["assessment_id"]) == (None, "2-3반 학급 검사", "GAD-7", "gad_7")
+    assert (
+        schedule[0]["student"]["display_code"],
+        schedule[0]["student"]["name"],
+        schedule[0]["kind"],
+        schedule[0]["note"],
+        schedule[0]["assessment_name"],
+    ) == ("2-1-07", "강하루", "student", "검사 먼저", None)
+    assert (
+        schedule[1]["student"],
+        schedule[1]["title"],
+        schedule[1]["assessment_name"],
+        schedule[1]["assessment_id"],
+    ) == (None, "2-3반 학급 검사", "GAD-7", "gad_7")
 
 
 def test_overdue_is_past_planned_within_two_weeks(client, login_as, db):
@@ -262,7 +315,11 @@ def test_opening_the_dashboard_leaves_an_audit_row(client, login_as, db):
 
     db.expire_all()
     [log] = db.query(AuditLog).filter(AuditLog.action == "view_dashboard").all()
-    assert (log.target_type, log.target_id, log.counselor_id) == ("counselor", counselor_id_of(db, "test@school.kr"), counselor_id_of(db, "test@school.kr"))
+    assert (log.target_type, log.target_id, log.counselor_id) == (
+        "counselor",
+        counselor_id_of(db, "test@school.kr"),
+        counselor_id_of(db, "test@school.kr"),
+    )
 
 
 def start_paper(client, headers, code, administered_on=None, assessment_id="gad_7"):
@@ -312,11 +369,19 @@ def test_overdue_keeps_items_done_today_greyed(client, login_as, db):
     a07 = student_id_of(client, me, "2-1-07")
     planned = add_schedule(db, me_id, "student", at(-2, 10), student_id=a07)
     done_now = add_schedule(db, me_id, "student", at(-1, 14), student_id=a07)
-    add_schedule(db, me_id, "student", at(-3, 9), student_id=a07, relation="guardian", status="done", done_at=at(-1, 18))
+    add_schedule(
+        db, me_id, "student", at(-3, 9), student_id=a07, relation="guardian", status="done", done_at=at(-1, 18)
+    )
     add_schedule(db, me_id, "student", at(-4, 9), student_id=a07, status="done")
 
     assert client.patch(f"/api/schedule/{done_now}", json={"status": "done"}, headers=me).status_code == 200
-    assert [(item["id"], item["status"]) for item in dashboard(client, me)["overdue"]] == [(planned, "planned"), (done_now, "done")]
+    assert [(item["id"], item["status"]) for item in dashboard(client, me)["overdue"]] == [
+        (planned, "planned"),
+        (done_now, "done"),
+    ]
 
     assert client.patch(f"/api/schedule/{done_now}", json={"status": "planned"}, headers=me).status_code == 200
-    assert [(item["id"], item["status"]) for item in dashboard(client, me)["overdue"]] == [(planned, "planned"), (done_now, "planned")]
+    assert [(item["id"], item["status"]) for item in dashboard(client, me)["overdue"]] == [
+        (planned, "planned"),
+        (done_now, "planned"),
+    ]

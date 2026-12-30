@@ -8,6 +8,7 @@ Revision ID: d4e5f6a7b8c9
 Revises: c1f3a2d4e5b6
 Create Date: 2026-10-26
 """
+
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Sequence, Union
@@ -16,8 +17,8 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = 'd4e5f6a7b8c9'
-down_revision: Union[str, Sequence[str], None] = 'c1f3a2d4e5b6'
+revision: str = "d4e5f6a7b8c9"
+down_revision: Union[str, Sequence[str], None] = "c1f3a2d4e5b6"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -39,8 +40,10 @@ def _seat_of(code: str | None, grade: int | None, row_id: int) -> tuple[int, int
 def upgrade() -> None:
     conn = op.get_bind()
     # SQLite의 DDL은 되돌릴 수 없어 겹치는 자리를 먼저 확인한다
-    plan = [(row_id, code, _seat_of(code, grade, row_id))
-            for row_id, code, grade in conn.execute(sa.text("SELECT id, display_code, grade FROM students")).fetchall()]
+    plan = [
+        (row_id, code, _seat_of(code, grade, row_id))
+        for row_id, code, grade in conn.execute(sa.text("SELECT id, display_code, grade FROM students")).fetchall()
+    ]
     first_at: dict[tuple[int, int, int], tuple[int, str]] = {}
     clashes = []
     for row_id, code, seat in plan:
@@ -50,7 +53,10 @@ def upgrade() -> None:
         else:
             first_at[seat] = (row_id, code)
     if clashes:
-        raise RuntimeError("옛 학생 코드가 같은 자리로 겹쳐 아무것도 바꾸지 않았습니다. 코드를 고친 뒤 다시 실행하세요: " + "; ".join(clashes))
+        raise RuntimeError(
+            "옛 학생 코드가 같은 자리로 겹쳐 아무것도 바꾸지 않았습니다. 코드를 고친 뒤 다시 실행하세요: "
+            + "; ".join(clashes)
+        )
 
     with op.batch_alter_table("students") as batch:
         batch.add_column(sa.Column("name", sa.String(length=30), nullable=True))
@@ -63,8 +69,17 @@ def upgrade() -> None:
     school_year = _school_year_now()
     for row_id, code, seat in plan:
         conn.execute(
-            sa.text("UPDATE students SET name = :name, school_year = :year, grade = :grade, class_no = :class_no, number = :number WHERE id = :id"),
-            {"name": code or "", "year": school_year, "grade": seat[0], "class_no": seat[1], "number": seat[2], "id": row_id},
+            sa.text(
+                "UPDATE students SET name = :name, school_year = :year, grade = :grade, class_no = :class_no, number = :number WHERE id = :id"
+            ),
+            {
+                "name": code or "",
+                "year": school_year,
+                "grade": seat[0],
+                "class_no": seat[1],
+                "number": seat[2],
+                "id": row_id,
+            },
         )
 
     with op.batch_alter_table("students") as batch:
@@ -83,7 +98,9 @@ def downgrade() -> None:
     plan = []
     first_at: dict[str, int] = {}
     clashes = []
-    for row_id, grade, class_no, number in conn.execute(sa.text("SELECT id, grade, class_no, number FROM students")).fetchall():
+    for row_id, grade, class_no, number in conn.execute(
+        sa.text("SELECT id, grade, class_no, number FROM students")
+    ).fetchall():
         letter = chr(64 + class_no) if 1 <= class_no <= 26 else "Z"
         code = f"중{grade}-{letter}-{number:02d}"
         if code in first_at:

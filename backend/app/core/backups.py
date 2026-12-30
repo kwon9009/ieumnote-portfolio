@@ -6,6 +6,7 @@
 - 클라우드 동기화 폴더와 네트워크 폴더에는 쓰지 않는다.
 - 백업에 실패해도 서버는 멈추지 않고 상태 화면에 알린다.
 """
+
 import asyncio
 import hashlib
 import json
@@ -17,11 +18,11 @@ import sqlite3
 import threading
 import time
 from collections import Counter
+from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Callable
 
 from sqlalchemy.engine import make_url
 
@@ -47,7 +48,8 @@ TEMP_MAX_AGE = 3600  # 이보다 오래된 임시 파일은 쓰다가 멈춘 것
 REINDEX_KIND = "pre-reindex-raw"  # 인덱스를 다시 만들기 전의 DB를 그대로 보관한 파일
 NAME = re.compile(r"^이음노트-(?P<kind>백업|복구전)-(?P<db>.+)-(?P<stamp>\d{8}-\d{6})(?:-(?P<n>\d+))?\.inbak$")
 TEMP = re.compile(r"^\.이음노트-.+\.inbak\.\d+\.tmp$")
-CARRIED = re.compile(r"^복구 전 기록(?:\([^)]*\))?(?: · |: )")  # text-ok: 이전 기록은 가운뎃점으로 이어져 있다
+OLD_JOIN = " · "  # text-ok: 이전 버전은 접속기록의 detail을 이 기호로 이었다
+CARRIED = re.compile(rf"^복구 전 기록(?:\([^)]*\))?(?:{OLD_JOIN}|: )")
 KIND_LABEL = {"auto": "자동", "manual": "수동", "command": "명령"}
 
 # 상담사에게 보이는 문구. 경로나 키는 싣지 않는다
@@ -121,13 +123,22 @@ def file_name(db_stem: str, at: datetime) -> str:
 
 DRIVE_NO_ROOT_DIR, DRIVE_REMOTE = 1, 4  # GetDriveTypeW의 반환값
 NETWORK_FS = ("nfs", "cifs", "smb", "fuse.", "davfs", "9p", "afs", "ceph", "glusterfs", "sshfs")
-GOOGLE_NAMES = ("google drive", "my drive", "내 드라이브", "shared drives", "공유 드라이브", "other computers", "다른 컴퓨터")
+GOOGLE_NAMES = (
+    "google drive",
+    "my drive",
+    "내 드라이브",
+    "shared drives",
+    "공유 드라이브",
+    "other computers",
+    "다른 컴퓨터",
+)
 SQLITE_CORRUPT = 11  # sqlite3.SQLITE_CORRUPT
 
 
 @dataclass
 class Places:
     """백업 폴더를 판단할 때 보는 이 PC의 정보."""
+
     # (종류, 폴더): OneDrive, Dropbox, Google Drive
     sync_roots: list[tuple[str, str]] = field(default_factory=list)
     drive_type: Callable[[str], int] | None = None  # Windows의 드라이브 종류
@@ -155,7 +166,11 @@ def refused(real: str, places: Places) -> tuple[str, str] | None:
             return ("refused", "네트워크 폴더")
         if kind == DRIVE_NO_ROOT_DIR:
             return ("missing_drive", "")
-    longest = max((point for point, _fs in places.mounts if real == point or real.startswith(point.rstrip("/") + "/")), key=len, default=None)
+    longest = max(
+        (point for point, _fs in places.mounts if real == point or real.startswith(point.rstrip("/") + "/")),
+        key=len,
+        default=None,
+    )
     if longest is not None:
         fs = dict(places.mounts)[longest]
         if fs.startswith(NETWORK_FS):
@@ -172,6 +187,7 @@ def system_places() -> Places:
     if os.name == "nt":
         places.sync_roots += _windows_sync_roots()
         import ctypes
+
         places.drive_type = lambda root: ctypes.windll.kernel32.GetDriveTypeW(root)
     else:
         places.mounts = _linux_mounts()
@@ -180,6 +196,7 @@ def system_places() -> Places:
 
 def _windows_sync_roots() -> list[tuple[str, str]]:
     import winreg
+
     roots = []
     try:  # OneDrive 계정별 폴더와 SharePoint, Teams 문서
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\OneDrive\Accounts") as accounts:
@@ -202,11 +219,19 @@ def _windows_sync_roots() -> list[tuple[str, str]]:
             if isinstance(mount, str) and mount.strip():
                 roots.append(("Google Drive", _mount_root(mount)))
     try:  # Windows에 등록된 클라우드 동기화 폴더
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager") as manager:
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager"
+        ) as manager:
             for index in range(winreg.QueryInfoKey(manager)[0]):
                 provider = winreg.EnumKey(manager, index)
-                label = provider.split("!")[0] if re.fullmatch(r"[A-Za-z][A-Za-z0-9 ]{1,30}", provider.split("!")[0]) else "클라우드 동기화 폴더"
-                roots += [(label, folder) for folder in _registry_folders(manager, provider + r"\UserSyncRoots", names=False)]
+                label = (
+                    provider.split("!")[0]
+                    if re.fullmatch(r"[A-Za-z][A-Za-z0-9 ]{1,30}", provider.split("!")[0])
+                    else "클라우드 동기화 폴더"
+                )
+                roots += [
+                    (label, folder) for folder in _registry_folders(manager, provider + r"\UserSyncRoots", names=False)
+                ]
     except OSError:
         pass
     for base in (os.environ.get("APPDATA"), os.environ.get("LOCALAPPDATA")):  # Dropbox
@@ -215,13 +240,18 @@ def _windows_sync_roots() -> list[tuple[str, str]]:
             accounts = json.loads(info.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        roots += [("Dropbox", account["path"]) for account in accounts.values() if isinstance(account, dict) and account.get("path")]
+        roots += [
+            ("Dropbox", account["path"])
+            for account in accounts.values()
+            if isinstance(account, dict) and account.get("path")
+        ]
     return roots
 
 
 def _registry_folders(parent, sub: str, names: bool) -> list[str]:
     """레지스트리 키 아래에 적힌 폴더들."""
     import winreg
+
     found = []
     try:
         with winreg.OpenKey(parent, sub) as key:
@@ -251,7 +281,9 @@ def _linux_mounts() -> list[tuple[str, str]]:
         lines = Path("/proc/self/mounts").read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return []
-    return [(fields[1].replace("\\040", " "), fields[2]) for fields in (line.split() for line in lines) if len(fields) >= 3]
+    return [
+        (fields[1].replace("\\040", " "), fields[2]) for fields in (line.split() for line in lines) if len(fields) >= 3
+    ]
 
 
 def folder_problem(folder: Path) -> tuple[str, str] | None:
@@ -308,7 +340,9 @@ def snapshot(db_file: Path) -> tuple[bytes, str | None] | None:
     except sqlite3.DatabaseError as error:
         if ((getattr(error, "sqlite_errorcode", None) or 0) & 0xFF) == SQLITE_CORRUPT:
             kind = "db_check"  # 잘린 파일처럼 기다려도 낫지 않는 문제
-        log.warning("DB를 읽다 오류, 대상 DB: %s, %s", db_file, getattr(error, "sqlite_errorname", None) or type(error).__name__)
+        log.warning(
+            "DB를 읽다 오류, 대상 DB: %s, %s", db_file, getattr(error, "sqlite_errorname", None) or type(error).__name__
+        )
     finally:
         source.close()
         memory.close()
@@ -383,7 +417,9 @@ def _key_mismatch(memory: sqlite3.Connection, tables: set[str]) -> bool:
     for table, column in (("students", "concern_group"), ("cases", "risk_level")):
         if table not in tables:
             continue
-        row = memory.execute(f"SELECT {column} FROM {table} WHERE substr({column}, 1, 7) = 'enc:v1:' LIMIT 1").fetchone()
+        row = memory.execute(
+            f"SELECT {column} FROM {table} WHERE substr({column}, 1, 7) = 'enc:v1:' LIMIT 1"
+        ).fetchone()
         if row is None:
             continue
         tokens += 1
@@ -576,7 +612,11 @@ def prune(folder: Path, db_stem: str, now: datetime) -> list[Path]:
         too_old = day < oldest_kept and day not in kept_days
         if too_many or too_old:
             doomed.append(item.path)
-    by_age = [item for item in files if item.mine and ((item.kind == "백업" and item.made_by == "command") or item.made_by == REINDEX_KIND)]
+    by_age = [
+        item
+        for item in files
+        if item.mine and ((item.kind == "백업" and item.made_by == "command") or item.made_by == REINDEX_KIND)
+    ]
     doomed += [item.path for item in by_age if item.at.date() < oldest_kept]
     doomed += _dead_temps(folder)
     for path in doomed:
@@ -655,9 +695,13 @@ def restore_meta(db_file: Path) -> dict:
                 row = connection.execute("SELECT name FROM school_settings ORDER BY id LIMIT 1").fetchone()
                 if row and row[0]:
                     found["school"] = str(row[0])[:60]
-            if "counselors" in tables and "key_wrap" in {column[1] for column in connection.execute("PRAGMA table_info(counselors)")}:
+            if "counselors" in tables and "key_wrap" in {
+                column[1] for column in connection.execute("PRAGMA table_info(counselors)")
+            }:
                 wraps = {}
-                for email, stored in connection.execute("SELECT email, key_wrap FROM counselors WHERE key_wrap IS NOT NULL AND key_wrap != ''"):
+                for email, stored in connection.execute(
+                    "SELECT email, key_wrap FROM counselors WHERE key_wrap IS NOT NULL AND key_wrap != ''"
+                ):
                     text = str(stored)
                     if ":" in text:
                         wraps[str(email)] = text.split(":", 1)[1]
@@ -697,8 +741,11 @@ def audit(db_file: Path, action: str, detail: str, counselor_id: int | None = No
     """그 DB에 접속기록을 한 줄 남긴다."""
     try:
         with closing(_connect(db_file, timeout=5)) as connection, connection:
-            connection.execute("INSERT INTO audit_logs (counselor_id, action, target_type, target_id, ip, detail, created_at) "
-                               "VALUES (?, ?, 'db', NULL, ?, ?, CURRENT_TIMESTAMP)", (counselor_id, action, ip, detail[:200]))
+            connection.execute(
+                "INSERT INTO audit_logs (counselor_id, action, target_type, target_id, ip, detail, created_at) "
+                "VALUES (?, ?, 'db', NULL, ?, ?, CURRENT_TIMESTAMP)",
+                (counselor_id, action, ip, detail[:200]),
+            )
     except sqlite3.Error as error:
         log.warning("접속기록을 남기지 못함(%s), 대상 DB: %s, %s", action, db_file, type(error).__name__)
 
@@ -744,8 +791,13 @@ def status(db_file: Path) -> dict:
     elif last_at and not running and now_kst() - last_at > STALE_AFTER:
         attention = "backup"
     _state.setdefault(str(db_file), {})["attention_seen"] = (attention, time.monotonic())
-    return {"last_at": last_at, "running": running, "failed_at": failure[2] if failure else None,
-            "failure": failure[1] if failure else None, "attention": attention}
+    return {
+        "last_at": last_at,
+        "running": running,
+        "failed_at": failure[2] if failure else None,
+        "failure": failure[1] if failure else None,
+        "attention": attention,
+    }
 
 
 def attention(db_file: Path | None) -> str | None:
@@ -825,6 +877,7 @@ def _read_from_disk(path: Path) -> bytes:
 def _unreadable_values(memory: sqlite3.Connection) -> int:
     from ..check_encryption import encrypted_columns
     from .crypto import DecryptError
+
     bad = 0
     for table, column, column_type in encrypted_columns():
         present = {row[1] for row in memory.execute(f"PRAGMA table_info({table})")}
@@ -850,7 +903,9 @@ def check_if_due(db_file: Path) -> str | None:
     if not mine:
         return None
     today, failed = now_kst().date(), _failed_name(last)
-    target = next((item for item in mine if item.path.name == failed), None) or next((item for item in mine if item.at.date() < today), mine[0])
+    target = next((item for item in mine if item.path.name == failed), None) or next(
+        (item for item in mine if item.at.date() < today), mine[0]
+    )
     problem = verify_file(target.path)
     audit(db_file, "check_backup", f"자동, {target.path.name}, " + (f"실패: {problem}" if problem else "이상 없음"))
     if problem:
@@ -864,8 +919,10 @@ def check_if_due(db_file: Path) -> str | None:
 def _last_check(db_file: Path) -> tuple[datetime, str] | None:
     """마지막 확인 기록 (UTC 시각, 내용)."""
     with closing(_connect(db_file, timeout=2)) as connection:
-        row = connection.execute("SELECT created_at, detail FROM audit_logs WHERE action = 'check_backup' AND created_at <= datetime('now') "
-                                 "ORDER BY created_at DESC, id DESC LIMIT 1").fetchone()
+        row = connection.execute(
+            "SELECT created_at, detail FROM audit_logs WHERE action = 'check_backup' AND created_at <= datetime('now') "
+            "ORDER BY created_at DESC, id DESC LIMIT 1"
+        ).fetchone()
     if not row or not row[0]:
         return None
     return datetime.fromisoformat(str(row[0])[:19]), row[1] or ""
@@ -876,14 +933,14 @@ def _due(last: tuple[datetime, str] | None) -> bool:
     if last is None:
         return True
     every = CHECK_RETRY if _failed_name(last) else CHECK_EVERY
-    return datetime.now(timezone.utc).replace(tzinfo=None) - last[0] >= every
+    return datetime.now(UTC).replace(tzinfo=None) - last[0] >= every
 
 
 def _failed_name(last: tuple[datetime, str] | None) -> str | None:
     """마지막 확인에 실패한 파일의 이름."""
     if not last or ("실패: " not in last[1]):
         return None
-    parts = re.split(r" · |, ", CARRIED.sub("", last[1]))  # text-ok: 이전 기록은 가운뎃점으로 이어져 있다
+    parts = re.split(f"{OLD_JOIN}|, ", CARRIED.sub("", last[1]))
     return parts[1] if len(parts) > 2 else None
 
 

@@ -1,6 +1,7 @@
 """비밀번호 해시와 로그인 토큰."""
+
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from pwdlib import PasswordHash
@@ -12,6 +13,7 @@ password_hash = PasswordHash.recommended()
 
 ALGORITHM = "HS256"
 
+
 def hash_password(password: str) -> str:
     return password_hash.hash(password)
 
@@ -19,14 +21,17 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, hashed: str) -> bool:
     return password_hash.verify(password, hashed)
 
-def create_access_token(counselor_id: int, expires_delta: timedelta | None = None, auth_time: datetime | None = None) -> str:
+
+def create_access_token(
+    counselor_id: int, expires_delta: timedelta | None = None, auth_time: datetime | None = None
+) -> str:
     """로그인 토큰을 만든다.
 
     auth_time은 비밀번호로 로그인한 시각이고 갱신해도 바뀌지 않는다.
     """
     if expires_delta is None:
         expires_delta = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     started = auth_time or now
     payload = {
         "sub": str(counselor_id),  # PyJWT는 문자열만 받는다
@@ -41,7 +46,8 @@ def decode_access_token_payload(token: str) -> dict | None:
     """서명과 만료를 확인하고 내용을 돌려준다. 유효하지 않으면 None."""
     try:
         return jwt.decode(
-            token, JWT_SECRET,
+            token,
+            JWT_SECRET,
             algorithms=[ALGORITHM],
             options={
                 "require": ["exp", "sub"],
@@ -57,8 +63,8 @@ def session_started_at(payload: dict) -> datetime:
     """비밀번호로 로그인한 시각. auth_time이 없는 옛 토큰은 발급 시각을 쓴다."""
     seconds = payload.get("auth_time") or payload.get("iat")
     if isinstance(seconds, (int, float)):
-        return datetime.fromtimestamp(seconds, tz=timezone.utc)
-    return datetime.now(timezone.utc)
+        return datetime.fromtimestamp(seconds, tz=UTC)
+    return datetime.now(UTC)
 
 
 def decode_access_token(token: str) -> int | None:
@@ -71,13 +77,14 @@ def decode_access_token(token: str) -> int | None:
     except (TypeError, ValueError):
         return None
 
+
 # 없는 이메일로 로그인해도 걸리는 시간이 같도록 비교에 쓰는 해시
 DUMMY_HASH = hash_password("dummy-password-for-timing")
 
 
 def create_take_token(run_id: int, key: str, expires_at: datetime) -> str:
     """학생 기기용 토큰. 검사 하나에만 쓸 수 있고 상담사 API에서는 통하지 않는다."""
-    payload = {"sub": str(run_id), "scope": "take", "key": key, "iat": datetime.now(timezone.utc), "exp": expires_at}
+    payload = {"sub": str(run_id), "scope": "take", "key": key, "iat": datetime.now(UTC), "exp": expires_at}
     return jwt.encode(payload, JWT_SECRET, algorithm=ALGORITHM)
 
 
@@ -94,8 +101,14 @@ def decode_take_token(token: str) -> tuple[int, str] | None:
 
 def create_lock_token(counselor_id: int, auth_time: datetime, expires_at: datetime) -> str:
     """화면을 잠글 때 주는 토큰. PIN으로 풀 때 확인한다."""
-    payload = {"sub": str(counselor_id), "scope": "lock", "jti": secrets.token_urlsafe(16), "auth_time": int(auth_time.timestamp()),
-               "iat": datetime.now(timezone.utc), "exp": expires_at}
+    payload = {
+        "sub": str(counselor_id),
+        "scope": "lock",
+        "jti": secrets.token_urlsafe(16),
+        "auth_time": int(auth_time.timestamp()),
+        "iat": datetime.now(UTC),
+        "exp": expires_at,
+    }
     return jwt.encode(payload, JWT_SECRET, algorithm=ALGORITHM)
 
 

@@ -12,8 +12,21 @@ COLUMNS = {"neis_group", "neis_type", "minutes", "headcount", "neis_line"}
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
-    env = {**os.environ, "DATABASE_URL": f"sqlite:///{db_path.as_posix()}", "JWT_SECRET": "test-only-secret-" + "0" * 24, "PYTHONUTF8": "1"}
-    return subprocess.run([sys.executable, "-m", "alembic", *args], cwd=BACKEND, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    env = {
+        **os.environ,
+        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
+        "JWT_SECRET": "test-only-secret-" + "0" * 24,
+        "PYTHONUTF8": "1",
+    }
+    return subprocess.run(
+        [sys.executable, "-m", "alembic", *args],
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
 
 
 def columns_of(db_path: Path) -> set[str]:
@@ -28,7 +41,8 @@ def test_schedule_neis_columns_come_and_go(tmp_path):
     done = alembic(db, "upgrade", THIS)
     assert done.returncode == 0, done.stderr
     assert COLUMNS <= columns_of(db)
-    assert alembic(db, "upgrade", THIS).returncode == 0 and COLUMNS <= columns_of(db)
+    assert alembic(db, "upgrade", THIS).returncode == 0
+    assert COLUMNS <= columns_of(db)
     assert alembic(db, "downgrade", PREVIOUS).returncode == 0
     assert not (columns_of(db) & COLUMNS)
     assert alembic(db, "upgrade", "head").returncode == 0

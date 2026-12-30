@@ -2,6 +2,7 @@
 
 data/assessments/*.json을 확인한 뒤 assessments 테이블에 넣거나 고친다. 여러 번 실행해도 된다.
 """
+
 import json
 from pathlib import Path
 

@@ -2,6 +2,8 @@
 
 케이스가 없는 학생의 짧은 기록도 같은 테이블에 case_id 없이 저장하고, 상담을 시작하면 그 케이스에 붙인다.
 """
+
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -9,9 +11,15 @@ from sqlalchemy.orm import Session
 
 from ..core.clock import now_kst, school_year_of
 from ..database import get_db
-from ..deps import CASE_CLOSED, claim_student, get_current_counselor, get_my_note, get_my_open_case, get_my_open_note, get_my_student
-from datetime import timedelta
-
+from ..deps import (
+    CASE_CLOSED,
+    claim_student,
+    get_current_counselor,
+    get_my_note,
+    get_my_open_case,
+    get_my_open_note,
+    get_my_student,
+)
 from ..models import AuditLog, Case, Counselor, ScheduleItem, SessionNote, Student
 from ..schemas.note import NoteCreate, NoteOut, NoteUpdate
 from ..services.cases import start_case
@@ -78,8 +86,17 @@ def create_note(
 
 def schedule_for(note: SessionNote, counselor: Counselor) -> ScheduleItem:
     """일지와 짝이 되는 완료 일정. 달력에 그 상담이 보이게 한다."""
-    return ScheduleItem(counselor_id=counselor.id, student_id=note.student_id, kind="student", relation=note.kind, starts_at=note.held_at,
-                        ends_at=note.held_at + timedelta(minutes=note.minutes) if note.minutes else None, status="done", done_at=now_kst(), source="manual")
+    return ScheduleItem(
+        counselor_id=counselor.id,
+        student_id=note.student_id,
+        kind="student",
+        relation=note.kind,
+        starts_at=note.held_at,
+        ends_at=note.held_at + timedelta(minutes=note.minutes) if note.minutes else None,
+        status="done",
+        done_at=now_kst(),
+        source="manual",
+    )
 
 
 @router.get("/students/{student_id}/notes", response_model=list[NoteOut])
@@ -109,7 +126,10 @@ def create_student_note(
 ):
     """케이스가 없는 학생의 기록을 남긴다(보호자 전화, 담임 상담 등). 진행 중인 케이스가 있으면 409."""
     if any(case.status != "closed" for case in student.cases):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="상담이 진행 중인 학생입니다. 상담일지는 그 학생의 상담 화면에서 씁니다.")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="상담이 진행 중인 학생입니다. 상담일지는 그 학생의 상담 화면에서 씁니다.",
+        )
     note = new_note(note_in, student, counselor, case_id=None)  # 담당으로 바꾸기 전에 값부터 검사한다
     note.schedule = schedule_for(note, counselor)
     claim_student(db, student, counselor)
@@ -121,6 +141,7 @@ def create_student_note(
     db.commit()
     db.refresh(note)
     return note
+
 
 @router.patch("/notes/{note_id}", response_model=NoteOut)
 def update_note(
@@ -138,7 +159,9 @@ def update_note(
     if kind_after != note.kind or type_after != note.neis_type:
         check_neis_type(kind_after, type_after)
     if "held_at" in changes:  # 상담 일시를 옮기면 그날의 학년도와 반도 다시 정한다
-        changes["school_year"], changes["grade"], changes["class_no"] = seat_of_the_day(note.student, changes["held_at"])
+        changes["school_year"], changes["grade"], changes["class_no"] = seat_of_the_day(
+            note.student, changes["held_at"]
+        )
     for field, value in changes.items():
         setattr(note, field, value)
     if note.schedule is not None:
@@ -148,6 +171,7 @@ def update_note(
     db.commit()
     db.refresh(note)
     return note
+
 
 @router.delete("/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
 def discard_note(

@@ -4,6 +4,7 @@
 상담 내용은 보이지 않고 학생의 자리, 이름, 개수, 날짜만 보인다.
 번호와 만든 시각이 모두 같아야 같은 기록으로 본다. 지운 번호는 다시 쓰일 수 있다.
 """
+
 import hashlib
 import sqlite3
 from collections import defaultdict
@@ -19,8 +20,17 @@ CONCERN_RANK = {None: 0, "general": 1, "priority": 2}
 CONCERN_NAME = {None: "관심군 아님", "general": "일반관리군", "priority": "우선관리군"}
 STATUS_NAME = {"open": "진행 중", "monitoring": "모니터링", "closed": "종결"}
 SCHEDULE_NAME = {"planned": "예정", "done": "완료", "cancelled": "취소"}
-ENROLL_NAME = {"enrolled": "재학", "transferred": "전출", "on_leave": "휴학", "exempted": "면제", "deferred": "유예", "removed": "제적", "withdrawn": "자퇴", "expelled": "퇴학",
-               "graduated": "졸업"}
+ENROLL_NAME = {
+    "enrolled": "재학",
+    "transferred": "전출",
+    "on_leave": "휴학",
+    "exempted": "면제",
+    "deferred": "유예",
+    "removed": "제적",
+    "withdrawn": "자퇴",
+    "expelled": "퇴학",
+    "graduated": "졸업",
+}
 ALERT_NAME = {"assessment_item": "위기 응답"}
 UNREADABLE = object()  # 풀 수 없어 비교하지 않는 값
 SHOWN = 3  # 날짜는 이만큼까지 적고 나머지는 '외 N'으로 줄인다
@@ -29,8 +39,20 @@ SUMMED = 10  # '먼저 볼 학생'에 적는 이름 수
 NEW_ONLY = "새로 등록(복구하면 명단에서 빠짐)"
 NEW_ONLY_AFTER = "새로 등록(명단에서 빠짐)"
 BACK = "다시 나타남"
-TABLE_NAME = {"students": "학생 명단", "counselors": "상담사 계정", "cases": "케이스", "session_notes": "일지", "assessment_runs": "검사",
-              "risk_alerts": "위기 알림", "schedule_items": "일정", "external_results": "외부 결과", "memos": "메모", "assessments": "검사 목록", "student_enrollments": "학적 이력", "school_seals": "직인 그림"}
+TABLE_NAME = {
+    "students": "학생 명단",
+    "counselors": "상담사 계정",
+    "cases": "케이스",
+    "session_notes": "일지",
+    "assessment_runs": "검사",
+    "risk_alerts": "위기 알림",
+    "schedule_items": "일정",
+    "external_results": "외부 결과",
+    "memos": "메모",
+    "assessments": "검사 목록",
+    "student_enrollments": "학적 이력",
+    "school_seals": "직인 그림",
+}
 # 테이블마다 같은 기록인지 확인하는 칸
 TABLES = {
     "counselors": ("counselors", "email"),
@@ -47,8 +69,10 @@ TABLES = {
 SECRET = {"students": ("suicide_risk", "concern_group"), "cases": ("risk_level",)}
 KEPT = {"risk_alerts": ("acknowledged_by", "acknowledged_at")}  # 복원할 때 옮기는 칸이라 비교하지 않는다
 CARRIED = ("audit_logs", "memos", "sqlite_sequence")  # 복원할 때 옮기거나 맞추는 테이블
-ENROLLMENT_LINES = ("SELECT student_id, school_year, status, started_on, ended_on FROM student_enrollments {hint} "
-                    "WHERE status != 'enrolled' OR started_on IS NOT NULL OR ended_on IS NOT NULL")
+ENROLLMENT_LINES = (
+    "SELECT student_id, school_year, status, started_on, ended_on FROM student_enrollments {hint} "
+    "WHERE status != 'enrolled' OR started_on IS NOT NULL OR ended_on IS NOT NULL"
+)
 ENROLLED = ("enrolled", None, None)
 
 
@@ -126,7 +150,9 @@ class Changes:
         if urgent:
             names = ", ".join(f"{change.seat} {change.name}" for change in urgent[:SUMMED])
             more = f" 외 {len(urgent) - SUMMED}명" if len(urgent) > SUMMED else ""
-            lines.append(f"  먼저 볼 학생 {len(urgent)}명(알림, 위험 표시, 담당, 일정 시각, 동의, 자리, 학적): {names}{more}")
+            lines.append(
+                f"  먼저 볼 학생 {len(urgent)}명(알림, 위험 표시, 담당, 일정 시각, 동의, 자리, 학적): {names}{more}"
+            )
         return lines
 
 
@@ -154,7 +180,9 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
         return number in then[key] and then[key][number]["at"] == now[key][number]["at"]
 
     def same_student(number: int) -> bool:
-        return number in roster and number in then["students"] and roster[number]["at"] == then["students"][number]["at"]
+        return (
+            number in roster and number in then["students"] and roster[number]["at"] == then["students"][number]["at"]
+        )
 
     email_now = {number: row["email"] for number, row in now["counselors"].items()}
     email_then = {number: row["email"] for number, row in then["counselors"].items()}
@@ -176,18 +204,39 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
             if mine != before:
                 found[number].append(("담당 풀림" if before is None else f"담당 → {names.get(before, before)}", True))
             if "suicide_risk" in changed:
-                found[number].append(("자살위험 표시 사라짐", True) if student["suicide_risk"] else ("자살위험 표시 다시 생김", False))
-            if "concern_group" in changed and student["concern_group"] in CONCERN_RANK and old["concern_group"] in CONCERN_RANK:
+                found[number].append(
+                    ("자살위험 표시 사라짐", True) if student["suicide_risk"] else ("자살위험 표시 다시 생김", False)
+                )
+            if (
+                "concern_group" in changed
+                and student["concern_group"] in CONCERN_RANK
+                and old["concern_group"] in CONCERN_RANK
+            ):
                 lower = CONCERN_RANK[student["concern_group"]] > CONCERN_RANK[old["concern_group"]]
-                found[number].append((f"관심군 {CONCERN_NAME[student['concern_group']]} → {CONCERN_NAME[old['concern_group']]}", lower))
+                found[number].append(
+                    (f"관심군 {CONCERN_NAME[student['concern_group']]} → {CONCERN_NAME[old['concern_group']]}", lower)
+                )
             if changed & {"school_year", "grade", "class_no", "number"}:
                 found[number].append((f"자리 {_place(student)} → {_place(old)}", True))
             if changed & {"consent_at", "consent_by"}:
-                found[number].append((f"상담 동의 → {'기록 없음' if old['consent_at'] is None else '고치기 전으로'}", True))
+                found[number].append(
+                    (f"상담 동의 → {'기록 없음' if old['consent_at'] is None else '고치기 전으로'}", True)
+                )
             if changed & {"name", "birth_date"}:
                 found[number].append(("이름, 생년월일 → 고치기 전으로", False))
-            if changed - {"counselor_id", "suicide_risk", "concern_group", "school_year", "grade", "class_no", "number", "consent_at", "consent_by",
-                          "name", "birth_date"}:
+            if changed - {
+                "counselor_id",
+                "suicide_risk",
+                "concern_group",
+                "school_year",
+                "grade",
+                "class_no",
+                "number",
+                "consent_at",
+                "consent_by",
+                "name",
+                "birth_date",
+            }:
                 found[number].append(("학생 정보 → 고치기 전으로", False))
         back = [number for number in then["students"] if not same_student(number)]
         if back:
@@ -208,7 +257,9 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
             else:
                 found[number].append(("학적의 날짜 → 고치기 전으로", False))
 
-    case_student = {number: case["student_id"] for number, case in (now if readable("cases") else then)["cases"].items()}
+    case_student = {
+        number: case["student_id"] for number, case in (now if readable("cases") else then)["cases"].items()
+    }
     if readable("cases"):
         for number, case in now["cases"].items():
             whose = case["student_id"]
@@ -223,7 +274,9 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
                 lower = RISK_RANK[case["risk_level"]] > RISK_RANK[old["risk_level"]]
                 found[whose].append((f"위험도 {RISK_NAME[case['risk_level']]} → {RISK_NAME[old['risk_level']]}", lower))
             if "status" in changed:
-                found[whose].append((f"케이스 {STATUS_NAME.get(case['status'], '?')} → {STATUS_NAME.get(old['status'], '?')}", False))
+                found[whose].append(
+                    (f"케이스 {STATUS_NAME.get(case['status'], '?')} → {STATUS_NAME.get(old['status'], '?')}", False)
+                )
             if "summary" in changed:
                 found[whose].append(("케이스 요약 → 고치기 전으로", False))
             if changed - {"risk_level", "status", "summary"} - ({"closed_at"} if "status" in changed else set()):
@@ -247,7 +300,9 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
             whose = run["student_id"]
             started = _when(run["at"])
             if run["finished_at"] is None and started and started.date() == today and whose in roster:
-                testing.append(f"오늘 시작해 제출 전인 검사: {_seat(roster[whose])} {roster[whose]['name']}({started:%H:%M} 시작). 검사 중이면 끝난 뒤에 복구하세요.")
+                testing.append(
+                    f"오늘 시작해 제출 전인 검사: {_seat(roster[whose])} {roster[whose]['name']}({started:%H:%M} 시작). 검사 중이면 끝난 뒤에 복구하세요."
+                )
             if not same("runs", number):
                 added[whose] += 1
                 continue
@@ -264,7 +319,13 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
             found[whose].append((f"검사 응답 → 백업 때로 {count}", False))
 
     if readable("notes"):
-        added, edited, revived, hidden_again, unknown = defaultdict(list), defaultdict(int), defaultdict(int), defaultdict(int), 0
+        added, edited, revived, hidden_again, unknown = (
+            defaultdict(list),
+            defaultdict(int),
+            defaultdict(int),
+            defaultdict(int),
+            0,
+        )
         for number, note in now["notes"].items():
             whose = case_student.get(note["case_id"])
             if whose is None:
@@ -321,7 +382,9 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
             for at, before in sorted(pairs):
                 found[whose].append((f"일정 시각 {_clock(at)} → {_clock(before)}", True))
         for (whose, state, before), count in states.items():
-            found[whose].append((f"일정 {count}건 {SCHEDULE_NAME.get(state, '?')} → {SCHEDULE_NAME.get(before, '?')}", False))
+            found[whose].append(
+                (f"일정 {count}건 {SCHEDULE_NAME.get(state, '?')} → {SCHEDULE_NAME.get(before, '?')}", False)
+            )
         for whose, count in edited.items():
             found[whose].append((f"일정 메모, 내용 → 고치기 전으로 {count}", False))
         if loose_new:
@@ -344,7 +407,14 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
     # 지금은 없지만 복원하면 다시 나타나는 기록
     back_items: dict[int, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     then_case_student = {number: case["student_id"] for number, case in then["cases"].items()}
-    for key, label in (("cases", "케이스"), ("alerts", "알림"), ("runs", "검사"), ("notes", "일지"), ("schedules", "일정"), ("results", "외부 결과")):
+    for key, label in (
+        ("cases", "케이스"),
+        ("alerts", "알림"),
+        ("runs", "검사"),
+        ("notes", "일지"),
+        ("schedules", "일정"),
+        ("results", "외부 결과"),
+    ):
         if not readable(key):
             continue
         for number, row in then[key].items():
@@ -354,10 +424,16 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
             if whose is not None and same_student(whose):
                 back_items[whose][label] += 1
     for whose, counts in back_items.items():
-        found[whose].append((f"{BACK}(" + ", ".join(f"{label} {count}" for label, count in counts.items()) + ")", False))
+        found[whose].append(
+            (f"{BACK}(" + ", ".join(f"{label} {count}" for label, count in counts.items()) + ")", False)
+        )
 
     if readable("memos"):  # 지금 있는 메모는 복원해도 옮겨 준다(restores.keep_memos)
-        memos_back = sum(1 for number, memo in then["memos"].items() if number not in now["memos"] or now["memos"][number]["at"] != memo["at"])
+        memos_back = sum(
+            1
+            for number, memo in then["memos"].items()
+            if number not in now["memos"] or now["memos"][number]["at"] != memo["at"]
+        )
         if memos_back:
             other.append(f"지운 메모 다시 나타남 {memos_back}")
 
@@ -380,10 +456,21 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
             continue
         student = roster.get(number)
         if student is None:
-            students.append(StudentChange(None, "?", f"학생 #{number}(백업 뒤 등록, 이름을 읽지 못함)", (99, 99, 99, str(number)), items))
+            students.append(
+                StudentChange(
+                    None, "?", f"학생 #{number}(백업 뒤 등록, 이름을 읽지 못함)", (99, 99, 99, str(number)), items
+                )
+            )
             continue
-        students.append(StudentChange(email_now.get(student["counselor_id"]), _seat(student), student["name"],
-                                      (student["grade"], student["class_no"], student["number"], student["name"]), items))
+        students.append(
+            StudentChange(
+                email_now.get(student["counselor_id"]),
+                _seat(student),
+                student["name"],
+                (student["grade"], student["class_no"], student["number"], student["name"]),
+                items,
+            )
+        )
     return Changes(students, other, unread, testing, names, hidden, basis)
 
 
@@ -392,7 +479,11 @@ def fingerprint(db: sqlite3.Connection | None) -> str:
     if db is None:
         return ""
     digest = hashlib.sha256()
-    tables = [name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name") if name not in CARRIED]
+    tables = [
+        name
+        for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        if name not in CARRIED
+    ]
     for table in tables:
         digest.update(f"\0{table}\0".encode())
         try:
@@ -461,8 +552,14 @@ def _other_tables(cur: sqlite3.Connection, new: sqlite3.Connection, unread: list
 
 def _differs(now: dict, then: dict, ignore=()) -> set[str]:
     """값이 다른 칸들."""
-    return {column for column, value in now.items()
-            if column not in ("id", "at", *ignore) and value is not UNREADABLE and then.get(column) is not UNREADABLE and value != then.get(column)}
+    return {
+        column
+        for column, value in now.items()
+        if column not in ("id", "at", *ignore)
+        and value is not UNREADABLE
+        and then.get(column) is not UNREADABLE
+        and value != then.get(column)
+    }
 
 
 def _plain(column_type, value):

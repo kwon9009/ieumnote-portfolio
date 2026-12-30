@@ -28,7 +28,17 @@ def lines_of(db, student_id: int) -> list[tuple]:
     """학생의 학적 이력. (학년도, 학년, 반, 번호, 상태, 끝난 날)"""
     db.expire_all()
     found = db.query(StudentEnrollment).filter_by(student_id=student_id).order_by(StudentEnrollment.school_year).all()
-    return [(row.school_year, row.grade, row.class_no, row.number, row.status, row.ended_on.isoformat() if row.ended_on else None) for row in found]
+    return [
+        (
+            row.school_year,
+            row.grade,
+            row.class_no,
+            row.number,
+            row.status,
+            row.ended_on.isoformat() if row.ended_on else None,
+        )
+        for row in found
+    ]
 
 
 def mark(client, headers, student_id: int, **body):
@@ -94,25 +104,41 @@ def test_a_date_ahead_and_an_unknown_status_are_refused(client, login_as, db):
 def test_every_status_of_the_official_list_is_taken_and_reads_as_past(client, login_as, db):
     me = login_as(ME)
     haru = student_at(db, "2-1-07")
-    assert ENROLLMENT_STATUSES == ("enrolled", "transferred", "on_leave", "exempted", "deferred", "removed", "withdrawn", "expelled", "graduated")
+    assert ENROLLMENT_STATUSES == (
+        "enrolled",
+        "transferred",
+        "on_leave",
+        "exempted",
+        "deferred",
+        "removed",
+        "withdrawn",
+        "expelled",
+        "graduated",
+    )
 
     for status in ENROLLMENT_STATUSES[1:]:
         assert mark(client, me, haru.id, status=status, ended_on=LAST_WEEK).json()["status"] == status
         assert lines_of(db, haru.id) == [(YEAR, 2, 1, 7, status, LAST_WEEK)]
-        assert "강하루" not in roster_names(client, me) and my_rows(client, me)["강하루"]["status"] == status
+        assert "강하루" not in roster_names(client, me)
+        assert my_rows(client, me)["강하루"]["status"] == status
         assert mark(client, me, haru.id, status="enrolled").json()["status"] == "enrolled"
         assert "강하루" in roster_names(client, me)
 
 
 def test_the_screen_and_the_restore_preview_name_the_same_statuses():
     front = Path(__file__).resolve().parents[2] / "frontend" / "src"
-    block = re.search(r"STUDENT_STATUS_LABEL: Record<StudentStatus, string> = \{(.*?)\}", (front / "labels.ts").read_text(encoding="utf-8"), re.S).group(1)
+    block = re.search(
+        r"STUDENT_STATUS_LABEL: Record<StudentStatus, string> = \{(.*?)\}",
+        (front / "labels.ts").read_text(encoding="utf-8"),
+        re.S,
+    ).group(1)
     labels = dict(re.findall(r'(\w+): "([^"]+)"', block))
     union = re.search(r"export type StudentStatus = (.*)", (front / "types.ts").read_text(encoding="utf-8")).group(1)
 
     assert tuple(labels) == ENROLLMENT_STATUSES
     assert tuple(re.findall(r'"(\w+)"', union)) == ENROLLMENT_STATUSES
-    assert labels == ENROLL_NAME and tuple(ENROLL_NAME) == ENROLLMENT_STATUSES
+    assert labels == ENROLL_NAME
+    assert tuple(ENROLL_NAME) == ENROLLMENT_STATUSES
     assert all(len(status) <= 12 for status in ENROLLMENT_STATUSES)
 
 
@@ -120,8 +146,21 @@ def test_the_info_window_sends_the_seat_and_the_status_together(client, login_as
     me = login_as(ME)
     haru = student_at(db, "2-1-07")
 
-    moved = mark(client, me, haru.id, name="강하루", grade=2, class_no=1, number=30, birth_date=None, status="transferred", ended_on=LAST_WEEK)
-    assert moved.status_code == 200 and moved.json()["display_code"] == "2-1-30" and moved.json()["status"] == "transferred"
+    moved = mark(
+        client,
+        me,
+        haru.id,
+        name="강하루",
+        grade=2,
+        class_no=1,
+        number=30,
+        birth_date=None,
+        status="transferred",
+        ended_on=LAST_WEEK,
+    )
+    assert moved.status_code == 200
+    assert moved.json()["display_code"] == "2-1-30"
+    assert moved.json()["status"] == "transferred"
     assert lines_of(db, haru.id) == [(YEAR, 2, 1, 30, "transferred", LAST_WEEK)]
 
     taken = mark(client, me, haru.id, grade=3, class_no=2, number=12, status="enrolled")
@@ -135,11 +174,26 @@ def test_the_status_belongs_to_the_school_year(client, login_as, db):
     mark(client, me, haru.id, status="transferred", ended_on=LAST_WEEK)
 
     returned = mark(client, me, haru.id, school_year=YEAR + 1, grade=3, class_no=1, number=7)
-    assert returned.status_code == 200 and (returned.json()["status"], returned.json()["ended_on"]) == ("enrolled", None)
+    assert returned.status_code == 200
+    assert (returned.json()["status"], returned.json()["ended_on"]) == (
+        "enrolled",
+        None,
+    )
     assert lines_of(db, haru.id) == [(YEAR, 2, 1, 7, "transferred", LAST_WEEK), (YEAR + 1, 3, 1, 7, "enrolled", None)]
 
-    both = mark(client, me, dodam.id, school_year=YEAR + 1, grade=3, class_no=2, number=12, status="graduated", ended_on=LAST_WEEK)
-    assert both.status_code == 200 and both.json()["status"] == "graduated"
+    both = mark(
+        client,
+        me,
+        dodam.id,
+        school_year=YEAR + 1,
+        grade=3,
+        class_no=2,
+        number=12,
+        status="graduated",
+        ended_on=LAST_WEEK,
+    )
+    assert both.status_code == 200
+    assert both.json()["status"] == "graduated"
     assert lines_of(db, dodam.id) == [(YEAR, 3, 2, 12, "enrolled", None), (YEAR + 1, 3, 2, 12, "graduated", LAST_WEEK)]
 
 
@@ -151,12 +205,17 @@ def test_past_students_leave_the_roster_but_stay_in_my_list_with_their_records(c
 
     mark(client, me, haru.id, status="transferred", ended_on=LAST_WEEK)
 
-    assert "강하루" not in roster_names(client, me) and "서도담" in roster_names(client, me)
-    assert my_rows(client, me)["강하루"]["status"] == "transferred" and len(my_rows(client, me)) == 5
+    assert "강하루" not in roster_names(client, me)
+    assert "서도담" in roster_names(client, me)
+    assert my_rows(client, me)["강하루"]["status"] == "transferred"
+    assert len(my_rows(client, me)) == 5
     case = client.get(f"/api/cases/{case_id}", headers=me)
-    assert case.status_code == 200 and case.json()["student"]["status"] == "transferred" and len(case.json()["notes"]) == 3
+    assert case.status_code == 200
+    assert case.json()["student"]["status"] == "transferred"
+    assert len(case.json()["notes"]) == 3
     runs = client.get(f"/api/students/{haru.id}/runs", headers=me)
-    assert runs.status_code == 200 and runs.json()["student"]["status"] == "transferred"
+    assert runs.status_code == 200
+    assert runs.json()["student"]["status"] == "transferred"
     home = client.get("/api/dashboard", headers=me).json()
     assert {row["name"]: row["status"] for row in home["students"]}["강하루"] == "transferred"
 
@@ -174,7 +233,9 @@ def test_the_roster_brings_past_students_only_when_asked(client, login_as, db):
     everyone = client.get("/api/students/roster", params={"past": "true"}, headers=me).json()
 
     assert plain == []
-    assert [(row["name"], row["display_code"], row["status"], row["is_mine"]) for row in asked] == [("강하루", "2-1-07", "transferred", True)]
+    assert [(row["name"], row["display_code"], row["status"], row["is_mine"]) for row in asked] == [
+        ("강하루", "2-1-07", "transferred", True)
+    ]
     assert {row["status"] for row in everyone if row["name"] != "강하루"} == {"enrolled"}
     assert all(row["display_code"] != "1-1-02" for row in everyone)
 
@@ -200,7 +261,8 @@ def test_a_student_without_a_line_gets_one_when_marked(client, login_as, db):
     haru = student_at(db, "2-1-07")
     db.query(StudentEnrollment).filter_by(student_id=haru.id).delete()
     db.commit()
-    assert my_rows(client, me)["강하루"]["status"] == "enrolled" and "강하루" in roster_names(client, me)
+    assert my_rows(client, me)["강하루"]["status"] == "enrolled"
+    assert "강하루" in roster_names(client, me)
 
     assert mark(client, me, haru.id, status="withdrawn", ended_on=LAST_WEEK).json()["status"] == "withdrawn"
     assert lines_of(db, haru.id) == [(YEAR, 2, 1, 7, "withdrawn", LAST_WEEK)]
@@ -225,15 +287,20 @@ def test_schedule_rows_carry_the_status_of_the_student(client, login_as, db):
     me = login_as(ME)
     haru = student_at(db, "2-1-07")
     starts = f"{(TODAY + timedelta(days=2)).isoformat()}T10:00:00"
-    made = client.post("/api/schedule", json={"kind": "student", "student_id": haru.id, "starts_at": starts}, headers=me)
+    made = client.post(
+        "/api/schedule", json={"kind": "student", "student_id": haru.id, "starts_at": starts}, headers=me
+    )
     assert made.status_code == 201, made.text
 
     mark(client, me, haru.id, status="transferred", ended_on=LAST_WEEK)
 
-    month = client.get("/api/schedule", params={"from": TODAY.isoformat(), "to": (TODAY + timedelta(days=7)).isoformat()}, headers=me)
+    month = client.get(
+        "/api/schedule", params={"from": TODAY.isoformat(), "to": (TODAY + timedelta(days=7)).isoformat()}, headers=me
+    )
     assert month.status_code == 200, month.text
     mine = [item for item in month.json() if item["id"] == made.json()["id"]]
-    assert len(mine) == 1 and mine[0]["student"]["status"] == "transferred"
+    assert len(mine) == 1
+    assert mine[0]["student"]["status"] == "transferred"
 
 
 def test_demo_data_has_past_students(client, login_as, db):
@@ -245,9 +312,20 @@ def test_demo_data_has_past_students(client, login_as, db):
     db.commit()
 
     mine = my_rows(client, login_as(ME))
-    assert (mine["채은결"]["status"], mine["채은결"]["display_code"], mine["채은결"]["school_year"]) == ("transferred", "2-2-25", YEAR)
-    assert (mine["남지안"]["status"], mine["남지안"]["display_code"], mine["남지안"]["school_year"]) == ("graduated", "3-1-12", YEAR - 1)
-    assert all(mine[name]["latest_case"]["status"] == "closed" and mine[name]["last_note_at"] is not None for name in ("채은결", "남지안"))
+    assert (mine["채은결"]["status"], mine["채은결"]["display_code"], mine["채은결"]["school_year"]) == (
+        "transferred",
+        "2-2-25",
+        YEAR,
+    )
+    assert (mine["남지안"]["status"], mine["남지안"]["display_code"], mine["남지안"]["school_year"]) == (
+        "graduated",
+        "3-1-12",
+        YEAR - 1,
+    )
+    assert all(
+        mine[name]["latest_case"]["status"] == "closed" and mine[name]["last_note_at"] is not None
+        for name in ("채은결", "남지안")
+    )
     assert lines_of(db, mine["남지안"]["id"]) == [(YEAR - 1, 3, 1, 12, "graduated", "2026-02-12")]
     assert not {"채은결", "남지안"} & roster_names(client, login_as(ME))
     numbers = [case_no for (case_no,) in db.query(Case.case_no).all() if case_no]
@@ -255,7 +333,10 @@ def test_demo_data_has_past_students(client, login_as, db):
 
     others = client.get("/api/students", headers=login_as(OTHER)).json()
     left = [row for row in others if row["status"] != "enrolled"]
-    assert pack["past"] == 1 and len(left) == 1 and left[0]["status"] == "transferred" and left[0]["latest_case"]["status"] == "closed"
+    assert pack["past"] == 1
+    assert len(left) == 1
+    assert left[0]["status"] == "transferred"
+    assert left[0]["latest_case"]["status"] == "closed"
 
 
 @pytest.fixture
@@ -268,7 +349,9 @@ def class_2_1(db):
 
 
 def open_session(client, headers, **more):
-    response = client.post("/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1, **more}, headers=headers)
+    response = client.post(
+        "/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1, **more}, headers=headers
+    )
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -284,8 +367,13 @@ def test_a_new_class_session_leaves_past_students_out(client, login_as, db, clas
     numbers = client.post("/api/go", json={"code": session["code"]}).json()
     assert [one["number"] for one in numbers["numbers"]] == [7, 9]
     refused = client.post(f"/api/class/{session['code']}/join", json={"number": 8})
-    assert refused.status_code == 404 and "명단에 없어요" in refused.json()["detail"]
-    picked = client.post("/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1, "student_ids": [eight.id]}, headers=me)
+    assert refused.status_code == 404
+    assert "명단에 없어요" in refused.json()["detail"]
+    picked = client.post(
+        "/api/class-sessions",
+        json={"assessment_id": "gad_7", "grade": 2, "class_no": 1, "student_ids": [eight.id]},
+        headers=me,
+    )
     assert picked.status_code == 422
 
 

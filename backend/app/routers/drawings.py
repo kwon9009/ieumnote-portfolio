@@ -3,6 +3,7 @@
 채점할 문항이 없어 실시가 아니라 기록으로 다룬다. 그림 파일은 DB에 암호화해서 넣는다.
 백업이 DB 파일만 담기 때문에 따로 두면 복원할 때 빠진다.
 """
+
 from datetime import date
 from typing import Annotated
 
@@ -35,7 +36,13 @@ def image_type(data: bytes) -> str | None:
 
 
 def image_out(image: DrawingImage) -> dict:
-    return {"id": image.id, "part": image.part, "content_type": image.content_type, "size": image.size, "created_at": image.created_at}
+    return {
+        "id": image.id,
+        "part": image.part,
+        "content_type": image.content_type,
+        "size": image.size,
+        "created_at": image.created_at,
+    }
 
 
 def record_out(record: DrawingRecord, recorder_name: str | None) -> dict:
@@ -60,9 +67,13 @@ def record_out(record: DrawingRecord, recorder_name: str | None) -> dict:
 def _check_date(tested_on: date) -> None:
     today = now_kst().date()
     if tested_on > today:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시일은 오늘 이후일 수 없습니다.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시일은 오늘 이후일 수 없습니다."
+        )
     if tested_on < EARLIEST_TESTED_ON:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시일의 연도를 확인해 주세요. (2000년 이후)")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="실시일의 연도를 확인해 주세요. (2000년 이후)"
+        )
 
 
 def _apply(record: DrawingRecord, body: DrawingRecordIn) -> None:
@@ -111,7 +122,9 @@ def get_my_image(
     return image
 
 
-@router.post("/students/{student_id}/drawing-records", status_code=status.HTTP_201_CREATED, response_model=DrawingRecordOut)
+@router.post(
+    "/students/{student_id}/drawing-records", status_code=status.HTTP_201_CREATED, response_model=DrawingRecordOut
+)
 def create_drawing_record(
     body: DrawingRecordIn,
     student: Annotated[Student, Depends(get_my_student)],
@@ -125,7 +138,15 @@ def create_drawing_record(
     _apply(record, body)
     db.add(record)
     db.flush()
-    db.add(AuditLog(counselor_id=counselor.id, action="create_drawing", target_type="drawing", target_id=record.id, detail=body.kind))
+    db.add(
+        AuditLog(
+            counselor_id=counselor.id,
+            action="create_drawing",
+            target_type="drawing",
+            target_id=record.id,
+            detail=body.kind,
+        )
+    )
     db.commit()
     db.refresh(record)
     return record_out(record, counselor.name)
@@ -141,9 +162,15 @@ def update_drawing_record(
     """기록을 고친다. 모든 칸을 다시 받는다."""
     _check_date(body.tested_on)
     if body.kind != record.kind:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="검사 종류는 변경할 수 없습니다. 새로 기록해 주세요.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="검사 종류는 변경할 수 없습니다. 새로 기록해 주세요.",
+        )
     if any(image.part not in IMAGE_PARTS[body.layout] for image in record.images):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="그림 방식을 변경하려면 붙인 그림을 먼저 삭제해 주세요.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="그림 방식을 변경하려면 붙인 그림을 먼저 삭제해 주세요.",
+        )
     _apply(record, body)
     record.updated_at = now_kst()
     db.add(AuditLog(counselor_id=counselor.id, action="update_drawing", target_type="drawing", target_id=record.id))
@@ -160,7 +187,15 @@ def delete_drawing_record(
     db: Annotated[Session, Depends(get_db)],
 ):
     """기록과 그림을 함께 지운다."""
-    db.add(AuditLog(counselor_id=counselor.id, action="delete_drawing", target_type="drawing", target_id=record.id, detail=f"{len(record.images)} images"))
+    db.add(
+        AuditLog(
+            counselor_id=counselor.id,
+            action="delete_drawing",
+            target_type="drawing",
+            target_id=record.id,
+            detail=f"{len(record.images)} images",
+        )
+    )
     db.delete(record)
     db.commit()
 
@@ -178,17 +213,30 @@ def add_drawing_image(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="이 그림 방식에 없는 자리입니다.")
     data = file.file.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
-        raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=f"그림 파일이 큽니다({MAX_IMAGE_MB}MB까지). 사진을 줄여 업로드해 주세요.")
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"그림 파일이 큽니다({MAX_IMAGE_MB}MB까지). 사진을 줄여 업로드해 주세요.",
+        )
     media_type = image_type(data)
     if media_type is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="JPG, PNG, WEBP 그림 파일만 붙일 수 있습니다.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="JPG, PNG, WEBP 그림 파일만 붙일 수 있습니다."
+        )
     for old in [image for image in record.images if image.part == part]:
         db.delete(old)
     image = DrawingImage(record_id=record.id, part=part, content_type=media_type, size=len(data), data=data)
     db.add(image)
     record.updated_at = now_kst()
     db.flush()
-    db.add(AuditLog(counselor_id=counselor.id, action="add_drawing_image", target_type="drawing", target_id=record.id, detail=f"{part} {media_type} {len(data) // 1024}KB"))
+    db.add(
+        AuditLog(
+            counselor_id=counselor.id,
+            action="add_drawing_image",
+            target_type="drawing",
+            target_id=record.id,
+            detail=f"{part} {media_type} {len(data) // 1024}KB",
+        )
+    )
     db.commit()
     db.refresh(image)
     return image_out(image)
@@ -201,7 +249,15 @@ def read_drawing_image(
     db: Annotated[Session, Depends(get_db)],
 ):
     """그림 이미지. 브라우저에 캐시하지 않는다."""
-    db.add(AuditLog(counselor_id=counselor.id, action="view_drawing_image", target_type="drawing", target_id=image.record_id, detail=image.part))
+    db.add(
+        AuditLog(
+            counselor_id=counselor.id,
+            action="view_drawing_image",
+            target_type="drawing",
+            target_id=image.record_id,
+            detail=image.part,
+        )
+    )
     db.commit()
     return Response(content=image.data, media_type=image.content_type, headers={"Cache-Control": "no-store"})
 
@@ -213,7 +269,15 @@ def delete_drawing_image(
     db: Annotated[Session, Depends(get_db)],
 ):
     """그림 한 장을 지운다."""
-    db.add(AuditLog(counselor_id=counselor.id, action="delete_drawing_image", target_type="drawing", target_id=image.record_id, detail=image.part))
+    db.add(
+        AuditLog(
+            counselor_id=counselor.id,
+            action="delete_drawing_image",
+            target_type="drawing",
+            target_id=image.record_id,
+            detail=image.part,
+        )
+    )
     image.record.updated_at = now_kst()
     db.delete(image)
     db.commit()

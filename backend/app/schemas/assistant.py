@@ -14,6 +14,7 @@ class AssistantStatusOut(BaseModel):
 
 class DraftIn(BaseModel):
     """note_id(고치는 일지), case_id, student_id(새 일지) 중 하나로 대상을 정한다."""
+
     student_id: int | None = None
     case_id: int | None = None
     note_id: int | None = None

@@ -8,6 +8,7 @@ DB나 현재 시각을 쓰지 않는 순수 함수라, 종이 입력과 화면 �
 
 gate가 있는 검사는 문항보다 먼저 묻는 질문이 있다. 답에 따라 문항을 묻지 않고 마치기도 한다.
 """
+
 import math
 from dataclasses import dataclass
 from fractions import Fraction
@@ -50,8 +51,16 @@ def score(definition: dict[str, Any], responses: list[dict[str, Any]]) -> ScoreR
             values, skipped = _checked_values(definition, responses, partial=True)
             crisis_items = _crisis_items(definition, values)
             stop = gate["stop"]
-            return ScoreResult(total=None, band_label=stop["label"], band_guidance=stop.get("guidance", ""), crisis=bool(crisis_items),
-                               crisis_items=crisis_items, item_scores={}, skipped_items=skipped, prorated=False)
+            return ScoreResult(
+                total=None,
+                band_label=stop["label"],
+                band_guidance=stop.get("guidance", ""),
+                crisis=bool(crisis_items),
+                crisis_items=crisis_items,
+                item_scores={},
+                skipped_items=skipped,
+                prorated=False,
+            )
     values, skipped = _checked_values(definition, responses)
     crisis_items = _crisis_items(definition, values)
     if scoring_method(definition) == "category":
@@ -102,7 +111,9 @@ def check_definition(definition: dict[str, Any]) -> None:
             groups.setdefault(group, []).append(item.get("no"))
     for name, members in groups.items():
         if len(members) < 2:
-            problems.append(f"묶음 '{name}'에 문항이 {members} 하나뿐. 묶음은 둘 이상이어야 한다(가장 높은 점수 하나만 센다)")
+            problems.append(
+                f"묶음 '{name}'에 문항이 {members} 하나뿐. 묶음은 둘 이상이어야 한다(가장 높은 점수 하나만 센다)"
+            )
     unit_count = len(_units(definition))
 
     scoring = definition.get("scoring", {})
@@ -112,9 +123,19 @@ def check_definition(definition: dict[str, Any]) -> None:
     for item in own_options:
         own = item["options"] if isinstance(item["options"], list) else []
         own_values = [option.get("value") if isinstance(option, dict) else None for option in own]
-        named = all(isinstance(option, dict) and isinstance(option.get("label"), str) and option["label"].strip() for option in own)
-        if len(own) < 2 or not all(_is_int(v) for v in own_values) or len(set(own_values)) != len(own_values) or not named:
-            problems.append(f"{item.get('no')}번 문항의 보기는 겹치지 않는 정수 값과 이름이 둘 이상이어야 함: {own_values}")
+        named = all(
+            isinstance(option, dict) and isinstance(option.get("label"), str) and option["label"].strip()
+            for option in own
+        )
+        if (
+            len(own) < 2
+            or not all(_is_int(v) for v in own_values)
+            or len(set(own_values)) != len(own_values)
+            or not named
+        ):
+            problems.append(
+                f"{item.get('no')}번 문항의 보기는 겹치지 않는 정수 값과 이름이 둘 이상이어야 함: {own_values}"
+            )
     # 특정 보기를 골랐을 때 덧붙여 적는 칸
     for item in definition.get("items", []):
         followup = item.get("followup")
@@ -122,31 +143,52 @@ def check_definition(definition: dict[str, Any]) -> None:
             continue
         listed = followup.get("values") if isinstance(followup, dict) else None
         label = followup.get("label") if isinstance(followup, dict) else None
-        if (not isinstance(listed, list) or not listed or not set(listed) <= _option_values(definition, item.get("no"))
-                or not isinstance(label, str) or not label.strip()):
-            problems.append(f"{item.get('no')}번 문항의 덧붙이는 말(followup)은 그 문항의 보기 값 목록과 물음이 있어야 함: {followup!r}")
+        if (
+            not isinstance(listed, list)
+            or not listed
+            or not set(listed) <= _option_values(definition, item.get("no"))
+            or not isinstance(label, str)
+            or not label.strip()
+        ):
+            problems.append(
+                f"{item.get('no')}번 문항의 덧붙이는 말(followup)은 그 문항의 보기 값 목록과 물음이 있어야 함: {followup!r}"
+            )
     # 상담사 옆에서만 실시하는 검사
     if "supervised" in definition and not isinstance(definition["supervised"], bool):
         problems.append(f"상담사 옆에서만 실시하는지(supervised)는 참 또는 거짓이어야 함: {definition['supervised']!r}")
     if "instruction_self" in definition and not isinstance(definition["instruction_self"], str):
-        problems.append("학생에게 보이는 안내문(instruction_self)은 글이어야 함. 빈 글이면 학생 화면에 안내문을 두지 않는다")
+        problems.append(
+            "학생에게 보이는 안내문(instruction_self)은 글이어야 함. 빈 글이면 학생 화면에 안내문을 두지 않는다"
+        )
     # 문항보다 먼저 묻는 질문
     gate = definition.get("gate")
     if gate is not None:
         text = gate.get("text") if isinstance(gate, dict) else None
         passing = gate.get("continue_values") if isinstance(gate, dict) else None
-        if (not isinstance(text, str) or not text.strip() or not isinstance(passing, list) or not passing
-                or not all(_is_int(value) for value in passing) or not set(passing) < set(options)):
-            problems.append(f"먼저 묻는 질문(gate)에는 글과, 이어서 문항을 묻는 보기 값(continue_values)이 있어야 함. 값은 공통 보기의 일부여야 함: {gate!r}")
+        if (
+            not isinstance(text, str)
+            or not text.strip()
+            or not isinstance(passing, list)
+            or not passing
+            or not all(_is_int(value) for value in passing)
+            or not set(passing) < set(options)
+        ):
+            problems.append(
+                f"먼저 묻는 질문(gate)에는 글과, 이어서 문항을 묻는 보기 값(continue_values)이 있어야 함. 값은 공통 보기의 일부여야 함: {gate!r}"
+            )
         stop = gate.get("stop") if isinstance(gate, dict) else None
         label = stop.get("label") if isinstance(stop, dict) else None
         guidance = stop.get("guidance", "") if isinstance(stop, dict) else None
         categories = scoring.get("categories") if isinstance(scoring.get("categories"), list) else []
         taken = [category.get("label") for category in categories if isinstance(category, dict)]
         if not isinstance(label, str) or not label.strip() or label in taken or not isinstance(guidance, str):
-            problems.append(f"먼저 묻는 질문(gate)의 stop에는 문항을 묻지 않고 마친 실시의 결과에 적을 말(label)이 있어야 함. 구분 이름과 겹치면 안 됨: {stop!r}")
+            problems.append(
+                f"먼저 묻는 질문(gate)의 stop에는 문항을 묻지 않고 마친 실시의 결과에 적을 말(label)이 있어야 함. 구분 이름과 겹치면 안 됨: {stop!r}"
+            )
         if method != "category" or definition.get("supervised") is not True:
-            problems.append("먼저 묻는 질문(gate)은 위험 구분 채점(category)이고 상담사 옆에서만 실시하는(supervised) 검사에만 둠")
+            problems.append(
+                "먼저 묻는 질문(gate)은 위험 구분 채점(category)이고 상담사 옆에서만 실시하는(supervised) 검사에만 둠"
+            )
     if own_options and method == "sum":
         problems.append("문항마다 보기가 다른 검사는 위험 구분 채점(category)만 지원함")
     if definition.get("interview_sheet") is not None:
@@ -158,12 +200,16 @@ def check_definition(definition: dict[str, Any]) -> None:
     elif options and numbers:
         lowest, highest = unit_count * min(options), unit_count * max(options)
         if (scoring.get("min_score"), scoring.get("max_score")) != (lowest, highest):
-            problems.append(f"점수 범위가 문항과 보기에 안 맞음: 정의 {scoring.get('min_score')}~{scoring.get('max_score')}, 계산 {lowest}~{highest} (채점 단위 {unit_count}개)")
+            problems.append(
+                f"점수 범위가 문항과 보기에 안 맞음: 정의 {scoring.get('min_score')}~{scoring.get('max_score')}, 계산 {lowest}~{highest} (채점 단위 {unit_count}개)"
+            )
         # 구간은 최저점부터 최고점까지 빈틈없이 이어져야 한다
         expected_min = lowest
         for band in scoring.get("bands", []):
             if band.get("min") != expected_min or band.get("max", -1) < band.get("min", 0):
-                problems.append(f"구간이 끊기거나 겹침: {band.get('label')} {band.get('min')}~{band.get('max')} (이 구간은 {expected_min}부터 시작해야 함)")
+                problems.append(
+                    f"구간이 끊기거나 겹침: {band.get('label')} {band.get('min')}~{band.get('max')} (이 구간은 {expected_min}부터 시작해야 함)"
+                )
                 break
             expected_min = band["max"] + 1
         else:
@@ -186,14 +232,21 @@ def check_definition(definition: dict[str, Any]) -> None:
         ruled.add(rule.get("item_no"))
         # 위기 응답 뒤에 이어서 할 면담 검사. 실제로 있는 검사인지는 파일을 모두 읽은 뒤 builtin_assessments에서 확인한다
         target = rule.get("next_interview")
-        if "next_interview" in rule and (not isinstance(target, str) or not target.strip() or target == definition.get("id")):
+        if "next_interview" in rule and (
+            not isinstance(target, str) or not target.strip() or target == definition.get("id")
+        ):
             problems.append(f"위기 규칙의 이어서 할 면담 검사(next_interview)는 다른 검사의 id여야 함: {target!r}")
         if rule.get("item_no") not in numbers:
             problems.append(f"위기 규칙의 문항이 검사에 없음: {rule.get('item_no')}")
         allowed = _option_values(definition, rule.get("item_no")) if rule.get("item_no") in numbers else set(options)
         if "values" in rule:  # 값 목록으로 정한 규칙. min_response와 함께 쓸 수 없다
             listed = rule["values"]
-            if not isinstance(listed, list) or not listed or not all(_is_int(v) for v in listed) or not set(listed) <= allowed:
+            if (
+                not isinstance(listed, list)
+                or not listed
+                or not all(_is_int(v) for v in listed)
+                or not set(listed) <= allowed
+            ):
                 problems.append(f"위기 규칙의 값이 {rule.get('item_no')}번 문항의 보기에 없음: {listed!r}")
             if "min_response" in rule:
                 problems.append(f"위기 규칙에 values와 min_response를 함께 둘 수 없음: {rule.get('item_no')}번 문항")
@@ -267,8 +320,11 @@ def is_risk_answer(definition: dict[str, Any], no: int, value: int) -> bool:
     """위험 구분을 높이는 응답인지. 원판 P4 양식의 음영 칸에 해당한다."""
     if scoring_method(definition) != "category":
         return False
-    return any(condition["item_no"] == no and value in condition["values"]
-               for category in definition["scoring"].get("categories", []) for condition in category.get("any") or [])
+    return any(
+        condition["item_no"] == no and value in condition["values"]
+        for category in definition["scoring"].get("categories", [])
+        for condition in category.get("any") or []
+    )
 
 
 def category_guidance(definition: dict[str, Any], label: str | None) -> str | None:
@@ -362,7 +418,9 @@ def _split_gate(definition: dict[str, Any], responses: Any) -> tuple[int, list[A
     return mine[0]["value"], rest
 
 
-def _checked_values(definition: dict[str, Any], responses: Any, partial: bool = False) -> tuple[dict[int, int], list[int]]:
+def _checked_values(
+    definition: dict[str, Any], responses: Any, partial: bool = False
+) -> tuple[dict[int, int], list[int]]:
     """응답을 확인해 ({문항 번호: 값}, [건너뛴 문항])으로 나눈다."""
     if not isinstance(responses, list):
         raise InvalidResponses("응답은 문항별 목록이어야 합니다.")
@@ -448,7 +506,9 @@ def _total(definition: dict[str, Any], item_scores: dict[int, int]) -> int:
     return sum(_unit_scores(definition, item_scores))
 
 
-def _total_with_missing(definition: dict[str, Any], item_scores: dict[int, int], skipped: list[int]) -> tuple[int | None, bool]:
+def _total_with_missing(
+    definition: dict[str, Any], item_scores: dict[int, int], skipped: list[int]
+) -> tuple[int | None, bool]:
     """(총점, 환산 여부). 건너뛴 문항이 있으면 missing_rule을 따른다.
 
     규칙이 없거나 none이면 총점을 내지 않고, prorate면 max_missing개까지 비례 환산한다.
@@ -481,7 +541,10 @@ def _category(definition: dict[str, Any], values: dict[int, int]) -> dict[str, A
         conditions = category.get("any")
         if conditions is None:
             return category
-        if any(condition["item_no"] in values and values[condition["item_no"]] in condition["values"] for condition in conditions):
+        if any(
+            condition["item_no"] in values and values[condition["item_no"]] in condition["values"]
+            for condition in conditions
+        ):
             return category
         if any(condition["item_no"] not in values for condition in conditions):
             return None
@@ -507,7 +570,11 @@ def _category_problems(definition: dict[str, Any], numbers: list) -> list[str]:
     problems: list[str] = []
     scoring = definition.get("scoring", {})
     categories = scoring.get("categories")
-    if not isinstance(categories, list) or len(categories) < 2 or not all(isinstance(category, dict) for category in categories):
+    if (
+        not isinstance(categories, list)
+        or len(categories) < 2
+        or not all(isinstance(category, dict) for category in categories)
+    ):
         return ["위험 구분(categories)은 둘 이상이어야 함"]
     labels = [category.get("label") for category in categories]
     if not all(isinstance(label, str) and label.strip() for label in labels) or len(set(labels)) != len(labels):
@@ -527,7 +594,9 @@ def _category_problems(definition: dict[str, Any], numbers: list) -> list[str]:
             if no not in numbers:
                 problems.append(f"위험 구분 '{category.get('label')}'의 조건이 가리키는 문항이 검사에 없음: {no!r}")
             elif not isinstance(listed, list) or not listed or not set(listed) <= _option_values(definition, no):
-                problems.append(f"위험 구분 '{category.get('label')}'의 조건 값이 {no}번 문항의 보기에 없음: {listed!r}")
+                problems.append(
+                    f"위험 구분 '{category.get('label')}'의 조건 값이 {no}번 문항의 보기에 없음: {listed!r}"
+                )
     for key in ("min_score", "max_score", "bands", "cutoff"):
         if scoring.get(key) is not None:
             problems.append(f"위험 구분 채점에는 {key}를 두지 않음")

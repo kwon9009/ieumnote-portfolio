@@ -3,6 +3,7 @@ from pydantic import BaseModel
 
 class AssessmentListItem(BaseModel):
     """검사 시작 화면의 목록. 문항과 채점 규칙은 넣지 않는다."""
+
     id: str  # 예: "phq_a"
     name: str  # 예: "PHQ-A"
     full_name: str | None

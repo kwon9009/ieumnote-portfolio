@@ -4,6 +4,7 @@
 
 백업을 만든 DATA_KEY를 환경변수로 받는다. 키와 DB 내용은 출력하지 않는다.
 """
+
 import sys
 from pathlib import Path
 
@@ -27,7 +28,9 @@ def main(argv: list[str]) -> int:
         restores.write_db(opened.db, target)
     finally:
         opened.db.close()
-    print(f"복원했습니다: {target.name} ({opened.size / 2**20:.1f}MB, 마이그레이션 단계 {opened.meta.get('step') or '없음'})")
+    print(
+        f"복원했습니다: {target.name} ({opened.size / 2**20:.1f}MB, 마이그레이션 단계 {opened.meta.get('step') or '없음'})"
+    )
     return 0
 
 

@@ -1,13 +1,30 @@
 """테이블 모델. 전체 구조는 db-schema.sql에 정리해 두었다."""
+
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, event, func, inspect, select, text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    event,
+    func,
+    inspect,
+    select,
+    text,
+)
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
-from .database import Base
 from .core.clock import age_on, now_kst
 from .core.encrypted_types import EncryptedBytes, EncryptedJSON, EncryptedText, EncryptedValue
 from .core.request_context import current_client_ip
+from .database import Base
 
 
 def _none() -> None:
@@ -43,6 +60,7 @@ class Student(Base):
 
     지난 학년도의 자리는 StudentEnrollment에 남는다.
     """
+
     __tablename__ = "students"
     # 같은 학년도의 같은 자리에는 한 명만 둔다. 동명이인이 있어 이름에는 제약을 걸지 않는다
     __table_args__ = (UniqueConstraint("school_year", "grade", "class_no", "number", name="uq_students_seat"),)
@@ -59,8 +77,9 @@ class Student(Base):
     consent_by: Mapped[str | None] = mapped_column(String(10))
     # 학생정서행동특성검사 결과: general(일반관리군) | priority(우선관리군)
     concern_group: Mapped[str | None] = mapped_column(EncryptedValue("students.concern_group", str), default=_none)
-    suicide_risk: Mapped[bool] = mapped_column(EncryptedValue("students.suicide_risk", bool, nullable=False), default=False,
-                                               server_default=text("0"))
+    suicide_risk: Mapped[bool] = mapped_column(
+        EncryptedValue("students.suicide_risk", bool, nullable=False), default=False, server_default=text("0")
+    )
     phone: Mapped[str | None] = mapped_column(EncryptedText("students.phone"))
     # [{"relation": "어머니", "name": ..., "phone": ...}]
     guardians: Mapped[list | None] = mapped_column(EncryptedJSON("students.guardians"))
@@ -76,7 +95,9 @@ class Student(Base):
     counselor: Mapped["Counselor | None"] = relationship(back_populates="students")
     cases: Mapped[list["Case"]] = relationship(back_populates="student")
     # 읽기 전용. 이력은 아래 이벤트와 services/roster.py에서 쓴다
-    enrollments: Mapped[list["StudentEnrollment"]] = relationship(order_by="StudentEnrollment.school_year.desc()", viewonly=True)
+    enrollments: Mapped[list["StudentEnrollment"]] = relationship(
+        order_by="StudentEnrollment.school_year.desc()", viewonly=True
+    )
 
     @property
     def display_code(self) -> str:
@@ -91,6 +112,7 @@ class Student(Base):
 
 class StudentEnrollment(Base):
     """학적 이력. 학생마다 학년도별로 한 줄."""
+
     __tablename__ = "student_enrollments"
     __table_args__ = (
         UniqueConstraint("student_id", "school_year", name="uq_student_enrollments_year"),
@@ -110,15 +132,27 @@ class StudentEnrollment(Base):
 
 
 # 학교생활기록 작성 및 관리지침 별표 7의 학적 용어
-ENROLLMENT_STATUSES = ("enrolled", "transferred", "on_leave", "exempted", "deferred", "removed", "withdrawn", "expelled", "graduated")
+ENROLLMENT_STATUSES = (
+    "enrolled",
+    "transferred",
+    "on_leave",
+    "exempted",
+    "deferred",
+    "removed",
+    "withdrawn",
+    "expelled",
+    "graduated",
+)
 
 
 def _current_line(column):
     """현재 학년도의 학적에서 값 하나를 읽는 서브쿼리."""
-    return (select(column)
-            .where(StudentEnrollment.student_id == Student.id, StudentEnrollment.school_year == Student.school_year)
-            .correlate_except(StudentEnrollment)
-            .scalar_subquery())
+    return (
+        select(column)
+        .where(StudentEnrollment.student_id == Student.id, StudentEnrollment.school_year == Student.school_year)
+        .correlate_except(StudentEnrollment)
+        .scalar_subquery()
+    )
 
 
 # 값은 학적 이력에만 저장하고, 학생을 조회할 때 함께 읽는다
@@ -132,7 +166,11 @@ SEAT_KEYS = ("school_year", "grade", "class_no", "number")
 @event.listens_for(Student, "after_insert")
 def _enroll_new_student(_mapper, connection, student: Student) -> None:
     """학생이 생기면 그 학년도의 학적을 만든다."""
-    connection.execute(StudentEnrollment.__table__.insert().values(student_id=student.id, **{key: getattr(student, key) for key in SEAT_KEYS}))
+    connection.execute(
+        StudentEnrollment.__table__.insert().values(
+            student_id=student.id, **{key: getattr(student, key) for key in SEAT_KEYS}
+        )
+    )
 
 
 @event.listens_for(Student, "after_update")
@@ -170,13 +208,15 @@ class Case(Base):
 
     student: Mapped["Student"] = relationship(back_populates="cases")
     notes: Mapped[list["SessionNote"]] = relationship(
-        back_populates="case", order_by="SessionNote.held_at.desc()",
+        back_populates="case",
+        order_by="SessionNote.held_at.desc()",
         # 삭제한 일지는 제외한다
         primaryjoin="and_(Case.id == SessionNote.case_id, SessionNote.discarded_at.is_(None))",
     )
     discarded_notes: Mapped[list["SessionNote"]] = relationship(
         primaryjoin="and_(Case.id == SessionNote.case_id, SessionNote.discarded_at.isnot(None))",
-        order_by=lambda: [SessionNote.discarded_at.desc(), SessionNote.id.desc()], viewonly=True,
+        order_by=lambda: [SessionNote.discarded_at.desc(), SessionNote.id.desc()],
+        viewonly=True,
     )  # 삭제한 일지. 복원할 수 있다
 
 
@@ -197,7 +237,9 @@ class SessionNote(Base):
     # in_person | phone | online
     method: Mapped[str] = mapped_column(String(12), default="in_person", server_default=text("'in_person'"))
     minutes: Mapped[int | None] = mapped_column(Integer)  # 분
-    neis_type: Mapped[str | None] = mapped_column(EncryptedValue("session_notes.neis_type", str, block=64), default=_none)
+    neis_type: Mapped[str | None] = mapped_column(
+        EncryptedValue("session_notes.neis_type", str, block=64), default=_none
+    )
     # 비우면 내보낼 때 자동으로 채운다
     neis_line: Mapped[str | None] = mapped_column(EncryptedText("session_notes.neis_line"))
     neis_title: Mapped[str | None] = mapped_column(String(12))  # '20261029_1'
@@ -230,8 +272,10 @@ def _fill_student_from_case(_mapper, connection, note: SessionNote) -> None:
     if note.student_id is None and note.case_id is not None:
         note.student_id = connection.execute(select(Case.student_id).where(Case.id == note.case_id)).scalar_one()
 
+
 class Transcript(Base):
     """축어록. 상담일지마다 하나."""
+
     __tablename__ = "transcripts"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -260,6 +304,7 @@ class Transcript(Base):
 
 class AuditLog(Base):
     """접속기록 (개인정보의 안전성 확보조치 기준 제8조). 추가만 하고 수정하거나 삭제하지 않는다."""
+
     __tablename__ = "audit_logs"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -277,6 +322,7 @@ class Assessment(Base):
 
     owner_id가 없으면 기본 제공 검사(data/assessments/*.json), 있으면 상담사가 등록한 검사다.
     """
+
     __tablename__ = "assessments"
 
     id: Mapped[str] = mapped_column(String(50), primary_key=True)  # 예: "phq_a", "gad_7"
@@ -290,8 +336,10 @@ class Assessment(Base):
     license_note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
+
 class AssessmentRun(Base):
     """검사 실시 한 번. 제출하면 점수와 위기 여부가 채워진다."""
+
     __tablename__ = "assessment_runs"
     # 접속기록이 번호로 가리키므로 삭제한 번호를 다시 쓰지 않는다
     __table_args__ = {"sqlite_autoincrement": True}
@@ -306,8 +354,12 @@ class AssessmentRun(Base):
     # 산출할 수 없으면 NULL
     total_score: Mapped[int | None] = mapped_column(EncryptedValue("assessment_runs.total_score", int), default=_none)
     # 예: "중간 수준"
-    band_label: Mapped[str | None] = mapped_column(EncryptedValue("assessment_runs.band_label", str, block=160, grow=True), default=_none)
-    crisis_flag: Mapped[bool] = mapped_column(EncryptedValue("assessment_runs.crisis_flag", bool, nullable=False), default=False)
+    band_label: Mapped[str | None] = mapped_column(
+        EncryptedValue("assessment_runs.band_label", str, block=160, grow=True), default=_none
+    )
+    crisis_flag: Mapped[bool] = mapped_column(
+        EncryptedValue("assessment_runs.crisis_flag", bool, nullable=False), default=False
+    )
     started_at: Mapped[datetime] = mapped_column(DateTime)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime)
     # 학급 실시로 만든 검사일 때만
@@ -319,6 +371,7 @@ class AssessmentRun(Base):
 
 class RunCode(Base):
     """다른 기기에서 실시할 때 쓰는 1회용 6자리 코드."""
+
     __tablename__ = "run_codes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -336,6 +389,7 @@ class RunCode(Base):
 
 class ClassSession(Base):
     """학급 실시. 학생은 세션 코드와 출석번호로 참여한다."""
+
     __tablename__ = "class_sessions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -354,6 +408,7 @@ class ClassSession(Base):
 
 class ClassSessionStudent(Base):
     """학급의 일부만 참여할 때 그 학생들. 전체가 참여하면 비어 있다."""
+
     __tablename__ = "class_session_students"
 
     session_id: Mapped[int] = mapped_column(ForeignKey("class_sessions.id"), primary_key=True)
@@ -362,6 +417,7 @@ class ClassSessionStudent(Base):
 
 class RiskAlert(Base):
     """위기 알림."""
+
     __tablename__ = "risk_alerts"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -378,8 +434,10 @@ class RiskAlert(Base):
     student: Mapped["Student"] = relationship()
     run: Mapped["AssessmentRun | None"] = relationship()
 
+
 class ExternalResult(Base):
     """외부에서 실시한 검사의 결과. MMPI처럼 문항을 옮길 수 없는 검사에 쓴다."""
+
     __tablename__ = "external_results"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -397,6 +455,7 @@ class ExternalResult(Base):
 
 class DrawingRecord(Base):
     """그림검사(HTP, KFD) 기록. 채점하지 않고 관찰 내용과 그림을 남긴다."""
+
     __tablename__ = "drawing_records"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -414,11 +473,14 @@ class DrawingRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)
 
-    images: Mapped[list["DrawingImage"]] = relationship(back_populates="record", cascade="all, delete-orphan", order_by="DrawingImage.id")
+    images: Mapped[list["DrawingImage"]] = relationship(
+        back_populates="record", cascade="all, delete-orphan", order_by="DrawingImage.id"
+    )
 
 
 class DrawingImage(Base):
     """그림검사에 첨부한 그림."""
+
     __tablename__ = "drawing_images"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -434,6 +496,7 @@ class DrawingImage(Base):
 
 class ScheduleItem(Base):
     """상담 일정."""
+
     __tablename__ = "schedule_items"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -468,6 +531,7 @@ class ScheduleItem(Base):
 
 class FormTemplate(Base):
     """상담사가 고친 문서 양식."""
+
     __tablename__ = "form_templates"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -481,6 +545,7 @@ class FormTemplate(Base):
 
 class SchoolSetting(Base):
     """학교 설정. 한 줄만 둔다(id = 1)."""
+
     __tablename__ = "school_settings"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -496,6 +561,7 @@ class SchoolSetting(Base):
 
 class SchoolSeal(Base):
     """학교 직인 그림. 한 줄만 둔다(id = 1)."""
+
     __tablename__ = "school_seals"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -510,6 +576,7 @@ class SchoolSeal(Base):
 
 class Memo(Base):
     """대시보드의 메모."""
+
     __tablename__ = "memos"
 
     id: Mapped[int] = mapped_column(primary_key=True)

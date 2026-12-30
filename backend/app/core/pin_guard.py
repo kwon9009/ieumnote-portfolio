@@ -3,6 +3,7 @@
 - 잠금 해제: key는 잠금 토큰의 jti. 막히면 비밀번호로만 풀 수 있다.
 - PIN 변경: key는 'change:<상담사 번호>'. 열린 화면에서 PIN을 하나씩 맞혀 보는 것을 막는다.
 """
+
 import time
 
 from .config import PIN_MAX_FAILURES

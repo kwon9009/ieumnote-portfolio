@@ -6,14 +6,15 @@ Revision ID: b8c7d6e5f4a3
 Revises: a9b8c7d6e5f4
 Create Date: 2026-11-03
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = 'b8c7d6e5f4a3'
-down_revision: Union[str, Sequence[str], None] = 'a9b8c7d6e5f4'
+revision: str = "b8c7d6e5f4a3"
+down_revision: Union[str, Sequence[str], None] = "a9b8c7d6e5f4"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -38,7 +39,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    with op.batch_alter_table("assessment_runs", recreate="always", table_kwargs={"sqlite_autoincrement": True}) as batch:
+    with op.batch_alter_table(
+        "assessment_runs", recreate="always", table_kwargs={"sqlite_autoincrement": True}
+    ) as batch:
         batch.drop_column("session_id")
     op.drop_index("ix_class_sessions_code", table_name="class_sessions")
     op.drop_table("class_sessions")

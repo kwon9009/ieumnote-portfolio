@@ -1,6 +1,8 @@
 """DB 연결."""
+
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
 from .core.config import DATABASE_URL
 
 
@@ -9,10 +11,12 @@ def make_engine(url: str):
     is_sqlite = url.startswith("sqlite")
     engine = create_engine(url, connect_args={"check_same_thread": False} if is_sqlite else {}, hide_parameters=True)
     if is_sqlite:
+
         @event.listens_for(engine, "connect")
         def sqlite_pragmas(dbapi_connection, _record):
             dbapi_connection.execute("PRAGMA foreign_keys=ON")
             dbapi_connection.execute("PRAGMA secure_delete=ON")
+
     return engine
 
 

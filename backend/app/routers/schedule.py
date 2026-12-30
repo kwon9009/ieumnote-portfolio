@@ -1,4 +1,5 @@
 """일정 API. 조회, 등록, 수정, 일정에서 상담일지 쓰기."""
+
 from datetime import date, datetime, time, timedelta
 from typing import Annotated
 
@@ -8,10 +9,9 @@ from sqlalchemy.orm import Session, selectinload
 from ..core.clock import now_kst
 from ..database import get_db
 from ..deps import claim_student, get_current_counselor, get_my_student, mine_or_unassigned, usable_assessments
-from ..models import Assessment, Case, Counselor, ScheduleItem, SessionNote, Student
+from ..models import Assessment, AuditLog, Case, Counselor, ScheduleItem, SessionNote, Student
 from ..schemas.note import NoteCreate, NoteOut
 from ..schemas.schedule import HolidayOut, LogCreate, ScheduleCreate, ScheduleItemOut, ScheduleUpdate
-from ..models import AuditLog
 from ..services.cases import start_case
 from ..services.holidays import holidays_between
 from ..services.neis import check_schedule_neis
@@ -36,7 +36,9 @@ def check_starts_at(starts_at: datetime) -> None:
     earliest = today - timedelta(days=SCHEDULE_HORIZON_DAYS)
     latest = today + timedelta(days=SCHEDULE_HORIZON_DAYS)
     if not earliest <= starts_at.date() <= latest:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="일정은 앞뒤 1년 안에서만 잡을 수 있습니다.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="일정은 앞뒤 1년 안에서만 잡을 수 있습니다."
+        )
 
 
 def get_my_schedule_item(
@@ -60,12 +62,19 @@ def list_schedule(
 ):
     """기간 안의 내 일정(시각순). 취소한 일정은 빼고, 두 달이 넘으면 422."""
     if end < start or (end - start).days > RANGE_MAX_DAYS:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="기간은 두 달 안에서만 조회할 수 있습니다.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="기간은 두 달 안에서만 조회할 수 있습니다."
+        )
     items = (
         db.query(ScheduleItem)
         .filter(ScheduleItem.counselor_id == counselor.id, ScheduleItem.status != "cancelled")
-        .filter(ScheduleItem.starts_at >= datetime.combine(start, time.min), ScheduleItem.starts_at < datetime.combine(end + timedelta(days=1), time.min))
-        .options(selectinload(ScheduleItem.student), selectinload(ScheduleItem.assessment), selectinload(ScheduleItem.log))
+        .filter(
+            ScheduleItem.starts_at >= datetime.combine(start, time.min),
+            ScheduleItem.starts_at < datetime.combine(end + timedelta(days=1), time.min),
+        )
+        .options(
+            selectinload(ScheduleItem.student), selectinload(ScheduleItem.assessment), selectinload(ScheduleItem.log)
+        )
         .order_by(ScheduleItem.starts_at, ScheduleItem.id)
         .all()
     )
@@ -80,7 +89,9 @@ def list_holidays(
 ):
     """달력에 표시할 공휴일."""
     if end < start or (end - start).days > RANGE_MAX_DAYS:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="기간은 두 달 안에서만 조회할 수 있습니다.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="기간은 두 달 안에서만 조회할 수 있습니다."
+        )
     return [HolidayOut(date=day, name=name) for day, name in holidays_between(start, end)]
 
 
@@ -101,10 +112,18 @@ def create_schedule(
         if usable_assessments(db, counselor).filter(Assessment.id == body.assessment_id).first() is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="검사를 찾을 수 없습니다.")
     item = ScheduleItem(
-        counselor_id=counselor.id, student_id=body.student_id, kind=body.kind, relation=body.relation, title=body.title,
-        assessment_id=body.assessment_id, starts_at=body.starts_at, ends_at=body.starts_at + timedelta(minutes=body.minutes) if body.minutes else None,
+        counselor_id=counselor.id,
+        student_id=body.student_id,
+        kind=body.kind,
+        relation=body.relation,
+        title=body.title,
+        assessment_id=body.assessment_id,
+        starts_at=body.starts_at,
+        ends_at=body.starts_at + timedelta(minutes=body.minutes) if body.minutes else None,
         minutes=body.minutes if body.kind in ("program", "admin") else None,
-        note=body.note or None, status="planned", source="manual",
+        note=body.note or None,
+        status="planned",
+        source="manual",
     )
     db.add(item)
     if body.log is not None:
@@ -120,17 +139,34 @@ def open_case_of(db: Session, student_id: int) -> Case | None:
     return db.query(Case).filter(Case.student_id == student_id, Case.status != "closed").first()
 
 
-def attach_log(db: Session, item: ScheduleItem, log: LogCreate, counselor: Counselor, *, minutes: int | None) -> SessionNote:
+def attach_log(
+    db: Session, item: ScheduleItem, log: LogCreate, counselor: Counselor, *, minutes: int | None
+) -> SessionNote:
     """일정에 상담일지를 붙이고 완료로 바꾼다. 진행 중인 케이스가 없으면 접수 전 기록이 된다."""
     if item.kind != "student" or item.student is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="상담일지는 내담자별 일정에만 씁니다.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="상담일지는 내담자별 일정에만 씁니다."
+        )
     if item.status == "cancelled":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="취소한 일정입니다. 다시 예정으로 돌린 뒤 쓰세요.")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="취소한 일정입니다. 다시 예정으로 돌린 뒤 쓰세요."
+        )
     if item.log is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이 일정에는 이미 상담일지가 있습니다. 그 일지를 수정해 주세요.")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="이 일정에는 이미 상담일지가 있습니다. 그 일지를 수정해 주세요.",
+        )
     case = open_case_of(db, item.student_id)
-    note_in = NoteCreate(held_at=item.starts_at, kind=item.relation or "student", content=log.content, next_plan=log.next_plan,
-                         method=log.method, minutes=log.minutes if log.minutes is not None else minutes, neis_type=log.neis_type, neis_line=log.neis_line)
+    note_in = NoteCreate(
+        held_at=item.starts_at,
+        kind=item.relation or "student",
+        content=log.content,
+        next_plan=log.next_plan,
+        method=log.method,
+        minutes=log.minutes if log.minutes is not None else minutes,
+        neis_type=log.neis_type,
+        neis_line=log.neis_line,
+    )
     note = new_note(note_in, item.student, counselor, case_id=case.id if case else None)
     note.schedule = item
     claim_student(db, item.student, counselor)
@@ -174,7 +210,9 @@ def update_schedule(
         item.status = changes["status"]
     if changes.get("relation") is not None:
         if item.kind != "student":
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="관계는 내담자별 일정에만 둡니다.")
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="관계는 내담자별 일정에만 둡니다."
+            )
         item.relation = changes["relation"]
         if item.log is not None:
             item.log.kind = changes["relation"]
@@ -188,7 +226,9 @@ def update_schedule(
     if any(field in changes for field in NEIS_FIELDS):
         group_after = changes.get("neis_group", item.neis_group) or None
         type_after = changes.get("neis_type", item.neis_type) or None
-        item.neis_group = check_schedule_neis(item.kind, group_after, type_after, default_group=program_default_group(item))
+        item.neis_group = check_schedule_neis(
+            item.kind, group_after, type_after, default_group=program_default_group(item)
+        )
         item.neis_type = type_after
         if "minutes" in changes:
             item.minutes = changes["minutes"]
@@ -210,8 +250,12 @@ def list_student_schedule(
     """학생의 예정된 일정(오늘 0시 이후, 가까운 순)."""
     items = (
         db.query(ScheduleItem)
-        .filter(ScheduleItem.counselor_id == counselor.id, ScheduleItem.student_id == student.id,
-                ScheduleItem.status == "planned", ScheduleItem.starts_at >= datetime.combine(now_kst().date(), time.min))
+        .filter(
+            ScheduleItem.counselor_id == counselor.id,
+            ScheduleItem.student_id == student.id,
+            ScheduleItem.status == "planned",
+            ScheduleItem.starts_at >= datetime.combine(now_kst().date(), time.min),
+        )
         .options(selectinload(ScheduleItem.assessment), selectinload(ScheduleItem.log))
         .order_by(ScheduleItem.starts_at, ScheduleItem.id)
         .all()

@@ -10,6 +10,7 @@
              "fields": [{"source": 자료 키 또는 None(직접 적는 칸), "label": 칸 이름, "show": 표시 여부, "over": 윗줄 제목 또는 None}]}],
  "texts": {문구 키: 문구}}
 """
+
 import json
 from dataclasses import dataclass
 
@@ -46,60 +47,88 @@ class Kind:
 
 KINDS: dict[str, Kind] = {
     "ledger": Kind(
-        title="상담관리대장", basis="「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.80",
-        groups=(Group("columns", None, (
-            Source("no", "연번"),
-            Source("when", "상담 일시"),
-            Source("title", "NEIS 상담현황 상담제목"),
-            Source("seat", "(학교)-학년-반", over="내담자"),
-            Source("name", "성명", over="내담자"),
-            Source("group", "중분류", over="상담주제"),
-            Source("neis_type", "상담구분", over="상담주제"),
-            Source("opinion", "상담의견"),
-            Source("plan", "조치계획"),
-            Source("target", "상담대상", show=False),
-            Source("method", "상담방법", show=False),
-            Source("minutes", "상담 시간(분)", show=False),
-            Source("case_no", "상담 고유번호", show=False),
-        )),),
-        texts={}, text_labels={}),
-    "record": Kind(
-        title="학생 상담 기록", basis="「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.130 [서식 4]",
-        groups=(Group("session", None, (
-            Source("session_no", "상담회기"),
-            Source("held_at", "상담일시"),
-            Source("method", "상담방법"),
-            Source("target", "상담대상"),
-            Source("group", "상담유형"),
-            Source("neis_type", "상담영역"),
-            Source("topic", "상담주제", wide=True),
-            Source("content", "상담내용", wide=True),
-            Source("next_plan", "향후계획", wide=True),
-            Source("author", "작성자", wide=True),
-            Source("minutes", "상담 시간(분)", show=False),
-        )),),
-        texts={}, text_labels={}),
-    "certificate": Kind(
-        title="상담 사실 확인서", basis="17개 시도교육청 「가정형 위(Wee)센터 매뉴얼」 [2-Ⅱ-8]",
+        title="상담관리대장",
+        basis="「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.80",
         groups=(
-            Group("person", "1. 인적 사항", (
-                Source("name", "성명"),
-                Source("gender", "성별"),
-                Source("school", "학교"),
-                Source("seat", "학년/반"),
-                Source("birth_date", "생년월일", show=False),
-            )),
-            Group("content", "2. 상담 확인 내용", (
-                Source("request", "상담 확인서 요청 관련 기관 및 문서 번호"),
-                Source("sessions", "상담 일시"),
-                Source("place", "상담기관 및 상담장소"),
-                Source("summary", "주요상담내용"),
-                Source("note", "참고사항"),
-                Source("counts", "상담 횟수", show=False),
-            )),
+            Group(
+                "columns",
+                None,
+                (
+                    Source("no", "연번"),
+                    Source("when", "상담 일시"),
+                    Source("title", "NEIS 상담현황 상담제목"),
+                    Source("seat", "(학교)-학년-반", over="내담자"),
+                    Source("name", "성명", over="내담자"),
+                    Source("group", "중분류", over="상담주제"),
+                    Source("neis_type", "상담구분", over="상담주제"),
+                    Source("opinion", "상담의견"),
+                    Source("plan", "조치계획"),
+                    Source("target", "상담대상", show=False),
+                    Source("method", "상담방법", show=False),
+                    Source("minutes", "상담 시간(분)", show=False),
+                    Source("case_no", "상담 고유번호", show=False),
+                ),
+            ),
+        ),
+        texts={},
+        text_labels={},
+    ),
+    "record": Kind(
+        title="학생 상담 기록",
+        basis="「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.130 [서식 4]",
+        groups=(
+            Group(
+                "session",
+                None,
+                (
+                    Source("session_no", "상담회기"),
+                    Source("held_at", "상담일시"),
+                    Source("method", "상담방법"),
+                    Source("target", "상담대상"),
+                    Source("group", "상담유형"),
+                    Source("neis_type", "상담영역"),
+                    Source("topic", "상담주제", wide=True),
+                    Source("content", "상담내용", wide=True),
+                    Source("next_plan", "향후계획", wide=True),
+                    Source("author", "작성자", wide=True),
+                    Source("minutes", "상담 시간(분)", show=False),
+                ),
+            ),
+        ),
+        texts={},
+        text_labels={},
+    ),
+    "certificate": Kind(
+        title="상담 사실 확인서",
+        basis="17개 시도교육청 「가정형 위(Wee)센터 매뉴얼」 [2-Ⅱ-8]",
+        groups=(
+            Group(
+                "person",
+                "1. 인적 사항",
+                (
+                    Source("name", "성명"),
+                    Source("gender", "성별"),
+                    Source("school", "학교"),
+                    Source("seat", "학년/반"),
+                    Source("birth_date", "생년월일", show=False),
+                ),
+            ),
+            Group(
+                "content",
+                "2. 상담 확인 내용",
+                (
+                    Source("request", "상담 확인서 요청 관련 기관 및 문서 번호"),
+                    Source("sessions", "상담 일시"),
+                    Source("place", "상담기관 및 상담장소"),
+                    Source("summary", "주요상담내용"),
+                    Source("note", "참고사항"),
+                    Source("counts", "상담 횟수", show=False),
+                ),
+            ),
         ),
         texts={"confirm": "위와 같이 상담하였음을 확인합니다.", "signer": "확인자", "head": "학교장"},
-        text_labels={"confirm": "확인 문장", "signer": "확인자", "head": "학교장"}),
+        text_labels={"confirm": "확인 문장", "signer": "확인자", "head": "학교장"},
+    ),
 }
 MAX_FIELDS = 24
 
@@ -107,16 +136,27 @@ MAX_FIELDS = 24
 def default_spec(kind: str) -> dict:
     """기본 양식."""
     one = KINDS[kind]
-    return {"title": one.title,
-            "groups": [{"key": group.key, "label": group.label,
-                        "fields": [{"source": s.key, "label": s.label, "show": s.show, "over": s.over} for s in group.sources]}
-                       for group in one.groups],
-            "texts": dict(one.texts)}
+    return {
+        "title": one.title,
+        "groups": [
+            {
+                "key": group.key,
+                "label": group.label,
+                "fields": [{"source": s.key, "label": s.label, "show": s.show, "over": s.over} for s in group.sources],
+            }
+            for group in one.groups
+        ],
+        "texts": dict(one.texts),
+    }
 
 
 def sources_of(kind: str) -> dict[str, dict]:
     """양식을 고칠 때 고를 수 있는 자료 항목."""
-    return {s.key: {"label": s.label, "group": group.key, "wide": s.wide} for group in KINDS[kind].groups for s in group.sources}
+    return {
+        s.key: {"label": s.label, "group": group.key, "wide": s.wide}
+        for group in KINDS[kind].groups
+        for s in group.sources
+    }
 
 
 def check_spec(kind: str, spec: dict) -> dict:
@@ -140,7 +180,9 @@ def check_spec(kind: str, spec: dict) -> dict:
                     raise ValueError(f"같은 항목이 두 번 있습니다: {field.get('label')}")
                 seen.add(source)
             over = ((field.get("over") or "").strip() or None) if kind == "ledger" else None
-            fields.append({"source": source, "label": field["label"], "show": bool(field.get("show", True)), "over": over})
+            fields.append(
+                {"source": source, "label": field["label"], "show": bool(field.get("show", True)), "over": over}
+            )
             shown += fields[-1]["show"]
         if len(fields) > MAX_FIELDS:
             raise ValueError(f"항목은 {MAX_FIELDS}개까지입니다.")
@@ -169,10 +211,16 @@ def load_spec(db: Session, kind: str) -> tuple[dict, FormTemplate | None]:
 def form_out(db: Session, kind: str) -> dict:
     """화면에 보낼 양식과 편집에 필요한 설명."""
     spec, saved = load_spec(db, kind)
-    return {"kind": kind, "spec": spec, "is_default": saved is None, "basis": KINDS[kind].basis,
-            "updated_at": saved.updated_at if saved is not None else None,
-            "updated_by": saved.editor.name if saved is not None and saved.editor is not None else None,
-            "sources": sources_of(kind), "text_labels": dict(KINDS[kind].text_labels)}
+    return {
+        "kind": kind,
+        "spec": spec,
+        "is_default": saved is None,
+        "basis": KINDS[kind].basis,
+        "updated_at": saved.updated_at if saved is not None else None,
+        "updated_by": saved.editor.name if saved is not None and saved.editor is not None else None,
+        "sources": sources_of(kind),
+        "text_labels": dict(KINDS[kind].text_labels),
+    }
 
 
 def save_spec(db: Session, kind: str, spec: dict, counselor: Counselor) -> FormTemplate | None:

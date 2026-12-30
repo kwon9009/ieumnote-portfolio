@@ -2,6 +2,7 @@
 
 서버 여러 대를 한 프로세스에 두고, 브라우저(frontend/src/visitor.ts)가 하는 일은 Browser가 대신한다.
 """
+
 import json
 import random
 import shutil
@@ -10,19 +11,32 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from conftest import add_test_data
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core import trial, visitors
 from app.core.clock import now_kst
-from app.core.visitors import ASK, AWAY, ENVELOPE, HEADER, NEW, RESEND, RESTART, VisitorMiddleware, Visitors, read_database, unwrap, visitor_db, wrap
+from app.core.visitors import (
+    ASK,
+    AWAY,
+    ENVELOPE,
+    HEADER,
+    NEW,
+    RESEND,
+    RESTART,
+    VisitorMiddleware,
+    Visitors,
+    read_database,
+    unwrap,
+    visitor_db,
+    wrap,
+)
 from app.database import Base, get_db, make_engine
 from app.main import app
 from app.models import Counselor
 from app.routers import auth
 from app.services.builtin_assessments import sync_builtin_assessments
-
-from conftest import add_test_data
 
 SHAPE = "0123456789ab"
 
@@ -43,7 +57,9 @@ class Browser:
         if answer == ASK:
             self.asked += 1
             head = {"method": method, "path": path, "headers": [*headers.items(), (HEADER, self.mark)]}
-            answer = self._open(server.client.post(RESEND, content=wrap(head, body, self.kept), headers={"content-type": ENVELOPE}))
+            answer = self._open(
+                server.client.post(RESEND, content=wrap(head, body, self.kept), headers={"content-type": ENVELOPE})
+            )
         if answer == RESTART:
             self.mark, self.kept = NEW, None
             answer = self._open(server.client.request(method, path, content=body, headers={**headers, HEADER: NEW}))
@@ -52,12 +68,16 @@ class Browser:
     def _open(self, response):
         if response.headers.get("content-type") != ENVELOPE:
             self.mark = response.headers.get(HEADER, self.mark)
-            return SimpleNamespace(status=response.status_code, body=response.content, json=response.json, headers=response.headers)
+            return SimpleNamespace(
+                status=response.status_code, body=response.content, json=response.json, headers=response.headers
+            )
         head, body, data = unwrap(response.content)
         if head["kind"] != "answer":
             return head["kind"]
         self.mark, self.kept = head["mark"], data
-        return SimpleNamespace(status=head["status"], body=body, json=lambda: json.loads(body), headers=dict(head["headers"]))
+        return SimpleNamespace(
+            status=head["status"], body=body, json=lambda: json.loads(body), headers=dict(head["headers"])
+        )
 
     def enter(self, server):
         self.token = self.send(server, "POST", "/api/auth/trial").json()["access_token"]
@@ -74,7 +94,9 @@ class Browser:
     def code(self, server):
         """검사를 시작하고 다른 기기에서 열 코드를 만든다. (실시 번호, 코드)"""
         student = self.send(server, "GET", "/api/students").json()[0]["id"]
-        run = self.send(server, "POST", "/api/runs", json={"student_id": student, "assessment_id": "gad_7", "mode": "onscreen"}).json()["id"]
+        run = self.send(
+            server, "POST", "/api/runs", json={"student_id": student, "assessment_id": "gad_7", "mode": "onscreen"}
+        ).json()["id"]
         return run, self.send(server, "POST", f"/api/runs/{run}/code").json()["code"]
 
 
@@ -104,7 +126,11 @@ def new_server(base, tmp_path, monkeypatch):
         folder.mkdir()
         own = shutil.copyfile(base, folder / "trial.db")
         store = Visitors(own, folder / "visitors", shape, refill)
-        made.append(SimpleNamespace(store=store, base=own, client=TestClient(VisitorMiddleware(trial.TrialMiddleware(app), store))))
+        made.append(
+            SimpleNamespace(
+                store=store, base=own, client=TestClient(VisitorMiddleware(trial.TrialMiddleware(app), store))
+            )
+        )
         return made[-1]
 
     yield start
@@ -119,13 +145,15 @@ def test_what_a_visitor_wrote_follows_to_another_server(new_server):
     visitor = Browser().enter(one)
     visitor.memo(one, "첫째")
     assert visitor.asked == 0
-    assert "첫째" in visitor.memos(two) and visitor.asked == 1
+    assert "첫째" in visitor.memos(two)
+    assert visitor.asked == 1
     visitor.memos(two)
     assert visitor.asked == 1  # 한 번 받은 뒤에는 다시 묻지 않는다
     visitor.memo(two, "둘째")
     mark = visitor.mark
     # 첫째 서버의 DB가 이전 판이라 다시 물었다
-    assert {"첫째", "둘째"} <= visitor.memos(one) and visitor.asked == 2
+    assert {"첫째", "둘째"} <= visitor.memos(one)
+    assert visitor.asked == 2
     assert visitor.mark == mark
 
 
@@ -138,9 +166,15 @@ def test_any_route_gives_the_same_result_as_one_server(new_server):
             memo = visitor.memo(pick(), f"메모 {no}")
             if no % 2:
                 seen.append(visitor.send(pick(), "DELETE", f"/api/memos/{memo}").status)
-            run = visitor.send(pick(), "POST", "/api/runs", json={"student_id": student, "assessment_id": "gad_7", "mode": "paper"}).json()["id"]
+            run = visitor.send(
+                pick(), "POST", "/api/runs", json={"student_id": student, "assessment_id": "gad_7", "mode": "paper"}
+            ).json()["id"]
             for item in range(1, 8):
-                seen.append(visitor.send(pick(), "PUT", f"/api/runs/{run}/answers/{item}", json={"value": (item + no) % 4}).status)
+                seen.append(
+                    visitor.send(
+                        pick(), "PUT", f"/api/runs/{run}/answers/{item}", json={"value": (item + no) % 4}
+                    ).status
+                )
             seen.append(visitor.send(pick(), "POST", f"/api/runs/{run}/submit").status)
             seen.append(visitor.send(pick(), "GET", f"/api/runs/{run}").json()["total_score"])
         return seen, sorted(visitor.memos(pick())), visitor.asked
@@ -149,8 +183,11 @@ def test_any_route_gives_the_same_result_as_one_server(new_server):
     several = [new_server() for _ in range(3)]
     seen, memos, asked = walk(lambda: alone)
     mixed_seen, mixed_memos, mixed_asked = walk(lambda: dice.choice(several))
-    assert (mixed_seen, mixed_memos) == (seen, memos) and "메모 4" in memos and "메모 5" not in memos
-    assert asked == 0 and mixed_asked > 20
+    assert (mixed_seen, mixed_memos) == (seen, memos)
+    assert "메모 4" in memos
+    assert "메모 5" not in memos
+    assert asked == 0
+    assert mixed_asked > 20
 
 
 def test_what_was_written_stays_even_if_the_answer_was_lost(new_server):
@@ -172,7 +209,8 @@ def test_visitors_do_not_see_each_other(new_server):
     before = read_database(server.base)
     first, second = Browser().enter(server), Browser().enter(server)
     first.memo(server, "나만 보는 메모")
-    assert "나만 보는 메모" in first.memos(server) and "나만 보는 메모" not in second.memos(server)
+    assert "나만 보는 메모" in first.memos(server)
+    assert "나만 보는 메모" not in second.memos(server)
     assert "나만 보는 메모" not in Browser().enter(server).memos(server)
     assert read_database(server.base) == before
 
@@ -187,7 +225,8 @@ def test_data_the_server_did_not_lock_is_not_used(new_server):
     assert b"SQLite format 3" not in kept
     for changed in (kept[:-1] + bytes([kept[-1] ^ 1]), b"", b"SQLite format 3\0" * 100):
         visitor.mark, visitor.kept = mark, changed
-        assert "적은 것" not in visitor.memos(two) and visitor.mark.split(".")[0] != number
+        assert "적은 것" not in visitor.memos(two)
+        assert visitor.mark.split(".")[0] != number
     visitor.mark, visitor.kept = mark, kept
     assert "적은 것" not in visitor.memos(newer)
     visitor.mark, visitor.kept = mark, kept
@@ -260,7 +299,8 @@ def test_old_data_does_not_cover_what_the_phone_added(new_server):
     for server, item in ((two, 1), (one, 2)):
         assert phone.send(server, "PUT", f"/api/take/answers/{item}", json={"value": 1}).status == 204
     assert one.store.revive(counselor.kept).mark == phone.mark
-    assert counselor.send(one, "GET", f"/api/runs/{run}/code").json()["seen_count"] == 2 and counselor.asked == 0
+    assert counselor.send(one, "GET", f"/api/runs/{run}/code").json()["seen_count"] == 2
+    assert counselor.asked == 0
     assert counselor.mark == phone.mark
 
 
@@ -288,7 +328,8 @@ def test_the_counselor_sees_the_phone_on_any_route(new_server):
         for _ in range(30):
             phone.send(dice.choice(servers), "GET", "/api/take/status")
             told = told or look()["finished_at"] is not None
-        assert told and look()["seen_count"] == 7
+        assert told
+        assert look()["seen_count"] == 7
 
 
 def test_the_history_carried_along_stays_short(new_server, monkeypatch):
@@ -298,15 +339,23 @@ def test_the_history_carried_along_stays_short(new_server, monkeypatch):
     for no in range(5):
         visitor.memo(server, f"메모 {no}")
     held = server.store.here[visitor.mark.split(".")[0]]
-    assert len(held.editions) == 3 and held.mark == visitor.mark
+    assert len(held.editions) == 3
+    assert held.mark == visitor.mark
 
 
 def test_phones_answering_together_all_stay(new_server):
     """학급 검사 중인 휴대폰 두 대가 서로 다른 서버에만 연결된 경우."""
     one, two = new_server(), new_server()
     desk, phones = Browser().enter(one), {7: Browser(), 8: Browser()}
-    assert desk.send(one, "POST", "/api/students", json={"name": "시험학생", "grade": 2, "class_no": 1, "number": 8}).status == 201
-    session = desk.send(one, "POST", "/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1}).json()
+    assert (
+        desk.send(
+            one, "POST", "/api/students", json={"name": "시험학생", "grade": 2, "class_no": 1, "number": 8}
+        ).status
+        == 201
+    )
+    session = desk.send(
+        one, "POST", "/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1}
+    ).json()
     address = f"/api/class-sessions/{session['id']}"
     desk.send(two, "GET", address)  # 두 서버 모두 코드를 알게 한다
     route = {7: one, 8: two}
@@ -315,11 +364,16 @@ def test_phones_answering_together_all_stay(new_server):
         phone.token = joined.json()["access_token"]
     for item in range(1, 8):
         for number, phone in phones.items():
-            assert phone.send(route[number], "PUT", f"/api/take/answers/{item}", json={"value": number - 6}).status == 204
+            assert (
+                phone.send(route[number], "PUT", f"/api/take/answers/{item}", json={"value": number - 6}).status == 204
+            )
     for number, phone in phones.items():
         assert phone.send(route[number], "POST", "/api/take/submit").status == 204
     for server in (two, one, two):  # 두 서버의 DB가 상담사의 브라우저를 거쳐 합쳐진다
-        seen = {row["number"]: (row["status"], row["total_score"]) for row in desk.send(server, "GET", address).json()["rows"]}
+        seen = {
+            row["number"]: (row["status"], row["total_score"])
+            for row in desk.send(server, "GET", address).json()["rows"]
+        }
     assert (seen[7], seen[8]) == (("done", 7), ("done", 14))
     asked = [phone.asked for phone in phones.values()]
     for phone in phones.values():
@@ -332,7 +386,9 @@ def test_a_class_code_is_found_too(new_server):
     counselor, phone = Browser().enter(server), Browser()
     seat = counselor.send(server, "GET", "/api/students").json()[0]["display_code"]
     grade, class_no, number = (int(part) for part in seat.split("-"))
-    code = counselor.send(server, "POST", "/api/class-sessions", json={"assessment_id": "gad_7", "grade": grade, "class_no": class_no}).json()["code"]
+    code = counselor.send(
+        server, "POST", "/api/class-sessions", json={"assessment_id": "gad_7", "grade": grade, "class_no": class_no}
+    ).json()["code"]
     assert phone.send(server, "POST", f"/api/class/{code}/join", json={"number": number}).status == 200
     assert phone.mark.split(".")[0] == counselor.mark.split(".")[0]
 
@@ -340,16 +396,33 @@ def test_a_class_code_is_found_too(new_server):
 def test_closed_requests_stay_closed_inside_the_envelope(new_server):
     server = new_server()
     visitor = Browser().enter(server)
-    head = {"method": "PUT", "path": "/api/counselors/me/password", "headers": [("authorization", f"Bearer {visitor.token}"), ("content-type", "application/json"), (HEADER, visitor.mark)]}
+    head = {
+        "method": "PUT",
+        "path": "/api/counselors/me/password",
+        "headers": [
+            ("authorization", f"Bearer {visitor.token}"),
+            ("content-type", "application/json"),
+            (HEADER, visitor.mark),
+        ],
+    }
     answer = server.client.post(RESEND, content=wrap(head, b'{"current": "a", "password": "b"}', visitor.kept))
     assert (answer.status_code, answer.json()) == (403, {"detail": trial.MESSAGE})
 
 
-@pytest.mark.parametrize("raw", [
-    b"", b"\0\0", b"\0\0\0\x02{}", b"\xff\xff\xff\xff{}", b"\0\0\0\x04null",
-    wrap({"method": "GET", "path": "/", "headers": []}), wrap({"method": "GET", "path": RESEND, "headers": []}),
-    wrap({"method": "GET", "path": "/api/students", "headers": [["a"]]}), wrap({"method": 1, "path": "/api/students", "headers": []}),
-])
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"",
+        b"\0\0",
+        b"\0\0\0\x02{}",
+        b"\xff\xff\xff\xff{}",
+        b"\0\0\0\x04null",
+        wrap({"method": "GET", "path": "/", "headers": []}),
+        wrap({"method": "GET", "path": RESEND, "headers": []}),
+        wrap({"method": "GET", "path": "/api/students", "headers": [["a"]]}),
+        wrap({"method": 1, "path": "/api/students", "headers": []}),
+    ],
+)
 def test_a_broken_envelope_is_refused(new_server, raw):
     assert new_server().client.post(RESEND, content=raw).status_code == 400
 
@@ -370,8 +443,11 @@ def test_only_the_recent_visitors_stay_and_the_rest_come_back(new_server, monkey
     first.memo(server, "먼저 온 사람")
     for _ in range(3):
         Browser().enter(server)
-    assert len(server.store.here) == 2 and len(list(server.store.folder.iterdir())) == 2
-    assert first.asked == 0 and "먼저 온 사람" in first.memos(server) and first.asked == 1
+    assert len(server.store.here) == 2
+    assert len(list(server.store.folder.iterdir())) == 2
+    assert first.asked == 0
+    assert "먼저 온 사람" in first.memos(server)
+    assert first.asked == 1
 
 
 def test_a_file_in_use_is_removed_only_after_the_request(new_server):
@@ -393,7 +469,8 @@ def test_data_too_large_to_carry(new_server, monkeypatch):
     visitor.memo(one, "커진 뒤")
     assert {"작을 때", "커진 뒤"} <= visitor.memos(one)
     monkeypatch.setattr(visitors, "MAX_KEEP", 2_500_000)
-    assert visitor.memos(two) >= {"작을 때"} and "커진 뒤" not in visitor.memos(two)
+    assert visitor.memos(two) >= {"작을 때"}
+    assert "커진 뒤" not in visitor.memos(two)
 
 
 def test_requests_at_the_same_time(new_server):
@@ -423,7 +500,9 @@ def test_reading_does_not_send_the_data_again(new_server):
     visitor = Browser().enter(server)
     mark = visitor.mark
     raw = server.client.get("/api/students", headers={HEADER: mark, "authorization": f"Bearer {visitor.token}"})
-    assert raw.headers["content-type"] == "application/json" and visitor.memos(server) == visitor.memos(server) and visitor.mark == mark
+    assert raw.headers["content-type"] == "application/json"
+    assert visitor.memos(server) == visitor.memos(server)
+    assert visitor.mark == mark
     # 방문자 번호만으로는 로그인되지 않는다
     assert server.client.get("/api/students", headers={HEADER: mark}).status_code == 401
 

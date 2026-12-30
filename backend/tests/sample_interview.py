@@ -3,6 +3,7 @@
 먼저 묻는 질문, 위험 구분 채점, 이어서 할 면담은 기본 제공 검사가 쓰지 않는 기능이라 예시로 테스트한다.
 PHQ-A와 PHQ-9의 9번 뒤에 이 면담이 이어지게 해 둔다.
 """
+
 import atexit
 import json
 import shutil

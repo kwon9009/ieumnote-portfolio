@@ -1,4 +1,5 @@
 """한국 시간과 학년도."""
+
 from datetime import date, datetime, timedelta, timezone
 
 # 서머타임이 없어 고정 오프셋으로 충분하고, zoneinfo는 Windows에서 tzdata를 따로 설치해야 한다

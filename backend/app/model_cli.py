@@ -6,6 +6,7 @@
 
 --select를 붙이면 받은 뒤 그 모델을 고른다. 엔진은 서버를 켤 때 고른 모델로 켜진다.
 """
+
 import sys
 import threading
 import time
@@ -35,8 +36,20 @@ def _run(target, job: installer.Job, *args) -> None:
 def main(argv: list[str]) -> int:
     if len(argv) >= 2 and argv[1] == "show":
         chosen = engine.selected()
-        print("AI 모델:", ", ".join(f"{row['key']}({'있음' if row['ready'] else '없음'})" for row in engine.llm_models()), "| 고른 것:", chosen["llm"] or "없음", "| 엔진 켜 두기:", chosen["engine_on"])
-        print("음성 인식:", ", ".join(f"{row['key']}({'있음' if row['ready'] else '없음'})" for row in engine.stt_models()), "| 고른 것:", chosen["stt"])
+        print(
+            "AI 모델:",
+            ", ".join(f"{row['key']}({'있음' if row['ready'] else '없음'})" for row in engine.llm_models()),
+            "| 고른 것:",
+            chosen["llm"] or "없음",
+            "| 엔진 켜 두기:",
+            chosen["engine_on"],
+        )
+        print(
+            "음성 인식:",
+            ", ".join(f"{row['key']}({'있음' if row['ready'] else '없음'})" for row in engine.stt_models()),
+            "| 고른 것:",
+            chosen["stt"],
+        )
         return 0
     if len(argv) < 3 or argv[1] not in ("llm", "stt"):
         print(__doc__)
@@ -52,7 +65,9 @@ def main(argv: list[str]) -> int:
             if engine.model_ready(key):
                 print("이미 있습니다:", engine.model_file(key))
             else:
-                print(f"{engine.LLM_MODELS[key]['label']} 모델을 받습니다 → {engine.model_file(key)} ({engine.LLM_MODELS[key]['size'] / 2**30:.1f}GB)")
+                print(
+                    f"{engine.LLM_MODELS[key]['label']} 모델을 받습니다 → {engine.model_file(key)} ({engine.LLM_MODELS[key]['size'] / 2**30:.1f}GB)"
+                )
                 _run(installer.llm_download, job, key, False)
             if select:
                 engine.save_selected(llm=key)
@@ -63,7 +78,9 @@ def main(argv: list[str]) -> int:
             if engine.stt_ready(key):
                 print("이미 있습니다:", installer.STT_MODEL_DIR / key)
             else:
-                print(f"{engine.STT_MODELS[key]['label']} 모델을 받습니다 → {installer.STT_MODEL_DIR / key} ({engine.STT_MODELS[key]['size'] / 2**30:.1f}GB)")
+                print(
+                    f"{engine.STT_MODELS[key]['label']} 모델을 받습니다 → {installer.STT_MODEL_DIR / key} ({engine.STT_MODELS[key]['size'] / 2**30:.1f}GB)"
+                )
                 _run(installer.stt_download, job, key)
             if select:
                 engine.save_selected(stt=key)

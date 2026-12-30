@@ -1,15 +1,25 @@
 """설정 API. 학교 정보와 교시, 나이스 입력값, 직인 그림."""
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
+from .. import profiles
 from ..database import get_db
 from ..deps import get_current_counselor
 from ..models import AuditLog, Counselor, SchoolSeal
 from ..schemas.settings import MySettingsIn, SchoolSettingsIn, SealUseIn, SettingsOut
-from .. import profiles
-from ..services.settings import MAX_SEAL_BYTES, MAX_SEAL_KB, check_school, delete_seal, save_school, save_seal, seal_values, settings_out
+from ..services.settings import (
+    MAX_SEAL_BYTES,
+    MAX_SEAL_KB,
+    check_school,
+    delete_seal,
+    save_school,
+    save_seal,
+    seal_values,
+    settings_out,
+)
 from .drawings import image_type
 
 router = APIRouter()
@@ -36,7 +46,15 @@ def write_school(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
     save_school(db, values, counselor)
     profiles.rename_current(values["name"])
-    db.add(AuditLog(counselor_id=counselor.id, action="edit_settings", target_type="settings", target_id=None, detail="학교 설정"))
+    db.add(
+        AuditLog(
+            counselor_id=counselor.id,
+            action="edit_settings",
+            target_type="settings",
+            target_id=None,
+            detail="학교 설정",
+        )
+    )
     db.commit()
     return settings_out(db, counselor)
 
@@ -50,7 +68,15 @@ def write_mine(
     """내 나이스 입력값을 저장한다."""
     counselor.neis_category = body.neis_category
     counselor.neis_affiliation = body.neis_affiliation
-    db.add(AuditLog(counselor_id=counselor.id, action="edit_settings", target_type="settings", target_id=None, detail="내 나이스 값"))
+    db.add(
+        AuditLog(
+            counselor_id=counselor.id,
+            action="edit_settings",
+            target_type="settings",
+            target_id=None,
+            detail="내 나이스 값",
+        )
+    )
     db.commit()
     return settings_out(db, counselor)
 
@@ -64,12 +90,25 @@ def write_seal(
     """직인 그림을 올린다(PNG, JPG, WEBP, 1MB까지). DB에는 암호화해서 넣는다."""
     data = file.file.read(MAX_SEAL_BYTES + 1)
     if len(data) > MAX_SEAL_BYTES:
-        raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail=f"그림 파일이 큽니다({MAX_SEAL_KB // 1024}MB까지). 직인 부분만 잘라 등록해 주세요.")
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"그림 파일이 큽니다({MAX_SEAL_KB // 1024}MB까지). 직인 부분만 잘라 등록해 주세요.",
+        )
     media_type = image_type(data)
     if media_type is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="PNG, JPG, WEBP 그림 파일만 등록할 수 있습니다.")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="PNG, JPG, WEBP 그림 파일만 등록할 수 있습니다."
+        )
     save_seal(db, data, media_type, counselor)
-    db.add(AuditLog(counselor_id=counselor.id, action="edit_settings", target_type="settings", target_id=None, detail=f"직인 그림 등록 {media_type} {max(1, len(data) // 1024)}KB"))
+    db.add(
+        AuditLog(
+            counselor_id=counselor.id,
+            action="edit_settings",
+            target_type="settings",
+            target_id=None,
+            detail=f"직인 그림 등록 {media_type} {max(1, len(data) // 1024)}KB",
+        )
+    )
     db.commit()
     return settings_out(db, counselor)
 
@@ -94,7 +133,15 @@ def remove_seal(
     """직인 그림을 지운다. 그 뒤로는 서류에 '(직인)' 글자가 찍힌다."""
     if not delete_seal(db):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="등록한 직인 그림이 없습니다.")
-    db.add(AuditLog(counselor_id=counselor.id, action="edit_settings", target_type="settings", target_id=None, detail="직인 그림 삭제"))
+    db.add(
+        AuditLog(
+            counselor_id=counselor.id,
+            action="edit_settings",
+            target_type="settings",
+            target_id=None,
+            detail="직인 그림 삭제",
+        )
+    )
     db.commit()
     return settings_out(db, counselor)
 
@@ -111,5 +158,9 @@ def use_seal(
     """
     if seal_values(db) is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="등록한 직인 그림이 없습니다.")
-    db.add(AuditLog(counselor_id=counselor.id, action="print_seal", target_type="settings", target_id=None, detail=body.document))
+    db.add(
+        AuditLog(
+            counselor_id=counselor.id, action="print_seal", target_type="settings", target_id=None, detail=body.document
+        )
+    )
     db.commit()

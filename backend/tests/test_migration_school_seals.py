@@ -11,8 +11,21 @@ HEAD = "a1b2c3d4e5f6"
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
-    env = {**os.environ, "DATABASE_URL": f"sqlite:///{db_path.as_posix()}", "JWT_SECRET": "test-only-secret-" + "0" * 24, "PYTHONUTF8": "1"}
-    return subprocess.run([sys.executable, "-m", "alembic", *args], cwd=BACKEND, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    env = {
+        **os.environ,
+        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
+        "JWT_SECRET": "test-only-secret-" + "0" * 24,
+        "PYTHONUTF8": "1",
+    }
+    return subprocess.run(
+        [sys.executable, "-m", "alembic", *args],
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
 
 
 def tables_of(db_path: Path) -> set[str]:
@@ -30,21 +43,37 @@ def test_seal_table_comes_and_goes(tmp_path):
     assert alembic(db, "upgrade", PREVIOUS).returncode == 0
     assert "school_seals" not in tables_of(db)
     with sqlite3.connect(db) as con:
-        con.execute("INSERT INTO counselors (id, email, password_hash, name, role) VALUES (1, 'a@school.kr', 'x', '상담사', 'counselor')")
-        con.execute("INSERT INTO school_settings (id, name, wee, second_term_from, periods, updated_at) VALUES (1, '이음중학교', 'Wee클래스', '09-01', '[\"09:00\"]', '2026-12-09 21:00:00')")
+        con.execute(
+            "INSERT INTO counselors (id, email, password_hash, name, role) VALUES (1, 'a@school.kr', 'x', '상담사', 'counselor')"
+        )
+        con.execute(
+            "INSERT INTO school_settings (id, name, wee, second_term_from, periods, updated_at) VALUES (1, '이음중학교', 'Wee클래스', '09-01', '[\"09:00\"]', '2026-12-09 21:00:00')"
+        )
     before = tables_of(db)
 
     done = alembic(db, "upgrade", THIS)
 
     assert done.returncode == 0, done.stderr
     assert tables_of(db) == before | {"school_seals"}
-    assert columns_of(db, "school_seals") == [("id", "INTEGER", 1), ("content_type", "VARCHAR(20)", 1), ("size", "INTEGER", 1), ("data", "TEXT", 1),
-                                               ("uploaded_by", "INTEGER", 0), ("uploaded_at", "DATETIME", 1)]
+    assert columns_of(db, "school_seals") == [
+        ("id", "INTEGER", 1),
+        ("content_type", "VARCHAR(20)", 1),
+        ("size", "INTEGER", 1),
+        ("data", "TEXT", 1),
+        ("uploaded_by", "INTEGER", 0),
+        ("uploaded_at", "DATETIME", 1),
+    ]
     with sqlite3.connect(db) as con:
         assert con.execute("SELECT COUNT(*) FROM school_seals").fetchone() == (0,)
         assert con.execute("SELECT name FROM school_settings").fetchall() == [("이음중학교",)]
-        assert con.execute("PRAGMA foreign_key_list(school_seals)").fetchall()[0][2:5] == ("counselors", "uploaded_by", "id")
-        con.execute("INSERT INTO school_seals (id, content_type, size, data, uploaded_by, uploaded_at) VALUES (1, 'image/png', 3, 'enc:v1:x', 1, '2026-12-09 21:00:00')")
+        assert con.execute("PRAGMA foreign_key_list(school_seals)").fetchall()[0][2:5] == (
+            "counselors",
+            "uploaded_by",
+            "id",
+        )
+        con.execute(
+            "INSERT INTO school_seals (id, content_type, size, data, uploaded_by, uploaded_at) VALUES (1, 'image/png', 3, 'enc:v1:x', 1, '2026-12-09 21:00:00')"
+        )
     assert alembic(db, "upgrade", "head").returncode == 0
     assert alembic(db, "current").stdout.strip().startswith(HEAD)
     with sqlite3.connect(db) as con:

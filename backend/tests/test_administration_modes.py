@@ -23,13 +23,24 @@ def test_paper_only_assessment_cannot_start_on_screen(client, db, login_as):
     db.commit()
     headers = login_as("test@school.kr")
     student_id = client.get("/api/students", headers=headers).json()[0]["id"]
-    on_screen = client.post("/api/runs", json={"student_id": student_id, "assessment_id": "pc_ptsd_5", "mode": "onscreen"}, headers=headers)
-    assert on_screen.status_code == 422 and on_screen.json()["detail"] == "이 검사는 종이(면담)로만 실시합니다."
-    paper = client.post("/api/runs", json={"student_id": student_id, "assessment_id": "pc_ptsd_5", "mode": "paper"}, headers=headers)
+    on_screen = client.post(
+        "/api/runs", json={"student_id": student_id, "assessment_id": "pc_ptsd_5", "mode": "onscreen"}, headers=headers
+    )
+    assert on_screen.status_code == 422
+    assert on_screen.json()["detail"] == "이 검사는 종이(면담)로만 실시합니다."
+    paper = client.post(
+        "/api/runs", json={"student_id": student_id, "assessment_id": "pc_ptsd_5", "mode": "paper"}, headers=headers
+    )
     assert paper.status_code == 201, paper.text
     listed = {one["id"]: one for one in client.get("/api/assessments", headers=headers).json()}
-    assert listed["pc_ptsd_5"]["modes"] == ["paper"] and listed["phq_9"]["modes"] == ["onscreen", "paper"] and listed["pc_ptsd_5"]["printable"] is True
-    session = client.post("/api/class-sessions", json={"assessment_id": "pc_ptsd_5", "grade": 2, "class_no": 1}, headers=headers)
-    assert session.status_code == 422 and "종이(면담)" in session.json()["detail"]
+    assert listed["pc_ptsd_5"]["modes"] == ["paper"]
+    assert listed["phq_9"]["modes"] == ["onscreen", "paper"]
+    assert listed["pc_ptsd_5"]["printable"] is True
+    session = client.post(
+        "/api/class-sessions", json={"assessment_id": "pc_ptsd_5", "grade": 2, "class_no": 1}, headers=headers
+    )
+    assert session.status_code == 422
+    assert "종이(면담)" in session.json()["detail"]
     sheet = client.get("/api/assessments/pc_ptsd_5/sheet", headers=headers).json()
-    assert len(sheet["items"]) == 5 and "자체 번역" in sheet["footer"]
+    assert len(sheet["items"]) == 5
+    assert "자체 번역" in sheet["footer"]

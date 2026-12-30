@@ -10,6 +10,7 @@ Vercel은 인스턴스를 여러 개 띄우고, 인스턴스끼리는 저장소�
 버전은 숫자가 아니라 무작위 이름이다. 숫자로 세면 내용이 다른 두 DB가 같은 버전이 될 수 있다.
 DB가 압축해서 120KB쯤이라 가능한 방법이다. 데이터가 크거나 함께 고치는 서비스라면 공용 DB가 필요하다.
 """
+
 import json
 import os
 import re
@@ -102,7 +103,7 @@ class Visitor:
         return f"{self.number}.{self.editions[-1]}"
 
     def changed(self) -> None:
-        self.editions = [*self.editions[1 - MAX_EDITIONS:], new_edition()]
+        self.editions = [*self.editions[1 - MAX_EDITIONS :], new_edition()]
 
     def absorb(self, content: bytes, editions: list[str]) -> None:
         """다른 인스턴스를 거쳐 온 DB를 합친다."""
@@ -121,7 +122,12 @@ class Visitor:
     def has_code(self, code: str) -> bool:
         """이 방문자가 만든 코드인가. 유효한지는 라우터에서 확인한다."""
         with self.engine.connect() as connection:
-            found = connection.execute(text("SELECT 1 FROM run_codes WHERE code = :code UNION SELECT 1 FROM class_sessions WHERE code = :code"), {"code": code})
+            found = connection.execute(
+                text(
+                    "SELECT 1 FROM run_codes WHERE code = :code UNION SELECT 1 FROM class_sessions WHERE code = :code"
+                ),
+                {"code": code},
+            )
             return found.first() is not None
 
     def close(self) -> None:
@@ -182,7 +188,9 @@ class Visitors:
         foreign = code is not None and (mine is None or not mine.has_code(code))
         if foreign:
             # 코드를 입력한 휴대폰은 코드를 만든 상담사의 DB를 쓴다
-            other = next((one for one in reversed(self.here.values()) if one.number != number and one.has_code(code)), None)
+            other = next(
+                (one for one in reversed(self.here.values()) if one.number != number and one.has_code(code)), None
+            )
             if other is not None:
                 return other
         if mine is None and mark != NEW:
@@ -221,7 +229,9 @@ class Visitors:
         editions = visitor.editions
         about = {"number": visitor.number, "editions": editions, "born": visitor.born, "shape": self.shape}
         nonce = os.urandom(12)
-        sealed = nonce + AESGCM(KEY).encrypt(nonce, zlib.compress(json.dumps(about).encode() + b"\n" + read_database(visitor.file)), AAD)
+        sealed = nonce + AESGCM(KEY).encrypt(
+            nonce, zlib.compress(json.dumps(about).encode() + b"\n" + read_database(visitor.file)), AAD
+        )
         return f"{visitor.number}.{editions[-1]}", sealed if len(sealed) <= MAX_KEEP else None
 
     def _settle(self, visitor: Visitor) -> Visitor:
@@ -265,13 +275,27 @@ def resent(scope, raw: bytes):
     try:
         head, body, kept = unwrap(raw)
         address = urlsplit(head["path"])
-        carried = [(name.lower().encode("ascii"), value.encode("latin-1")) for name, value in head["headers"] if name.lower() in CARRIED]
-        inner = {**scope, "method": head["method"].upper(), "path": unquote(address.path), "raw_path": address.path.encode("ascii"), "query_string": address.query.encode("ascii")}
+        carried = [
+            (name.lower().encode("ascii"), value.encode("latin-1"))
+            for name, value in head["headers"]
+            if name.lower() in CARRIED
+        ]
+        inner = {
+            **scope,
+            "method": head["method"].upper(),
+            "path": unquote(address.path),
+            "raw_path": address.path.encode("ascii"),
+            "query_string": address.query.encode("ascii"),
+        }
     except (struct.error, KeyError, TypeError, AttributeError) as wrong:
         raise ValueError("봉투의 모양이 다릅니다") from wrong
     if not inner["path"].startswith("/api/") or inner["path"] == RESEND:
         raise ValueError("API 주소가 아닙니다")
-    outer = [(name, value) for name, value in scope["headers"] if name not in (b"content-length", b"content-type", b"transfer-encoding")]
+    outer = [
+        (name, value)
+        for name, value in scope["headers"]
+        if name not in (b"content-length", b"content-type", b"transfer-encoding")
+    ]
     inner["headers"] = outer + carried + [(b"content-length", str(len(body)).encode())]
     return inner, body, kept
 
@@ -283,7 +307,11 @@ class VisitorMiddleware:
         self.app, self.visitors = app, visitors
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or not scope["path"].startswith("/api/") or (mark_of(scope) is None and scope["path"] != RESEND):
+        if (
+            scope["type"] != "http"
+            or not scope["path"].startswith("/api/")
+            or (mark_of(scope) is None and scope["path"] != RESEND)
+        ):
             await self.app(scope, receive, send)  # 화면 파일이거나, 봉투를 모르는 클라이언트
             return
         body, kept = await read_body(receive), None
@@ -326,8 +354,14 @@ class VisitorMiddleware:
         if visitor.mark != mark:
             now, data = await run_in_threadpool(self.visitors.pack, visitor)
             if data is not None:
-                headers = [(name.decode("latin-1"), value.decode("latin-1")) for name, value in start["headers"] if name != b"content-length"]
-                await envelope({"kind": ANSWER, "status": start["status"], "headers": headers, "mark": now}, content, data)(scope, receive, send)
+                headers = [
+                    (name.decode("latin-1"), value.decode("latin-1"))
+                    for name, value in start["headers"]
+                    if name != b"content-length"
+                ]
+                await envelope(
+                    {"kind": ANSWER, "status": start["status"], "headers": headers, "mark": now}, content, data
+                )(scope, receive, send)
                 return
             start["headers"] = [*start["headers"], (HEADER.encode(), now.encode())]
         await send(start)

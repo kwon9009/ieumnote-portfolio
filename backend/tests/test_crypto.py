@@ -16,12 +16,16 @@ SECRET = "SECRET-NOTE-7f3a 학생이 쓴 말"
 def test_round_trip_keeps_bytes_and_hides_text():
     plain = SECRET.encode("utf-8")
     token = crypto.encrypt(plain, AAD)
-    assert token.startswith("enc:v1:") and "=" not in token
-    assert "SECRET" not in token and "학생" not in token
+    assert token.startswith("enc:v1:")
+    assert "=" not in token
+    assert "SECRET" not in token
+    assert "학생" not in token
     # 머리 + base64url(nonce 12 + 평문 + 태그 16), '=' 없음
     assert len(token) == len(crypto.PREFIX) + (4 * (crypto.NONCE_BYTES + len(plain) + crypto.TAG_BYTES) + 2) // 3
     assert crypto.decrypt(token, AAD) == plain
-    assert crypto.is_token(token) and not crypto.is_token(SECRET) and not crypto.is_token(None)
+    assert crypto.is_token(token)
+    assert not crypto.is_token(SECRET)
+    assert not crypto.is_token(None)
     assert crypto._aad(AAD) == b"ieumnote:v1:" + AAD.encode("ascii")
 
 
@@ -47,16 +51,30 @@ def test_other_column_or_other_key_cannot_open():
 def test_changed_or_malformed_values_fail_without_leaking():
     token = crypto.encrypt(SECRET.encode("utf-8"), AAD)
     at = len(crypto.PREFIX) + 20
-    changed = token[:at] + ("A" if token[at] != "A" else "Q") + token[at + 1:]
-    bad_values = [changed, token[:20], token[len(crypto.PREFIX):], "enc:v1:", "enc:v1:@@@@", "enc:v1:" + "A" * 41, "enc:v1:" + "A" * 44,
-                  "enc:v1:AAAA", "enc:v1:AA",
-                  SECRET, "", None, 123]
+    changed = token[:at] + ("A" if token[at] != "A" else "Q") + token[at + 1 :]
+    bad_values = [
+        changed,
+        token[:20],
+        token[len(crypto.PREFIX) :],
+        "enc:v1:",
+        "enc:v1:@@@@",
+        "enc:v1:" + "A" * 41,
+        "enc:v1:" + "A" * 44,
+        "enc:v1:AAAA",
+        "enc:v1:AA",
+        SECRET,
+        "",
+        None,
+        123,
+    ]
     for bad in bad_values:
         with pytest.raises(crypto.DecryptError) as caught:
             crypto.decrypt(bad, AAD)
         message = str(caught.value)
-        assert AAD in message and "SECRET" not in message
-        assert caught.value.__cause__ is None and caught.value.__context__ is None
+        assert AAD in message
+        assert "SECRET" not in message
+        assert caught.value.__cause__ is None
+        assert caught.value.__context__ is None
 
 
 def test_decrypt_error_is_not_a_value_error():
@@ -71,7 +89,8 @@ def test_pack_hides_length_and_keeps_type():
     assert len({len(token) for token in tokens}) == 1
     for value, token in zip(values, tokens):
         back = crypto.unpack(crypto.decrypt(token, "cases.risk_level"))
-        assert back == value and type(back) is type(value)
+        assert back == value
+        assert type(back) is type(value)
 
 
 def test_pack_refuses_values_longer_than_the_block():
@@ -81,10 +100,14 @@ def test_pack_refuses_values_longer_than_the_block():
 
 
 def test_pad_and_growing_pack():
-    assert crypto.pad(b"[1]", 8) == b"[1]     " and crypto.pad(b"12345678", 8) == b"12345678" and crypto.pad(b"123456789", 8) == b"123456789" + b" " * 7
+    assert crypto.pad(b"[1]", 8) == b"[1]     "
+    assert crypto.pad(b"12345678", 8) == b"12345678"
+    assert crypto.pad(b"123456789", 8) == b"123456789" + b" " * 7
     long_label = "아주 긴 등록 검사 이름" * 10
     packed = crypto.pack(long_label, 160, grow=True)
-    assert len(packed) % 160 == 0 and len(packed) > 160 and crypto.unpack(packed) == long_label
+    assert len(packed) % 160 == 0
+    assert len(packed) > 160
+    assert crypto.unpack(packed) == long_label
     assert len(crypto.pack("짧은 이름", 160, grow=True)) == 160
     with pytest.raises(ValueError):
         crypto.pack(long_label, 160)
@@ -94,7 +117,8 @@ def test_read_data_key_accepts_only_the_generated_shape():
     jwt_secret = secrets.token_urlsafe(48)
     good = secrets.token_urlsafe(32)
     key = _read_data_key(good, jwt_secret)
-    assert key == base64.urlsafe_b64decode(good + "=") and len(key) == 32
+    assert key == base64.urlsafe_b64decode(good + "=")
+    assert len(key) == 32
     assert len(DATA_KEY) == 32
     for bad in [None, "", f'"{good}"', good + "A", good[:-1], good[:-1] + " ", secrets.token_hex(32)]:
         with pytest.raises(RuntimeError) as caught:
@@ -117,5 +141,6 @@ def test_sql_errors_do_not_carry_the_values(tmp_path):
     with engine.connect() as conn, pytest.raises(OperationalError) as caught:
         conn.execute(text("INSERT INTO no_such_table (note) VALUES (:note)"), {"note": SECRET})
     message = str(caught.value)
-    assert "SECRET" not in message and "hide_parameters" in message
+    assert "SECRET" not in message
+    assert "hide_parameters" in message
     engine.dispose()

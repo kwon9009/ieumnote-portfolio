@@ -3,10 +3,20 @@ import json
 import re
 
 import pytest
-
-from app.services.scoring import (DefinitionError, InvalidResponses, check_answer, check_definition, check_item,
-                                  counted_items, is_crisis_answer, is_crisis_item, options_of, score)
 from sample_interview import ASSESSMENTS_DIR
+
+from app.services.scoring import (
+    DefinitionError,
+    InvalidResponses,
+    check_answer,
+    check_definition,
+    check_item,
+    counted_items,
+    is_crisis_answer,
+    is_crisis_item,
+    options_of,
+    score,
+)
 
 ALL_IDS = sorted(path.stem for path in ASSESSMENTS_DIR.glob("*.json"))
 
@@ -49,11 +59,12 @@ def test_cats_2_counts_only_the_highest_statement_of_a_group(cats_2):
     result = score(cats_2, answers(*values))
 
     assert (result.total, result.band_label) == (3, "정상 범위")
-    assert result.item_scores[9] == 3 and result.item_scores[12] == 2
+    assert result.item_scores[9] == 3
+    assert result.item_scores[12] == 2
 
 
 def test_counted_items_marks_one_statement_per_group(cats_2, gad_7):
-    scores = {no: 0 for no in range(1, 26)}
+    scores = dict.fromkeys(range(1, 26), 0)
     scores.update({9: 3, 10: 1, 11: 0, 12: 2})
     assert counted_items(cats_2, scores) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25]
 
@@ -63,13 +74,14 @@ def test_counted_items_marks_one_statement_per_group(cats_2, gad_7):
     without_group_9 = {no: value for no, value in scores.items() if no not in (9, 10, 11, 12)}
     assert (9 in counted_items(cats_2, without_group_9), len(counted_items(cats_2, without_group_9))) == (False, 19)
 
-    assert counted_items(gad_7, {no: 1 for no in range(1, 8)}) == [1, 2, 3, 4, 5, 6, 7]
+    assert counted_items(gad_7, dict.fromkeys(range(1, 8), 1)) == [1, 2, 3, 4, 5, 6, 7]
 
 
 def test_cats_2_max_score_is_twenty_units_times_three(cats_2):
     assert score(cats_2, answers(*[3] * 25)).total == 60
     assert score(cats_2, answers(*[3] * 25)).band_label == "PTSD 가능성"
-    assert cats_2["scoring"]["max_score"] == 60 and cats_2["scoring"]["cutoff"] == 21
+    assert cats_2["scoring"]["max_score"] == 60
+    assert cats_2["scoring"]["cutoff"] == 21
     assert score(cats_2, answers_with_total(cats_2, 21)).band_label == "선별 양성"
 
 
@@ -93,11 +105,14 @@ def test_group_members_need_not_be_answered_together_for_proration(phq_a):
     assert (result.total, result.prorated) == (8, True)
 
 
-@pytest.mark.parametrize("change, message", [
-    (lambda d: d["items"][0].__setitem__("group", ""), "묶음 이름은 빈칸 아닌 글자"),
-    (lambda d: d["items"][0].__setitem__("group", "only"), "묶음 'only'에 문항이"),
-    (lambda d: [d["items"][i].__setitem__("group", "g") for i in (0, 1)], "채점 단위 8개"),
-])
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        (lambda d: d["items"][0].__setitem__("group", ""), "묶음 이름은 빈칸 아닌 글자"),
+        (lambda d: d["items"][0].__setitem__("group", "only"), "묶음 'only'에 문항이"),
+        (lambda d: [d["items"][i].__setitem__("group", "g") for i in (0, 1)], "채점 단위 8개"),
+    ],
+)
 def test_broken_groups_are_caught(phq_a, change, message):
     definition = copy.deepcopy(phq_a)
     change(definition)
@@ -141,24 +156,37 @@ def test_inputs_are_not_changed(phq_a):
     assert phq_a == definition_before
 
 
-@pytest.mark.parametrize(("total", "label"), [
-    (4, "정상 수준"), (5, "경미한 수준"),
-    (9, "경미한 수준"), (10, "중간 수준"),
-    (14, "중간 수준"), (15, "다소 심한 수준"),
-    (19, "다소 심한 수준"), (20, "심한 수준"),
-])
+@pytest.mark.parametrize(
+    ("total", "label"),
+    [
+        (4, "정상 수준"),
+        (5, "경미한 수준"),
+        (9, "경미한 수준"),
+        (10, "중간 수준"),
+        (14, "중간 수준"),
+        (15, "다소 심한 수준"),
+        (19, "다소 심한 수준"),
+        (20, "심한 수준"),
+    ],
+)
 def test_phq_a_band_boundaries(phq_a, total, label):
     result = score(phq_a, answers_with_total(phq_a, total))
 
     assert (result.total, result.band_label) == (total, label)
 
 
-@pytest.mark.parametrize(("total", "label"), [
-    (4, "정상 수준"), (5, "경미한 수준"),
-    (9, "경미한 수준"), (10, "중간 수준"),
-    (14, "중간 수준"), (15, "심한 수준"),
-    (21, "심한 수준"),
-])
+@pytest.mark.parametrize(
+    ("total", "label"),
+    [
+        (4, "정상 수준"),
+        (5, "경미한 수준"),
+        (9, "경미한 수준"),
+        (10, "중간 수준"),
+        (14, "중간 수준"),
+        (15, "심한 수준"),
+        (21, "심한 수준"),
+    ],
+)
 def test_gad_7_band_boundaries(gad_7, total, label):
     result = score(gad_7, answers_with_total(gad_7, total))
 
@@ -198,32 +226,46 @@ def test_every_crisis_rule_fires_at_its_threshold(assessment_id):
     for rule in rules:
         no = rule["item_no"]
         options = sorted(option["value"] for option in options_of(definition, no))
-        lowest = {item["no"]: min(option["value"] for option in options_of(definition, item["no"])) for item in definition["items"]}
+        lowest = {
+            item["no"]: min(option["value"] for option in options_of(definition, item["no"]))
+            for item in definition["items"]
+        }
         # min_response면 그 값 이상, values면 목록에 있는 값이 위기다
         firing = rule["values"] if "values" in rule else [v for v in options if v >= rule["min_response"]]
         assert firing, f"{assessment_id} {no}번: 위기 값이 하나도 없음"
         # 먼저 묻는 질문(번호 0)에 답해야 문항을 채점한다
         first = [{"no": 0, "value": definition["gate"]["continue_values"][0]}] if definition.get("gate") else []
         for value in options:
-            result = score(definition, first + [{"no": other, "value": value if other == no else low} for other, low in lowest.items()])
+            result = score(
+                definition,
+                first + [{"no": other, "value": value if other == no else low} for other, low in lowest.items()],
+            )
             assert (no in result.crisis_items) == (value in firing), f"{assessment_id} {no}번 문항에 {value}"
 
 
-@pytest.mark.parametrize(("assessment_id", "no", "value", "crisis"), [
-    ("phq_a", 9, 1, True), ("phq_a", 9, 3, True), ("phq_a", 9, 0, False),
-    ("phq_a", 8, 3, False),
-    ("gad_7", 7, 3, False),
-])
+@pytest.mark.parametrize(
+    ("assessment_id", "no", "value", "crisis"),
+    [
+        ("phq_a", 9, 1, True),
+        ("phq_a", 9, 3, True),
+        ("phq_a", 9, 0, False),
+        ("phq_a", 8, 3, False),
+        ("gad_7", 7, 3, False),
+    ],
+)
 def test_is_crisis_answer(assessment_id, no, value, crisis):
     assert is_crisis_answer(load(assessment_id), no, value) is crisis
 
 
-@pytest.mark.parametrize(("no", "value", "message"), [
-    (10, 0, "검사에 없는 문항: 10"),
-    ("9", 0, "검사에 없는 문항: '9'"),
-    (9, 4, "9번 문항의 응답이 보기에 없음: 4"),
-    (9, True, "9번 문항의 응답이 보기에 없음: True"),
-])
+@pytest.mark.parametrize(
+    ("no", "value", "message"),
+    [
+        (10, 0, "검사에 없는 문항: 10"),
+        ("9", 0, "검사에 없는 문항: '9'"),
+        (9, 4, "9번 문항의 응답이 보기에 없음: 4"),
+        (9, True, "9번 문항의 응답이 보기에 없음: True"),
+    ],
+)
 def test_check_answer_rejects_with_the_same_words_as_score(phq_a, no, value, message):
     with pytest.raises(InvalidResponses, match=re.escape(message)):
         check_answer(phq_a, no, value)
@@ -234,7 +276,9 @@ def test_check_answer_accepts_every_option(phq_a):
         check_answer(phq_a, 9, option["value"])
 
 
-@pytest.mark.parametrize(("assessment_id", "no", "expected"), [("phq_a", 9, True), ("phq_a", 1, False), ("gad_7", 7, False)])
+@pytest.mark.parametrize(
+    ("assessment_id", "no", "expected"), [("phq_a", 9, True), ("phq_a", 1, False), ("gad_7", 7, False)]
+)
 def test_is_crisis_item(assessment_id, no, expected):
     assert is_crisis_item(load(assessment_id), no) is expected
 
@@ -247,7 +291,9 @@ def test_check_item(phq_a):
 
 def skipped(responses, *numbers):
     """고른 문항을 건너뜀으로 바꾼다."""
-    return [{"no": response["no"], "skipped": True} if response["no"] in numbers else response for response in responses]
+    return [
+        {"no": response["no"], "skipped": True} if response["no"] in numbers else response for response in responses
+    ]
 
 
 def test_a_skipped_item_means_no_total_without_a_rule(gad_7):
@@ -255,7 +301,8 @@ def test_a_skipped_item_means_no_total_without_a_rule(gad_7):
 
     assert (result.total, result.band_label, result.band_guidance, result.skipped_items) == (None, None, None, [3])
     assert result.prorated is False
-    assert 3 not in result.item_scores and result.item_scores[1] == 1
+    assert 3 not in result.item_scores
+    assert result.item_scores[1] == 1
 
 
 def test_crisis_is_still_judged_on_answered_items(phq_a):
@@ -287,19 +334,22 @@ def test_skipped_with_a_value_is_rejected(phq_a):
 ZEROS = answers(0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 
-@pytest.mark.parametrize(("responses", "message"), [
-    (answers(0, 0, 0, 0, 0, 0, 0, 0), "응답이 빠진 문항: 9번"),
-    ([], "응답이 빠진 문항: 1번, 2번"),
-    (answers(0, 0, 0, 0, 0, 0, 0, 0, 4), "9번 문항의 응답이 보기에 없음: 4"),
-    (answers(0, 0, 0, 0, 0, 0, 0, 0, -1), "9번 문항의 응답이 보기에 없음: -1"),
-    (answers(0, 0, 0, 0, 0, 0, 0, 0, "2"), "9번 문항의 응답이 보기에 없음: '2'"),
-    (answers(0, 0, 0, 0, 0, 0, 0, 0, 1.5), "9번 문항의 응답이 보기에 없음: 1.5"),
-    (answers(0, 0, 0, 0, 0, 0, 0, 0, True), "9번 문항의 응답이 보기에 없음: True"),
-    (ZEROS + [{"no": 3, "value": 1}], "같은 문항이 두 번 들어옴: 3번"),
-    (ZEROS + [{"no": 10, "value": 0}], "검사에 없는 문항: 10"),
-    (ZEROS[:8] + [{"no": "9", "value": 0}], "검사에 없는 문항: '9'"),
-    ({"1": 0}, "응답은 문항별 목록이어야 합니다."),
-])
+@pytest.mark.parametrize(
+    ("responses", "message"),
+    [
+        (answers(0, 0, 0, 0, 0, 0, 0, 0), "응답이 빠진 문항: 9번"),
+        ([], "응답이 빠진 문항: 1번, 2번"),
+        (answers(0, 0, 0, 0, 0, 0, 0, 0, 4), "9번 문항의 응답이 보기에 없음: 4"),
+        (answers(0, 0, 0, 0, 0, 0, 0, 0, -1), "9번 문항의 응답이 보기에 없음: -1"),
+        (answers(0, 0, 0, 0, 0, 0, 0, 0, "2"), "9번 문항의 응답이 보기에 없음: '2'"),
+        (answers(0, 0, 0, 0, 0, 0, 0, 0, 1.5), "9번 문항의 응답이 보기에 없음: 1.5"),
+        (answers(0, 0, 0, 0, 0, 0, 0, 0, True), "9번 문항의 응답이 보기에 없음: True"),
+        (ZEROS + [{"no": 3, "value": 1}], "같은 문항이 두 번 들어옴: 3번"),
+        (ZEROS + [{"no": 10, "value": 0}], "검사에 없는 문항: 10"),
+        (ZEROS[:8] + [{"no": "9", "value": 0}], "검사에 없는 문항: '9'"),
+        ({"1": 0}, "응답은 문항별 목록이어야 합니다."),
+    ],
+)
 def test_invalid_responses_are_rejected(phq_a, responses, message):
     with pytest.raises(InvalidResponses, match=re.escape(message)):
         score(phq_a, responses)
@@ -324,31 +374,37 @@ def _broken(definition, change):
     return broken
 
 
-@pytest.mark.parametrize(("change", "message"), [
-    (lambda d: d["scoring"]["bands"][1].update(min=6), "구간이 끊기거나 겹침"),
-    (lambda d: d["scoring"]["bands"][-1].update(max=26), "최고점 27까지 닿지 않음"),
-    (lambda d: d["items"][8].update(crisis_flag=False), "crisis_flag"),
-    (lambda d: d["crisis_rule"].update(item_no=12), "위기 규칙의 문항이 검사에 없음"),
-    (lambda d: d["items"].pop(), "점수 범위가 문항과 보기에 안 맞음"),
-    (lambda d: d["scoring"]["missing_rule"].update(method="zero"), "모르는 무응답 규칙"),
-    (lambda d: d["scoring"]["missing_rule"].update(max_missing=9), "max_missing"),
-    (lambda d: d["scoring"]["missing_rule"].update(rounding="bankers"), "지원하지 않는 반올림"),
-    (lambda d: d["scoring"]["missing_rule"].pop("source"), "출처(source)"),
-    (lambda d: d["scoring"].update(cutoff=99), "절단점이 점수 범위 밖"),
-])
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda d: d["scoring"]["bands"][1].update(min=6), "구간이 끊기거나 겹침"),
+        (lambda d: d["scoring"]["bands"][-1].update(max=26), "최고점 27까지 닿지 않음"),
+        (lambda d: d["items"][8].update(crisis_flag=False), "crisis_flag"),
+        (lambda d: d["crisis_rule"].update(item_no=12), "위기 규칙의 문항이 검사에 없음"),
+        (lambda d: d["items"].pop(), "점수 범위가 문항과 보기에 안 맞음"),
+        (lambda d: d["scoring"]["missing_rule"].update(method="zero"), "모르는 무응답 규칙"),
+        (lambda d: d["scoring"]["missing_rule"].update(max_missing=9), "max_missing"),
+        (lambda d: d["scoring"]["missing_rule"].update(rounding="bankers"), "지원하지 않는 반올림"),
+        (lambda d: d["scoring"]["missing_rule"].pop("source"), "출처(source)"),
+        (lambda d: d["scoring"].update(cutoff=99), "절단점이 점수 범위 밖"),
+    ],
+)
 def test_broken_definitions_are_caught(phq_a, change, message):
     with pytest.raises(DefinitionError, match=re.escape(message)):
         check_definition(_broken(phq_a, change))
 
 
-@pytest.mark.parametrize(("values", "skips", "total", "label"), [
-    ([1, 1, 1, 1, 1, 1, 1, 1, 0], (9,), 9, "경미한 수준"),
-    ([1, 1, 1, 1, 1, 1, 1, 0, 0], (8, 9), 9, "경미한 수준"),
-    ([1, 1, 1, 1, 0, 0, 0, 0, 0], (9,), 5, "경미한 수준"),
-    ([3, 3, 3, 3, 0, 0, 0, 0, 0], (9,), 14, "중간 수준"),
-    ([1, 1, 1, 0, 0, 0, 0, 0, 0], (9,), 3, "정상 수준"),
-    ([1, 1, 1, 1, 1, 0, 0, 0, 0], (8, 9), 6, "경미한 수준"),
-])
+@pytest.mark.parametrize(
+    ("values", "skips", "total", "label"),
+    [
+        ([1, 1, 1, 1, 1, 1, 1, 1, 0], (9,), 9, "경미한 수준"),
+        ([1, 1, 1, 1, 1, 1, 1, 0, 0], (8, 9), 9, "경미한 수준"),
+        ([1, 1, 1, 1, 0, 0, 0, 0, 0], (9,), 5, "경미한 수준"),
+        ([3, 3, 3, 3, 0, 0, 0, 0, 0], (9,), 14, "중간 수준"),
+        ([1, 1, 1, 0, 0, 0, 0, 0, 0], (9,), 3, "정상 수준"),
+        ([1, 1, 1, 1, 1, 0, 0, 0, 0], (8, 9), 6, "경미한 수준"),
+    ],
+)
 def test_phq_a_prorates_one_or_two_skipped_items(phq_a, values, skips, total, label):
     result = score(phq_a, skipped(answers(*values), *skips))
 

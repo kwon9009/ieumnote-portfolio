@@ -6,6 +6,7 @@
 - 긴 축어록은 한 번에 넣으면 앞부분이 빠지기 쉬워, 나눠서 정리한 뒤 합친다.
 - 진단명이 섞이면 지우지 않고 경고를 붙인다.
 """
+
 import re
 import time
 
@@ -19,16 +20,51 @@ TRANSCRIPT_CHARS = 60_000  # 약 2시간 분량
 SPEAKER_TEXT = {"counselor": "상담사", "student": "학생", "other": "그 밖"}
 KIND_TEXT = {"student": "학생", "guardian": "보호자", "teacher": "담임/교사", "other": "기타"}
 # 진단명만 찾는다. '우울증상'처럼 증상을 적은 말은 제외한다
-_DIAGNOSIS = (("우울증", r"우울증(?!상)"), ("우울장애", r"우울\s?장애"), ("불안증", r"불안증(?!상)"), ("불안장애", r"불안\s?장애"), ("강박증", r"강박증(?!상)"), ("강박장애", r"강박\s?장애"),
-              ("공황장애", r"공황\s?(장애|증)"), ("ADHD", r"ADHD"), ("주의력결핍", r"주의력\s?결핍"), ("과잉행동장애", r"과잉행동\s?장애"), ("조현병", r"조현병"), ("양극성장애", r"양극성"),
-              ("조울증", r"조울증"), ("자폐", r"자폐"), ("섭식장애", r"섭식\s?장애"), ("거식증", r"거식증"), ("폭식증", r"폭식증"), ("PTSD", r"PTSD|외상\s?후\s?스트레스"),
-              ("성격장애", r"성격\s?장애"), ("품행장애", r"품행\s?장애"), ("적대적 반항장애", r"적대적\s?반항"), ("지적장애", r"지적\s?장애"), ("학습장애", r"학습\s?장애"),
-              ("틱장애", r"틱\s?장애|뚜렛"), ("진단", r"진단"))
+_DIAGNOSIS = (
+    ("우울증", r"우울증(?!상)"),
+    ("우울장애", r"우울\s?장애"),
+    ("불안증", r"불안증(?!상)"),
+    ("불안장애", r"불안\s?장애"),
+    ("강박증", r"강박증(?!상)"),
+    ("강박장애", r"강박\s?장애"),
+    ("공황장애", r"공황\s?(장애|증)"),
+    ("ADHD", r"ADHD"),
+    ("주의력결핍", r"주의력\s?결핍"),
+    ("과잉행동장애", r"과잉행동\s?장애"),
+    ("조현병", r"조현병"),
+    ("양극성장애", r"양극성"),
+    ("조울증", r"조울증"),
+    ("자폐", r"자폐"),
+    ("섭식장애", r"섭식\s?장애"),
+    ("거식증", r"거식증"),
+    ("폭식증", r"폭식증"),
+    ("PTSD", r"PTSD|외상\s?후\s?스트레스"),
+    ("성격장애", r"성격\s?장애"),
+    ("품행장애", r"품행\s?장애"),
+    ("적대적 반항장애", r"적대적\s?반항"),
+    ("지적장애", r"지적\s?장애"),
+    ("학습장애", r"학습\s?장애"),
+    ("틱장애", r"틱\s?장애|뚜렛"),
+    ("진단", r"진단"),
+)
 _DIAGNOSIS_RE = [(label, re.compile(pattern)) for label, pattern in _DIAGNOSIS]
 # 이름을 바꾸면 조사도 받침에 맞춘다. '하루가'는 '학생이'가 된다
 _PARTICLE_RE = "(이가|이는|이도|이랑|이를|이한테|에게|한테|가|이|는|은|을|를|와|과|의|도|랑|야|아)"
 _AFTER_BATCHIM = {"가": "이", "는": "은", "를": "을", "와": "과", "랑": "이랑", "야": "", "아": ""}
-_AFTER_OPEN = {"이": "가", "은": "는", "을": "를", "과": "와", "이랑": "랑", "야": "", "아": "", "이가": "가", "이는": "는", "이도": "도", "이를": "를", "이한테": "한테"}
+_AFTER_OPEN = {
+    "이": "가",
+    "은": "는",
+    "을": "를",
+    "과": "와",
+    "이랑": "랑",
+    "야": "",
+    "아": "",
+    "이가": "가",
+    "이는": "는",
+    "이도": "도",
+    "이를": "를",
+    "이한테": "한테",
+}
 
 # 작은 모델(4B)에 맞춰 짧은 긍정문으로 쓰고 예시를 하나 보여 준다. 금지할 말투를 적으면 오히려 그 말투가 나왔다
 DRAFT_SYSTEM = """당신은 학교 상담사의 기록 작성을 돕는 보조입니다. 상담사가 적은 이번 회기 메모(와 축어록)를 상담일지 초안으로 정리합니다.
@@ -73,6 +109,7 @@ def _replace_name(text: str, name: str, word: str, *, particle_required: bool) -
     def swap(found: re.Match) -> str:
         particle = found.group(1) or ""
         return word + table.get(particle, particle)
+
     if particle_required:
         return re.sub(re.escape(name) + _PARTICLE_RE + r"(?![가-힣])", swap, text)
     return re.sub(re.escape(name) + _PARTICLE_RE + "?", swap, text)
@@ -155,12 +192,25 @@ def condense_transcript(transcript: Transcript, student: Student, guardians: lis
         return (chunks[0] if chunks else ""), "축어록", len(chunks)
     pieces = []
     for number, chunk in enumerate(chunks, start=1):
-        pieces.append(f"구간 {number}: " + llm.complete(CHUNK_SYSTEM, f"구간 {number}/{len(chunks)}\n\n{chunk}", max_tokens=400).replace("\n", " ").strip())
+        pieces.append(
+            f"구간 {number}: "
+            + llm.complete(CHUNK_SYSTEM, f"구간 {number}/{len(chunks)}\n\n{chunk}", max_tokens=400)
+            .replace("\n", " ")
+            .strip()
+        )
     return "\n".join(pieces), "축어록 구간 정리(순서대로)", len(chunks)
 
 
-def build_draft(*, student: Student, memo: str, kind: str, neis_type: str | None, session: int | None,
-                transcript_text: str | None = None, transcript_label: str = "축어록") -> tuple[str, str]:
+def build_draft(
+    *,
+    student: Student,
+    memo: str,
+    kind: str,
+    neis_type: str | None,
+    session: int | None,
+    transcript_text: str | None = None,
+    transcript_label: str = "축어록",
+) -> tuple[str, str]:
     """초안을 만들 프롬프트(system, user)."""
     guardians = guardian_names(student)
     parts = [head_line(student, session, kind, neis_type)]
@@ -172,13 +222,22 @@ def build_draft(*, student: Student, memo: str, kind: str, neis_type: str | None
     return DRAFT_SYSTEM, "\n\n".join(parts)
 
 
-def build_summary(*, student: Student, session: int | None, kind: str, transcript_text: str, transcript_label: str = "축어록") -> tuple[str, str]:
+def build_summary(
+    *, student: Student, session: int | None, kind: str, transcript_text: str, transcript_label: str = "축어록"
+) -> tuple[str, str]:
     return SUMMARY_SYSTEM, head_line(student, session, kind) + f"\n\n{transcript_label}:\n" + transcript_text
 
 
 # '다음 계획'은 모델이 써도 버린다
-_LABELS = {"content": ("상세 일지", "상세일지"), "dropped": ("다음 계획", "다음계획"), "neis_line": ("간결 일지", "간결일지", "나이스용 간결 일지", "나이스 한 줄")}
-_LABEL_RE = {key: re.compile("^(?:" + "|".join(re.escape(label) for label in labels) + r")\s*(?:[:：]|$)\s*(.*)$") for key, labels in _LABELS.items()}
+_LABELS = {
+    "content": ("상세 일지", "상세일지"),
+    "dropped": ("다음 계획", "다음계획"),
+    "neis_line": ("간결 일지", "간결일지", "나이스용 간결 일지", "나이스 한 줄"),
+}
+_LABEL_RE = {
+    key: re.compile("^(?:" + "|".join(re.escape(label) for label in labels) + r")\s*(?:[:：]|$)\s*(.*)$")
+    for key, labels in _LABELS.items()
+}
 
 
 def parse_draft(text: str) -> dict:
@@ -227,7 +286,9 @@ def warnings_for(*texts: str) -> list[str]:
     return [f"진단 표현이 섞여 있습니다. 관찰한 행동과 학생의 말로 수정해 주세요: {', '.join(words)}"] if words else []
 
 
-def draft(*, student: Student, memo: str, kind: str, neis_type: str | None, session: int | None, transcript: Transcript | None) -> dict:
+def draft(
+    *, student: Student, memo: str, kind: str, neis_type: str | None, session: int | None, transcript: Transcript | None
+) -> dict:
     """일지 초안을 만든다."""
     with llm.working():
         started = time.monotonic()
@@ -235,11 +296,26 @@ def draft(*, student: Student, memo: str, kind: str, neis_type: str | None, sess
         transcript_text, label = None, "축어록"
         if transcript is not None and transcript.status == "confirmed" and transcript.segments:
             transcript_text, label, chunks = condense_transcript(transcript, student, guardian_names(student))
-            sources.append(f"확정한 축어록 {len(transcript.segments)}줄" + (f"({chunks}구간으로 나눠 정리)" if chunks > 1 else ""))
-        system, user = build_draft(student=student, memo=memo, kind=kind, neis_type=neis_type, session=session, transcript_text=transcript_text, transcript_label=label)
+            sources.append(
+                f"확정한 축어록 {len(transcript.segments)}줄" + (f"({chunks}구간으로 나눠 정리)" if chunks > 1 else "")
+            )
+        system, user = build_draft(
+            student=student,
+            memo=memo,
+            kind=kind,
+            neis_type=neis_type,
+            session=session,
+            transcript_text=transcript_text,
+            transcript_label=label,
+        )
         parsed = parse_draft(llm.complete(system, user, max_tokens=700))
-        return {**parsed, "sources": sources, "warnings": warnings_for(parsed["content"], parsed["neis_line"]), "model": llm.model_name(),
-                "seconds": round(time.monotonic() - started, 1)}
+        return {
+            **parsed,
+            "sources": sources,
+            "warnings": warnings_for(parsed["content"], parsed["neis_line"]),
+            "model": llm.model_name(),
+            "seconds": round(time.monotonic() - started, 1),
+        }
 
 
 def summary(*, student: Student, transcript: Transcript, session: int | None, kind: str) -> dict:
@@ -247,7 +323,18 @@ def summary(*, student: Student, transcript: Transcript, session: int | None, ki
     with llm.working():
         started = time.monotonic()
         text, label, chunks = condense_transcript(transcript, student, guardian_names(student))
-        system, user = build_summary(student=student, session=session, kind=kind, transcript_text=text, transcript_label=label)
+        system, user = build_summary(
+            student=student, session=session, kind=kind, transcript_text=text, transcript_label=label
+        )
         result = llm.complete(system, user, max_tokens=700).strip()
-        sources = [f"확정한 축어록 {len(transcript.segments or [])}줄" + (f"({chunks}구간으로 나눠 요약)" if chunks > 1 else "")]
-        return {"summary": result, "sources": sources, "warnings": warnings_for(result), "model": llm.model_name(), "seconds": round(time.monotonic() - started, 1)}
+        sources = [
+            f"확정한 축어록 {len(transcript.segments or [])}줄"
+            + (f"({chunks}구간으로 나눠 요약)" if chunks > 1 else "")
+        ]
+        return {
+            "summary": result,
+            "sources": sources,
+            "warnings": warnings_for(result),
+            "model": llm.model_name(),
+            "seconds": round(time.monotonic() - started, 1),
+        }

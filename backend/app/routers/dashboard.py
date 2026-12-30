@@ -1,4 +1,5 @@
 """홈 화면 API."""
+
 from datetime import datetime, time, timedelta
 from typing import Annotated
 
@@ -47,8 +48,16 @@ def read_dashboard(
     )
     student_of = {student.id: student for student in students}
     name_of = acknowledger_names(db, alerts)
-    alert_rows = [alert_row(alert, student_of[alert.student_id], case_of.get(alert.student_id), runs_by_id.get(alert.run_id), name_of.get(alert.acknowledged_by))
-                  for alert in alerts]
+    alert_rows = [
+        alert_row(
+            alert,
+            student_of[alert.student_id],
+            case_of.get(alert.student_id),
+            runs_by_id.get(alert.run_id),
+            name_of.get(alert.acknowledged_by),
+        )
+        for alert in alerts
+    ]
     # 화면 맨 위에는 확인하지 않은 위기 알림만 띄운다
     unacked_crisis = [row for row in alert_rows if row["acknowledged_at"] is None and row["level"] == "crisis"]
     banner = {"alert": unacked_crisis[0], "more": len(unacked_crisis) - 1} if unacked_crisis else None
@@ -58,37 +67,57 @@ def read_dashboard(
         db.query(ScheduleItem)
         .filter(ScheduleItem.counselor_id == counselor.id, ScheduleItem.status != "cancelled")
         .filter(ScheduleItem.starts_at >= since)
-        .options(selectinload(ScheduleItem.student), selectinload(ScheduleItem.assessment), selectinload(ScheduleItem.log))
+        .options(
+            selectinload(ScheduleItem.student), selectinload(ScheduleItem.assessment), selectinload(ScheduleItem.log)
+        )
         .order_by(ScheduleItem.starts_at, ScheduleItem.id)
         .all()
     )
     two_days = [item for item in upcoming if day_start <= item.starts_at < day_start + timedelta(days=2)]
     later = [item for item in upcoming if item.starts_at >= day_start + timedelta(days=2)]
     # 지났는데 아직 예정인 일정. 오늘 완료한 것은 되돌릴 수 있게 함께 보여 준다
-    overdue = [item for item in upcoming
-               if item.kind in STUDENT_KINDS and item.starts_at < day_start
-               and (item.status == "planned" or (item.status == "done" and item.done_at is not None and item.done_at >= day_start))]
+    overdue = [
+        item
+        for item in upcoming
+        if item.kind in STUDENT_KINDS
+        and item.starts_at < day_start
+        and (
+            item.status == "planned"
+            or (item.status == "done" and item.done_at is not None and item.done_at >= day_start)
+        )
+    ]
     memos = db.query(Memo).filter(Memo.counselor_id == counselor.id).all()
     # 끝내지 않은 메모(오래된 순), 끝낸 메모(최근 순)
-    memos.sort(key=lambda memo: (memo.done_at is not None, memo.created_at if memo.done_at is None else -memo.done_at.timestamp(), memo.id))
+    memos.sort(
+        key=lambda memo: (
+            memo.done_at is not None,
+            memo.created_at if memo.done_at is None else -memo.done_at.timestamp(),
+            memo.id,
+        )
+    )
 
     # 커밋하면 조회한 객체가 만료돼 줄마다 다시 조회하므로, 응답을 먼저 만들고 열람 기록을 남긴다
-    out = DashboardOut.model_validate({
-        "today": today,
-        "counts": {
-            "unacked_alerts": sum(1 for row in alert_rows if row["acknowledged_at"] is None),
-            # 폴링한 값과 비교할 때 쓴다
-            "newest_unacked_id": next((row["id"] for row in alert_rows if row["acknowledged_at"] is None), None),
-            **band_counts(table.rows),
+    out = DashboardOut.model_validate(
+        {
+            "today": today,
+            "counts": {
+                "unacked_alerts": sum(1 for row in alert_rows if row["acknowledged_at"] is None),
+                # 폴링한 값과 비교할 때 쓴다
+                "newest_unacked_id": next((row["id"] for row in alert_rows if row["acknowledged_at"] is None), None),
+                **band_counts(table.rows),
+            },
+            "banner": banner,
+            "students": table.rows,
+            "alerts": alert_rows[:ALERTS_SHOWN],
+            "overdue": [schedule_out(item) for item in overdue],
+            "schedule": [schedule_out(item) for item in two_days],
+            "later": [schedule_out(item) for item in later],
+            "memos": memos,
         },
-        "banner": banner,
-        "students": table.rows,
-        "alerts": alert_rows[:ALERTS_SHOWN],
-        "overdue": [schedule_out(item) for item in overdue],
-        "schedule": [schedule_out(item) for item in two_days],
-        "later": [schedule_out(item) for item in later],
-        "memos": memos,
-    }, from_attributes=True)
-    db.add(AuditLog(counselor_id=counselor.id, action="view_dashboard", target_type="counselor", target_id=counselor.id))
+        from_attributes=True,
+    )
+    db.add(
+        AuditLog(counselor_id=counselor.id, action="view_dashboard", target_type="counselor", target_id=counselor.id)
+    )
     db.commit()
     return out

@@ -42,6 +42,7 @@ Content = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 class LogCreate(BaseModel):
     """일정과 함께 쓰는 상담일지. 일시와 관계는 일정의 값을 쓴다."""
+
     content: Content
     next_plan: str | None = None
     method: Literal["in_person", "phone", "online"] = "in_person"
@@ -84,6 +85,7 @@ Headcount = Annotated[int, Field(ge=1, le=2000)]
 
 class ScheduleUpdate(BaseModel):
     """보낸 칸만 바뀐다."""
+
     status: Literal["planned", "done", "cancelled"] | None = None
     relation: Relation | None = None
     starts_at: NaiveDatetime | None = None

@@ -6,6 +6,7 @@
 - 한 번이라도 실시한 검사는 문항과 채점을 바꿀 수 없다. 이미 나온 결과를 그 정의로 읽기 때문이다.
 - MMPI처럼 출판사가 파는 검사는 등록하지 않고, 결과만 외부 검사 결과로 기록한다.
 """
+
 import secrets
 from io import BytesIO
 from typing import Any
@@ -22,7 +23,14 @@ MAX_ITEMS = 100
 MAX_OPTIONS = 10
 ID_PREFIX = "reg_"
 YES = {"o", "○", "예", "y", "yes", "1", "true", "역채점"}
-INFO_KEYS = {"검사명": "name", "긴 이름": "full_name", "측정 영역": "topic", "대상": "target", "대략 시간(분)": "minutes", "안내문": "instruction"}
+INFO_KEYS = {
+    "검사명": "name",
+    "긴 이름": "full_name",
+    "측정 영역": "topic",
+    "대상": "target",
+    "대략 시간(분)": "minutes",
+    "안내문": "instruction",
+}
 
 
 class RegistrationError(ValueError):
@@ -53,27 +61,63 @@ def new_id(db: Session) -> str:
 def build_definition(assessment_id: str, body: dict[str, Any]) -> dict[str, Any]:
     """입력값으로 검사 정의를 만든다. 점수 범위는 보기와 문항 수로 계산한다."""
     scale = [{"value": option["value"], "label": option["label"].strip()} for option in body["scale"]]
-    items = [{"no": index, "text": item["text"].strip(), "crisis_flag": item["crisis_min"] is not None, "reverse": bool(item["reverse"])}
-             for index, item in enumerate(body["items"], start=1)]
+    items = [
+        {
+            "no": index,
+            "text": item["text"].strip(),
+            "crisis_flag": item["crisis_min"] is not None,
+            "reverse": bool(item["reverse"]),
+        }
+        for index, item in enumerate(body["items"], start=1)
+    ]
     values = [option["value"] for option in scale]
     lowest = len(items) * min(values) if values and items else 0
     highest = len(items) * max(values) if values and items else 0
-    crisis = [{"trigger": "item_response", "item_no": index, "min_response": item["crisis_min"], "action": "immediate_alert"}
-              for index, item in enumerate(body["items"], start=1) if item["crisis_min"] is not None]
+    crisis = [
+        {"trigger": "item_response", "item_no": index, "min_response": item["crisis_min"], "action": "immediate_alert"}
+        for index, item in enumerate(body["items"], start=1)
+        if item["crisis_min"] is not None
+    ]
     scoring: dict[str, Any] = {
-        "method": "sum", "min_score": lowest, "max_score": highest,
-        "bands": [{"min": band["min"], "max": band["max"], "label": band["label"].strip(), "guidance": band["guidance"].strip()} for band in body["bands"]],
-        "cutoff": body["cutoff"], "cutoff_note": body["cutoff_note"],
+        "method": "sum",
+        "min_score": lowest,
+        "max_score": highest,
+        "bands": [
+            {
+                "min": band["min"],
+                "max": band["max"],
+                "label": band["label"].strip(),
+                "guidance": band["guidance"].strip(),
+            }
+            for band in body["bands"]
+        ],
+        "cutoff": body["cutoff"],
+        "cutoff_note": body["cutoff_note"],
     }
     missing = body["missing"]
     if missing["method"] == "prorate":  # 규칙을 적으면 출처가 필요해서, 'none'이면 규칙을 넣지 않는다
-        scoring["missing_rule"] = {"method": "prorate", "max_missing": missing["max_missing"], "rounding": "half_up", "source": missing["source"].strip()}
+        scoring["missing_rule"] = {
+            "method": "prorate",
+            "max_missing": missing["max_missing"],
+            "rounding": "half_up",
+            "source": missing["source"].strip(),
+        }
     return {
-        "id": assessment_id, "name": body["name"].strip(), "full_name": body["full_name"], "topic": body["topic"], "target": body["target"],
-        "minutes": body["minutes"], "instruction": body["instruction"].strip(), "version": "1",
-        "scale": scale, "items": items, "scoring": scoring, "crisis_rule": crisis or None,
+        "id": assessment_id,
+        "name": body["name"].strip(),
+        "full_name": body["full_name"],
+        "topic": body["topic"],
+        "target": body["target"],
+        "minutes": body["minutes"],
+        "instruction": body["instruction"].strip(),
+        "version": "1",
+        "scale": scale,
+        "items": items,
+        "scoring": scoring,
+        "crisis_rule": crisis or None,
         "license": {"source": body["license"]["source"], "basis": body["license"]["basis"].strip()},
-        "print_allowed": False, "registered": True,
+        "print_allowed": False,
+        "registered": True,
     }
 
 
@@ -150,19 +194,52 @@ def registry_out(assessment: Assessment, owner_name: str | None, runs: int, mine
     """등록 화면에 보낼 값."""
     definition = assessment.definition
     scoring = definition.get("scoring", {})
-    crisis = {rule["item_no"]: rule["min_response"] for rule in (definition.get("crisis_rule") or [])} if isinstance(definition.get("crisis_rule"), list) else {}
+    crisis = (
+        {rule["item_no"]: rule["min_response"] for rule in (definition.get("crisis_rule") or [])}
+        if isinstance(definition.get("crisis_rule"), list)
+        else {}
+    )
     rule = scoring.get("missing_rule")
     return {
-        "id": assessment.id, "name": definition.get("name", assessment.name), "full_name": definition.get("full_name"), "topic": definition.get("topic"),
-        "target": definition.get("target"), "minutes": definition.get("minutes"), "instruction": definition.get("instruction", ""),
+        "id": assessment.id,
+        "name": definition.get("name", assessment.name),
+        "full_name": definition.get("full_name"),
+        "topic": definition.get("topic"),
+        "target": definition.get("target"),
+        "minutes": definition.get("minutes"),
+        "instruction": definition.get("instruction", ""),
         "scale": [{"value": option["value"], "label": option["label"]} for option in definition.get("scale", [])],
-        "items": [{"no": item["no"], "text": item["text"], "reverse": bool(item.get("reverse")), "crisis_min": crisis.get(item["no"])} for item in definition.get("items", [])],
-        "bands": [{"min": band["min"], "max": band["max"], "label": band["label"], "guidance": band.get("guidance", "")} for band in scoring.get("bands", [])],
-        "cutoff": scoring.get("cutoff"), "cutoff_note": scoring.get("cutoff_note"),
-        "missing": {"method": "prorate", "max_missing": rule["max_missing"], "source": rule.get("source", "")} if rule else {"method": "none", "max_missing": None, "source": ""},
-        "license": {"source": definition.get("license", {}).get("source"), "basis": definition.get("license", {}).get("basis", ""), "confirmed": assessment.license_confirmed},
-        "visibility": assessment.visibility, "status": assessment.status, "version": assessment.version,
-        "owner_name": owner_name, "mine": mine, "run_count": runs, "locked": runs > 0, "created_at": assessment.created_at,
+        "items": [
+            {
+                "no": item["no"],
+                "text": item["text"],
+                "reverse": bool(item.get("reverse")),
+                "crisis_min": crisis.get(item["no"]),
+            }
+            for item in definition.get("items", [])
+        ],
+        "bands": [
+            {"min": band["min"], "max": band["max"], "label": band["label"], "guidance": band.get("guidance", "")}
+            for band in scoring.get("bands", [])
+        ],
+        "cutoff": scoring.get("cutoff"),
+        "cutoff_note": scoring.get("cutoff_note"),
+        "missing": {"method": "prorate", "max_missing": rule["max_missing"], "source": rule.get("source", "")}
+        if rule
+        else {"method": "none", "max_missing": None, "source": ""},
+        "license": {
+            "source": definition.get("license", {}).get("source"),
+            "basis": definition.get("license", {}).get("basis", ""),
+            "confirmed": assessment.license_confirmed,
+        },
+        "visibility": assessment.visibility,
+        "status": assessment.status,
+        "version": assessment.version,
+        "owner_name": owner_name,
+        "mine": mine,
+        "run_count": runs,
+        "locked": runs > 0,
+        "created_at": assessment.created_at,
     }
 
 
@@ -221,7 +298,17 @@ def parse_workbook(data: bytes, filename: str = "") -> dict[str, Any]:
         raise WorkbookError(["엑셀 파일을 읽을 수 없습니다. 양식을 다운로드해 채워 주세요."]) from None
     sheets = {name.strip(): book[name] for name in book.sheetnames}
     problems: list[str] = []
-    out: dict[str, Any] = {"name": None, "full_name": None, "topic": None, "target": None, "minutes": None, "instruction": None, "scale": [], "items": [], "notes": []}
+    out: dict[str, Any] = {
+        "name": None,
+        "full_name": None,
+        "topic": None,
+        "target": None,
+        "minutes": None,
+        "instruction": None,
+        "scale": [],
+        "items": [],
+        "notes": [],
+    }
 
     info = sheets.get("검사")
     if info is not None:
@@ -288,6 +375,10 @@ def parse_workbook(data: bytes, filename: str = "") -> dict[str, Any]:
         raise WorkbookError(problems)
     reversed_count = sum(1 for item in out["items"] if item["reverse"])
     crisis_count = sum(1 for item in out["items"] if item["crisis_min"] is not None)
-    out["notes"] = [f"문항 {len(out['items'])}개" + (f", 보기 {len(out['scale'])}개" if out["scale"] else "")
-                    + (f", 역채점 {reversed_count}문항" if reversed_count else "") + (f", 위기 문항 {crisis_count}" if crisis_count else "")]
+    out["notes"] = [
+        f"문항 {len(out['items'])}개"
+        + (f", 보기 {len(out['scale'])}개" if out["scale"] else "")
+        + (f", 역채점 {reversed_count}문항" if reversed_count else "")
+        + (f", 위기 문항 {crisis_count}" if crisis_count else "")
+    ]
     return out

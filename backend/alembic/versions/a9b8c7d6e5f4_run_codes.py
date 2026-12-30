@@ -6,14 +6,15 @@ Revision ID: a9b8c7d6e5f4
 Revises: e8f9a0b1c2d3
 Create Date: 2026-11-03
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = 'a9b8c7d6e5f4'
-down_revision: Union[str, Sequence[str], None] = 'e8f9a0b1c2d3'
+revision: str = "a9b8c7d6e5f4"
+down_revision: Union[str, Sequence[str], None] = "e8f9a0b1c2d3"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

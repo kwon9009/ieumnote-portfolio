@@ -3,6 +3,7 @@
 복원하면 케이스와 일지의 번호가 다시 쓰인다. 전에 열어 둔 탭이 옛 번호로 저장하면 다른 학생의 기록에 들어갈 수 있다.
 응답마다 마지막 복원 시각을 헤더로 보내고, 화면이 돌려준 값이 다르면 409로 거절한다(frontend/src/api.ts).
 """
+
 import logging
 
 from sqlalchemy import text

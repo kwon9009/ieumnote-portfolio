@@ -52,13 +52,28 @@ def small_db(path: Path) -> Path:
         counselor = Counselor(email="b@school.kr", name="백업상담사", password_hash="x")
         session.add(counselor)
         session.flush()
-        student = Student(name="백업학생", school_year=2026, grade=1, class_no=1, number=1, counselor_id=counselor.id, concern_group="priority")
+        student = Student(
+            name="백업학생",
+            school_year=2026,
+            grade=1,
+            class_no=1,
+            number=1,
+            counselor_id=counselor.id,
+            concern_group="priority",
+        )
         session.add(student)
         session.flush()
         case = Case(student_id=student.id, risk_level="watch", status="open", opened_at=datetime(2026, 10, 1))
         session.add(case)
         session.flush()
-        session.add(SessionNote(case_id=case.id, counselor_id=counselor.id, held_at=datetime(2026, 10, 2, 10), content=f"{MARK} 상담 내용"))
+        session.add(
+            SessionNote(
+                case_id=case.id,
+                counselor_id=counselor.id,
+                held_at=datetime(2026, 10, 2, 10),
+                content=f"{MARK} 상담 내용",
+            )
+        )
         session.commit()
     engine.dispose()
     return path
@@ -68,7 +83,15 @@ def made_files(folder: Path) -> list[Path]:
     return sorted(folder.glob("*.inbak")) if folder.is_dir() else []
 
 
-def fake_backup(folder: Path, at: datetime, mine: bool = True, kind: str = "백업", db: str = "test", suffix: str = "", made_by: str = "auto") -> Path:
+def fake_backup(
+    folder: Path,
+    at: datetime,
+    mine: bool = True,
+    kind: str = "백업",
+    db: str = "test",
+    suffix: str = "",
+    made_by: str = "auto",
+) -> Path:
     """헤더만 있는 백업 파일(내용은 DB가 아니다)."""
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"이음노트-{kind}-{db}-{at:%Y%m%d-%H%M%S}{suffix}.inbak"
@@ -83,11 +106,21 @@ def other_key_token(data: bytes, aad: str) -> str:
 
 def test_sealed_file_round_trips_and_binds_the_header(client, tmp_path):
     data = (tmp_path / "test.db").read_bytes()
-    meta = {"made": "2026-10-29T09:02:13", "db": "test.db", "step": "e1f2a3b4c5d6", "kind": "manual", "bytes": len(data)}
+    meta = {
+        "made": "2026-10-29T09:02:13",
+        "db": "test.db",
+        "step": "e1f2a3b4c5d6",
+        "kind": "manual",
+        "bytes": len(data),
+    }
     blob = backup_format.seal(data, meta)
     head = backup_format.read_head(blob)
-    assert blob[:8] == backup_format.MAGIC and blob[8] == 1 and blob[9] == 1 and head.key_id == backup_format.KEY_ID
-    assert len(blob) == head.size + len(data) + backup_format.TAG_BYTES and head.meta == meta
+    assert blob[:8] == backup_format.MAGIC
+    assert blob[8] == 1
+    assert blob[9] == 1
+    assert head.key_id == backup_format.KEY_ID
+    assert len(blob) == head.size + len(data) + backup_format.TAG_BYTES
+    assert head.meta == meta
     assert backup_format.open_sealed(blob) == (meta, data)
     assert backup_format.seal(data, meta) != blob
 
@@ -96,27 +129,42 @@ def test_changed_cut_or_other_key_files_do_not_open(client, tmp_path):
     data = (tmp_path / "test.db").read_bytes()
     blob = backup_format.seal(data, {"db": "test.db"})
     head = backup_format.read_head(blob)
-    changed_meta = blob[:head.size - 2] + bytes([blob[head.size - 2] ^ 1]) + blob[head.size - 1:]
+    changed_meta = blob[: head.size - 2] + bytes([blob[head.size - 2] ^ 1]) + blob[head.size - 1 :]
     other_key = blob[:10] + bytes(8) + blob[18:]
     renamed = blob.replace(b"test.db", b"Test.db", 1)
-    cases = [(changed_meta, "손상"), (renamed, "손상"), (blob[:-1], "손상"), (blob + b"x", "손상"), (other_key, "다른 키"),
-             (b"SQLite format 3\x00" + data[16:], "백업 파일이 아닙니다"), (blob[:8] + bytes([2]) + blob[9:], "더 새 버전")]
+    cases = [
+        (changed_meta, "손상"),
+        (renamed, "손상"),
+        (blob[:-1], "손상"),
+        (blob + b"x", "손상"),
+        (other_key, "다른 키"),
+        (b"SQLite format 3\x00" + data[16:], "백업 파일이 아닙니다"),
+        (blob[:8] + bytes([2]) + blob[9:], "더 새 버전"),
+    ]
     for bad, words in cases:
         with pytest.raises(backup_format.BackupFileError) as caught:
             backup_format.open_sealed(bad)
-        assert words in str(caught.value) and caught.value.__context__ is None and caught.value.__cause__ is None
+        assert words in str(caught.value)
+        assert caught.value.__context__ is None
+        assert caught.value.__cause__ is None
     with pytest.raises(InvalidTag):
-        AESGCM(crypto.FIELD_KEY).decrypt(head.nonce, blob[head.size:], blob[:head.size])
+        AESGCM(crypto.FIELD_KEY).decrypt(head.nonce, blob[head.size :], blob[: head.size])
 
 
 def test_backup_file_holds_no_plaintext(client, tmp_path):
     path = small_db(tmp_path / "school" / "test.db")
     made = backups.run(path, "manual")
     source, sealed = path.read_bytes(), made.read_bytes()
-    assert "백업학생".encode("utf-8") in source and b"SQLite format 3" in source
-    assert "백업학생".encode("utf-8") not in sealed and b"SQLite format 3" not in sealed and MARK.encode("ascii") not in sealed
+    assert "백업학생".encode() in source
+    assert b"SQLite format 3" in source
+    assert "백업학생".encode() not in sealed
+    assert b"SQLite format 3" not in sealed
+    assert MARK.encode("ascii") not in sealed
     meta, plain = backup_format.open_sealed(sealed)
-    assert meta["db"] == "test.db" and meta["kind"] == "manual" and meta["step"] is None and meta["bytes"] == len(plain)
+    assert meta["db"] == "test.db"
+    assert meta["kind"] == "manual"
+    assert meta["step"] is None
+    assert meta["bytes"] == len(plain)
 
 
 def test_backup_writes_no_plaintext_file(client, tmp_path):
@@ -128,14 +176,18 @@ def test_backup_writes_no_plaintext_file(client, tmp_path):
     finally:
         _RECORDING[0] = False
     source = path.resolve().as_uri() + "?mode=rw"
-    assert ":memory:" in _OPENED and source in _OPENED
+    assert ":memory:" in _OPENED
+    assert source in _OPENED
     assert set(_OPENED) <= {":memory:", source}
     assert [item.name.endswith(".inbak") for item in (path.parent / "backups").iterdir()] == [True]
 
 
 def test_written_file_is_checked_before_it_gets_its_name(client, tmp_path, monkeypatch):
     path = small_db(tmp_path / "school" / "test.db")
-    old = [fake_backup(path.parent / "backups", now_kst() - timedelta(days=day)) for day in range(40, 39 - backups.KEEP_LAST_DAYS, -1)]
+    old = [
+        fake_backup(path.parent / "backups", now_kst() - timedelta(days=day))
+        for day in range(40, 39 - backups.KEEP_LAST_DAYS, -1)
+    ]
     original = backups._write_file
     monkeypatch.setattr(backups, "_write_file", lambda file, blob: original(file, blob[:-1] + bytes([blob[-1] ^ 1])))
     with pytest.raises(backups.BackupError) as caught:
@@ -151,7 +203,9 @@ def test_backup_while_another_connection_writes(client, tmp_path):
     def writer():
         con = sqlite3.connect(path)
         while not stop.is_set():
-            con.execute("INSERT INTO audit_logs (action, target_type, created_at) VALUES ('test', 'db', CURRENT_TIMESTAMP)")
+            con.execute(
+                "INSERT INTO audit_logs (action, target_type, created_at) VALUES ('test', 'db', CURRENT_TIMESTAMP)"
+            )
             con.commit()
             time.sleep(0.01)
         con.close()
@@ -166,7 +220,8 @@ def test_backup_while_another_connection_writes(client, tmp_path):
         thread.join()
     memory = sqlite3.connect(":memory:")
     memory.deserialize(backup_format.open_sealed(made.read_bytes())[1])
-    assert backups.integrity_problems(memory) == [] and memory.execute("SELECT COUNT(*) FROM audit_logs WHERE action = 'test'").fetchone()[0] > 0
+    assert backups.integrity_problems(memory) == []
+    assert memory.execute("SELECT COUNT(*) FROM audit_logs WHERE action = 'test'").fetchone()[0] > 0
     memory.close()
 
 
@@ -183,7 +238,8 @@ def test_db_held_by_another_program_gives_up(client, tmp_path, monkeypatch):
     finally:
         holder.execute("ROLLBACK")
         holder.close()
-    assert caught.value.kind == "busy_db" and "다른 프로그램" in caught.value.message
+    assert caught.value.kind == "busy_db"
+    assert "다른 프로그램" in caught.value.message
     assert made_files(path.parent / "backups") == []
 
 
@@ -191,12 +247,14 @@ def test_new_missing_odd_and_foreign_files(client, tmp_path):
     empty = tmp_path / "empty" / "new.db"
     empty.parent.mkdir()
     empty.touch()
-    assert backups.run(empty, "manual") is None and made_files(empty.parent / "backups") == []
+    assert backups.run(empty, "manual") is None
+    assert made_files(empty.parent / "backups") == []
 
     missing = tmp_path / "missing" / "gone.db"
     with pytest.raises(backups.BackupError) as caught:
         backups.run(missing, "manual")
-    assert caught.value.kind == "missing_db" and not missing.exists()
+    assert caught.value.kind == "missing_db"
+    assert not missing.exists()
 
     junk = tmp_path / "junk" / "junk.db"
     junk.parent.mkdir()
@@ -213,29 +271,41 @@ def test_new_missing_odd_and_foreign_files(client, tmp_path):
     memory.deserialize(backup_format.open_sealed(made.read_bytes())[1])
     assert memory.execute("SELECT name FROM students").fetchall() == [("백업학생",)]
     memory.close()
-    assert sorted(item.name for item in tmp_path.iterdir()) == sorted(["C# 공부 %41", "empty", "junk", "plain", "test.db"])
+    assert sorted(item.name for item in tmp_path.iterdir()) == sorted(
+        ["C# 공부 %41", "empty", "junk", "plain", "test.db"]
+    )
 
 
 def test_damaged_db_is_not_backed_up_and_older_backups_stay(client, tmp_path, monkeypatch):
     path = small_db(tmp_path / "school" / "test.db")
-    old = [fake_backup(path.parent / "backups", now_kst() - timedelta(days=day)) for day in range(40, 39 - backups.KEEP_LAST_DAYS, -1)]
-    monkeypatch.setattr(backups, "integrity_problems", lambda _connection: ["row 3 missing from index uq_students_seat"])
+    old = [
+        fake_backup(path.parent / "backups", now_kst() - timedelta(days=day))
+        for day in range(40, 39 - backups.KEEP_LAST_DAYS, -1)
+    ]
+    monkeypatch.setattr(
+        backups, "integrity_problems", lambda _connection: ["row 3 missing from index uq_students_seat"]
+    )
     with pytest.raises(backups.BackupError) as caught:
         backups.run(path, "manual")
     assert caught.value.kind == "db_check"
-    assert made_files(path.parent / "backups") == old and backups.status(path)["attention"] == "db"
+    assert made_files(path.parent / "backups") == old
+    assert backups.status(path)["attention"] == "db"
 
 
 def test_not_enough_disk_space(client, tmp_path, monkeypatch):
     path = small_db(tmp_path / "school" / "test.db")
-    monkeypatch.setattr(backups.shutil, "disk_usage", lambda _folder: shutil._ntuple_diskusage(10**9, 10**9 - 1000, 1000))
+    monkeypatch.setattr(
+        backups.shutil, "disk_usage", lambda _folder: shutil._ntuple_diskusage(10**9, 10**9 - 1000, 1000)
+    )
     with pytest.raises(backups.BackupError) as caught:
         backups.run(path, "manual")
-    assert caught.value.kind == "disk" and made_files(path.parent / "backups") == []
+    assert caught.value.kind == "disk"
+    assert made_files(path.parent / "backups") == []
 
 
 def test_backup_folder_rules(tmp_path, monkeypatch):
-    assert BACKUP_DIR == "" and os.environ.get("BACKUP_DIR") == ""
+    assert BACKUP_DIR == ""
+    assert os.environ.get("BACKUP_DIR") == ""
     db_file = tmp_path / "data" / "ieumnote.db"
     assert backups.folder_for(db_file) == tmp_path / "data" / "backups"
     monkeypatch.setattr(backups, "BACKUP_DIR", str(tmp_path / "usb"))
@@ -246,21 +316,37 @@ def test_backup_folder_rules(tmp_path, monkeypatch):
 
 def test_refusal_rules(monkeypatch):
     kinds = {"C:\\": 3, "Z:\\": backups.DRIVE_REMOTE, "Q:\\": backups.DRIVE_NO_ROOT_DIR}
-    places = backups.Places(sync_roots=[("OneDrive", "C:\\Users\\u\\OneDrive"), ("Dropbox", "D:\\Dropbox"), ("Google Drive", "G:\\")],
-                            drive_type=lambda root: kinds.get(root, 3),
-                            mounts=[("/", "ext4"), ("/mnt/nas", "cifs"), ("/srv/rclone", "fuse.rclone"), ("/var/lib/ieumnote", "ext4")])
-    refused = [("C:\\Users\\u\\OneDrive\\backups", "OneDrive"), ("D:\\Dropbox\\x", "Dropbox"), ("G:\\내 드라이브\\b", "Google Drive"),
-               ("C:\\My Drive\\b", "Google Drive"), ("\\\\nas\\share\\b", "네트워크 폴더"), ("\\\\?\\UNC\\nas\\share\\b", "네트워크 폴더"),
-               ("Z:\\backups", "네트워크 폴더"), ("/mnt/nas/backups", "네트워크 폴더"), ("/srv/rclone/b", "네트워크 폴더")]
+    places = backups.Places(
+        sync_roots=[("OneDrive", "C:\\Users\\u\\OneDrive"), ("Dropbox", "D:\\Dropbox"), ("Google Drive", "G:\\")],
+        drive_type=lambda root: kinds.get(root, 3),
+        mounts=[("/", "ext4"), ("/mnt/nas", "cifs"), ("/srv/rclone", "fuse.rclone"), ("/var/lib/ieumnote", "ext4")],
+    )
+    refused = [
+        ("C:\\Users\\u\\OneDrive\\backups", "OneDrive"),
+        ("D:\\Dropbox\\x", "Dropbox"),
+        ("G:\\내 드라이브\\b", "Google Drive"),
+        ("C:\\My Drive\\b", "Google Drive"),
+        ("\\\\nas\\share\\b", "네트워크 폴더"),
+        ("\\\\?\\UNC\\nas\\share\\b", "네트워크 폴더"),
+        ("Z:\\backups", "네트워크 폴더"),
+        ("/mnt/nas/backups", "네트워크 폴더"),
+        ("/srv/rclone/b", "네트워크 폴더"),
+    ]
     for path, where in refused:
         assert backups.refused(path, places) == ("refused", where), path
     assert backups.refused("Q:\\backups", places) == ("missing_drive", "")
     for shared in ("E:\\Shared drives\\상담실\\backups", "E:\\공유 드라이브\\상담실", "E:\\다른 컴퓨터\\노트북"):
         assert backups.refused(shared, places) == ("refused", "Google Drive"), shared
     monkeypatch.setenv("USERNAME", "counselor")
-    assert backups._mount_root("G") == "G:\\" and backups._mount_root(" G: ") == "G:\\"
+    assert backups._mount_root("G") == "G:\\"
+    assert backups._mount_root(" G: ") == "G:\\"
     assert backups._mount_root("C:\\Users\\%USERNAME%\\GoogleDrive") == "C:\\Users\\counselor\\GoogleDrive"
-    for path in ("C:\\Users\\u\\Documents\\backups", "C:\\Users\\u\\OneDriveOld\\b", "/var/lib/ieumnote/backups", "E:\\usb"):
+    for path in (
+        "C:\\Users\\u\\Documents\\backups",
+        "C:\\Users\\u\\OneDriveOld\\b",
+        "/var/lib/ieumnote/backups",
+        "E:\\usb",
+    ):
         assert backups.refused(path, places) is None, path
     if os.name == "nt":
         assert backups.refused("c:\\users\\U\\onedrive\\b", places) == ("refused", "OneDrive")
@@ -274,7 +360,9 @@ def test_refusal_reaches_the_default_folder_and_links(client, tmp_path, monkeypa
     monkeypatch.setenv("OneDrive", str(onedrive))
     with pytest.raises(backups.BackupError) as caught:
         backups.run(path, "manual")
-    assert caught.value.kind == "refused" and "OneDrive" in caught.value.message and str(tmp_path) not in caught.value.message
+    assert caught.value.kind == "refused"
+    assert "OneDrive" in caught.value.message
+    assert str(tmp_path) not in caught.value.message
     assert not (onedrive / "school" / "backups").exists()
 
     outside = small_db(tmp_path / "plain" / "test.db")
@@ -282,13 +370,15 @@ def test_refusal_reaches_the_default_folder_and_links(client, tmp_path, monkeypa
     target.mkdir()
     if os.name == "nt":
         import _winapi
+
         _winapi.CreateJunction(str(target), str(link))
     else:
         os.symlink(target, link)
     monkeypatch.setattr(backups, "BACKUP_DIR", str(link))
     with pytest.raises(backups.BackupError) as caught:
         backups.run(outside, "manual")
-    assert caught.value.kind == "refused" and made_files(target) == []
+    assert caught.value.kind == "refused"
+    assert made_files(target) == []
 
 
 def test_pruning_by_day(tmp_path):
@@ -299,8 +389,10 @@ def test_pruning_by_day(tmp_path):
     pre_restore = fake_backup(busy, datetime(2026, 10, 27, 15), kind="복구전")
     backups.prune(busy, "test", now)
     left = {item.name for item in busy.iterdir()}
-    assert {item.name for item in autos} <= left and pre_restore.name in left
-    assert {item.name for item in manuals[-10:]} <= left and len(left) == 14 + 10 + 1
+    assert {item.name for item in autos} <= left
+    assert pre_restore.name in left
+    assert {item.name for item in manuals[-10:]} <= left
+    assert len(left) == 14 + 10 + 1
 
     one_day = tmp_path / "one_day"
     morning = fake_backup(one_day, datetime(2026, 10, 28, 8, 30))
@@ -318,19 +410,26 @@ def test_pruning_by_day(tmp_path):
     assert {item.name for item in holiday.iterdir()} == {item.name for item in before[1:] + today + [ahead]}
 
     other = tmp_path / "other"
-    kept = [fake_backup(other, datetime(2026, 9, 1, 9), mine=False),
-            fake_backup(other, datetime(2026, 9, 1, 9), db="bulk"),
-            fake_backup(other, datetime(2026, 9, 1, 9), suffix=" (복사본)"),
-            fake_backup(other, datetime(2026, 9, 1, 9), kind="복구전", mine=False)]
+    kept = [
+        fake_backup(other, datetime(2026, 9, 1, 9), mine=False),
+        fake_backup(other, datetime(2026, 9, 1, 9), db="bulk"),
+        fake_backup(other, datetime(2026, 9, 1, 9), suffix=" (복사본)"),
+        fake_backup(other, datetime(2026, 9, 1, 9), kind="복구전", mine=False),
+    ]
     recent = [fake_backup(other, datetime(2026, 10, day, 9)) for day in range(30 - backups.KEEP_LAST_DAYS, 30)]
     old_pre = fake_backup(other, datetime(2026, 9, 1, 9), kind="복구전")
     old_command = fake_backup(other, datetime(2026, 10, 2, 9), made_by="command")
-    old_temp, fresh_temp = other / ".이음노트-백업-test-20261029-090000.inbak.123.tmp", other / ".이음노트-백업-test-20261029-100000.inbak.456.tmp"
+    old_temp, fresh_temp = (
+        other / ".이음노트-백업-test-20261029-090000.inbak.123.tmp",
+        other / ".이음노트-백업-test-20261029-100000.inbak.456.tmp",
+    )
     old_temp.write_bytes(b"x")
     fresh_temp.write_bytes(b"x")
     os.utime(old_temp, (time.time() - 7200, time.time() - 7200))
     backups.prune(other, "test", now)
-    assert {item.name for item in other.iterdir()} == {item.name for item in kept + recent + [old_pre]} | {fresh_temp.name}
+    assert {item.name for item in other.iterdir()} == {item.name for item in kept + recent + [old_pre]} | {
+        fresh_temp.name
+    }
     assert not old_command.exists()
 
 
@@ -346,10 +445,18 @@ def test_today_uses_the_korean_date_and_only_this_key(tmp_path):
 
 def test_status_line_values(client, tmp_path, monkeypatch):
     path = small_db(tmp_path / "school" / "test.db")
-    assert backups.status(path) == {"last_at": None, "running": False, "failed_at": None, "failure": None, "attention": None}
+    assert backups.status(path) == {
+        "last_at": None,
+        "running": False,
+        "failed_at": None,
+        "failure": None,
+        "attention": None,
+    }
     backups.run(path, "manual")
     first = backups.status(path)
-    assert first["last_at"] is not None and first["attention"] is None and first["failure"] is None
+    assert first["last_at"] is not None
+    assert first["attention"] is None
+    assert first["failure"] is None
     monkeypatch.setattr(backups, "DEADLINE_SECONDS", 0)
     time.sleep(1.1)
     holder = sqlite3.connect(path, isolation_level=None)
@@ -359,31 +466,39 @@ def test_status_line_values(client, tmp_path, monkeypatch):
     holder.execute("ROLLBACK")
     holder.close()
     failed = backups.status(path)
-    assert failed["attention"] == "backup" and failed["failure"].startswith("다른 프로그램") and failed["last_at"] == first["last_at"]
+    assert failed["attention"] == "backup"
+    assert failed["failure"].startswith("다른 프로그램")
+    assert failed["last_at"] == first["last_at"]
     same_second = fake_backup(path.parent / "backups", failed["failed_at"])
     assert backups.status(path)["failure"] is not None
     same_second.unlink()
     elsewhere = fake_backup(path.parent / "backups", failed["failed_at"] + timedelta(seconds=1))
-    assert backups.status(path)["failure"] is None and backups.status(path)["attention"] is None
+    assert backups.status(path)["failure"] is None
+    assert backups.status(path)["attention"] is None
     elsewhere.unlink()
     monkeypatch.setattr(backups, "DEADLINE_SECONDS", 30)
     time.sleep(1.1)
     backups.run(path, "manual")
-    assert backups.status(path)["attention"] is None and backups.status(path)["failure"] is None
+    assert backups.status(path)["attention"] is None
+    assert backups.status(path)["failure"] is None
 
     stale = tmp_path / "stale" / "test.db"
     stale.parent.mkdir()
     fake_backup(stale.parent / "backups", now_kst() - timedelta(days=3))
     assert backups.status(stale)["attention"] == "backup"
     backups.mark_pending(stale)
-    assert backups.status(stale)["attention"] is None and backups.status(stale)["running"] is True
+    assert backups.status(stale)["attention"] is None
+    assert backups.status(stale)["running"] is True
 
 
 def test_two_backups_in_the_same_second_keep_both(client, tmp_path, monkeypatch):
     path = small_db(tmp_path / "school" / "test.db")
     monkeypatch.setattr(backups, "now_kst", lambda: datetime(2026, 10, 29, 9, 2, 13))
     first, second = backups.run(path, "auto"), backups.run(path, "manual")
-    assert [first.name, second.name] == ["이음노트-백업-test-20261029-090213.inbak", "이음노트-백업-test-20261029-090213-2.inbak"]
+    assert [first.name, second.name] == [
+        "이음노트-백업-test-20261029-090213.inbak",
+        "이음노트-백업-test-20261029-090213-2.inbak",
+    ]
     assert [backup_format.open_sealed(item.read_bytes())[0]["kind"] for item in (first, second)] == ["auto", "manual"]
     assert backups.newest(path.parent / "backups", "test").path == second
 
@@ -411,7 +526,8 @@ def test_short_lock_on_windows_and_write_errors(client, tmp_path, monkeypatch):
         real_rename(source, target)
 
     monkeypatch.setattr(backups.os, "rename", held_twice)
-    assert backups.run(path, "manual") is not None and len(attempts) == (3 if os.name == "nt" else 0)
+    assert backups.run(path, "manual") is not None
+    assert len(attempts) == (3 if os.name == "nt" else 0)
     monkeypatch.setattr(backups.os, "rename", real_rename)
 
     def half_written(file, blob):
@@ -421,15 +537,19 @@ def test_short_lock_on_windows_and_write_errors(client, tmp_path, monkeypatch):
     monkeypatch.setattr(backups, "_write_file", half_written)
     with pytest.raises(backups.BackupError) as caught:
         backups.run(path, "manual")
-    assert caught.value.kind == "write" and list((path.parent / "backups").glob(".*.tmp")) == []
+    assert caught.value.kind == "write"
+    assert list((path.parent / "backups").glob(".*.tmp")) == []
 
 
 def test_future_dated_backup_does_not_hide_problems(client, tmp_path, monkeypatch):
     path = small_db(tmp_path / "school" / "test.db")
     fake_backup(path.parent / "backups", now_kst() - timedelta(days=3))
     fake_backup(path.parent / "backups", now_kst() + timedelta(days=30))
-    assert backups.status(path)["attention"] == "backup" and backups.status(path)["last_at"] < now_kst()
-    monkeypatch.setattr(backups.shutil, "disk_usage", lambda _folder: shutil._ntuple_diskusage(10**9, 10**9 - 1000, 1000))
+    assert backups.status(path)["attention"] == "backup"
+    assert backups.status(path)["last_at"] < now_kst()
+    monkeypatch.setattr(
+        backups.shutil, "disk_usage", lambda _folder: shutil._ntuple_diskusage(10**9, 10**9 - 1000, 1000)
+    )
     with pytest.raises(backups.BackupError):
         backups.run(path, "manual")
     assert backups.status(path)["failure"] == backups.MESSAGES["disk"]
@@ -440,19 +560,27 @@ def test_usb_backup_folder(client, tmp_path, monkeypatch):
     usb = tmp_path / "usb" / "이음노트백업"
     monkeypatch.setattr(backups, "BACKUP_DIR", str(usb))
     shown = backups.status(path)
-    assert shown["attention"] == "backup" and shown["failure"] == backups.MESSAGES["missing_drive"]
+    assert shown["attention"] == "backup"
+    assert shown["failure"] == backups.MESSAGES["missing_drive"]
     with pytest.raises(backups.BackupError) as caught:
         backups.run(path, "auto")
-    assert caught.value.kind == "missing_drive" and not usb.exists()
+    assert caught.value.kind == "missing_drive"
+    assert not usb.exists()
     usb.mkdir(parents=True)
-    assert backups.status(path)["failure"] is None and backups.status(path)["attention"] is None
+    assert backups.status(path)["failure"] is None
+    assert backups.status(path)["attention"] is None
     monkeypatch.setattr(backups, "_same_volume", lambda _folder, _db_file: False)
-    monkeypatch.setattr(backups.shutil, "disk_usage", lambda _folder: shutil._ntuple_diskusage(10**9, 10**9 - 150 * 2**20, 150 * 2**20))
+    monkeypatch.setattr(
+        backups.shutil, "disk_usage", lambda _folder: shutil._ntuple_diskusage(10**9, 10**9 - 150 * 2**20, 150 * 2**20)
+    )
     made = backups.run(path, "manual")
-    assert made.parent == usb and backups.status(path)["attention"] is None
+    assert made.parent == usb
+    assert backups.status(path)["attention"] is None
     shutil.rmtree(usb)
     shown = backups.status(path)
-    assert shown["attention"] == "backup" and shown["last_at"] is None and shown["failure"] == backups.MESSAGES["missing_drive"]
+    assert shown["attention"] == "backup"
+    assert shown["last_at"] is None
+    assert shown["failure"] == backups.MESSAGES["missing_drive"]
     usb.mkdir(parents=True)
     monkeypatch.setattr(backups, "_same_volume", lambda _folder, _db_file: True)
     with pytest.raises(backups.BackupError) as caught:
@@ -464,15 +592,21 @@ def test_db_problems_come_before_folder_problems(client, tmp_path, monkeypatch):
     path = small_db(tmp_path / "school" / "test.db")
     monkeypatch.setattr(backups, "BACKUP_DIR", str(tmp_path / "usb"))
     real_check = backups.integrity_problems
-    monkeypatch.setattr(backups, "integrity_problems", lambda _connection: ["row 3 missing from index uq_students_seat"])
+    monkeypatch.setattr(
+        backups, "integrity_problems", lambda _connection: ["row 3 missing from index uq_students_seat"]
+    )
     with pytest.raises(backups.BackupError) as caught:
         backups.run(path, "auto")
-    assert caught.value.kind == "db_check" and backups.status(path)["attention"] == "db"
+    assert caught.value.kind == "db_check"
+    assert backups.status(path)["attention"] == "db"
     monkeypatch.setattr(backups, "integrity_problems", real_check)
     monkeypatch.setattr(backups, "BACKUP_DIR", "")
     cut = small_db(tmp_path / "cut" / "test.db")
     with closing(sqlite3.connect(cut)) as con, con:
-        con.executemany("INSERT INTO audit_logs (action, target_type, detail, created_at) VALUES ('view_case', 'case', ?, CURRENT_TIMESTAMP)", [("x" * 150,)] * 300)
+        con.executemany(
+            "INSERT INTO audit_logs (action, target_type, detail, created_at) VALUES ('view_case', 'case', ?, CURRENT_TIMESTAMP)",
+            [("x" * 150,)] * 300,
+        )
     data = cut.read_bytes()
     cut.write_bytes(data[: len(data) // 2])
     with pytest.raises(backups.BackupError) as caught:
@@ -522,9 +656,11 @@ def test_unexpected_error_is_one_line_for_the_counselor(client, login_as, monkey
     headers = login_as("test@school.kr")
     monkeypatch.setattr(backups, "snapshot", lambda _db_file: 1 / 0)
     pressed = client.post("/api/backup", headers=headers)
-    assert pressed.status_code == 503 and pressed.json()["detail"] == backups.MESSAGES["unexpected"]
+    assert pressed.status_code == 503
+    assert pressed.json()["detail"] == backups.MESSAGES["unexpected"]
     shown = client.get("/api/backup", headers=headers).json()
-    assert shown["attention"] == "backup" and shown["failure"] == backups.MESSAGES["unexpected"]
+    assert shown["attention"] == "backup"
+    assert shown["failure"] == backups.MESSAGES["unexpected"]
 
 
 def test_unlistable_folder_does_not_break_status(client, tmp_path, monkeypatch):
@@ -536,7 +672,9 @@ def test_unlistable_folder_does_not_break_status(client, tmp_path, monkeypatch):
 
     monkeypatch.setattr(Path, "iterdir", denied)
     shown = backups.status(path)
-    assert shown["attention"] == "backup" and shown["failure"] == backups.MESSAGES["folder"] and shown["last_at"] is None
+    assert shown["attention"] == "backup"
+    assert shown["failure"] == backups.MESSAGES["folder"]
+    assert shown["last_at"] is None
     assert backups.run(path, "manual") is not None
     made = len(made_files(path.parent / "backups"))
     for _hour in range(3):
@@ -547,7 +685,8 @@ def test_unlistable_folder_does_not_break_status(client, tmp_path, monkeypatch):
 def test_quoted_backup_dir_stops_with_a_hint(client):
     env = {**os.environ, "BACKUP_DIR": "E:\x08ackups", "PYTHONIOENCODING": "utf-8"}
     done = subprocess.run([sys.executable, "-c", "import app.core.config"], cwd=BACKEND, env=env, capture_output=True)
-    assert done.returncode != 0 and "따옴표" in done.stderr.decode("utf-8")
+    assert done.returncode != 0
+    assert "따옴표" in done.stderr.decode("utf-8")
 
 
 def test_api_status_and_back_up_now(client, login_as, tmp_path):
@@ -556,17 +695,30 @@ def test_api_status_and_back_up_now(client, login_as, tmp_path):
     assert client.get("/api/backup").status_code == 401
     headers = login_as("test@school.kr")
     status_line = client.get("/api/backup", headers=headers)
-    assert status_line.status_code == 200 and status_line.json() == {"last_at": None, "running": False, "failed_at": None, "failure": None, "attention": None}
+    assert status_line.status_code == 200
+    assert status_line.json() == {
+        "last_at": None,
+        "running": False,
+        "failed_at": None,
+        "failure": None,
+        "attention": None,
+    }
     path = tmp_path / "test.db"
     assert raw(path, "SELECT COUNT(*) FROM audit_logs WHERE target_type = 'db'") == [(0,)]
 
     made = client.post("/api/backup", headers=headers)
-    assert made.status_code == 200 and made.json()["last_at"] is not None and made.json()["attention"] is None
-    assert str(tmp_path) not in made.text and ".inbak" not in made.text
+    assert made.status_code == 200
+    assert made.json()["last_at"] is not None
+    assert made.json()["attention"] is None
+    assert str(tmp_path) not in made.text
+    assert ".inbak" not in made.text
     files = made_files(tmp_path / "backups")
-    assert len(files) == 1 and files[0].name.startswith("이음노트-백업-test-")
+    assert len(files) == 1
+    assert files[0].name.startswith("이음노트-백업-test-")
     me = raw(path, "SELECT id FROM counselors WHERE email = 'test@school.kr'")[0][0]
-    assert raw(path, "SELECT counselor_id, target_type, detail FROM audit_logs WHERE action = 'backup'") == [(me, "db", f"수동, {files[0].name}")]
+    assert raw(path, "SELECT counselor_id, target_type, detail FROM audit_logs WHERE action = 'backup'") == [
+        (me, "db", f"수동, {files[0].name}")
+    ]
     assert (sorted(repo_backups.iterdir()) if repo_backups.is_dir() else None) == before
 
 
@@ -578,12 +730,15 @@ def test_header_polling_carries_the_backup_mark(client, login_as, tmp_path, monk
     monkeypatch.setattr(backups, "BACKUP_DIR", str(tmp_path / "usb"))
     assert poll() == "backup"
     monkeypatch.setattr(backups, "BACKUP_DIR", "")
-    monkeypatch.setattr(backups, "integrity_problems", lambda _connection: ["row 3 missing from index uq_students_seat"])
+    monkeypatch.setattr(
+        backups, "integrity_problems", lambda _connection: ["row 3 missing from index uq_students_seat"]
+    )
     assert client.post("/api/backup", headers=headers).status_code == 503
     assert poll() == "db"
     monkeypatch.setattr(backups, "status", lambda _db_file: 1 / 0)
     response = client.get("/api/alerts/pending", headers=headers)
-    assert response.status_code == 200 and response.json()["backup_attention"] == "backup"
+    assert response.status_code == 200
+    assert response.json()["backup_attention"] == "backup"
 
     def slow_status(db_file):
         time.sleep(3)
@@ -592,7 +747,9 @@ def test_header_polling_carries_the_backup_mark(client, login_as, tmp_path, monk
     monkeypatch.setattr(backups, "status", slow_status)
     started = time.monotonic()
     response = client.get("/api/alerts/pending", headers=headers)
-    assert response.status_code == 200 and time.monotonic() - started < 2 and response.json()["unacked"] == 0
+    assert response.status_code == 200
+    assert time.monotonic() - started < 2
+    assert response.json()["unacked"] == 0
 
 
 def test_unresolvable_folder_path_is_a_folder_problem(client, tmp_path, monkeypatch):
@@ -603,14 +760,17 @@ def test_unresolvable_folder_path_is_a_folder_problem(client, tmp_path, monkeypa
 
     monkeypatch.setattr(backups.os.path, "realpath", broken)
     shown = backups.status(path)
-    assert shown["attention"] == "backup" and shown["failure"] == backups.MESSAGES["folder"]
+    assert shown["attention"] == "backup"
+    assert shown["failure"] == backups.MESSAGES["folder"]
 
 
 def test_mark_right_after_a_failure_does_not_wait_for_a_slow_folder(client, login_as, monkeypatch):
     headers = login_as("test@school.kr")
     poll = lambda: client.get("/api/alerts/pending", headers=headers).json()["backup_attention"]
     assert poll() is None
-    monkeypatch.setattr(backups.shutil, "disk_usage", lambda _folder: shutil._ntuple_diskusage(10**9, 10**9 - 1000, 1000))
+    monkeypatch.setattr(
+        backups.shutil, "disk_usage", lambda _folder: shutil._ntuple_diskusage(10**9, 10**9 - 1000, 1000)
+    )
     assert client.post("/api/backup", headers=headers).status_code == 503
 
     def slow_status(db_file):
@@ -619,30 +779,38 @@ def test_mark_right_after_a_failure_does_not_wait_for_a_slow_folder(client, logi
 
     monkeypatch.setattr(backups, "status", slow_status)
     started = time.monotonic()
-    assert poll() == "backup" and time.monotonic() - started < 2
+    assert poll() == "backup"
+    assert time.monotonic() - started < 2
 
 
 def test_restart_keeps_the_db_problem_line(client, tmp_path, monkeypatch):
     path = small_db(tmp_path / "school" / "test.db")
     backups.run(path, "auto")
-    monkeypatch.setattr(backups, "integrity_problems", lambda _connection: ["row 3 missing from index uq_students_seat"])
+    monkeypatch.setattr(
+        backups, "integrity_problems", lambda _connection: ["row 3 missing from index uq_students_seat"]
+    )
     with pytest.raises(backups.BackupError):
         backups.run(path, "manual")
     assert backups.status(path)["attention"] == "db"
     backups._state.pop(str(path), None)
     backups.mark_pending(path)
     backups.daily_once(path)
-    assert backups.status(path)["attention"] == "db" and len(made_files(path.parent / "backups")) == 1
+    assert backups.status(path)["attention"] == "db"
+    assert len(made_files(path.parent / "backups")) == 1
 
 
 def test_api_busy_and_refused_folder(client, login_as, tmp_path, monkeypatch):
     headers = login_as("test@school.kr")
     with backups._lock:
         busy = client.post("/api/backup", headers=headers)
-    assert busy.status_code == 409 and busy.json()["detail"] == "백업 중입니다. 잠시 뒤 다시 눌러 주세요."
+    assert busy.status_code == 409
+    assert busy.json()["detail"] == "백업 중입니다. 잠시 뒤 다시 눌러 주세요."
     monkeypatch.setattr(backups, "BACKUP_DIR", "\\\\nas\\share\\ieumnote")
     refused = client.post("/api/backup", headers=headers)
-    assert refused.status_code == 503 and refused.json()["detail"] == "백업 폴더가 네트워크 폴더 안이라 쓰지 않았습니다. 이음노트 담당자에게 알려 주세요."
+    assert refused.status_code == 503
+    assert (
+        refused.json()["detail"] == "백업 폴더가 네트워크 폴더 안이라 쓰지 않았습니다. 이음노트 담당자에게 알려 주세요."
+    )
     assert client.get("/api/backup", headers=headers).json()["attention"] == "backup"
 
 
@@ -664,7 +832,9 @@ def test_daily_backup_when_the_server_starts(client, tmp_path, monkeypatch):
     with TestClient(main.app):
         assert wait_until(lambda: made_files(tmp_path / "backups") and not backups.status(db_file)["running"])
     assert len(made_files(tmp_path / "backups")) == 1
-    assert [row[0].split(", ")[0] for row in raw(path, "SELECT detail FROM audit_logs WHERE action = 'backup'")] == ["자동"]
+    assert [row[0].split(", ")[0] for row in raw(path, "SELECT detail FROM audit_logs WHERE action = 'backup'")] == [
+        "자동"
+    ]
     assert raw(path, "SELECT counselor_id FROM audit_logs WHERE action = 'backup'") == [(None,)]
     with TestClient(main.app):
         assert wait_until(lambda: not backups.status(db_file)["running"])
@@ -685,7 +855,9 @@ def test_no_backup_when_the_startup_check_stops(tmp_path, monkeypatch):
     engine = make_engine(f"sqlite:///{path}")
     Base.metadata.create_all(engine)
     with sqlite3.connect(path) as con:
-        con.execute("INSERT INTO students (name, school_year, grade, class_no, number, suicide_risk) VALUES ('가', 2026, 1, 1, 1, 0)")
+        con.execute(
+            "INSERT INTO students (name, school_year, grade, class_no, number, suicide_risk) VALUES ('가', 2026, 1, 1, 1, 0)"
+        )
     monkeypatch.setattr(main, "engine", engine)
     with pytest.raises(RuntimeError, match="마이그레이션 전"):
         with TestClient(main.app):
@@ -704,7 +876,9 @@ def test_second_server_on_the_same_db_does_not_start(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "engine", engine)
     monkeypatch.setattr(server_lock, "SERVER_WAIT", 0.3)
     with TestClient(main.app):
-        with pytest.raises(RuntimeError, match=rf"이 DB로 켜진 서버가 이미 있거나 복구 중입니다\(서버 PID {os.getpid()}, "):
+        with pytest.raises(
+            RuntimeError, match=rf"이 DB로 켜진 서버가 이미 있거나 복구 중입니다\(서버 PID {os.getpid()}, "
+        ):
             with TestClient(main.app):
                 pass
     lock = server_lock.hold(path)
@@ -734,7 +908,10 @@ def test_server_locks_before_it_opens_the_db(tmp_path, monkeypatch):
         before = tmp_path / "before.db"
         plain = make_engine(f"sqlite:///{before}")
         Base.metadata.create_all(plain)
-        raw(before, "INSERT INTO students (name, school_year, grade, class_no, number, suicide_risk) VALUES ('가', 2026, 1, 1, 1, 0)")
+        raw(
+            before,
+            "INSERT INTO students (name, school_year, grade, class_no, number, suicide_risk) VALUES ('가', 2026, 1, 1, 1, 0)",
+        )
         monkeypatch.setattr(main, "engine", plain)
         held = server_lock.hold(before, role="복구")
         try:
@@ -782,7 +959,13 @@ def test_linux_lock_does_not_wait(tmp_path, monkeypatch):
             raise BlockingIOError
 
     monkeypatch.setitem(sys.modules, "fcntl", types.SimpleNamespace(LOCK_EX=2, LOCK_NB=4, flock=flock))
-    monkeypatch.setattr(server_lock, "os", types.SimpleNamespace(**{**{name: getattr(os, name) for name in dir(os) if not name.startswith("__")}, "name": "posix"}))
+    monkeypatch.setattr(
+        server_lock,
+        "os",
+        types.SimpleNamespace(
+            **{**{name: getattr(os, name) for name in dir(os) if not name.startswith("__")}, "name": "posix"}
+        ),
+    )
     first = server_lock.hold(tmp_path / "x.db")
     with pytest.raises(server_lock.Held):
         server_lock.hold(tmp_path / "x.db")
@@ -797,7 +980,8 @@ def test_server_starts_without_a_lock_file_it_cannot_make(tmp_path, monkeypatch,
     monkeypatch.setattr(server_lock, "hold", lambda *_args, **_kwargs: None)
     with TestClient(main.app) as live:
         assert live.get("/api/health").status_code == 200
-    assert "서버 잠금 파일을 열지 못했습니다" in caplog.text and str(server_lock.lock_file(path)) in caplog.text
+    assert "서버 잠금 파일을 열지 못했습니다" in caplog.text
+    assert str(server_lock.lock_file(path)) in caplog.text
     engine.dispose()
 
 
@@ -808,7 +992,8 @@ def test_wrong_key_db_is_not_sealed_and_plain_db_is(client, tmp_path):
         con.execute("UPDATE cases SET risk_level = ?", (other_key_token(b'"watch"', "cases.risk_level"),))
     with pytest.raises(backups.BackupError) as caught:
         backups.run(path, "command")
-    assert caught.value.kind == "key" and made_files(path.parent / "backups") == []
+    assert caught.value.kind == "key"
+    assert made_files(path.parent / "backups") == []
 
     plain = small_db(tmp_path / "plain" / "test.db")
     with sqlite3.connect(plain) as con:
@@ -821,7 +1006,9 @@ def test_weekly_check_opens_the_newest_backup(client, tmp_path):
     path = small_db(tmp_path / "school" / "test.db")
     made = backups.run(path, "manual")
     assert backups.check_if_due(path) == "이상 없음"
-    assert raw(path, "SELECT detail FROM audit_logs WHERE action = 'check_backup'") == [(f"자동, {made.name}, 이상 없음",)]
+    assert raw(path, "SELECT detail FROM audit_logs WHERE action = 'check_backup'") == [
+        (f"자동, {made.name}, 이상 없음",)
+    ]
     assert backups.check_if_due(path) is None
     with sqlite3.connect(path) as con:
         con.execute("UPDATE audit_logs SET created_at = datetime('now', '-8 days') WHERE action = 'check_backup'")
@@ -842,45 +1029,68 @@ def test_weekly_check_reads_an_older_backup_and_keeps_its_failure(client, tmp_pa
     monkeypatch.setattr(backups, "now_kst", lambda: datetime(2027, 3, 3, 8, 0))
     backups.daily_once(path)
     rows = raw(path, "SELECT detail FROM audit_logs WHERE action = 'check_backup'")
-    assert len(rows) == 1 and yesterday.name in rows[0][0]
+    assert len(rows) == 1
+    assert yesterday.name in rows[0][0]
     blob = yesterday.read_bytes()
     yesterday.write_bytes(blob[:-1] + bytes([blob[-1] ^ 1]))
     with closing(sqlite3.connect(path)) as con, con:
         con.execute("DELETE FROM audit_logs WHERE action = 'check_backup'")
     assert "손상" in backups.check_if_due(path)
     backups.run(path, "manual")
-    assert backups.status(path)["attention"] == "backup" and backups.status(path)["failure"] == backups.MESSAGES["check"]
+    assert backups.status(path)["attention"] == "backup"
+    assert backups.status(path)["failure"] == backups.MESSAGES["check"]
     backups._state.pop(str(path), None)
     backups.mark_pending(path)
     assert backups.status(path)["failure"] == backups.MESSAGES["check"]
     assert backups.check_if_due(path) is None
     monkeypatch.setattr(backups, "now_kst", lambda: datetime(2027, 3, 4, 8, 0))
     with closing(sqlite3.connect(path)) as con, con:
-        con.execute("UPDATE audit_logs SET created_at = datetime('now', '-1 day', '-1 minute') WHERE action = 'check_backup'")
+        con.execute(
+            "UPDATE audit_logs SET created_at = datetime('now', '-1 day', '-1 minute') WHERE action = 'check_backup'"
+        )
     assert "손상" in backups.check_if_due(path)
-    assert yesterday.name in raw(path, "SELECT detail FROM audit_logs WHERE action = 'check_backup' ORDER BY id DESC LIMIT 1")[0][0]
+    assert (
+        yesterday.name
+        in raw(path, "SELECT detail FROM audit_logs WHERE action = 'check_backup' ORDER BY id DESC LIMIT 1")[0][0]
+    )
     with closing(sqlite3.connect(path)) as con, con:
-        con.execute("UPDATE audit_logs SET created_at = datetime('now', '-1 day', '-1 minute') WHERE action = 'check_backup'")
+        con.execute(
+            "UPDATE audit_logs SET created_at = datetime('now', '-1 day', '-1 minute') WHERE action = 'check_backup'"
+        )
     yesterday.unlink()
-    assert backups.check_if_due(path) == "이상 없음" and backups.status(path)["attention"] is None
+    assert backups.check_if_due(path) == "이상 없음"
+    assert backups.status(path)["attention"] is None
     with closing(sqlite3.connect(path)) as con, con:
         con.execute("UPDATE audit_logs SET created_at = datetime('now', '-8 days') WHERE action = 'check_backup'")
-        con.execute("INSERT INTO audit_logs (action, target_type, detail, created_at) VALUES ('check_backup', 'db', '자동 · x · 이상 없음', datetime('now', '+30 days'))")
+        con.execute(
+            "INSERT INTO audit_logs (action, target_type, detail, created_at) VALUES ('check_backup', 'db', '자동 · x · 이상 없음', datetime('now', '+30 days'))"
+        )
     assert backups.check_if_due(path) == "이상 없음"
 
 
 def test_backup_command(client, tmp_path):
     path = tmp_path / "test.db"
-    env = {**os.environ, "DATABASE_URL": f"sqlite:///{path.as_posix()}", "BACKUP_DIR": "", "PYTHONUTF8": "0", "PYTHONIOENCODING": "cp949"}
+    env = {
+        **os.environ,
+        "DATABASE_URL": f"sqlite:///{path.as_posix()}",
+        "BACKUP_DIR": "",
+        "PYTHONUTF8": "0",
+        "PYTHONIOENCODING": "cp949",
+    }
     done = subprocess.run([sys.executable, "-m", "app.backup"], cwd=BACKEND, env=env, capture_output=True)
     out = done.stdout.decode("cp949")
-    assert done.returncode == 0 and "백업했습니다" in out and str(path) in out and b"Error" not in done.stderr
+    assert done.returncode == 0
+    assert "백업했습니다" in out
+    assert str(path) in out
+    assert b"Error" not in done.stderr
     assert len(made_files(tmp_path / "backups")) == 1
     assert raw(path, "SELECT detail FROM audit_logs WHERE action = 'backup'")[0][0].startswith("명령, ")
     missing = tmp_path / "nope" / "missing.db"
     env["DATABASE_URL"] = f"sqlite:///{missing.as_posix()}"
     done = subprocess.run([sys.executable, "-m", "app.backup"], cwd=BACKEND, env=env, capture_output=True)
-    assert done.returncode == 1 and "DB 파일이 없습니다" in done.stdout.decode("cp949") and not missing.exists()
+    assert done.returncode == 1
+    assert "DB 파일이 없습니다" in done.stdout.decode("cp949")
+    assert not missing.exists()
 
 
 def test_backup_command_refuses_root(monkeypatch, capsys):
@@ -891,8 +1101,22 @@ def test_backup_command_refuses_root(monkeypatch, capsys):
 
 def test_monthly_report_shows_backup_rows(db):
     at = now_kst() - timedelta(hours=9)
-    db.add_all([AuditLog(action="backup", target_type="db", detail="자동 · 이음노트-백업-test-20261029-090000.inbak", created_at=at),
-                AuditLog(action="check_backup", target_type="db", detail="자동 · 이음노트-백업-test-20261029-090000.inbak · 실패: 손상", created_at=at)])
+    db.add_all(
+        [
+            AuditLog(
+                action="backup",
+                target_type="db",
+                detail="자동 · 이음노트-백업-test-20261029-090000.inbak",
+                created_at=at,
+            ),
+            AuditLog(
+                action="check_backup",
+                target_type="db",
+                detail="자동 · 이음노트-백업-test-20261029-090000.inbak · 실패: 손상",
+                created_at=at,
+            ),
+        ]
+    )
     db.commit()
     text = audit_report.report(db, f"{now_kst():%Y-%m}")
     assert "(자동, 명령): backup 1, check_backup 1" in text

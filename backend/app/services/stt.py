@@ -4,6 +4,7 @@
 서버가 꺼져 멈춘 변환은 다시 켤 때 대기열에 넣는다. 모델은 처음 변환할 때 불러온다.
 테스트에서는 ENGINE을 가짜로 바꾸고 INLINE=True로 그 자리에서 변환한다.
 """
+
 import importlib.util
 import io
 import logging
@@ -32,7 +33,16 @@ FLAG_COMPRESSION = 2.4
 MAX_SEGMENTS = 5000
 MAX_SEGMENT_CHARS = 2000
 _TYPED_SPEAKER = re.compile(r"^\s*(상담사|상담자|상|학생|내담자|내|보호자|기타)\s*[:：]\s*")
-_TYPED_SPEAKER_KEY = {"상담사": "counselor", "상담자": "counselor", "상": "counselor", "학생": "student", "내담자": "student", "내": "student", "보호자": "other", "기타": "other"}
+_TYPED_SPEAKER_KEY = {
+    "상담사": "counselor",
+    "상담자": "counselor",
+    "상": "counselor",
+    "학생": "student",
+    "내담자": "student",
+    "내": "student",
+    "보호자": "other",
+    "기타": "other",
+}
 
 INLINE = False  # 테스트용
 
@@ -44,6 +54,7 @@ class EngineError(Exception):
 def current_model() -> str:
     """쓰는 모델의 이름. 고른 모델이 없으면 STT_MODEL."""
     from . import engine
+
     try:
         if engine.selected_file().is_file():
             return engine.selected()["stt"]
@@ -65,14 +76,24 @@ def model_path() -> Path | None:
 def status() -> dict:
     """음성 인식의 상태. 쓸 수 없으면 reason에 해야 할 일을 적는다."""
     if TRIAL:  # 음성 인식 패키지가 약 270MB라 체험판에는 넣지 않았다
-        return {"available": False, "model": current_model(), "reason": "체험판에는 음성 인식을 넣지 않았습니다. 직접 입력으로 축어록을 써 볼 수 있습니다."}
+        return {
+            "available": False,
+            "model": current_model(),
+            "reason": "체험판에는 음성 인식을 넣지 않았습니다. 직접 입력으로 축어록을 써 볼 수 있습니다.",
+        }
     # 패키지가 있는지만 확인한다. import하면 모듈 수백 개를 읽느라 화면이 늦게 열린다
     if importlib.util.find_spec("faster_whisper") is None:
-        return {"available": False, "model": current_model(),
-                "reason": "음성 인식 패키지(faster-whisper)가 설치되지 않았습니다. backend 폴더에서 .venv\\Scripts\\python.exe -m pip install -r requirements-stt.txt 를 실행하세요."}
+        return {
+            "available": False,
+            "model": current_model(),
+            "reason": "음성 인식 패키지(faster-whisper)가 설치되지 않았습니다. backend 폴더에서 .venv\\Scripts\\python.exe -m pip install -r requirements-stt.txt 를 실행하세요.",
+        }
     if model_path() is None:
-        return {"available": False, "model": current_model(),
-                "reason": f"음성 인식 모델({current_model()})이 아직 없습니다. 설정의 음성 인식에서 모델을 다운로드하세요(개발 PC는 python -m app.stt_download)."}
+        return {
+            "available": False,
+            "model": current_model(),
+            "reason": f"음성 인식 모델({current_model()})이 아직 없습니다. 설정의 음성 인식에서 모델을 다운로드하세요(개발 PC는 python -m app.stt_download).",
+        }
     return {"available": True, "model": current_model(), "reason": None}
 
 
@@ -97,8 +118,11 @@ class WhisperEngine:
                 if path is None:
                     raise EngineError(status()["reason"])
                 from faster_whisper import WhisperModel
+
                 started = time.monotonic()
-                self._model = WhisperModel(str(path), device="cpu", compute_type="int8", cpu_threads=STT_THREADS, local_files_only=True)
+                self._model = WhisperModel(
+                    str(path), device="cpu", compute_type="int8", cpu_threads=STT_THREADS, local_files_only=True
+                )
                 self._name = name
                 log.info("음성 인식 모델을 올렸습니다: %s (%.1f초)", name, time.monotonic() - started)
             return self._model
@@ -106,16 +130,31 @@ class WhisperEngine:
     def transcribe(self, audio: bytes, on_progress) -> tuple[list[dict], float]:
         """음성을 변환한다. (발화 목록, 길이(초))를 돌려준다."""
         model = self._load()
-        segments, info = model.transcribe(io.BytesIO(audio), language=LANGUAGE, beam_size=5, vad_filter=True, condition_on_previous_text=False)
+        segments, info = model.transcribe(
+            io.BytesIO(audio), language=LANGUAGE, beam_size=5, vad_filter=True, condition_on_previous_text=False
+        )
         duration = float(info.duration or 0)
         rows: list[dict] = []
         for segment in segments:
             text = segment.text.strip()
             if not text:
                 continue
-            flagged = segment.avg_logprob < FLAG_LOGPROB or segment.no_speech_prob > FLAG_NO_SPEECH or segment.compression_ratio > FLAG_COMPRESSION
-            rows.append({"no": len(rows) + 1, "start": round(float(segment.start), 1), "end": round(float(segment.end), 1), "speaker": None,
-                         "text": text[:MAX_SEGMENT_CHARS], "flag": bool(flagged), "done": False})
+            flagged = (
+                segment.avg_logprob < FLAG_LOGPROB
+                or segment.no_speech_prob > FLAG_NO_SPEECH
+                or segment.compression_ratio > FLAG_COMPRESSION
+            )
+            rows.append(
+                {
+                    "no": len(rows) + 1,
+                    "start": round(float(segment.start), 1),
+                    "end": round(float(segment.end), 1),
+                    "speaker": None,
+                    "text": text[:MAX_SEGMENT_CHARS],
+                    "flag": bool(flagged),
+                    "done": False,
+                }
+            )
             if duration > 0:
                 on_progress(min(99, int(segment.end / duration * 100)))
             if len(rows) >= MAX_SEGMENTS:
@@ -137,10 +176,20 @@ def typed_segments(text: str) -> list[dict]:
         found = _TYPED_SPEAKER.match(line)
         if found:
             speaker = _TYPED_SPEAKER_KEY[found.group(1)]
-            line = line[found.end():].strip()
+            line = line[found.end() :].strip()
             if not line:
                 continue
-        rows.append({"no": len(rows) + 1, "start": None, "end": None, "speaker": speaker, "text": line[:MAX_SEGMENT_CHARS], "flag": False, "done": False})
+        rows.append(
+            {
+                "no": len(rows) + 1,
+                "start": None,
+                "end": None,
+                "speaker": speaker,
+                "text": line[:MAX_SEGMENT_CHARS],
+                "flag": False,
+                "done": False,
+            }
+        )
         if len(rows) >= MAX_SEGMENTS:
             break
     return rows
@@ -187,6 +236,7 @@ def _loop() -> None:
 def process(transcript_id: int) -> None:
     """작업 스레드에서 한 건을 변환한다."""
     from ..database import SessionLocal
+
     db = SessionLocal()
     try:
         run(db, transcript_id)
@@ -224,7 +274,13 @@ def run(db: Session, transcript_id: int) -> None:
     transcript.status, transcript.progress, transcript.error = "done", 100, None
     transcript.transcribed_at = now_kst()
     db.commit()
-    log.info("축어록 변환 끝: 축어록 %s, 발화 %d, %.0f초 음성을 %.0f초에", transcript_id, len(rows), duration, time.monotonic() - started)
+    log.info(
+        "축어록 변환 끝: 축어록 %s, 발화 %d, %.0f초 음성을 %.0f초에",
+        transcript_id,
+        len(rows),
+        duration,
+        time.monotonic() - started,
+    )
 
 
 def plain_reason(error: Exception) -> str:
@@ -245,13 +301,18 @@ def plain_reason(error: Exception) -> str:
 def requeue_pending(db: Session) -> int:
     """서버를 켤 때, 끝내지 못한 변환을 대기열에 다시 넣는다. 음성 파일이 없으면 failed."""
     count = 0
-    for transcript in db.query(Transcript).filter(Transcript.status.in_(("queued", "running"))).order_by(Transcript.id).all():
+    for transcript in (
+        db.query(Transcript).filter(Transcript.status.in_(("queued", "running"))).order_by(Transcript.id).all()
+    ):
         if audio_store.exists(transcript.audio_path):
             transcript.status, transcript.progress, transcript.error = "queued", 0, None
             _queue.put(transcript.id)
             count += 1
         else:
-            transcript.status, transcript.error = "failed", "서버가 꺼져 변환이 멈췄고 음성 파일이 없습니다. 다시 업로드해 주세요."
+            transcript.status, transcript.error = (
+                "failed",
+                "서버가 꺼져 변환이 멈췄고 음성 파일이 없습니다. 다시 업로드해 주세요.",
+            )
     db.commit()
     if count:
         log.info("멈췄던 축어록 변환 %d건을 다시 줄에 넣었습니다", count)
