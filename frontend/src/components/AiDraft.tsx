@@ -3,16 +3,15 @@ import { useState } from "react"
 import { ApiError, draftNote } from "../api"
 import type { DraftIn, DraftOut, NoteKind } from "../types"
 
-// AI 초안 (F13, 결정 83): 상세 일지 칸 아래 'AI 초안' 버튼과 초안 묶음. 적은 메모를 이 PC의 모델이 글로 정리한다 — 학생 이름은 서버가 가려 보내고,
-// '상세 일지에 넣기'를 누르기 전엔 어디에도 저장되지 않는다. 상담일지 양식(NoteForm — 고치기)과 일정 · 일지 양식(LogForm — 새로 쓰기)이 같이 쓴다.
-// 메모가 짧으면 서버가 422로 '메모를 몇 줄 적은 뒤'를 보낸다(AI는 적은 것을 정리할 뿐 새 사실을 만들지 않는다)
+// 상세 일지에 적은 메모를 이 PC의 모델이 글로 정리한다
+// 학생 이름은 서버가 가려서 보내고, '상세 일지에 넣기'를 누르기 전에는 어디에도 저장하지 않는다
 function AiDraft({ target, memo, kind, neisType, disabled, onApply }: {
-  target: Pick<DraftIn, "student_id" | "case_id" | "note_id"> // 누구의 초안인지 — 일지(고치기) · 케이스 · 학생 중 하나
+  target: Pick<DraftIn, "student_id" | "case_id" | "note_id"> // 일지, 케이스, 학생 중 하나
   memo: string // 상세 일지 칸에 적은 글
   kind: NoteKind
   neisType: string
-  disabled?: boolean // 저장 중이거나 학생을 아직 안 골랐을 때
-  onApply: (draft: DraftOut) => void // 양식이 칸에 넣는다 — 상세 일지는 바꾸고, 간결 일지는 비어 있을 때만. 다음 계획은 모델이 쓰지 않는다(상담사 몫)
+  disabled?: boolean
+  onApply: (draft: DraftOut) => void
 }) {
   const [draft, setDraft] = useState<DraftOut | null>(null)
   const [busy, setBusy] = useState(false)

@@ -1,9 +1,9 @@
-"""체험 데이터 묶음 (F17-b): 시연 서버의 체험 계정마다 가상 학생 · 상담 · 일지 · 일정 · 메모 · 검사 결과 · 위기 알림을 더한다 — 있는 데이터는 지우지 않는다(seed와 다르다).
+"""계정 하나에 가상 데이터를 더한다. 있는 데이터는 지우지 않는다.
 
-    python -m app.demo_pack test01@school.kr [--students 12] [--seed 7]
+    python -m app.demo_pack test01@school.kr --students 12
 
-이름 · 번호는 모두 지어낸 것. 실제 학생 정보는 어떤 형태로도 넣지 않는다. 같은 계정에 여러 번 돌리면 그만큼 더 쌓인다(자리는 비어 있는 것만 쓴다).
-일지 글은 '…라고 함'(진술)과 '…이 관찰됨'(관찰)을 섞고 이름을 넣지 않는다(F13-b의 일지 원칙과 같다). 점수는 채점 엔진으로 계산해 넣는다(손으로 적은 총점이 응답과 어긋나지 않게)."""
+이름과 번호는 모두 지어낸 것이고, 점수는 채점 엔진으로 계산한다.
+"""
 import argparse
 import random
 import sys
@@ -24,7 +24,7 @@ from .services.scoring import score
 SURNAMES = "김이박최정강조윤장임한오서신권황안송류홍전고문양손배백허유남심노하곽성차주우구"
 GIVEN = ("하린", "서준", "도윤", "지우", "민서", "예준", "수아", "시우", "은호", "주원", "연우", "아린", "다인", "태오", "하윤", "로운", "새별", "이안", "온유", "가람",
          "지호", "유나", "건우", "채원", "현우", "서윤", "민준", "지안", "예린", "승우", "다은", "시온", "준서", "하율", "도현", "소율")
-# 일지 글감 — (내용, 다음 계획, 누구와, 상담구분 힌트)
+# (내용, 다음 계획, 상담 대상, 상담구분)
 NOTES = [
     ("첫 상담. 담임 의뢰. 최근 결석이 잦고 수업 중 엎드려 있는 일이 늘었다고 함. 본인은 피곤해서 그렇다고 함.", "정기 상담 일정 합의, 기초 선별검사 안내", "student", "학업"),
     ("라포 형성 단계. 학교생활 전반과 교우 관계 이야기. 표면적인 대화에 머무르지만 약속한 시간에 스스로 찾아옴.", "다음 회기에 수면, 식사 등 생활 습관 확인", "student", "대인관계"),
@@ -48,7 +48,7 @@ ASSESSMENTS = ("phq_a", "gad_7")
 
 
 def pick_type(kind: str, hint: str) -> str | None:
-    """나이스 상담구분 — 그 '누구와'의 목록 안에서 힌트와 맞는 것, 없으면 첫 것(목록이 비면 None)"""
+    """상담 대상의 목록에서 힌트와 맞는 상담구분을 고른다."""
     allowed = list(types_for(kind))
     if not allowed:
         return None
@@ -58,12 +58,11 @@ def pick_type(kind: str, hint: str) -> str | None:
     return allowed[0]
 
 
-ROSTER_CLASS = 10  # 학생이 이만큼 있는 반은 명단이 있는 반으로 본다
+ROSTER_CLASS = 10  # 학생이 이만큼 있는 반은 명단이 있는 것으로 본다
 
 
 def free_seats(db: Session, year: int, rng: random.Random, count: int) -> list[tuple[int, int, int]]:
-    """비어 있는 자리 count개. 학교에 반 명단이 있으면(seed의 시연 학교, F25-j) 그 반들의 끝 번호 뒤에 이어 붙인다:
-    체험 계정의 학생도 명단이 있는 반의 학생이 되고, 한두 명뿐인 반이 따로 생기지 않는다. 명단이 없는 학교면 전처럼 1~3학년 1~8반 1~30번에서 고른다."""
+    """비어 있는 자리 count개. 명단이 있는 반이면 마지막 번호 뒤에 이어 붙인다."""
     taken = {(row.grade, row.class_no, row.number) for row in db.query(Student.grade, Student.class_no, Student.number).filter(Student.school_year == year)}
     last: dict[tuple[int, int], int] = {}
     size: dict[tuple[int, int], int] = {}
@@ -91,7 +90,7 @@ def free_seats(db: Session, year: int, rng: random.Random, count: int) -> list[t
 
 
 def values_for(risk: str, assessment_id: str, rng: random.Random, items: int) -> list[int]:
-    """위험도에 맞는 응답 값 — PHQ-A 9번(위기 문항)은 위기일 때만 1 이상"""
+    """위험도에 맞는 응답 값. PHQ-A 9번은 위기일 때만 1 이상."""
     low, high = {"crisis": (2, 3), "elevated": (1, 2), "watch": (0, 2), "none": (0, 1)}[risk]
     values = [rng.randint(low, high) for _ in range(items)]
     if assessment_id == "phq_a":
@@ -100,7 +99,7 @@ def values_for(risk: str, assessment_id: str, rng: random.Random, items: int) ->
 
 
 def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed: int | None = None) -> dict[str, int]:
-    """한 상담사에게 묶음 하나를 더한다 — 돌려주는 값은 만든 개수. commit은 부르는 쪽."""
+    """상담사 한 명에게 가상 데이터를 넣고 만든 개수를 돌려준다."""
     rng = random.Random(rng_seed)
     year = current_school_year()
     today = now_kst().date()
@@ -112,7 +111,6 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
     assessments = {aid: db.get(Assessment, aid) for aid in ASSESSMENTS}
     assessments = {aid: row for aid, row in assessments.items() if row is not None}
 
-    # 학생 — 비어 있는 자리, 지어낸 이름, 대부분 3월 초 보호자 동의
     rows: list[Student] = []
     for grade, class_no, number in free_seats(db, year, rng, students):
         birth = date(2026 - grade - 12, rng.randint(1, 12), rng.randint(1, 28))
@@ -127,10 +125,7 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
         rows.append(student)
     db.flush()
     made["students"] = len(rows)
-    # 지난해의 자리 (F25-o, 결정 155): 2, 3학년 학생 가운데 앞의 넷은 지난 학년도에 한 학년 아래의 같은 반, 같은 번호였던 것으로 둔다.
-    # 체험 계정의 학생 정보 창에 '학적 이력'이, 학생 목록에 '학년도 고르기'가 보이게.
-    # 지난해 그 자리에 이미 다른 학생의 줄이 있으면(seed가 넣어 둔 지난해 자리) 그 학생은 건너뛴다: 지난해의 같은 자리에 학생이 둘 있는 자료를 만들지 않는다
-    # (학적 줄의 자리는 DB가 막지 않는다. 유일 제약은 학생의 지금 자리에만 있다)
+    # 지난해의 자리도 넣어 학적 이력이 보이게 한다
     taken = {tuple(seat) for seat in db.query(StudentEnrollment.grade, StudentEnrollment.class_no, StudentEnrollment.number).filter(StudentEnrollment.school_year == year - 1)}
     for student in (one for one in rows if one.grade >= 2):
         if made["earlier"] == 4:
@@ -142,7 +137,6 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
         taken.add(seat)
         made["earlier"] += 1
 
-    # 상담(케이스) — 60%, 위험도 분포, 일부 종결 · 관찰
     with_case: list[tuple[Student, Case]] = []
     for index, student in enumerate(rows):
         if index > 0 and rng.random() > 0.6:
@@ -157,7 +151,7 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
         opened = at(-rng.randint(20, 150), rng.choice((10, 13, 14, 15)))
         status = "closed" if rng.random() < 0.15 else ("monitoring" if rng.random() < 0.12 else "open")
         if index == 0:
-            risk, status = "crisis", "open"   # 묶음마다 열린 위기 케이스 하나는 꼭 — 위기 표시 · 알림이 체험 화면에 보이게(2026-11-09 서버 첫 실행에서 셋 다 0건)
+            risk, status = "crisis", "open"  # 위기 케이스가 하나는 있어야 위기 알림이 화면에 보인다
         case = Case(student_id=student.id, risk_level=risk, status=status, case_no=next_case_no(db, opened), opened_at=opened,
                     closed_at=(at(-rng.randint(1, 10), 15) if status == "closed" else None))
         if status == "closed":
@@ -166,13 +160,12 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
         db.flush()
         with_case.append((student, case))
     made["cases"] = len(with_case)
-    # 지난 학생 (F25-m, 결정 153): 종결한 케이스가 있는 첫 학생은 종결한 날 전출한 것으로 둔다. 체험 계정의 '지난 학생' 탭이 비지 않게
+    # 종결한 학생 한 명은 전출한 것으로 둔다
     left = next(((student, case) for student, case in with_case if case.status == "closed"), None)
     if left is not None:
         set_enrollment_status(db, left[0], {"status": "transferred", "ended_on": left[1].closed_at.date()})
         made["past"] = 1
 
-    # 일지 — 케이스마다 2~5건, 시작일부터 오늘 사이, 오름차순
     pool = list(range(len(NOTES)))
     for student, case in with_case:
         count = rng.randint(2, 5)
@@ -186,7 +179,7 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
                                method="phone" if kind == "guardian" else "in_person", minutes=rng.choice((30, 40, 45, 50)), neis_type=pick_type(kind, hint),
                                school_year=student.school_year, grade=student.grade, class_no=student.class_no))
             made["notes"] += 1
-    # 케이스 없는 학생 하나의 '기록 한 줄'(접수 전 기록)
+    # 케이스가 없는 학생의 기록
     without = [student for student in rows if all(student is not s for s, _ in with_case)]
     if without:
         student = without[0]
@@ -195,7 +188,6 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
                            school_year=student.school_year, grade=student.grade, class_no=student.class_no))
         made["notes"] += 1
 
-    # 일정 — 오늘 둘, 내일 프로그램, 모레 행정, 다음 주 재검사, 지난 것 둘(일지 안 쓴 상담 · 끝난 프로그램)
     open_cases = [(s, c) for s, c in with_case if c.status != "closed"]
     rng.shuffle(open_cases)
 
@@ -207,7 +199,7 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
 
     if len(open_cases) >= 1:
         schedule("student", 0, 10, student=open_cases[0][0])
-        schedule("student", -1, 14, student=open_cases[0][0])   # 지났는데 '예정' — 일지를 안 쓴 상담(홈 '지난 일정')
+        schedule("student", -1, 14, student=open_cases[0][0])  # 상담일지를 쓰지 않은 지난 일정
     if len(open_cases) >= 2:
         schedule("student", 0, 14, student=open_cases[1][0], relation="guardian", note="전화")
         if "phq_a" in assessments:
@@ -218,13 +210,11 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
     schedule("program", -3, 14, 30, title=rng.choice(PROGRAMS), note="2/6회기", status="done")
     schedule("admin", 2, 15, 30, title=rng.choice(ADMIN))
 
-    # 메모 — 셋 + 끝낸 것 하나
     for content in rng.sample(MEMOS, 3):
         db.add(Memo(counselor_id=counselor.id, content=content))
     db.add(Memo(counselor_id=counselor.id, content="검사지 인쇄", done_at=at(-1, 17)))
     made["memos"] = 4
 
-    # 검사 결과 · 위기 알림 — 케이스가 있는 학생은 1~3회, 없는 학생은 30%만 1회. 위기 문항(PHQ-A 9번)은 위기 케이스에서만 1 이상
     def run(student: Student, risk: str, assessment_id: str, days_ago: int, acked: bool) -> None:
         definition = assessments[assessment_id].definition
         items = len(definition["items"])
@@ -259,7 +249,7 @@ def add_pack(db: Session, counselor: Counselor, *, students: int = 12, rng_seed:
                 latest = index == len(days) - 1
                 assessment_id = rng.choice(list(assessments))
                 if latest and risk == "crisis" and "phq_a" in assessments:
-                    assessment_id = "phq_a"   # 위기 케이스의 최근 검사는 PHQ-A — 9번 문항 알림이 꼭 생긴다
+                    assessment_id = "phq_a"  # 9번 문항 알림이 생기도록 위기 케이스의 최근 검사는 PHQ-A로 한다
                 run(student, risk, assessment_id, days_ago if not latest else rng.randint(0, 6), acked=not latest)
         for student in without:
             if rng.random() < 0.3:
@@ -283,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
         if counselor is None:
             print("없는 상담사입니다:", args.email)
             return 2
-        sync_builtin_assessments(db)   # 새 학교(검사가 아직 없는 DB)에서도 검사 결과가 들어가게
+        sync_builtin_assessments(db)  # 검사가 없는 새 DB에서도 쓸 수 있게 한다
         made = add_pack(db, counselor, students=args.students, rng_seed=args.seed)
         db.commit()
     finally:

@@ -1,10 +1,7 @@
-"""그림검사 기록 주소 (F18-d, 결정 90): HTP(집 · 나무 · 사람) · KFD(동적 가족화) — 채점할 문항이 없는 검사라 '실시'가 아니라 '기록'이다.
+"""그림검사 기록 API. HTP(집, 나무, 사람)와 KFD(동적 가족화).
 
-상담사가 그리게 하고, 그림을 보며 묻고(화면의 질문은 예시일 뿐 — 무엇을 물을지는 상담사 재량), 질문 · 답 · 관찰 · 소견을 적고, 그림을 사진 · 스캔으로 붙인다.
-AI는 그림을 해석하지 않는다(다른 상담 도구의 AI 해석은 넣지 않음 — 임상 판단 영역).
-자기 학생만(담당 없는 학생이면 적는 내가 담당이 된다 — 결정 17). 목록은 학생별 검사 이력(GET /api/students/{id}/runs의 drawing_records)에 함께 실린다.
-그림 이미지는 표 안에 암호로(drawing_images.data, EncryptedBytes) — 백업 파일(F5-2 · F16-c)이 DB만 싸므로 표 밖 파일은 복원에 따라오지 않는다.
-응답할 때만 풀어 보내고 브라우저가 저장하지 않게(no-store). 지우면 되살리지 못한다 — 접속기록에는 남는다.
+채점할 문항이 없어 실시가 아니라 기록으로 다룬다. 그림 파일은 DB에 암호화해서 넣는다.
+백업이 DB 파일만 담기 때문에 따로 두면 복원할 때 빠진다.
 """
 from datetime import date
 from typing import Annotated
@@ -20,14 +17,15 @@ from ..schemas.drawing import IMAGE_PARTS, DrawingImageOut, DrawingRecordIn, Dra
 
 router = APIRouter()
 
-EARLIEST_TESTED_ON = date(2000, 1, 1)  # 외부 검사 결과와 같은 하한 — 연도 오타를 잡는다
+EARLIEST_TESTED_ON = date(2000, 1, 1)
 MAX_IMAGE_MB = 4
-MAX_IMAGE_BYTES = MAX_IMAGE_MB * 1024 * 1024  # 화면이 긴 변 1600px JPEG로 줄여 올린다(보통 200~500KB) — 줄이지 못한 원본도 이만큼은 받는다
-IMAGE_MAGIC = ((b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png"))  # 파일 머리로 종류를 본다 — 이름 · 보낸 Content-Type은 믿지 않는다
+MAX_IMAGE_BYTES = MAX_IMAGE_MB * 1024 * 1024  # 화면에서 긴 변 1600px의 JPEG로 줄여 올린다
+# 파일 이름과 Content-Type은 믿지 않고 파일 앞부분으로 형식을 확인한다
+IMAGE_MAGIC = ((b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png"))
 
 
 def image_type(data: bytes) -> str | None:
-    """JPEG · PNG · WEBP면 그 종류, 아니면 None."""
+    """JPEG, PNG, WEBP면 MIME 형식, 아니면 None."""
     for magic, media in IMAGE_MAGIC:
         if data.startswith(magic):
             return media
@@ -41,7 +39,7 @@ def image_out(image: DrawingImage) -> dict:
 
 
 def record_out(record: DrawingRecord, recorder_name: str | None) -> dict:
-    """화면용 한 건 — 그림은 정보만(바이트 없음)."""
+    """화면에 보낼 기록. 그림은 정보만 넣는다."""
     return {
         "id": record.id,
         "student_id": record.student_id,
@@ -72,7 +70,7 @@ def _apply(record: DrawingRecord, body: DrawingRecordIn) -> None:
     record.minutes = body.minutes
     record.layout = body.layout
     inquiry = {part: text.strip() for part, text in body.inquiry.items() if text.strip()}
-    record.inquiry = inquiry or None  # 비어 있으면 NULL — 자유 글 · JSON 칸의 규칙(비어 있음은 암호문으로 감추지 않는다)
+    record.inquiry = inquiry or None
     record.observation = (body.observation or "").strip() or None
     record.opinion = (body.opinion or "").strip() or None
 
@@ -82,7 +80,7 @@ def get_my_record(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ) -> DrawingRecord:
-    """'내 학생(또는 담당 없는 학생)의 그림검사 기록'이면 돌려준다. 없거나 남의 학생 것이면 똑같이 404."""
+    """내 학생이나 담당이 없는 학생의 그림검사 기록이면 돌려준다."""
     record = (
         db.query(DrawingRecord)
         .join(Student, Student.id == DrawingRecord.student_id)
@@ -120,13 +118,13 @@ def create_drawing_record(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """새로 적는다(그림은 이어서 POST /drawing-records/{id}/images로). 담당 없는 학생이면 적는 내가 담당이 된다 (결정 17)."""
+    """그림검사 기록을 만든다. 그림은 이어서 따로 올린다."""
     _check_date(body.tested_on)
     claim_student(db, student, counselor)
     record = DrawingRecord(student_id=student.id, counselor_id=counselor.id, kind=body.kind)
     _apply(record, body)
     db.add(record)
-    db.flush()  # 번호를 받아 기록에 적는다
+    db.flush()
     db.add(AuditLog(counselor_id=counselor.id, action="create_drawing", target_type="drawing", target_id=record.id, detail=body.kind))
     db.commit()
     db.refresh(record)
@@ -140,7 +138,7 @@ def update_drawing_record(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """고친다 — 칸 전부를 다시 받는다(양식 하나가 통째로 온다). 검사 종류는 못 바꾸고, 그림 방식은 붙인 그림이 그 방식에 맞을 때만."""
+    """기록을 고친다. 모든 칸을 다시 받는다."""
     _check_date(body.tested_on)
     if body.kind != record.kind:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="검사 종류는 변경할 수 없습니다. 새로 기록해 주세요.")
@@ -161,9 +159,9 @@ def delete_drawing_record(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """기록과 붙인 그림을 함께 지운다. 되살리기는 없다 — 화면이 한 번 묻고, 접속기록에 남는다."""
+    """기록과 그림을 함께 지운다."""
     db.add(AuditLog(counselor_id=counselor.id, action="delete_drawing", target_type="drawing", target_id=record.id, detail=f"{len(record.images)} images"))
-    db.delete(record)  # 그림 줄은 모델의 cascade가 함께 지운다
+    db.delete(record)
     db.commit()
 
 
@@ -175,7 +173,7 @@ def add_drawing_image(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """그림 한 장을 붙인다(JPEG · PNG · WEBP, 4MB까지). 같은 자리에 이미 있으면 바꿔 넣는다 — 종이 한 장에 그림 하나."""
+    """그림을 한 장 붙인다(JPEG, PNG, WEBP, 4MB까지)."""
     if part not in IMAGE_PARTS[record.layout]:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="이 그림 방식에 없는 자리입니다.")
     data = file.file.read(MAX_IMAGE_BYTES + 1)
@@ -202,7 +200,7 @@ def read_drawing_image(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """그림 바이트 — 평문은 응답에만(표에는 암호문뿐). 브라우저 캐시에 남기지 않는다."""
+    """그림 이미지. 브라우저에 캐시하지 않는다."""
     db.add(AuditLog(counselor_id=counselor.id, action="view_drawing_image", target_type="drawing", target_id=image.record_id, detail=image.part))
     db.commit()
     return Response(content=image.data, media_type=image.content_type, headers={"Cache-Control": "no-store"})
@@ -214,7 +212,7 @@ def delete_drawing_image(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """그림 한 장만 뗀다 — 기록은 그대로."""
+    """그림 한 장을 지운다."""
     db.add(AuditLog(counselor_id=counselor.id, action="delete_drawing_image", target_type="drawing", target_id=image.record_id, detail=image.part))
     image.record.updated_at = now_kst()
     db.delete(image)

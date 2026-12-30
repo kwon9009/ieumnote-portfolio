@@ -11,21 +11,20 @@ import { namesInLine } from "./NoteForm"
 import StudentLabel from "./StudentLabel"
 import StudentSearch from "./StudentSearch"
 
-// 상담일지 추가 (결정 64, 다른 상담 도구와 같은 한 양식): 일정과 일지를 한 번에 적는다.
-// 유형 넷(내담자별 · 프로그램별 · 행정 업무 · 기타) 가운데 내담자별은 관계와 함께 일지를 쓸 수 있고(일지를 함께 쓰면 그 일정은 완료),
-// 나머지는 일정만 잡고 나이스 칸은 '완료'할 때 적는다. 예정 일정에서 '상담일지 작성'으로 왔으면(schedule) 그 일정에 일지를 붙인다.
-// 케이스 · 학생 화면과 학생 목록의 빠른 상담일지는 학생이 정해진 채(fixedStudent) 같은 양식을 쓴다.
+// 일정과 상담일지를 한 번에 적는 양식
+// 내담자별만 일지를 함께 쓰고(그러면 일정은 완료된다), 나머지 유형은 일정만 잡는다
 const KINDS: ScheduleKind[] = ["student", "program", "admin", "other"]
 const RELATIONS: NoteKind[] = ["student", "guardian", "teacher", "other"]
-const MINUTE_CHOICES = [10, 20, 30, 45, 50, 60] // 상담 시간 선택 버튼 — 그 밖은 '직접'
-const DEFAULT_MINUTES: Record<NoteKind, number> = { student: 60, guardian: 20, teacher: 20, other: 20 } // 다른 상담 도구 기본 60분, 전화 상담은 20분
-const QUICK_MINUTES = 10 // 빠른 상담일지: 복도 · 교무실에서 잠깐
-export const LOG_EXAMPLE = "예: 담임 의뢰로 첫 만남. 요즘 잠을 잘 못 자고 친구와 멀어졌다고 함. 다음 주까지 잠든 시각을 적어 오기로 함" // 상세 일지 칸의 예시 (결정 69)
+const MINUTE_CHOICES = [10, 20, 30, 45, 50, 60] // 분. 그 밖의 값은 '직접'으로 적는다
+const DEFAULT_MINUTES: Record<NoteKind, number> = { student: 60, guardian: 20, teacher: 20, other: 20 } // 분
+const QUICK_MINUTES = 10 // 분. 빠른 상담일지의 기본값
+export const LOG_EXAMPLE = "예: 담임 의뢰로 첫 만남. 요즘 잠을 잘 못 자고 친구와 멀어졌다고 함. 다음 주까지 잠든 시각을 적어 오기로 함"
 export const PLAN_EXAMPLE = "예: 다음 주 같은 시간, 수면 기록 확인"
-const NEIS_FIELD_WORDS = ["상담 시간", "간결 일지", "상담구분", "방법을"] // 서버 422 문장이 이 칸을 가리키면 접힌 묶음을 펼쳐 보여 준다
+// 서버의 422 문구에 이 낱말이 있으면 접힌 나이스 칸을 펼친다
+const NEIS_FIELD_WORDS = ["상담 시간", "간결 일지", "상담구분", "방법을"]
 
 export type FixedStudent = { id: number; display_code: string; name: string }
-export type LogTarget = { id: number; starts_at: string; relation: NoteKind | null } // 예정 일정에 일지 쓰기
+export type LogTarget = { id: number; starts_at: string; relation: NoteKind | null } // 일지를 붙일 예정 일정
 
 function defaultStartsAt(): string {
   const d = new Date()
@@ -50,18 +49,18 @@ function lastNeisType(history: NoteOut[], relation: NoteKind): string {
 }
 
 function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, schedule, quick = false, titleId, onSaved, onCancel }: {
-  students?: FixedStudent[] // 고를 수 있는 내 학생 (홈 · 일정 화면)
-  fixedStudent?: FixedStudent // 케이스 · 학생 화면 · 빠른 상담일지: 이 학생, 유형은 내담자별
-  history?: NoteOut[] // 이 학생의 살아 있는 일지(최신순) — 상담 시간 · 상담구분 기본값을 같은 관계의 지난 일지에서
-  initialStartsAt?: string // 일정 화면: 누른 날짜의 14:00
-  schedule?: LogTarget // 예정 일정에 일지 쓰기 — 일시 · 관계는 그 일정 것으로 채우고, 저장하면 그 일정이 완료
-  quick?: boolean // 빠른 상담일지: 지금 시각 · 10분 · 일지 함께
-  titleId?: string // 모달 제목 id
+  students?: FixedStudent[] // 고를 수 있는 학생
+  fixedStudent?: FixedStudent // 정해진 학생. 유형은 내담자별로 고정된다
+  history?: NoteOut[] // 이 학생의 일지(최신순). 상담 시간과 상담구분의 기본값에 쓴다
+  initialStartsAt?: string // 일정 화면에서 누른 날짜
+  schedule?: LogTarget // 예정 일정에 일지를 쓸 때. 저장하면 일정이 완료된다
+  quick?: boolean // 빠른 상담일지. 지금 시각, 10분, 일지 함께 쓰기로 시작한다
+  titleId?: string // 창 제목의 id
   onSaved: (result: { item: ScheduleItemOut | null; note: NoteOut | null }) => void
   onCancel?: () => void
 }) {
   const fixedKind = fixedStudent !== undefined || schedule !== undefined
-  const periods = periodsOf(useSettings()) // 교시 시각은 학교 설정 (F14-a)
+  const periods = periodsOf(useSettings())
   const firstRelation: NoteKind = schedule?.relation ?? "student"
   const firstStartsAt = schedule ? schedule.starts_at.slice(0, 16) : initialStartsAt ? initialStartsAt.slice(0, 16) : fixedKind || quick ? nowISO() : defaultStartsAt()
   const [kind, setKind] = useState<ScheduleKind>("student")
@@ -72,7 +71,8 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
   const [minutes, setMinutes] = useState<number | null>(lastMinutes(history, firstRelation, quick))
   const [assessmentId, setAssessmentId] = useState("")
   const [memo, setMemo] = useState("")
-  const [withLog, setWithLog] = useState(schedule !== undefined || quick || firstStartsAt <= nowISO()) // 지난 시각이면 일지를 함께, 앞날이면 일정만
+  // 지난 시각이면 일지를 함께 쓰고, 앞날이면 일정만 잡는다
+  const [withLog, setWithLog] = useState(schedule !== undefined || quick || firstStartsAt <= nowISO())
   const [withLogTouched, setWithLogTouched] = useState(false)
   const [content, setContent] = useState("")
   const [nextPlan, setNextPlan] = useState("")
@@ -90,12 +90,12 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
   const contentRef = useRef<HTMLTextAreaElement>(null)
   const range = scheduleRange(todayISO())
   const isStudent = kind === "student"
-  const withTest = (kind === "student" || kind === "program") && !quick && !schedule // 빠른 상담일지 · 일정에 붙이는 일지에는 검사 칸이 없다
+  const withTest = (kind === "student" || kind === "program") && !quick && !schedule
   const options = useMemo(() => [...students].sort((a, b) => a.display_code.localeCompare(b.display_code, "ko", { numeric: true })), [students])
 
   useEffect(() => {
     if (schedule) {
-      contentRef.current?.focus() // 일정에서 왔으면 일시는 채워져 있으니 바로 내용부터
+      contentRef.current?.focus() // 일시는 채워져 있으므로 내용부터 적게 한다
     }
   }, [schedule])
   useEffect(() => {
@@ -109,7 +109,7 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
     }
   }, [neisOpen, neisTypes])
 
-  useDraft(true) // 새 상담일지 창은 글을 안 적었어도 닫을 때 묻는다 (결정 69, 사용자 리뷰 3차) — 날짜 · 학생 · 종류처럼 고른 값도 적던 것이라. 고치기 창들은 바꾼 게 있을 때만
+  useDraft(true) // 글을 적지 않았어도 고른 값이 사라지므로 닫을 때 묻는다
 
   function changeRelation(value: NoteKind) {
     if (!methodTouched) {
@@ -125,7 +125,7 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
   function changeStartsAt(value: string) {
     setStartsAt(value)
     if (!withLogTouched && !schedule && !quick) {
-      setWithLog(value !== "" && value <= nowISO()) // 지난 시각으로 바꾸면 일지를 함께, 앞날이면 일정만
+      setWithLog(value !== "" && value <= nowISO())
     }
   }
 
@@ -135,8 +135,8 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
     setNeisLine("")
     setMemo("")
     setTitle("")
-    const keep = relation === "student" // 같은 관계면 다음 일지의 기본값은 방금 값(상담 시간 · 상담구분)
-    setRelation("student") // 다음 일지는 학생부터 — 보호자 상담이 이어서 잘못 찍히지 않게
+    const keep = relation === "student" // 상담 대상이 같으면 방금 적은 값을 다음 기본값으로 쓴다
+    setRelation("student") // 보호자 상담이 이어서 잘못 저장되지 않게 학생으로 되돌린다
     setMethod(defaultMethod("student"))
     setMethodTouched(false)
     setMinutes(keep ? minutes : lastMinutes(history, "student", quick))
@@ -175,14 +175,14 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
       const message = err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."
       setError(message)
       if (NEIS_FIELD_WORDS.some((word) => message.includes(word))) {
-        setNeisOpen(true) // 서버가 나이스 칸을 거절했으면 접힌 묶음을 펼쳐 어느 칸인지 보이게
+        setNeisOpen(true) // 서버가 거절한 칸이 보이게 펼친다
       }
     } finally {
       setSaving(false)
     }
   }
 
-  // AI 초안을 칸에 넣는다 (F13): 상세 일지는 바꾸고, 간결 일지는 비어 있을 때만(다음 계획은 상담사 몫). 누구의 초안인지는 고른 학생(새 일지라 케이스 · 일지 번호가 아직 없다)
+  // 상세 일지는 바꾸고, 간결 일지는 비어 있을 때만 채운다
   function applyDraft(draft: DraftOut) {
     setContent(draft.content)
     if (neisLine.trim() === "" && draft.neis_line) setNeisLine(draft.neis_line)
@@ -211,7 +211,6 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
               {KINDS.map((k) => <option key={k} value={k}>{SCHEDULE_KIND_LABEL[k]}</option>)}
             </select>
           </label>
-          {/* 학생은 이름이나 코드를 쳐서 고른다 (F22-f): 전교생 규모에서는 선택 상자가 수백 줄이 된다 */}
           {isStudent && <StudentSearch students={options} value={studentId} onChange={setStudentId} />}
         </div>
       )}
@@ -329,7 +328,6 @@ function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, s
         </>
       )}
       {error && <p className="form-error">{error}</p>}
-      {/* 창의 버튼은 오른쪽 아래에, 주된 버튼이 맨 끝 (F22-e, KRDS 모달과 IBM Carbon). 화면에 놓인 양식(학생 등록)은 왼쪽 아래에 주된 버튼부터다 */}
       <div className="note-form-buttons">
         {onCancel && <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={saving}>취소</button>}
         <button type="submit" className="fill-button" disabled={saving}>{saving ? "저장 중…" : "저장"}</button>

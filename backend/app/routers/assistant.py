@@ -1,10 +1,7 @@
-"""AI 도우미 (F13, 결정 83): 일지 초안 · 축어록 요약 — 이 PC의 모델(services/llm)로, 이름은 보내지 않고(services/assistant.mask_names), 결과는 저장하지 않는다.
+"""AI 도우미 API. 상담일지 초안과 축어록 요약.
 
-GET  /assistant/status               연결 · 모델 상태(화면 안내)
-POST /assistant/draft                일지 초안 — 누구의 것인지는 note_id(고치기) · case_id · student_id(새 일지) 중 하나. 재료는 메모(열 글자 이상)와 그 일지의 확정 축어록뿐(지난 기록은 회기 번호에만)
-                                     → 상세 일지 · 간결 일지(다음 계획은 상담사 몫 — 모델이 써도 버린다)
-POST /transcripts/{id}/summary       확정한 축어록 요약(수퍼비전용) — 확정 전엔 409. 긴 축어록은 구간으로 나눠 정리한 뒤 요약(F13-b)
-모든 주소는 내 학생의 것만(404). 모델이 없으면 503, 다른 작업 중이면 409, 만들지 못하면 502. 접속기록 ai_draft · ai_summary(내용 없이 길이 · 모델만)."""
+모델은 이 PC에서 실행하고 학생 이름은 가려서 넘긴다. 만든 글은 저장하지 않는다.
+"""
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -39,7 +36,7 @@ def read_status(_counselor: Annotated[Counselor, Depends(get_current_counselor)]
 
 
 def resolve_target(db: Session, counselor: Counselor, body: DraftIn) -> tuple[Student, SessionNote | None]:
-    """누구의 초안인가 — note_id(고치는 일지) › case_id › student_id. 내 학생의 것이 아니면 모두 404."""
+    """note_id, case_id, student_id로 누구의 초안인지 찾는다. 내 학생이 아니면 404."""
     if body.note_id is not None:
         note = (db.query(SessionNote).join(SessionNote.student).filter(SessionNote.id == body.note_id, Student.counselor_id == counselor.id).first())
         if note is None:
@@ -59,7 +56,7 @@ def resolve_target(db: Session, counselor: Counselor, body: DraftIn) -> tuple[St
 
 
 def student_history(db: Session, student: Student, *, exclude_id: int | None) -> list[tuple[SessionNote, int | None]]:
-    """학생의 살아 있는 일지(최신순)와 학생 회기 번호 — 접수 전 기록은 빼고, 고치는 중인 그 일지도 뺀다"""
+    """학생의 상담일지(최신순)와 회기 번호."""
     rows = (db.query(SessionNote).filter(SessionNote.student_id == student.id, SessionNote.discarded_at.is_(None), SessionNote.pre_intake.is_(False))
             .order_by(SessionNote.held_at.desc(), SessionNote.id.desc()).all())
     return [(note, session_number(db, note)) for note in rows if note.id != exclude_id]
@@ -71,17 +68,18 @@ def draft_note(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """일지 초안 — 상담사가 적은 메모를 (그 회기의 확정 축어록과 함께) 글로 정리한다. 메모가 짧으면 만들지 않는다(지어내게 된다)."""
+    """메모와 확정한 축어록으로 일지 초안을 만든다. 메모가 너무 짧으면 내용을 지어내기 쉬워 만들지 않는다."""
     student, note = resolve_target(db, counselor, body)
     transcript = note.transcript if note is not None else None
     has_transcript = transcript is not None and transcript.status == "confirmed" and bool(transcript.segments)
     if len(body.memo) < assistant.MEMO_MIN and not has_transcript:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="상세 일지 칸에 이번 회기 메모를 몇 줄 적은 뒤 초안을 요청하세요. AI는 적은 것을 정리할 뿐 새 사실을 만들지 않습니다.")
     require_engine()
-    history = student_history(db, student, exclude_id=note.id if note is not None else None)   # 회기 번호를 세는 데만 — 초안 재료엔 넣지 않는다(F13-b: 지난 기록이 이번 회기 문장으로 새어 들었다)
+    # 회기 번호를 셀 때만 쓴다. 지난 기록을 함께 넘기면 그 내용이 이번 초안에 섞인다
+    history = student_history(db, student, exclude_id=note.id if note is not None else None)
     if note is not None:
         session = session_number(db, note)
-    else:   # 새로 쓰는 학생 회기면 살아 있는 케이스의 다음 번호
+    else:
         open_case = next((row for row in student.cases if row.status != "closed"), None) if body.kind == "student" else None
         session = (sum(1 for past, number in history if number is not None and past.case_id == open_case.id) + 1) if open_case is not None else None
     try:
@@ -100,7 +98,7 @@ def summarize_transcript(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """확정한 축어록의 요약 — 검수 전엔 인용하지 않는다"""
+    """확정한 축어록을 요약한다. 확정 전이면 409."""
     if transcript.status != "confirmed" or not transcript.segments:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="검수를 마치고 확정한 축어록만 요약할 수 있습니다.")
     require_engine()

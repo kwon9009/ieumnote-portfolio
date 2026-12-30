@@ -1,9 +1,8 @@
-"""students: real name + seat (school_year · grade · class_no · number · optional birth_date); display_code column dropped (4-9, 결정 10 · 19)
+"""students에 이름과 자리(학년도, 학년, 반, 번호) 추가
 
-학생 코드 '2-1-07'은 이제 저장하지 않고 자리에서 계산한다(models.Student.display_code). 옛 코드('중2-A-07')는 자리로 풀어 옮긴다 —
-못 푸는 코드는 학년(있으면) · 0반 · 번호=id, 이름=옛 코드. 옛 코드 둘이 같은 자리로 풀리면 아무것도 바꾸지 않고 멈춘다(어느 코드인지 출력).
-실제 배포 데이터는 아직 없고 개발 · 시연 DB는 seed를 다시 돌린다.
-downgrade는 자리를 옛 코드로 되돌리는데 학년도가 둘 이상이거나 0반 · 27반 이상이면 코드가 겹칠 수 있다 — 겹치면 역시 바꾸지 않고 멈춘다.
+display_code는 저장하지 않고 자리에서 계산한다. 옛 코드('중2-A-07')는 자리로 바꿔 옮긴다.
+읽을 수 없는 코드는 0반에 id를 번호로 넣고 이름에 옛 코드를 적는다.
+자리가 겹치면 아무것도 바꾸지 않고 멈춘다. downgrade할 때도 같다.
 
 Revision ID: d4e5f6a7b8c9
 Revises: c1f3a2d4e5b6
@@ -22,11 +21,11 @@ down_revision: Union[str, Sequence[str], None] = 'c1f3a2d4e5b6'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-LEGACY_CODE = re.compile(r"^중?(\d+)-([A-Za-z])-(\d+)$")  # 예: 중2-A-07 → 학년 2 · 반 A=1 · 번호 7
+LEGACY_CODE = re.compile(r"^중?(\d+)-([A-Za-z])-(\d+)$")  # '중2-A-07'은 2학년 1반 7번
 
 
 def _school_year_now() -> int:
-    today = datetime.now(timezone(timedelta(hours=9))).date()  # 한국 날짜 — 학년도는 3월 1일 시작
+    today = datetime.now(timezone(timedelta(hours=9))).date()  # 학년도는 한국 시간으로 3월 1일에 시작한다
     return today.year if today.month >= 3 else today.year - 1
 
 
@@ -39,7 +38,7 @@ def _seat_of(code: str | None, grade: int | None, row_id: int) -> tuple[int, int
 
 def upgrade() -> None:
     conn = op.get_bind()
-    # 1) 표를 건드리기 전에 옛 코드를 전부 자리로 풀어 보고, 겹치면 멈춘다 (SQLite의 DDL은 되돌릴 수 없으므로 검사가 먼저)
+    # SQLite의 DDL은 되돌릴 수 없어 겹치는 자리를 먼저 확인한다
     plan = [(row_id, code, _seat_of(code, grade, row_id))
             for row_id, code, grade in conn.execute(sa.text("SELECT id, display_code, grade FROM students")).fetchall()]
     first_at: dict[tuple[int, int, int], tuple[int, str]] = {}
@@ -53,7 +52,6 @@ def upgrade() -> None:
     if clashes:
         raise RuntimeError("옛 학생 코드가 같은 자리로 겹칩니다 — 아무것도 바꾸지 않았습니다. 코드를 고친 뒤 다시 돌리세요: " + "; ".join(clashes))
 
-    # 2) 새 칸을 비어 있는 채로 더한다
     with op.batch_alter_table("students") as batch:
         batch.add_column(sa.Column("name", sa.String(length=30), nullable=True))
         batch.add_column(sa.Column("school_year", sa.Integer(), nullable=True))
@@ -61,7 +59,7 @@ def upgrade() -> None:
         batch.add_column(sa.Column("number", sa.Integer(), nullable=True))
         batch.add_column(sa.Column("birth_date", sa.Date(), nullable=True))
 
-    # 3) 옛 코드를 자리로 채운다 — 이름은 옛 코드 그대로(실제 명단은 seed · 등록으로 다시 넣는다)
+    # 이름에는 옛 코드를 넣는다. 실제 명단은 다시 등록한다
     school_year = _school_year_now()
     for row_id, code, seat in plan:
         conn.execute(
@@ -69,7 +67,6 @@ def upgrade() -> None:
             {"name": code or "", "year": school_year, "grade": seat[0], "class_no": seat[1], "number": seat[2], "id": row_id},
         )
 
-    # 4) 필수로 바꾸고, 옛 칸을 지우고(옛 유니크 제약도 같이 사라진다), 자리 유니크를 건다
     with op.batch_alter_table("students") as batch:
         batch.alter_column("name", existing_type=sa.String(length=30), nullable=False)
         batch.alter_column("school_year", existing_type=sa.Integer(), nullable=False)
@@ -82,7 +79,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     conn = op.get_bind()
-    # 자리 → 옛 코드. 학년도는 코드에 못 담으므로 겹치면 되돌릴 수 없다 — 표를 건드리기 전에 검사
+    # 옛 코드에는 학년도가 없어 겹칠 수 있다
     plan = []
     first_at: dict[str, int] = {}
     clashes = []

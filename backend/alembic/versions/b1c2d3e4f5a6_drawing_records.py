@@ -1,11 +1,10 @@
-"""그림검사 기록 (F18-d, 결정 90): drawing_records(HTP · KFD 한 번의 실시 — 실시일 · 걸린 시간 · 그림 방식 · 사후질문의 질문과 답(암호) · 관찰(암호) · 소견(암호))과
-drawing_images(그 기록에 붙인 그림 이미지 — 표 안에 암호로. 백업(F5-2 · F16-c)이 DB 파일만 싸므로 표 밖 파일은 복원에 따라오지 않는다).
-새 표만 만든다 — 데이터를 옮기지 않는다. 내릴 땐 두 표를 지운다.
+"""drawing_records, drawing_images 테이블 추가
+
+그림검사(HTP, KFD) 기록. 백업이 DB 파일만 다루므로 그림도 DB에 암호화해 저장한다.
 
 Revision ID: b1c2d3e4f5a6
 Revises: 54c99dcf8262
 Create Date: 2026-11-09
-
 """
 from typing import Sequence, Union
 

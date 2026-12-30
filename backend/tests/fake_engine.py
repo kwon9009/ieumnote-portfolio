@@ -1,5 +1,7 @@
-"""시험용 가짜 AI 엔진 (F16-d): llama-server 대신 — /health · /v1/models · /v1/chat/completions 만. 실행: python fake_engine.py <포트> <모델 이름>
-답은 받은 사용자 글의 첫 줄을 되돌려 준다(내용 검사는 services/assistant 시험이 한다). 학생 정보는 들어오지 않는다(시험 자료)."""
+"""테스트용 가짜 AI 엔진(llama-server 대신). 받은 글의 첫 줄을 그대로 돌려준다.
+
+    python fake_engine.py <포트> <모델 이름>
+"""
 import json
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer

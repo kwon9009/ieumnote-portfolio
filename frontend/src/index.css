@@ -1,4 +1,4 @@
-/* 글꼴은 프로젝트 안에서 (public/fonts — 출처 · 사용권은 그 폴더의 README). 학교 PC는 인터넷이 막혀 있을 수 있고, 밖으로 나가는 요청을 없앤다 (P5) */
+/* 학교 PC는 인터넷이 막혀 있을 수 있어 글꼴을 함께 배포한다. 출처와 사용권은 public/fonts/README.md */
 @font-face {
   font-family: "Gowun Batang";
   font-weight: 400;
@@ -27,7 +27,7 @@
   src: url("/fonts/NanumPenScript-Regular.woff2") format("woff2");
 }
 
-/* 화면 글꼴 (F22-e): Pretendard 가변 글꼴 하나에 굵기 100부터 900까지 들어 있다. 상담사 화면과 인쇄물에 쓴다. 학생 검사 화면과 로고는 전의 글꼴 그대로다 */
+/* 상담사 화면과 인쇄물의 글꼴 */
 @font-face {
   font-family: "Pretendard";
   font-weight: 100 900;
@@ -36,57 +36,54 @@
   src: url("/fonts/PretendardVariable.woff2") format("woff2");
 }
 
-/* 이음노트 디자인 값: 색과 글꼴은 여기서만 정하고, 다른 곳에서는 var(--이름)으로 가져다 쓴다 */
+/* 색과 글꼴은 여기서만 정하고 다른 곳에서는 변수로 쓴다 */
 :root {
   /* 배경 */
-  --paper: #FAF7EF;       /* 종이: 기본 배경 */
-  --paper-deep: #F3EFE2;  /* 짙은 종이: 사이드바·구역 배경 */
+  --paper: #FAF7EF;       /* 기본 배경 */
+  --paper-deep: #F3EFE2;  /* 사이드바와 구역 */
 
-  /* 글자 (F22-a): 정보를 담은 글자는 종이와 짙은 종이 위에서 대비 4.5:1 이상. 흐린 먹 4.96과 4.61, 이끼 4.90과 4.56, 점토 5.63과 5.24(옅은 점토 위 4.88).
-     아주 흐린 글자(2.11)는 고를 수 없는 것, 끝낸 일, 다른 달과 주말 날짜에만 쓴다 */
-  --ink: #3B372C;         /* 먹: 기본 글자 */
-  --ink-muted: #716B5B;   /* 흐린 먹: 날짜와 보조 설명 */
+  /* 글자. 정보를 담은 글자는 바탕과의 대비를 4.5:1 이상으로 맞춘다 */
+  --ink: #3B372C;         /* 기본 글자 */
+  --ink-muted: #716B5B;   /* 날짜와 보조 설명 */
   --ink-soft: #6E6A5C;    /* 설명 글 */
-  --ink-faint: #B3AC9A;   /* 아주 흐린 글자: 고를 수 없는 것 · 바닥글 */
+  --ink-faint: #B3AC9A;   /* 비활성 항목과 끝낸 일. 대비가 2.1:1이라 정보에는 쓰지 않는다 */
 
   /* 선 */
   --line: #D5CEB8;        /* 테두리 */
-  --line-soft: #EDEAE1;   /* 옅은 선: 표의 줄 사이 */
-  --line-mid: #E2DCC9;    /* 고르기 목록의 줄 사이 */
-  --line-track: #E9E4D3;  /* 진행 막대 바탕 */
-  --line-strong: var(--ink-faint);  /* 진한 선: 테두리 단추 · 칩 · 고르기 칸 (F4-3, 피드백 ⑬) — 있는 색을 빌림 */
+  --line-soft: #EDEAE1;   /* 표의 줄 사이 */
+  --line-mid: #E2DCC9;    /* 선택 목록의 줄 사이 */
+  --line-track: #E9E4D3;  /* 진행 막대의 바탕 */
+  --line-strong: var(--ink-faint);  /* 버튼과 필터의 테두리 */
 
   /* 강조 */
-  --moss: #5D7254;        /* 이끼: 로고, 링크, 주요 버튼 */
-  --moss-light: #7D9271;  /* 연한 이끼: 진행 막대 */
-  --moss-soft: #E1E7DB;   /* 옅은 이끼: 보통 단추의 바탕 (결정 69) */
-  --moss-mid: #CFD9C6;    /* 보통 단추에 마우스를 올렸을 때 */
-  --moss-deep: #44553D;   /* 짙은 이끼: 보통 단추의 글자, 채움 단추 hover (옅은 이끼 위 대비 4.8:1) */
-  --clay: #8E5349;        /* 점토: 위기와 경고 */
-  --clay-soft: #F5E4DA;   /* 옅은 점토: '위기 문항 포함' 표시 바탕 */
-  --clay-line: #E0C7BA;   /* 점토 테두리: 위기 띠 */
-  --holiday: #B93A32;     /* 달력의 공휴일 (F25-c, 결정 144). 위기와 경고의 점토색과 구별되는 붉은색. 흰 바탕과 오늘 칸 바탕에서 글자 대비 5:1 이상 */
+  --moss: #5D7254;        /* 로고, 링크, 주요 버튼 */
+  --moss-light: #7D9271;  /* 진행 막대 */
+  --moss-soft: #E1E7DB;   /* 보통 버튼의 바탕 */
+  --moss-mid: #CFD9C6;    /* 보통 버튼 hover */
+  --moss-deep: #44553D;   /* 보통 버튼의 글자 */
+  --clay: #8E5349;        /* 위기와 경고 */
+  --clay-soft: #F5E4DA;   /* 위기 표시의 바탕 */
+  --clay-line: #E0C7BA;   /* 위기 띠의 테두리 */
+  --holiday: #B93A32;     /* 공휴일. 위기를 뜻하는 --clay와 구별되는 붉은색 */
 
-  /* 위험도 글자색 */
+  /* 위험도 글자 */
   --risk-crisis: var(--clay);   /* 위기 */
-  --risk-elevated: #7D6531;     /* 주의: 황토 */
+  --risk-elevated: #7D6531;     /* 주의 */
   --risk-watch: var(--moss);    /* 관찰 */
-  --risk-none: var(--ink-muted);  /* 정상: 흐린 글자 */
-  --alert-check: var(--ink-soft);  /* 알림 '확인 권장': 먹색 — 위험도 '주의'의 황토와 가름 (F4-4, 피드백 ⑨). 있는 색을 빌림 */
+  --risk-none: var(--ink-muted);  /* 일반 */
+  --alert-check: var(--ink-soft);  /* 알림의 '확인 권장' */
 
-  /* 밀도 (F4-3, 피드백 ②): 줄 위아래 여백 — 표 · 알림 · 일정 · 명단 · 검사 이력은 --row-pad, 메모 줄은 더 촘촘하게 */
+  /* 줄의 위아래 여백. tight는 메모 줄에 쓴다 */
   --row-pad: 8px;
   --row-pad-tight: 5px;
-  --block-gap: 20px;            /* 홈 블록 사이 */
+  --block-gap: 20px;            /* 홈의 블록 사이 */
 
-  /* 글꼴 */
-  /* 여기의 두 글꼴은 학생이 보는 검사 화면과 로고에 쓴다. 상담사 화면은 아래 '화면 전체 손질' 구역에서, 인쇄물은 맨 끝 인쇄 블록에서 Pretendard로 바꾼다 (F22-e) */
+  /* 글꼴. 학생 검사 화면과 로고에 쓴다. 상담사 화면과 인쇄물에서는 Pretendard로 바꾼다 */
   --font-ui: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --font-note: "Gowun Batang", serif;
-  --font-hand: "Nanum Pen Script", cursive;  /* 지금 쓰는 곳 없음(F4-3) — 시연 자료와 맞추려 둔다 */
+  --font-hand: "Nanum Pen Script", cursive;
 
-  /* 글자 키움 (F22-e): 화면의 글자 크기는 모두 '기본 크기 + 이 값'이다. 기본은 0이고, PC의 상담사 화면에서만 1px 키운다(본문 16px, KRDS의 본문 최소 크기).
-     인쇄물, 종이 서류, 학생이 보는 검사 화면, 태블릿은 0 그대로다 */
+  /* 글자 크기는 모두 calc(기본 크기 + var(--type-up))으로 적는다. PC의 상담사 화면에서만 1px 커진다 */
   --type-up: 0px;
 }
 
@@ -95,18 +92,16 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-ui);
-  word-break: keep-all;       /* 한국어를 낱말(어절) 단위로 줄바꿈 */
-  overflow-wrap: break-word;  /* 그래도 칸보다 긴 낱말(이메일 등)은 잘라서 넘치지 않게 */
+  word-break: keep-all;       /* 어절 단위로 줄바꿈 */
+  overflow-wrap: break-word;  /* 칸보다 긴 낱말만 자른다 */
 }
 
-/* 로고 '이음노트' */
 .brand {
   font-family: var(--font-note);
   font-weight: 700;
   color: var(--moss);
 }
 
-/* 서버 연결 상태: data-status 값에 따라 색이 바뀜 */
 .server-status {
   color: var(--ink-muted);
 }
@@ -115,9 +110,9 @@ body {
   color: var(--clay);
 }
 
-/* 시연 서버(APP_ENV=demo): '베타 테스트' 표시 — 머리말 · 로그인 화면에 늘 (F25-a, 전에는 '시연용, 가상 데이터') */
+/* 시연 서버의 '베타 테스트' 표시 */
 .server-status[data-status="demo"] {
-  display: inline-block;  /* 로그인 화면에선 블록을 상속해 폼 너비의 막대가 되던 것 */
+  display: inline-block;
   padding: 2px 8px;
   border: 1px solid var(--risk-elevated);
   border-radius: 999px;
@@ -126,9 +121,7 @@ body {
 }
 
 
-/* 위쪽 머리말: 로고와 서버 상태 (모든 화면에 늘 떠 있음) */
-/* 사이드바 (결정 69, 다른 상담 도구처럼): 왼쪽 세로 메뉴 — 로고, 메뉴 넷, 아래에 알림 · 이름('관리' 창) · 잠금 · 로그아웃. ☰로 접고 펼친다(접으면 그림만, 60px).
-   틀(.app-shell)은 사이드바와 내용의 가로 배치. 사이드바는 화면 높이만큼이고 붙어 있다(sticky) — 긴 화면을 굴려도 메뉴가 보인다. 클래스 이름은 전 머리말 때 그대로 */
+/* 사이드바. 접으면 아이콘만 남는다 */
 .app-shell {
   --nav-w: 200px;
   display: flex;
@@ -146,7 +139,7 @@ body {
   box-sizing: border-box;
   flex: 0 0 var(--nav-w);
   width: var(--nav-w);
-  z-index: 45;  /* 날짜 · 양식 창(40)이 떠 있어도 사이드바는 눌린다, 잠금 창(50)보다는 아래 — sticky는 제 쌓임 맥락을 만들므로 여기에 둔다 */
+  z-index: 45;  /* 모달(40)보다 위, 잠금 창(50)보다 아래 */
   height: 100vh;
   overflow: hidden auto;
   display: flex;
@@ -180,7 +173,6 @@ body {
   color: var(--ink-soft);
 }
 
-/* 메뉴 줄: 그림(data-nav 값마다 아래 ::before가 그린다 — 링크 글자엔 안 들어간다) + 이름. 지금 있는 메뉴는 이끼색 바탕 */
 .app-nav {
   display: flex;
   flex-direction: column;
@@ -192,7 +184,7 @@ body {
 .app-header .account > .line-button {
   display: flex;
   align-items: center;
-  justify-content: flex-start;  /* .line-button의 가운데 정렬을 되돌린다 */
+  justify-content: flex-start;
   gap: 10px;
   box-sizing: border-box;
   width: 100%;
@@ -220,7 +212,7 @@ body {
   text-align: center;
 }
 
-/* 메뉴 그림 (F4-4 사용자 리뷰: 선 그림 대신 컬러 이모지 — 일정 종류 그림처럼 여기 한 곳) */
+/* 메뉴 아이콘. 링크의 글자에 섞이지 않도록 ::before로 그린다 */
 .app-nav a[data-nav="home"]::before { content: "🏠"; }
 .app-nav a[data-nav="schedule"]::before { content: "📅"; }
 .app-header .account [data-nav="alerts"]::before { content: "🔔"; }
@@ -233,7 +225,7 @@ body {
 .app-header .account > .line-button:focus-visible,
 .app-header .account > .line-button[aria-expanded="true"] {
   background: rgb(93 114 84 / 0.1);
-  color: var(--moss-deep);  /* F22-a: 옅은 이끼 바탕 위에서도 대비 4.5:1 이상 */
+  color: var(--moss-deep);
 }
 
 .app-nav a.active {
@@ -242,7 +234,7 @@ body {
   font-weight: 600;
 }
 
-/* 아래 묶음: 알림 · 이름('관리' 창) · 잠금 · 로그아웃 — 남는 자리를 위에 두고 바닥에 붙는다. 메뉴 모양은 직접 자식 버튼에만(> ) — 알림 · 관리 창 안의 '닫기' · '확인하기'는 보통 단추 */
+/* 사이드바 아래쪽의 알림, 계정, 잠금, 로그아웃 */
 .app-header .account {
   display: flex;
   flex-direction: column;
@@ -253,7 +245,7 @@ body {
   font-size: calc(15px + var(--type-up));
 }
 
-/* 접힌 사이드바: 이름 글자를 숨기고 그림만 가운데에 */
+/* 접힌 사이드바 */
 .app-shell[data-nav="closed"] .nav-label {
   display: none;
 }
@@ -269,7 +261,7 @@ body {
   padding: 6px 0;
 }
 
-/* 내용: 사이드바 오른쪽, 화면 폭을 다 쓴다 (F18-g, 사용자: 양옆 여백을 줄여 한눈에). 읽는 화면(케이스 · 양식)은 저마다 폭 상한을 두고 가운데에 선다 */
+/* 내용 영역 */
 .app-main {
   flex: 1 1 auto;
   box-sizing: border-box;
@@ -277,8 +269,7 @@ body {
   padding: 18px 18px 40px;
 }
 
-/* 본문이 시작하는 자리 (F22-b, 결정 100): 상담사 화면은 모두 사이드바 바로 옆에서 시작한다. 전엔 화면마다 폭 상한이 달라서 가운데로 모으면 제목의 자리가 화면마다 달랐다
-   (1920px에서 218px부터 680px까지 열 군데). 폭 상한은 그대로 둔다(글줄이 너무 길어지지 않게). 학생 검사 화면과 로그인은 이 틀 밖이라 가운데 그대로다 */
+/* 상담사 화면은 모두 사이드바 바로 옆에서 시작한다. 가운데로 모으면 화면마다 제목의 자리가 달라진다 */
 @media screen {
   .app-main > :not(.app-notices) {
     margin-left: 0;
@@ -286,7 +277,7 @@ body {
   }
 }
 
-/* 알림 줄 (내용 맨 위): 서버 끊김 · 시연 서버의 표시 · DB 이상 · 복구 전 화면 — 사이드바를 접어도 보인다. 글이 없으면 줄도 없다 */
+/* 서버 끊김, DB 이상 등을 알리는 줄 */
 .app-notices {
   display: flex;
   flex-wrap: wrap;
@@ -304,8 +295,7 @@ body {
   font-size: calc(14px + var(--type-up));
 }
 
-/* 상담사 화면 제목 (F4-3, 피드백 ⑫): h2 20px · h3 16px, 고딕 — 학생 검사 화면 · 로그인 · 잠금 창은 .app-main 밖이라 닿지 않는다.
-   :where()는 특이도가 0이라 화면마다의 규칙(13px 칸 이름 .result-label 등)이 이긴다 */
+/* :where()로 특이도를 0으로 두어 화면마다의 규칙이 이기게 한다 */
 :where(.app-main) h2 {
   font-size: calc(20px + var(--type-up));
 }
@@ -319,7 +309,7 @@ a {
 }
 
 
-/* 로그인 화면 */
+/* 로그인 */
 .login-page {
   max-width: 320px;
   margin: 64px auto;
@@ -332,16 +322,15 @@ a {
 }
 
 .login-page .server-status {
-  display: block;  /* span은 원래 글줄 안에 끼는 상자라, 한 줄을 다 차지하게 바꿔 맨 아래에 둔다 */
+  display: block;
   margin-top: 24px;
   font-size: calc(14px + var(--type-up));
 }
 
 .login-page .server-status[data-status="demo"] {
-  display: inline-block;  /* '베타 테스트' 표시는 글자 폭만큼만 (F25-a): 줄을 다 채우면 빈 입력창처럼 보인다 */
+  display: inline-block;
 }
 
-/* 시연 서버의 로그인 화면: '베타 테스트' 표시 아래의 한 줄 (F25-a, 결정 140) */
 .server-note {
   margin: 8px 0 0;
   font-size: calc(14px + var(--type-up));
@@ -352,7 +341,7 @@ a {
   max-width: 320px;
 }
 
-/* 체험판의 첫 화면과 잠금 창 (trial.ts): 소개 두 줄과 버튼 하나 */
+/* 체험판 안내 */
 .trial-intro p {
   margin: 0 0 12px;
 }
@@ -385,7 +374,7 @@ a {
   color: var(--ink);
 }
 
-.login form button {  /* form 안의 제출 단추만 — 만료 창의 '다른 계정으로 로그인'(form 밖, .link-button)은 글자 링크로 둔다 */
+.login form button {
   padding: 10px;
   border: none;
   border-radius: 8px;
@@ -400,8 +389,7 @@ a {
   cursor: default;
 }
 
-/* 만료 창(components/SessionExpired.tsx, P5-3): 화면 위에 덮는다 — 아래 화면(초안 · 입력 중인 답)은 DOM에 그대로 있지만
-   불투명하게 가린다: 만료된 화면(학생 코드 · 위험도 · 알림 글)이 자리를 비운 PC에서 읽히지 않게 */
+/* 잠금 창(SessionExpired.tsx). 뒤 화면의 학생 정보가 보이지 않도록 불투명하게 덮는다 */
 .relogin-backdrop {
   position: fixed;
   inset: 0;
@@ -439,13 +427,11 @@ a {
   color: var(--ink-soft);
 }
 
-/* 잠금 창의 PIN 칸(F20-b): 숫자 4~6자리라 크고 띄엄띄엄 */
 .relogin-pin {
   letter-spacing: 0.35em;
   font-size: calc(20px + var(--type-up));
 }
 
-/* 잠금 창 아래 링크 줄 (F20-c): 푸는 방법 바꾸기는 왼쪽, 다른 계정으로 로그인은 오른쪽에 흐리게 — 둘이 붙어 한 문장처럼 읽히지 않게 */
 .relogin-links {
   display: flex;
   align-items: center;
@@ -464,14 +450,13 @@ a {
   font-size: calc(14px + var(--type-up));
 }
 
-/* 실패 이유: 위기·경고 색 */
 .form-error {
   margin: 0;
   font-size: calc(15px + var(--type-up));
   color: var(--clay);
 }
 
-/* 칸 아래의 거절 문장(검사 등록기) — 브라우저의 칸별 안내처럼 그 칸 바로 아래에, 칸 테두리는 점토색 */
+/* 입력 칸 아래의 오류 문구 */
 .field-error {
   display: block;
   font-size: calc(14px + var(--type-up));
@@ -482,17 +467,15 @@ a {
   border-color: var(--clay);
 }
 
-/* 흐린 보조 글자: 개수 · 불러오는 중 · 케이스 없음 */
 .muted {
   color: var(--ink-muted);
 }
 
-/* 학생 목록: 표 하나 — 화면 폭을 다 쓴다 (F18-g, 다른 상담 도구처럼 한 줄에 여덟 칸) */
+/* 학생 목록 */
 .students {
   max-width: none;
 }
 
-/* 학생 목록 머리: 제목 · 수 · 찾기 칸 (4-4) */
 .students-head {
   display: flex;
   flex-wrap: wrap;
@@ -507,14 +490,14 @@ a {
 
 .students-head .student-search {
   margin-left: auto;
-  margin-bottom: 0;  /* 머리 줄 안에선 아래 여백 없이 (검사 시작 화면의 찾기 칸은 그대로) */
+  margin-bottom: 0;
   max-width: 260px;
 }
 
-/* 학생 목록 표 (검사 관리의 두 표도 같은 모양) */
+/* 학생 목록과 검사 관리에서 함께 쓰는 표 */
 .student-table {
   width: 100%;
-  border-collapse: collapse;  /* 칸마다 따로 그려지는 테두리를 한 줄로 합친다 */
+  border-collapse: collapse;
   font-size: calc(15px + var(--type-up));
 }
 
@@ -527,7 +510,6 @@ a {
   white-space: nowrap;
 }
 
-/* 이름 칸: 굵게, 누르면 케이스(없으면 학생 화면). 종결한 학생의 줄은 흐리게 — 전체 탭에서 진행 중과 가르게 */
 .student-table .student-name a {
   font-weight: 600;
   text-decoration: none;
@@ -542,14 +524,14 @@ a {
   color: var(--ink-muted);
 }
 
-/* 정서행동특성검사 · 자살위험 칸의 글자: 우선관리군과 자살위험은 점토색 굵게(글자가 달라 색만으로 알리지 않는다), 일반관리군은 먹색 */
+/* 우선관리군과 자살위험만 강조한다 */
 .flag[data-flag="priority"],
 .flag[data-flag="suicide"] {
   color: var(--clay);
   font-weight: 600;
 }
 
-/* 진행 상태 탭 (F18-g, 다른 상담 도구처럼): 진행중 · 종결 · 전체, 수와 함께 — 짙은 종이 띠 안의 단추 묶음, 고른 탭은 이끼 채움. 아래 학년 칩(테두리 칩)과 모양이 다르다 */
+/* 진행 상태 탭 */
 .students-tabs {
   display: inline-flex;
   gap: 2px;
@@ -582,12 +564,11 @@ a {
   border-bottom: 1px solid var(--line-soft);
 }
 
-/* 학반번호 칸: '2-1-07'이 한 줄로 */
 .student-table .code {
   white-space: nowrap;
 }
 
-/* 위험도: data-risk 값에 따라 색이 바뀜 (서버 상태 표시와 같은 방식) */
+/* 위험도 */
 .risk[data-risk="crisis"] {
   color: var(--risk-crisis);
 }
@@ -604,13 +585,12 @@ a {
   color: var(--risk-none);
 }
 
-/* 종결한 케이스의 위험도: 게이지 없이 흐린 글자 — 지난 위험도가 지금 위기로 읽히지 않게 (F4-4) */
+/* 종결한 케이스의 위험도는 지금의 위기로 읽히지 않도록 흐리게 둔다 */
 .risk[data-closed="true"] {
   color: var(--ink-muted);
 }
 
-/* 일정 종류 이모지 (F4-4, 피드백 ⑨ · 사용자 리뷰 — components/Icon.tsx의 KindIcon): 종류마다 화면 글꼴의 컬러 이모지 한 자를 CSS로 그린다(::before —
-   줄의 글자 내용엔 들어가지 않는다). 늘 글자와 같이 쓰고 낭독기엔 숨긴다. 폭을 정해 둬 그림 없는 종류(기타)도 같은 자리 — 줄의 글자가 들쭉날쭉하지 않게 */
+/* 일정 종류 아이콘(KindIcon). 늘 글자와 함께 쓰고 스크린 리더에는 숨긴다 */
 .kind-emoji {
   display: inline-block;
   width: 1.45em;
@@ -621,26 +601,24 @@ a {
 }
 
 .kind-emoji[data-kind="student"]::before {
-  content: "👤";  /* 내담자별, 학생 본인: 한 사람 */
+  content: "👤";
 }
 
 .kind-emoji[data-kind="student"][data-relation="guardian"]::before {
-  content: "👪";  /* 보호자 상담: 가족 */
+  content: "👪";
 }
 
 .kind-emoji[data-kind="student"][data-relation="teacher"]::before {
-  content: "👥";  /* 교사 자문: 여럿 */
+  content: "👥";
 }
 
 .kind-emoji[data-kind="student"][data-test="true"]::before,
 .kind-emoji[data-kind="program"]::before,
 .kind-emoji[data-kind="admin"]::before {
-  content: "📋";  /* 검사가 붙은 일정 · 프로그램 · 행정 업무: 검사지 · 서류 — 앞의 학생 · 제목 글자로 갈린다 */
+  content: "📋";
 }
 
-/* 홈 메모 줄의 삭제 버튼에 그리는 휴지통 그림 (F25-a, 결정 139, components/Icon.tsx의 TrashIcon): 화면 글꼴의 이모지 한 자를 CSS로 그린다(일정 종류 그림과 같다).
-   이 이모지는 옅은 회색이라 흰 바탕에서 잘 안 보인다. 글자색에 가깝게 짙게 한다(버튼이 하는 일을 이 그림 하나가 말하므로 바탕과 3:1 이상이어야 한다).
-   버튼의 크기(.trash-only)는 화면 전체 손질 구역에 있다 */
+/* 이모지의 색이 옅어 바탕과의 대비가 3:1을 넘도록 짙게 한다 */
 .trash-icon::before {
   content: "🗑️";
   font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
@@ -651,7 +629,7 @@ a {
   font-size: calc(16px + var(--type-up));
 }
 
-/* 위험도 게이지: 4칸 막대(위기 4 · 주의 3 · 관찰 2 · 일반 1), 빈 칸은 바닥 눈금. 색은 위험도 글자색 그대로 */
+/* 위험도 게이지(4칸) */
 .risk-gauge {
   width: 1.5em;
   height: 0.8em;
@@ -659,39 +637,37 @@ a {
   fill: currentColor;
 }
 
-/* 케이스 상세 */
+/* 케이스 */
 .case {
   max-width: 760px;
-  margin: 0 auto;  /* 읽는 화면 — 넓은 모니터에선 가운데에 좁게 */
+  margin: 0 auto;
 }
 
-/* 케이스 2단 (F4-4-b, 결정 26): 화면 폭 1200px 이상만 — 이름 줄 아래를 왼쪽 열(이 케이스) | 오른쪽 열(이 학생의 검사 이력 · 추이)로.
-   grid는 자리만 정한다 — 화면 순서 = 코드 순서(order · 열 위치 지정을 쓰지 않는다, tiers.mjs가 검사한다). screen에만 적용돼 인쇄는 늘 1단.
-   감싸는 div엔 여백 · 테두리가 없어 1200px 미만은 전과 같다. 오른쪽 열을 조금 넓게(1 : 1.15) — 1200에서도 그래프 눈금 글자가 10px 아래로 줄지 않게 */
-@media screen and (min-width: 1000px) {  /* 결정 63: 태블릿 가로(1024)부터 두 단 */
+/* 왼쪽은 상담 기록, 오른쪽은 검사 이력. 화면 순서가 코드 순서와 같도록 order를 쓰지 않는다 */
+@media screen and (min-width: 1000px) {
   .case-wide {
     max-width: 1440px;
   }
 
   .case-columns {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);  /* minmax(0, …) : 띄어쓰기 없는 긴 글도 옆 열을 밀어내지 않는다 */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);  /* 띄어쓰기 없는 긴 글이 옆 열을 밀어내지 않게 */
     gap: 28px;
     margin-top: 16px;
   }
 
   .case-side {
-    border-left: 1px solid var(--line);  /* 홈 오른쪽 열(.dash-side)과 같은 선 */
+    border-left: 1px solid var(--line);
     padding-left: 28px;
   }
 
   .case-main > :first-child,
   .case-side > :first-child {
-    margin-top: 0;  /* grid 안에선 위 여백이 겹쳐 사라지지 않는다 — 두 열의 첫 줄 높이를 맞춘다 */
+    margin-top: 0;
   }
 }
 
-@media screen and (min-width: 1000px) and (max-width: 1199px) {  /* 태블릿 가로: 일지 쪽 단을 조금 넓게 */
+@media screen and (min-width: 1000px) and (max-width: 1199px) {
   .case-columns {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     gap: 22px;
@@ -701,7 +677,7 @@ a {
 
 .case-head {
   display: flex;
-  flex-wrap: wrap;  /* 좁은 창에선 '검사 시작'이 다음 줄로 (F4-3) */
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 12px;
   margin-top: 18px;
@@ -711,11 +687,11 @@ a {
   margin: 0;
 }
 
-/* 케이스 머리의 위험도 · 상태 고르기 (4-5): 고르면 바로 저장. 위험도는 뱃지와 같은 색(.risk[data-risk]) */
+/* 위험도와 상태 선택 */
 .risk-select,
 .status-select {
   padding: 2px 6px;
-  border: 1px solid var(--line-strong);  /* 고를 수 있는 칸으로 보이게 (F4-3, 피드백 ⑬) */
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
   background: var(--paper);
   font: inherit;
@@ -736,12 +712,10 @@ a {
   gap: 4px;
 }
 
-/* 종결한 케이스: 일지 대신 '다시 접수' 하나 */
 .case-closed-actions {
   margin: 16px 0;
 }
 
-/* 일정 추가 · 완료 · 취소 (4-6) */
 .note-form select {
   box-sizing: border-box;
   min-height: 40px;
@@ -763,12 +737,11 @@ a {
   flex: 1 1 160px;
 }
 
-/* 일시 + 교시 칩을 한 칸으로 (4-11) — 칩은 label 밖에 둔다(입력칸 이름에 칩 글자가 섞이지 않게) */
 .schedule-form-row .schedule-when-block {
   flex: 1 1 160px;
 }
 
-.note-form .log-toggle {  /* '일지 함께 작성' (결정 64) — 앞날 일정은 끄고, 지난 상담은 켜진 채. .note-form label의 세로 배치를 가로로 */
+.note-form .log-toggle {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -794,24 +767,24 @@ a {
 
 .schedule-actions {
   display: flex;
-  flex-wrap: wrap;  /* 열이 좁으면 링크 줄과 버튼 줄로 나뉜다 (F22-d). 전엔 한 줄에 눌려 링크 글자가 두 줄로 꺾였다 */
-  align-items: baseline;  /* 밑줄 링크와 테두리 단추의 글자 줄을 맞춘다 (F4-3) */
+  flex-wrap: wrap;
+  align-items: baseline;
   gap: 4px 10px;
   margin-top: 2px;
 }
 
-.schedule-action-set {  /* 링크끼리, 버튼끼리 (F22-d): 줄이 나뉘어도 '완료'와 '취소'는 붙어 있다. 아주 좁으면 그 안에서도 버튼째 넘어간다 */
+.schedule-action-set {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 10px;
 }
 
-.keep-word {  /* 붙임표가 든 낱말(GAD-7, 2-1-07)을 낱말째 묶는다: 붙임표에서 줄이 갈리지 않게 (F22-d, ScheduleRow의 keepWords) */
+.keep-word {  /* "GAD-7", "2-1-07"이 붙임표에서 줄바꿈되지 않게 묶는다 */
   white-space: nowrap;
 }
 
-/* 케이스 화면의 다음 일정 (앞으로 잡힌 것 전부 — 보통 한두 줄) */
+/* 다음 일정 */
 .case-next {
   display: flex;
   flex-wrap: wrap;
@@ -838,17 +811,17 @@ a {
 }
 
 .case-next-list li > span:first-child {
-  flex: 1 1 220px;  /* 좁은 단(태블릿 가로의 두 단)에선 글이 제 줄을 차지하고 완료 · 취소 버튼이 함께 다음 줄로 (결정 63) */
+  flex: 1 1 220px;
 }
 
 .case-next > .form-error,
 .case-next-add {
-  flex-basis: 100%; /* 제 줄로 — 줄의 '취소'와 블록의 '일정 추가'가 나란히 서지 않게 */
+  flex-basis: 100%;
 }
 
 /* 상담일지 목록 */
 .note-list {
-  list-style: none;  /* 줄 앞의 점(•)을 없앤다 */
+  list-style: none;
   margin: 0;
   padding: 0;
 }
@@ -865,8 +838,8 @@ a {
 
 .note-content {
   margin: 6px 0;
-  font-family: var(--font-note);  /* 메모는 기록 글자 */
-  white-space: pre-wrap;          /* 적을 때 넣은 줄바꿈을 그대로 보여 준다 */
+  font-family: var(--font-note);
+  white-space: pre-wrap;
 }
 
 .note-plan {
@@ -875,7 +848,7 @@ a {
   color: var(--moss);
 }
 
-/* 새 상담 기록 폼 */
+/* 상담일지 양식 */
 .note-form {
   display: flex;
   flex-direction: column;
@@ -911,17 +884,15 @@ a {
 }
 
 .note-form textarea {
-  font-family: var(--font-note);  /* 적는 글도 기록 글자로 */
-  resize: vertical;               /* 세로로만 늘릴 수 있게 */
+  font-family: var(--font-note);
+  resize: vertical;
 }
 
-/* 폼 아래 단추 줄: 저장(채움) · 취소(테두리) — 줄 높이가 같게 늘어난다 */
 .note-form-buttons {
   display: flex;
   gap: 8px;
 }
 
-/* 상담 화면의 '상담일지 N건' 줄: 제목 + '상담일지 추가'(창을 연다, 결정 69) */
 .notes-head {
   display: flex;
   align-items: center;
@@ -933,19 +904,17 @@ a {
   margin: 0;
 }
 
-/* 일지마다 고치기 · 지우기(보통 단추) */
 .note-actions {
   display: flex;
   gap: 8px;
   margin-top: 6px;
 }
 
-/* 케이스 화면의 '검사 시작'(채움, 링크) — 오른쪽 끝으로 */
 .case-head .start-assessment {
   margin-left: auto;
 }
 
-/* 검사 시작 화면 */
+/* 검사 시작 */
 .assess-start {
   max-width: 1040px;
   margin: 0 auto;
@@ -959,15 +928,15 @@ a {
   border-bottom: 1px solid var(--line);
 }
 
-/* 글자만 단추 — 이동 · 펼침(← 돌아가기 · 더 보기 · 이전 일지 보기). 학생 검사 화면 · 잠금 창과 같이 쓰므로 값을 바꾸지 않는다 */
+/* 글자만 있는 버튼 */
 .link-button {
-  padding: 4px 2px;  /* 결정 63: 글자 링크도 누를 자리를 조금 넓게 */
+  padding: 4px 2px;
   border: none;
   background: none;
   font: inherit;
   font-size: calc(15px + var(--type-up));
   color: var(--moss);
-  text-decoration: underline;  /* F22-a: 링크와 같은 모양. 밑줄이 없으면 옆의 이름표와 구별되지 않았다 */
+  text-decoration: underline;
   cursor: pointer;
 }
 
@@ -977,14 +946,11 @@ a {
 }
 
 .link-button.nav-toggle,
-.link-button.calendar-arrow {  /* 그림 하나짜리 버튼은 밑줄 없이 */
+.link-button.calendar-arrow {
   text-decoration: none;
 }
 
-/* 단추 (F4-3 → 결정 69: 테두리 대신 색을 채운다 — 테두리만 있는 단추는 여백이 커 보이고 눈에 안 띄었다. 모양은 이 클래스들만 정하고, 자리(margin · order)는 화면마다의 클래스가 정한다).
-   채움(.fill-button, 짙은 이끼) = 그 칸의 마지막 조작(폼마다 하나 이하) · 주 동작으로 가는 링크('검사 시작' · '학생 등록')
-   옅은 채움(.line-button) = 상태를 바꾸는 조작 · 창 열기 · 폼 취소 · 창 닫기 · 줄 안이나 한 줄 폼의 제출   글자만(.link-button) = 이동 · 펼침   칩 = 고르기 · 쪽 번호(고른 것은 이끼 채움).
-   원소 선택자로 모양을 주지 않는다 — 클래스를 빠뜨린 단추는 브라우저 기본 모양으로 바로 드러난다(e2e/tiers.mjs가 지킨다) */
+/* 버튼. 모양은 이 클래스들에서만 정하고 위치는 화면마다의 클래스에서 정한다 */
 .fill-button {
   display: inline-flex;
   align-items: center;
@@ -1041,7 +1007,6 @@ a {
   cursor: default;
 }
 
-/* 알림 '확인하기'는 짙은 이끼 — 줄에서 할 일이 이것 하나. 위기 띠의 점토 단추는 뒤의 .crisis-band 규칙이 이긴다 */
 .ack-button {
   background: var(--moss);
   color: var(--paper);
@@ -1072,7 +1037,7 @@ a {
   color: var(--moss);
 }
 
-/* 고른 칩 · 지금 쪽: 이끼 채움 */
+/* 선택한 필터와 지금 페이지 */
 .chip[aria-pressed="true"],
 .chip[aria-current="page"] {
   border-color: var(--moss);
@@ -1093,8 +1058,7 @@ a {
   margin: 0;
 }
 
-/* 1 · 학생: 정해졌으면 한 줄, 고르는 중이면 찾기 칸 + 목록 */
-/* .assess-start fieldset(위)의 margin: 0보다 구체적인 선택자라 이쪽이 이긴다 */
+/* .assess-start fieldset의 margin보다 우선하도록 선택자를 겹쳐 쓴다 */
 .assess-start .assess-start-student {
   margin-top: 24px;
 }
@@ -1120,13 +1084,11 @@ a {
   color: var(--ink);
 }
 
-/* 학생이 많아도(전교생) 화면이 끝없이 길어지지 않게 */
 .student-pick-list {
   max-height: 280px;
   overflow-y: auto;
 }
 
-/* 두 칸: 왼쪽 검사, 오른쪽 실시 방식. 좁은 화면에선 위아래로 */
 .assess-start-columns {
   display: flex;
   flex-wrap: wrap;
@@ -1149,7 +1111,7 @@ a {
   color: var(--ink-muted);
 }
 
-/* 고르기 한 줄: 라디오 + 이름 + 설명. 고른 줄은 짙은 종이 바탕 */
+/* 검사와 실시 방식을 고르는 줄 */
 .choice {
   display: flex;
   align-items: baseline;
@@ -1170,7 +1132,7 @@ a {
 
 .choice input {
   margin: 0;
-  accent-color: var(--moss);  /* 라디오 동그라미를 이끼색으로 */
+  accent-color: var(--moss);
 }
 
 .choice-name {
@@ -1193,7 +1155,6 @@ a {
   white-space: nowrap;
 }
 
-/* 실시 방식 줄: 제목 아래 설명이 붙는다 */
 .choice-mode {
   align-items: flex-start;
 }
@@ -1229,7 +1190,6 @@ a {
   font-size: calc(12px + var(--type-up));
 }
 
-/* 종이 입력의 실시일 칸 (4-2-b) */
 .assess-start-date {
   display: flex;
   flex-wrap: wrap;
@@ -1256,10 +1216,9 @@ a {
   font-size: calc(13.5px + var(--type-up));
 }
 
-/* 아래 줄: 안내 · 취소 · 시작 */
 .assess-start-actions {
   display: flex;
-  justify-content: flex-end;  /* 시작 단추 하나만 오른쪽에 (4-2-d: 안내 글 · 취소 없음) */
+  justify-content: flex-end;
   align-items: center;
   gap: 16px;
   margin-top: 28px;
@@ -1271,16 +1230,15 @@ a {
   margin-top: 12px;
 }
 
-/* 학생 검사 화면 (⑦ '마음 체크인') — 상담사 머리말 없이 가운데 카드 하나 */
+/* 학생 검사 화면 */
 .take-page {
-  display: flow-root;  /* 안쪽 첫 칸의 위쪽 여백(margin)이 바깥으로 새어 위에 띠가 생기지 않게 */
+  display: flow-root;  /* 안쪽의 margin이 밖으로 새지 않게 */
   min-height: 100vh;
   padding: 0 16px 40px;
-  box-sizing: border-box;  /* 안쪽 여백까지 합쳐 화면 높이 — 쓸데없는 세로 스크롤이 생기지 않게 */
+  box-sizing: border-box;
   background: var(--paper-deep);
 }
 
-/* 맨 위 띠: 검사 모드 안내 + 종료 단추 */
 .take-bar {
   display: flex;
   align-items: center;
@@ -1293,12 +1251,12 @@ a {
 }
 
 .take-exit {
-  margin-left: auto;  /* 오른쪽 끝으로 */
+  margin-left: auto;
   padding: 0;
   border: none;
   background: none;
   font: inherit;
-  color: var(--ink-muted);  /* 누를 수 있는 글자는 바탕과 4.5:1 이상 (F23-i, 결정 99). 전에는 아주 흐린 글자(1.97:1)였다 */
+  color: var(--ink-muted);
   cursor: pointer;
 }
 
@@ -1307,7 +1265,7 @@ a {
   text-decoration: underline;
 }
 
-/* 띠가 없는 화면(코드를 넣는 화면, 검사 모드를 마친 화면): 카드가 창의 맨 위에 붙지 않게 띠의 높이만큼 띄운다. 검사 화면으로 넘어가도 카드가 같은 자리에 있다 (F23-i) */
+/* 위쪽 띠가 없는 화면에서도 카드의 위치가 같도록 띠의 높이만큼 띄운다 */
 .take-page > .take-card:first-child {
   margin-top: 45px;
 }
@@ -1322,7 +1280,6 @@ a {
   box-shadow: 0 3px 14px rgba(90, 70, 40, 0.09);
 }
 
-/* 카드 머리: 마음 체크인 · 안내 · 4 / 9, 그 아래 진행 막대 */
 .take-head {
   display: flex;
   flex-wrap: wrap;
@@ -1349,10 +1306,9 @@ a {
   font-family: var(--font-note);
   font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;  /* 숫자 폭을 같게 — 문항이 바뀌어도 글자가 흔들리지 않게 */
+  font-variant-numeric: tabular-nums;  /* 숫자가 바뀌어도 폭이 같게 */
 }
 
-/* 진행 막대: flex-basis 100%로 줄을 바꿔 머리 아래 한 줄을 다 차지한다 */
 .take-progress {
   flex-basis: 100%;
   height: 3px;
@@ -1367,7 +1323,6 @@ a {
   background: var(--moss-light);
 }
 
-/* 카드 가운데: 안내 · 문항 · 보기 · 한 줄 입력 · 이전/다음 */
 .take-body {
   display: flex;
   flex-direction: column;
@@ -1387,10 +1342,9 @@ a {
   font-size: calc(13.5px + var(--type-up));
   line-height: 1.7;
   color: var(--ink-muted);
-  white-space: pre-line;  /* 정의 파일의 줄바꿈을 살린다 (F18-d) */
+  white-space: pre-line;
 }
 
-/* 문항 글 · 첫 안내 · 마침 인사: 크게, 기록 글자로 */
 .take-question {
   max-width: 580px;
   margin: 0;
@@ -1411,14 +1365,12 @@ legend.take-question {
   line-height: 1.8;
 }
 
-/* 보기 목록 + '넘어갈게요'를 한 폭(480px)으로 묶는다 */
 .take-options {
   display: flex;
   flex-direction: column;
   max-width: 480px;
 }
 
-/* 보기 한 줄: 줄 전체가 눌린다 (손가락으로 누르기 쉽게) */
 .take-option {
   display: flex;
   align-items: center;
@@ -1445,7 +1397,6 @@ legend.take-question {
   accent-color: var(--moss);
 }
 
-/* '이 문항은 넘어갈게요': 눈에 덜 띄게 — 흐린 작은 글자, 보기 목록 오른쪽 아래 */
 .take-skip {
   align-self: flex-end;
   margin-top: 10px;
@@ -1454,7 +1405,7 @@ legend.take-question {
   background: none;
   font: inherit;
   font-size: calc(12.5px + var(--type-up));
-  color: var(--ink-muted);  /* 학생이 누를 수 있는 글자다. 아주 흐린 글자(2.11:1)에서 4.5:1 이상으로 (F23-i, 결정 99) */
+  color: var(--ink-muted);
   cursor: pointer;
 }
 
@@ -1462,20 +1413,17 @@ legend.take-question {
   color: var(--ink);
 }
 
-/* 보내는 동안(fieldset disabled): 눌러도 반응이 없다는 것을 손가락 모양으로도 알린다 */
 .take-body fieldset:disabled .take-option,
 .take-body fieldset:disabled .take-skip {
   cursor: default;
 }
 
-/* 덧붙여 적는 말의 물음 (F23-e): 한 줄 칸 위의 이름. 문항마다 물음이 있는 검사에서 그 보기를 골랐을 때만 보인다 */
 .take-followup {
   margin-bottom: -6px;
   font-size: calc(14.5px + var(--type-up));
   color: var(--ink);
 }
 
-/* 한 줄 입력 · 비밀번호: 밑줄 한 줄짜리 칸 (시안) */
 .take-note,
 .take-password {
   padding: 8px 2px;
@@ -1491,10 +1439,10 @@ legend.take-question {
 .take-password:focus {
   outline: none;
   border-bottom-color: var(--moss);
-  box-shadow: 0 1px 0 var(--moss);  /* 밑줄을 두 겹으로 — 지금 쓰는 칸이 어디인지 보이게 */
+  box-shadow: 0 1px 0 var(--moss);
 }
 
-/* 칸 안의 안내 글: 브라우저의 기본 회색은 이 종이색 위에서 4.30:1이라 흐린 먹으로 정해 둔다 (F23-i) */
+/* 브라우저의 기본 placeholder 색은 대비가 4.5:1보다 낮다 */
 .take-note::placeholder,
 .take-password::placeholder {
   color: var(--ink-muted);
@@ -1505,7 +1453,6 @@ legend.take-question {
   max-width: 280px;
 }
 
-/* 비밀번호 칸의 보이는 이름 (4-2-d: 문장 대신 칸 이름) */
 .take-field {
   display: flex;
   flex-direction: column;
@@ -1514,7 +1461,6 @@ legend.take-question {
   color: var(--ink-soft);
 }
 
-/* 아래 줄: 왼쪽 '이전 문항' · 오른쪽 '다음' */
 .take-nav {
   display: flex;
   align-items: center;
@@ -1526,7 +1472,7 @@ legend.take-question {
 }
 
 .take-primary {
-  margin-left: auto;  /* '이전 문항'이 없어도 오른쪽 끝에 */
+  margin-left: auto;
   padding: 12px 28px;
   border: none;
   border-radius: 8px;
@@ -1542,7 +1488,6 @@ legend.take-question {
   cursor: default;
 }
 
-/* 맨 아래: 도움 전화(늘 보임) · 마치면 알려 주세요 */
 .take-help {
   display: flex;
   flex-wrap: wrap;
@@ -1551,16 +1496,15 @@ legend.take-question {
   padding: 16px 48px 22px;
   border-top: 1px solid var(--line-mid);
   font-size: calc(12px + var(--type-up));
-  color: var(--ink-muted);  /* 학생이 읽어야 하는 안내다. 아주 흐린 글자(2.11:1)에서 4.5:1 이상으로 (F23-i, 결정 99) */
+  color: var(--ink-muted);
 }
 
 .take-phone {
-  color: var(--ink);  /* 전화번호는 안내 글보다 한 단계 진하게 */
+  color: var(--ink);
   white-space: nowrap;
 }
 
 
-/* 좁은 화면(태블릿 세로 · 휴대폰): 양옆 여백과 문항 글자를 줄인다 */
 @media screen and (max-width: 600px) {
   .take-head,
   .take-body,
@@ -1574,7 +1518,6 @@ legend.take-question {
   }
 }
 
-/* 검사 모드를 마친 뒤의 멈춤 화면: 결과를 바로 띄우지 않는다 (학생 쪽 화면일 수 있어서) */
 .take-ended {
   display: flex;
   flex-direction: column;
@@ -1583,9 +1526,9 @@ legend.take-question {
   padding: 32px 48px;
 }
 
-/* 검사 결과 상세 (④) */
+/* 검사 결과 */
 .result {
-  max-width: 1200px;  /* 문항 글과 응답 칸이 너무 멀어지지 않게 */
+  max-width: 1200px;
   margin: 0 auto;
 }
 
@@ -1602,8 +1545,7 @@ legend.take-question {
   margin: 0;
 }
 
-/* 결과 화면의 '인쇄' 버튼 (F22-j, 요구 사항 2026-11-15): 제목 줄의 오른쪽 끝에 둔다(Tabler의 페이지 제목 줄: 제목은 왼쪽, 동작 버튼은 오른쪽 끝).
-   출처 글이 길어 머리가 여러 줄로 꺾여도 버튼은 첫 줄의 오른쪽에 있다. 버튼의 자리만큼 글의 오른쪽을 비워 둔다 */
+/* 머리가 여러 줄로 꺾여도 인쇄 버튼은 첫 줄의 오른쪽에 둔다 */
 .result .result-head {
   position: relative;
   min-height: 44px;
@@ -1620,7 +1562,6 @@ legend.take-question {
   color: var(--moss);
 }
 
-/* 결과 머리의 학생 코드 링크: 옅은 밑줄 — 띠 · 홈 표와 같은 '누를 수 있음' 신호 (종이 입력 화면의 코드는 span이라 해당 없음) */
 a.result-student {
   text-decoration: underline;
   text-decoration-color: var(--line);
@@ -1637,7 +1578,6 @@ a.result-student:focus-visible {
   color: var(--ink-muted);
 }
 
-/* 머리의 알림 표시: ● 위기 응답(점토) / ● 확인 권장(먹색 — F4-4) */
 .result-flag {
   display: inline-flex;
   align-items: center;
@@ -1650,7 +1590,7 @@ a.result-student:focus-visible {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: currentColor;  /* 동그라미도 글자와 같은 색 */
+  background: currentColor;
 }
 
 .result-flag[data-level="crisis"] {
@@ -1661,7 +1601,6 @@ a.result-student:focus-visible {
   color: var(--alert-check);
 }
 
-/* 제출 전 안내 + 이어서 실시 */
 .result-open {
   display: flex;
   flex-wrap: wrap;
@@ -1679,11 +1618,10 @@ a.result-student:focus-visible {
 }
 
 .result-open .result-small {
-  flex-basis: 100%;  /* 버튼 아래 한 줄을 다 차지 */
+  flex-basis: 100%;
 }
 
-/* 두 칸: 왼쪽 문항별 응답, 오른쪽 총점 · 알림 · 권고. 좁은 화면에선 위아래로 */
-/* 요약 세 장 (4-4): 총점 · 위기 알림 · 권고 — 머리 바로 아래 한 줄, 좁으면 위아래로. 문항별 응답은 그 아래 전체 너비 */
+/* 총점, 위기 알림, 권고 */
 .result-summary {
   display: flex;
   flex-wrap: wrap;
@@ -1712,7 +1650,7 @@ a.result-student:focus-visible {
   color: var(--ink-muted);
 }
 
-/* 문항 한 줄: 문항 · 응답 · 점수 세 칸 */
+/* 문항, 응답, 점수 */
 .result-row {
   display: grid;
   grid-template-columns: 1fr 110px 36px;
@@ -1722,7 +1660,7 @@ a.result-student:focus-visible {
   font-size: calc(14.5px + var(--type-up));
 }
 
-/* 위험 구분 채점 (F23-a): 셋째 칸이 점수 대신 '위험 응답' 표시라 글자가 들어갈 만큼 넓힌다 */
+/* 위험 구분 채점은 셋째 칸에 점수 대신 '위험 응답'이 들어간다 */
 .result-items-block[data-scoring="category"] .result-row {
   grid-template-columns: 1fr 110px 68px;
 }
@@ -1748,7 +1686,7 @@ a.result-student:focus-visible {
   margin-left: 8px;
 }
 
-/* 위기 응답이 그대로인 문항: 줄 전체를 옅은 점토색으로. 양옆으로 12px 넓혀서(음수 여백) 안쪽 칸은 다른 줄과 줄을 맞춘다 */
+/* 위기 응답 문항. 음수 여백으로 바탕만 넓혀 다른 줄과 칸을 맞춘다 */
 .result-item[data-alert="crisis"] {
   margin: 8px -12px;
   padding: 0 12px 4px;
@@ -1758,18 +1696,18 @@ a.result-student:focus-visible {
 }
 
 .result-answer {
-  color: var(--ink-muted);  /* 넘어간 문항과 무응답도 같은 색이다(F22-a). 전엔 아주 흐린 글자라 읽기 어려웠고, 구별은 글자가 한다 */
+  color: var(--ink-muted);
 }
 
 .result-item[data-alert="crisis"] .result-answer {
-  color: var(--ink);  /* 옅은 점토 바탕 위에선 흐린 먹이 4.29:1이라 먹색으로 */
+  color: var(--ink);
 }
 
 .result-score {
   font-variant-numeric: tabular-nums;
 }
 
-/* 묶음 진술(F19-b): 원판에서 한 문항 안의 여러 진술(CATS-2 9번 등). 왼쪽 가는 줄로 한 묶음임을 보이고, 총점에 안 들어간 점수는 괄호로 흐리게 */
+/* 원판에서 한 문항에 속한 여러 진술(CATS-2 9번 등)을 한 묶음으로 보인다 */
 .result-item[data-group] {
   padding-left: 12px;
   border-left: 3px solid var(--line-mid);
@@ -1791,7 +1729,6 @@ a.result-student:focus-visible {
   margin: 10px 0 0;
 }
 
-/* 학생의 말: 그 문항 줄 안에, 기록 글자로 */
 .result-note {
   display: flex;
   align-items: baseline;
@@ -1823,7 +1760,6 @@ a.result-student:focus-visible {
   color: var(--ink-muted);
 }
 
-/* 총점: 큰 숫자. 최종 답 기준 위기면 점토색 */
 .result-total {
   display: flex;
   flex-wrap: wrap;
@@ -1843,7 +1779,6 @@ a.result-student:focus-visible {
   color: var(--clay);
 }
 
-/* 결과 화면의 위험 구분 (F23-a): 총점 숫자 자리에 구분 이름을 크게 적는다. 위기 응답이 있으면 총점과 같은 점토색 */
 .result-category {
   font-weight: 700;
   font-size: calc(28px + var(--type-up));
@@ -1860,7 +1795,6 @@ a.result-student:focus-visible {
   color: var(--ink-muted);
 }
 
-/* 위기 알림: 시각 · 내용 · 지금 상태 */
 .result-alerts {
   margin: 0;
   padding: 0;
@@ -1910,7 +1844,7 @@ a.result-student:focus-visible {
   color: var(--ink-muted);
 }
 
-/* 검사 이력 표 — 한 줄 전체가 결과 화면으로 가는 링크 */
+/* 검사 이력 */
 .history {
   margin: 24px 0;
 }
@@ -1921,14 +1855,14 @@ a.result-student:focus-visible {
 
 .history-row {
   display: grid;
-  grid-template-columns: 76px minmax(5.8em, 1fr) minmax(0, 1.3fr) minmax(0, 0.9fr);  /* 실시일, 검사, 점수(수준), 비고. 줄마다 같은 폭이다 (F22-f): 전엔 검사 이름의 길이에 따라 줄마다 칸이 달랐다. 검사 칸은 'PC-PTSD-5'가 한 줄에 서는 폭부터 */
+  grid-template-columns: 76px minmax(5.8em, 1fr) minmax(0, 1.3fr) minmax(0, 0.9fr);  /* 실시일, 검사, 점수(수준), 비고 */
   gap: 0 12px;
   align-items: baseline;
   padding: var(--row-pad) 6px;
   border-bottom: 1px solid var(--line-soft);
   font-size: calc(14.5px + var(--type-up));
   color: var(--ink);
-  text-decoration: none;  /* 줄 전체가 링크지만 밑줄은 긋지 않는다 */
+  text-decoration: none;
 }
 
 a.history-row:hover,
@@ -1936,7 +1870,7 @@ a.history-row:hover,
   background: var(--paper-deep);
 }
 
-/* 외부 검사 결과의 줄 (F10): 링크가 아니라 누르면 고치기 창 */
+/* 외부 검사 결과. 누르면 수정 창이 열린다 */
 .history-external {
   cursor: pointer;
 }
@@ -1946,7 +1880,7 @@ a.history-row:hover,
   outline-offset: -2px;
 }
 
-.history-row > span {  /* 긴 이름과 긴 수준 이름은 칸 안에서 꺾인다 (F22-f) */
+.history-row > span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -1962,7 +1896,6 @@ a.history-row:hover,
   vertical-align: 1px;
 }
 
-/* 외부 검사 결과 양식: 검사명 · 실시일 · 기관은 한 줄에(좁으면 세로) */
 .external-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -1985,7 +1918,6 @@ a.history-row:hover,
   font-variant-numeric: tabular-nums;
 }
 
-/* 비고: 알림 · 환산 · 어디까지 — 여럿이면 줄을 바꿔 가며 */
 .history-note {
   display: flex;
   flex-wrap: wrap;
@@ -2002,7 +1934,7 @@ a.history-row:hover,
   color: var(--alert-check);
 }
 
-/* 점수 추이 (4-3): 검사마다 그래프 하나, 이끼색 선, 점토색 절단점 점선. 색은 전부 변수로 */
+/* 점수 추이 그래프 */
 .trend {
   display: flex;
   flex-direction: column;
@@ -2048,7 +1980,7 @@ a.history-row:hover,
 
 .trend-cutoff {
   stroke: var(--clay);
-  stroke-opacity: 0.8;  /* 바탕 대비 3:1 — 점선이 보이게 (검토 워크플로) */
+  stroke-opacity: 0.8;
   stroke-width: 1.2;
   stroke-dasharray: 4 5;
 }
@@ -2067,11 +1999,11 @@ a.history-row:hover,
 }
 
 .trend-hit {
-  fill: transparent;  /* 점보다 넓은 마우스 · 터치 영역 */
+  fill: transparent;  /* 포인터가 닿는 영역을 넓힌다 */
 }
 
 .trend-dot {
-  fill: var(--paper);  /* 종이색 속 — 선과 겹쳐도 점이 보이게 */
+  fill: var(--paper);
   stroke: var(--moss-light);
   stroke-width: 1.8;
 }
@@ -2085,7 +2017,7 @@ a.history-row:hover,
   stroke: var(--clay);
 }
 
-/* 위기 응답 회차의 바깥 고리 (F4-4): 채운 점 둘(마지막 · 위기)이 흑백 · 인쇄에서도 갈리게 */
+/* 위기 응답이 있는 회차. 흑백 인쇄에서도 마지막 회차와 구별되도록 고리로 그린다 */
 .trend-ring {
   fill: none;
   stroke: var(--clay);
@@ -2093,14 +2025,13 @@ a.history-row:hover,
 }
 
 .trend-point[data-prorated="true"] .trend-dot {
-  stroke-dasharray: 2 2;  /* 무응답 보정 총점 — 점선 테두리 (마우스를 올리면 '무응답 보정') */
+  stroke-dasharray: 2 2;  /* 무응답 보정 총점 */
 }
 
 .trend-point:hover .trend-dot {
   stroke-width: 3;
 }
 
-/* 키보드 초점: 넓은 hit 원에 이끼색 고리 — 채운 점(마지막 · 위기) 위에서도 보인다 */
 .trend-point:focus {
   outline: none;
 }
@@ -2113,7 +2044,7 @@ a.history-row:hover,
 .trend-value {
   font-size: calc(14px + var(--type-up));
   fill: var(--ink);
-  paint-order: stroke;  /* 종이색 테두리 — 절단점 점선 · 선 위에서도 숫자가 뜬다 */
+  paint-order: stroke;
   stroke: var(--paper);
   stroke-width: 3px;
   stroke-linejoin: round;
@@ -2128,7 +2059,7 @@ a.history-row:hover,
   fill: var(--ink-muted);
 }
 
-/* 종이 결과 입력 (2-6) — 문항마다 한 줄, 보기마다 한 칸. 숫자 키 하나로 한 문항씩 */
+/* 종이 응답 입력 */
 .paper {
   max-width: 1000px;
   margin: 0 auto;
@@ -2147,7 +2078,6 @@ a.history-row:hover,
   margin: 0;
 }
 
-/* 실시일 — 흐린 보조 글이 아니라 본문 색 · 크기 (4-2-b 검토: 잘못 들어간 날짜를 알아채는 자리) */
 .paper-date {
   font-size: calc(16px + var(--type-up));
   color: var(--ink);
@@ -2160,8 +2090,7 @@ a.history-row:hover,
   color: var(--ink-muted);
 }
 
-/* 면담형 검사의 응답 입력 (F23-a): 문항마다 보기가 다른 면담형 검사는 표 대신 문항마다 그 문항의 보기를 한 줄로 나란히 둔다.
-   보기 하나가 누르는 상자 하나다(높이 44px, 태블릿에서도 누르기 쉽게). 덧붙여 적는 칸은 그 응답을 골랐을 때만 열리고 이름표는 입력창 위에 둔다 */
+/* 면담 검사는 문항마다 보기가 달라 표 대신 상자를 나열한다 */
 .interview-instruction {
   margin: 14px 0 4px;
   font-size: calc(15px + var(--type-up));
@@ -2222,7 +2151,7 @@ a.history-row:hover,
   font-size: calc(14px + var(--type-up));
 }
 
-/* 한 줄: 문항 글 + 보기 칸들 + 무응답. 칸 수(--cells)는 검사마다 달라서 화면 코드가 style로 정한다 */
+/* 칸의 수(--cells)는 검사마다 달라 컴포넌트에서 style로 넘긴다 */
 .paper-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) repeat(var(--cells), 72px);
@@ -2243,18 +2172,17 @@ a.history-row:hover,
 }
 
 .paper-row-head span:first-child {
-  align-self: end;  /* '문항'은 아래 줄에 맞춘다 */
+  align-self: end;
   text-align: left;
 }
 
-/* 머리글 위 줄의 키: 이 숫자를 누르면 그 보기 */
 .paper-key {
   display: block;
   font-size: calc(16px + var(--type-up));
   color: var(--moss);
 }
 
-/* 지금 입력하는 줄: 흰 바탕 + 왼쪽 이끼색 막대 — 숫자 키가 어느 문항에 들어가는지 보이게 */
+/* 지금 입력하는 줄 */
 .paper-row:focus-within {
   background: #fff;
   box-shadow: inset 3px 0 0 var(--moss);
@@ -2293,17 +2221,17 @@ a.history-row:hover,
 }
 
 .paper-submit {
-  order: 1;  /* 화면에선 맨 오른쪽(DOM에선 '이 실시 지우기'보다 앞 — Tab 순서는 채점하기가 먼저) */
-  margin-left: auto;  /* 오른쪽 끝으로 — 모양은 채움(.fill-button) */
+  order: 1;  /* 화면에서는 맨 오른쪽이지만 Tab 순서로는 먼저다 */
+  margin-left: auto;
 }
 
 .paper .form-error {
   margin-top: 10px;
 }
 
-/* ① 대시보드 — 홈 */
+/* 홈 */
 .dash {
-  max-width: none;  /* 홈은 본문 폭(최대 1680px)을 다 쓴다 — 표 · 일정 · 알림이 나란히 */
+  max-width: none;
 }
 
 .dash-head {
@@ -2319,20 +2247,19 @@ a.history-row:hover,
   margin: 0;
 }
 
-/* 날짜: 제목 뒤 작은 글자 (F4-3, 피드백 ⑫ — 손글씨체를 걷음) */
 .dash-date {
   font-size: calc(14px + var(--type-up));
   color: var(--ink-soft);
   white-space: nowrap;
 }
 
-/* 맨 위 붉은 띠: 미확인 위기 알림 */
+/* 확인하지 않은 위기 알림 */
 .crisis-band {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
-  margin: 0 0 14px;  /* 띠는 화면 맨 위 — 아래의 머리줄과 띄운다 (4-2-d) */
+  margin: 0 0 14px;
   padding: 12px 16px;
   border: 1px solid var(--clay-line);
   border-radius: 8px;
@@ -2360,7 +2287,7 @@ a.history-row:hover,
 .crisis-band-student {
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: var(--clay-line);  /* 옅은 밑줄 — 케이스로 가는 링크 */
+  text-decoration-color: var(--clay-line);
   text-underline-offset: 3px;
 }
 
@@ -2374,8 +2301,7 @@ a.history-row:hover,
   color: var(--clay);
 }
 
-/* 두 칸: 왼쪽 학생 · 메모, 오른쪽 알림 · 일정. 좁은 화면에선 위아래로 */
-/* 홈 숫자 카드 셋 (결정 60 — 다른 상담 도구 홈의 '오늘의 상담 · 미작성 일지 · 위기 내담자' 카드처럼): 라벨 · 수 · 그다음 할 일 링크 하나. 그림자 없음(F4-3: 그림자는 띄운 창만) */
+/* 숫자 카드 */
 .dash-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -2404,14 +2330,14 @@ a.history-row:hover,
   font-variant-numeric: tabular-nums;
 }
 .dash-card[data-urgent="true"] .dash-card-count b {
-  color: var(--clay);  /* 할 일이 남은 카드만 점토색 — 0은 흐린 글자 그대로 */
+  color: var(--clay);
 }
 .dash-card-link {
   margin: 0;
   font-size: calc(13.5px + var(--type-up));
 }
 
-.dash-card-link .link-button {  /* F22-a: 카드 셋의 다음 할 일은 링크든 버튼이든 같은 크기와 자리 */
+.dash-card-link .link-button {
   padding: 0;
   font-size: inherit;
 }
@@ -2457,7 +2383,7 @@ a.history-row:hover,
 
 .dash-label h3 {
   margin: 0;
-  color: var(--ink);  /* 칸 제목 — 상담사 화면 h3(16px 굵게) (F4-3, 피드백 ⑫) */
+  color: var(--ink);
 }
 
 .dash-label a {
@@ -2465,7 +2391,6 @@ a.history-row:hover,
   font-size: calc(13.5px + var(--type-up));
 }
 
-/* 빈 상태 문구: 같은 칸의 목록 글자 크기로 */
 .dash-block > .muted {
   margin: 0;
   font-size: calc(14.5px + var(--type-up));
@@ -2475,8 +2400,7 @@ a.history-row:hover,
   max-width: none;
 }
 
-/* 학생 목록 표 위 관심군 수 (F4-3): 첫 쪽 표에서 안 보이는 관심군만 글자 한 줄 — 칩 · 테두리 없이(누르는 것이 아니다), 넘치면 묶음째 다음 줄(묶음 안은 끊지 않는다).
-   수는 굵게, 자살위험 수만 점토색(표의 자살위험 글자와 같은 규칙 — 우선관리군은 먹색). 0인 수는 그리지 않는다 */
+/* 첫 페이지에 보이지 않는 관심군 학생의 수 */
 .risk-counts {
   display: flex;
   flex-wrap: wrap;
@@ -2503,7 +2427,7 @@ a.history-row:hover,
 .alert-item a {
   color: var(--ink);
   text-decoration: underline;
-  text-decoration-color: var(--line);  /* 옅은 밑줄 — 링크라는 것만 보이게 */
+  text-decoration-color: var(--line);
   text-underline-offset: 3px;
 }
 
@@ -2515,13 +2439,13 @@ a.history-row:hover,
   text-decoration-color: currentColor;
 }
 
-/* 메모 체크 목록 */
+/* 메모 */
 .memo-list {
   margin: 0;
   padding: 4px 14px;
   list-style: none;
   border-radius: 6px;
-  background: var(--paper-deep);  /* 시안의 짙은 종이 상자 */
+  background: var(--paper-deep);
 }
 
 .memo-list:empty {
@@ -2542,7 +2466,7 @@ a.history-row:hover,
 }
 
 .clamp,
-.clamp-text {  /* 긴 글 접기(Clamp 부품, F22-f)의 상자. 접는 규칙은 화면용 구역에만 있어서 인쇄에는 글이 전부 찍힌다 */
+.clamp-text {
   display: block;
   min-width: 0;
 }
@@ -2578,7 +2502,7 @@ a.history-row:hover,
   color: var(--ink);
 }
 
-/* 알림 내역 */
+/* 알림 */
 .alert-list {
   margin: 0;
   padding: 0;
@@ -2595,7 +2519,6 @@ a.history-row:hover,
   font-size: calc(14.5px + var(--type-up));
 }
 
-/* 학생 · 내용은 한 줄을 다 쓰고, 시각 줄 끝에 '확인하기' (F4-3 밀도 — 화면에서만 옮긴다. 읽는 순서는 그대로) */
 .alert-item > :first-child {
   flex-basis: 100%;
 }
@@ -2604,7 +2527,6 @@ a.history-row:hover,
   color: var(--clay);
 }
 
-/* 시각 줄: 단계(위기 응답 · 확인 권장) · 시각 · 확인 — 읽는 글이라 먹색(대비 5:1 넘게, F4-4). 미확인 위기 응답만 점토색 */
 .alert-when {
   font-size: calc(13px + var(--type-up));
   color: var(--alert-check);
@@ -2619,10 +2541,10 @@ a.history-row:hover,
 }
 
 .alert-item[data-acked="true"] .alert-when {
-  color: var(--alert-check);  /* 확인한 줄도 같은 먹색 — 흐린 글자(2.1:1)는 읽기 어렵다. 확인했다는 것은 '○○ 확인' 글자와 빠진 단추가 말한다 */
+  color: var(--alert-check);
 }
 
-/* 오늘 일정 */
+/* 일정 */
 .schedule-list {
   margin: 0;
   padding: 0;
@@ -2634,7 +2556,7 @@ a.history-row:hover,
   grid-template-columns: 50px 1fr;
   gap: 0 12px;
   align-items: start;
-  padding: var(--row-pad-tight) 0;  /* 줄 안 단추가 테두리 단추(26px)라 여백을 더 줄여 줄 높이를 지킨다 (F4-3) */
+  padding: var(--row-pad-tight) 0;
   border-top: 1px solid var(--line-mid);
   font-size: calc(14.5px + var(--type-up));
 }
@@ -2669,12 +2591,11 @@ a.history-row:hover,
   color: var(--ink-muted);
 }
 
-/* 모레부터의 일정 — 접어 두고 '더 보기'로 편다 */
 .schedule-later {
   margin-top: 10px;
 }
 
-/* 학생 없는 일정의 '완료' 칸 (F9-a2-①a, 결정 40): 줄 안에 펼쳐지는 작은 입력 양식 — 중분류 · 상담구분 · 걸린 시간 · 인원 · 나이스 한 줄, 저장 · 취소. '시각 옮기기' 칸과 같은 자리 */
+/* 학생이 없는 일정을 완료할 때 펼치는 양식 */
 .schedule-done {
   display: flex;
   flex-wrap: wrap;
@@ -2698,7 +2619,6 @@ a.history-row:hover,
   font-size: calc(13.5px + var(--type-up));
   color: var(--ink-soft);
 }
-/* 완료한 학생 없는 일정 아래 나이스 한 줄 요약 — 카드의 일지 줄(.note-neis)과 같은 톤 */
 .schedule-neis {
   display: block;
   margin-top: 2px;
@@ -2706,7 +2626,7 @@ a.history-row:hover,
   color: var(--ink-muted);
 }
 
-/* 지난 일정 칸 (4-7 → 결정 60: 월간 일정 화면 맨 위, 있을 때만): 칸 제목의 '지난 일정 N건'만 점토색 — 아직 처리할 것이 있다는 표시. 칸 제목(.dash-label h3)의 먹색보다 앞서야 한다 */
+/* 지난 일정 */
 .schedule-day-overdue,
 .dash-label h3.schedule-day-overdue {
   color: var(--clay);
@@ -2715,19 +2635,17 @@ a.history-row:hover,
   margin: 0;
 }
 
-/* 줄 안의 '일지 쓰기' · '검사 시작' — 다른 화면으로 가는 밑줄 링크(F4-3, 피드백 ⑬): 옆의 완료 · 취소(테두리 단추)와 구분된다 */
 .schedule-actions a,
-.schedule-actions .link-button {  /* '상담일지 작성'은 창을 여는 버튼이다 (F25-e). 옆의 링크('검사 시작')와 같은 모양으로 그린다 */
+.schedule-actions .link-button {
   font-size: calc(13.5px + var(--type-up));
   text-underline-offset: 3px;
-  white-space: nowrap;  /* 짧은 링크의 글자는 한 줄에 (F22-d) */
+  white-space: nowrap;
 }
 
 .schedule-actions .link-button {
   padding: 0;
 }
 
-/* 띠의 '확인하기'는 점토색으로 칠한다 — 띠에서 할 일이 이것 하나 (테두리 단추 · 이끼색 '확인하기'를 이긴다) */
 .crisis-band .ack-button {
   padding: 7px 14px;
   border-color: var(--clay);
@@ -2737,7 +2655,7 @@ a.history-row:hover,
 
 .crisis-band .ack-button:hover,
 .crisis-band .ack-button:focus-visible {
-  border-color: var(--clay);  /* 테두리 단추의 이끼색 hover 테두리가 끼어들지 않게 */
+  border-color: var(--clay);
   background: var(--paper);
   color: var(--clay);
 }
@@ -2755,11 +2673,10 @@ a.history-row:hover,
 }
 
 .alert-item .ack-button {
-  margin-left: auto;  /* 시각 줄 끝으로 */
+  margin-left: auto;
 }
 
-/* 결과 화면의 알림 줄 (F24-a, 결정 136): 확인 처리는 단계와 한 줄에 적고('위기 응답, 미확인'), '확인' 버튼은 줄의 끝 셋째 칸에 세로 가운데로.
-   셋째 칸은 버튼이 있을 때만 생긴다(확인한 줄은 글 칸이 끝까지 간다). 확인한 뒤의 글은 먹색으로 낮춘다 */
+/* 셋째 칸은 확인 버튼이 있는 줄에만 생긴다 */
 .result-alerts li > .ack-button {
   grid-column: 3;
   align-self: center;
@@ -2769,26 +2686,25 @@ a.history-row:hover,
   color: var(--alert-check);
 }
 
-/* 대시보드 위쪽의 작은 오류 줄 (내용은 그대로 두고 알려만 준다) */
 .dash-notice {
   margin: 12px 0 0;
   font-size: calc(14px + var(--type-up));
 }
 
-/* 확인 처리 뒤 초점이 옮겨 가는 자리 (키보드 · 낭독기) */
+/* '확인하기'를 누른 뒤 초점이 옮겨 가는 제목 */
 .dash-label h3:focus-visible,
 .result-alerts li:focus-visible {
   outline: 2px solid var(--moss);
   outline-offset: 3px;
 }
 
-/* 학생 등록 화면 (4-9-c → F18-g: 학생 정보의 칸을 다 받는 양식이라 조금 넓게) */
+/* 학생 등록 */
 .register {
   max-width: 1000px;
   margin: 0 auto;
 }
 
-/* 양식의 묶음 (F18-g, components/StudentFields): 기본 정보 · 위기 정보 · 동의 — 테두리 없이 제목 한 줄과 칸들. 연락처 묶음(.contact-group)은 전처럼 테두리 */
+/* 학생 정보 양식의 구역 */
 .form-section {
   display: flex;
   flex-direction: column;
@@ -2807,7 +2723,6 @@ a.history-row:hover,
   color: var(--ink);
 }
 
-/* 자리 줄 아래 한 줄 (F18-g): 명단에서 찾은 같은 자리의 학생 — 등록하면 담당이 되는 명단 학생 · 이미 등록한 학생 */
 .seat-note {
   margin: 0;
   font-size: calc(14px + var(--type-up));
@@ -2818,7 +2733,7 @@ a.history-row:hover,
   margin: 12px 0 0;
 }
 
-.register-year {  /* 학년도 선택 (결정 61) — 개별 · 일괄 등록 공통, 제목 바로 아래 한 줄 */
+.register-year {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -2826,7 +2741,7 @@ a.history-row:hover,
   font-size: calc(15px + var(--type-up));
 }
 
-.register-year select {  /* 입력 양식의 고르기 상자와 같은 모양(.note-form select) */
+.register-year select {
   padding: 7px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -2861,11 +2776,10 @@ a.history-row:hover,
   color: var(--ink-muted);
 }
 
-/* 정서행동특성검사 관심군 (4-9-d): 케이스 위험도와 출처가 다른 별도 칸 — 머리엔 결과가 있을 때만 작은 글자 태그, 표엔 작은 뱃지.
-   고치는 자리는 '학생 정보' 칸. 색은 위험도 변수를 빌려 쓰되 태그는 흐리게(위험도 고르기와 겨루지 않게) */
+/* 관심군, 학적, 상담 동의 표시 */
 .concern-tag,
-.status-tag,  /* 지난 학생의 학적 '전출', '졸업' 들 (F25-m) */
-.consent-tag {  /* '상담 동의 확인 전'(P5-6)도 같은 작은 글자 */
+.status-tag,
+.consent-tag {
   font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
   white-space: nowrap;
@@ -2907,7 +2821,6 @@ a.history-row:hover,
   color: var(--clay);
 }
 
-/* 누구와 (4-10 · F9-a): 학생 · 보호자 · 담임/교사 · 기타 — 일지 칸의 라디오 한 줄, 목록에선 머리줄의 글자만 다르다 */
 .note-kind {
   display: flex;
   gap: 16px;
@@ -2941,7 +2854,7 @@ a.history-row:hover,
   color: var(--ink-soft);
 }
 
-/* 나이스 묶음 (F9-a, 결정 37): 일지 칸에선 접힌 한 줄 요약 + '바꾸기'(펼치면 방법 · 걸린 시간 · 상담구분 · 한 줄), 카드에선 흐린 한 줄 */
+/* 나이스 분류. 양식에서는 한 줄로 접혀 있다 */
 .note-neis-row {
   display: flex;
   flex-wrap: wrap;
@@ -2950,14 +2863,14 @@ a.history-row:hover,
   font-size: calc(15px + var(--type-up));
 }
 
-.field-note {  /* 칸 이름 옆 작은 안내 한 토막 (결정 62) */
+.field-note {
   margin-left: 6px;
   font-size: calc(13.5px + var(--type-up));
   font-weight: 400;
   color: var(--ink-muted);
 }
 
-.case-no {  /* 고유번호 (결정 65) */
+.case-no {
   font-variant-numeric: tabular-nums;
 }
 
@@ -2966,7 +2879,7 @@ a.history-row:hover,
   font-weight: 600;
 }
 
-.formulation {  /* 사례개념화 (결정 65) — 접힌 제목 한 줄, 적은 칸만 목록으로 */
+.formulation {
   margin: 10px 0 4px;
 }
 
@@ -3073,13 +2986,12 @@ a.history-row:hover,
   color: var(--ink-muted);
 }
 
-/* 월간 일정 (4-11): 월요일 시작 7칸 격자 + 아래 날짜 패널(홈과 같은 줄). 오늘 칸은 시안(⑪)대로 옅은 바탕 + 이끼색 숫자 */
-/* 월간 일정 (결정 69: 달력을 키운다 — 폭 상한을 없애고 화면 폭을 다 쓴다, 칸 높이는 화면 높이를 따라간다) */
+/* 월간 일정 */
 .calendar {
   margin: 0 auto;
 }
 
-/* 달력과 지난 일정 좌우 배치 (결정 69): 1000px부터 달력 왼쪽, 지난 일정 오른쪽 300px. 좁으면 지난 일정이 위(할 일이 먼저) */
+/* 달력과 지난 일정 */
 .calendar-columns {
   display: flex;
   flex-direction: column;
@@ -3130,12 +3042,12 @@ a.history-row:hover,
 }
 
 .calendar-scroll {
-  overflow-x: auto;  /* 좁은 창이면 가로로 민다. 휴대폰 폭의 규칙은 '화면 전체 손질' 끝의 휴대폰 구역에 있다 */
+  overflow-x: auto;
 }
 
 .calendar-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));  /* 결정 63: 태블릿 폭(820)에서도 가로 스크롤 없이 */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 1px;
   background: var(--line);
   border: 1px solid var(--line);
@@ -3187,11 +3099,7 @@ a.history-row:hover,
   color: var(--ink-faint);
 }
 
-/* 공휴일 (F25-c, 결정 144): 날짜 숫자와 그 옆의 이름을 붉게 적는다. 색의 근거는 월력요항의 주의사항 "달력에 일요일을 비롯한 관공서의 공휴일은 적색으로 표기"다.
-   이름이 함께 있어 색만으로 알리지 않는다(이름 없이 붉은 숫자만 적는 설날과 추석의 앞뒤 날은 칸의 이름(낭독기)에 '공휴일'이 있다). 다른 달의 칸은 다른 날짜처럼 흐리게 둔다. 토요일과 일요일의 색은 바꾸지 않았다(공휴일 표시만 더했다).
-   이름은 숫자 옆에 들어가면 옆에, 안 들어가면 숫자 아래 줄로 내려간다('부처님 오신 날'이 1440px 화면의 칸에서 숫자 옆에 5px 모자랐다).
-   이름은 네이버 달력과 같게 적는다(신정, 성탄절, 대체 휴일). 한 줄보다 긴 이름은 뒤가 줄임표로 잘린다:
-   2040년까지의 표에서는 두 공휴일이 겹친 날('추석, 개천절')이 좁은 칸에 놓일 때뿐이다 */
+/* 공휴일은 월력요항에 따라 붉은색으로 적는다. 색만으로 알리지 않도록 이름을 함께 둔다 */
 .calendar-date {
   display: flex;
   flex-wrap: wrap;
@@ -3217,7 +3125,7 @@ a.history-row:hover,
   color: inherit;
 }
 
-.calendar-day .calendar-holiday {  /* 날짜 창의 제목 옆 */
+.calendar-day .calendar-holiday {
   font-size: calc(14px + var(--type-up));
   font-weight: 400;
 }
@@ -3230,12 +3138,12 @@ a.history-row:hover,
   color: var(--ink);
 }
 
-.calendar-code {  /* 이름 뒤의 자리(학년-반-번호) (F22-b) */
+.calendar-code {
   color: var(--ink-muted);
 }
 
-/* 칸이 좁을 때 (F22-b): 달력 폭이 1050px 아래면(칸 하나가 150px보다 좁다) 줄에 시각과 이름만 남긴다. 학생 일정의 사람 그림과 자리를 숨겨야 이름 석 자가 잘리지 않는다.
-   넓은 화면(1920)에서는 그림, 이름, 자리가 다 보인다. 프로그램과 행정 일정의 그림은 그대로 둔다(학생 이름 줄과 구별된다). 화면 폭이 아니라 달력 폭으로 재는 까닭: 사이드바를 접거나 지난 일정 열이 붙으면 같은 화면에서도 칸 폭이 달라진다 */
+/* 달력이 좁으면 학생 일정의 아이콘과 학번을 숨겨 이름이 잘리지 않게 한다
+   사이드바를 접을 수 있어 화면이 아니라 달력의 폭으로 잰다 */
 .calendar-grid {
   container-type: inline-size;
 }
@@ -3243,12 +3151,12 @@ a.history-row:hover,
 @container (max-width: 1050px) {
   .calendar-code,
   .calendar-item > .kind-emoji[data-kind="student"],
-  .calendar-item > .kind-emoji[data-kind="other"] {  /* 기타 일정은 그림이 없는 빈 자리다. 좁을 땐 그 자리도 없애 제목을 더 보여 준다 (F22-c) */
+  .calendar-item > .kind-emoji[data-kind="other"] {
     display: none;
   }
 }
 
-/* 완료 줄은 취소선, 지난 예정 줄은 굵게 — 색만으로 알리지 않게 (F4-4, 피드백 ⑨) */
+/* 색만으로 구별하지 않도록 완료는 취소선, 지난 일정은 굵은 글자로 표시한다 */
 .calendar-item[data-status="done"] {
   color: var(--ink-muted);
   text-decoration: line-through;
@@ -3265,10 +3173,10 @@ a.history-row:hover,
 }
 
 .modal.calendar-day {
-  max-width: 760px;  /* 날짜 창 (F1) — 전엔 격자 아래 패널 */
+  max-width: 760px;
 }
 
-/* 줄의 '시각 옮기기' 칸 */
+/* 일정 시각 변경 */
 .schedule-move {
   display: inline-flex;
   align-items: center;
@@ -3284,15 +3192,15 @@ a.history-row:hover,
   font-size: calc(14px + var(--type-up));
 }
 
-/* 교시 칩 (4-11): 일시 칸 아래 한 줄 — 누르면 시각만 바뀐다 */
+/* 교시 버튼 */
 .period-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;  /* 7개가 일시 칸 폭(약 360px)에 한 줄로 들어가게 */
+  gap: 4px;
   margin-top: 6px;
 }
 
-/* 지운 일지 (P5-5): 목록 아래 접힌 한 줄, 펼치면 흐린 목록 */
+/* 삭제한 일지 */
 .discarded-notes {
   margin-top: 10px;
 }
@@ -3301,13 +3209,12 @@ a.history-row:hover,
   color: var(--ink-muted);
 }
 
-/* 학생 정보 칸의 한 줄 안내 (P5-6): 생년월일로 만 14세 미만이면 상담 동의 고르기 아래에 — 저장해 보기 전에 보인다 */
 .student-info .field-hint {
   font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
-/* 화면 위에 뜨는 창 (F1 — 월간 일정의 날짜 창). 잠금 · 만료 창(.relogin-backdrop, 50)보다 아래 */
+/* 모달. 잠금 창(50)보다 아래에 둔다 */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -3315,7 +3222,7 @@ a.history-row:hover,
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 40px 24px 24px calc(var(--nav-w, 0px) + 24px);  /* F22-a: 사이드바 오른쪽 내용 영역의 가운데. 전엔 화면 가운데라 태블릿 세로에서 창 왼쪽이 사이드바에 가렸다 */
+  padding: 40px 24px 24px calc(var(--nav-w, 0px) + 24px);  /* 사이드바를 뺀 영역의 가운데 */
   background: rgb(43 40 33 / 0.28);
 }
 
@@ -3334,10 +3241,10 @@ a.history-row:hover,
 }
 
 .modal-close {
-  margin-left: auto;  /* 모양은 보통 단추(.line-button) */
+  margin-left: auto;
 }
 
-/* 양식 창 (결정 69): 상담일지 추가 · 고치기 · 빠른 상담일지 · 사례개념화 · 종결 · 학생 정보 — 화면에 펼치지 않고 창으로 연다(화면이 길어지지 않게). 창 안에선 양식의 바탕을 뺀다 */
+/* 양식이 든 모달 */
 .modal.form-modal {
   max-width: 720px;
 }
@@ -3348,19 +3255,17 @@ a.history-row:hover,
   background: none;
 }
 
-/* 홈 일정 (F1): 방금 잡은 '오늘 밖' 일정 한 줄 · 내일 · 이번 주 남은 수 · 완료 글자 */
 .schedule-state {
   font-size: calc(13.5px + var(--type-up));
   color: var(--ink-muted);
 }
 
-/* 머리말의 '준비 중인 기능' 링크 (F1, 결정 27) — 메뉴가 아니라 이름 옆 작은 글자 */
 .app-header .account-link {
   font-size: calc(14px + var(--type-up));
   color: var(--ink-muted);
 }
 
-/* 준비 중 표시 (F1, 결정 27): 그 기능이 들어갈 자리에 이름 + '준비 중' — 누를 수 없다 */
+/* 준비 중인 기능 */
 .soon-item {
   display: inline-flex;
   align-items: baseline;
@@ -3395,7 +3300,6 @@ a.history-row:hover,
   margin-bottom: 0;
 }
 
-/* 검사 시작의 '학급 실시 · 준비 중' 한 줄 (결정 27) — 고르는 줄과 섞이지 않게 줄 모양 없이 */
 .mode-soon {
   margin: 12px 0 0;
   padding: 0 8px;
@@ -3403,7 +3307,6 @@ a.history-row:hover,
   color: var(--ink-muted);
 }
 
-/* 준비 중인 기능 화면 (F1) */
 .planned {
   max-width: 860px;
   margin: 0 auto;
@@ -3438,27 +3341,24 @@ a.history-row:hover,
   border: 1px solid var(--line);
 }
 
-/* 일지 칸(바탕이 paper-deep) 안의 준비 중 뱃지는 테두리로 — 바탕과 같은 색이라 글자처럼 보이지 않게 */
 .note-form .badge-soon {
   border: 1px solid var(--line);
   background: transparent;
 }
 
-/* 잠금 · 만료 창이 떠 있는 동안 뒤 화면을 숨긴다 (F1 검토): 덮기만 하면 Ctrl+A · Ctrl+C · Ctrl+F · Tab · 낭독기로 학생 이름 · 위험도가 새어 나간다.
-   visibility는 자리를 그대로 두므로 쓰던 글 · 화면 상태는 남는다. 잠금 창이 사라지면 저절로 풀린다 */
+/* 잠금 창이 떠 있는 동안 뒤 화면을 숨긴다. 덮기만 하면 전체 선택이나 Tab으로 학생 정보를 읽을 수 있다 */
 body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   visibility: hidden;
   user-select: none;
 }
 
-/* 날짜 창(z 40)이 열려 있어도 사이드바 아래 묶음(알림 · 이름 · 잠금 · 로그아웃)은 한 번에 눌린다 (F1 검토) — 잠금 창(50)보다는 아래 */
+/* 모달(40)이 열려 있어도 누를 수 있게 둔다 */
 .app-header .account {
   position: relative;
   z-index: 45;
 }
 
-/* 헤더 이름 버튼 (F5-2b): '관리' 창을 연다. 백업에 문제가 있을 때만 이름 뒤에 황토색 점 하나(결정 46) — 위기 응답의 점토색과 다른 색,
-   CSS로 그려 버튼 글자엔 들어가지 않는다(스크린 리더 이름엔 '백업 확인 필요') */
+/* 백업에 문제가 있으면 이름 뒤에 점을 표시한다 */
 .manage-button[data-attention="true"]::after {
   content: "";
   display: inline-block;
@@ -3470,13 +3370,13 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   vertical-align: 1px;
 }
 
-/* '관리' 창의 상태 줄(마지막 백업 · 문제의 까닭과 할 일)과 '지금 백업' */
+/* 계정 창의 백업 상태 */
 .manage-status p {
   margin: 8px 0 0;
   font-size: calc(14px + var(--type-up));
 }
 
-.manage-planned {  /* 관리 창 맨 아래 '준비 중인 기능' 링크 (결정 63: 헤더에서 옮김) */
+.manage-planned {
   display: inline-block;
   margin-top: 14px;
   font-size: calc(14.5px + var(--type-up));
@@ -3484,7 +3384,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 .manage-exports,
 .manage-settings,
-.manage-assessments {  /* '학교 설정'(F14-a) · '검사 관리'(F11) · '실적 내보내기'(F9-b) 링크 — 준비 중 링크 위에 한 줄씩 */
+.manage-assessments {
   display: block;
   margin-top: 14px;
   font-size: calc(15px + var(--type-up));
@@ -3494,7 +3394,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   margin-top: 12px;
 }
 
-/* DB 이상 (F5-2b, 결정 46): 그때만 알림 줄에 한 줄 — 서버 끊김 표시와 같은 자리. 글자는 먹색(13px에서 대비 10:1), 앞에 이름 옆과 같은 황토색 점 */
+/* DB 이상 알림 */
 .app-notices .db-notice {
   font-size: calc(14px + var(--type-up));
   color: var(--ink);
@@ -3511,7 +3411,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   vertical-align: 1px;
 }
 
-/* 고대비 모드(윈도 대비 테마): 배경색으로 그린 점이 지워지지 않게 글자색으로 */
+/* 고대비 모드에서는 배경색이 사라지므로 글자색으로 그린다 */
 @media screen and (forced-colors: active) {
   .manage-button[data-attention="true"]::after,
   .app-notices .db-notice::before {
@@ -3520,7 +3420,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   }
 }
 
-/* 사이드바 '알림 N' 단추 (F2 → 결정 69): 수는 작은 동그라미(이끼색, 위기 응답이 있으면 점토색 — 낭독기 이름엔 '위기 응답 M건'). 접으면 그림 오른쪽 위에 */
+/* 알림 버튼과 개수 */
 .alerts-button {
   position: relative;
 }
@@ -3555,11 +3455,10 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   line-height: 16px;
 }
 
-/* 사이드바 창(알림 · 관리, F2 · F5-2b → 결정 69): 사이드바 오른쪽에 붙어 뜨는 창(모달 아님) — 날짜 창(40)보다 위, 잠금 창(50)보다 아래(.account의 45 안).
-   잠그면 헤더와 함께 숨는다. 한 번에 하나만 열린다(AppLayout). 날짜 창은 이 클래스가 있으면 Esc를 양보한다(Modal.tsx) */
+/* 사이드바 옆에 뜨는 알림 창과 계정 창 */
 .header-panel {
   position: fixed;
-  bottom: 12px;  /* F22-a: 누른 버튼(사이드바 아래쪽) 옆에서 열린다. 전엔 화면 맨 위에 떠서 버튼과 멀었다 */
+  bottom: 12px;
   left: calc(var(--nav-w) + 10px);
   max-height: calc(100vh - 24px);
   overflow-y: auto;
@@ -3607,7 +3506,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   margin-top: 10px;
 }
 
-/* 쪽 번호 (F4-2): 긴 목록 아래 가운데. 쪽이 하나면 그리지 않는다 */
+/* 페이지 번호 */
 .pager {
   display: flex;
   flex-wrap: wrap;
@@ -3617,8 +3516,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   margin-top: 10px;
 }
 
-/* 쪽 번호는 네모 칩(F4-3) — 같은 폭으로 늘어선다. 지금 쪽은 이중 테두리(.chip[aria-current]),
-   첫 쪽의 '이전' · 끝 쪽의 '다음'은 막지 않고(aria-disabled) 흐리게만(.chip[aria-disabled]) — 누르면 아무 일도 없다 */
+/* 첫 페이지의 '이전'과 마지막 페이지의 '다음'은 aria-disabled로 흐리게만 표시한다 */
 .pager .chip {
   box-sizing: border-box;
   min-width: 30px;
@@ -3629,7 +3527,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 }
 
 .pager .chip[aria-current="page"] {
-  padding: 0 4px;  /* 테두리 3px — 바깥 30px 그대로 */
+  padding: 0 4px;
 }
 
 .pager-gap {
@@ -3639,7 +3537,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   color: var(--ink-faint);
 }
 
-/* 학생 목록의 학년 칩 · 반 고르기 (F4-2): 칩 모양은 .chip(일정 추가 칸의 교시 칩과 같다) */
+/* 학년과 반 필터 */
 .seat-filter {
   display: flex;
   flex-wrap: wrap;
@@ -3663,7 +3561,6 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   font-size: calc(14px + var(--type-up));
 }
 
-/* 학년 · 반 묶음 */
 .seat-group {
   display: flex;
   flex-wrap: wrap;
@@ -3671,7 +3568,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   gap: 6px;
 }
 
-/* 태블릿 (결정 63): 손가락으로 누르는 기기에선 채움 단추와 입력창을 44px, 보통 단추와 칩을 40px 이상으로, 표와 목록의 줄 간격을 넓게. 폭이 900px 아래면 달력 칸의 여백을 줄인다 */
+/* 터치 기기. 누르는 영역을 넓힌다 */
 @media screen and (pointer: coarse) {
   :root {
     --row-pad: 12px;
@@ -3703,7 +3600,6 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
     height: 20px;
   }
 
-  /* F22-a: 결정 63에서 빠져 있던 곳. 사이드바 메뉴, 선택 상자, 학교 설정과 로그인의 입력창, 관리 창의 링크, 글 속의 링크, 홈 메모 줄, 내보내기의 체크 줄 */
   .app-nav a,
   .app-header .account > .line-button {
     min-height: 44px;
@@ -3716,7 +3612,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
   .settings .settings-fields input,
   .settings .period-item input {
-    padding-block: 9px;  /* 폭은 그대로 두고 높이만 44px로 (교시 시각 칸은 폭을 줄이면 글자가 잘린다). 기본 규칙이 파일 뒤쪽에 있어 선택자를 한 단계 더 적었다 */
+    padding-block: 9px;
   }
 
   .exports .export-options label,
@@ -3725,7 +3621,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   }
 
   .export-actions .seal-choice {
-    min-height: 40px;  /* '직인 포함'도 다른 체크와 같은 높이로 (F25-q) */
+    min-height: 40px;
   }
 
   .login input:not([type="checkbox"]) {
@@ -3746,20 +3642,19 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   .registry-back,
   .dash-card-link .link-button,
   .schedule-actions .link-button {
-    padding-block: 11px;  /* 글 속의 링크: 줄 높이는 그대로 두고 누르는 자리만 넓힌다. 줄 전체가 링크인 것(검사 이력 줄)은 이미 넓어서 뺐다 */
+    padding-block: 11px;  /* 줄 높이는 그대로 두고 누르는 영역만 넓힌다 */
   }
 
   .memo label {
     padding-block: 8px;
   }
 
-  /* F22-b: 폭까지 재 보니 그림 하나짜리 버튼이 좁았다(메뉴 접기 21px, 달력의 앞뒤 달 14px) */
+  /* 아이콘만 있는 버튼 */
   .nav-toggle,
   .calendar-head .calendar-arrow {
     min-width: 44px;
   }
 
-  /* F22-b: 검사 등록 화면의 입력창과 고르는 줄. 폭이 변하지 않게 위아래 여백으로 키운다(기본 규칙이 파일 뒤쪽에 있어 선택자를 한 단계 더 적었다) */
   .app-main .registry input:not([type="checkbox"], [type="radio"], [type="file"]),
   .app-main .registry textarea {
     padding-block: 11px;
@@ -3768,19 +3663,16 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   .app-main .registry label:has(input[type="checkbox"]),
   .app-main .registry label:has(input[type="radio"]),
   .app-main .registry input[type="file"],
-  .app-main .transcript-upload input[type="file"],  /* 축어록 화면의 '녹음 파일' 칸 (F25-a): 화면 측정에 이 화면을 넣자 높이 25px로 드러났다 */
-  .app-main .utterance-check {  /* 축어록 검수의 '확인함' 표시 (F25-c): 축어록이 있는 회기를 측정하자 높이 26px로 드러났다 */
+  .app-main .transcript-upload input[type="file"],
+  .app-main .utterance-check {
     padding-block: 9px;
   }
 
-  /* F22-c: 그림검사 기록 창의 탭(집, 나무, 사람). 자기 모양이라 버튼 종류 규칙을 받지 못해 높이가 35px였다 */
   .drawing-tab {
     min-height: 40px;
   }
 
-  /* F23-i: 학생 검사 화면. 학생의 휴대폰과 태블릿에서도 누르는 곳은 40px 이상, 적는 칸은 44px(결정 63, 99).
-     '종료는 선생님만 할 수 있어요'는 17px, '이 문항은 넘어갈게요'는 19px, 한 줄 칸과 비밀번호 칸은 38px였다.
-     위쪽 띠는 종료 버튼이 없는 학생 기기에서도 높이가 같게 최소 높이를 준다. 넘어가기는 위 여백을 높이로 바꿔 글자가 있던 자리에 그대로 둔다 */
+  /* 학생 검사 화면 */
   .take-bar {
     min-height: 40px;
     padding-block: 4px;
@@ -3792,7 +3684,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   }
 
   .take-page > .take-card:first-child {
-    margin-top: 48px;  /* 위의 띠 높이(40px에 위아래 4px)와 같게 */
+    margin-top: 48px;  /* 위쪽 띠의 높이와 같게 */
   }
 
   .take-skip {
@@ -3815,7 +3707,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   }
 }
 
-/* 기록 한 줄 (F9-a2-①b, 결정 53): 케이스 없는 학생 줄의 '기록' · 창 · 작은 입력 양식 · 학생 화면의 기록 목록 · 케이스의 '접수 전 기록' */
+/* 케이스가 없는 학생의 기록 */
 .record-button {
   margin-left: 8px;
   font-size: calc(14px + var(--type-up));
@@ -3886,7 +3778,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   color: var(--ink-muted);
 }
 
-/* 연락처 묶음 (F9-a2-②, 결정 54): 학생 정보 창 안의 묶음 하나 — 학생 연락처 · 보호자 줄 · 연계기관 줄 */
+/* 연락처 */
 .contact-group {
   margin: 0;
   padding: 12px 14px 10px;
@@ -3938,7 +3830,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   margin-bottom: 1px;
 }
 
-/* 관심군 · 자살위험 학생의 '마지막 상담 N일 전' 한 토막 (F9-a2-②, 결정 58) — 표의 '최근 상담' 칸과 케이스 머리. 한 달이 넘거나 상담이 없으면 눈에 띄게 */
+/* 마지막 상담 뒤 지난 날수. 한 달이 넘으면 강조한다 */
 .note-gap {
   margin-left: 6px;
   font-size: calc(13.5px + var(--type-up));
@@ -3954,9 +3846,8 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   font-size: calc(14px + var(--type-up));
 }
 
-/* ── 다른 기기에서 실시 (F6, 결정 72) ── */
 
-/* 상담사 PC의 코드 화면: 주소 한 줄, 큰 코드, 상태 한 줄 */
+/* 코드 화면(상담사) */
 .code-page {
   max-width: 760px;
   margin: 0 auto;
@@ -3995,7 +3886,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   margin-bottom: 14px;
 }
 
-/* 학생 기기의 코드 칸: 크고 넓게 — 태블릿 · 휴대폰에서 치기 쉽게 */
+/* 코드 입력(학생 기기) */
 .go-code {
   width: 100%;
   max-width: 300px;
@@ -4012,9 +3903,8 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 학급 실시 (F7, 결정 73) ── */
 
-/* 검사 시작의 학급 실시 링크 한 줄 — 고르는 줄과 섞이지 않게 */
+/* 학급 검사 */
 .mode-class {
   margin: 12px 0 0;
   padding: 0 8px;
@@ -4062,7 +3952,6 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   padding-left: 18px;
 }
 
-/* 진행 현황: 번호 · 이름 · 진행 · 점수 */
 .class-rows {
   margin-top: 12px;
 }
@@ -4088,7 +3977,6 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   background: var(--paper);
 }
 
-/* 학생 PC의 출석번호 고르기: 손가락으로 누르기 좋게 큼직하게 */
 .go-numbers {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
@@ -4117,9 +4005,8 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   cursor: default;
 }
 
-/* ── 종이 검사지 (F8, 결정 29 · 70) ── */
 
-/* 찍은 검사지로 채우기: 버튼 한 줄 + 읽은 결과 요약 */
+/* 검사지 사진 판독 */
 .paper-scan {
   display: flex;
   flex-wrap: wrap;
@@ -4132,7 +4019,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   font-size: calc(14.5px + var(--type-up));
 }
 
-/* 사진을 읽은 뒤: 입력 칸 왼쪽, 편 사진 오른쪽(1100px부터). 좁으면 사진이 아래 */
+/* 사진을 판독하면 왼쪽에 입력 칸, 오른쪽에 사진을 둔다 */
 .paper-columns {
   display: flex;
   flex-direction: column;
@@ -4179,7 +4066,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   left: 0;
   width: 100%;
   height: auto;
-  aspect-ratio: 210 / 297;  /* 편 사진은 늘 A4 비율 */
+  aspect-ratio: 210 / 297;  /* A4 */
 }
 
 .paper-photo circle {
@@ -4199,7 +4086,7 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   font-size: calc(13px + var(--type-up));
 }
 
-/* 사진에서 못 읽은 줄: 점토색 띠 + 짧은 표시 */
+/* 판독하지 못한 문항 */
 .paper-row[data-scan="blank"],
 .paper-row[data-scan="unclear"] {
   box-shadow: inset 3px 0 0 var(--clay);
@@ -4212,7 +4099,6 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   white-space: nowrap;
 }
 
-/* 검사 시작: 종이 실시를 고르면 인쇄 링크 */
 .assess-sheet {
   display: inline-flex;
   margin-top: 10px;
@@ -4224,8 +4110,7 @@ p.assess-sheet {
   margin: 10px 0 0;
 }
 
-/* 인쇄용 검사지 화면: A4 한 장을 실제 크기(mm)로. 좁은 화면에선 가로로 넘겨 본다 */
-/* 인쇄용 검사지 (F8): 검사 시작 화면이 품고 있다가 인쇄에만 찍는다(2026-11-04 리뷰 — 새 탭 없이 바로 인쇄) */
+/* 인쇄용 검사지. A4 한 장을 실제 크기(mm)로 그린다. 검사 시작 화면에 숨겨 두었다가 인쇄할 때만 보인다 */
 .assess-sheet-print {
   display: none;
 }
@@ -4236,7 +4121,7 @@ p.assess-sheet {
   margin: 0 auto;
   background: #fff;
   color: #000;
-  font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;  /* 인쇄물은 모두 업무용 글꼴로 (F22-e, 요구 사항 2026-11-13). 전엔 맑은 고딕 */
+  font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
   box-shadow: 0 1px 6px rgb(0 0 0 / 15%);
 }
 
@@ -4249,9 +4134,7 @@ p.assess-sheet {
   fill: #000;
 }
 
-/* 검사지의 제목: 위쪽 표식 둘 사이(30mm부터 180mm)의 가운데에 17pt로.
-   .sheet > 를 붙인 까닭 (F23-m): 아래쪽의 .sheet-title(실적 내보내기 서류의 제목, F9-b)이 같은 이름으로 너비와 글자 크기를 다시 정해서,
-   이 제목이 2026-11-04부터 왼쪽 표식 옆에 12pt로 찍히고 있었다. 이름이 같은 뒤의 규칙에 덮이지 않게 이 검사지 안의 것으로 좁힌다 */
+/* .sheet-title은 다른 서류의 제목에도 쓰여 .sheet 안으로 좁힌다 */
 .sheet > .sheet-title {
   top: 14mm;
   left: 30mm;
@@ -4275,10 +4158,10 @@ p.assess-sheet {
   width: 182mm;
   font-size: 11pt;
   line-height: 1.45;
-  white-space: pre-line;  /* 정의 파일의 줄바꿈은 단락으로 — PC-PTSD-5의 외상 경험 질문 (F18-d) */
+  white-space: pre-line;
 }
 
-.sheet-option {  /* 너비 17mm = 보기 사이 간격(paper.OPTION_LABEL_W) — 이름이 접히는 줄 수를 서버가 이 너비로 센다 (F18-e) */
+.sheet-option {  /* backend/app/services/paper.py의 OPTION_LABEL_W와 같아야 한다 */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -4320,21 +4203,20 @@ p.assess-sheet {
 @page sheet {
   size: A4 portrait;
   margin: 0;
-  @top-right { content: none; }  /* 여백이 없는 종이라 쪽 구분 표시를 두지 않는다. 여백이 0이면 브라우저의 머리글과 바닥글도 찍히지 않는다 */
+  @top-right { content: none; }  /* 여백이 없는 페이지라 페이지 번호를 넣지 않는다 */
   @bottom-center { content: none; }
 }
 
-/* 종이의 틀 (F22-j): 서류는 세로 A4 아니면 가로 A4이고 여백은 모두 15mm다. 검사지만 따로다(위의 @page sheet. 사진으로 읽는 자리를 맞춘 것이라 손대지 않는다) */
-/* 쪽 구분 표시 (F23-d, 결정 123): 서류가 2쪽 이상이면 쪽마다 오른쪽 위에 "(3쪽 중 1쪽)"처럼 찍는다. 시행규칙 별표 4의 '3. 쪽'이 정한 표시다. 한 쪽짜리 서류에는 찍지 않는다.
-   위와 아래 여백에 우리 상자를 두면, 브라우저가 인쇄 창의 '머리글과 바닥글'로 찍던 날짜, 제목, 주소, 쪽 번호가 찍히지 않는다(Chrome과 Edge 131부터. 그 전 판은 전과 같이 찍힌다).
-   아래 셈법 셋은 첫 쪽에서 쓴다. 전체 쪽수(pages)가 1이면 빈 글을, 2 이상이면 글을 낸다. 셋을 이으면 한 쪽짜리에는 빈 글, 여러 쪽이면 "(4쪽 중 1쪽)"이 된다 */
-@counter-style page-mark-open { system: fixed 1; symbols: ""; fallback: page-mark-open-rest; }  /* 1이면 빈 글, 아니면 "(" */
+/* 서류의 용지는 A4, 여백은 15mm */
+/* 두 페이지 이상인 서류에는 오른쪽 위에 "(3쪽 중 1쪽)"처럼 적는다(「행정업무의 운영 및 혁신에 관한 규정 시행규칙」 별표 4)
+   여백 상자를 쓰면 브라우저의 머리글과 바닥글도 찍히지 않는다(Chrome, Edge 131 이상) */
+@counter-style page-mark-open { system: fixed 1; symbols: ""; fallback: page-mark-open-rest; }  /* 한 페이지면 비운다 */
 @counter-style page-mark-open-rest { system: cyclic; symbols: "("; }
-@counter-style page-mark-total { system: fixed 1; symbols: ""; fallback: decimal; }  /* 1이면 빈 글, 아니면 그 수 */
-@counter-style page-mark-first { system: fixed 1; symbols: ""; fallback: page-mark-first-rest; }  /* 1이면 빈 글, 아니면 "쪽 중 1쪽)" */
+@counter-style page-mark-total { system: fixed 1; symbols: ""; fallback: decimal; }
+@counter-style page-mark-first { system: fixed 1; symbols: ""; fallback: page-mark-first-rest; }
 @counter-style page-mark-first-rest { system: cyclic; symbols: "쪽 중 1쪽)"; }
 
-@page {  /* 이름 없는 페이지: 케이스와 검사 결과의 서류. 아래 두 상자는 이름 있는 페이지(wide, doc)에도 그대로 적용된다 */
+@page {
   size: A4 portrait;
   margin: 15mm;
   @top-right {
@@ -4343,24 +4225,24 @@ p.assess-sheet {
     vertical-align: bottom;
     padding-bottom: 1.5mm;
   }
-  @bottom-center { content: ""; }  /* 빈 상자: 아래 여백을 우리가 쓴다고 알려서 브라우저의 주소와 쪽 번호를 막는다 */
+  @bottom-center { content: ""; }  /* 브라우저의 주소와 페이지 번호를 막는다 */
 }
 
-@page :first {  /* 첫 쪽: 한 쪽짜리 서류면 아무것도 찍지 않는다 */
+@page :first {
   @top-right { content: counter(pages, page-mark-open) counter(pages, page-mark-total) counter(pages, page-mark-first); }
 }
 
-@page wide {  /* 상담관리대장, 검사 결과: 가로 A4 */
+@page wide {  /* 상담관리대장, 검사 결과 */
   size: A4 landscape;
   margin: 15mm;
 }
 
-@page doc {  /* 학생별 상담기록, 상담 사실 확인서, 실적 집계, 그림검사 기록지: 세로 A4 */
+@page doc {  /* 학생별 상담기록, 상담 사실 확인서, 실적 집계, 그림검사 기록지 */
   size: A4 portrait;
   margin: 15mm;
 }
 
-/* ── 서류 화면 (F9-b, 결정 56. F25-w 전의 이름은 '실적 내보내기'): 왼쪽 메뉴의 서류 묶음이 여는 화면들. 아래는 나이스 업로드의 기간 선택 버튼, 값 셋(접힘), 줄 표, 다운로드, 업로드 완료 처리 ── */
+/* 서류 화면 */
 .exports {
   max-width: 1100px;
   margin: 0 auto;
@@ -4393,7 +4275,6 @@ p.assess-sheet {
   font-size: calc(14.5px + var(--type-up));
 }
 
-/* 나이스 업로드 화면 (F24-a): 상태 필터('미업로드') 옆의 기간 묶음(버튼 둘과 날짜 칸). 종류가 다른 필터라 사이를 한 칸 더 띄운다 */
 .export-period-set {
   display: flex;
   flex-wrap: wrap;
@@ -4412,7 +4293,7 @@ p.assess-sheet {
 }
 
 .export-values,
-.export-note {  /* 나이스 파일의 값 줄 · 확인서의 '학교 이름이 비어 있습니다' — 학교 설정으로 가는 링크 한 줄 (F14-a) */
+.export-note {
   margin: 8px 0 14px;
   font-size: calc(14.5px + var(--type-up));
   color: var(--ink-soft);
@@ -4463,7 +4344,7 @@ p.assess-sheet {
   background: var(--clay-soft);
 }
 
-/* 내보내기 서류의 다른 쪽 줄 (F20-a 검사 결과, F20-c 상담관리대장 · 학생별 상담기록의 일지): 화면에선 숨기고 인쇄엔 전부 — 인쇄물과 연번이 서류 전체 그대로이도록. 인쇄에서 다시 보이게 하는 규칙은 파일 끝의 인쇄 블록에 있다 (F22-c) */
+/* 다른 페이지의 줄은 화면에서만 숨기고 인쇄에는 모두 넣는다 */
 .form-table tr[data-offpage],
 .record-sheet table[data-offpage] {
   display: none;
@@ -4483,7 +4364,6 @@ p.assess-sheet {
   white-space: nowrap;
 }
 
-/* 서류 둘 사이를 고르는 버튼 줄 (F9-b-②, F25-w): '상담기록과 확인서' 화면에만 있다(학생별 상담기록, 상담 사실 확인서). 고른 서류만 아래에 보인다 */
 .export-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -4491,7 +4371,7 @@ p.assess-sheet {
   margin-top: 14px;
 }
 
-/* 학교 설정 (F14-a): 학교 공용 칸(이름 · Wee 설치 · 2학기 시작일 · 교시)과 내 나이스 값 — 칸마다 저장. 머리는 실적 내보내기와 같은 .exports-head */
+/* 설정 */
 .settings {
   max-width: 820px;
   margin: 0 auto;
@@ -4570,7 +4450,7 @@ p.assess-sheet {
   display: none;
 }
 
-/* 검사 관리 · 검사 등록기 (F11): 목록 두 표, 등록기는 칸(묶음)마다 fieldset. 실시 기록이 있으면 문항 · 보기 · 채점 fieldset이 disabled */
+/* 검사 관리와 검사 등록 */
 .registry-list,
 .registry {
   max-width: 1000px;
@@ -4599,7 +4479,7 @@ p.assess-sheet {
   font-size: calc(13.5px + var(--type-up));
 }
 
-.registry-remark {  /* 기본 제공 검사 표의 비고 (F23-b): 구절 사이에서만 줄이 바뀐다 */
+.registry-remark {
   white-space: nowrap;
 }
 
@@ -4632,7 +4512,7 @@ p.assess-sheet {
   font-size: calc(14.5px + var(--type-up));
 }
 
-.registry-rule {  /* 등록할 수 있는 검사의 범위 한 줄(결정 80) — 검사 관리 맨 위 · 등록기 사용권 칸 */
+.registry-rule {
   margin: 8px 0 12px;
   font-size: calc(14.5px + var(--type-up));
   color: var(--ink-soft);
@@ -4795,7 +4675,7 @@ p.assess-sheet {
   flex-basis: 100%;
 }
 
-.registry-block > .field-error {  /* 버튼 바로 아래 오는 문장(문항 · 확인) */
+.registry-block > .field-error {
   margin-top: 6px;
 }
 
@@ -4840,7 +4720,7 @@ p.assess-sheet {
   display: none;
 }
 
-@media screen and (max-width: 820px) {  /* 태블릿: 구간 안내 칸과 보기 이름 칸을 줄 폭에 맞춘다 */
+@media screen and (max-width: 820px) {
   .registry-band-guidance,
   .registry-option-label {
     width: min(280px, 60vw);
@@ -4862,7 +4742,7 @@ p.assess-sheet {
   gap: 6px;
 }
 
-/* 검사 결과 · 실적 집계 (F9-c): 검사 결과는 대장처럼 가로 장(.ledger-sheet), 집계는 세로 장(.doc-sheet) 하나 */
+/* 검사 결과와 실적 집계 */
 .results-table tr[data-crisis] td:last-child {
   color: var(--clay);
   font-weight: 600;
@@ -4872,7 +4752,7 @@ p.assess-sheet {
   margin-top: 16px;
 }
 
-.summary-counts th {  /* 이름 칸과 값 칸이 둘씩 한 줄 (F22-j) */
+.summary-counts th {
   width: 22%;
 }
 
@@ -4880,13 +4760,13 @@ p.assess-sheet {
   font-weight: 600;
 }
 
-/* 인쇄되는 장(대장): 화면에서도 같은 표 — 제목 줄 · 테두리 있는 양식 표(가이드 p.80 서식) */
+/* 가로 서류 */
 .ledger-sheet {
   margin-top: 12px;
-  overflow-x: auto;  /* 열이 많은 표(9열)는 장 안에서만 가로로 — 페이지는 흔들리지 않게(태블릿) */
+  overflow-x: auto;
 }
 
-.sheet-title {  /* 장의 제목(대장 · 기록 · 확인서) — 검사지(F8)의 .sheet-title이 준 150mm 너비는 여기선 쓰지 않는다 */
+.sheet-title {
   width: auto;
   margin: 0 0 8px;
   font-size: calc(16px + var(--type-up));
@@ -4923,8 +4803,7 @@ p.assess-sheet {
   white-space: nowrap;
 }
 
-/* 서류 표 (F22-f): 끊기지 않는 긴 글(띄어쓰기 없이 붙여 넣은 글, 긴 검사 이름)이 표를 종이 밖으로 밀지 않게 칸 안에서 꺾는다.
-   짧은 값의 칸(.nowrap, .num)과 표 머리는 한 줄 그대로다 */
+/* 띄어쓰기 없는 긴 글이 표를 용지 밖으로 밀지 않게 꺾는다 */
 .form-table td:not(.nowrap, .num) {
   overflow-wrap: anywhere;
 }
@@ -4933,7 +4812,7 @@ p.assess-sheet {
   text-align: right;
 }
 
-/* 학생 고르기 (F9-b-③): 찾기 칸 + 이름 목록, 고르면 한 줄 */
+/* 학생 선택 */
 .pick {
   max-width: 420px;
   margin: 10px 0;
@@ -4969,7 +4848,6 @@ p.assess-sheet {
   font-weight: 600;
 }
 
-/* 확인서의 적는 칸 — 종이에 찍히지 않는다 */
 .doc-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -5000,7 +4878,7 @@ p.assess-sheet {
   color: var(--ink);
 }
 
-/* 세로 A4 장(학생별 상담기록 · 상담 사실 확인서): 화면에선 종이처럼, 인쇄에선 장만 */
+/* 세로 서류 */
 .doc-sheet {
   box-sizing: border-box;
   max-width: 190mm;
@@ -5017,10 +4895,7 @@ p.assess-sheet {
   text-align: center;
 }
 
-/* 서류의 공통 모양 (F22-j, 요구 사항 2026-11-14와 11-15: 서류로 인쇄하는 부분은 전부 통일, 칸의 모양과 자리는 공식 양식대로).
-   교육부 「위(Wee) 클래스 및 센터 운영 가이드」(2025)의 서식 1부터 9의 모양을 따른다: 제목은 상자 안 가운데(학교 서식은 상자 안 오른쪽 아래에 학교 이름),
-   구역의 제목은 네모 표시와 굵은 글자(서식 4의 '□ 상담정보'), 이름 칸은 옅은 바탕에 가운데.
-   종이처럼 보이는 화면의 미리보기와 인쇄물이 같은 규칙을 쓴다. 종이에서만 쓰는 규칙은 맨 끝의 인쇄 블록에 있다 */
+/* 서류의 공통 모양. 교육부 「위(Wee) 클래스 및 센터 운영 가이드」(2025)의 서식 1부터 9를 따른다 */
 .doc-title {
   margin: 0 0 12px;
   padding: 9px 12px 7px;
@@ -5056,7 +4931,7 @@ p.assess-sheet {
 }
 
 .certificate-sheet .doc-section::before {
-  content: none;  /* 상담 사실 확인서의 구역 제목은 공식 예시의 번호('1. 인적 사항') 그대로다 */
+  content: none;  /* 확인서는 공식 예시의 번호('1. 인적 사항')를 쓴다 */
 }
 
 .record-case .form-table + .form-table {
@@ -5065,7 +4940,7 @@ p.assess-sheet {
 
 .doc-sheet .form-table th,
 .doc-sheet .form-table td {
-  border-color: #000;  /* 종이처럼 보이는 미리보기는 선도 종이와 같은 검은색 */
+  border-color: #000;
 }
 
 .doc-sheet .form-table th {
@@ -5079,7 +4954,7 @@ p.assess-sheet {
 }
 
 .doc-table-2 th {
-  width: auto;  /* '내용' 칸이 남은 폭을 다 쓴다. 전에는 표 머리의 두 칸이 폭을 나눠 가져 이름 칸이 더 넓었다 (F22-j) */
+  width: auto;
 }
 
 .doc-table-2 th:first-child {
@@ -5090,8 +4965,7 @@ p.assess-sheet {
   white-space: pre-wrap;
 }
 
-/* 상담 일시 칸은 회기마다 한 줄. 칸(td)을 flex로 두면 표의 칸이 아니게 되어 제 테두리를 따로 그리고, 옆 칸의 선과 겹쳐 두 겹으로 찍힌다.
-   그래서 칸은 그대로 두고 줄(span)을 block으로 쌓는다 (F20-f) */
+/* td를 flex로 두면 표의 칸이 아니게 되어 테두리가 겹친다. 줄은 span을 block으로 쌓는다 */
 .doc-session {
   display: block;
 }
@@ -5104,13 +4978,13 @@ p.assess-sheet {
   margin-top: 6px;
 }
 
-/* 학생별 상담기록의 세로선 (F22-j): 칸의 폭을 글의 길이가 아니라 아래의 폭으로 정한다. 표마다 세로선이 같은 자리에 선다 */
+/* 표마다 세로선이 같은 위치에 오도록 칸의 폭을 정한다 */
 .record-sheet .form-table {
   table-layout: fixed;
 }
 
 .record-sheet .doc-table th {
-  width: auto;  /* 폭은 아래의 칸 폭(col)이 정한다 */
+  width: auto;
 }
 
 .record-col-label {
@@ -5139,27 +5013,24 @@ p.assess-sheet {
   font-weight: 600;
 }
 
-.doc-sign-mark {  /* '(서명)'과 '(직인)': 서명하거나 도장을 찍는 자리의 표시 */
+.doc-sign-mark {
   margin-left: 8px;
   font-size: 9pt;
   font-weight: 400;
   color: #666;
 }
 
-/* 서류의 맺음 부분 (F22-j, components/DocSigns.tsx의 DocClosing): 서명란이 있는 서류는 모두 같은 맺음 부분을 쓴다(요구 사항 2026-11-15: 확인서의 서명란처럼 통일).
-   날짜(가운데), 서명하는 사람의 줄(오른쪽), 학교장의 줄(가운데 굵은 글자와 '(직인)'). 상담 사실 확인서의 공식 예시의 꼴이고 칸을 나눈 표로 그리지 않는다.
-   글자 크기와 정렬을 여기서 정해, 어느 표의 마지막 줄 안에 놓여도 같은 모양이다 */
+/* 서류의 서명란(DocClosing). 날짜, 서명 줄, 학교장 순서로 둔다 */
 .doc-closing {
   font-size: calc(13px + var(--type-up));
   text-align: left;
 }
 
 .doc-signs {
-  margin-top: 14px;  /* 확인 문구 없이 날짜로 시작하는 맺음 부분: 위의 표와 띄운다 */
+  margin-top: 14px;
 }
 
-/* 서명 줄: 이름표, 이름, '(서명)'. 이름 칸의 빈 자리에 손으로 서명한다.
-   오른쪽에 두는 것은 확인서의 공식 예시와 서식의 설계 기준이 같다(행정안전부 「2020 행정업무운영 편람」 131쪽: 제출 연월일과 서명 또는 날인은 오른쪽) */
+/* 서명은 오른쪽에 둔다(행정안전부 「2020 행정업무운영 편람」 131쪽) */
 .doc-sign-lines {
   display: grid;
   grid-template-columns: auto minmax(8em, auto) auto;
@@ -5174,18 +5045,14 @@ p.assess-sheet {
   margin-left: 0;
 }
 
-/* 맺음 부분을 표의 마지막 줄로 둘 때 (components/DocSigns.tsx의 DocEndRow): 이 줄의 칸에는 선과 바탕이 없어 맺음 부분이 표 아래에 따로 놓인 것처럼 보인다.
-   !important는 표마다의 칸 규칙(선, 안쪽 여백, 폭)이 이 칸에 닿지 않게 하려는 것이다 */
+/* 서명란이 표의 마지막 줄일 때(DocEndRow) 표마다의 칸 규칙을 !important로 지운다 */
 .doc-end-row > td {
   padding: 0 !important;
   border: 0 !important;
   background: none !important;
 }
 
-/* 직인 그림 (F25-q, 결정 157, components/DocSigns.tsx의 DocClosing): '직인 포함'을 고른 서류는 '(직인)' 글자 대신 직인 그림을 학교장 줄의 끝 글자 위에 놓는다.
-   「국립 각급 학교 관인규칙」 제6조: 관인은 그 기관 또는 직위의 명칭의 끝 글자가 인영의 가운데에 오도록 찍는다. 제2조와 별표: 초등학교, 중학교, 고등학교 등의 장의 직인은 한 변 2.4cm.
-   끝 글자를 감싼 자리(.doc-seal-anchor)의 한가운데에 그림의 한가운데를 맞춘다. 그림은 글자 위에 겹치고 자리를 차지하지 않으므로 줄의 위아래에 그림이 놓일 여백을 둔다:
-   (2.4cm - 글 줄의 높이) / 2보다 조금 넉넉한 0.95cm. 그래서 그림이 위의 서명 줄을 덮지 않는다. multiply는 흰 바탕째 올린 그림도 아래의 글자를 가리지 않게 한다 */
+/* 직인은 한 변 2.4cm이고 직위명의 끝 글자가 인영의 가운데에 온다(「국립 각급 학교 관인규칙」 제6조와 별표) */
 .doc-head.with-seal {
   margin: 0;
   padding: 0.95cm 0;
@@ -5202,7 +5069,7 @@ p.assess-sheet {
   top: 50%;
   width: 2.4cm;
   height: 2.4cm;
-  max-width: none;  /* 한 글자 폭의 자리 안에서도 제 크기대로 */
+  max-width: none;
   transform: translate(-50%, -50%);
   object-fit: contain;
   mix-blend-mode: multiply;
@@ -5210,10 +5077,9 @@ p.assess-sheet {
 }
 
 .doc-head .seal-fallback {
-  display: none;  /* '(직인)' 글자: 그림이 놓인 동안 숨긴다. '인쇄' 버튼을 거치지 않은 인쇄에만 찍힌다(아래 @media print) */
+  display: none;
 }
 
-/* '인쇄' 버튼 옆의 '직인 포함' (components/PrintButton.tsx): 내보내기의 다른 체크와 같은 꼴 */
 .seal-choice {
   display: inline-flex;
   align-items: center;
@@ -5225,7 +5091,7 @@ p.assess-sheet {
   flex-basis: 100%;
 }
 
-/* 설정의 '직인' 구역 (components/SealSettings.tsx): 미리 보기는 종이에 찍히는 크기(한 변 2.4cm) 그대로 */
+/* 미리 보기는 인쇄되는 크기 그대로 둔다 */
 .seal-current {
   display: flex;
   flex-wrap: wrap;
@@ -5253,7 +5119,7 @@ p.assess-sheet {
   margin: 12px 0 0;
 }
 
-/* 양식 고치기 (F9-b-④): 칸마다 한 줄 — 보임 · 이름 · 무엇이 채워지는지 · (대장) 윗줄 묶음 · 위/아래/지우기. 인쇄엔 찍히지 않는다(.exports > :not(...)) */
+/* 서류 양식 수정 */
 .form-editor {
   box-sizing: border-box;
   max-width: 880px;
@@ -5285,7 +5151,7 @@ p.assess-sheet {
   color: var(--ink);
 }
 
-/* 글 없이 선 체크 (2026-12-30): 표나 줄 안의 체크는 이름표 상자로 감싼다. 손가락으로 누르는 기기에서는 이 상자가 40px이 된다(아래 pointer: coarse) */
+/* 글 없는 체크박스. 터치 기기에서 이 상자를 40px로 넓힌다 */
 .check-cell {
   display: inline-flex;
   align-items: center;
@@ -5369,7 +5235,7 @@ p.assess-sheet {
   margin-top: 12px;
 }
 
-@media screen and (max-width: 820px) {  /* 태블릿: 첫 줄에 보임 · 이름 · 위/아래, 설명과 윗줄 묶음은 그 아래 줄에 */
+@media screen and (max-width: 820px) {
   .editor-field,
   .form-editor[data-over="true"] .editor-field {
     grid-template-columns: auto 1fr auto;
@@ -5400,11 +5266,11 @@ p.assess-sheet {
 @media screen and (max-width: 900px) {
   .export-table .export-title,
   .export-table .export-minutes {
-    display: none;  /* 태블릿 폭: 제목 · 시간 열은 접는다 — 날짜 · 대상 · 분류 · 한 줄 · 상태만 */
+    display: none;
   }
 }
 
-/* ── 축어록 (F12, 결정 23) — 회기 머리 · 올리기 칸 · 발화 목록(검수) ── */
+/* 축어록 */
 .transcript-page {
   max-width: 920px;
 }
@@ -5419,7 +5285,7 @@ p.assess-sheet {
   margin: 0 0 12px;
 }
 
-.app-main .transcript-page .registry-block {  /* 올리기 · 직접 입력 · 상태 칸은 등록기의 묶음 모양 그대로. 사이도 등록기와 같은 16px이다(전에는 뒤의 공통 규칙이 여백을 지워 상자가 서로 붙어 있었다) */
+.app-main .transcript-page .registry-block {
   margin-top: 16px;
 }
 
@@ -5447,7 +5313,7 @@ p.assess-sheet {
   margin-top: 8px;
 }
 
-.transcript-meta {  /* 파일 · 길이 · 동의 · 변환 · 음성 삭제 · 검수 — 한 줄씩 */
+.transcript-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 18px;
@@ -5494,7 +5360,7 @@ p.assess-sheet {
   background: var(--paper-deep);
 }
 
-.utterance-side {  /* 발화자 고르기 · 시각 · 듣기 */
+.utterance-side {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -5521,7 +5387,7 @@ p.assess-sheet {
   box-sizing: border-box;
   min-height: 2.4em;
   resize: vertical;
-  font-family: var(--font-note);  /* 사람의 말은 기록 글자 */
+  font-family: var(--font-note);
   font-size: calc(16px + var(--type-up));
   line-height: 1.5;
   padding: 6px 8px;
@@ -5530,7 +5396,7 @@ p.assess-sheet {
   background: transparent;
 }
 
-.utterance-check {  /* '확인 필요' 구간의 확인함 표시 */
+.utterance-check {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -5558,7 +5424,7 @@ p.assess-sheet {
   color: var(--clay);
 }
 
-.note-ai-row {  /* AI 초안 버튼 줄 (F13) — 상세 일지 칸 바로 아래 */
+.note-ai-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -5567,7 +5433,7 @@ p.assess-sheet {
 }
 
 .note-ai,
-.transcript-ai {  /* AI 초안 · 요약 묶음 — 검토해 넣기 전엔 화면에만 */
+.transcript-ai {  /* AI 초안과 요약 */
   margin: 0 0 12px;
   background: var(--paper-deep);
 }
@@ -5592,7 +5458,7 @@ p.assess-sheet {
 .transcript-ai textarea {
   width: 100%;
   box-sizing: border-box;
-  font: inherit;  /* 고정폭 글꼴로 보이던 것(F13-b) */
+  font: inherit;
   line-height: 1.5;
 }
 
@@ -5601,12 +5467,12 @@ p.assess-sheet {
   color: var(--ink-soft);
 }
 
-.setup .muted {  /* 첫 등록 안내 한 줄 (F16) */
+.setup .muted {
   margin: 0 0 12px;
   font-size: calc(15px + var(--type-up));
 }
 
-.setup-code {  /* 복구 코드 — 고를 수 있게, 또렷하게 */
+.setup-code {
   margin: 8px 0;
   padding: 10px 12px;
   border: 1px solid var(--line);
@@ -5619,7 +5485,7 @@ p.assess-sheet {
   background: var(--paper-deep);
 }
 
-.login .setup-keep {  /* .login label은 세로 쌓기 — 체크박스 줄은 가로로 */
+.login .setup-keep {
   flex-direction: row;
   align-items: center;
   gap: 8px;
@@ -5627,12 +5493,12 @@ p.assess-sheet {
   color: var(--ink);
 }
 
-.login.setup-done .fill-button {  /* '시작하기'는 양식의 제출 버튼처럼 폭을 채운다 (.login과 .setup-done은 같은 section — 띄어 쓰면 안 맞는다) */
+.login.setup-done .fill-button {
   width: 100%;
   min-height: 40px;
 }
 
-.settings-schools {  /* 이 PC의 학교 (F16-b) */
+.settings-schools {
   border-collapse: collapse;
   margin: 0 0 4px;
   font-size: calc(16px + var(--type-up));
@@ -5664,7 +5530,7 @@ p.assess-sheet {
   accent-color: var(--moss);
 }
 
-.settings-models {  /* AI · 음성 인식 모델 목록 (F16-d) */
+.settings-models {
   border-collapse: collapse;
   margin: 4px 0 10px;
   width: 100%;
@@ -5683,19 +5549,19 @@ p.assess-sheet {
   padding-left: 8px;
 }
 
-/* 권장 램이 이 PC의 램보다 큰 모델 (F20-c) — 받기는 막지 않고 알리기만 */
+/* 권장 메모리가 이 PC보다 큰 모델 */
 .settings-ram-short {
   color: var(--clay);
   font-size: calc(14px + var(--type-up));
 }
 
-.settings-backups td {  /* 자동 백업 목록 (F16-c) */
+.settings-backups td {
   padding: 4px 14px 4px 0;
   font-size: calc(15px + var(--type-up));
   border-bottom: 1px solid var(--line);
 }
 
-.setup-link {  /* 첫 등록 · 복원 화면 아래 한 줄 */
+.setup-link {
   margin: 14px 0 0;
   font-size: calc(15px + var(--type-up));
 }
@@ -5704,7 +5570,7 @@ p.assess-sheet {
   font-size: calc(16px + var(--type-up));
 }
 
-.restart-backdrop {  /* 학교 바꾸기 · 교내망 설정 — 서버가 다시 켜지는 동안 */
+.restart-backdrop {  /* 서버가 다시 켜지는 동안 덮는 화면 */
   align-items: center;
   text-align: center;
 }
@@ -5713,7 +5579,7 @@ p.assess-sheet {
   font-size: calc(18px + var(--type-up));
 }
 
-.login-school {  /* 로그인 화면의 학교 이름 한 줄 */
+.login-school {
   margin: -6px 0 12px;
   font-size: calc(15px + var(--type-up));
 }
@@ -5732,13 +5598,13 @@ p.assess-sheet {
   text-align: left;
 }
 
-@media screen and (max-width: 640px) {  /* 좁은 화면: 발화자 칸을 글 위로 */
+@media screen and (max-width: 640px) {
   .utterance {
     grid-template-columns: 1fr;
   }
 }
 
-/* 검사 출처 · 사용 조건 한 줄 (F18-b, 결정 88): 검사 고르기의 고른 검사 아래, 결과 머리의 날짜 아래 — 아주 흐린 글자, 한 줄 */
+/* 검사의 출처와 사용 조건 */
 .choice-source {
   margin: 6px 0 0 4px;
   font-size: calc(13px + var(--type-up));
@@ -5753,7 +5619,7 @@ p.assess-sheet {
   color: var(--ink-muted);
 }
 
-/* 그림검사 기록지 (F18-c, F18-f, 결정 89, 92): 인쇄가 목적. 설명 없이 네모 칸(관찰, 그림 대상마다 하나, 소견)에 손으로 적는다 */
+/* 그림검사 기록지(인쇄용) */
 .drawing-form {
   max-width: 760px;
   margin: 0 auto;
@@ -5766,7 +5632,7 @@ p.assess-sheet {
   margin-bottom: 12px;
 }
 
-.drawing-form h2 {  /* 서류의 제목: 다른 서류처럼 상자 안 가운데에 (F22-j, .doc-title) */
+.drawing-form h2 {
   margin: 0;
   font-size: 18pt;
   text-align: center;
@@ -5778,7 +5644,7 @@ p.assess-sheet {
   font-weight: 400;
 }
 
-/* 적는 칸은 표의 줄이다 (F22-j): 왼쪽에 이름 칸, 오른쪽에 빈 칸. 두 표의 이름 칸이 같은 폭이라 세로선이 이어진다. 줄의 높이는 화면이 mm로 준다(A4 한 장에 맞춘 값) */
+/* 두 표의 세로선이 이어지도록 이름 칸의 폭을 같게 둔다. 줄 높이는 컴포넌트에서 mm로 넘긴다 */
 .drawing-meta,
 .drawing-boxes {
   table-layout: fixed;
@@ -5807,12 +5673,12 @@ p.assess-sheet {
   margin-top: 2mm;
 }
 
-.form-blank {  /* 손으로 적는 빈칸: 폭은 화면이 mm로 준다. 빈 인라인 상자의 아랫변이 글줄에 놓인다 */
+.form-blank {  /* 손으로 적는 빈칸 */
   display: inline-block;
   border-bottom: 1px solid currentColor;
 }
 
-.form-box {  /* 손으로 표시하는 네모 칸 */
+.form-box {
   display: inline-block;
   box-sizing: border-box;
   width: 3mm;
@@ -5822,11 +5688,7 @@ p.assess-sheet {
   vertical-align: -0.4mm;
 }
 
-/* 면담 검사지 (F23-b, F23-e, InterviewSheet): 검사 시작 화면이 숨겨 두고 인쇄 창에서만 찍는다. 학생이 직접 답하는 검사지의 모양이다.
-   문항마다 번호, 글, 오른쪽의 응답 칸(네모 칸과 그 아래 보기의 이름). 덧붙여 적는 물음은 그 문항 아래의 줄이다.
-   제목 상자, 표의 선, 이름 칸의 바탕은 다른 서류와 같다. 음영과 위험 구분 표는 두지 않는다.
-   크기 (요구 사항 2026-11-16): 문항 글이 두 줄 안에서 끝나게 응답 칸을 좁히고 글자를 9.5pt로 둔다(가장 긴 3번이 두 줄이다. e2e/print.mjs가 줄 수를 잰다).
-   응답 칸 13mm는 보기 이름 '전혀 없다'가 8pt로 한 줄에 들어가는 폭이다 */
+/* 면담 검사지(InterviewSheet). 검사 시작 화면에 숨겨 두었다가 인쇄할 때만 보인다 */
 .interview-sheet {
   color: #000;
 }
@@ -5841,7 +5703,7 @@ p.assess-sheet {
   width: 14%;
 }
 .interview-sheet-items th {
-  width: auto;  /* 번호 칸의 폭은 아래 col이 정한다 */
+  width: auto;
   padding-right: 0;
   padding-left: 0;
 }
@@ -5856,7 +5718,7 @@ p.assess-sheet {
   width: 8.5mm;
 }
 .interview-sheet-col-answer {
-  width: 13mm;  /* 먼저 묻는 질문의 표와 문항의 표가 같은 폭을 써서 응답 칸의 세로선이 이어진다 */
+  width: 13mm;
 }
 .interview-sheet-text {
   line-height: 1.5;
@@ -5872,7 +5734,7 @@ p.assess-sheet {
   margin: 0 auto 1mm;
 }
 .interview-sheet .form-table td.interview-sheet-write {
-  height: 36mm;  /* 손으로 적는 자리. 물음 한 줄 아래로 예닐곱 줄을 적을 수 있다 */
+  height: 36mm;
   vertical-align: top;
 }
 .interview-sheet-note {
@@ -5886,10 +5748,10 @@ p.assess-sheet {
   line-height: 1.45;
 }
 .interview-sheet-source span {
-  white-space: nowrap;  /* 저작권 문장은 줄 가운데에서 끊기지 않게 통째로 다음 줄에 둔다 */
+  white-space: nowrap;
 }
 
-/* 그림검사 기록 양식 (F18-d, 결정 90): 검사 · 방식 고르기, 그림 자리(종이마다 한 칸), 사후질문 탭과 예시 질문 */
+/* 그림검사 기록 */
 .modal.drawing-modal {
   max-width: 880px;
 }
@@ -5992,7 +5854,7 @@ p.assess-sheet {
   cursor: pointer;
 }
 
-/* 그림 크게 보기 (F18-h, 결정 94): 새 탭 대신 그 자리에서 — 그림을 누르면 그 칸이 줄 전체로 넓어지고 다시 누르면 돌아온다 */
+/* 그림을 누르면 한 줄 전체로 커진다 */
 .drawing-slot-box .drawing-slot-view {
   display: block;
   width: 100%;
@@ -6077,25 +5939,16 @@ p.assess-sheet {
 }
 
 
-/* 화면 전체 손질 (F22-e) 시작 */
-/* 화면 전체 손질 (F22-e, 결정 103): 상담사 화면의 틀, 색, 글씨, 버튼과 입력창, 화면마다의 배치를 이 구역 한곳에서 다시 정한다.
-   앞쪽의 규칙은 그대로 두고 여기서 덮어쓴다(우선순위가 같으면 뒤에 온 규칙이 이긴다). 전부 @media screen 안이라 인쇄물은 전과 똑같다.
-   색과 글꼴 값은 상담사 화면(.app-shell)과 로그인, 잠금 창에서만 바꾼다. 학생이 보는 검사 화면은 전과 같다.
-   따른 규칙과 출처:
-   - 왼쪽 메뉴는 고정하고 오른쪽 작업 영역은 화면 크기에 맞춰 늘린다. 간격은 8px 단위다(Ant Design 레이아웃).
-   - 글꼴은 Pretendard, 본문은 16px 이상, 줄 높이 150%, 굵기는 400과 700 중심이다. 입력창과 테두리 버튼의 테두리는 바탕과 3:1 이상으로 가른다(KRDS).
-   - 양식은 한 열로 쌓고 이름표는 입력창 위에 둔다. 관계있는 입력창 두세 개는 한 줄에 둘 수 있다. 입력창 폭은 들어갈 값의 길이에 맞춘다(IBM Carbon, Atlassian, GitHub Primer).
-   - 화면에 놓인 양식의 버튼은 양식의 왼쪽 아래에 주된 버튼부터 둔다(IBM Carbon, GOV.UK). 창의 버튼은 오른쪽 아래에 두고 주된 버튼이 맨 끝이다(KRDS 모달, IBM Carbon).
-   - 제목 줄은 제목이 왼쪽, 그 화면의 동작 버튼이 오른쪽이다(Tabler 페이지 제목 줄). 흰 패널을 나란히 놓는 것도 Tabler의 카드 격자다.
-   - 설정은 왼쪽에 구역 목록, 오른쪽에 고른 구역 하나다(GitHub Primer의 SplitPageLayout 문서가 예시로 든 설정 화면) */
+/* 상담사 화면의 배치와 색. 앞의 규칙을 같은 특이도로 덮어쓰므로 뒤에 둔다
+   인쇄에는 닿지 않도록 모두 @media screen 안에 둔다 */
 @media screen {
-  /* 1. 값: 옅은 바탕 위에 흰 패널을 놓는다. 글자색은 흰 바탕과 옅은 바탕에서 대비 4.5:1 이상 */
+  /* 색과 크기 */
   .app-shell,
   .login-page,
   .relogin-backdrop {
-    --bg: #F2F1EC;            /* 작업 영역의 바탕 */
-    --paper: #FFFFFF;         /* 패널, 입력창 */
-    --paper-deep: #F6F5F1;    /* 표 머리, 오늘 칸, 고른 줄 */
+    --bg: #F2F1EC;            /* 작업 영역 */
+    --paper: #FFFFFF;         /* 패널과 입력 칸 */
+    --paper-deep: #F6F5F1;    /* 표 머리, 오늘, 고른 줄 */
     --ink: #22211C;
     --ink-muted: #5F5C52;
     --ink-soft: #55524A;
@@ -6105,15 +5958,15 @@ p.assess-sheet {
     --line-mid: #E4E1D9;
     --line-track: #E8E5DD;
     --line-strong: #C4C0B4;
-    --control-line: #8E8A7E;  /* 입력창과 테두리 버튼의 테두리: 흰 바탕에서 3.45:1 */
-    --control-h: 36px;        /* 버튼과 입력창의 높이. PC에서는 40px(아래 3번) */
-    --control-sm: 32px;       /* 목록의 줄 안에 놓인 작은 버튼 */
+    --control-line: #8E8A7E;  /* 입력 칸과 버튼의 테두리 */
+    --control-h: 36px;        /* 버튼과 입력 칸. PC에서는 40px */
+    --control-sm: 32px;       /* 목록 안의 버튼 */
     --radius: 8px;
     --radius-panel: 12px;
     --gap: 16px;              /* 패널 사이 */
     --pad: 24px;              /* 패널 안쪽 */
     --font-ui: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-    --font-note: var(--font-ui);  /* 일지와 메모도 같은 글꼴로: 한 화면에 글꼴 하나 */
+    --font-note: var(--font-ui);
     font-family: var(--font-ui);
     font-size: 16px;
     line-height: 1.5;
@@ -6125,7 +5978,7 @@ p.assess-sheet {
     background: #F2F1EC;
   }
 
-  /* 2. 틀: 사이드바(흰 바탕)와 작업 영역(옅은 바탕). 작업 영역은 화면 높이를 채우고, 화면마다 그 안을 패널로 나눈다 */
+  /* 사이드바와 작업 영역 */
   .app-shell {
     --nav-w: 208px;
     background: var(--bg);
@@ -6142,7 +5995,7 @@ p.assess-sheet {
   }
 
   .app-header .brand {
-    font-family: "Gowun Batang", serif;  /* 로고만 전의 글꼴 그대로 */
+    font-family: "Gowun Batang", serif;
   }
 
   .app-nav a,
@@ -6174,13 +6027,13 @@ p.assess-sheet {
   }
 
   .app-main > :not(.app-notices) {
-    flex: 1 0 auto;  /* 화면의 뿌리가 남은 높이를 채운다: 아래가 비어 보이지 않게 */
+    flex: 1 0 auto;
     box-sizing: border-box;
     max-width: none;
     margin: 0;
   }
 
-  /* 3. 글씨: PC(폭 1200px 이상)에서는 모든 글자를 한 단계 키운다. 본문 16px, 보조 글 15px, 작은 글 14px. 버튼과 입력창은 40px */
+  /* 글자 */
   .app-main h2 {
     margin: 0;
     font-size: calc(22px + 2 * var(--type-up));
@@ -6202,7 +6055,7 @@ p.assess-sheet {
     line-height: 1.4;
   }
 
-  /* 종이 서류는 화면에서도 인쇄물과 같은 글자 크기로 보인다. 글꼴은 인쇄물도 Pretendard라 화면과 같다(맨 끝 인쇄 블록) */
+  /* 서류의 미리보기는 인쇄물과 같은 글자 크기로 둔다 */
   .doc-sheet,
   .ledger-sheet,
   .drawing-form,
@@ -6210,7 +6063,7 @@ p.assess-sheet {
     --type-up: 0px;
   }
 
-  /* 4. 버튼: 주된 버튼은 색을 채우고(화면에 하나), 보통 버튼은 흰 바탕에 테두리, 글자 버튼은 밑줄 */
+  /* 버튼 */
   :is(.app-main, .header-panel, .relogin-backdrop) :is(.fill-button, .line-button) {
     box-sizing: border-box;
     min-height: var(--control-h);
@@ -6235,7 +6088,7 @@ p.assess-sheet {
     color: var(--moss-deep);
   }
 
-  /* 목록의 줄 안에 놓인 버튼은 작게: 줄 높이를 지킨다 */
+  /* 목록 안의 버튼은 작게 둔다 */
   .app-main :is(li, td, .history-row, .contact-row, .registry-option, .registry-item) .line-button,
   .header-panel li .line-button {
     min-height: var(--control-sm);
@@ -6243,7 +6096,7 @@ p.assess-sheet {
     font-size: calc(14px + var(--type-up));
   }
 
-  /* 줄에서 연 창의 버튼은 보통 크기다. 상담일지 수정 창은 목록의 줄 안에 그려져서 위의 규칙이 창 안까지 닿는다. 창 안의 목록 줄은 다시 작게 */
+  /* 목록의 줄에서 연 모달의 버튼은 보통 크기로 되돌린다 */
   .app-main :is(li, td, .history-row) .modal .line-button {
     min-height: var(--control-h);
     padding: 0 16px;
@@ -6256,8 +6109,7 @@ p.assess-sheet {
     font-size: calc(14px + var(--type-up));
   }
 
-  /* 그림만 있는 삭제 버튼 (F25-a, 결정 139, 홈 메모 줄): 폭이 줄 안 버튼의 높이와 같은 정사각형이다(터치 화면에서는 40px).
-     높이는 위의 줄 안 버튼 규칙을 그대로 따르고, 여백만 없앤다. 그 규칙 뒤에 적어야 이긴다(선택자의 무게가 같다) */
+  /* 아이콘만 있는 삭제 버튼. 위의 목록 버튼 규칙을 덮어쓰므로 그 뒤에 둔다 */
   .app-main .line-button.trash-only {
     display: inline-flex;
     align-items: center;
@@ -6267,7 +6119,6 @@ p.assess-sheet {
     line-height: 1;
   }
 
-  /* '확인' 버튼은 색을 채운다(알림 목록은 이끼색, 위기 띠는 점토색). 위의 보통 버튼 규칙에 지지 않게 다시 적는다 */
   :is(.app-main, .header-panel) .ack-button {
     border-color: var(--moss);
     background: var(--moss);
@@ -6292,7 +6143,7 @@ p.assess-sheet {
     color: var(--clay);
   }
 
-  /* 선택 버튼(필터): 둥근 알약 모양. 고른 것은 이끼색으로 채운다 */
+  /* 필터 버튼 */
   .app-main .chip {
     min-height: 32px;
     padding: 0 14px;
@@ -6319,7 +6170,7 @@ p.assess-sheet {
     padding: 1px 9px;
   }
 
-  /* 5. 입력창: 흰 바탕에 또렷한 테두리. 누른 자리는 이끼색 테로 보인다 */
+  /* 입력 칸 */
   :is(.app-main, .relogin-backdrop, .login-page) :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select) {
     box-sizing: border-box;
     min-height: var(--control-h);
@@ -6352,7 +6203,7 @@ p.assess-sheet {
     accent-color: var(--moss);
   }
 
-  /* 글쇠로 옮겨 간 자리는 이끼색 테 2px. 버튼은 종류 클래스로 고른다(button 태그 선택자는 tiers.mjs가 막는다) */
+  /* 키보드 초점 */
   :is(.app-main, .app-header, .relogin-backdrop, .login-page) :is(a, input, select, textarea, summary, .fill-button, .line-button, .link-button, .chip, .calendar-cell):focus-visible {
     outline: 2px solid var(--moss);
     outline-offset: 2px;
@@ -6363,15 +6214,14 @@ p.assess-sheet {
     outline-offset: 0;
   }
 
-  /* 줄 안의 작은 입력창(일정 옮기기, 완료할 때 적는 값) */
+  /* 줄 안의 입력 칸 */
   .app-main :is(.schedule-move, .schedule-done) :is(input, select) {
     min-height: var(--control-sm);
     padding: 0 8px;
     font-size: calc(14px + var(--type-up));
   }
 
-  /* 양식의 구역: 제목 띠가 있는 상자 하나에 관계있는 입력창을 모은다. 구역마다 제목 있는 카드로 나누는 것은 Ant Design Pro의 고급 양식,
-     테두리 상자는 Tabler의 form-fieldset을 따랐다. 구역 제목은 짧게(IBM Carbon, Atlassian) */
+  /* 양식의 구역 상자 */
   .app-main :is(.form-section, .contact-group, .registry-block) {
     display: flex;
     flex-direction: column;
@@ -6385,7 +6235,7 @@ p.assess-sheet {
   }
 
   .app-main :is(.form-section, .contact-group, .registry-block) > legend {
-    float: left;  /* 제목을 상자 안의 첫 줄로 내린다. 그냥 두면 테두리 선 위에 걸친다 */
+    float: left;  /* legend를 테두리 선 위가 아니라 상자 안에 둔다 */
     box-sizing: border-box;
     width: calc(100% + 32px);
     margin: 0 -16px;
@@ -6404,10 +6254,10 @@ p.assess-sheet {
   }
 
   .app-main :is(.form-section, .contact-group, .registry-block) > :is(.fill-button, .line-button, .link-button) {
-    align-self: flex-start;  /* 상자 안에 바로 놓인 버튼이 폭 전체로 늘어나지 않게 */
+    align-self: flex-start;
   }
 
-  /* 이름표: 입력창 위에 중간 굵기로(Tabler의 form-label). 체크와 라디오 옆의 글은 보통 굵기 그대로 */
+  /* 입력 칸의 이름 */
   .app-main :is(.note-form, .settings-fields, .class-pick) label {
     gap: 6px;
     font-size: calc(14.5px + var(--type-up));
@@ -6429,7 +6279,6 @@ p.assess-sheet {
     color: var(--ink);
   }
 
-  /* 상담일지 양식: 일정에 관한 입력창과 일지에 관한 입력창 사이에 선을 둔다(IBM Carbon: 묶음 사이는 선으로 가를 수 있다) */
   .app-main .note-form .log-toggle {
     margin: 4px 0 0;
     padding-top: 16px;
@@ -6441,13 +6290,11 @@ p.assess-sheet {
     color: var(--ink-muted);
   }
 
-  /* 한 줄에 놓인 관계있는 입력창 사이 */
   .app-main .schedule-form-row {
     gap: 12px 16px;
   }
 
-  /* 6. 패널: 흰 바탕, 옅은 테두리, 모서리 12px */
-  /* 화면 하나가 패널 하나인 곳: 패널이 작업 영역을 채우고, 제목 줄이 패널의 맨 위에 온다 */
+  /* 패널 */
   .students,
   .exports,
   .register,
@@ -6466,7 +6313,7 @@ p.assess-sheet {
     background: var(--paper);
   }
 
-  /* 화면이 패널 여럿인 곳: 제목 줄은 바탕 위에, 그 아래에 패널들 */
+  /* 여러 패널로 나뉜 화면 */
   .dash-columns .dash-block,
   .calendar-main,
   .calendar-side,
@@ -6487,7 +6334,7 @@ p.assess-sheet {
     background: var(--paper);
   }
 
-  /* 제목 줄: 제목은 왼쪽, 그 화면의 버튼은 오른쪽 끝 */
+  /* 화면의 제목 줄 */
   .students-head,
   .exports-head,
   .page-head {
@@ -6505,7 +6352,6 @@ p.assess-sheet {
     margin-left: auto;
   }
 
-  /* '돌아가기'는 제목 위에 작게 */
   .app-main :is(.case, .result, .register, .paper, .code-page, .assess-start-head, .transcript-page) > .link-button:first-child {
     align-self: flex-start;
     margin-bottom: 2px;
@@ -6520,7 +6366,7 @@ p.assess-sheet {
     text-decoration: underline;
   }
 
-  /* 7. 표: 표 머리는 옅은 띠, 줄 높이 44px쯤. 줄에 마우스를 올려도 색을 칠하지 않는다(KRDS의 표) */
+  /* 표 */
   .app-main :is(.student-table, .export-table, .settings-accounts table) th {
     padding: 10px 12px;
     border-bottom: 1px solid var(--line);
@@ -6546,7 +6392,6 @@ p.assess-sheet {
     border-radius: 0 8px 8px 0;
   }
 
-  /* 채울 것이 남은 줄: 줄 전체를 칠하지 않고 상태 칸에 표시 하나를 둔다(GOV.UK의 Tag: 상태만 알리고, 색만으로 알리지 않는다) */
   .app-main .export-table tr[data-fill="true"] td {
     background: none;
   }
@@ -6560,7 +6405,7 @@ p.assess-sheet {
     font-size: calc(13px + var(--type-up));
   }
 
-  /* 8. 홈: 위기 띠, 제목 줄, 숫자 세 칸, 그 아래 오늘 일정과 메모가 화면 아래까지 */
+  /* 홈 */
   .dash {
     display: flex;
     flex-direction: column;
@@ -6590,7 +6435,7 @@ p.assess-sheet {
     padding: 0;
   }
 
-  .dash-card {  /* 숫자 칸: 왼쪽에 이름과 수, 오른쪽에 그 일을 하러 가는 링크 */
+  .dash-card {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "label link" "count link";
@@ -6642,7 +6487,7 @@ p.assess-sheet {
     flex: 1 0 auto;
   }
 
-  .dash-label {  /* 패널의 제목 줄: 제목은 왼쪽, 버튼은 오른쪽 끝 */
+  .dash-label {
     align-items: center;
     min-height: var(--control-h);
     margin-bottom: 10px;
@@ -6677,7 +6522,7 @@ p.assess-sheet {
     align-items: center;
   }
 
-  .memo-list {  /* 메모: 줄마다 옅은 선. 전엔 짙은 바탕의 상자였다 */
+  .memo-list {
     padding: 0;
     border-top: 1px solid var(--line-soft);
     border-radius: 0;
@@ -6699,7 +6544,7 @@ p.assess-sheet {
     margin-top: 12px;
   }
 
-  /* 9. 일정: 달력이 화면 아래까지, 오른쪽에 지난 일정 */
+  /* 일정 */
   .calendar {
     display: flex;
     flex-direction: column;
@@ -6722,7 +6567,7 @@ p.assess-sheet {
     flex-direction: column;
   }
 
-  /* 지난 일정의 페이지 번호는 패널 맨 아래에 고정한다: 줄 수가 달라도 같은 자리(IBM Carbon: 페이지 번호는 내용 아래) */
+  /* 페이지 번호를 패널 아래에 고정한다 */
   .calendar-side > .dash-block {
     flex: 1 1 auto;
     display: flex;
@@ -6746,7 +6591,7 @@ p.assess-sheet {
     text-align: center;
   }
 
-  .calendar-head .calendar-arrow {  /* 달 넘기기: 네모난 버튼 */
+  .calendar-head .calendar-arrow {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -6771,7 +6616,7 @@ p.assess-sheet {
     display: flex;
   }
 
-  .calendar-grid {  /* 주마다 남은 높이를 고르게 나눠 갖는다 */
+  .calendar-grid {
     flex: 1 0 auto;
     grid-template-rows: auto;
     grid-auto-rows: minmax(92px, 1fr);
@@ -6793,14 +6638,14 @@ p.assess-sheet {
     font-size: calc(14px + var(--type-up));
   }
 
-  /* 달력이 좁으면(작은 노트북, 태블릿) 칸의 글자와 여백을 줄여 이름이 잘리지 않게 한다 */
+  /* 좁은 달력 */
   @container (max-width: 760px) {
     .calendar-date,
     .calendar-item {
       font-size: 14px;
     }
 
-    .calendar-holiday {  /* 공휴일 이름도 함께 줄인다 (F25-c) */
+    .calendar-holiday {
       font-size: 13px;
     }
 
@@ -6809,7 +6654,7 @@ p.assess-sheet {
     }
   }
 
-  /* 10. 학생 목록 */
+  /* 학생 목록 */
   .students {
     display: flex;
     flex-direction: column;
@@ -6845,8 +6690,7 @@ p.assess-sheet {
     border-color: var(--control-line);
   }
 
-  /* 11. 학생 등록: 흰 패널 하나에 구역 상자(기본 정보, 위기 정보, 동의, 연락처, 메모)를 둔다. 좁으면 위에서 아래로, 1600px부터는 두 열(맨 아래의 넓은 화면 규칙).
-     버튼은 양식의 왼쪽 아래에 주된 버튼부터 */
+  /* 학생 등록 */
   .register {
     display: flex;
     flex-direction: column;
@@ -6873,14 +6717,14 @@ p.assess-sheet {
   }
 
   .register .note-form-buttons {
-    margin-top: 16px;  /* 마지막 구역과 버튼 사이는 넉넉히(IBM Carbon) */
+    margin-top: 16px;
   }
 
   .contact-row {
     border-left-color: var(--line-strong);
   }
 
-  /* 12. 케이스와 학생 화면: 이름 줄 아래에 왼쪽 상담 기록, 오른쪽 검사 이력. 두 패널이 화면 아래까지 */
+  /* 케이스와 학생 */
   .case {
     display: flex;
     flex-direction: column;
@@ -6977,7 +6821,7 @@ p.assess-sheet {
     font-weight: 600;
   }
 
-  /* 13. 검사 시작: 학생, 검사, 실시 방식. 시작 버튼은 맨 아래 오른쪽(차례대로 고르는 양식의 끝) */
+  /* 검사 시작 */
   .assess-start {
     display: flex;
     flex-direction: column;
@@ -7003,7 +6847,7 @@ p.assess-sheet {
     padding: 0;
   }
 
-  .assess-start legend {  /* 패널 제목: 1. 학생, 2. 검사, 3. 실시 방식 */
+  .assess-start legend {
     float: left;
     width: 100%;
     margin: 0 0 12px;
@@ -7068,7 +6912,7 @@ p.assess-sheet {
     margin: 0 0 var(--gap);
   }
 
-  /* 14. 검사 결과: 제목 줄, 요약 세 칸, 문항별 응답 */
+  /* 검사 결과 */
   .result {
     display: flex;
     flex-direction: column;
@@ -7095,7 +6939,7 @@ p.assess-sheet {
     padding: 10px;
   }
 
-  .result-row-head {  /* 표 머리와 같은 옅은 띠 */
+  .result-row-head {
     padding: 8px 10px;
     border: 0;
     border-radius: 8px;
@@ -7118,7 +6962,7 @@ p.assess-sheet {
     margin-top: 12px;
   }
 
-  .result-open {  /* 실시 중인 검사의 줄: 흰 패널 */
+  .result-open {
     margin: 0 0 var(--gap);
     padding: 12px 16px;
     border: 1px solid var(--line);
@@ -7126,7 +6970,7 @@ p.assess-sheet {
     background: var(--paper);
   }
 
-  /* 15. 서류 화면: 서류 둘 사이를 고르는 줄은 밑줄 탭, 기간은 선택 버튼 */
+  /* 서류 */
   .export-tabs {
     display: flex;
     flex-wrap: wrap;
@@ -7158,7 +7002,7 @@ p.assess-sheet {
     color: var(--moss-deep);
   }
 
-  /* 16. 설정: 왼쪽에 구역 목록, 오른쪽에 고른 구역 하나. 내 정보는 아래쪽 규칙 */
+  /* 설정 */
   .settings {
     display: flex;
     flex-direction: column;
@@ -7181,7 +7025,7 @@ p.assess-sheet {
     min-width: 0;
   }
 
-  /* 구역 하나가 제목 띠가 있는 상자 하나다(학생 등록, 검사 등록의 구역 상자와 같은 모양). 구역 안의 작은 제목(교시, 계정 추가)은 상자를 가르는 띠 */
+  /* 구역마다 제목이 있는 상자로 나눈다 */
   .app-main .settings-block {
     display: flex;
     flex-direction: column;
@@ -7221,14 +7065,14 @@ p.assess-sheet {
     max-width: 960px;
   }
 
-  .settings .settings-fields {  /* 입력창은 한 줄에 하나씩, 이름표는 위에 */
+  .settings .settings-fields {
     display: flex;
     flex-direction: column;
     gap: 16px;
     max-width: 380px;
   }
 
-  .settings .settings-add {  /* 계정 추가: 관계있는 입력창 넷을 한 줄에, 버튼은 그 아래 왼쪽 */
+  .settings .settings-add {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
     gap: 12px 16px;
@@ -7244,7 +7088,7 @@ p.assess-sheet {
     min-width: 76px;
   }
 
-  .settings .period-list {  /* 교시: 위에서 아래로 한 줄에 하나씩 */
+  .settings .period-list {
     flex-direction: column;
     flex-wrap: nowrap;
     align-items: flex-start;
@@ -7277,13 +7121,13 @@ p.assess-sheet {
   .settings-add .settings-actions,
   .settings-ai .settings-actions,
   .settings-block table + .settings-actions,
-  .settings-seal h3 + .settings-actions {  /* 바로 위가 입력창 줄이나 표라서 선을 또 긋지 않는다. 직인을 올리기 전에는 버튼 위에 아무것도 없어 선도 없다(F25-q) */
+  .settings-seal h3 + .settings-actions {
     margin: 0;
     padding: 0;
     border: 0;
   }
 
-  /* 저장한 뒤 '최근 수정' 오른쪽에 5초 뜨는 글 (F22-g). '최근 수정'은 버튼 바로 옆 제자리에 있고 시각만 바뀐다. 숫자는 폭이 같은 글자라 시각이 바뀌어도 줄이 흔들리지 않는다 */
+  /* 저장 표시. 시각이 바뀌어도 흔들리지 않도록 숫자의 폭을 같게 한다 */
   .settings-saved {
     font-size: calc(14px + var(--type-up));
     font-weight: 500;
@@ -7297,10 +7141,10 @@ p.assess-sheet {
 
   .settings-backup,
   .settings-pc {
-    overflow-wrap: anywhere;  /* 긴 폴더 경로가 패널 밖으로 넘치지 않게 */
+    overflow-wrap: anywhere;  /* 긴 폴더 경로를 꺾는다 */
   }
 
-  /* 내 정보: 작은 양식 셋(나이스 값, 비밀번호, 잠금 PIN)을 목록 없이 위에서 아래로 모두 보인다. 구역 사이에만 선을 둔다 */
+  /* 내 정보 */
   .settings[data-scope="me"] .settings-layout {
     display: block;
   }
@@ -7315,8 +7159,7 @@ p.assess-sheet {
     border-top: 0;
   }
 
-  /* 외부 검사 결과 화면 (F25-g, 결정 148): 왼쪽에 학생 찾기와 양식, 오른쪽에 이번에 기록한 결과. 폭 1200px 아래에서는 위아래로 놓인다.
-     양식은 학생 화면의 창과 같은 부품이고, 화면에 놓였으므로 창처럼 바탕과 여백을 걷는다 */
+  /* 외부 검사 결과 */
   .external-columns {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -7336,13 +7179,12 @@ p.assess-sheet {
     font-weight: 700;
   }
 
-  /* 이번에 기록한 결과의 줄: 학생, 검사, 점수, 실시일과 기관, 줄 끝의 '수정' 버튼. 칸의 폭은 줄마다 같다(표 머리와 줄이 맞게 내용의 길이로 잡지 않는다) */
   .external-saved .history-row {
-    grid-template-columns: minmax(120px, 1.1fr) minmax(72px, 1fr) minmax(0, 1.3fr) minmax(0, 1.1fr) 64px;  /* 폭을 글자 크기(em)로 잡지 않는다: 표 머리와 줄의 글자 크기가 달라 칸이 어긋난다 */
+    grid-template-columns: minmax(120px, 1.1fr) minmax(72px, 1fr) minmax(0, 1.3fr) minmax(0, 1.1fr) 64px;  /* 표 머리와 글자 크기가 달라 em을 쓰면 칸이 어긋난다 */
     align-items: center;
   }
 
-  /* 17. 검사 관리, 검사 등록, 준비 중 */
+  /* 검사 관리와 검사 등록 */
   .registry-list {
     display: flex;
     flex-direction: column;
@@ -7356,7 +7198,6 @@ p.assess-sheet {
     max-width: 110ch;
   }
 
-  /* 검사 등록: 흰 패널 하나에 구역 상자(기본 정보, 엑셀에서 채우기, 보기, 문항, 채점, 사용권)를 위에서 아래로 */
   .registry {
     display: flex;
     flex-direction: column;
@@ -7381,7 +7222,7 @@ p.assess-sheet {
     margin-bottom: 16px;
   }
 
-  /* 화면을 열지 못했을 때의 안내 (F23-j): 제목, 한 줄, 버튼 */
+  /* 화면을 열지 못했을 때의 안내 */
   .trouble > h2 {
     margin-bottom: 8px;
   }
@@ -7391,14 +7232,14 @@ p.assess-sheet {
     color: var(--ink-muted);
   }
 
-  /* 종이 응답 입력, 코드 화면, 학급 실시 현황: 제목 줄 아래 선을 빼고 다른 화면과 같은 간격으로 */
+  /* 종이 응답 입력, 코드 화면, 학급 검사 */
   .paper-head {
     margin: 0 0 16px;
     padding: 0;
     border: 0;
   }
 
-  /* 그림검사 기록지 화면: 종이 한 장처럼 흰 바탕에 종이 폭으로 */
+  /* 그림검사 기록지 */
   .app-main > .drawing-form {
     flex: 0 0 auto;
     align-self: flex-start;
@@ -7410,7 +7251,7 @@ p.assess-sheet {
     background: #fff;
   }
 
-  /* 18. 창: 제목 20px, 안쪽 24px. 버튼은 오른쪽 아래, 주된 버튼이 맨 끝 */
+  /* 모달 */
   .modal-backdrop {
     background: rgb(34 33 28 / 0.42);
   }
@@ -7425,7 +7266,7 @@ p.assess-sheet {
   }
 
   .modal .note-form {
-    gap: 16px;  /* 창 안의 입력창 사이 16px(IBM Carbon: 창과 옆 패널은 16에서 24px) */
+    gap: 16px;
   }
 
   .modal .note-form-buttons {
@@ -7436,14 +7277,14 @@ p.assess-sheet {
   }
 
   .modal .note-form-buttons .external-delete {
-    margin: 0 auto 0 0;  /* 삭제는 왼쪽 끝: 저장과 떨어뜨려 잘못 누르지 않게 */
+    margin: 0 auto 0 0;  /* 잘못 누르지 않도록 저장과 떨어뜨린다 */
   }
 
   .modal-head > .line-button:not(.modal-close) + .modal-close {
-    margin-left: 0;  /* 창 제목 줄의 버튼 둘은 오른쪽 끝에 나란히 */
+    margin-left: 0;
   }
 
-  /* 알림 창과 이름 버튼의 창: 내용이 길면 창 안에서 스크롤하고, 제목과 '닫기'는 늘 보인다 */
+  /* 알림 창과 계정 창. 제목과 '닫기'는 늘 보인다 */
   .header-panel {
     box-sizing: border-box;
     padding: 0 18px 18px;
@@ -7460,7 +7301,6 @@ p.assess-sheet {
     background: var(--paper);
   }
 
-  /* 이름 버튼의 창: 백업 상태와 버튼, 그 아래 '내 정보'와 '준비 중인 기능'으로 가는 줄 */
   .manage-panel .manage-now {
     margin: 10px 0 12px;
   }
@@ -7482,10 +7322,10 @@ p.assess-sheet {
     color: var(--moss-deep);
   }
 
-  /* 19. 로그인과 잠금: 옅은 바탕 가운데에 흰 카드 */
+  /* 로그인과 잠금 창 */
   .login-page {
     box-sizing: border-box;
-    width: calc(100% - 32px);  /* 창이 카드보다 좁은 휴대폰에서도 양옆에 바탕이 보이게 */
+    width: calc(100% - 32px);
     max-width: 420px;
     margin: 12vh auto 0;
     padding: 32px 36px 36px;
@@ -7511,11 +7351,8 @@ p.assess-sheet {
     background: var(--bg);
   }
 
-  /* 20. 자료가 많을 때 (F22-f): 긴 글과 긴 목록이 화면을 밀어내거나 옆으로 넘치지 않게 한다.
-     넘치는 글을 다루는 방식(끝을 줄이고 전체는 마우스를 올리면 뜨게, 긴 글은 '더 보기')은 IBM Carbon의 넘치는 내용 문서를 따랐다 */
 
-  /* 잠깐 뜨는 알림: 작업 영역의 위 가운데에 뜨고 새 알림이 맨 위다. 자리와 저절로 사라지는 것은 Ant Design의 message,
-     닫기 버튼과 짧은 글은 IBM Carbon의 toast. 창(40)과 사이드바(45)보다 위, 잠금 창(50)보다 아래에 놓는다 */
+  /* 토스트. 모달(40)과 사이드바(45)보다 위, 잠금 창(50)보다 아래에 둔다 */
   .toasts {
     position: fixed;
     top: 16px;
@@ -7528,7 +7365,7 @@ p.assess-sheet {
     width: max-content;
     max-width: min(560px, calc(100vw - var(--nav-w) - 32px));
     transform: translateX(-50%);
-    pointer-events: none;  /* 알림이 없는 자리는 아래 화면이 그대로 눌린다 */
+    pointer-events: none;  /* 알림이 없는 자리는 뒤 화면이 눌리게 */
   }
 
   .toast {
@@ -7566,7 +7403,7 @@ p.assess-sheet {
     }
   }
 
-  /* 긴 글 접기(Clamp 부품): 정한 줄 수만 보이고 '더 보기' 버튼으로 펼친다. 끊기지 않는 긴 글도 칸 안에서 꺾인다 */
+  /* 긴 글 접기(Clamp) */
   .clamp-text {
     overflow-wrap: anywhere;
   }
@@ -7583,7 +7420,6 @@ p.assess-sheet {
     white-space: nowrap;
   }
 
-  /* 메모: 체크 칸, 글(이름표), 지우기 버튼. 글이 남는 폭을 다 쓴다 */
   .memo > .clamp {
     flex: 1 1 auto;
   }
@@ -7597,7 +7433,6 @@ p.assess-sheet {
     cursor: pointer;
   }
 
-  /* 일정 줄의 메모와 제목, 알림 줄: 끊기지 않는 긴 글이 칸을 밀지 않게 */
   .schedule-body,
   .schedule-who,
   .alert-item,
@@ -7607,7 +7442,7 @@ p.assess-sheet {
     overflow-wrap: anywhere;
   }
 
-  /* 양식 안의 학생 고르기(StudentSearch 부품): 이름표, 찾는 칸, 찾은 이름들. 고른 뒤에는 이름과 '변경' */
+  /* 학생 검색(StudentSearch) */
   .student-finder {
     flex: 1 1 160px;
     display: flex;
@@ -7616,7 +7451,7 @@ p.assess-sheet {
     min-width: 0;
   }
 
-  .app-main .student-finder > label {  /* 줄 안의 다른 이름표처럼 늘어나지 않게: 여기서는 위아래로 쌓인다 */
+  .app-main .student-finder > label {
     flex: none;
   }
 
@@ -7636,8 +7471,7 @@ p.assess-sheet {
     margin: 0;
   }
 
-  /* 일정 줄: 목록이 넓으면 버튼을 줄의 오른쪽 끝에 두어 줄 높이를 줄인다(Ant Design의 목록: 가로로 놓인 줄은 동작이 오른쪽 끝, 세로로 놓인 줄은 아래).
-     좁은 열(지난 일정)에서는 전처럼 글 아래에 놓인다. 화면 폭이 아니라 목록의 폭으로 잰다. 왼쪽 열(제목, 메모)을 다 읽고 오른쪽 열(버튼)로 가는 순서는 코드 순서와 같다 */
+  /* 목록이 넓으면 버튼을 줄의 오른쪽 끝에 둔다. 좁은 열에도 쓰이므로 화면이 아니라 목록의 폭으로 잰다 */
   .schedule-list {
     container-type: inline-size;
   }
@@ -7662,8 +7496,6 @@ p.assess-sheet {
     }
   }
 
-  /* 상담일지 줄: 수정과 삭제는 날짜 줄의 오른쪽 끝에 둔다(Ant Design의 목록). 코드에서도 날짜 다음이 버튼이라 화면 순서와 같다.
-     날짜 줄이 길어 버튼과 한 줄에 못 서면 버튼이 다음 줄로 내려간다 */
   .app-main .note {
     display: flex;
     flex-wrap: wrap;
@@ -7685,8 +7517,7 @@ p.assess-sheet {
     margin: 0 0 0 auto;
   }
 
-  /* 검사와 학생을 고르는 줄: 이름이 길면 이름이 한 줄을 다 쓰고 설명과 표시는 다음 줄로 내려간다.
-     동그라미는 왼쪽에 고정해서 내려간 줄도 이름과 같은 자리에서 시작한다. 이름표는 줄이지 않고 꺾는다(이름표는 자르지 않는다, IBM Carbon) */
+  /* 이름이 길면 설명과 표시를 다음 줄로 내린다 */
   .app-main .choice:not(.choice-mode) {
     position: relative;
     flex-wrap: wrap;
@@ -7712,11 +7543,10 @@ p.assess-sheet {
     min-width: min(100%, 11em);
   }
 
-  .app-main .choice-meta > .badge-crisis {  /* 표시는 설명 글 끝에 붙어 같이 흐른다 */
+  .app-main .choice-meta > .badge-crisis {
     margin-left: 8px;
   }
 
-  /* 검사 고르기의 묶음 (F25-h, 결정 147): 주제 이름은 작은 굵은 글자이고 묶음 사이를 띄운다. 검사가 많을 때 나오는 찾기 칸은 학생 찾기 칸과 같은 모양이다 */
   .app-main .choice-group + .choice-group {
     margin-top: 8px;
   }
@@ -7733,8 +7563,7 @@ p.assess-sheet {
     margin-bottom: 12px;
   }
 
-  /* 학급 실시의 학생 체크 목록 (F25-i, 결정 149): 반을 고르면 그 반의 명단이 나온다. 맨 위 줄에 '전체' 체크 상자와 고른 수, 아래에 출석번호 순의 학생들.
-     체크 상자와 이름은 한 이름표(label)라 줄 어디를 눌러도 체크된다. 손가락으로 누르는 기기에서는 줄 높이 44px(파일 끝쪽의 규칙) */
+  /* 학급 검사의 학생 선택 */
   .class-members {
     margin-top: 16px;
   }
@@ -7777,10 +7606,7 @@ p.assess-sheet {
     cursor: pointer;
   }
 
-  /* 새 학년도 명단의 '같은 학생인지 확인'과 졸업 처리 (F25-n, 결정 154): 명단 창에서 미리 보기 뒤에 나온다.
-     한 줄의 왼쪽 칸에 그 줄의 학생(줄 번호, 이름, 새 자리), 오른쪽 칸에 고를 것(지난해 후보들, '새 학생')이 놓인다.
-     좁아서 고를 것이 한 줄에 다 들어가지 않으면 오른쪽 칸 안에서 줄이 바뀐다(이름 아래로 내려가면 어느 줄의 것인지 흐려진다).
-     줄이 많으면 목록 안에서 스크롤한다. 손가락으로 누르는 기기에서는 고르는 글의 높이 44px(파일 끝쪽의 규칙) */
+  /* 명단 가져오기에서 같은 학생인지 고르는 줄 */
   .app-main .csv-confirm-list {
     max-height: 40vh;
     margin: 0;
@@ -7795,7 +7621,7 @@ p.assess-sheet {
 
   .app-main .csv-confirm-row {
     display: grid;
-    grid-template-columns: 200px minmax(0, 1fr);  /* 왼쪽 칸은 '12줄 남궁민수 3-10-25'가 한 줄에 들어가는 폭 */
+    grid-template-columns: 200px minmax(0, 1fr);
     align-items: start;
     gap: 0 20px;
     font-size: calc(15px + var(--type-up));
@@ -7805,7 +7631,7 @@ p.assess-sheet {
   .app-main .csv-confirm-who {
     display: flex;
     align-items: center;
-    min-height: 36px;  /* 고를 것의 첫 줄과 높이를 맞춘다 */
+    min-height: 36px;
   }
 
   .app-main .csv-confirm-options {
@@ -7852,7 +7678,7 @@ p.assess-sheet {
     color: var(--ink-muted);
   }
 
-  /* 검사 이력: 칸의 폭을 줄마다 같게 두고, 긴 검사 이름은 두 줄까지만 보인다(전체 이름은 title로 뜨고, 누르면 결과 화면이다) */
+  /* 긴 검사 이름은 두 줄까지만 보인다 */
   .history-name {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -7860,7 +7686,7 @@ p.assess-sheet {
     overflow: hidden;
   }
 
-  /* 그래프가 셋 이상이면 최근 둘만 먼저 보인다. 나머지는 '그래프 더 보기' */
+  /* 그래프가 셋 이상이면 최근 둘만 먼저 보인다 */
   .trend[data-all="false"] > .trend-chart:nth-of-type(n + 3) {
     display: none;
   }
@@ -7871,7 +7697,7 @@ p.assess-sheet {
     font-size: calc(13.5px + var(--type-up));
   }
 
-  /* 표: 이름과 이메일처럼 길이를 알 수 없는 칸은 칸 안에서 꺾고, 짧은 값의 칸은 한 줄로 둔다. 표가 패널 밖으로 나가지 않는다 */
+  /* 길이를 알 수 없는 칸만 꺾는다 */
   .app-main .registry-registered td:first-child,
   .app-main .registry-registered td:nth-child(2),
   .app-main .registry-registered td:nth-child(4),
@@ -7879,12 +7705,11 @@ p.assess-sheet {
     overflow-wrap: anywhere;
   }
 
-  /* 줄 안의 '빠른 상담일지'는 한 줄이다(결정 102). 긴 이름이 옆에 있어도 꺾이지 않는다 */
   .app-main .student-table .record-button {
     white-space: nowrap;
   }
 
-  /* 학생 이름: 보통 이름은 제 폭 그대로라 표가 좁아져도 한 줄에 서고, 아주 긴 이름(열여섯 자 넘게)만 그 폭에서 꺾인다 */
+  /* 아주 긴 이름만 꺾는다 */
   .app-main .student-table .student-name a {
     display: inline-block;
     width: max-content;
@@ -7903,37 +7728,33 @@ p.assess-sheet {
     min-width: 5em;
   }
 
-  /* 축어록: 발화 칸의 높이를 글의 양에 맞춘다(긴 발화를 어림한 줄 수가 실제보다 많았다). 이 속성을 모르는 브라우저는 전처럼 어림한 줄 수로 그린다 */
+  /* field-sizing을 지원하지 않는 브라우저에서는 rows의 줄 수를 쓴다 */
   .app-main .utterance textarea {
     field-sizing: content;
     min-height: var(--control-h);
   }
 
-  /* 페이지 번호 사이의 말줄임표: 흐린 글자색(2.5:1)이라 읽기 어려웠다 */
   .app-main .pager-gap {
     color: var(--ink-muted);
   }
 
-  /* 검사 관리의 '사용 중' 표시: 옅은 이끼색 바탕 위의 이끼색 글자가 4.2:1이었다 */
   .app-main .registry-status[data-status="active"] {
     color: var(--moss-deep);
   }
 
-  /* 화면 제목에 든 긴 이름(검사 결과, 검사 등록): 제목은 자르지 않고 꺾는다 */
   .app-main :is(h2, h3) {
     overflow-wrap: anywhere;
   }
 
-  /* 21. 인쇄할 때만 나오는 서류 (F22-h): 케이스와 학생 화면의 인쇄용 양식(CaseSheet)과 검사 이력의 인쇄용 표는 화면에 보이지 않는다.
-     화면에서만 숨기고 종이에 싣는 방식은 Bootstrap의 인쇄용 표시 규칙(d-none d-print-block)과 같다. 모양은 파일 맨 끝의 인쇄 블록에 있다 */
+  /* 인쇄할 때만 나오는 서류 */
   .case-sheet,
   .history-sheet,
   .history > .doc-signs,
-  .record-sheet .doc-end-row {  /* 학생별 상담기록의 종이용 맺음 부분: 화면에는 미리보기 맨 아래의 것이 보인다 */
+  .record-sheet .doc-end-row {
     display: none;
   }
 
-  /* 22. 인쇄할 범위를 고르는 창 (F22-j): 케이스와 학생 화면의 '인쇄' 버튼이 연다. 실적 내보내기의 기간 고르기와 같은 선택 버튼과 날짜 입력창을 쓴다 */
+  /* 인쇄 범위 선택 */
   .modal.print-range {
     max-width: 560px;
   }
@@ -7949,7 +7770,6 @@ p.assess-sheet {
   }
 }
 
-/* 넓이에 따른 배치 */
 @media screen and (min-width: 900px) {
   .dash-columns {
     display: grid;
@@ -7961,7 +7781,6 @@ p.assess-sheet {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* 설정: 구역 목록이 왼쪽 세로 줄이 된다 */
   .settings-layout {
     display: grid;
     grid-template-columns: 208px minmax(0, 1fr);
@@ -8020,7 +7839,6 @@ p.assess-sheet {
     gap: var(--gap);
   }
 
-  /* 학생 화면(케이스가 없는 학생)도 케이스 화면과 같은 자리: 왼쪽 상담일지, 오른쪽 검사 이력 */
   .case:not(.case-wide) {
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -8044,7 +7862,7 @@ p.assess-sheet {
 }
 
 @media screen and (min-width: 1200px) {
-  /* PC: 글자를 한 단계 키우고(본문 16px), 버튼과 입력창은 40px */
+  /* PC. 본문 16px, 버튼과 입력 칸 40px */
   .app-shell,
   .relogin-backdrop,
   .login-page {
@@ -8059,10 +7877,7 @@ p.assess-sheet {
 }
 
 @media screen and (min-width: 1440px) {
-  /* 넓은 PC: 메뉴와 여백을 한 단계 넉넉하게.
-     메뉴 폭은 256px (F25-a, 결정 142, 전에는 224px): 왼쪽 메뉴가 좁아 내용이 필요 이상으로 넓어 보인다는 지적(2026-12-04)에 따라 넓혔다.
-     값의 근거: IBM Carbon UI shell의 left panel "width 256 / 16", Tabler `$sidebar-width: 16rem`, Ant Design ProLayout의 siderWidth 256, GitHub Primer PageLayout의 pane small 256px.
-     접은 폭 64px은 그대로다(Tabler의 접은 폭 4rem, ProLayout의 collapsedWidth 64와 같다). 1440px보다 좁은 화면은 208px 그대로 둔다(내용이 2단인 화면의 폭을 지키려고) */
+  /* 넓은 PC */
   .app-shell {
     --nav-w: 256px;
   }
@@ -8081,23 +7896,15 @@ p.assess-sheet {
 }
 
 @media screen and (min-width: 1920px) {
-  /* 모니터(1920px 이상): 메뉴를 한 단계 더 넓힌다 (F25-s, 결정 159). 2552px 화면에서 메뉴가 좁아 화면이 가로로 길어 보인다는 지적(2026-12-10)에 따랐다.
-     값의 근거: Atlassian navigation system의 side nav "Default width 320px"(최소 240px), GitHub Primer PageLayout의 `--pane-width-large: 320px`.
-     경계 1920px은 문서의 값이 아니라 여기서 정했다(참고: Cloudscape의 `$breakpoint-x-large: 1920px`). 이렇게 하면 메뉴가 어느 단계에서나 화면 폭의 6분의 1쯤이다(1280에서 208, 1440에서 256, 1920에서 320) */
+  /* 모니터(1920px 이상) */
   .app-shell {
     --nav-w: 320px;
   }
 
-  /* 아주 넓은 화면에서도 내용 영역은 메뉴 옆에서 창 오른쪽 끝까지 채운다 (F25-z, 결정 163). 폭 상한도 옆 여백도 두지 않는다.
-     F25-s는 틀(메뉴와 내용)을 1952px로 묶어 화면 가운데에 뒀고(양쪽에 300px씩의 바탕), F25-x는 내용 영역만 1920px로 묶어 남는 폭을 메뉴 옆과 오른쪽에 나눴다(156px씩).
-     2552px 화면에서 두 번 모두 그 여백을 지적받았다(2026-12-11 오전 "양쪽 여백이 거슬리긴 하네", 같은 날 낮 "이제는 가운데 양 사이드 부분에 여백이 생기는데").
-     근거: Atlassian navigation system의 layout "Main isn't directly resizable and fills the remaining space." 메뉴가 창 왼쪽 끝인 것은 IBM Carbon UI shell의 left panel "is positioned below the header and fixed to the left."
-     그래서 이 구역에는 내용 영역의 규칙이 없고 메뉴를 넓히는 위의 규칙만 있다. 내용 영역에 max-width나 옆 여백(margin)을 다시 두면 frontend/e2e/wide.mjs가 실패한다.
-     사이드바 창(.header-panel), 창(.modal-backdrop), 잠깐 뜨는 알림(.toasts)은 메뉴의 오른쪽 영역을 기준으로 자리를 잡으므로 그대로 맞는다 */
 }
 
 @media screen and (min-width: 1400px) {
-  /* 검사 시작: 학생, 검사, 실시 방식이 왼쪽부터 세 패널. 화면 아래까지 */
+  /* 학생, 검사, 실시 방식을 세 열로 둔다 */
   .assess-start:not(.class-start) {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -8128,8 +7935,7 @@ p.assess-sheet {
   }
 }
 
-/* 넓은 화면의 학생 등록: 구역 상자를 두 열로 놓아 폭을 쓰고 스크롤을 줄인다. 기본 정보는 한 줄을 다 쓰고, 위기 정보와 동의, 연락처와 메모가 나란히 선다.
-   한 줄의 두 상자는 높이가 같고, 메모 입력창이 제 상자의 남는 높이를 채운다. 화면 순서는 코드 순서 그대로다 */
+/* 학생 등록을 두 열로 둔다 */
 @media screen and (min-width: 1600px) {
   .app-main .register .register-one {
     display: grid;
@@ -8147,7 +7953,6 @@ p.assess-sheet {
   }
 }
 
-/* 학생 화면의 두 상자(상담일지, 검사 이력)가 위아래로 쌓이는 폭(태블릿 세로, 휴대폰): 다른 화면의 상자들처럼 사이를 띄운다 */
 @media screen and (max-width: 999px) {
   .case-side,
   .case:not(.case-wide) > .history {
@@ -8155,15 +7960,13 @@ p.assess-sheet {
   }
 }
 
-/* 좁은 화면(태블릿 세로)의 학생 목록: 아주 긴 이름이 표를 화면 밖으로 밀지 않게 더 일찍 꺾는다 (F22-f) */
 @media screen and (max-width: 1099px) {
   .app-main .student-table .student-name a {
     max-width: 6em;
   }
 }
 
-/* 검사 고르기의 줄 높이 (F25-h, 결정 147): 마우스를 쓰는 PC에서는 묶음 안의 줄을 40px로 낮춘다(버튼과 입력창의 높이와 같다).
-   주제 제목이 더해져도 1440x810 창에서 시작 버튼까지 한 화면에 들어오게 하려는 것이다. 손가락으로 누르는 기기에서는 전과 같다(44px 이상) */
+/* 1440x810 화면에서 '시작' 버튼까지 보이도록 줄 높이를 낮춘다 */
 @media screen and (pointer: fine) {
   .app-main .choice-group .choice {
     padding-block: 6px;
@@ -8174,11 +7977,7 @@ p.assess-sheet {
   }
 }
 
-/* 왼쪽 메뉴의 묶음 (F25-f, 결정 146): 링크와 묶음(학생, 검사, 서류) 두 단계. 부품은 NavMenu.tsx.
-   따른 문서: KRDS 사이드 메뉴("메뉴의 계층 구조를 명확하게 구분하여 표현한다.", 방법으로 "들여쓰기, 배경 구분 등의 방식"을 든다),
-   IBM Carbon UI shell left panel("Sub-menus are denoted with a chevron and expand when clicked, pushing the other items down in the panel.").
-   하위 링크는 그림 없이 윗줄의 글자에 맞춰 들여쓴다(링크 줄의 빈 ::before 칸이 그 들여쓰기다). 묶음의 이름 줄은 링크 줄과 같은 모양의 버튼이고 오른쪽 끝에 꺾쇠가 있다.
-   목록이 화면보다 길면 메뉴만 굴러가고, 아래의 알림, 이름, 잠금, 로그아웃은 제자리에 있다. 지금 화면의 묶음은 메뉴 안에 보이게 굴러가 있다(NavMenu.tsx의 reveal, F25-w) */
+/* 메뉴의 묶음(NavMenu.tsx) */
 @media screen {
   .app-nav {
     flex: 1 1 auto;
@@ -8201,7 +8000,6 @@ p.assess-sheet {
     display: none;
   }
 
-  /* 묶음의 이름 줄: 값은 링크 줄(.app-nav a)과 같게 둔다. 링크 줄의 값을 바꾸면 여기도 함께 바꾼다 */
   .app-nav .nav-group-head {
     display: flex;
     align-items: center;
@@ -8236,7 +8034,7 @@ p.assess-sheet {
   .app-nav .nav-group-head[data-nav="tests"]::before { content: "📝"; }
   .app-nav .nav-group-head[data-nav="docs"]::before { content: "📁"; }
 
-  /* 꺾쇠: 접혀 있으면 아래를, 펼쳐져 있으면 위를 본다 */
+  /* 펼침 표시 */
   .app-nav .nav-group-head::after {
     content: "";
     flex: none;
@@ -8258,20 +8056,20 @@ p.assess-sheet {
     color: var(--moss-deep);
   }
 
-  /* 접힌 묶음(또는 접힌 메뉴)에 지금 화면이 있으면 이름 줄을 켜 둔다: 어디에 있는지 보이게 */
+  /* 접힌 묶음 안에 지금 화면이 있으면 묶음을 강조한다 */
   .app-nav .nav-group-head[data-current="true"] {
     background: var(--moss-soft);
     color: var(--moss-deep);
     font-weight: 700;
   }
 
-  /* 하위 링크: 맨 위 줄보다 조금 낮고 가는 글자. :where로 우선순위를 링크 줄과 같게 두어, 손가락으로 누르는 기기에서는 맨 끝의 규칙(44px)이 이긴다 */
+  /* :where()로 특이도를 낮춰 아래의 터치 규칙이 이기게 한다 */
   .app-nav :where(.nav-sub) a {
     min-height: 36px;
     font-weight: 400;
   }
 
-  /* 접힌 메뉴: 묶음도 그림만. 누르면 하위 메뉴가 옆에 창으로 뜬다 */
+  /* 접힌 메뉴 */
   .app-shell[data-nav="closed"] .app-nav .nav-group-head {
     justify-content: center;
     padding: 0;
@@ -8281,13 +8079,12 @@ p.assess-sheet {
     content: none;
   }
 
-  /* 하위 메뉴 창을 연 그림은 눌린 채로 보인다(알림, 이름 버튼과 같게) */
   .app-shell[data-nav="closed"] .app-nav .nav-group-head[aria-expanded="true"] {
     background: rgb(93 114 84 / 0.1);
     color: var(--moss-deep);
   }
 
-  /* 하위 메뉴 창: 알림 창, 관리 창과 같은 틀(.header-panel)이고 누른 그림의 높이에서 열린다(자리는 NavMenu가 잰다) */
+  /* 하위 메뉴 창. 위치는 NavMenu.tsx에서 계산한다 */
   .app-nav .nav-flyout {
     bottom: auto;
     width: max-content;
@@ -8321,7 +8118,6 @@ p.assess-sheet {
     min-height: 42px;
   }
 
-  /* 외부 검사 결과 화면 (F25-g): 넓은 화면에서는 양식과 이번에 기록한 결과가 나란히 */
   .external-columns {
     grid-template-columns: minmax(360px, 560px) minmax(0, 1fr);
     gap: 32px;
@@ -8333,12 +8129,10 @@ p.assess-sheet {
     min-height: 44px;
   }
 
-  /* 학급 실시의 학생 체크 목록 (F25-i): 손가락으로 누르는 줄 */
   .app-main .class-member {
     min-height: 44px;
   }
 
-  /* 명단 창의 '같은 학생인지 확인'과 졸업 처리 (F25-n): 손가락으로 누르는 글. 줄의 이름도 고를 것의 첫 줄과 높이를 맞춘다 */
   .app-main .csv-confirm-row label,
   .app-main .csv-confirm-who,
   .app-main .note-form .csv-check {
@@ -8346,7 +8140,7 @@ p.assess-sheet {
   }
 }
 
-/* 손가락으로 누르는 기기: 누르는 곳은 40px 이상. 위에서 정한 높이가 이 규칙을 덮지 않게 맨 끝에 다시 적는다 */
+/* 터치 기기. 앞의 규칙을 덮어쓰도록 뒤에 둔다 */
 @media screen and (pointer: coarse) {
   .app-shell,
   .relogin-backdrop,
@@ -8381,11 +8175,11 @@ p.assess-sheet {
   }
 
   .app-main :is(.case, .result, .register, .paper, .code-page, .assess-start-head, .transcript-page) > .link-button:first-child {
-    display: inline-block;  /* 학급 검사 화면은 버튼이 아니라 링크라 글줄 높이가 빠져 36px이었다 */
+    display: inline-block;
     padding: 10px 4px;
   }
 
-  .app-main .paper-cell {  /* 종이 응답 입력의 보기 칸: 38px이던 것 */
+  .app-main .paper-cell {
     align-items: center;
     min-height: 44px;
     padding-block: 0;
@@ -8400,7 +8194,7 @@ p.assess-sheet {
     min-height: 40px;
   }
 
-  /* 글 속의 링크: 새 글꼴은 글자 상자가 낮아서 위아래 여백을 2px 더 준다(40px 이상) */
+  /* 본문 안의 링크 */
   .app-main a:not([class]),
   .alerts-panel a,
   .crisis-band-student,
@@ -8416,7 +8210,6 @@ p.assess-sheet {
     min-height: 44px;
   }
 
-  /* '더 보기'와 알림의 '닫기', '그래프 더 보기' (F22-f) */
   :is(.app-main, .header-panel) .clamp-toggle,
   .toasts .toast-close,
   .app-main .trend-more {
@@ -8436,7 +8229,6 @@ p.assess-sheet {
     margin: 0 -10px;
   }
 
-  /* 설정의 체크 줄(AI 엔진 켜 두기, 교내망에서 열기, USB에 백업): 설치형과 시연 서버에만 나오는 줄이라 화면 측정이 늦게 잡았다 */
   .app-main .settings-lan {
     display: inline-flex;
     align-items: center;
@@ -8445,19 +8237,13 @@ p.assess-sheet {
   }
 }
 
-/* 움직임을 줄이도록 설정한 기기에서는 알림이 미끄러지지 않고 바로 뜬다 (F22-f) */
 @media screen and (prefers-reduced-motion: reduce) {
   .toast {
     animation: none;
   }
 }
 
-/* 휴대폰 크기 (2026-12-30): 상담사 화면은 상담실 PC와 태블릿에 맞춰 만들었다. 체험판의 주소는 휴대폰으로 여는 사람도 많아서,
-   폭 600px 아래에서도 화면이 옆으로 밀리지 않고 쓸 수 있게 한다. 이 폭에서만 켜지므로 PC와 태블릿은 전과 같다. 학생이 보는 검사 화면은 전부터 휴대폰에 맞춰 두었다(.take-*).
-   - 접힌 메뉴와 여백의 폭을 줄인다. 펼친 메뉴는 내용을 밀지 않고 그 위에 뜨며, 갈 곳을 고르면 접힌다(AppLayout.tsx).
-   - 입력창과 버튼은 제 상자 안에 선다. 한 줄에 다 못 서면 줄을 바꾼다.
-   - 열이 많은 표는 억지로 줄이지 않고 표만 옆으로 민다. WCAG 2.2의 1.4.10(Reflow)이 표를 예외로 두었고("data tables"), 방법은 GitHub Primer의 markdown-body table과 같다(display: block, overflow: auto)
-   - 칸이 여럿인 줄(검사 이력, 문항별 응답, 준비 중인 기능)은 글이 긴 칸이 한 줄을 다 쓴다 */
+/* 휴대폰(600px 이하). 체험판을 휴대폰으로 여는 사람을 위한 규칙이다 */
 @media screen and (max-width: 600px) {
   .app-shell,
   .app-shell[data-nav="closed"] {
@@ -8488,8 +8274,7 @@ p.assess-sheet {
     padding: 12px 12px 12px calc(var(--nav-w) + 12px);
   }
 
-  /* 휴대폰 브라우저의 주소창은 보였다 숨었다 한다. 100vh는 주소창이 숨었을 때의 높이라, 주소창이 보이는 동안 메뉴 맨 아래의 버튼과 창의 아래쪽이 가린다.
-     그래서 지금 보이는 높이(dvh)에 맞춘다 (https://web.dev/blog/viewport-units) */
+  /* 주소창이 보이는 동안 아래가 가리지 않도록 dvh를 쓴다(https://web.dev/blog/viewport-units) */
   .app-header {
     height: 100dvh;
   }
@@ -8499,7 +8284,7 @@ p.assess-sheet {
     max-height: calc(100dvh - 24px);
   }
 
-  /* 입력창과 버튼. 글자가 16px보다 작은 입력창을 누르면 아이폰의 사파리가 화면을 확대한다 (https://css-tricks.com/16px-or-larger-text-prevents-ios-form-zoom/) */
+  /* iOS 사파리는 글자가 16px보다 작은 입력 칸을 누르면 화면을 확대한다 */
   :is(.app-main, .relogin-backdrop, .login-page) :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select),
   .app-main textarea,
   .take-note,
@@ -8513,7 +8298,7 @@ p.assess-sheet {
   }
 
   .app-main :is(.note-form, .registry-form, .settings-fields) label {
-    min-width: 0;  /* 이름표 상자가 입력창의 기본 폭보다 좁아질 수 있게 */
+    min-width: 0;
   }
 
   .app-main :is(.note-kind, .period-buttons, .dash-label, .students-tabs) {
@@ -8547,7 +8332,6 @@ p.assess-sheet {
     margin-left: 0;
   }
 
-  /* 기간의 두 날짜는 한 줄에 서고, 폭이 모자라면(360px쯤) 두 줄이 된다. 날짜가 잘려 보이지 않게 124px보다 좁아지지 않는다 */
   .export-period .export-custom {
     flex-wrap: wrap;
   }
@@ -8598,7 +8382,6 @@ p.assess-sheet {
     min-width: 0;
   }
 
-  /* 양식 수정: 첫 줄에 표시와 항목명, 그 아래 줄에 위와 아래 */
   .editor-field,
   .form-editor[data-over="true"] .editor-field {
     grid-template-columns: auto minmax(0, 1fr);
@@ -8630,7 +8413,6 @@ p.assess-sheet {
     min-width: 0;
   }
 
-  /* 표 */
   .app-main :is(.student-table, .export-table, .settings-accounts table) {
     display: block;
     overflow-x: auto;
@@ -8659,7 +8441,7 @@ p.assess-sheet {
     min-width: 720px;
   }
 
-  /* 서류의 미리보기: 종이의 모양을 지키고 서류만 옆으로 민다 */
+  /* 서류의 미리보기는 크기를 줄이지 않고 가로로 스크롤한다 */
   .doc-sheet {
     padding: 16px 12px;
     overflow-x: auto;
@@ -8674,7 +8456,6 @@ p.assess-sheet {
     min-width: 440px;
   }
 
-  /* 종이 응답 입력: 문항 글이 한 줄을 다 쓰고 보기는 그 아래에 같은 폭으로 선다. 보기의 이름은 굴려도 맨 위에 남는다. 키보드 안내는 보이지 않는다 */
   .paper-hint {
     display: none;
   }
@@ -8708,7 +8489,6 @@ p.assess-sheet {
     flex: 1 1 100%;
   }
 
-  /* 코드 화면과 학급 검사의 현황 */
   .code-big {
     font-size: calc(46px + var(--type-up));
     letter-spacing: 4px;
@@ -8720,7 +8500,6 @@ p.assess-sheet {
     gap: 0 8px;
   }
 
-  /* 칸이 여럿인 줄 */
   .history-row {
     grid-template-columns: 60px minmax(5.8em, 1.2fr) minmax(0, 1fr);
   }
@@ -8745,7 +8524,7 @@ p.assess-sheet {
     grid-column: 1 / -1;
   }
 
-  .external-saved .history-row > :nth-child(5) {  /* '수정'은 학생 줄의 끝에 */
+  .external-saved .history-row > :nth-child(5) {
     grid-area: 1 / 2;
   }
 
@@ -8768,20 +8547,10 @@ p.assess-sheet {
     grid-column: 1 / -1;
   }
 }
-/* 화면 전체 손질 (F22-e) 끝 */
 
-/* 인쇄 (F4-4-b, F22-c에서 다시 한 블록으로): 인쇄 규칙은 파일 맨 끝의 이 블록 한 곳에만 둔다. 끝에 있어야 우선순위가 같은 화면 규칙을 순서로 이긴다(print.mjs가 확인한다).
-   화면 전용 배치(@media 폭 조건)에는 screen을 붙인다. 새 인쇄물을 만들면 인쇄 규칙을 그 부품 옆이 아니라 여기에 더한다.
-   케이스와 학생 화면은 화면 대신 인쇄용 서류(CaseSheet, 이 블록의 끝)를 찍고, 검사 결과 화면은 보이는 기록 그대로 1단으로 찍는다.
-   홈, 학생 목록, 월간 일정 같은 다른 화면은 빈 종이다(학생 명단이 종이로 남지 않게).
-   조작하는 것(버튼, 선택 버튼, 페이지 번호, 입력 양식), 준비 중, 지운 일지, 사이드바는 빼고 시연 서버의 '베타 테스트' 표시는 남긴다.
-   상담일지와 검사 이력은 화면에서 페이지로 나뉘어도 종이에는 전부 찍힌다(F22-h, 결정 2026-11-13).
-   숨김은 상담사 화면(.app-main)에만 건다. !important는 안전장치다. 지금도 :is()가 목록에서 가장 센 선택자의 우선순위(0,2,0)를 받아 .note-form{display:flex} 같은 화면 규칙을 이기지만,
-   나중에 더 센 화면 규칙이 와도 숨김이 지지 않게 한다. 그 (0,2,0)은 .link-button:not(.notes-more)에서 온다. .notes-more는 지금은 없는 옛 버튼 이름이지만 지우면 우선순위가 내려가니 그대로 둔다.
-   버튼은 버튼 종류 클래스로 숨긴다(button 태그 선택자는 tiers.mjs가 막는다).
-   visibility는 쓰지 않는다. 잠금 중엔 잠금 창만 나온다(뒤 화면은 자리까지 뺀다) */
+/* 인쇄. 같은 특이도의 화면 규칙을 이기도록 파일의 맨 끝에 둔다 */
 @media print {
-  /* 내보내기 서류의 다른 페이지 줄 (F20-a, F20-c): 화면에서 숨긴 줄(data-offpage)을 종이에는 전부 찍는다 */
+  /* 화면에서 숨긴 다른 페이지의 줄도 찍는다 */
   .form-table tr[data-offpage] {
     display: table-row;
   }
@@ -8793,9 +8562,7 @@ p.assess-sheet {
   :root {
     --paper: #fff;
     --paper-deep: #fff;
-    --ink-faint: var(--ink-muted);  /* 흐린 글자(2.1:1)는 종이에서 더 흐리다 */
-    /* 인쇄물의 글꼴 (F22-e, 요구 사항 2026-11-13: 행정 서류이니 업무용 글꼴로): 케이스와 결과, 대장과 확인서 같은 서류, 기록지를 모두 Pretendard로 찍는다.
-       상담일지 글도 같은 글꼴이다. 전엔 고운돋움과 고운바탕이었다 */
+    --ink-faint: var(--ink-muted);  /* 흐린 글자는 종이에서 더 흐려진다 */
     --font-ui: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
     --font-note: var(--font-ui);
   }
@@ -8808,7 +8575,7 @@ p.assess-sheet {
   }
 
   body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
-    display: none !important;  /* 따로 둔다 — :has()를 모르는 옛 브라우저는 이 규칙만 버리고 위의 숨김은 지킨다(선택자 하나가 틀리면 묶음째 버려진다) */
+    display: none !important;  /* :has()를 지원하지 않는 브라우저에서 위의 규칙까지 버려지지 않도록 나눠 적는다 */
   }
 
   .app-shell {
@@ -8821,14 +8588,14 @@ p.assess-sheet {
   }
 
   :where(.app-main) :is(h2, h3, .history-title, .doc-section) {
-    break-after: avoid;  /* 제목만 페이지 끝에 홀로 남지 않게 */
+    break-after: avoid;
   }
 
   .trend-chart {
-    break-inside: avoid;  /* 그래프가 페이지 사이에서 잘리지 않게 */
+    break-inside: avoid;
   }
 
-  /* 인쇄용 검사지 (F8): 검사 시작 화면에서 바로 — 고른 것은 빼고 검사지만, A4 이름 페이지(@page sheet)로 */
+  /* 검사지만 찍는다(@page sheet) */
   .assess-start > :not(.assess-sheet-print) {
     display: none !important;
   }
@@ -8836,8 +8603,7 @@ p.assess-sheet {
   body:has(.assess-sheet-print) .app-notices,
   body:has(.drawing-form) .app-notices,
   body:has(.exports) .app-notices {
-    display: none !important;  /* 검사지 · 기록지 앞에 어떤 상자도 남기지 않는다 — 시연 표시 줄이 앞에 남으면 이름 페이지(@page sheet)로 바뀌는 자리에서 쪽이 갈려 빈 첫 장이 나왔다 (F18-d). 기록지는 빈 양식이라 시연 표시가 필요 없다 (F18-e).
-       실적 내보내기의 장 다섯(대장 · 검사 결과는 @page wide, 상담기록 · 확인서 · 실적 집계는 @page doc)도 같은 까닭으로 첫 장이 시연 표시만 찍힌 빈 장이었다 — 이름 페이지를 쓰는 인쇄물 앞에는 알림 줄을 두지 않는다 (F20-e, 사용자 피드백 2026-11-10) */
+    display: none !important;  /* 앞에 다른 상자가 남으면 용지가 바뀌면서 빈 첫 장이 나온다 */
   }
 
   .assess-sheet-print {
@@ -8850,7 +8616,7 @@ p.assess-sheet {
     box-shadow: none;
   }
 
-  /* 서류 화면 (F9-b-②): 장(대장, 기록, 확인서)만 찍는다. 제목, 서류를 고르는 버튼 줄, 기간, 버튼, 적는 칸, 나이스 표는 뺀다 */
+  /* 서류만 찍는다 */
   .exports > :not(.ledger-sheet, .doc-sheet),
   .export-table {
     display: none !important;
@@ -8874,7 +8640,7 @@ p.assess-sheet {
     border: 0;
   }
 
-  /* 표의 오른쪽 선이 반만 찍히지 않게 (F22-j): 선을 겹쳐 긋는 표는 바깥 선의 절반이 표 밖에 놓이는데, 표가 종이의 폭을 다 쓰면 그 절반이 잘린다. 1px 안쪽으로 들인다 */
+  /* border-collapse 표는 바깥 선의 절반이 표 밖에 놓여 잘리므로 1px 안으로 들인다 */
   .ledger-sheet,
   .doc-sheet,
   .drawing-form {
@@ -8896,7 +8662,7 @@ p.assess-sheet {
     background: none;
   }
 
-  /* 서류의 이름 칸과 표 머리 (F22-j): 어느 서류나 회색 바탕에 가운데다. 인쇄 창에서 '배경 그래픽'을 켜지 않아도 찍힌다(앞의 줄은 옛 브라우저용) */
+  /* '배경 그래픽'을 켜지 않아도 바탕색을 찍는다 */
   .form-table th {
     background: #ececec;
     vertical-align: middle;
@@ -8913,13 +8679,11 @@ p.assess-sheet {
     break-inside: avoid;
   }
 
-  /* 면담 검사지 (F23-b, F23-e): A4 한 장(@page doc). 표의 오른쪽 선이 잘리지 않게 1px 들인다(다른 서류와 같다) */
   .interview-sheet {
     page: doc;
     padding-right: 1px;
   }
 
-  /* 그림검사 기록지 (F18-c, F18-e): 버튼 줄을 빼고 A4 한 장(@page doc)으로 */
   .drawing-form-actions {
     display: none;
   }
@@ -8929,19 +8693,13 @@ p.assess-sheet {
     max-width: none;
   }
 
-  /* 잠깐 뜨는 알림과 '더 보기' 버튼은 찍지 않는다. 접어 둔 글과 감춰 둔 그래프는 전부 찍힌다 (F22-f) */
   .toasts,
   .clamp-toggle,
   .trend-more {
     display: none;
   }
 
-  /* 케이스와 학생 화면의 인쇄용 서류 (F22-h, 요구 사항 2026-11-14): 화면은 빼고 서류 양식(CaseSheet)과 검사 이력의 인쇄용 표만 찍는다.
-     전에는 화면을 그대로 찍어 선과 칸이 없었다. 모양의 근거는 행정안전부 「행정업무운영 편람」의 서식 설계 기준(시행규칙 별표 4)과
-     교육부 Wee 가이드 [서식 4] 상담 일지(예시)다: 제목은 가운데 굵게, 비슷한 항목은 표 하나로 묶고 표 사이를 띄운다,
-     항목 이름 칸은 가운데, 세로선은 표마다 같은 자리(여기까지 별표 4). 이름 칸의 옅은 바탕은 [서식 4]의 모양이다. 선은 다른 서류(.form-table)와 같은 검은 실선이고,
-     구역의 제목은 네모 표시와 굵은 글자다([서식 4]의 '□ 상담정보').
-     이 규칙들은 .form-table의 인쇄 규칙(바탕 없음, 줄을 끊지 않음)보다 뒤에 있어야 이긴다 */
+  /* 화면 대신 인쇄용 서류(CaseSheet)만 찍는다 */
   .case > :not(.case-sheet, .case-columns, .history),
   .case-main,
   .history > :not(.history-title, .trend, .history-sheet, .muted, .doc-signs) {
@@ -8949,14 +8707,13 @@ p.assess-sheet {
   }
 
   .history[data-span] .trend {
-    display: none;  /* 기간을 골라 인쇄할 때는 점수 추이 그래프를 빼고 그 기간의 표만 싣는다 */
+    display: none;  /* 기간을 고르면 점수 추이는 뺀다 */
   }
 
   .case {
-    max-width: none;  /* 종이의 폭을 다 쓴다 */
+    max-width: none;
   }
 
-  /* 서류의 제목 (F22-j): 어느 서류나 상자 안 가운데에 같은 크기로(.doc-title). 검사지의 제목(.sheet 안의 .sheet-title)은 여기에 들지 않는다 */
   .case-sheet-title,
   .ledger-sheet .sheet-title,
   .doc-sheet .sheet-title,
@@ -8968,7 +8725,6 @@ p.assess-sheet {
     text-align: center;
   }
 
-  /* 구역의 제목: 네모 표시와 굵은 글자. 실적 내보내기의 서류(.doc-section)와 같은 모양이다 */
   .case-sheet-bar,
   .history-title h3 {
     margin: 14px 0 0;
@@ -8992,13 +8748,11 @@ p.assess-sheet {
   }
 
   .case-sheet-table {
-    table-layout: fixed;  /* 칸의 폭을 글의 길이가 아니라 아래의 폭으로 정한다. 표마다 세로선이 같은 자리에 선다 */
-    margin-top: 4px;  /* 표와 표 사이는 띄운다 */
+    table-layout: fixed;
+    margin-top: 4px;
   }
 
-  /* 긴 글이 든 표(케이스와 검사 결과의 서류, 학생별 상담기록): 선은 칸마다 따로 긋는다(표는 위와 왼쪽, 칸은 오른쪽과 아래).
-     겹쳐 긋는 방식(collapse)에서는 긴 글이 다음 페이지로 넘어갈 때 페이지 끝과 다음 페이지 처음의 가로선이 빠져 상자가 열린 채로 찍힌다.
-     따로 그으면 잘린 자리에도 선을 다시 그릴 수 있다(box-decoration-break) */
+  /* 긴 글이 페이지를 넘어가면 border-collapse 표는 잘린 자리의 가로선이 빠진다. 그래서 선을 칸마다 긋는다 */
   .case-sheet-table,
   .record-sheet .form-table {
     border-collapse: separate;
@@ -9019,12 +8773,12 @@ p.assess-sheet {
   .case-sheet-table th {
     padding: 5px 6px;
     white-space: normal;
-    word-break: keep-all;  /* 긴 이름은 낱말 사이에서 꺾는다 */
+    word-break: keep-all;
   }
 
   .case-sheet-table tr,
   .record-sheet .form-table tr {
-    break-inside: auto;  /* 긴 글은 페이지를 넘겨 이어 찍는다. 줄을 통째로 다음 페이지로 밀면 종이가 크게 빈다 */
+    break-inside: auto;  /* 긴 글은 다음 페이지로 이어 찍는다 */
   }
 
   .case-sheet-entry {
@@ -9033,7 +8787,7 @@ p.assess-sheet {
 
   .case-sheet-entry tr + tr,
   .session-table tr + tr {
-    break-before: avoid;  /* 한 일지의 줄과 줄 사이에서는 끊지 않는다. 끊어야 하면 긴 글 안에서 끊는다 */
+    break-before: avoid;
   }
 
   .case-sheet-empty {
@@ -9042,7 +8796,7 @@ p.assess-sheet {
     color: #000;
   }
 
-  /* 검사 이력: 제목, 점수 추이 그래프, 표. 그래프는 상자 하나에 하나씩 */
+  /* 검사 이력 */
   .history .trend {
     gap: 4px;
     margin: 4px 0 0;
@@ -9054,7 +8808,7 @@ p.assess-sheet {
   }
 
   .history .trend-chart svg {
-    max-width: 130mm;  /* 화면 크기 그대로면 그래프 하나가 종이의 3분의 1을 쓴다 */
+    max-width: 130mm;
     margin: 0 auto;
   }
 
@@ -9081,8 +8835,7 @@ p.assess-sheet {
     color: inherit;
   }
 
-  /* 검사 결과의 인쇄용 서류 (F22-i): 결과 화면도 화면 쪽(제목 줄, 요약 카드, 문항 목록)은 빼고 서류(ResultSheet)만 찍는다.
-     모양은 위의 케이스 서류와 같은 규칙을 쓴다. .case-sheet로 시작하는 이름은 처음 쓴 케이스 서류에서 왔다 */
+  /* 검사 결과도 인쇄용 서류(ResultSheet)만 찍는다 */
   .result > :not(.case-sheet) {
     display: none !important;
   }
@@ -9100,11 +8853,11 @@ p.assess-sheet {
   }
 
   .result-sheet-items tr {
-    break-inside: avoid;  /* 문항 한 줄은 페이지 사이에서 자르지 않는다 */
+    break-inside: avoid;
   }
 
   .result-sheet-items tr[data-alert="crisis"] td {
-    font-weight: 700;  /* 위기 응답이 그대로인 문항. 흑백 종이에서도 가려 읽히게 굵은 글자로 */
+    font-weight: 700;  /* 흑백 인쇄에서도 구별되게 */
   }
 
   .result-sheet-tag {
@@ -9120,10 +8873,10 @@ p.assess-sheet {
     margin: 6px 0 0;
     font-size: 9.5pt;
     color: #000;
-    break-before: avoid;  /* 표 아래의 안내 글만 다음 페이지에 홀로 남지 않게, 넘어갈 때는 표의 마지막 줄과 함께 넘어간다 */
+    break-before: avoid;
   }
 
-  /* 서류의 맺음 부분 (F22-j): 날짜, 서명 줄, 학교장의 줄은 페이지 사이에서 갈라지지 않는다. 글자는 서류의 다른 글과 같은 크기다 */
+  /* 서명란은 페이지 사이에서 나뉘지 않는다 */
   .doc-closing {
     font-size: 10.5pt;
     color: #000;
@@ -9131,22 +8884,20 @@ p.assess-sheet {
   }
 
   .doc-signs {
-    break-before: avoid;  /* 표 없이 따로 놓일 때도 앞의 것과 같이 넘어간다 */
+    break-before: avoid;
   }
 
-  /* 표의 마지막 줄로 둔 맺음 부분 (DocEndRow): 다음 페이지에 홀로 남지 않게, 넘어갈 때는 앞 줄과 함께 넘어간다.
-     표 뒤에 따로 둔 상자는 표가 여러 장에 걸치면 이 규칙이 듣지 않는다(Chromium). 그래서 표로 끝나는 서류는 맺음 부분을 표의 줄로 둔다 */
+  /* 표가 여러 장에 걸치면 표 뒤의 상자에는 break-before가 듣지 않는다(Chromium). 그래서 서명란을 표의 줄로 둔다 */
   .doc-end-row {
     break-before: avoid;
     break-inside: avoid;
   }
 
   .doc-signs-screen {
-    display: none;  /* 화면의 미리보기용 맺음 부분(학생별 상담기록): 종이에는 마지막 일지의 표에 든 것이 찍힌다 */
+    display: none;
   }
 
-  /* 직인 그림 (F25-q): '인쇄' 버튼이 기록을 남긴 뒤에만(html.seal-armed, seal.ts) 종이에 찍힌다.
-     그 밖의 인쇄(Ctrl+P, 브라우저 메뉴)에는 그림을 빼고 전처럼 '(직인)' 글자를 찍는다. 줄의 여백도 그림이 없을 때의 값(.doc-head의 14px 0 6px)으로 되돌린다 */
+  /* 직인은 '인쇄' 버튼을 거쳤을 때만 찍는다(seal.ts). Ctrl+P로 인쇄하면 '(직인)' 글자가 찍힌다 */
   html:not(.seal-armed) .doc-seal {
     display: none;
   }
@@ -9160,7 +8911,7 @@ p.assess-sheet {
     padding: 0;
   }
 
-  /* 맺음 부분이 마지막 줄로 든 표(학생별 상담기록의 마지막 일지)는 왼쪽 선을 표가 아니라 칸에 긋는다. 표에 그으면 맺음 부분 옆까지 선이 내려온다 */
+  /* 서명란 옆까지 선이 내려오지 않도록 왼쪽 선을 칸에 긋는다 */
   .record-sheet .form-table:has(> tbody > .doc-end-row) {
     border-left: 0;
   }
@@ -9169,8 +8920,7 @@ p.assess-sheet {
     border-left-width: 1px;
   }
 
-  /* 줄이 여러 개인 표(검사 이력, 문항별 응답)는 왼쪽 선과 위 선을 표가 아니라 칸에 긋는다. 표에 그으면 줄 하나가 통째로 다음 페이지로
-     넘어간 자리에 왼쪽 선만 페이지 끝까지 내려가, 상자가 열린 것처럼 찍힌다. 머리 줄은 페이지마다 다시 찍히니 위 선도 같이 따라온다 */
+  /* 줄이 통째로 다음 페이지로 넘어가면 표의 왼쪽 선만 남으므로 선을 칸에 긋는다 */
   .history-sheet,
   .result-sheet-items {
     border-top: 0;

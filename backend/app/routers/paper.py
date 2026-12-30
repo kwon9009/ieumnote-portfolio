@@ -1,4 +1,4 @@
-"""종이 검사지 주소 (F8): 인쇄 배치표 받기 · 찍은 검사지 읽기. 자기 학생의 종이 실시만."""
+"""종이 검사지 API. 인쇄할 검사지의 배치와 사진 판독."""
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
@@ -12,7 +12,7 @@ from ..services.paper import SheetError, has_interview_sheet, interview_sheet, i
 
 router = APIRouter()
 
-MAX_IMAGE_BYTES = 15 * 1024 * 1024  # 휴대폰 사진 한 장은 2~6MB
+MAX_IMAGE_BYTES = 15 * 1024 * 1024
 
 
 @router.get("/assessments/{assessment_id}/sheet", response_model=SheetLayout)
@@ -21,7 +21,7 @@ def read_sheet_layout(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """인쇄 배치표 — 화면이 이대로 검사지를 그려 인쇄한다. 쓸 수 없는 검사나 인쇄용이 없는 검사면 404."""
+    """검사지의 배치. 화면이 이 값대로 그려서 인쇄한다. 인쇄용 검사지가 없는 검사면 404."""
     assessment = usable_assessments(db, counselor).filter(Assessment.id == assessment_id).first()
     if assessment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="사용할 수 있는 검사가 아닙니다.")
@@ -36,7 +36,7 @@ def read_interview_sheet(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """면담 검사지 (F23-b): 화면이 이대로 그려 인쇄한다. 쓸 수 없는 검사나 면담 검사지가 없는 검사면 404."""
+    """면담 검사지의 내용. 면담 검사지가 없는 검사면 404."""
     assessment = usable_assessments(db, counselor).filter(Assessment.id == assessment_id).first()
     if assessment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="사용할 수 있는 검사가 아닙니다.")
@@ -51,8 +51,10 @@ def scan_sheet(
     run: Annotated[AssessmentRun, Depends(get_open_run)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """찍은 검사지를 읽어 답을 돌려준다. 아무것도 저장하지 않는다 — 상담사가 화면에서 확인하고 '채점하기'를 눌러야 평소처럼 저장된다.
-    종이 실시가 아니면 409, 사진을 못 읽거나 다른 검사의 검사지면 422(이유를 그대로)."""
+    """검사지 사진에서 응답을 읽는다. 저장은 상담사가 화면에서 확인한 뒤에 한다.
+
+    사진을 읽지 못했거나 다른 검사의 검사지면 422.
+    """
     if run.mode != "paper":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="종이로 실시한 검사가 아닙니다.")
     data = file.file.read(MAX_IMAGE_BYTES + 1)

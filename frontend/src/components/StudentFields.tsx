@@ -4,26 +4,24 @@ import { ageOn, todayISO } from "../format"
 import { AGENCY_KIND_LABEL, CONCERN_CHOICE_LABEL, CONSENT_CHOICE_LABEL, GUARDIAN_RELATIONS, STUDENT_STATUS_LABEL, concernChoice, type ConcernChoice, type ConsentChoice } from "../labels"
 import type { Agency, AgencyKind, Guardian, StudentDetail, StudentIntake, StudentStatus } from "../types"
 
-// 학생 칸 묶음 (F18-g, 결정 93): 학생 등록 화면과 '학생 정보' 창이 같은 칸을 쓴다 — 등록할 때 학생 정보에서 적던 것을 다 적을 수 있게(다른 상담 도구의 '신규 내담자 등록'처럼).
-// 묶음 넷: 기본 정보(이름 · 자리 · 생년월일 · 성별), 위기 정보(정서행동특성검사 관심군, 4-9-d), 동의(상담 동의 P5-6 · 녹음 동의 F12), 연락처(학생 · 보호자 여러 명 · 연계기관 이력, F9-a2-② 결정 54), 그리고 메모.
-// 값은 전부 글자로 들고 있다가(비우면 서버로 null) 저장할 때 toStudentBody로 바꾼다. 이 부품은 상태를 갖지 않는다 — 부모가 values를 들고 onChange로 바꾼다
-// (등록은 emptyStudentValues에서, 정보 창은 서버에서 읽은 studentValues에서 시작). 서버엔 연락처 묶음이 전부 암호 칸.
+// 학생 등록 화면과 학생 정보 창에서 함께 쓰는 입력 칸. 상태는 부모가 갖는다
+// 값은 모두 문자열로 다루고, 저장할 때 toStudentBody로 바꾼다
 export type GuardianDraft = { relation: string; name: string; phone: string }
 export type AgencyDraft = { kind: AgencyKind; name: string; contact: string; phone: string; referredOn: string; note: string }
 export type StudentValues = {
   name: string
-  schoolYear: string // 학년도 (F25-o): 학생 정보 창에서만 고친다(등록 화면은 제목 줄의 학년도를 쓴다). 큰 쪽으로 고쳐 저장하면 새 학년도의 자리가 되고 앞 학년도의 자리는 학적 이력에 남는다
+  schoolYear: string // 학생 정보 창에서만 고친다. 올려서 저장하면 앞 학년도의 자리는 학적 이력에 남는다
   grade: string
   classNo: string
   number: string
   birthDate: string
-  gender: string // "" = 비움, "M" · "F" (결정 65)
-  status: StudentStatus // 학적 (F25-m): 재학, 전출, 졸업 들(labels.STUDENT_STATUS_LABEL). 학생 정보 창에서만 고친다(등록하는 학생은 재학)
-  endedOn: string // 전출일, 졸업일처럼 학적이 바뀐 날. 재학이면 늘 빈 글자, 날짜를 모르면 비워 둔다
-  concern: ConcernChoice // 정서행동특성검사 — 두 칸(concern_group · suicide_risk)을 하나로 고른다 (labels.concernChoice)
-  consentBy: ConsentChoice // 상담 동의자 — 확인 전이면 동의일 칸을 숨긴다
+  gender: string // "" | "M" | "F"
+  status: StudentStatus // 학생 정보 창에서만 고친다. 새로 등록하는 학생은 재학
+  endedOn: string // 전출일, 졸업일. 재학이거나 모르면 빈 문자열
+  concern: ConcernChoice // 서버의 두 칸(concern_group, suicide_risk)을 하나로 고른다
+  consentBy: ConsentChoice // 확인 전이면 동의일 칸을 숨긴다
   consentAt: string
-  recordingAt: string // 보호자 녹음 동의일 (F12) — 비면 '확인 전', 축어록 음성을 올릴 수 없다
+  recordingAt: string // 보호자의 녹음 동의일. 비어 있으면 음성 파일을 올릴 수 없다
   recordingNote: string
   phone: string
   guardians: GuardianDraft[]
@@ -42,12 +40,10 @@ export function agencyDraft(one?: Agency): AgencyDraft {
   return { kind: one?.kind ?? "wee_center", name: one?.name ?? "", contact: one?.contact ?? "", phone: one?.phone ?? "", referredOn: one?.referred_on ?? "", note: one?.note ?? "" }
 }
 
-// 등록 화면의 처음 값 — 전부 비어 있다
 export function emptyStudentValues(): StudentValues {
   return { name: "", schoolYear: "", grade: "", classNo: "", number: "", birthDate: "", gender: "", status: "enrolled", endedOn: "", concern: "none", consentBy: "none", consentAt: "", recordingAt: "", recordingNote: "", phone: "", guardians: [], agencies: [], memo: "" }
 }
 
-// 학생 정보 창의 처음 값 — 서버에서 읽은 학생
 export function studentValues(student: StudentDetail): StudentValues {
   return {
     name: student.name,
@@ -71,7 +67,7 @@ export function studentValues(student: StudentDetail): StudentValues {
   }
 }
 
-// 연락처 묶음에서 저장할 줄: 모두 빈 줄은 버린다
+// 빈 줄은 저장하지 않는다
 function keptGuardians(values: StudentValues): GuardianDraft[] {
   return values.guardians.filter((one) => one.relation.trim() || one.name.trim() || one.phone.trim())
 }
@@ -80,12 +76,12 @@ function keptAgencies(values: StudentValues): AgencyDraft[] {
   return values.agencies.filter((one) => one.name.trim() || one.contact.trim() || one.phone.trim() || one.referredOn || one.note.trim())
 }
 
-// 저장 전에 화면이 먼저 보는 것 — 기관명 없는 연계기관(서버도 422). 문제없으면 빈 글자
+// 기관 이름이 없는 연계기관을 찾는다. 문제가 없으면 빈 문자열
 export function checkStudentValues(values: StudentValues): string {
   return keptAgencies(values).some((one) => !one.name.trim()) ? "연계기관의 기관명을 적어 주세요." : ""
 }
 
-// 서버로 보낼 모양 — 등록(POST, 학년도는 부르는 쪽이 더한다)과 고치기(PATCH)가 같은 칸. 관계 없이 연락처만 적은 보호자는 '보호자'로
+// 등록(POST)과 수정(PATCH)에서 함께 쓴다. 관계를 비운 보호자는 '보호자'로 저장한다
 export function toStudentBody(values: StudentValues): StudentIntake & { name: string; grade: number; class_no: number; number: number; birth_date: string | null } {
   return {
     name: values.name.trim(),
@@ -95,11 +91,12 @@ export function toStudentBody(values: StudentValues): StudentIntake & { name: st
     birth_date: values.birthDate || null,
     gender: values.gender === "" ? null : (values.gender as "M" | "F"),
     memo: values.memo.trim(),
-    concern_group: values.concern === "none" ? null : values.concern === "suicide" ? "priority" : values.concern, // 자살위험은 우선관리군 안의 표시
+    // 자살위험은 우선관리군 안의 표시다
+    concern_group: values.concern === "none" ? null : values.concern === "suicide" ? "priority" : values.concern,
     suicide_risk: values.concern === "suicide",
-    consent_at: values.consentBy === "none" ? null : values.consentAt, // 둘 다 null = 확인 전. 만 14세 미만의 '학생 본인'은 서버가 422로 — 문구가 아래에
+    consent_at: values.consentBy === "none" ? null : values.consentAt, // 둘 다 null이면 확인 전
     consent_by: values.consentBy === "none" ? null : values.consentBy,
-    recording_consent_at: values.recordingAt || null, // 녹음 동의 (F12, 가이드 p.18 — 보호자)
+    recording_consent_at: values.recordingAt || null,
     recording_consent_note: values.recordingNote.trim(),
     phone: values.phone.trim() || null,
     guardians: keptGuardians(values).map((one) => ({ relation: one.relation.trim() || "보호자", name: one.name.trim() || null, phone: one.phone.trim() || null })),
@@ -111,20 +108,22 @@ export function toStudentBody(values: StudentValues): StudentIntake & { name: st
 function StudentFields({ values, onChange, seatNote, withStatus = false, schoolYears }: {
   values: StudentValues
   onChange: (patch: Partial<StudentValues>) => void
-  seatNote?: ReactNode // 자리 줄 아래 한 줄 — 등록 화면이 명단에서 찾은 같은 자리의 학생을 알린다
-  withStatus?: boolean // 학적 칸을 보인다 (F25-m): 학생 정보 창에서만. 등록 화면에는 없다
-  schoolYears?: number[] // 고를 수 있는 학년도 (F25-o): 주면 학년 앞에 학년도 칸이 나온다. 학생 정보 창에서만
+  seatNote?: ReactNode // 같은 자리에 다른 학생이 있을 때의 안내(등록 화면)
+  withStatus?: boolean // 학적 칸을 보여 줄지(학생 정보 창)
+  schoolYears?: number[] // 고를 수 있는 학년도(학생 정보 창). 주지 않으면 학년도 칸이 없다
 }) {
   const today = todayISO()
-  const under14 = values.birthDate !== "" && ageOn(values.birthDate, today) < 14 // 오늘 만 14세 미만 — 보호자(법정대리인) 동의만(법 제22조의2, 서버도 같은 규칙). 저장해 보기 전에 칸이 먼저 말한다
+  // 만 14세 미만이면 보호자의 동의만 고를 수 있다(개인정보 보호법 제22조의2)
+  const under14 = values.birthDate !== "" && ageOn(values.birthDate, today) < 14
 
   function chooseBirth(value: string) {
-    // 생년월일을 고쳐 14세 미만이 되면 '학생 본인'은 고를 수 없다
+    // 14세 미만이 되면 '학생 본인'은 고를 수 없다
     onChange(value !== "" && ageOn(value, today) < 14 && values.consentBy === "student" ? { birthDate: value, consentBy: "guardian" } : { birthDate: value })
   }
 
   function chooseConsent(value: ConsentChoice) {
-    onChange(value !== "none" && values.consentAt === "" ? { consentBy: value, consentAt: today } : { consentBy: value }) // 보통 받은 날 적는다
+    // 대부분 받은 날 바로 적으므로 오늘을 기본값으로 둔다
+    onChange(value !== "none" && values.consentAt === "" ? { consentBy: value, consentAt: today } : { consentBy: value })
   }
 
   function changeGuardian(index: number, patch: Partial<GuardianDraft>) {
@@ -144,7 +143,6 @@ function StudentFields({ values, onChange, seatNote, withStatus = false, schoolY
             이름
             <input name="name" value={values.name} onChange={(e) => onChange({ name: e.target.value })} maxLength={30} required />
           </label>
-          {/* 학년도 (F25-o, 결정 155): 한 명씩 새 학년도로 올리는 길. 학년도를 바꾸면 아래 학년, 반, 번호가 그 학년도의 자리가 된다 */}
           {schoolYears && (
             <label>
               학년도
@@ -177,7 +175,6 @@ function StudentFields({ values, onChange, seatNote, withStatus = false, schoolY
               <option value="F">여</option>
             </select>
           </label>
-          {/* 학적 (F25-m, 결정 153): 재학이 아닌 학적을 고르면 날짜 칸이 나온다(상담 동의와 동의일 칸과 같은 방식). 날짜는 모르면 비워 둔다 */}
           {withStatus && (
             <label>
               학적
@@ -245,7 +242,6 @@ function StudentFields({ values, onChange, seatNote, withStatus = false, schoolY
         </div>
       </fieldset>
 
-      {/* 연락처 묶음 (F9-a2-②, 결정 54): 학생 연락처 · 보호자 여러 명 · 연계기관 이력 — 줄을 더하고 빼며 적는다. 비운 줄은 저장하지 않는다 */}
       <fieldset className="contact-group">
         <legend>연락처</legend>
         <div className="schedule-form-row">
@@ -319,7 +315,6 @@ function StudentFields({ values, onChange, seatNote, withStatus = false, schoolY
         </div>
       </fieldset>
 
-      {/* 메모도 다른 구역과 같은 상자다 (F22-e). 구역 제목이 이름표 노릇을 하므로 입력창의 이름은 aria-label로 준다 */}
       <fieldset className="form-section student-memo">
         <legend>메모</legend>
         <textarea name="memo" aria-label="메모" value={values.memo} rows={2} maxLength={1000} onChange={(e) => onChange({ memo: e.target.value })} placeholder="예: 보호자 연락은 저녁 6시 이후" />

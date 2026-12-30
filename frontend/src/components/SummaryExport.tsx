@@ -8,10 +8,7 @@ import { ApiError, downloadSummaryFile, getSummary } from "../api"
 import { ALERT_LEVEL_LABEL } from "../labels"
 import type { SummaryOut } from "../types"
 
-// 실적 집계 (F9-c, 결정 81): 공식 실적 통계는 나이스가 [상담관리]-[상담현황]에서 자동으로 만든다(가이드 p.81). 여기 집계는 나이스에 올린 줄과 대조하고
-// 다면평가 '학생 또는 학부모 상담실적'의 수를 셀 때 쓰는 보조 — 나이스 분류(대분류 › 중분류 › 상담구분, 분류 파일 순서)별 건수 · 인원 · 시간, 합계,
-// 학생 · 보호자 상담 횟수 · 상담한 학생 수 · 올린 줄 · 채울 줄, 내 학생의 검사별 실시 · 위기 응답 수, 외부 검사 결과 수. 새 분류 · 그래프 · 공시 화면은 없다(결정 75, 조사 7-5).
-// 수만 보이는 화면이라 열람 기록은 없고, 엑셀만 기록한다. 세로 A4 장 하나
+// 상담 실적 집계. 공식 통계는 나이스가 만들고, 이 표는 올린 내역과 대조할 때 쓴다
 function SummaryExport() {
   const { range, valid, picker } = usePeriod("last")
   const [data, setData] = useState<SummaryOut | null>(null)
@@ -90,7 +87,6 @@ function SummaryExport() {
             </table>
             <table className="form-table summary-table summary-counts">
               <tbody>
-                {/* 이름 칸과 값 칸을 둘씩 한 줄에 (F22-j): 다른 서류의 표와 같은 꼴 */}
                 <tr><th>학생 상담</th><td className="num">{data.student_sessions}회</td><th>보호자 상담</th><td className="num">{data.guardian_sessions}회</td></tr>
                 <tr><th>상담한 학생</th><td className="num">{data.students}명</td><th>나이스 업로드 완료</th><td className="num">{data.uploaded}</td></tr>
                 <tr><th>미입력 항목 있음</th><td className="num" colSpan={3}>{data.fill}</td></tr>

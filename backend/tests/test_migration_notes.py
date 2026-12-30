@@ -1,4 +1,3 @@
-"""이행 b8c9d0e1f2a3 — 상담일지에 지운 시각(폐기 대기) 칸 (P5-5). 임시 DB에 alembic을 실제로 돌린다(개발 DB는 건드리지 않는다)."""
 import os
 import sqlite3
 import subprocess
@@ -6,9 +5,9 @@ import sys
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[1]
-BEFORE = "a7b8c9d0e1f2"  # 접속기록 이행 (P5-4) — 바로 앞
+BEFORE = "a7b8c9d0e1f2"
 THIS = "b8c9d0e1f2a3"
-PLAIN_HEAD = "d0e1f2a3b4c5"  # 칸 암호화(F5-1b) 바로 앞 — 일지 내용을 평문으로 읽어 확인하는 곳
+PLAIN_HEAD = "d0e1f2a3b4c5"
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
@@ -23,7 +22,6 @@ def rows(db_path: Path, sql: str) -> list:
 
 
 def test_upgrade_adds_discarded_at_and_downgrade_refuses_while_notes_are_discarded(tmp_path):
-    """기존 일지는 살아 있는 채로(NULL). 지운 일지가 있으면 되돌리지 않고, 되살린 뒤엔 옛 모양으로."""
     db = tmp_path / "notes.db"
     assert alembic(db, "upgrade", BEFORE).returncode == 0
     with sqlite3.connect(db) as con:
@@ -35,14 +33,14 @@ def test_upgrade_adds_discarded_at_and_downgrade_refuses_while_notes_are_discard
     assert alembic(db, "upgrade", PLAIN_HEAD).returncode == 0
 
     assert rows(db, "SELECT id, content, discarded_at FROM session_notes") == [(1, "첫 회기", None)]
-    assert alembic(db, "upgrade", "head").returncode == 0  # 칸 암호화까지 — 아래 되돌리기가 암호화를 먼저 풀고 지나간다
+    assert alembic(db, "upgrade", "head").returncode == 0
     with sqlite3.connect(db) as con:
         con.execute("UPDATE session_notes SET discarded_at = '2026-10-27 09:00:00' WHERE id = 1")
 
     refused = alembic(db, "downgrade", BEFORE)
 
     assert refused.returncode != 0 and "폐기 대기" in refused.stdout + refused.stderr
-    assert rows(db, "SELECT version_num FROM alembic_version") == [(THIS,)]  # 이 이행은 아무것도 바꾸지 않았다 — 위의 이행 되돌리기(칸 암호화 · 일정 완료 시각 · 동의)는 이미 끝났다
+    assert rows(db, "SELECT version_num FROM alembic_version") == [(THIS,)]
     with sqlite3.connect(db) as con:
         con.execute("UPDATE session_notes SET discarded_at = NULL")
 

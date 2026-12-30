@@ -1,5 +1,3 @@
-"""결정 64 이행(d7e8f9a0b1c2): 일정 종류 일곱을 넷으로 접고 관계를 채우며, 일지에 짝이 되는 일정 칸을 더한다. 같은 학생의 같은 시각에 완료한 내담자별 일정이
-꼭 하나인 일지는 그 일정에 잇는다. 내리면 옛 종류가 돌아온다. 하위 프로세스 alembic(임시 DB · 시험용 비밀 — 앱의 기본 DB는 건드리지 않는다)."""
 import os
 import sqlite3
 import subprocess
@@ -36,7 +34,7 @@ def test_kinds_fold_into_four_types_and_logs_find_their_schedule(tmp_path):
             con.execute("INSERT INTO schedule_items (id, counselor_id, student_id, kind, assessment_id, starts_at, status, source) VALUES (?, 1, ?, ?, ?, ?, ?, 'manual')",
                         (sid, student, kind, assessment, when, status_))
         con.execute("UPDATE schedule_items SET neis_group = '교내외의뢰' WHERE id = 5")
-        # 일지: 1번 일정과 같은 시각(잇는다), 8 · 9번과 같은 시각(둘이라 못 잇는다), 일정 없는 시각(그대로)
+        # 1번 일정과 같은 시각, 일정이 둘인 시각(8번과 9번), 일정이 없는 시각
         for nid, when in ((1, '2026-10-20 10:00:00'), (2, '2026-10-27 10:00:00'), (3, '2026-09-01 10:00:00')):
             con.execute("INSERT INTO session_notes (id, student_id, case_id, counselor_id, held_at, kind, content, method) VALUES (?, 1, 1, 1, ?, 'student', 'x', 'in_person')", (nid, when))
     assert "relation" not in columns_of(db, "schedule_items") and "schedule_id" not in columns_of(db, "session_notes")
@@ -47,10 +45,10 @@ def test_kinds_fold_into_four_types_and_logs_find_their_schedule(tmp_path):
     with sqlite3.connect(db) as con:
         kinds = dict(con.execute("SELECT id, kind || '/' || COALESCE(relation, '-') FROM schedule_items ORDER BY id").fetchall())
         assert kinds == {1: "student/student", 2: "student/guardian", 3: "student/student", 4: "program/-", 5: "admin/-", 6: "admin/-", 7: "other/-", 8: "student/student", 9: "student/student"}
-        assert con.execute("SELECT assessment_id FROM schedule_items WHERE id = 3").fetchone() == ("phq_a",)   # 재검사는 검사가 붙은 내담자별 일정으로
+        assert con.execute("SELECT assessment_id FROM schedule_items WHERE id = 3").fetchone() == ("phq_a",)
         assert con.execute("SELECT neis_group FROM schedule_items WHERE id = 5").fetchone() == ("교내외의뢰",)
         assert con.execute("SELECT id, schedule_id FROM session_notes ORDER BY id").fetchall() == [(1, 1), (2, None), (3, None)]
-    assert alembic(db, "upgrade", THIS).returncode == 0   # 다시 돌려도 그대로
+    assert alembic(db, "upgrade", THIS).returncode == 0
     with sqlite3.connect(db) as con:
         assert con.execute("SELECT schedule_id FROM session_notes WHERE id = 1").fetchone() == (1,)
 
@@ -61,4 +59,4 @@ def test_kinds_fold_into_four_types_and_logs_find_their_schedule(tmp_path):
         assert kinds == {1: "counseling", 2: "guardian", 3: "retest", 4: "class_test", 5: "meeting", 6: "admin", 7: "other", 8: "counseling", 9: "counseling"}
     assert alembic(db, "upgrade", "head").returncode == 0
     with sqlite3.connect(db) as con:
-        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [("a1b2c3d4e5f6",)]   # 코드의 head(F14-a) — 새 이행을 더하면 여기도 바꾼다. 옛 주석: head는 F7 이행(class_sessions)
+        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [("a1b2c3d4e5f6",)]

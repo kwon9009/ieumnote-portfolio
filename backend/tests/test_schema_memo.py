@@ -1,9 +1,4 @@
-"""DB 설계 메모(backend/db-schema.sql)가 모델보다 뒤처지지 않게 본다 (F25-r).
-
-메모는 사람이 읽는 글이라 손으로 고친다. 그래서 표나 칸을 더하고 메모를 잊는 일이 있었다(표 넷과 칸 다섯이 빠져 있었고, 접속기록의 행위 이름 목록은 23가지에서 멈춰 있었다).
-보는 것: 표와 칸의 이름, 칸이 필수인지, 가리키는 표, 접속기록(audit_logs.action)에 적는 행위 이름의 목록.
-보지 않는 것: 타입, 기본값, 설명 글. 메모는 SQLite의 꼴로 적고 설명은 사람이 맞춘다.
-"""
+"""db-schema.sql이 모델과 맞는지 확인한다."""
 import ast
 import re
 from pathlib import Path
@@ -14,18 +9,18 @@ from app.database import Base
 ROOT = Path(__file__).resolve().parents[2]
 MEMO = (ROOT / "backend" / "db-schema.sql").read_text(encoding="utf-8")
 APP = ROOT / "backend" / "app"
-RAW_SQL = {"restore_db": APP / "core" / "restores.py"}   # 복구 도구가 SQL 문장으로 직접 적는 행위 이름(모델을 거치지 않는다)
+RAW_SQL = {"restore_db": APP / "core" / "restores.py"}
 
 
 def memo_tables(memo: str) -> dict[str, dict[str, dict]]:
-    """메모의 CREATE TABLE 묶음에서 표마다 칸을 읽는다: 필수인지(NOT NULL, PRIMARY KEY)와 가리키는 표(REFERENCES)."""
+    """CREATE TABLE마다 칸을 읽는다. 필수인지와 참조하는 테이블."""
     found = {}
     for block in re.finditer(r"^CREATE TABLE (\w+) \((.*?)^\);", memo, re.S | re.M):
         columns = {}
         for line in block.group(2).split("\n"):
             word = re.match(r"\s+([a-z_][a-z0-9_]*)\s+([A-Z].*)", line)
             if word is None:
-                continue   # 주석만 있는 줄, UNIQUE (...), PRIMARY KEY (...)
+                continue
             rule = word.group(2).split("--")[0]
             target = re.search(r"REFERENCES (\w+)\((\w+)\)", rule)
             columns[word.group(1)] = {"required": "NOT NULL" in rule or "PRIMARY KEY" in rule, "fk": f"{target.group(1)}.{target.group(2)}" if target else None}
@@ -34,7 +29,7 @@ def memo_tables(memo: str) -> dict[str, dict[str, dict]]:
 
 
 def memo_actions(memo: str) -> set[str]:
-    """메모의 action 목록에 적힌 행위 이름. '-- action ('으로 시작하는 줄의 다음 줄부터 '덧붙임' 줄 전까지가 목록이다."""
+    """'-- action (' 다음 줄부터 '덧붙임' 전까지 적힌 action 이름."""
     lines = memo.split("\n")
     start = next(index for index, line in enumerate(lines) if line.startswith("-- action ("))
     names: set[str] = set()
@@ -46,7 +41,7 @@ def memo_actions(memo: str) -> set[str]:
 
 
 def options(node: ast.AST) -> set[str] | None:
-    """식이 될 수 있는 글자들: 글자 상수, 둘 중 하나(a if 조건 else b), 이어 붙이기(a + b). 그 밖의 식은 알 수 없다(None)."""
+    """식의 결과가 될 수 있는 문자열. a if 조건 else b와 a + b도 읽는다."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return {node.value}
     if isinstance(node, ast.IfExp):
@@ -59,13 +54,9 @@ def options(node: ast.AST) -> set[str] | None:
 
 
 def code_actions() -> set[str]:
-    """서버 코드가 접속기록에 적는 행위 이름을 모두 모은다.
-
-    세 곳에서 모은다. AuditLog(action=...)에 넣는 글. action이라는 변수에 넣는 글(그 변수가 뒤에 AuditLog로 간다).
-    접속기록을 적는 도우미 함수(action 인자를 받아 AuditLog나 audit_logs에 적는 함수)를 부를 때 그 자리에 넘기는 글.
-    """
+    """코드에서 접속기록에 남기는 action 이름을 모은다."""
     trees = {path: ast.parse(path.read_text(encoding="utf-8")) for path in sorted(APP.rglob("*.py"))}
-    helpers: dict[str, int] = {}   # 도우미 함수의 이름과 action 인자의 자리
+    helpers: dict[str, int] = {}
     for tree in trees.values():
         for node in ast.walk(tree):
             if isinstance(node, ast.FunctionDef):
@@ -77,8 +68,8 @@ def code_actions() -> set[str]:
     unknown: list[str] = []
     for path, tree in trees.items():
         for node in ast.walk(tree):
-            strict: list[ast.AST] = []   # 반드시 읽을 수 있어야 하는 식
-            loose: list[ast.AST] = []    # 읽을 수 있으면 세는 식
+            strict: list[ast.AST] = []
+            loose: list[ast.AST] = []
             if isinstance(node, ast.Call):
                 name = node.func.id if isinstance(node.func, ast.Name) else node.func.attr if isinstance(node.func, ast.Attribute) else ""
                 if name == "AuditLog" or name in helpers:
@@ -89,7 +80,7 @@ def code_actions() -> set[str]:
                 loose.append(node.value)
             for value in strict + loose:
                 if isinstance(value, ast.Name) and value.id == "action":
-                    continue   # 인자나 변수로 받은 글: 그 글을 넣는 자리에서 센다
+                    continue
                 got = options(value)
                 if got is not None:
                     found |= got
@@ -124,7 +115,7 @@ def test_memo_lists_every_audit_action_the_code_writes():
 
 
 def test_memo_readers_notice_a_missing_column_and_a_missing_action():
-    """읽는 함수가 실제로 빠진 것을 알아보는지: 메모에서 칸 한 줄과 행위 이름 하나를 지워 본다."""
+    """빠진 칸과 action을 실제로 찾아내는지 확인한다."""
     without_column = MEMO.replace("    pin_hash      TEXT,", "    -- pin_hash      TEXT,", 1)
     assert without_column != MEMO and "pin_hash" not in memo_tables(without_column)["counselors"] and "pin_hash" in memo_tables(MEMO)["counselors"]
     without_action = MEMO.replace("mark_ledger, edit_form, print_seal", "mark_ledger, edit_form", 1)

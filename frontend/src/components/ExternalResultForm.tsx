@@ -6,13 +6,12 @@ import { todayISO } from "../format"
 import { EXTERNAL_AGENCIES, EXTERNAL_TESTS } from "../labels"
 import type { ExternalPreset, ExternalResult, ExternalResultIn, ScaleScore } from "../types"
 
-// 외부 검사 결과 (F10, ⑨): MMPI-A처럼 문항을 전산에 넣을 수 없는 검사, Wee센터 심층평가의 결과를 기록한다 — 검사명, 실시일, 기관, 척도 점수, 해석 요약.
-// 새로 적기와 고치기가 같은 양식. 고치기엔 '지우기'도 있다(되살리기 없음 — 접속기록엔 남는다). 척도 점수는 한 줄에 하나, 척도와 점수를 띄어 적는다
+// 문항을 전산에 넣을 수 없는 검사(MMPI-A 등)의 결과를 적고 고치는 양식. 척도 점수는 한 줄에 하나씩 적는다
 function scoresText(scores: ScaleScore[]): string {
   return scores.map((one) => `${one.scale} ${one.value}`.trim()).join("\n")
 }
 
-// "D(우울) 71" → { scale: "D(우울)", value: "71" }. 마지막 토막이 점수, 앞이 척도. 토막이 하나뿐이면 어디까지가 척도인지 알 수 없어 알려 준다
+// "D(우울) 71"을 { scale: "D(우울)", value: "71" }로 바꾼다. 마지막 낱말이 점수다
 function parseScores(text: string): { scores: ScaleScore[]; error: string } {
   const scores: ScaleScore[] = []
   for (const raw of text.split("\n")) {
@@ -34,8 +33,8 @@ function ExternalResultForm({ titleId, studentId, initial, preset, inline, onSav
   titleId: string
   studentId: number
   initial?: ExternalResult // 있으면 고치기
-  preset?: ExternalPreset | null // 새로 적을 때 미리 채울 검사명, 실시일, 기관 (F25-g): 외부 검사 결과 화면에서 앞에 적은 값을 다음 학생에게 이어 준다
-  inline?: boolean // 창이 아니라 화면에 놓인 양식인가 (F25-g). 열리면 처음 적을 칸에 초점을 둔다(창은 Modal이 초점을 잡는다)
+  preset?: ExternalPreset | null // 앞에서 적은 검사 이름, 실시일, 기관을 다음 학생에게 이어 준다
+  inline?: boolean // 창(Modal)이 아니라 화면에 바로 놓을 때
   onSaved: (saved: ExternalResult) => void
   onDeleted?: () => void
   onCancel: () => void
@@ -43,12 +42,12 @@ function ExternalResultForm({ titleId, studentId, initial, preset, inline, onSav
   const [testName, setTestName] = useState(initial?.test_name ?? preset?.test_name ?? "")
   const [administeredOn, setAdministeredOn] = useState(initial?.administered_on ?? preset?.administered_on ?? todayISO())
   const [agency, setAgency] = useState(initial?.agency ?? preset?.agency ?? "")
-  const filled = initial === undefined && !!preset // 검사명, 실시일, 기관이 미리 채워졌는가. 그러면 처음 적을 칸은 척도 점수다
+  const filled = initial === undefined && !!preset // 앞 칸이 채워져 있으면 척도 점수부터 적는다
   const [scores, setScores] = useState(initial ? scoresText(initial.scores) : "")
   const [summary, setSummary] = useState(initial?.summary ?? "")
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false)
-  const [touched, setTouched] = useState(false) // 칸을 하나라도 바꿨는가 — 닫을 때 묻는다 (결정 69)
+  const [touched, setTouched] = useState(false) // 고친 칸이 있는지. 닫을 때 묻는다
   useDraft(touched)
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -116,7 +115,6 @@ function ExternalResultForm({ titleId, studentId, initial, preset, inline, onSav
         <textarea value={summary} rows={5} maxLength={4000} placeholder="예: 우울과 강박 척도가 높고 자기 비난이 두드러짐. 센터에서 월 1회 심리치료 권고" onChange={(e) => setSummary(e.target.value)} />
       </label>
       {error && <p className="form-error">{error}</p>}
-      {/* 창의 버튼은 오른쪽 아래에, 주된 버튼이 맨 끝 (F22-e). 삭제는 왼쪽 끝에 따로 둔다 */}
       <div className="note-form-buttons">
         {initial && <button type="button" className="line-button external-delete" onClick={handleDelete} disabled={saving}>삭제</button>}
         <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={saving}>취소</button>

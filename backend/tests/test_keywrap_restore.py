@@ -1,6 +1,4 @@
-"""열쇠를 비밀번호로 싸기 · 백업 머리 · 복원 (F16-c, 결정 86): 싸기/풀기 · 틀린 비밀번호 · 지문; 첫 등록 · 계정 추가 · 비밀번호 바꾸기 · 로그인이 key_wrap을 채운다;
-백업 파일 머리에 학교 이름 · 싼 열쇠가 들어가고 평문 열쇠는 없다; 복원 API — 관리자(새 학교로 더함) · 틀린 비밀번호 422 · 백업 아닌 파일 422 · 설치 직후(상담사 없음)는 로그인 없이 받고
-빈 학교를 정리 표시 + 다시 켜기; 학교 이름이 profile.json에 동기화된다."""
+"""비밀번호로 DATA_KEY 암호화하기(core/keywrap.py)와 새 PC에서의 복원."""
 import json
 import os
 import sys
@@ -29,7 +27,7 @@ def test_wrap_and_unwrap():
     assert blob.startswith("kw1$") and key not in blob and len(blob) < 200
     assert keywrap.unwrap("first-pass-1234", blob) == key
     assert keywrap.unwrap("wrong-pass-1234", blob) is None and keywrap.unwrap("first-pass-1234", blob[:-4] + "AAAA") is None and keywrap.unwrap("x", "garbage") is None
-    assert keywrap.wrap("first-pass-1234", key) != blob   # salt · nonce가 새로
+    assert keywrap.wrap("first-pass-1234", key) != blob
     assert keywrap.fingerprint(key) == keywrap.fingerprint(key) and keywrap.fingerprint(key) != keywrap.fingerprint("B" * 43)
     stored = keywrap.stored_for("first-pass-1234")
     assert stored.startswith(keywrap.fingerprint(os.environ["DATA_KEY"]) + ":") and keywrap.is_current(stored) and not keywrap.is_current(None) and not keywrap.is_current("oldfp:" + blob)
@@ -66,15 +64,15 @@ def test_setup_accounts_and_login_fill_key_wrap(empty_client):
     with Session() as db:
         admin = db.query(Counselor).one()
         assert keywrap.is_current(admin.key_wrap) and keywrap.unwrap("first-pass-1234", keywrap.blob_of(admin.key_wrap)) == os.environ["DATA_KEY"]
-        db.add(Counselor(email="old@school.kr", name="옛 상담사", password_hash=hash_password("old-pass-1234"), key_wrap=None))   # 이행 전부터 있던 상담사 — 비어 있다
+        db.add(Counselor(email="old@school.kr", name="옛 상담사", password_hash=hash_password("old-pass-1234"), key_wrap=None))
         db.commit()
     headers = login(client, "seo@school.kr", "first-pass-1234")
     added = client.post("/api/counselors", json={"email": "ji@school.kr", "name": "박지훈", "password": "second-pass-1234"}, headers=headers).json()
     client.post(f"/api/counselors/{added['id']}/password", json={"password": "third-pass-1234"}, headers=headers)
-    login(client, "old@school.kr", "old-pass-1234")   # 로그인이 채운다
+    login(client, "old@school.kr", "old-pass-1234")
     with Session() as db:
         wraps = {row.email: row.key_wrap for row in db.query(Counselor)}
-        assert keywrap.unwrap("third-pass-1234", keywrap.blob_of(wraps["ji@school.kr"])) == os.environ["DATA_KEY"]   # 관리자가 바꾼 비밀번호로 다시 쌌다
+        assert keywrap.unwrap("third-pass-1234", keywrap.blob_of(wraps["ji@school.kr"])) == os.environ["DATA_KEY"]
         assert keywrap.unwrap("old-pass-1234", keywrap.blob_of(wraps["old@school.kr"])) == os.environ["DATA_KEY"]
     other = login(client, "ji@school.kr", "third-pass-1234")
     client.put("/api/counselors/me/password", json={"current": "third-pass-1234", "password": "fourth-pass-1234"}, headers=other)
@@ -84,7 +82,7 @@ def test_setup_accounts_and_login_fill_key_wrap(empty_client):
 
 
 def test_backup_head_carries_school_and_wraps(client, login_as, tmp_path):
-    headers = login_as("test@school.kr")   # 로그인이 key_wrap을 채운다
+    headers = login_as("test@school.kr")
     client.put("/api/settings/school", json={"name": "대전 시험중학교", "wee": client.get("/api/settings", headers=headers).json()["options"]["wee"][0], "second_term_from": "09-01", "periods": ["09:00"]}, headers=headers)
     db_file = tmp_path / "test.db"
     made = backups.run(db_file, "manual")
@@ -92,7 +90,7 @@ def test_backup_head_carries_school_and_wraps(client, login_as, tmp_path):
     assert head.meta["school"] == "대전 시험중학교" and set(head.meta["wraps"]) == {"test@school.kr"}
     assert keywrap.unwrap("test-pass-1234", head.meta["wraps"]["test@school.kr"]) == os.environ["DATA_KEY"]
     raw = made.read_bytes()
-    assert os.environ["DATA_KEY"].encode() not in raw and b"test-pass" not in raw   # 평문 열쇠 · 비밀번호는 파일에 없다
+    assert os.environ["DATA_KEY"].encode() not in raw and b"test-pass" not in raw
     assert backups.restore_meta(tmp_path / "nope.db") == {}
 
 
@@ -124,10 +122,10 @@ def test_restore_as_admin_and_on_fresh_install(client, db, login_as, installed, 
     admin = login_as("admin@school.kr")
     headers = login_as("test@school.kr")
     client.put("/api/settings/school", json={"name": "대전 시험중학교", "wee": client.get("/api/settings", headers=headers).json()["options"]["wee"][0], "second_term_from": "09-01", "periods": ["09:00"]}, headers=admin)
-    assert profiles.find_profile("우리-학교").name == "대전 시험중학교"   # 학교 이름이 폴더 이름표에도
+    assert profiles.find_profile("우리-학교").name == "대전 시험중학교"
     from sqlalchemy import text
     from app.core import restores
-    db.execute(text("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL)"))   # 시험 DB는 create_all로 만들어 이행 표가 없다 — 실제 DB처럼 head를 적어 둔다
+    db.execute(text("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL)"))
     db.execute(text("DELETE FROM alembic_version"))
     db.execute(text("INSERT INTO alembic_version (version_num) VALUES (:head)"), {"head": restores.code_head()[0]})
     db.commit()
@@ -138,7 +136,7 @@ def test_restore_as_admin_and_on_fresh_install(client, db, login_as, installed, 
     assert wrong.status_code == 422 and "맞지 않거나" in wrong.json()["detail"]
     bogus = client.post("/api/system/restore", data={"email": "test@school.kr", "password": "test-pass-1234"}, files={"file": ("backup.inbak", b"not a backup" * 10)}, headers=admin)
     assert bogus.status_code == 422 and "백업 파일이 아닙니다" in bogus.json()["detail"]
-    assert client.post("/api/system/restore", data={"email": "test@school.kr", "password": "test-pass-1234"}, files={"file": ("backup.inbak", blob)}, headers=headers).status_code == 403   # 상담사는 못 한다
+    assert client.post("/api/system/restore", data={"email": "test@school.kr", "password": "test-pass-1234"}, files={"file": ("backup.inbak", blob)}, headers=headers).status_code == 403
 
     done = client.post("/api/system/restore", data={"email": "Test@School.kr", "password": "test-pass-1234"}, files={"file": ("backup.inbak", blob)}, headers=admin)
     assert done.status_code == 201, done.text
@@ -148,7 +146,7 @@ def test_restore_as_admin_and_on_fresh_install(client, db, login_as, installed, 
     assert not (home / "downloads" / "restore").exists() and signals == []
     assert [row["name"] for row in client.get("/api/system/schools", headers=admin).json()] == ["대전 시험중학교", "대전 시험중학교"]
 
-    # 설치 직후(상담사 없음): 로그인 없이 받고, 빈 학교를 정리 표시하고, 그 학교로 다시 켠다
+    # 설치 직후에는 로그인 없이 복원할 수 있고, 비어 있던 학교는 지운다
     engine = make_engine(f"sqlite:///{tmp_path / 'fresh.db'}")
     Session = sessionmaker(bind=engine, autoflush=False)
     Base.metadata.create_all(bind=engine)

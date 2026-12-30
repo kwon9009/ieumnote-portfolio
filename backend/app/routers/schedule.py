@@ -1,4 +1,4 @@
-"""일정 주소 (4-6 · 결정 64): 잡기(일지와 함께도) · 고치기(완료 · 취소 · 시각 · 메모) · 예정 일정에 일지 쓰기 · 학생의 다음 일정 · 기간 조회(4-11). 내 일정만 — 남의 것은 없는 것처럼 404."""
+"""일정 API. 조회, 등록, 수정, 일정에서 상담일지 쓰기."""
 from datetime import date, datetime, time, timedelta
 from typing import Annotated
 
@@ -20,18 +20,18 @@ from .notes import new_note
 
 router = APIRouter()
 
-SCHEDULE_HORIZON_DAYS = 365  # 오늘에서 앞뒤로 이보다 먼 날짜는 연도 오타로 본다 (결정 30 — 지난 날짜도 이 안이면 된다)
-RANGE_MAX_DAYS = 62  # 기간 조회 상한 — 월간 격자(최대 42칸) + 여유. 1년 치를 한 번에 당기지 않게 (4-11)
+SCHEDULE_HORIZON_DAYS = 365  # 오늘에서 이보다 먼 날짜는 연도를 잘못 적은 것으로 본다
+RANGE_MAX_DAYS = 62  # 달력 한 달(최대 42칸)보다 조금 넉넉하게
 
 
-NEIS_FIELDS = ("neis_group", "neis_type", "minutes", "headcount", "neis_line")   # 학생 없는 일정의 나이스 한 줄 (F9-a2-①a)
+NEIS_FIELDS = ("neis_group", "neis_type", "minutes", "headcount", "neis_line")
 
 
 def check_starts_at(starts_at: datetime) -> None:
-    """일시의 범위: 오늘에서 앞뒤 1년 안. 지난 날짜도 된다(결정 30, 2026-10-27 결정 — 4-6의 '오늘 0시부터'를 풀었다):
-    상담은 미뤄지거나 당겨져 지난 일정도 옮기게 되고, 깜빡하거나 실수로 못 적은 지난 상담 · 회의는 뒤늦게라도 적을 길이 있어야 한다.
-    지난 날짜의 학생 일정은 홈 '지난 일정'(2주 안)과 월간 화면에 보여 '일지 쓰기' · 완료 · 취소로 이어진다. 1년 넘게 떨어진 날짜는 거의 연도 오타다.
-    화면의 일시 칸도 같은 범위를 min · max로 미리 보인다(format.scheduleRange)."""
+    """일시가 오늘에서 앞뒤 1년 안인지 확인한다. 뒤늦게 적는 상담도 있어 지난 날짜도 받는다.
+
+    화면의 날짜 칸도 같은 범위를 쓴다(format.scheduleRange).
+    """
     today = now_kst().date()
     earliest = today - timedelta(days=SCHEDULE_HORIZON_DAYS)
     latest = today + timedelta(days=SCHEDULE_HORIZON_DAYS)
@@ -44,7 +44,7 @@ def get_my_schedule_item(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ) -> ScheduleItem:
-    """주소의 item_id가 '내 일정'이면 돌려준다. 없거나 남의 것이면 똑같이 404."""
+    """내 일정이면 돌려준다. 아니면 404."""
     item = db.query(ScheduleItem).filter(ScheduleItem.id == item_id, ScheduleItem.counselor_id == counselor.id).first()
     if item is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="일정을 찾을 수 없습니다.")
@@ -55,10 +55,10 @@ def get_my_schedule_item(
 def list_schedule(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
-    start: Annotated[date, Query(alias="from")],  # from 은 파이썬 예약어라 이름만 바꿔 받는다
+    start: Annotated[date, Query(alias="from")],  # from은 파이썬 예약어
     end: Annotated[date, Query(alias="to")],
 ):
-    """기간 조회 (4-11): from 0시 ≤ 시각 < to 다음 날 0시의 내 일정, 취소 빼고(홈과 같은 규칙), 시각순 — 두 달 넘으면 422, 열람 기록 없음(일정은 메모 급)."""
+    """기간 안의 내 일정(시각순). 취소한 일정은 빼고, 두 달이 넘으면 422."""
     if end < start or (end - start).days > RANGE_MAX_DAYS:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="기간은 두 달 안에서만 조회할 수 있습니다.")
     items = (
@@ -78,7 +78,7 @@ def list_holidays(
     start: Annotated[date, Query(alias="from")],
     end: Annotated[date, Query(alias="to")],
 ):
-    """달력에 표시할 공휴일 (F25-c, 결정 144): from부터 to까지(양 끝 포함), 날짜순. 기간은 일정 조회와 같이 두 달 안. 학생 기록이 아니라 열람 기록은 없다."""
+    """달력에 표시할 공휴일."""
     if end < start or (end - start).days > RANGE_MAX_DAYS:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="기간은 두 달 안에서만 조회할 수 있습니다.")
     return [HolidayOut(date=day, name=name) for day, name in holidays_between(start, end)]
@@ -90,25 +90,24 @@ def create_schedule(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """일정 잡기. 학생 일정이면 내 학생이어야 한다(아니면 404 — 있다는 것도 알려 주지 않는다). 검사는 내가 쓸 수 있는 것만.
-    상태는 '예정', 출처는 '직접 등록' — 검사 결과로 자동 잡히는 재검사(retest_rule)는 나중(⑪)."""
+    """일정을 등록한다. 상담일지를 함께 보내면 완료된 일정이 된다."""
     check_starts_at(body.starts_at)
     if body.student_id is not None:
         mine = db.query(Student).filter(Student.id == body.student_id, mine_or_unassigned(counselor)).first()
         if mine is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="학생을 찾을 수 없습니다.")
-        claim_student(db, mine, counselor)  # 담당 없는 학생이면 일정을 잡는 내가 담당이 된다 (결정 17)
+        claim_student(db, mine, counselor)
     if body.assessment_id is not None:
         if usable_assessments(db, counselor).filter(Assessment.id == body.assessment_id).first() is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="검사를 찾을 수 없습니다.")
     item = ScheduleItem(
         counselor_id=counselor.id, student_id=body.student_id, kind=body.kind, relation=body.relation, title=body.title,
         assessment_id=body.assessment_id, starts_at=body.starts_at, ends_at=body.starts_at + timedelta(minutes=body.minutes) if body.minutes else None,
-        minutes=body.minutes if body.kind in ("program", "admin") else None,   # 프로그램별 · 행정 업무의 나이스 상담시간. 내담자별의 시간은 일지에
+        minutes=body.minutes if body.kind in ("program", "admin") else None,
         note=body.note or None, status="planned", source="manual",
     )
     db.add(item)
-    if body.log is not None:   # 일지를 함께 쓴다 (결정 64) — 저장과 함께 완료
+    if body.log is not None:
         db.flush()
         attach_log(db, item, body.log, counselor, minutes=body.minutes)
     db.commit()
@@ -117,13 +116,12 @@ def create_schedule(
 
 
 def open_case_of(db: Session, student_id: int) -> Case | None:
-    """그 학생의 진행 중 케이스(없으면 None) — 일지를 어디에 붙일지. 종결만 있으면 케이스 없는 '접수 전 기록'으로"""
+    """진행 중인 케이스. 없으면 None."""
     return db.query(Case).filter(Case.student_id == student_id, Case.status != "closed").first()
 
 
 def attach_log(db: Session, item: ScheduleItem, log: LogCreate, counselor: Counselor, *, minutes: int | None) -> SessionNote:
-    """내담자별 일정에 상담일지를 붙인다 (결정 64): 일시 · 관계는 일정 것, 케이스는 학생의 진행 중 케이스(없으면 접수 전 기록). 일정은 완료가 된다.
-    담당 없는 학생이면 적는 내가 담당이 된다(결정 17)."""
+    """일정에 상담일지를 붙이고 완료로 바꾼다. 진행 중인 케이스가 없으면 접수 전 기록이 된다."""
     if item.kind != "student" or item.student is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="상담일지는 내담자별 일정에만 씁니다.")
     if item.status == "cancelled":
@@ -136,7 +134,7 @@ def attach_log(db: Session, item: ScheduleItem, log: LogCreate, counselor: Couns
     note = new_note(note_in, item.student, counselor, case_id=case.id if case else None)
     note.schedule = item
     claim_student(db, item.student, counselor)
-    if case is None and note.kind == "student":   # 학생과 한 첫 상담이 곧 상담 시작 (결정 65)
+    if case is None and note.kind == "student":  # 학생과 한 첫 상담이면 바로 케이스를 연다
         case = start_case(db, item.student, item.starts_at)
         note.case_id, note.pre_intake = case.id, False
         db.add(AuditLog(counselor_id=counselor.id, action="open_case", target_type="case", target_id=case.id))
@@ -155,7 +153,7 @@ def write_log(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """예정 일정에 상담일지를 쓴다 (결정 64: 홈 · 일정 화면의 '상담일지 작성'). 쓰면 그 일정은 완료. 내담자별만, 한 일정에 일지 하나."""
+    """예정된 일정에 상담일지를 쓴다. 일정 하나에 일지는 하나만 쓸 수 있다."""
     note = attach_log(db, item, body, counselor, minutes=body.minutes)
     db.commit()
     db.refresh(note)
@@ -168,29 +166,28 @@ def update_schedule(
     item: Annotated[ScheduleItem, Depends(get_my_schedule_item)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """완료 · 취소 · 다시 예정, 시각 · 메모 고치기. 보낸 칸만 바뀐다.
-    지우는 주소는 없다 — 잘못 잡은 일정은 취소하면 화면에서 사라진다(기록은 남는다)."""
+    """일정을 고친다. 보낸 칸만 바뀐다. 삭제 API는 없고, 잘못 잡은 일정은 취소로 바꾼다."""
     changes = body.model_dump(exclude_unset=True)
     if changes.get("status") is not None:
-        if changes["status"] != item.status:  # 완료한 시각 — 홈 '지난 일정'이 오늘 완료한 것을 흐리게 남긴다 (F1). 다시 예정 · 취소면 비운다
+        if changes["status"] != item.status:
             item.done_at = now_kst() if changes["status"] == "done" else None
         item.status = changes["status"]
     if changes.get("relation") is not None:
         if item.kind != "student":
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="관계는 내담자별 일정에만 둡니다.")
         item.relation = changes["relation"]
-        if item.log is not None:   # 짝이 되는 일지의 관계도 같이 (상담구분은 그대로 — 목록이 맞지 않으면 일지 고치기에서 바로잡는다)
+        if item.log is not None:
             item.log.kind = changes["relation"]
     if changes.get("starts_at") is not None:
-        check_starts_at(changes["starts_at"])  # 시각을 옮길 때만 범위를 본다 — 지난 일정을 완료 · 취소하는 것은 그대로
+        check_starts_at(changes["starts_at"])  # 지난 일정을 완료하거나 취소할 때는 범위를 확인하지 않는다
         item.starts_at = changes["starts_at"]
-        if item.log is not None:   # 짝이 되는 일지의 일시도 같이 (결정 64)
+        if item.log is not None:
             item.log.held_at = changes["starts_at"]
     if changes.get("note") is not None:
-        item.note = changes["note"] or None  # ""는 비우기
-    if any(field in changes for field in NEIS_FIELDS):   # 학생 없는 일정의 나이스 한 줄 (F9-a2-①a) — 보낸 칸만, 중분류 · 상담구분은 바뀐 뒤의 짝으로 본다
+        item.note = changes["note"] or None
+    if any(field in changes for field in NEIS_FIELDS):
         group_after = changes.get("neis_group", item.neis_group) or None
-        type_after = changes.get("neis_type", item.neis_type) or None   # ""는 비우기
+        type_after = changes.get("neis_type", item.neis_type) or None
         item.neis_group = check_schedule_neis(item.kind, group_after, type_after, default_group=program_default_group(item))
         item.neis_type = type_after
         if "minutes" in changes:
@@ -210,8 +207,7 @@ def list_student_schedule(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """이 학생의 예정 일정 — 오늘 0시부터, 가까운 순 (케이스 화면의 '다음 일정'). 오늘 0시부터라
-    오늘 지난 시각으로 뒤늦게 적은 일정도 바로 보인다. 어제 이전의 '예정'은 빼고(2주 안의 것은 홈 '지난 일정'에 보인다). 학생 표의 next_schedule_at(지금 이후 가장 가까운 한 건)은 그대로."""
+    """학생의 예정된 일정(오늘 0시 이후, 가까운 순)."""
     items = (
         db.query(ScheduleItem)
         .filter(ScheduleItem.counselor_id == counselor.id, ScheduleItem.student_id == student.id,

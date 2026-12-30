@@ -1,5 +1,3 @@
-"""학교 설정 (F14-a, 결정 78): 기본값(가이드 p.129 값 · 2학기 9월 1일 · 7교시), 학교 공용 저장(다른 상담사에게도 같다 · 누가 언제 · 접속기록),
-뜻이 틀린 값은 422, 내 나이스 값은 나만(파일의 상담분류 · 상담사소속), Wee 설치 구분은 학교 것, 대장의 '(학교)-학년-반'은 학교 이름이 있으면 앞에 붙는다."""
 from io import BytesIO
 
 from openpyxl import load_workbook
@@ -38,17 +36,15 @@ def neis_first_row(client, headers):
 
 
 def test_defaults_when_nothing_is_saved(client, login_as):
-    """저장한 것이 없으면 기본값 — 이름 빈칸, Wee클래스, 2학기 9월 1일, 7교시, 내 값은 전문상담 · 전문상담교사, 보기는 가이드 값. 로그인 없이는 401"""
     me = login_as("test@school.kr")
     got = settings(client, me)
-    assert got["school"] == {"name": "", "wee": "Wee클래스", "second_term_from": "09-01", "periods": DEFAULT_PERIODS, "updated_at": None, "updated_by": None, "seal": None}   # seal: 직인 그림은 처음에 없다(F25-q)
+    assert got["school"] == {"name": "", "wee": "Wee클래스", "second_term_from": "09-01", "periods": DEFAULT_PERIODS, "updated_at": None, "updated_by": None, "seal": None}
     assert got["me"] == {"neis_category": "전문상담", "neis_affiliation": "전문상담교사"}
     assert got["options"] == {"category": ["전문상담", "순회상담"], "wee": ["Wee클래스", "Wee센터"], "affiliation": ["전문상담교사", "전문상담사", "임상심리사"]}
     assert client.get("/api/settings").status_code == 401
 
 
 def test_school_settings_are_shared_and_logged(client, login_as, db):
-    """학교 설정은 한 줄(id 1) — 다른 상담사가 열어도 같고, 누가 언제 고쳤는지 남는다. 이름은 양끝 공백을 뗀다. 접속기록 edit_settings"""
     me = login_as("test@school.kr")
     saved = put_school(client, me, {**SCHOOL, "name": "  이음중학교 "})
     assert saved.status_code == 200, saved.text
@@ -66,7 +62,6 @@ def test_school_settings_are_shared_and_logged(client, login_as, db):
 
 
 def test_bad_school_values_are_422(client, login_as):
-    """달력에 없는 날 · 1학기 안의 2학기 시작일 · 교시 거꾸로 · 11교시 · 보기 밖의 Wee · 틀린 시각 모양은 422 — 저장되지 않는다"""
     me = login_as("test@school.kr")
     for body, words in [
         ({**SCHOOL, "second_term_from": "02-30"}, "달력에 없는"),
@@ -86,12 +81,11 @@ def test_bad_school_values_are_422(client, login_as):
 
 
 def test_my_values_and_school_wee_go_into_the_neis_file(client, login_as):
-    """나이스 파일의 상담분류 · 상담사소속은 내 값(다른 상담사는 그대로 기본값), Wee설치여부는 학교 설정. 보기 밖의 상담분류 · 빈 소속은 422"""
     me = login_as("test@school.kr")
     case_id = case_of(client, me, "2-1-07")["latest_case"]["id"]
     note(client, me, case_id, "2026-09-01T14:00:00")
     first = neis_first_row(client, me)
-    assert (first[0], first[1], first[14]) == ("전문상담", "Wee클래스", "전문상담교사")   # 기본 — 가이드 p.129 예시
+    assert (first[0], first[1], first[14]) == ("전문상담", "Wee클래스", "전문상담교사")
 
     mine = client.put("/api/settings/me", json={"neis_category": "순회상담", "neis_affiliation": " 전문상담사 "}, headers=me)
     assert mine.status_code == 200 and mine.json()["me"] == {"neis_category": "순회상담", "neis_affiliation": "전문상담사"}
@@ -102,11 +96,10 @@ def test_my_values_and_school_wee_go_into_the_neis_file(client, login_as):
     assert settings(client, other)["me"] == {"neis_category": "전문상담", "neis_affiliation": "전문상담교사"}
     assert client.put("/api/settings/me", json={"neis_category": "Wee클래스", "neis_affiliation": "전문상담사"}, headers=me).status_code == 422
     assert client.put("/api/settings/me", json={"neis_category": "전문상담", "neis_affiliation": " "}, headers=me).status_code == 422
-    assert client.post("/api/exports/neis/file", json={"start": "2026-09-01", "end": "2026-09-30", "values": {"category": "전문상담"}}, headers=me).status_code == 200   # 옛 화면이 보내던 값은 무시
+    assert client.post("/api/exports/neis/file", json={"start": "2026-09-01", "end": "2026-09-30", "values": {"category": "전문상담"}}, headers=me).status_code == 200
 
 
 def test_ledger_seat_carries_the_school_name(client, login_as):
-    """대장의 '(학교)-학년-반' — 학교 이름이 비어 있으면 '2-1', 있으면 '이음중학교-2-1'(화면 줄과 엑셀이 같다)"""
     me = login_as("test@school.kr")
     case_id = case_of(client, me, "2-1-07")["latest_case"]["id"]
     note(client, me, case_id, "2026-09-01T14:00:00")
@@ -116,4 +109,4 @@ def test_ledger_seat_carries_the_school_name(client, login_as):
     rows = client.get("/api/exports/ledger", params={"start": "2026-09-01", "end": "2026-09-30"}, headers=me).json()["rows"]
     assert [row["seat"] for row in rows] == ["이음중학교-2-1"]
     sheet = load_workbook(BytesIO(client.post("/api/exports/ledger/file", json={"start": "2026-09-01", "end": "2026-09-30"}, headers=me).content)).active
-    assert [cell.value for cell in sheet[4]][3] == "이음중학교-2-1"   # 1 제목 · 2 빈 줄 · 3 열 이름 · 4 첫 줄
+    assert [cell.value for cell in sheet[4]][3] == "이음중학교-2-1"

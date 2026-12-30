@@ -1,15 +1,14 @@
-"""문서 양식 (F9-b-④, 결정 77): 상담관리대장 · 학생별 상담기록 · 상담 사실 확인서의 칸을 상담사가 화면에서 고친다 — 교육청 · 학교마다 양식이 달라서(사용자 2026-11-04).
+"""문서 양식. 상담관리대장, 학생별 상담기록, 상담 사실 확인서의 칸을 화면에서 고친다.
 
-기본값은 공식 양식 그대로(결정 75): 대장은 가이드 p.80, 상담기록은 가이드 p.130 [서식 4], 확인서는 17개 시도교육청 공동 매뉴얼 [2-Ⅱ-8].
-고친 양식만 form_templates 표에 문서마다 한 줄, 학교 공용(누가 언제). '기본 양식으로'는 그 줄을 지운다 — 기본과 똑같이 저장해도 지운다.
-나이스 업로드 파일은 나이스가 칸을 정하므로 양식이 없다.
+교육청과 학교마다 양식이 달라서 칸의 이름과 순서, 표시 여부를 바꿀 수 있게 했다.
+고친 양식만 form_templates에 저장하고, 없으면 공식 서식을 쓴다.
 
-양식(spec)의 모양 — 화면 · 엑셀 · 저장이 같은 것을 본다:
-  {"title": 문서 제목,
-   "groups": [{"key": 묶음 키, "label": 묶음 제목(None = 찍지 않는다),
-               "fields": [{"source": 자료 키 | None(직접 적는 빈 칸), "label": 칸 이름, "show": 보임, "over": 윗줄 묶음 이름 | None}]}],
-   "texts": {문구 키: 문구}}
-자료 키(SOURCES)는 문서마다 정해져 있다 — 상담사는 이름 · 순서 · 보임을 바꾸고 빈 칸을 더할 뿐, 코드가 채울 줄 모르는 칸은 만들 수 없다.
+양식(spec)의 모양:
+
+{"title": 문서 제목,
+ "groups": [{"key": 묶음 키, "label": 묶음 제목 또는 None,
+             "fields": [{"source": 자료 키 또는 None(직접 적는 칸), "label": 칸 이름, "show": 표시 여부, "over": 윗줄 제목 또는 None}]}],
+ "texts": {문구 키: 문구}}
 """
 import json
 from dataclasses import dataclass
@@ -23,26 +22,26 @@ from ..models import Counselor, FormTemplate
 @dataclass(frozen=True)
 class Source:
     key: str
-    label: str                 # 공식 양식의 항목 이름 — 기본값(이름을 바꾸면 편집 화면이 괄호로 보여 준다)
-    show: bool = True          # 기본 양식에 보이는가(False = '더 보일 수 있는 칸')
-    over: str | None = None    # 대장의 윗줄 묶음(내담자 · 상담주제)
-    wide: bool = False         # 상담기록: 한 줄을 다 쓰는 칸
+    label: str
+    show: bool = True  # False면 기본 양식에서는 숨긴다
+    over: str | None = None  # 대장의 윗줄 제목
+    wide: bool = False  # 상담기록에서 한 줄을 다 쓰는 칸
 
 
 @dataclass(frozen=True)
 class Group:
     key: str
-    label: str | None          # None = 묶음 제목을 찍지 않는다(대장 · 상담기록은 묶음이 하나)
+    label: str | None  # None이면 제목을 찍지 않는다
     sources: tuple[Source, ...]
 
 
 @dataclass(frozen=True)
 class Kind:
     title: str
-    basis: str                 # 공식 근거 — 편집 화면에 보인다
+    basis: str  # 근거가 되는 공식 서식
     groups: tuple[Group, ...]
-    texts: dict[str, str]          # 문구 키 → 기본 문구
-    text_labels: dict[str, str]    # 문구 키 → 편집 화면의 이름
+    texts: dict[str, str]
+    text_labels: dict[str, str]
 
 
 KINDS: dict[str, Kind] = {
@@ -106,7 +105,7 @@ MAX_FIELDS = 24
 
 
 def default_spec(kind: str) -> dict:
-    """공식 양식 그대로의 spec"""
+    """기본 양식."""
     one = KINDS[kind]
     return {"title": one.title,
             "groups": [{"key": group.key, "label": group.label,
@@ -116,13 +115,12 @@ def default_spec(kind: str) -> dict:
 
 
 def sources_of(kind: str) -> dict[str, dict]:
-    """편집 화면이 쓸 자료 항목 — 키 → {label(기본 이름), group, wide}"""
+    """양식을 고칠 때 고를 수 있는 자료 항목."""
     return {s.key: {"label": s.label, "group": group.key, "wide": s.wide} for group in KINDS[kind].groups for s in group.sources}
 
 
 def check_spec(kind: str, spec: dict) -> dict:
-    """양식이 이 문서에 맞는지 — 묶음은 정해진 순서 그대로, 자료 키는 그 묶음의 것만 한 번씩, 보이는 칸이 하나는 있어야. 틀리면 ValueError(화면에 보일 문장).
-    윗줄 묶음(over)은 대장에만 있다. 문구는 정해진 키만 — 빠진 키는 기본 문구"""
+    """양식이 문서에 맞는지 확인한다. 맞지 않으면 ValueError."""
     one = KINDS[kind]
     groups = spec.get("groups") or []
     if [group.get("key") for group in groups] != [group.key for group in one.groups]:
@@ -161,7 +159,7 @@ def check_spec(kind: str, spec: dict) -> dict:
 
 
 def load_spec(db: Session, kind: str) -> tuple[dict, FormTemplate | None]:
-    """저장한 양식이 있으면 그것, 없으면 기본 양식"""
+    """저장한 양식. 없으면 기본 양식."""
     saved = db.query(FormTemplate).filter(FormTemplate.kind == kind).one_or_none()
     if saved is None:
         return default_spec(kind), None
@@ -169,7 +167,7 @@ def load_spec(db: Session, kind: str) -> tuple[dict, FormTemplate | None]:
 
 
 def form_out(db: Session, kind: str) -> dict:
-    """화면에 주는 양식 — spec과 함께 편집 화면이 쓸 자료 칸 설명 · 문구 이름 · 공식 근거 · 누가 언제"""
+    """화면에 보낼 양식과 편집에 필요한 설명."""
     spec, saved = load_spec(db, kind)
     return {"kind": kind, "spec": spec, "is_default": saved is None, "basis": KINDS[kind].basis,
             "updated_at": saved.updated_at if saved is not None else None,
@@ -178,7 +176,7 @@ def form_out(db: Session, kind: str) -> dict:
 
 
 def save_spec(db: Session, kind: str, spec: dict, counselor: Counselor) -> FormTemplate | None:
-    """고친 양식을 한 줄로(있으면 바꿔 쓴다). 기본 양식과 똑같으면 줄을 지운다(= 기본) — None"""
+    """양식을 저장한다. 기본 양식과 같으면 저장한 것을 지운다."""
     if spec == default_spec(kind):
         reset_spec(db, kind)
         return None
@@ -193,5 +191,5 @@ def save_spec(db: Session, kind: str, spec: dict, counselor: Counselor) -> FormT
 
 
 def reset_spec(db: Session, kind: str) -> bool:
-    """기본(공식) 양식으로 — 고친 줄을 지운다. 지운 줄이 있었으면 True"""
+    """기본 양식으로 되돌린다."""
     return db.query(FormTemplate).filter(FormTemplate.kind == kind).delete() > 0

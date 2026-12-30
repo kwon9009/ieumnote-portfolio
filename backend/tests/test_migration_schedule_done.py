@@ -1,4 +1,3 @@
-"""이행 d0e1f2a3b4c5 — 일정에 완료한 시각(done_at) 칸 (F1). 임시 DB에 alembic을 실제로 돌린다(개발 DB는 건드리지 않는다)."""
 import os
 import sqlite3
 import subprocess
@@ -6,7 +5,7 @@ import sys
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[1]
-BEFORE = "c9d0e1f2a3b4"  # 상담 동의 이행 (P5-6) — 바로 앞
+BEFORE = "c9d0e1f2a3b4"
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
@@ -21,7 +20,6 @@ def rows(db_path: Path, sql: str) -> list:
 
 
 def test_upgrade_adds_done_at_and_downgrade_keeps_the_items(tmp_path):
-    """기존 일정은 그대로(완료한 것도 done_at은 비어 있다), 되돌리면 칸만 빠지고 일정 · 상태는 남는다."""
     db = tmp_path / "schedule.db"
     assert alembic(db, "upgrade", BEFORE).returncode == 0
     with sqlite3.connect(db) as con:

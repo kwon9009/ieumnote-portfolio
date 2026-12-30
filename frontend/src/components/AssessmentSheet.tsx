@@ -2,9 +2,8 @@ import { Fragment } from "react"
 
 import type { SheetLayout } from "../types"
 
-// 인쇄용 검사지 (F8, 결정 29): 서버의 배치표(mm) 그대로 A4 한 장을 그린다 — 서버가 찍은 사진을 이 표대로 읽으므로 화면은 숫자를 바꾸지 않는다.
-// 귀퉁이 네 표식은 6×6 격자(검정 = 1)를 그대로 그린다. 검사 시작 화면이 인쇄에만 보이게 품고 있다(2026-11-04 리뷰: 새 탭 없이 바로 인쇄).
-// 학생을 고른 채 인쇄하면 이름 · 학년/반 · 날짜(실시일)가 채워지고, 안 골랐으면 빈칸(한 장을 복사해 반 전체에 쓴다). 머리글은 사진 인식과 무관하다(동그라미 · 표식만 읽는다)
+// 인쇄용 검사지. 서버가 준 배치표(mm)대로 A4 한 장을 그린다
+// 서버가 같은 배치표로 사진을 읽으므로 화면에서 위치나 크기를 바꾸면 안 된다
 export type SheetWho = { name: string; seat: string; date: string }
 type Props = { layout: SheetLayout; who: SheetWho | null }
 
@@ -30,10 +29,10 @@ function AssessmentSheet({ layout, who }: Props) {
       <p className="sheet-who">
         이름 {who ? <b>{who.name}</b> : "______________"}　　학년/반 {who ? <b>{who.seat}</b> : "________"}　　날짜 {who ? <b>{who.date}</b> : "______________"}
       </p>
-      <p className="sheet-instruction">{layout.instruction}</p>  {/* 표시 방법 한 문장까지 서버가 붙여 준다 — 줄 수를 서버가 세어 첫 문항 줄을 정하므로 (F18-d) */}
+      <p className="sheet-instruction">{layout.instruction}</p>  {/* 서버가 이 문구의 줄 수를 세어 첫 문항의 위치를 정한다 */}
 
       {layout.options.map((option) => (
-        <span key={option.value} className="sheet-option" style={{ left: `${option.x - 8.5}mm`, top: `${layout.header_top}mm`, height: `${layout.header_height}mm` }}>  {/* 높이는 서버가 가장 긴 보기 이름으로 잰다 (F18-e) */}
+        <span key={option.value} className="sheet-option" style={{ left: `${option.x - 8.5}mm`, top: `${layout.header_top}mm`, height: `${layout.header_height}mm` }}>  {/* 높이는 서버가 가장 긴 보기 이름에 맞춰 계산한다 */}
           <b>{option.value}</b>
           {option.label}
         </span>

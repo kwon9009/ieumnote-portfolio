@@ -1,4 +1,3 @@
-"""실적 내보내기 ② (F9-b-②): 상담관리대장(줄 · 일시 글자 · 제목 · 엑셀 · 이름 가리기 · 결재 올림) — 가이드 p.80 서식."""
 from datetime import date, datetime
 from io import BytesIO
 
@@ -30,10 +29,7 @@ def sheet_rows(content: bytes) -> list[list]:
     return [[cell.value for cell in row] for row in load_workbook(BytesIO(content)).active.iter_rows()]
 
 
-# ── 상담관리대장 ──────────────────────────────────────────
 def test_ledger_rows_are_my_counselling_notes_in_order_with_seat_topic_opinion_plan(client, login_as):
-    """기간의 내 상담일지 가운데 대분류 '상담'(학생 본인 · 보호자, 접수 전 기록 포함)이 일시순 연번으로. 학년-반 · 성명 · 고유번호 · 중분류 · 상담구분 · 상담의견(한 줄 또는 자동) · 조치계획(다음 계획).
-    교원 자문 · '기타' · 지운 일지 · 남의 일지는 없다(p.80 각주 — 대장은 대분류 '상담')"""
     me = login_as("test@school.kr")
     a07 = case_of(client, me, "2-1-07")
     first = note(client, me, a07["latest_case"]["id"], "2026-09-01T14:00:00", next_plan="수면 기록 확인")
@@ -54,8 +50,8 @@ def test_ledger_rows_are_my_counselling_notes_in_order_with_seat_topic_opinion_p
     assert (one["seat"], one["student_name"], one["group"], one["neis_type"], one["opinion"], one["plan"], one["title"]) == ("2-1", "강하루", "개인상담", "학업", "학업 관련 개인상담", "수면 기록 확인", None)
     assert one["case_id"] == a07["latest_case"]["id"] and one["student_id"] == a07["id"]
     assert (two["group"], two["neis_type"], two["opinion"], two["minutes"]) == ("학부모상담", "학생관련상담", "보호자와 통화, 수면 패턴 공유", 20)
-    assert (three["seat"], three["student_name"], three["group"]) == ("2-3", "정우주", "개인상담") and three["case_id"] is not None and three["case_no"].startswith("2026-")   # 케이스 없던 학생의 첫 학생 회기 — 상담이 시작되고 고유번호가 생긴다(결정 65)
-    assert len(rows) == 3 and {first["id"], guardian["id"], quick["id"]} and teacher["id"] != other_kind["id"]   # 교원 자문 · 기타 · 지운 일지는 세 줄에 없다
+    assert (three["seat"], three["student_name"], three["group"]) == ("2-3", "정우주", "개인상담") and three["case_id"] is not None and three["case_no"].startswith("2026-")
+    assert len(rows) == 3 and {first["id"], guardian["id"], quick["id"]} and teacher["id"] != other_kind["id"]
     assert ledger(client, login_as("other@school.kr"), "2026-09-01", "2026-09-30")["rows"] == []
 
 
@@ -68,7 +64,6 @@ def test_when_text_and_period_label():
 
 
 def test_ledger_file_has_title_header_and_hidden_names(client, login_as, db):
-    """엑셀: 1줄 제목 · 3줄 열 이름 · 4줄부터 줄. 이름 가리기면 내담자 칸에 자리만. 나이스 파일을 만들면 NEIS 상담제목이 채워진다. 접속기록 view_ledger · export_ledger"""
     me = login_as("test@school.kr")
     case_id = case_of(client, me, "2-1-07")["latest_case"]["id"]
     note(client, me, case_id, "2026-09-01T14:00:00", next_plan="다음 주 확인")
@@ -80,21 +75,21 @@ def test_ledger_file_has_title_header_and_hidden_names(client, login_as, db):
     lines = sheet_rows(response.content)
     assert lines[0][0] == "2026년 9월 상담관리대장" and lines[2] == LEDGER_COLUMNS
     assert lines[3] == [1, "2026.09.01.(화) 14:00~14:45", None, "2-1", "강하루", "개인상담", "학업", "학업 관련 개인상담", "다음 주 확인"]
-    assert client.post("/api/exports/neis/file", json={"start": "2026-09-01", "end": "2026-09-30"}, headers=me).status_code == 200   # 나이스 파일 → 제목이 생긴다
+    assert client.post("/api/exports/neis/file", json={"start": "2026-09-01", "end": "2026-09-30"}, headers=me).status_code == 200
     hidden = sheet_rows(client.post("/api/exports/ledger/file", json={"start": "2026-09-01", "end": "2026-09-30", "hide_names": True}, headers=me).content)
-    assert hidden[3][2] == "20260901_1" and hidden[3][3] == "2-1" and hidden[3][4] is None   # 이름 가리기 — 성명 칸만 비운다
+    assert hidden[3][2] == "20260901_1" and hidden[3][3] == "2-1" and hidden[3][4] is None
     empty = sheet_rows(client.post("/api/exports/ledger/file", json={"start": "2030-01-01", "end": "2030-01-31"}, headers=me).content)
-    assert len(empty) == 3   # 줄이 없어도 빈 대장
+    assert len(empty) == 3
     assert [row.action for row in db.query(AuditLog).filter(AuditLog.action.in_(("view_ledger", "export_ledger"))).order_by(AuditLog.id)] == ["view_ledger", "export_ledger", "export_ledger", "export_ledger"]
     assert client.get("/api/exports/ledger", params={"start": "2026-09-30", "end": "2026-09-01"}, headers=me).status_code == 422
-    assert client.get("/api/exports/ledger", params={"start": "2025-01-01", "end": "2026-09-01"}, headers=me).status_code == 422   # 1년 넘는 기간
+    assert client.get("/api/exports/ledger", params={"start": "2025-01-01", "end": "2026-09-01"}, headers=me).status_code == 422
 
 
 def test_ledger_submitted_marks_until_and_can_be_cleared(client, login_as, db):
     me = login_as("test@school.kr")
     assert client.post("/api/exports/ledger/submitted", json={"until": "2026-09-30"}, headers=me).json() == {"ledger_until": "2026-09-30"}
     assert ledger(client, me, "2026-10-01", "2026-10-31")["ledger_until"] == "2026-09-30"
-    assert ledger(client, login_as("other@school.kr"), "2026-10-01", "2026-10-31")["ledger_until"] is None   # 상담사마다
+    assert ledger(client, login_as("other@school.kr"), "2026-10-01", "2026-10-31")["ledger_until"] is None
     assert client.post("/api/exports/ledger/submitted", json={"until": None}, headers=me).json() == {"ledger_until": None}
     assert [row.detail for row in db.query(AuditLog).filter(AuditLog.action == "mark_ledger").order_by(AuditLog.id)] == ["2026-09-30", "지움"]
 
@@ -103,4 +98,4 @@ def test_ledger_requires_login(client):
     assert client.get("/api/exports/ledger", params={"start": "2026-09-01", "end": "2026-09-30"}).status_code == 401
     assert client.post("/api/exports/ledger/file", json={"start": "2026-09-01", "end": "2026-09-30"}).status_code == 401
     assert client.post("/api/exports/ledger/submitted", json={"until": None}).status_code == 401
-    assert client.get("/api/exports/crisis").status_code == 404   # 위기 학생 명단은 뺐다(결정 75 — 관심군 관리 양식을 구한 뒤)
+    assert client.get("/api/exports/crisis").status_code == 404

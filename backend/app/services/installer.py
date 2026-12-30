@@ -1,8 +1,7 @@
-"""화면 안에서 받기 (F16-b · F16-d, 결정 85 · 87): 상담사가 명령 프롬프트 · 올라마 없이 — 음성 인식 모델과 AI 모델을 학교 설정의 버튼으로.
+"""AI 모델과 음성 인식 모델 내려받기.
 
-작업은 서버 안의 스레드 하나(종류마다 하나)로 돌고, 화면은 /api/system/state를 2초마다 봐서 진행률 · 문장을 보인다. 결과 파일에 학생 정보는 없다.
-- 음성 인식: faster-whisper가 쓰는 허깅페이스 저장소를 STT_MODEL_DIR\\<이름> 에 받는다. 진행률은 받은 바이트 ÷ 대략 크기.
-- AI 모델: engine.LLM_MODELS 의 GGUF 파일을 STT_MODEL_DIR\\llm 에 받고(크기 · 머리 'GGUF' 대조), 고른 모델이 없으면 그것을 고르고 엔진을 켠다(services/engine)."""
+스레드에서 받고, 화면은 /api/system/state를 2초마다 불러 진행률을 보여 준다.
+"""
 import threading
 import time
 import urllib.request
@@ -13,12 +12,12 @@ from . import engine, llm
 
 
 class Job:
-    """한 작업의 상태 — 화면이 보는 것. 한 번에 하나만 돈다(같은 종류)"""
+    """내려받기 작업의 상태. 같은 종류는 한 번에 하나만 실행한다."""
 
     def __init__(self, kind: str) -> None:
         self.kind = kind
         self.running = False
-        self.progress: int | None = None   # 0~100, 모르면 None
+        self.progress: int | None = None  # 0~100, 모르면 None
         self.message = ""
         self.error = ""
         self.done = False
@@ -29,7 +28,7 @@ class Job:
         return {"running": self.running, "progress": self.progress, "message": self.message, "error": self.error, "done": self.done, "target": self.target}
 
     def start(self, target, *args) -> bool:
-        """스레드로 돌린다 — 이미 돌고 있으면 False"""
+        """스레드에서 실행한다. 이미 실행 중이면 False."""
         with self._lock:
             if self.running:
                 return False
@@ -42,7 +41,7 @@ class Job:
         try:
             target(self, *args)
             self.progress, self.done = 100, True
-        except Exception as error:   # 화면에 문장 한 줄 — 내용은 상담사가 할 일
+        except Exception as error:
             self.error = str(error)[:300] or "알 수 없는 오류"
             self.message = ""
         finally:
@@ -61,7 +60,7 @@ def folder_size(folder: Path) -> int:
 
 
 def download_file(url: str, target: Path, job: Job, *, span: tuple[int, int], label: str) -> Path:
-    """큰 파일을 받으며 진행률(span 구간) — 다 받은 뒤에 제 이름으로 옮긴다"""
+    """큰 파일을 받으며 진행률을 알린다."""
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_suffix(target.suffix + ".part")
     request = urllib.request.Request(url, headers={"User-Agent": "ieumnote-installer"})
@@ -83,7 +82,6 @@ def download_file(url: str, target: Path, job: Job, *, span: tuple[int, int], la
     return target
 
 
-# ── 음성 인식 ──
 def stt_selected() -> str:
     return engine.selected()["stt"] if engine.selected_file().is_file() else STT_MODEL
 
@@ -126,14 +124,13 @@ def start_stt_download(name: str | None = None) -> bool:
     return stt_job.start(stt_download, name or stt_selected())
 
 
-# ── AI 모델 · 엔진 ──
 def ai_state() -> dict:
     status = llm.status()
     return {**engine.state(), "ready": bool(status["available"]), "model": status.get("model") or "", "reason": status.get("reason"), "job": llm_job.snapshot()}
 
 
 def llm_download(job: Job, key: str, start_engine: bool = True) -> None:
-    """start_engine: 받은 뒤 고른 모델이면 엔진을 켠다(화면). 명령(model_cli)은 False — 서버가 켜질 때 켠다"""
+    """AI 모델을 받는다. start_engine이면 받은 뒤 엔진을 켠다."""
     row = engine.LLM_MODELS.get(key)
     if row is None:
         raise ValueError(f"다운로드할 수 있는 모델이 아닙니다: {key}")
@@ -159,7 +156,7 @@ def llm_download(job: Job, key: str, start_engine: bool = True) -> None:
     if start_engine and engine.selected()["llm"] == key and engine.selected()["engine_on"]:
         job.message += " AI 엔진을 켜는 중…"
         engine.start(key)
-        for _ in range(engine.LOAD_WAIT * 2):   # 켜질 때까지 작업을 '진행 중'으로 둔다 — 켜진 뒤에 '켜는 중'이 남지 않게. 엔진이 꺼지거나 못 켜도 끝낸다
+        for _ in range(engine.LOAD_WAIT * 2):  # 엔진이 켜질 때까지 진행 중으로 둔다
             if not engine.loading():
                 break
             time.sleep(0.5)

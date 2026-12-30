@@ -1,14 +1,11 @@
-"""나이스 내보내기 표시 (F9-b, 결정 39 · 56): session_notes · schedule_items에 상담제목(neis_title)과 올린 시각(neis_uploaded_at),
-counselors에 상담관리대장 '결재 올림'까지의 날짜(ledger_until).
+"""나이스 업로드 표시 칸 추가
 
-상담제목 '날짜_번호'(20261029_1)는 파일을 만들 때 한 번 매기고 고정한다(파일과 DB가 같은 번호). 올린 시각은 상담사가 '나이스에 올렸음'을 누를 때 —
-내려받기만으로는 찍지 않는다(업로드가 실패할 수 있다). 셋 다 평문: 번호 · 시각 · 날짜뿐이고 '아직 안 올린 줄'을 SQL로 걸러야 한다.
-값을 채우는 줄이 없으므로(새 칸은 전부 비어 있음) 키 검사 · 채우기가 없다. 없는 칸만 더해 다시 돌려도 안전하다.
+상담제목(neis_title), 올린 시각(neis_uploaded_at), 상담관리대장의 결재를 올린 날짜(ledger_until).
+상담제목은 파일을 만들 때 한 번 매기고 바꾸지 않는다.
 
 Revision ID: c9d8e7f6a5b4
 Revises: b8c7d6e5f4a3
 Create Date: 2026-11-03
-
 """
 from typing import Sequence, Union
 
@@ -23,15 +20,16 @@ depends_on: Union[str, Sequence[str], None] = None
 
 ADDED = {
     "session_notes": (
-        ("neis_title", sa.Column("neis_title", sa.String(length=12), nullable=True)),       # 나이스 상담제목 '20261029_1' — 파일을 만들 때 매김
-        ("neis_uploaded_at", sa.Column("neis_uploaded_at", sa.DateTime(), nullable=True)),  # '나이스에 올렸음'을 누른 시각
+        ("neis_title", sa.Column("neis_title", sa.String(length=12), nullable=True)),  # 예: 20261029_1
+        # 상담사가 업로드 완료로 표시한 시각
+        ("neis_uploaded_at", sa.Column("neis_uploaded_at", sa.DateTime(), nullable=True)),
     ),
     "schedule_items": (
         ("neis_title", sa.Column("neis_title", sa.String(length=12), nullable=True)),
         ("neis_uploaded_at", sa.Column("neis_uploaded_at", sa.DateTime(), nullable=True)),
     ),
     "counselors": (
-        ("ledger_until", sa.Column("ledger_until", sa.Date(), nullable=True)),              # 상담관리대장을 '결재 올림'한 기간의 끝 — 다음 대장은 그 다음 날부터
+        ("ledger_until", sa.Column("ledger_until", sa.Date(), nullable=True)),  # 결재를 올린 기간의 마지막 날
     ),
 }
 
@@ -49,7 +47,7 @@ def downgrade() -> None:
     conn = op.get_bind()
     for table, columns in ADDED.items():
         existing = {column["name"] for column in sa.inspect(conn).get_columns(table)}
-        with op.batch_alter_table(table) as batch:   # SQLite는 칸 지우기를 표 다시 만들기로 한다 (세 표 모두 AUTOINCREMENT가 아니다)
+        with op.batch_alter_table(table) as batch:  # SQLite는 칸을 지울 때도 테이블을 다시 만든다
             for name, _column in columns:
                 if name in existing:
                     batch.drop_column(name)

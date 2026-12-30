@@ -2,10 +2,9 @@ import { useState, type SubmitEvent } from "react"
 
 import { ApiError } from "../api"
 
-const SLOW_MS = 1000 // 이보다 오래 걸리면 꺼져 있던 서버가 켜지는 중이다
+const SLOW_MS = 1000 // 이보다 오래 걸리면 서버를 켜는 중이라고 알린다
 
-// 체험판에 들어가는 버튼 (trial.ts): 첫 화면(TrialPage)과 잠금 창(SessionExpired)이 같이 쓴다. enter는 토큰을 받고 화면을 여는 일이다.
-// 체험판 서버는 한동안 아무도 쓰지 않으면 꺼지고, 다음 방문자가 왔을 때 새로 켜진다. 그때는 10초 안팎이 걸리므로 멈춘 것으로 보이지 않게 켜는 중이라고 알린다
+// 체험판에 들어가는 버튼. 서버가 꺼져 있었으면 켜지는 데 10초쯤 걸린다
 function TrialDoor({ label, enter }: { label: string; enter: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
   const [slow, setSlow] = useState(false)

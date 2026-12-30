@@ -1,14 +1,7 @@
-"""첫 등록 · 상담사 계정 (F16, 결정 85) — 다른 상담 도구처럼 '설치하면 브라우저가 열리고 등록부터'.
+"""첫 등록과 상담사 계정 API.
 
-GET  /setup                      상담사가 하나도 없나(첫 등록 화면을 보일지) — 누구나
-POST /setup                      첫 상담사(관리자) + 학교 이름 — 상담사가 없을 때만(있으면 409). 응답에 복구 코드(DATA_KEY)를 한 번 싣는다
-GET  /counselors                 계정 목록 — 관리자만
-POST /counselors                 계정 더하기 — 관리자만
-POST /counselors/{id}/password   비밀번호 바꾸기 — 관리자만
-PUT  /counselors/me/password     내 비밀번호 바꾸기 — 지금 비밀번호가 맞아야
-PUT  /counselors/me/pin          잠금 해제 PIN 정하기 · 바꾸기(F20-b · F20-c, 결정 96) — 숫자 4~6자리. 처음 정할 때는 계정 비밀번호, 바꿀 때는 지금 PIN(잊었으면 계정 비밀번호)
-POST /counselors/me/pin/remove   PIN 없애기 — 지금 PIN(잊었으면 계정 비밀번호). 잠금은 다시 비밀번호로만
-비밀번호 원문은 어디에도 남기지 않는다(접속기록엔 누가 · 무엇만). 첫 등록은 상담사가 0명일 때만 열리므로 설치 직후 한 번뿐이다."""
+첫 등록은 상담사가 한 명도 없을 때만 열리고, 응답에 복구 코드(DATA_KEY)를 한 번 보여 준다.
+"""
 import os
 from typing import Annotated
 
@@ -46,15 +39,16 @@ def read_setup(db: Annotated[Session, Depends(get_db)]):
 
 @router.post("/setup", response_model=SetupOut, status_code=status.HTTP_201_CREATED)
 def run_setup(body: SetupIn, db: Annotated[Session, Depends(get_db)]):
-    """첫 상담사(관리자)와 학교 이름. 상담사가 이미 있으면 409 — 설치 직후 한 번만 열리는 문."""
+    """첫 상담사(관리자)와 학교 이름을 등록한다. 이미 상담사가 있으면 409."""
     if not setup_needed(db):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 등록된 상담사가 있습니다. 로그인하세요.")
-    counselor = Counselor(email=body.email, name=body.name, role="admin", password_hash=hash_password(body.password), key_wrap=stored_for(body.password))   # 열쇠를 비밀번호로 싸 둔다(F16-c)
+    # DATA_KEY를 비밀번호로 감싸 저장한다
+    counselor = Counselor(email=body.email, name=body.name, role="admin", password_hash=hash_password(body.password), key_wrap=stored_for(body.password))
     db.add(counselor)
     db.flush()
     values = check_school({**school_values(db), "name": body.school_name})
     save_school(db, values, counselor)
-    profiles.rename_current(values["name"])   # 이 PC의 학교 목록에 등록한 이름이 보이게(F16-c)
+    profiles.rename_current(values["name"])
     db.add(AuditLog(counselor_id=None, action="create_counselor", target_type="counselor", target_id=counselor.id, detail="setup"))
     db.commit()
     return {"ok": True, "recovery_code": os.environ.get("DATA_KEY") or None}
@@ -84,7 +78,7 @@ def reset_password(counselor_id: int, body: PasswordIn, admin: Annotated[Counsel
     if counselor is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="상담사를 찾을 수 없습니다.")
     counselor.password_hash = hash_password(body.password)
-    counselor.key_wrap = stored_for(body.password)   # 열쇠를 새 비밀번호로 다시 싼다(F16-c)
+    counselor.key_wrap = stored_for(body.password)  # 비밀번호가 바뀌면 DATA_KEY도 다시 감싼다
     db.add(AuditLog(counselor_id=admin.id, action="reset_password", target_type="counselor", target_id=counselor.id, detail="admin"))
     db.commit()
 
@@ -94,16 +88,13 @@ def change_my_password(body: MyPasswordIn, counselor: Annotated[Counselor, Depen
     if not verify_password(body.current, counselor.password_hash):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="지금 비밀번호가 맞지 않습니다.")
     counselor.password_hash = hash_password(body.password)
-    counselor.key_wrap = stored_for(body.password)   # 열쇠를 새 비밀번호로 다시 싼다(F16-c)
+    counselor.key_wrap = stored_for(body.password)
     db.add(AuditLog(counselor_id=counselor.id, action="reset_password", target_type="counselor", target_id=counselor.id, detail="self"))
     db.commit()
 
 
 def check_pin_owner(counselor: Counselor, current: str) -> None:
-    """PIN을 정하거나 바꾸거나 없앨 때의 본인 확인 (F20-c, 결정 96): PIN이 있으면 지금 PIN, 없으면(처음 정할 때) 계정 비밀번호.
-    PIN을 잊었을 때를 위해 계정 비밀번호는 언제나 받는다. 지금 PIN을 PIN_MAX_FAILURES번 틀리면 LOGIN_LOCK_MINUTES분 동안 계정 비밀번호만 받는다 —
-    열어 둔 화면에서 네 자리 숫자를 차례로 넣어 지금 PIN을 알아내지 못하게(core/pin_guard). 처음 정할 때 비밀번호를 묻는 까닭도 같다:
-    잠깐 비운 자리에서 남이 제 PIN을 심어 두고 나중에 잠긴 화면을 그 PIN으로 열지 못하게."""
+    """PIN을 바꾸기 전에 본인인지 확인한다. 지금 PIN이나 계정 비밀번호가 맞아야 한다."""
     key = f"change:{counselor.id}"
     if verify_password(current, counselor.password_hash):
         pin_guard.clear(key)
@@ -123,8 +114,10 @@ def check_pin_owner(counselor: Counselor, current: str) -> None:
 
 @router.put("/counselors/me/pin", status_code=status.HTTP_204_NO_CONTENT)
 def set_my_pin(body: MyPinIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
-    """잠금 해제 PIN 정하기 · 바꾸기 (F20-b · F20-c, 결정 96): 숫자 4~6자리. 본인 확인은 check_pin_owner — 처음엔 계정 비밀번호, 그 뒤로는 지금 PIN.
-    PIN 원문은 남기지 않는다(비밀번호와 같은 해시). PIN은 잠근 그 브라우저의 잠금 표와 함께만 통하니(routers/auth.unlock) 비밀번호를 대신하지 않는다."""
+    """잠금 해제 PIN을 정하거나 바꾼다(숫자 4~6자리).
+
+    PIN은 화면을 잠근 브라우저의 잠금 토큰과 함께 써야 하므로 비밀번호를 대신하지 못한다.
+    """
     check_pin_owner(counselor, body.current)
     problem = pin_problem(body.pin)
     if problem is not None:
@@ -136,7 +129,7 @@ def set_my_pin(body: MyPinIn, counselor: Annotated[Counselor, Depends(get_curren
 
 @router.post("/counselors/me/pin/remove", status_code=status.HTTP_204_NO_CONTENT)
 def remove_my_pin(body: PinCurrentIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
-    """PIN 없애기 — 잠금은 다시 비밀번호로만 풀린다. 지금 PIN(잊었으면 계정 비밀번호)이 맞아야 한다."""
+    """PIN을 없앤다. 그 뒤로는 비밀번호로만 잠금을 풀 수 있다."""
     if counselor.pin_hash is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="삭제할 PIN이 없습니다.")
     check_pin_owner(counselor, body.current)

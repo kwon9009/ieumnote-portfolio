@@ -8,19 +8,16 @@ import { loadSettings, setSettings, useSettings } from "../settings"
 import { TRIAL } from "../trial"
 import type { AssistantStatus, BackupsOut, CounselorRow, JobState, ModelRow, SchoolRow, SettingsOut, SystemState } from "../types"
 
-// 설정과 내 정보 (F22-e, 결정 103): 한 화면에 늘어놓던 구역을 둘로 갈랐다. 왼쪽 메뉴의 '설정'(scope="school")은 학교 전체의 것(학교, 상담사 계정, AI 도우미, 설치형의 음성 인식과 백업과 이 PC의 학교),
-// 이름 버튼의 '내 정보'(scope="me")는 나에게만 해당하는 것(나이스 값, 비밀번호, 잠금 PIN)이다. 설정은 왼쪽에 구역 목록, 오른쪽에 고른 구역 하나를 보이고, 내 정보는 셋을 한 화면에 모두 보인다.
-// 학교 구역(F14-a, 결정 78)의 값(학교 이름, Wee 설치, 2학기 시작일, 교시 시각)은 학교 공용이라 다른 상담사에게도 같다.
-// 내 나이스 값(상담분류, 상담사소속)은 내 나이스 파일에만 들어간다. 구역마다 따로 저장한다. 보기 값은 서버가 준다(가이드 p.129, 결정 75).
-// 전에 브라우저가 기억하던 값(나이스 값 셋, 확인서의 학교 이름)이 여기로 와서 PC를 바꿔도 같다
-const MONTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] // 2학기 시작은 1학기(3월 1일) 뒤 — 3월 2일부터 12월 31일 사이
+// '설정'(scope="school")과 '내 정보'(scope="me")가 함께 쓰는 화면
+// 설정은 왼쪽 목록에서 고른 구역 하나를 보여 주고, 내 정보는 양식 셋을 모두 보여 준다. 저장은 구역마다 따로 한다
+// 1학기는 3월 1일에 시작하므로 2학기는 3월 2일부터 12월 31일 사이
+const MONTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 const MAX_PERIODS = 10
 const two = (n: number) => String(n).padStart(2, "0")
 const BRIEF_MS = 5000
 
-// 저장한 뒤의 '저장했습니다.'는 5초 떴다가 사라진다 (F22-g, 요구 사항 2026-11-14): 저장한 지 오래된 화면에 글이 남아 있지 않게.
-// 잠깐 뜨는 알림(components/Toast.tsx)과 같은 시간이다. 읽고 따라 해야 하는 긴 안내(계정을 만든 뒤, 백업 파일을 받은 뒤)는 지우지 않는다
+// '저장했습니다.'를 5초 동안만 보여 준다
 function useBrief(on: boolean, set: (next: boolean) => void) {
     useEffect(() => {
         if (!on) {
@@ -31,7 +28,7 @@ function useBrief(on: boolean, set: (next: boolean) => void) {
     }, [on, set])
 }
 
-// 받기 · 설치 작업의 진행(F16-b): 도는 동안 막대와 문장, 끝나면 문장, 못 하면 점토색 한 줄
+// 다운로드와 설치 작업의 진행 상황
 function Progress({ job }: { job: JobState }) {
     if (job.running) return <p className="settings-progress"><progress value={job.progress ?? undefined} max={100} /> <span className="muted">{job.message}</span></p>
     if (job.error) return <p className="form-error">{job.error}</p>
@@ -39,15 +36,12 @@ function Progress({ job }: { job: JobState }) {
     return null
 }
 
-// 모델 목록 한 표(F16-d): 받기 · 이 모델 쓰기 · 삭제 — AI 모델과 음성 인식 모델이 같은 모양(다른 상담 도구의 경량 · 균형 · 고성능 자리)
-// 화면에 보이는 램(GB): 올림 (F20-d). 운영체제가 알려 주는 '쓸 수 있는 램'은 꽂힌 램보다 조금 작다(8GB PC가 7.4, 16GB가 15.8, 32GB가 31.3) —
-// 반올림하면 8GB PC가 7GB로 보이고 '램 8GB 이상' 모델에 '램 부족'이 잘못 붙는다
+// 운영체제가 알려 주는 램은 실제보다 조금 작다(8GB PC에서 7.4). 반올림하면 '램 부족'이 잘못 붙으므로 올림한다
 function ramShown(ramGb: number): number {
     return Math.ceil(ramGb)
 }
 
-// 모델 표: 받기 · 이 모델 쓰기 · 삭제는 상담사 누구나 (F20-c, 결정 97) — 그 PC를 쓰는 사람이 PC 사양에 맞게 고른다(다른 상담 도구도 사용자 선택).
-// ramGb: 이음노트가 도는 PC의 램 — 권장 램보다 모자란 줄에 '램 부족'을 붙인다(받기는 막지 않는다, 고르는 것은 쓰는 사람)
+// AI 모델과 음성 인식 모델의 목록. ramGb는 이음노트가 실행 중인 PC의 램이고, 부족해도 받을 수는 있다
 function ModelList({ models, job, ramGb, onDownload, onSelect, onRemove }: { models: ModelRow[]; job: JobState; ramGb: number | null; onDownload: (key: string) => void; onSelect: (key: string) => void; onRemove: (key: string) => void }) {
     return (
         <table className="settings-models">
@@ -59,7 +53,6 @@ function ModelList({ models, job, ramGb, onDownload, onSelect, onRemove }: { mod
                             {row.ready && row.selected && <span className="muted">쓰는 중</span>}
                             {row.ready && !row.selected && <button type="button" className="line-button" onClick={() => onSelect(row.key)}>이 모델 쓰기</button>}
                             {!row.ready && job.running && job.target === row.key && <span className="muted">다운로드 중…</span>}
-                            {/* 줄마다 되풀이되는 버튼은 테두리 버튼 (F22-e): 색을 채운 버튼은 한 화면에 하나만 둔다 */}
                             {!row.ready && !(job.running && job.target === row.key) && <button type="button" className="line-button" disabled={job.running} onClick={() => onDownload(row.key)}>다운로드</button>}
                         </td>
                         <td>{row.ready && !row.selected && <button type="button" className="link-button" onClick={() => onRemove(row.key)}>삭제</button>}</td>
@@ -70,7 +63,7 @@ function ModelList({ models, job, ramGb, onDownload, onSelect, onRemove }: { mod
     )
 }
 
-// 교시를 더할 때의 시각: 마지막 교시 55분 뒤(수업 45분 + 쉬는 시간 10분 꼴), 밤 11시 59분을 넘지 않게
+// 마지막 교시의 55분 뒤(수업 45분, 쉬는 시간 10분). 23:59를 넘지 않는다
 function nextClock(last: string): string {
     const total = Math.min(Number(last.slice(0, 2)) * 60 + Number(last.slice(3, 5)) + 55, 23 * 60 + 59)
     return `${two(Math.floor(total / 60))}:${two(total % 60)}`
@@ -84,7 +77,8 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
     const settings = useSettings()
     const [searchParams, setSearchParams] = useSearchParams()
     const today = todayISO()
-    const [filled, setFilled] = useState<SettingsOut | null>(null) // 칸을 채운 설정 — 한 번만 채운다(적는 중에 서버 값으로 덮지 않게)
+    // 적는 중에 서버 값으로 덮지 않도록 한 번만 채운다
+    const [filled, setFilled] = useState<SettingsOut | null>(null)
     const [name, setName] = useState("")
     const [wee, setWee] = useState("")
     const [termMonth, setTermMonth] = useState(9)
@@ -100,11 +94,11 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
     const [meError, setMeError] = useState("")
     useBrief(schoolDone, setSchoolDone)
     useBrief(meDone, setMeDone)
-    const [ai, setAi] = useState<AssistantStatus | null>(null) // AI 도우미 연결 상태 (F13) — 보기만. 설정은 서버의 .env(LLM_URL · LLM_MODEL)
+    const [ai, setAi] = useState<AssistantStatus | null>(null) // 서버의 .env(LLM_URL, LLM_MODEL)에서 정한다
     useEffect(() => {
         getAssistantStatus().then(setAi).catch(() => setAi({ available: false, model: "", reason: "AI 도우미 상태를 불러오지 못했습니다.", label: null }))
     }, [])
-    // 상담사 계정 (F16): 관리자(첫 등록한 상담사)만 목록 · 추가 · 비밀번호 바꾸기. 모두 자기 비밀번호는 바꿀 수 있다
+    // 관리자만 상담사 계정을 관리한다
     const [isAdmin, setIsAdmin] = useState(false)
     const [rows, setRows] = useState<CounselorRow[]>([])
     const [newEmail, setNewEmail] = useState("")
@@ -118,10 +112,10 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
     const [mineAgain, setMineAgain] = useState("")
     const [mineDone, setMineDone] = useState("")
     const [mineError, setMineError] = useState("")
-    // 잠금 해제 PIN (F20-b · F20-c, 결정 96): 본인 확인 칸(지금 PIN, 처음엔 계정 비밀번호) + 새 PIN 둘 — 있으면 잠금 창이 PIN을 먼저 묻는다
+    // 본인 확인은 지금 PIN으로, PIN이 없으면 계정 비밀번호로 한다
     const [hasPin, setHasPin] = useState(false)
     const [pinCurrent, setPinCurrent] = useState("")
-    const [pinForgot, setPinForgot] = useState(false) // PIN을 잊었어요 — 본인 확인을 계정 비밀번호로
+    const [pinForgot, setPinForgot] = useState(false) // PIN을 잊었으면 계정 비밀번호로 확인한다
     const [pinNew, setPinNew] = useState("")
     const [pinAgain, setPinAgain] = useState("")
     const [pinDone, setPinDone] = useState("")
@@ -134,7 +128,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
         }).catch(() => undefined)
     }, [])
 
-    // 이 PC의 이음노트 (F16-b): 설치형이면 학교 바꾸기 · 새 학교 · 복구 코드 · 교내망 · 모델 받기 · AI 도우미 설치. 작업이 도는 동안 2초마다 상태를 본다
+    // 설치형에서만 받는다. 작업이 도는 동안 2초마다 다시 묻는다
     const [sys, setSys] = useState<SystemState | null>(null)
     const [schools, setSchools] = useState<SchoolRow[]>([])
     const [recoveryCode, setRecoveryCode] = useState("")
@@ -154,13 +148,13 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
         if (sys?.installed && isAdmin) listSchools().then(setSchools).catch(() => undefined)
     }, [sys?.installed, isAdmin])
     const aiReady = Boolean(sys?.ai.ready)
-    // 모델이 도는 PC를 부르는 말 (F20-c): 이 화면을 그 PC에서 열었으면 '이 PC', 교내망 · 시연 서버처럼 다른 기기에서 열었으면 '이음노트를 켠 PC'
+    // 교내망의 다른 기기에서 열었으면 '이 PC'가 아니다
     const pcName = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) ? "이 PC" : "이음노트를 켠 PC"
     useEffect(() => {
-        if (sys) getAssistantStatus().then(setAi).catch(() => undefined)   // 모델을 받거나 엔진을 켜고 끄면 연결 줄도 새로
+        // 모델이나 엔진이 바뀌면 연결 상태도 다시 확인한다
+        if (sys) getAssistantStatus().then(setAi).catch(() => undefined)
     }, [aiReady, sys?.ai.running, sys?.ai.loading])
 
-    // 백업 (F16-c, 결정 86): 폴더(USB) · 자동 백업 목록 · 지금 백업 · 파일 내보내기 · 백업에서 가져오기(파일 + 이메일 + 비밀번호 → 새 학교)
     const [backups, setBackups] = useState<BackupsOut | null>(null)
     const [drive, setDrive] = useState("")
     const [backupDone, setBackupDone] = useState("")
@@ -222,7 +216,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
     }
 
     async function refreshSys() {
-        try { setSys(await getSystemState()) } catch { /* 다음 폴링이 받는다 */ }
+        try { setSys(await getSystemState()) } catch { /* 다음 폴링에서 다시 받는다 */ }
     }
 
     async function llmDownload(key: string) {
@@ -321,7 +315,6 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
         }
     }
 
-    // 본인 확인 칸 (F20-c): PIN이 있으면 지금 PIN, 없으면(처음 정할 때) 계정 비밀번호. PIN을 잊었으면 'PIN을 잊었어요'로 계정 비밀번호 칸으로 바꾼다
     const pinByPassword = !hasPin || pinForgot
 
     async function savePin(event: SubmitEvent<HTMLFormElement>) {
@@ -377,7 +370,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
     }
 
     useEffect(() => {
-        loadSettings(true) // 열 때 새로 받는다 — 다른 PC · 다른 상담사가 고친 값
+        loadSettings(true) // 다른 PC에서 고쳤을 수 있어 새로 받는다
     }, [])
 
     useEffect(() => {
@@ -420,7 +413,8 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
         try {
             setSettings(await saveSchoolSettings({ name, wee, second_term_from: `${two(termMonth)}-${two(termDay)}`, periods }))
             setSchoolDone(true)
-            if (sys?.installed && isAdmin) listSchools().then(setSchools).catch(() => undefined)   // 학교 이름이 목록에도 보인다
+            // 학교 이름은 학교 목록에도 보인다
+            if (sys?.installed && isAdmin) listSchools().then(setSchools).catch(() => undefined)
         } catch (err) {
             setSchoolError(failText(err))
         } finally {
@@ -446,14 +440,14 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
         }
     }
 
-    // 구역 (F22-e): '설정'은 학교 전체의 것, '내 정보'는 나에게만 해당하는 것. 설정은 왼쪽 목록에서 고른 구역 하나만 그린다. 고른 구역은 주소(?s=)에 남아 새로 고쳐도 그대로다.
-    // 내 정보는 구역이 작은 양식 셋뿐이라 목록 없이 한 화면에 위에서 아래로 모두 보인다
-    // 권한이나 설치 방식에 따라 없는 구역은 목록에도 없다(상담사 계정은 관리자만, 음성 인식과 백업과 이 PC의 학교는 설치형만)
+    // [키, 이름]. 권한과 설치 방식에 따라 없는 구역은 목록에서도 뺀다
+    // 고른 구역은 주소(?s=)에 남는다
     const sections: [string, string][] = scope === "me"
-        ? [["neis", "나이스 값"], ...(TRIAL ? [] : [["password", "비밀번호"], ["pin", "잠금 PIN"]] as [string, string][])]   // 체험판은 모두가 같은 계정이라 비밀번호와 PIN을 바꾸지 않는다
+        // 체험판은 모두 같은 계정을 쓰므로 비밀번호와 PIN을 바꿀 수 없다
+        ? [["neis", "나이스 값"], ...(TRIAL ? [] : [["password", "비밀번호"], ["pin", "잠금 PIN"]] as [string, string][])]
         : [
             ["school", "학교"],
-            ["seal", "직인"],   // 서류의 직인 그림 (F25-q, 결정 157). 학교 공용이라 학교 구역 바로 아래에 둔다
+            ["seal", "직인"],
             ...(isAdmin ? [["accounts", "상담사 계정"] as [string, string]] : []),
             ["ai", "AI 도우미"],
             ...(sys?.installed ? [["stt", "음성 인식"] as [string, string]] : []),
@@ -462,13 +456,11 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
     const wanted = searchParams.get("s")
     const section = sections.some(([key]) => key === wanted) ? wanted : sections[0][0]
     const stacked = scope === "me"
-    const shown = (key: string) => sections.some(([one]) => one === key) && (stacked || section === key)  // 이 화면의 구역일 때만 그린다
-    // 학교 구역의 저장 버튼 줄
+    const shown = (key: string) => sections.some(([one]) => one === key) && (stacked || section === key)
     const schoolActions = (
         <>
             <div className="settings-actions">
                 <button type="submit" className="fill-button" disabled={schoolBusy}>저장</button>
-                {/* '최근 수정'이 버튼 바로 옆 제자리에 있고 시각만 바뀐다. '저장했습니다.'는 그 오른쪽에 잠깐 뜬다 (F22-g): 전엔 글이 사이에 끼어 '최근 수정'이 옆으로 밀렸다 */}
                 {settings?.school.updated_at && settings.school.updated_by && (
                     <span className="muted settings-updated">최근 수정: {settings.school.updated_by} {dayText(settings.school.updated_at, today)} {clockText(settings.school.updated_at)}</span>
                 )}
@@ -492,7 +484,6 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
                 <p className="muted">불러오는 중…</p>
             ) : (
                 <div className="settings-layout">
-                    {/* 구역 목록 (F22-e): 한 번에 구역 하나만 본다. 전엔 구역을 모두 한 화면에 늘어놓아, 넓은 모니터에서 크기가 제각각인 상자가 흩어져 보였다 */}
                     {!stacked && (
                     <nav className="settings-nav" aria-label="설정 구역">
                         {sections.map(([key, label]) => (
@@ -529,7 +520,6 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
                                 </span>
                             </label>
                         </div>
-                        {/* 교시는 위에서 아래로 한 줄에 하나씩 (F22-e, 요구 사항 2026-11-13): 시간표처럼 읽힌다 */}
                         <h4 className="settings-sub">교시</h4>
                         <div className="period-list" role="group" aria-label="교시">
                             {periods.map((clock, index) => (
@@ -576,7 +566,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
                         <p className={ai === null ? "muted" : ai.available ? "settings-ai-ok" : "form-error"} data-available={ai?.available}>
                             {ai === null ? "확인 중…" : ai.available ? `연결됨: ${ai.label ? `${ai.label} 모델` : ai.model}. 일지 초안과 축어록 요약을 이 PC 안에서 만듭니다. 학생 이름은 보내지 않습니다.` : ai.reason}
                         </p>
-                        {sys?.ai.bundled && (   /* 내장 엔진이 있으면 — 설치형 PC와 시연 서버(F17). 모델 받기 · 바꾸기 · 엔진 켜기는 상담사 누구나(F20-c, 결정 97) */
+                        {sys?.ai.bundled && (   /* 설치형 PC와 시연 서버 */
                             <>
                                 <p className="muted settings-ram">모델은 {pcName}에만 다운로드하고 그 안에서만 돕니다. 램이 넉넉할수록 큰 모델이 정확합니다.{sys.ram_gb !== null && ` ${pcName}의 램은 ${ramShown(sys.ram_gb)}GB입니다.`}</p>
                                 <ModelList models={sys.ai.models} job={sys.ai.job} ramGb={sys.ram_gb} onDownload={llmDownload} onSelect={llmSelect} onRemove={llmRemove} />
@@ -590,7 +580,7 @@ function SettingsPage({ scope }: { scope: "school" | "me" }) {
                         {jobError && <p className="form-error">{jobError}</p>}
                     </div>
                     )}
-                    {shown("stt") && sys?.installed && (   /* 음성 인식 모델도 상담사 누구나 (F20-c, 결정 97). 전에는 관리자의 '이 PC의 학교' 칸 안에 있었다 */
+                    {shown("stt") && sys?.installed && (
                         <div className="settings-block settings-stt-block">
                             <h3>음성 인식</h3>
                             <p className="muted settings-stt">{sys.stt.ready ? `${sys.stt.models.find((row) => row.key === sys.stt.selected)?.label ?? sys.stt.model} 모델을 씁니다. 축어록에서 바로 씁니다.` : `모델이 아직 없습니다. 축어록을 쓰려면 하나를 다운로드하세요(인터넷 필요).`}</p>

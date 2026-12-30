@@ -1,7 +1,6 @@
-"""class_sessions: 학급 실시(F7, 결정 73) — 한 반에 세션 코드 하나. assessment_runs.session_id로 그 세션에서 만든 실시를 잇는다.
+"""class_sessions 테이블 추가
 
-세션은 3시간짜리 임시 값이라 내릴 때 지운다(실시 · 응답은 assessment_runs에 그대로, session_id 칸만 빠진다).
-assessment_runs는 AUTOINCREMENT를 지켜야 한다(80721e58a67a) — 칸을 더할 땐 ALTER로, 뺄 땐 table_kwargs로.
+학급 실시. 세션에서 만든 실시는 assessment_runs.session_id로 연결한다.
 
 Revision ID: b8c7d6e5f4a3
 Revises: a9b8c7d6e5f4
@@ -34,7 +33,8 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(), server_default=sa.func.now(), nullable=False),
     )
     op.create_index("ix_class_sessions_code", "class_sessions", ["code"])
-    op.add_column("assessment_runs", sa.Column("session_id", sa.Integer(), nullable=True))  # ALTER ADD COLUMN — 표를 다시 만들지 않아 AUTOINCREMENT가 남는다
+    # 테이블을 다시 만들지 않으므로 AUTOINCREMENT가 유지된다
+    op.add_column("assessment_runs", sa.Column("session_id", sa.Integer(), nullable=True))
 
 
 def downgrade() -> None:

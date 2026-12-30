@@ -1,5 +1,3 @@
-"""F6 이행(a9b8c7d6e5f4): run_codes 표 — 올리면 생기고, 다시 올려도 안전하고, 내리면 사라지며(코드는 임시 값), 다시 올라간다.
-하위 프로세스 alembic(임시 DB · 무작위 비밀 — 앱의 기본 DB는 건드리지 않는다)."""
 import os
 import sqlite3
 import subprocess
@@ -9,7 +7,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "a9b8c7d6e5f4"
 PREVIOUS = "e8f9a0b1c2d3"
-HEAD = "a1b2c3d4e5f6"   # 코드의 head(F9-b neis_marks) — 새 이행을 더하면 여기도 바꾼다
+HEAD = "a1b2c3d4e5f6"
 COLUMNS = {"id", "run_id", "code", "key", "expires_at", "opened_at", "created_by", "created_at"}
 
 
@@ -40,11 +38,11 @@ def test_run_codes_table_comes_and_goes(tmp_path):
     with sqlite3.connect(db) as con:
         assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(THIS,)]
         assert any(row[1] == "ix_run_codes_code" for row in con.execute("PRAGMA index_list(run_codes)"))
-    assert alembic(db, "upgrade", THIS).returncode == 0 and "run_codes" in tables_of(db)  # 다시 돌려도 그대로
+    assert alembic(db, "upgrade", THIS).returncode == 0 and "run_codes" in tables_of(db)
 
     assert alembic(db, "downgrade", PREVIOUS).returncode == 0
     assert "run_codes" not in tables_of(db)
     assert alembic(db, "upgrade", "head").returncode == 0
     assert "run_codes" in tables_of(db)
     with sqlite3.connect(db) as con:
-        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(HEAD,)]  # head는 F7 이행(class_sessions)
+        assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(HEAD,)]

@@ -1,4 +1,3 @@
-"""상담사 계정 명령 (F14-b): add · list · reset — 하위 프로세스(임시 DB · 무작위 비밀, 앱의 기본 DB는 건드리지 않는다). 비밀번호는 환경변수로만, 명령줄 · 출력에 없다."""
 import os
 import secrets
 import sqlite3
@@ -39,4 +38,4 @@ def test_add_list_reset(tmp_path):
         rows = con.execute("SELECT email, name, role, password_hash FROM counselors").fetchall()
         assert len(rows) == 1 and rows[0][:3] == ("kim@school.kr", "김서연", "counselor") and rows[0][3].startswith("$argon2") and "second-pass" not in rows[0][3]
         assert con.execute("SELECT action, counselor_id, detail FROM audit_logs ORDER BY id").fetchall() == [("create_counselor", None, "cli"), ("reset_password", None, "cli")]
-    assert run(db, "app.counselor", "add", "--email", "x@y.kr", "--name", "x", "--password-env", "NOPE").returncode != 0   # 환경변수가 비면 거절(화면 입력은 시험하지 않는다)
+    assert run(db, "app.counselor", "add", "--email", "x@y.kr", "--name", "x", "--password-env", "NOPE").returncode != 0

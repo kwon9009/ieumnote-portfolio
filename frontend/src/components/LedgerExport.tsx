@@ -12,15 +12,12 @@ import { clockText, dateText } from "../format"
 import { pageCount } from "../paging"
 import type { FormField, FormOut, LedgerOut, LedgerRow } from "../types"
 
-// 상담관리대장 (F9-b-②, 결정 41 · 56 · 75): 「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.80 서식(예시) 그대로 —
-// 연번 · 상담 일시 · NEIS 상담현황 상담제목 · 내담자((학교)-학년-반 · 성명) · 상담주제(중분류 · 상담구분) · 상담의견 · 조치계획. 대분류 '상담'(개인상담 · 학부모상담)만.
-// 월 단위 결재 붙임이라 기간의 처음 값은 지난 달(기간 버튼과 날짜 칸은 PeriodPicker — 검사 결과 · 실적 집계와 같다. F24-a에서 '직접' 버튼을 없애고 날짜 칸을 늘 보이게 했다). 화면의 표가 곧 인쇄되는 장이고(가로 A4), 엑셀도 같은 줄. '이름 가리기'는 다른 사람에게 보여 줄 때만.
-// '결재 상신'(F24-a에서 '결재 올림'을 업무 말로 바꿨다. 서버의 이름은 ledger_until 그대로)은 이 기간의 끝 날짜를 표시해 두는 것 — 다음 대장이 어디서 시작하는지 잊지 않게. 학교 이름은 학교 설정(F14-a) — 서버가 '(학교)-학년-반'에 붙인다. 학기 기간도 설정의 2학기 시작일.
-// 칸은 양식(F9-b-④, FormEditor)을 따른다 — 이름 · 순서 · 보임 · 빈 칸 · 윗줄 묶음. 엑셀도 같은 양식(서버)
+// 상담관리대장. 「2025 위(Wee) 클래스 및 센터 운영 가이드」 80쪽의 서식을 따른다
+// '결재 상신'은 이번 대장의 끝 날짜를 저장해 두어 다음 대장을 어디서 시작할지 알려 준다
 const WEEKDAY = "일월화수목금토"
 const NOWRAP = new Set(["when", "title", "seat", "name", "group", "target", "method", "minutes", "case_no"])
 
-// '2026.10.29.(목) 14:00~14:45' — 서버의 when_text와 같은 꼴(가이드 예시 '2025.3.10.(월) 9:00~10:00')
+// "2026.10.29.(목) 14:00~14:45". 서버의 when_text와 같은 형식
 export function whenText(heldAt: string, minutes: number | null): string {
   const date = heldAt.slice(0, 10)
   const start = `${date.replace(/-/g, ".")}.(${WEEKDAY[new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))).getDay()]}) ${clockText(heldAt)}`
@@ -33,7 +30,7 @@ function clientLink(row: LedgerRow): string {
   return row.case_id !== null ? `/cases/${row.case_id}` : `/students/${row.student_id}`
 }
 
-// 자료 키 → 칸 글자(서버 ledger_cells와 같은 키). 직접 적는 빈 칸은 비워 둔다
+// 서버의 ledger_cells와 같은 키를 쓴다. 직접 적는 빈 칸은 빈 문자열
 function cellText(row: LedgerRow, source: string | null, hideNames: boolean): string {
   switch (source) {
     case "no": return String(row.no)
@@ -53,7 +50,7 @@ function cellText(row: LedgerRow, source: string | null, hideNames: boolean): st
   }
 }
 
-// 머리줄: 윗줄 묶음(over)이 같은 이웃 칸은 윗줄에 한 칸으로 묶이고(내담자 · 상담주제), 묶음이 없는 칸은 두 줄을 차지한다. 묶음이 하나도 없으면 한 줄
+// over가 같은 이웃 칸은 윗줄을 한 칸으로 합치고, over가 없는 칸은 두 줄을 차지한다
 type HeadCell = { label: string; span: number; rows: number }
 export function headerRows(fields: FormField[]): HeadCell[][] {
   if (!fields.some((field) => field.over)) return [fields.map((field) => ({ label: field.label, span: 1, rows: 1 }))]
@@ -69,10 +66,10 @@ export function headerRows(fields: FormField[]): HeadCell[][] {
   return [top, bottom]
 }
 
-const PAGE = 20 // 화면 한 쪽 (F20-c, 사용자 피드백 2026-11-10). 줄은 전부 그려 두고 다른 쪽의 줄은 숨긴다(data-offpage) — 인쇄 · 엑셀 · 연번은 대장 전체 그대로
+const PAGE = 20 // 화면 한 페이지의 줄 수. 인쇄와 엑셀에는 전부 들어간다
 
 function LedgerExport() {
-  const { today, range, picker } = usePeriod("last")   // 기간 버튼과 날짜 칸은 검사 결과 · 실적 집계와 같은 부품 (F9-c, F24-a)
+  const { today, range, picker } = usePeriod("last")
   const [hideNames, setHideNames] = useState(false)
   const [data, setData] = useState<LedgerOut | null>(null)
   const [form, setForm] = useState<FormOut | null>(null)
@@ -80,7 +77,7 @@ function LedgerExport() {
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
-  const [page, setPage] = useState(0) // 화면의 지금 쪽 (0부터). 기간을 바꾸면 첫 쪽으로
+  const [page, setPage] = useState(0) // 0부터. 기간을 바꾸면 처음으로
   const sheetTop = useRef<HTMLDivElement>(null)
 
   const rangeKey = `${range.start}|${range.end}`
@@ -126,7 +123,7 @@ function LedgerExport() {
 
   function changeForm(next: FormOut) {
     setForm(next)
-    setFormVersion((version) => version + 1)   // 제목이 바뀌었을 수 있다 — 대장을 다시 받는다
+    setFormVersion((version) => version + 1) // 제목이 바뀌었을 수 있어 대장을 다시 받는다
   }
 
   const fields = form?.spec.groups[0]?.fields.filter((field) => field.show) ?? []

@@ -1,6 +1,6 @@
-"""session_notes: 구분 칸 kind — student(학생 회기) · guardian(보호자 상담) (4-10, 결정 18)
+"""session_notes에 kind 추가
 
-보호자 통화도 일지로 남기되 회기로 세지 않는다. 기존 일지는 전부 학생 회기.
+student(학생 상담), guardian(보호자 상담). 보호자 상담은 회기로 세지 않는다.
 
 Revision ID: f6a7b8c9d0e1
 Revises: e5f6a7b8c9d0

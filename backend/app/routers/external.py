@@ -1,7 +1,6 @@
-"""외부 검사 결과 주소 (F10, ⑨): 밖에서 실시한 검사(MMPI-A처럼 문항을 전산에 넣을 수 없는 검사, Wee센터 심층평가)의 결과만 기록한다. 자기 학생만.
+"""외부 검사 결과 API.
 
-목록은 학생별 검사 이력(GET /api/students/{id}/runs의 external_results)에 함께 실린다 — 상담사는 '이 학생이 받은 검사 전부'를 한 표로 본다.
-검사지 · 문항 · 결과지 파일은 받지 않는다(결정 29 ④). 지우면 되살리지 못한다 — 접속기록에는 남는다.
+MMPI-A처럼 프로그램에 문항을 넣을 수 없는 검사나 외부 기관에서 받은 검사의 결과만 기록한다.
 """
 from datetime import date, datetime, time
 from typing import Annotated
@@ -17,11 +16,11 @@ from ..schemas.external import ExternalResultIn, ExternalResultOut
 
 router = APIRouter()
 
-EARLIEST_ADMINISTERED_ON = date(2000, 1, 1)  # 종이 실시일과 같은 하한 — 연도 오타를 잡는다
+EARLIEST_ADMINISTERED_ON = date(2000, 1, 1)
 
 
 def result_out(result: ExternalResult, recorder_name: str | None) -> dict:
-    """화면용 한 건. 점수는 {scale, value}로 — 예전 모양({scale, t})이 섞여 있어도 보이게."""
+    """화면에 보낼 결과. 예전에 저장한 {scale, t} 모양도 {scale, value}로 맞춘다."""
     scores = [{"scale": str(one.get("scale", "")), "value": str(one.get("value", one.get("t", "")))} for one in (result.scores or [])]
     return {
         "id": result.id,
@@ -46,7 +45,7 @@ def _check_date(administered_on: date) -> None:
 
 def _apply(result: ExternalResult, body: ExternalResultIn) -> None:
     result.test_name = body.test_name.strip()
-    result.administered_at = datetime.combine(body.administered_on, time.min)  # 날만 안다 — 00:00
+    result.administered_at = datetime.combine(body.administered_on, time.min)
     result.administered_by = (body.agency or "").strip() or None
     result.scores = [{"scale": one.scale.strip(), "value": one.value.strip()} for one in body.scores]
     result.summary = (body.summary or "").strip() or None
@@ -57,7 +56,7 @@ def get_my_result(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ) -> ExternalResult:
-    """'내 학생(또는 담당 없는 학생)의 외부 검사 결과'면 돌려준다. 없거나 남의 학생 것이면 똑같이 404."""
+    """내 학생이나 담당이 없는 학생의 외부 검사 결과면 돌려준다."""
     result = (
         db.query(ExternalResult)
         .join(Student, Student.id == ExternalResult.student_id)
@@ -77,13 +76,13 @@ def create_external_result(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """새로 적는다. 담당 없는 학생이면 적는 내가 담당이 된다 (결정 17)."""
+    """외부 검사 결과를 기록한다."""
     _check_date(body.administered_on)
     claim_student(db, student, counselor)
     result = ExternalResult(student_id=student.id, recorded_by=counselor.id)
     _apply(result, body)
     db.add(result)
-    db.flush()  # 번호를 받아 기록에 적는다
+    db.flush()
     db.add(AuditLog(counselor_id=counselor.id, action="create_result", target_type="result", target_id=result.id))
     db.commit()
     db.refresh(result)
@@ -97,7 +96,7 @@ def update_external_result(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """고친다 — 칸 전부를 다시 받는다 (양식 하나가 통째로 온다)."""
+    """외부 검사 결과를 고친다. 모든 칸을 다시 받는다."""
     _check_date(body.administered_on)
     _apply(result, body)
     db.add(AuditLog(counselor_id=counselor.id, action="update_result", target_type="result", target_id=result.id))
@@ -113,7 +112,7 @@ def delete_external_result(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """지운다. 되살리기는 없다 — 화면이 한 번 묻고, 접속기록에 남는다."""
+    """외부 검사 결과를 지운다."""
     db.add(AuditLog(counselor_id=counselor.id, action="delete_result", target_type="result", target_id=result.id))
     db.delete(result)
     db.commit()

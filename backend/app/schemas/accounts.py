@@ -1,4 +1,3 @@
-"""첫 등록 · 상담사 계정 (F16, 결정 85): 설치 직후 브라우저에서 첫 상담사를 등록하고, 그 뒤 계정은 학교 설정에서 관리자가 더한다."""
 import re
 from datetime import datetime
 from typing import Annotated, Literal
@@ -19,7 +18,7 @@ def check_email(value: str) -> str:
 
 
 class SetupStateOut(BaseModel):
-    needed: bool   # 상담사가 하나도 없다 — 첫 등록 화면으로
+    needed: bool
     school: str
 
 
@@ -37,7 +36,7 @@ class SetupIn(BaseModel):
 
 class SetupOut(BaseModel):
     ok: bool
-    recovery_code: str | None   # 설치형의 복구 코드(DATA_KEY) — 첫 등록 응답에 한 번만 싣는다
+    recovery_code: str | None  # 복구 코드(DATA_KEY). 첫 등록 응답에만 한 번 넣는다
 
 
 class CounselorRow(BaseModel):
@@ -73,19 +72,17 @@ PIN_SHAPE = re.compile(r"^[0-9]{4,6}$")
 
 
 def pin_problem(pin: str) -> str | None:
-    """잠금 해제 PIN의 모양 (결정 96): 숫자 4~6자리면 된다. 다른 규칙은 없다(F20-c, 요구 사항 2026-11-10: 상담사가 원하는 숫자로). 문제가 없으면 None.
-    검사는 주소에서 하고 문장을 그대로 422로 보낸다 — 화면이 칸 아래에 그 문장을 보이도록."""
+    """PIN이 4~6자리 숫자인지 확인한다. 문제가 없으면 None."""
     if not PIN_SHAPE.match(pin):
         return "PIN은 숫자 4자리에서 6자리입니다."
     return None
 
 
 class MyPinIn(BaseModel):
-    """내 PIN 정하기 · 바꾸기 (F20-c): current는 지금 PIN — PIN이 아직 없으면(처음 정할 때) 계정 비밀번호. PIN을 잊었으면 계정 비밀번호도 받는다."""
+    """처음 정할 때는 current에 계정 비밀번호를 보낸다. PIN을 잊었을 때도 비밀번호로 바꿀 수 있다."""
     current: str
     pin: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)]
 
 
 class PinCurrentIn(BaseModel):
-    """PIN 없애기 — 지금 PIN(잊었으면 계정 비밀번호)."""
     current: str

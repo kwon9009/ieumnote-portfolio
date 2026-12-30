@@ -1,5 +1,3 @@
-"""F7 이행(b8c7d6e5f4a3): class_sessions 표와 assessment_runs.session_id — 올리면 생기고, 다시 올려도 안전하고, 내리면 사라지며, assessment_runs의 AUTOINCREMENT는 지켜진다.
-하위 프로세스 alembic(임시 DB · 무작위 비밀 — 앱의 기본 DB는 건드리지 않는다)."""
 import os
 import sqlite3
 import subprocess
@@ -9,7 +7,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "b8c7d6e5f4a3"
 PREVIOUS = "a9b8c7d6e5f4"
-HEAD = "a1b2c3d4e5f6"   # 코드의 head(F9-b neis_marks) — 새 이행을 더하면 여기도 바꾼다
+HEAD = "a1b2c3d4e5f6"
 COLUMNS = {"id", "counselor_id", "assessment_id", "school_year", "grade", "class_no", "code", "expires_at", "closed_at", "created_at"}
 
 
@@ -43,10 +41,10 @@ def test_class_sessions_table_and_runs_column_come_and_go(tmp_path):
 
     assert done.returncode == 0, done.stderr
     assert "class_sessions" in tables_of(db) and columns_of(db, "class_sessions") == COLUMNS
-    assert "session_id" in columns_of(db, "assessment_runs") and runs_autoincrement(db)  # ALTER로 더해 AUTOINCREMENT가 남는다
+    assert "session_id" in columns_of(db, "assessment_runs") and runs_autoincrement(db)
     with sqlite3.connect(db) as con:
         assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(THIS,)]
-    assert alembic(db, "upgrade", THIS).returncode == 0  # 다시 돌려도 그대로
+    assert alembic(db, "upgrade", THIS).returncode == 0
 
     assert alembic(db, "downgrade", PREVIOUS).returncode == 0
     assert "class_sessions" not in tables_of(db) and "session_id" not in columns_of(db, "assessment_runs") and runs_autoincrement(db)

@@ -1,12 +1,11 @@
-"""이음노트 (F16-b, 결정 85): 바탕화면 아이콘이 여는 파일 — 창 없이 서버를 켜고 이음노트 창(Edge 앱 창)을 연다. 실행기 창은 없다.
+"""이음노트 실행 파일. 서버를 켜고 화면을 연다.
 
-하는 일: 켤 학교 고르기(current.json → 하나뿐이면 그것 → 없으면 '우리 학교'를 만든다) → 이행(alembic upgrade head) → 서버(uvicorn) → 창 열기.
-그 뒤엔 조용히 지킨다 — 창을 모두 닫으면 서버를 끄고 끝난다. 학교 설정에서 '이 학교로 변경' · '교내망에서 열기'를 누르면 서버가 restart.flag를 두고 꺼지고, 여기서 다시 켠다.
-켜진 채 아이콘을 또 누르면 창만 하나 더 연다. 오류는 윈도 메시지 상자 한 줄(server.log에 자세히).
+    python ieumnote.py [--no-window] [--port N]
 
-묶음의 맨 위 폴더에 놓인다(backend\\ · frontend\\dist · python\\ · ieumnote.py · ieumnote.ico). 저장소 안(deploy/windows/)에서 그대로 실행해도 된다(backend는 두 단계 위).
-학교 폴더 · 비밀키 · 복구 코드 · 가져오기는 backend/app/profiles.py(표준 라이브러리만)에 있고, 학교 설정 화면(routers/system)이 같은 모듈을 쓴다.
-명령줄: ieumnote.py [--no-window] [--port N]  (시험 · 서버만 켜 볼 때)"""
+마이그레이션을 먼저 실행하고, 화면은 Edge 앱 창으로 연다(Edge가 없으면 기본 브라우저).
+창을 모두 닫으면 서버도 끈다. 이미 켜져 있으면 창만 하나 더 연다.
+학교를 바꾸면 서버가 restart.flag를 남기고 꺼지고, 여기서 다시 켠다.
+"""
 import argparse
 import os
 import shutil
@@ -24,14 +23,15 @@ os.environ.setdefault("IEUMNOTE_ROOT", str(ROOT))
 sys.path.insert(0, str(ROOT / "backend"))
 from app import profiles  # noqa: E402  — 표준 라이브러리만 쓰는 모듈(비밀키 없이 들여온다)
 
-HEALTH_WAIT = 90   # 서버가 뜨기를 기다리는 초(처음엔 이행 · 모델 올리기로 느릴 수 있다)
+HEALTH_WAIT = 90  # 초. 처음에는 마이그레이션이 있어 오래 걸릴 수 있다
 IS_WINDOWS = sys.platform == "win32"
-QUIET = False      # --no-window(시험)면 메시지 상자 대신 표준 오류로
-STOP_TOKEN = __import__("secrets").token_urlsafe(24)   # 이 부팅의 서버를 곱게 끄는 비밀 — 환경변수로만 넘긴다
+QUIET = False  # --no-window면 메시지 상자 대신 stderr에 쓴다
+# 서버를 끌 때 보내는 토큰. 실행할 때마다 새로 만들고 환경변수로만 넘긴다
+STOP_TOKEN = __import__("secrets").token_urlsafe(24)
 
 
 def alert(text: str) -> None:
-    """실행기 창이 없으니 오류는 윈도 메시지 상자 한 줄로"""
+    """오류를 메시지 상자로 보여 준다."""
     if IS_WINDOWS and not QUIET:
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, text, "이음노트", 0x10)
@@ -39,12 +39,14 @@ def alert(text: str) -> None:
         print(text, file=sys.stderr)
 
 
-# ── 서버 ──
-_JOBS: list = []   # 잡 오브젝트 핸들 — 이 프로세스가 끝나면 닫히고, 묶인 서버가 같이 끝난다
+_JOBS: list = []  # 이 프로세스가 끝나면 핸들이 닫히면서 서버도 함께 끝난다
 
 
 def bind_job(process: subprocess.Popen):
-    """윈도 잡 오브젝트(KILL_ON_JOB_CLOSE)에 자식을 묶는다 — 부팅 파일이 콘솔 닫힘 · 강제 종료로 죽어도 서버가 남지 않게. 윈도가 아니면 None"""
+    """자식 프로세스를 잡 오브젝트(KILL_ON_JOB_CLOSE)에 넣는다.
+
+    이 프로그램이 강제로 종료돼도 서버가 남지 않는다. Windows가 아니면 None.
+    """
     if not IS_WINDOWS:
         return None
     import ctypes
@@ -63,8 +65,9 @@ def bind_job(process: subprocess.Popen):
         _fields_ = [("BasicLimitInformation", JobLimit), ("IoInfo", ctypes.c_uint64 * 6), ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
                     ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
     info = JobLimitEx()
-    info.BasicLimitInformation.LimitFlags = 0x2000   # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-    kernel.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))   # JobObjectExtendedLimitInformation
+    info.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    # JobObjectExtendedLimitInformation
+    kernel.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))
     kernel.AssignProcessToJobObject(job, int(process._handle))
     return job
 
@@ -78,10 +81,10 @@ def is_up(port: int) -> bool:
 
 
 def start_server(profile: profiles.Profile, port: int) -> subprocess.Popen:
-    """서버를 켜고 /api/health가 답할 때까지 기다린다. 켜기 전에 이행(alembic upgrade head) — 새 판을 깔아도 표가 따라온다."""
+    """마이그레이션을 실행하고 서버를 켠 뒤, /api/health가 응답할 때까지 기다린다."""
     env = profile.env()
     env["IEUMNOTE_PORT"] = str(port)
-    env["IEUMNOTE_STOP_TOKEN"] = STOP_TOKEN   # 창을 다 닫았을 때 /api/system/shutdown 으로 곱게 끄기 위한 비밀(이 부팅마다 새로)
+    env["IEUMNOTE_STOP_TOKEN"] = STOP_TOKEN
     done = profiles.run_backend(["-m", "alembic", "upgrade", "head"], env)
     if done.returncode != 0:
         raise RuntimeError("표를 맞추지 못했습니다(alembic): " + (done.stderr or done.stdout)[-800:])
@@ -90,7 +93,7 @@ def start_server(profile: profiles.Profile, port: int) -> subprocess.Popen:
     log = open(profile.folder / "server.log", "a", encoding="utf-8")
     process = subprocess.Popen([str(profiles.python_exe()), "-m", "uvicorn", "app.main:app", "--host", host, "--port", str(port)],
                                cwd=profiles.backend_dir(), env=env, stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
-    _JOBS.append(bind_job(process))   # 이 부팅 파일이 어떻게 끝나든(창을 닫음 · 강제 종료) 서버도 같이 끝난다 — 고아 서버가 폴더를 붙들지 않게(F16-d)
+    _JOBS.append(bind_job(process))
     for _ in range(HEALTH_WAIT * 2):
         if process.poll() is not None:
             raise RuntimeError(f"서버가 바로 꺼졌습니다. {profile.folder / 'server.log'} 끝부분을 보세요.")
@@ -102,8 +105,10 @@ def start_server(profile: profiles.Profile, port: int) -> subprocess.Popen:
 
 
 def stop_server(process: subprocess.Popen, port: int | None = None) -> None:
-    """곱게 끈다 — 서버에 /api/system/shutdown(이 부팅의 비밀)을 보내면 lifespan이 엔진을 끄고 잠금을 푼다(창 없이 켠 프로세스엔 콘솔이 없어 Ctrl+Break는 닿지 않는다).
-    10초 안에 안 꺼지면 강제로(잡 오브젝트에 묶여 있어 엔진도 같이 끝난다)."""
+    """서버에 종료를 요청하고, 10초 안에 꺼지지 않으면 강제로 종료한다.
+
+    창 없이 켠 프로세스에는 Ctrl+Break가 가지 않아 /api/system/shutdown을 쓴다.
+    """
     if process.poll() is not None:
         return
     asked = False
@@ -123,9 +128,8 @@ def stop_server(process: subprocess.Popen, port: int | None = None) -> None:
         process.wait(timeout=5)
 
 
-# ── 창 ──
 def edge_path() -> Path | None:
-    """Edge 실행 파일 — 앱 창(주소창 · 탭 없는 창)으로 열기 위해. 레지스트리 App Paths → 흔한 두 폴더"""
+    """Edge의 위치. 레지스트리에 없으면 기본 설치 폴더에서 찾는다."""
     if not IS_WINDOWS:
         return None
     try:
@@ -143,8 +147,10 @@ def edge_path() -> Path | None:
 
 
 def app_window_command(url: str) -> list[str] | None:
-    """다른 상담 도구처럼 제 창으로: Edge 앱 모드(--app — 주소창 · 탭 없이 제목 표시줄만). 프로필은 %LOCALAPPDATA%\\ieumnote\\window —
-    상담사가 쓰는 Edge와 섞이지 않고, 창을 모두 닫으면 그 Edge 프로세스가 끝나 서버도 끌 수 있다. Edge가 없으면 None(기본 브라우저로)"""
+    """Edge를 앱 모드(주소창과 탭이 없는 창)로 여는 명령. Edge가 없으면 None.
+
+    프로필 폴더를 따로 써서 평소에 쓰는 Edge와 섞이지 않고, 창을 모두 닫으면 프로세스가 끝난다.
+    """
     edge = edge_path()
     if edge is None:
         return None
@@ -153,7 +159,7 @@ def app_window_command(url: str) -> list[str] | None:
 
 
 def open_window(url: str) -> subprocess.Popen | None:
-    """창을 연다 — Edge 앱 창이면 그 프로세스(창을 다 닫으면 끝난다)를 돌려주고, 기본 브라우저면 None(지켜볼 수 없다)"""
+    """화면을 연다. 기본 브라우저로 열면 언제 닫히는지 알 수 없어 None을 돌려준다."""
     command = app_window_command(url)
     if command is None:
         webbrowser.open(url)
@@ -165,9 +171,8 @@ def open_window(url: str) -> subprocess.Popen | None:
         return None
 
 
-# ── 흐름 ──
 def main(argv: list[str] | None = None, *, until=None) -> int:
-    """until: 시험이 주는 threading.Event — 켜지면 서버를 끄고 끝난다"""
+    """until은 테스트에서 서버를 끄는 데 쓰는 threading.Event."""
     global QUIET
     parser = argparse.ArgumentParser(prog="ieumnote.py", description="이음노트: 서버를 켜고 창을 연다")
     parser.add_argument("--no-window", action="store_true", help="창을 열지 않는다(시험)")
@@ -176,7 +181,7 @@ def main(argv: list[str] | None = None, *, until=None) -> int:
     QUIET = args.no_window
     try:
         profile = profiles.choose_profile()
-        if profile is None:   # 설치 직후 — 학교를 만들어 두면 첫 등록 화면이 뜬다
+        if profile is None:  # 설치한 직후. 학교가 있어야 첫 등록 화면이 나온다
             profile = profiles.create_profile(profiles.DEFAULT_SCHOOL)
             profiles.write_current(profile.slug)
     except Exception as error:
@@ -184,7 +189,7 @@ def main(argv: list[str] | None = None, *, until=None) -> int:
         return 1
     port = args.port or profile.port
     url = f"http://127.0.0.1:{port}/"
-    if is_up(port):   # 이미 켜져 있다(아이콘을 또 눌렀다) — 창만 하나 더
+    if is_up(port):  # 이미 켜져 있으면 창만 하나 더 연다
         if not args.no_window:
             open_window(url)
         return 0
@@ -204,10 +209,10 @@ def main(argv: list[str] | None = None, *, until=None) -> int:
                 return 0
             code = process.poll()
             if code is not None:
-                if profiles.restart_requested():   # 학교 바꾸기 · 교내망 설정 — 다시 켠다(화면은 스스로 새로고침)
+                if profiles.restart_requested():  # 학교나 교내망 설정을 바꾼 경우
                     profiles.clear_restart()
                     profile = profiles.choose_profile() or profile
-                    gone = profiles.take_cleanup()   # 백업에서 복원한 직후 — 비어 있던 '우리 학교' 폴더를 지운다(F16-c)
+                    gone = profiles.take_cleanup()  # 백업으로 복원한 뒤 남은 빈 학교
                     if gone and gone != profile.slug:
                         shutil.rmtree(profiles.profiles_dir() / gone, ignore_errors=True)
                     try:
@@ -221,10 +226,11 @@ def main(argv: list[str] | None = None, *, until=None) -> int:
                     alert(f"서버가 꺼졌습니다(코드 {code}). {profile.folder / 'server.log'} 끝부분을 보세요.")
                 return code
             if window is not None and window.poll() is not None:
-                if time.monotonic() - opened_at < 5:   # 금방 끝났다 = 이미 떠 있던 Edge에 창을 넘겼다 — 창을 지켜볼 수 없으니 서버는 둔다
+                # 이미 떠 있던 Edge로 창이 넘어가면 바로 끝난다. 이때는 서버를 그대로 둔다
+                if time.monotonic() - opened_at < 5:
                     window = None
                     continue
-                stop_server(process, port)   # 창을 모두 닫았다 — 서버도 끈다
+                stop_server(process, port)
                 return 0
     except KeyboardInterrupt:
         stop_server(process, port)

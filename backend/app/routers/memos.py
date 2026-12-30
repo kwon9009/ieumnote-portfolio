@@ -1,4 +1,4 @@
-"""메모 주소 (P4 4-1) — 대시보드 체크 목록. 자기 메모만 쓰고 · 고치고 · 끝내고 · 지운다."""
+"""홈 화면 메모 API."""
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..core.clock import now_kst
 from ..database import get_db
-from ..deps import get_current_counselor, get_my_memo  # get_my_memo: 주소의 memo_id가 내 메모일 때만 (아니면 404)
+from ..deps import get_current_counselor, get_my_memo
 from ..models import Counselor, Memo
 from ..schemas.memo import MemoCreate, MemoOut, MemoUpdate
 
@@ -19,7 +19,7 @@ def create_memo(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """메모 한 줄을 더한다. 주인은 토큰에서 정한다."""
+    """메모를 추가한다."""
     memo = Memo(counselor_id=counselor.id, content=memo_in.content)
     db.add(memo)
     db.commit()
@@ -33,7 +33,7 @@ def update_memo(
     memo: Annotated[Memo, Depends(get_my_memo)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """내용을 고치거나 끝냄 표시를 바꾼다. done: true → 지금 시각(한국 시간), false → 다시 '아직'. 안 보낸 칸은 그대로."""
+    """메모를 고치거나 완료 표시를 바꾼다. 보낸 칸만 바뀐다."""
     if memo_in.content is not None:
         memo.content = memo_in.content
     if memo_in.done is not None:
@@ -48,6 +48,6 @@ def delete_memo(
     memo: Annotated[Memo, Depends(get_my_memo)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """메모를 지운다 (진짜 삭제 — 개인 체크 목록이라 기록으로 남길 이유가 없다)."""
+    """메모를 지운다."""
     db.delete(memo)
     db.commit()

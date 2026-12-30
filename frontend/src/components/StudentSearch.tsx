@@ -4,17 +4,16 @@ import { studentMatches } from "../format"
 import type { StudentStatus } from "../types"
 import StudentLabel from "./StudentLabel"
 
-// 양식 안에서 학생 고르기 (F22-f): 학생이 수백 명이면 선택 상자가 수백 줄이 되어 찾기 어렵다.
-// 이름이나 코드를 쳐야 목록이 나온다(검사 시작과 서류의 학생 고르기와 같은 방식, 결정 105).
-// 고르지 않고 저장을 누르면 브라우저가 이 칸에서 알린다(setCustomValidity). 찾은 학생이 하나뿐일 때 Enter를 누르면 그 학생을 고른다
-type Brief = { id: number; name: string; display_code: string; status?: StudentStatus } // status: 지난 학생이면 이름 줄 뒤에 '전출' 같은 글자 (F25-m)
+// 양식 안에서 학생을 찾아 고른다. 고르지 않고 저장하면 브라우저가 이 칸에서 알린다(setCustomValidity)
+// 재학이 아니면 이름 뒤에 학적을 붙인다
+type Brief = { id: number; name: string; display_code: string; status?: StudentStatus }
 const SHOWN = 8
 
 function StudentSearch({ students, value, onChange, focus = false }: {
   students: Brief[]
-  value: string // 고른 학생의 id(글자). 안 골랐으면 빈 글자
+  value: string // 고른 학생의 id. 없으면 빈 문자열
   onChange: (id: string) => void
-  focus?: boolean // 찾기 칸이 나타날 때 초점을 둔다 (F25-g): 외부 검사 결과 화면에서 저장한 뒤 바로 다음 학생을 치게
+  focus?: boolean // 칸이 나타날 때 초점을 둔다
 }) {
   const [query, setQuery] = useState("")
   const box = useRef<HTMLInputElement>(null)
@@ -41,7 +40,7 @@ function StudentSearch({ students, value, onChange, focus = false }: {
 
   function onKey(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") {
-      event.preventDefault() // 양식이 저장되지 않게. 하나만 남았으면 그 학생을 고른다
+      event.preventDefault() // Enter로 양식이 저장되지 않게 한다. 찾은 학생이 하나면 그 학생을 고른다
       if (matches.length === 1) {
         onChange(String(matches[0].id))
       }

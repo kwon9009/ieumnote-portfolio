@@ -6,8 +6,7 @@ import { studentMatches } from "../format"
 import type { StudentListItem } from "../types"
 import StudentLabel from "./StudentLabel"
 
-// 학생 고르기 (F9-b-③): 학생별 상담기록 · 상담 사실 확인서가 같은 틀 — 내 담당 학생 가운데 찾기 칸으로 고르고, 고른 학생은 주소(?student=)에 남는다.
-// 담당 학생 목록은 점수가 실려 열람 기록이 남는다(list_students) — 검사 시작 화면과 같다
+// 서류를 만들 학생을 고른다. 고른 학생은 주소(?student=)에 남는다
 const SHOWN = 12
 
 function StudentPick({ onPick }: { onPick: (student: StudentListItem | null) => void }) {
@@ -55,7 +54,7 @@ function StudentPick({ onPick }: { onPick: (student: StudentListItem | null) => 
       </div>
     )
   }
-  // 이름이나 코드를 쳐야 목록이 나온다 (F22-e, 요구 사항 2026-11-13): 검사 시작의 학생 선택과 같은 방식. 처음부터 학생 이름을 늘어놓지 않는다
+  // 이름이나 학번을 입력해야 목록이 나온다
   const searching = query.trim() !== ""
   const matches = searching ? students.filter((one) => studentMatches(one, query)) : []
   return (

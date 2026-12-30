@@ -5,9 +5,7 @@ import { ApiError, getRegistry } from "../api"
 import { REGISTRY_STATUS_LABEL, REGISTRY_VISIBILITY_LABEL } from "../labels"
 import type { RegistryList } from "../types"
 
-// 검사 관리 (F11, 결정 79 — 시안 ⑤ 검사 라이브러리): '관리' 창의 '검사 관리' → 이 화면. 위는 기본 제공 검사(data/assessments — 여기서 고칠 수 없다),
-// 아래는 우리 학교에서 등록한 검사(초안 · 사용 중지 포함, 등록자 · 공개 범위 · 상태 · 실시 수). 줄을 누르면 등록기(남의 검사는 보기만). '검사 등록'은 새 양식.
-// 맨 위 한 줄(결정 80): 등록할 수 있는 검사 셋(자체 제작 · 공개 척도 · 서면 허락)과 출판사 검사는 등록 불가 — 교육청 심사 · 저작권 때문에 화면에서 선을 긋는다
+// 기본 제공 검사와 학교에서 등록한 검사의 목록. 출판사 검사는 저작권 때문에 등록할 수 없다
 function AssessmentsPage() {
   const navigate = useNavigate()
   const [list, setList] = useState<RegistryList | null>(null)
@@ -40,7 +38,6 @@ function AssessmentsPage() {
                   <td>{one.topic ?? ""}</td>
                   <td className="num">{one.item_count}</td>
                   <td>{one.target ?? ""}</td>
-                  {/* 비고: 구절마다 한 덩어리라 좁은 화면에서도 구절 안에서는 줄이 바뀌지 않는다 (F23-b) */}
                   <td>
                     {[one.has_crisis_item && "위기 문항 포함", (one.printable || one.interview_sheet) && "검사지 인쇄"]
                       .filter((remark): remark is string => typeof remark === "string")

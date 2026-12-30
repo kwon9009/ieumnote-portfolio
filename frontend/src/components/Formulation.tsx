@@ -11,8 +11,7 @@ function draftOf(value: FormulationValues | null): Record<string, string> {
   return Object.fromEntries(FORMULATION_FIELDS.map(([key]) => [key, value?.[key] ?? ""]))
 }
 
-// 사례개념화 (결정 65, 다른 상담 도구의 아홉 칸): 상담 화면엔 적은 칸만 목록으로 보이고, 적기와 고치기는 창에서 한다(결정 69 — 화면이 길어지지 않게).
-// 칸마다 예시가 흐리게 들어 있다. 채운 칸만 저장되고 종결한 상담은 읽기만
+// 사례개념화. 화면에는 적은 칸만 보이고 창에서 고친다. 종결한 케이스는 읽기만 한다
 function Formulation({ caseId, value, readOnly, onSaved }: {
   caseId: number
   value: FormulationValues | null
@@ -24,10 +23,10 @@ function Formulation({ caseId, value, readOnly, onSaved }: {
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false)
   const filled = FORMULATION_FIELDS.filter(([key]) => (value?.[key] ?? "").trim() !== "")
-  useDraft(open && FORMULATION_FIELDS.some(([key]) => draft[key] !== (value?.[key] ?? ""))) // 고치다 만 칸이 있으면 닫을 때 묻는다 (결정 69)
+  useDraft(open && FORMULATION_FIELDS.some(([key]) => draft[key] !== (value?.[key] ?? "")))
 
   function openForm() {
-    setDraft(draftOf(value)) // 취소했다 다시 열면 저장된 값부터
+    setDraft(draftOf(value)) // 취소한 뒤 다시 열면 저장된 값으로 시작한다
     setError("")
     setOpen(true)
   }
@@ -58,7 +57,7 @@ function Formulation({ caseId, value, readOnly, onSaved }: {
           {filled.map(([key, label]) => (
             <div key={key}>
               <dt>{label}</dt>
-              <dd><Clamp lines={4}>{value?.[key]}</Clamp></dd>  {/* 칸마다 네 줄만 보이고 '더 보기'로 (F22-f) */}
+              <dd><Clamp lines={4}>{value?.[key]}</Clamp></dd>
             </div>
           ))}
         </dl>

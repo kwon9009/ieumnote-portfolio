@@ -2,16 +2,13 @@ import { useId, useState } from "react"
 
 import type { AssessmentChoice as Choice } from "../types"
 
-// 검사 고르기 (F25-h, 결정 147): 검사 시작과 학급 실시의 '2. 검사' 목록. 주제마다 묶어 보이고, 검사가 많아지면 찾기 칸이 생긴다.
-// 따른 문서:
-// - W3C WAI의 양식 안내(Grouping Controls): 라디오 버튼은 fieldset과 legend로 묶고('2. 검사'가 그 묶음이다), 그 안의 작은 묶음은 role="group"과 aria-labelledby로 이름을 붙인다
-// - IBM Carbon dropdown: 긴 목록은 걸러서 좁힌다("Use filtering to narrow down a long list of options to find the option you want to select.")
-// 고른 검사는 찾는 글과 맞지 않아도 목록에 남는다(무엇을 골랐는지 보이게). 한 줄의 꼴은 types.ts의 AssessmentChoice
+// 검사 시작과 학급 검사에서 검사를 고르는 목록. 주제별로 묶고, 검사가 많아지면 찾기 칸을 보여 준다
+// 고른 검사는 검색어와 맞지 않아도 목록에 남긴다
 
-// 묶음의 순서. 기본 제공 검사의 주제를 앞에 두고, 그 밖의 주제는 가나다순, 주제 없는 검사('기타')와 그림검사는 맨 끝이다
+// 기본 제공 검사의 주제를 앞에 두고 나머지는 가나다순. 주제가 없는 검사와 그림검사는 맨 뒤
 const FIRST_GROUPS = ["우울", "불안", "외상", "자살 위험"]
 const LAST_GROUPS = ["기타", "그림검사"]
-// 고를 것이 이만큼 되면 찾기 칸을 보인다. 기본 제공 여섯과 그림검사 둘뿐일 때는 한눈에 보이므로 두지 않는다
+// 검사가 이보다 적으면 찾기 칸을 보여 주지 않는다
 const SEARCH_FROM = 10
 
 function rank(group: string): [number, string] {
@@ -21,7 +18,7 @@ function rank(group: string): [number, string] {
 
 function AssessmentChoices({ choices, value, onChange, name = "assessment" }: {
   choices: Choice[]
-  value: string // 고른 것의 id. 아직 없으면 ""
+  value: string // 고른 검사의 id. 없으면 빈 문자열
   onChange: (id: string) => void
   name?: string
 }) {
@@ -30,7 +27,7 @@ function AssessmentChoices({ choices, value, onChange, name = "assessment" }: {
   const wanted = query.trim().toLowerCase()
   const matches = (one: Choice) => `${one.name} ${one.group} ${one.words ?? ""}`.toLowerCase().includes(wanted)
   const shown = wanted === "" ? choices : choices.filter((one) => one.id === value || matches(one))
-  // 묶음마다 모은다. 묶음 안의 순서는 받은 순서 그대로다(서버가 기본 제공 검사를 먼저, 이름순으로 준다)
+  // 묶음 안에서는 서버가 준 순서(기본 제공 검사 먼저, 이름순)를 따른다
   const groups = new Map<string, Choice[]>()
   for (const one of shown) {
     groups.set(one.group, [...(groups.get(one.group) ?? []), one])
@@ -62,7 +59,6 @@ function AssessmentChoices({ choices, value, onChange, name = "assessment" }: {
               <span className="choice-name">{one.name}</span>
               <span className="choice-meta">
                 {one.meta}
-                {/* 표시는 설명 글 끝에 붙어 같이 흐른다 (F22-f): 좁은 칸에서 표시만 따로 한 줄을 쓰지 않게 */}
                 {one.crisis && <span className="badge-crisis">위기 문항 포함</span>}
               </span>
             </label>

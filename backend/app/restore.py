@@ -1,15 +1,13 @@
-r"""백업에서 되살리기 (F5-2c) — backend 폴더에서:
+"""백업에서 복원하는 명령.
 
-    .\.venv\Scripts\python.exe -m app.restore                             백업 목록 · 지금 DB 상태
-    .\.venv\Scripts\python.exe -m app.restore "<백업 파일>"                 미리 보기 — 아무것도 바꾸지 않는다(서버를 켠 채로 해도 된다)
-    .\.venv\Scripts\python.exe -m app.restore "<백업 파일>" --yes <확인>    복구 — 서버를 끈 채로. <확인>은 미리 보기 끝에 나온 4글자
-    .\.venv\Scripts\python.exe -m app.restore --reindex                    색인만 상한 DB 고치기(복구하지 않고) — 서버를 끈 채로
+    python -m app.restore                           백업 목록과 DB 상태
+    python -m app.restore <백업 파일>                미리 보기
+    python -m app.restore <백업 파일> --yes <확인>    복원(서버를 끈 상태에서)
+    python -m app.restore --reindex                 색인만 손상된 DB 고치기
 
-미리 보기는 백업을 풀어 검사하고, 복구하면 학생마다 무엇이 없어지거나 백업 때 값으로 돌아가는지 보여 준다(내용은 찍지 않는다).
-확인 글자는 그 목록과 지금 DB의 업무 기록으로 만든다 — 미리 보기 뒤에 무엇이든 바뀌었으면 --yes가 바꾸지 않고 미리 보기부터 다시 하라고 한다.
-복구는 지금 DB를 '복구 전' 백업으로 남긴 뒤 바꿔 넣고, 되돌아간 것을 담당 상담사의 홈 메모 맨 앞에 남긴다. 끝나면 0, 멈추면 1, 쓰는 법이 틀리면 2.
-미리 보기 · 복구 · 색인 고치기는 접속기록에 남긴다 — 누가는 이 PC의 OS 계정, 어디서는 SSH로 들어온 창이면 그 PC의 주소.
-출력 줄은 윈도 기본 인코딩(cp949)에 있는 글자만 쓴다(학생 이름의 그 밖 글자는 '?') — 결과를 파일로 돌려도 멈추지 않게.
+미리 보기는 복원하면 학생마다 무엇이 바뀌는지 보여 주고, 마지막에 확인 코드 4자리를 준다.
+미리 본 뒤에 기록이 바뀌었으면 확인 코드가 맞지 않아 복원하지 않는다.
+복원하기 전에 지금 DB를 백업하고, 되돌아간 기록은 담당 상담사의 메모로 남긴다.
 """
 import base64
 import getpass
@@ -31,14 +29,14 @@ from .core.request_context import clean_ip
 
 KIND_LABEL = {"auto": "자동", "manual": "수동", "command": "명령", "pre-restore": "복구 전", restores.RAW_KIND: "상한 DB 보관(복구에 쓰지 않음)",
               backups.REINDEX_KIND: "색인 고치기 전 보관(복구에 쓰지 않음, 14일 뒤 지움)"}
-# 지금 DB와 견주지 못할 때의 까닭(4번 줄)
+# 지금 DB와 비교하지 못하는 이유
 CURRENT_NOTE = {
     "missing": "지금 DB 파일이 없습니다. 대상 DB 경로가 서버가 쓰는 DB와 같은지 확인하세요(이 창에 남은 DATABASE_URL 등). 맞으면 복구가 새로 만듭니다.",
     "empty": "지금 DB가 비어 있습니다(표가 없음).",
     "unreadable": "지금 DB가 열리지 않습니다(DB 파일 앞부분이 상했거나 DB가 아닌 파일). 복구하면 지금 파일을 그대로 보관 파일로 봉해 두고 바꿉니다.",
     "busy": "다른 프로그램이 지금 DB를 쓰고 있어 읽지 못했습니다(DB 보기 프로그램 등).",
 }
-# 목록 첫머리의 지금 DB 상태 — 헤더의 'DB 이상'을 보고 온 담당자가 첫 명령에서 길을 안다
+# 목록의 첫 줄에 보여 줄 DB의 상태
 STATE_LINE = {
     "ok": "지금 DB: 이상 없음",
     "damaged": "지금 DB: 이상이 있습니다(DB 검사). 아래 백업 가운데 하나를 골라 미리 보기부터 하세요.",
@@ -51,10 +49,10 @@ STATE_LINE = {
 
 
 def main(argv: list[str] | None = None, db_file: Path | None = None) -> int:
-    """명령 진입점 — db_file을 주면 그 DB(테스트), 아니면 설정의 DATABASE_URL(서버와 같은 DB)"""
+    """db_file이 없으면 설정의 DATABASE_URL을 쓴다."""
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(errors="replace")   # 학생 이름의 cp949 밖 글자로 출력이 멈추지 않게
-    server_log = logging.getLogger("uvicorn.error")   # backups가 남기는 서버 기록(경고) — 명령은 제 문장으로 알리니 출력 사이에 끼지 않게
+        sys.stdout.reconfigure(errors="replace")  # cp949에 없는 글자 때문에 출력이 멈추지 않게 한다
+    server_log = logging.getLogger("uvicorn.error")  # 명령의 출력에 서버 로그가 섞이지 않게 한다
     was = server_log.disabled
     server_log.disabled = True
     try:
@@ -103,7 +101,7 @@ def usage() -> str:
 
 
 def show_list(db_file: Path) -> int:
-    """지금 DB 상태 한 줄과 이 DB의 백업 파일 — 새것부터, 따옴표 친 경로(그대로 붙여 쓴다)"""
+    """DB 상태와 백업 파일 목록."""
     folder = backups.folder_for(db_file)
     print(f"백업 목록, 대상 DB: {db_file}")
     _print_state(db_file)
@@ -153,14 +151,14 @@ def _print_state(db_file: Path) -> None:
 
 
 def restore(path: Path, db_file: Path, code: str | None) -> int:
-    """미리 보기(code 없음) · 복구(code = 미리 보기의 확인 글자)"""
+    """code가 없으면 미리 보기, 있으면 복원한다."""
     yes = code is not None
     print(f"{'복구' if yes else '복구 미리 보기'}, 대상 DB: {db_file}")
     print(f'백업 파일: "{path}"')
     lock = None
     if yes:
         try:
-            lock = server_lock.hold(db_file, role="복구")   # 켜진 서버 밑에서 DB를 바꾸지 않게 · 복구하는 동안 서버가 뜨지 않게
+            lock = server_lock.hold(db_file, role="복구")  # 서버가 켜져 있으면 잠금을 얻지 못한다
         except server_lock.Held as held:
             print(f"서버가 켜져 있거나 다른 복구가 도는 중입니다{_who(held.who)}. {_stop_hint(held.who)}")
             return 1
@@ -180,7 +178,7 @@ def restore(path: Path, db_file: Path, code: str | None) -> int:
 
 
 def _run(path: Path, db_file: Path, code: str | None) -> int:
-    restores.remove_stale(db_file)   # 죽은 복구가 남긴 임시 파일(한 시간 넘은 것)
+    restores.remove_stale(db_file)  # 중단된 복원이 남긴 임시 파일
     opened = restores.open_backup(path)
     cur = None
     try:
@@ -201,7 +199,7 @@ def _run(path: Path, db_file: Path, code: str | None) -> int:
         if code is None:
             return _preview_end(path, db_file, cur, opened, changes, expected)
         if code != expected:
-            if cur.state == "ok":   # 학생 목록을 찍었다 — 미리 보기처럼 남긴다
+            if cur.state == "ok":
                 backups.audit(db_file, "restore_check", _detail(f"{path.name}, 확인 글자 다름"), ip=_from())
             print("미리 보기 뒤에 새로 생기거나 바뀐 기록이 있거나, 확인 글자가 다릅니다. 지금 DB는 그대로입니다.")
             print("서버를 다시 켜고, 위 학생의 담당 상담사가 사라질 기록을 인쇄하거나 옮겨 적은 뒤 미리 보기부터 다시 하세요:")
@@ -215,7 +213,7 @@ def _run(path: Path, db_file: Path, code: str | None) -> int:
 
 
 def _print_changes(cur: restores.Current, changes: restore_changes.Changes | None, meta: dict) -> list[str]:
-    """4 복구하면 바뀌는 것 — 학생마다 한 줄(놓칠 학생 막기). 찍은 줄을 돌려준다(확인 글자를 만든다)"""
+    """복원하면 바뀌는 것을 학생마다 한 줄씩 출력한다. 출력한 줄은 확인 코드를 만들 때 쓴다."""
     if changes is None:
         lines = [f"4 복구하면 바뀌는 것: 견주지 못했습니다. {CURRENT_NOTE[cur.state]}"]
     elif changes.empty:
@@ -237,17 +235,18 @@ def _print_changes(cur: restores.Current, changes: restore_changes.Changes | Non
 def _preview_end(path: Path, db_file: Path, cur: restores.Current, opened: restores.Opened,
                  changes: restore_changes.Changes | None, code: str) -> int:
     if cur.db is not None and cur.state != "other_key":
-        moved = restores.carry_audit(cur.db, opened.db)   # 옮길 줄 수만 센다 — 이 메모리 사본은 버린다
+        moved = restores.carry_audit(cur.db, opened.db)  # 옮길 줄의 수만 센다
         if moved is not None:
             print(f"  접속기록 {moved}줄은 지우지 않고 '복구 전 기록'으로 옮겨 붙입니다.")
     if cur.state == "ok":
-        backups.audit(db_file, "restore_check", _detail(f"{path.name}, 미리 보기"), ip=_from())   # 백업 속 학생 기록을 열어 본 것 — 열람처럼 남긴다
+        # 백업에 있는 학생 기록을 연 것이므로 접속기록을 남긴다
+        backups.audit(db_file, "restore_check", _detail(f"{path.name}, 미리 보기"), ip=_from())
     print("미리 보기만 했습니다(지금 DB는 그대로).")
     if cur.state in ("other_key", "busy"):
         print("이 상태에서는 복구하지 않습니다. 위 까닭을 해결한 뒤 미리 보기부터 다시 하세요.")
         return 0
     problem = restores.folder_note(backups.folder_for(db_file))
-    if problem:   # 복구 전 백업을 남길 곳이 없으면 --yes가 멈춘다 — 서버를 끄기 전에 안다
+    if problem:  # 백업할 곳이 없으면 --yes에서 멈추므로 미리 알려 준다
         print(problem)
         print("복구 전 백업을 둘 폴더에 문제가 있어 지금은 복구할 수 없습니다. 해결한 뒤 미리 보기부터 다시 하세요.")
         return 1
@@ -274,7 +273,7 @@ def _replace(path: Path, db_file: Path, cur: restores.Current, opened: restores.
     if cur.state == "other_key":
         raise restores.RestoreError("지금 DB가 이 DATA_KEY로 열리지 않습니다. 대개 DB가 아니라 .env의 DATA_KEY가 바뀐 경우입니다. "
                                     "예전 키를 되돌려 넣으면 복구하지 않아도 열립니다. 지금 DB는 그대로입니다.")
-    when = now_kst()   # 이 복구의 시각 — 복구 전 파일의 만든 시각이자 홈 메모 머리의 시각
+    when = now_kst()
     saved, undoable = restores.seal_before(cur, db_file, when)
     if saved is None:
         print("5 복구 전 백업: 없음(지금 DB가 없거나 비어 있음)")
@@ -299,14 +298,15 @@ def _replace(path: Path, db_file: Path, cur: restores.Current, opened: restores.
             except sqlite3.DatabaseError:
                 if cur.state != "damaged":
                     raise
-                restores.swap_new(opened.db, db_file, cur.sides)   # 상한 페이지 위에 쓰지 못하면 새 파일로(지금 DB는 이미 남겼다)
+                # 손상된 파일에 덮어쓸 수 없으면 새 파일로 바꾼다. 지금 DB는 이미 백업했다
+                restores.swap_new(opened.db, db_file, cur.sides)
         else:
             restores.swap_new(opened.db, db_file, cur.sides)
     except restores.Untouched:
-        if not restores.unchanged(cur, db_file):   # 멈췄다는데 지금 DB가 그 전과 다르다 — 백업 뒤 기록의 하나뿐인 사본을 지우지 않는다
+        if not restores.unchanged(cur, db_file):  # DB가 바뀐 상태로 멈췄으면 방금 만든 백업을 지우지 않는다
             raise restores.RestoreError(f'바꿔 넣다 멈췄는데 지금 DB가 그 전과 다릅니다. 복구 전 백업은 남겨 두었습니다: "{saved}". '
                                         "미리 보기부터 다시 하세요.") from None
-        _drop(saved)   # 바꾸기 전에 멈췄다 — 지금 DB가 그대로이니 방금 만든 복구 전 파일은 쌓아 두지 않는다
+        _drop(saved)  # DB가 그대로면 방금 만든 백업은 필요 없다
         raise
     try:
         restores.check_restored(db_file, head)
@@ -330,7 +330,7 @@ def _replace(path: Path, db_file: Path, cur: restores.Current, opened: restores.
 
 
 def _print_carried(cur: restores.Current, moved: int | None, acks: int | None, memos: tuple[int, int, int] | None) -> None:
-    """6 사람이 한 일(접속기록 · 알림 확인 · 홈 메모)을 옮긴 결과 — 옮기지 못한 것은 그렇다고"""
+    """옮긴 기록(접속기록, 알림 확인, 메모)의 결과를 출력한다."""
     if moved is not None:
         print(f"6 접속기록: 백업 뒤 {moved}줄을 '복구 전 기록'으로 옮겨 붙임" + (f", 백업 뒤에 누른 알림 확인 {acks}건은 그대로" if acks else ""))
     elif cur.state in ("missing", "empty"):
@@ -351,7 +351,7 @@ def _print_carried(cur: restores.Current, moved: int | None, acks: int | None, m
 
 
 def _print_left(db: sqlite3.Connection, left: dict[int, int]) -> None:
-    """7 학생마다 되돌아간 것을 남긴 홈 메모 — 상담사별 줄 수(담당자가 누구에게 전할지 안다)"""
+    """되돌아간 기록을 적은 메모의 수를 상담사별로 출력한다."""
     if not left:
         print("7 상담사 홈 메모: 없음")
         return
@@ -360,9 +360,9 @@ def _print_left(db: sqlite3.Connection, left: dict[int, int]) -> None:
 
 
 def fix_indexes(db_file: Path) -> int:
-    """색인만 상한 DB를 복구하지 않고 고친다 — 서버 잠금 → 지금 DB를 그대로 보관 파일로(14일 뒤 지움) → 색인 다시 만들기 → 다시 검사"""
+    """색인만 손상된 DB를 고친다. 지금 파일을 보관한 뒤 색인을 다시 만든다."""
     print(f"색인 다시 만들기, 대상 DB: {db_file}")
-    if not db_file.exists():   # 잠금 파일을 만들기 전에 — 엉뚱한 폴더에 잠금 파일이 생기지 않게
+    if not db_file.exists():  # 잘못된 폴더에 잠금 파일을 만들지 않도록 먼저 확인한다
         print(STATE_LINE["missing"])
         return 1
     try:
@@ -387,7 +387,7 @@ def fix_indexes(db_file: Path) -> int:
         try:
             restores.reindex_file(db_file)
         except restores.RestoreError:
-            _drop(saved)   # 지금 DB는 그대로 — 보관 파일은 필요 없다
+            _drop(saved)
             raise
         restores.check_restored(db_file, None)
         backups.audit(db_file, "reindex_db", _detail(f"색인 다시 만듦, 보관: {saved.name}"), ip=_from())
@@ -404,7 +404,7 @@ def fix_indexes(db_file: Path) -> int:
 
 
 def _reindexable(cur: restores.Current) -> bool:
-    """색인만 상했고 옆에 쓰다 만 파일이 없다 — 복구하지 않고 색인을 다시 만들어 고칠 수 있다"""
+    """색인만 다시 만들면 되는 상태인지."""
     return cur.index_only and not cur.sides
 
 
@@ -424,14 +424,17 @@ def _not_reindexable(cur: restores.Current) -> str:
 
 
 def confirm_code(path: Path, lines: list[str], records: str) -> str:
-    """미리 보기의 확인 글자 4자리 — 백업 파일 이름 · '복구하면 바뀌는 것' 줄 · 지금 DB의 업무 기록 해시(restore_changes.fingerprint)로 만든다
-    (접속기록 · 메모는 넣지 않는다: 미리 보기가 한 줄 남기고, 메모는 옮겨 붙인다). 헷갈리는 글자(0 · 1 · 8 · 9)가 없는 32글자"""
+    """미리 보기의 확인 코드 4자리.
+
+    백업 파일과 바뀌는 내용, 지금 DB의 기록으로 만들어서 그사이 무엇이든 바뀌면 달라진다.
+    0, 1, 8, 9처럼 헷갈리는 글자는 쓰지 않는다.
+    """
     digest = hashlib.sha256("\n".join([path.name, *lines, records]).encode("utf-8")).digest()
     return base64.b32encode(digest).decode("ascii")[:4]
 
 
 def _undo_head(meta: dict) -> str | None:
-    """되돌리기(복구 전 파일로 다시 복구)면 그 파일을 만든 복구가 남긴 홈 메모의 머리 — 기록이 돌아오므로 그 메모는 옮기지 않는다"""
+    """복원을 되돌리는 경우, 그 복원이 남긴 메모의 첫 줄. 기록이 돌아오므로 그 메모는 옮기지 않는다."""
     if meta.get("kind") != "pre-restore":
         return None
     try:
@@ -445,7 +448,7 @@ def _drop(saved: Path | None) -> None:
         try:
             saved.unlink()
         except OSError:
-            pass   # 지우지 못해도 암호문 파일이다 — 목록에 '복구 전'으로 보인다
+            pass  # 지우지 못해도 암호화된 파일이라 그대로 둔다
 
 
 def _print_undo(saved: Path | None) -> None:
@@ -476,7 +479,7 @@ def _who(holder: str) -> str:
 def _stop_hint(holder: str) -> str:
     if APP_ENV == "demo":
         return "systemctl stop ieumnote 뒤(systemctl is-active ieumnote가 inactive인지 확인) 같은 명령을 다시 하세요."
-    watcher = re.search(r"감시 PID (\d+)", holder)   # uvicorn --reload: 감시 프로세스가 포트를 쥔다 — 그 아래까지 함께 끈다
+    watcher = re.search(r"감시 PID (\d+)", holder)  # uvicorn --reload는 감시 프로세스까지 함께 꺼야 한다
     pid = re.search(r"PID (\d+)", holder)
     if watcher:
         more = f" 서버 창을 찾을 수 없으면 PowerShell에서: taskkill /PID {watcher[1]} /T /F"
@@ -488,7 +491,7 @@ def _stop_hint(holder: str) -> str:
 
 
 def _detail(what: str) -> str:
-    """접속기록 덧붙임 — 명령 · 누가(이 PC의 OS 계정) · 무엇"""
+    """접속기록에 남길 내용(명령, OS 계정)."""
     return f"명령, {_user()}, {what}"
 
 
@@ -500,7 +503,7 @@ def _user() -> str:
 
 
 def _from() -> str | None:
-    """SSH로 들어온 창이면 그 PC의 주소(접속기록의 어디서) — 아니면 비움"""
+    """SSH로 접속했으면 그 PC의 주소."""
     parts = os.environ.get("SSH_CONNECTION", "").split()
     return clean_ip(parts[0]) if parts else None
 

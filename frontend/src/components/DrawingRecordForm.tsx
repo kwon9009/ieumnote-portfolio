@@ -7,9 +7,8 @@ import { todayISO } from "../format"
 import { shrinkImage } from "../image"
 import type { DrawingImageMeta, DrawingKind, DrawingLayout, DrawingPart, DrawingRecord, DrawingRecordIn } from "../types"
 
-// 그림검사 기록 (F18-d, 결정 90): HTP(집 · 나무 · 사람) · KFD(동적 가족화)는 채점할 문항이 없다 — 다른 상담 도구의 HTP 화면과 같은 방식으로,
-// 그림을 사진 · 스캔으로 붙이고(종이마다 한 장), 그림을 보며 물은 것과 답을 자유롭게 적고(Q. 질문 / A. 답 — 질문은 예시일 뿐, 상담사 재량), 관찰 · 소견을 남긴다. AI는 그림을 해석하지 않는다.
-// 새로 적기와 고치기가 같은 양식. 저장은 ① 뗀 그림 지우기 → ② 기록 저장 → ③ 새 그림 올리기 순 — 그림이 하나 실패해도 기록은 남고, 양식이 그 기록의 고치기로 바뀌어 다시 올릴 수 있다
+// 그림검사(HTP, KFD) 기록을 적고 고치는 양식. 채점할 문항이 없어 그림 사진과 질문, 답, 소견을 남긴다
+// 뗀 그림 삭제, 기록 저장, 새 그림 올리기 순으로 저장한다. 그림 올리기가 실패해도 기록은 남는다
 type Slot = { existing: DrawingImageMeta | null; url: string | null; pending: Blob | null; removed: boolean }
 const EMPTY_SLOT: Slot = { existing: null, url: null, pending: null, removed: false }
 
@@ -25,7 +24,7 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
   titleId: string
   studentId: number
   initial?: DrawingRecord // 있으면 고치기
-  kind?: DrawingKind // 새로 적을 때 미리 고른 검사 (검사 시작에서 연다, F18-f)
+  kind?: DrawingKind // 새로 적을 때 미리 고른 검사
   onSaved: (saved: DrawingRecord) => void
   onDeleted?: () => void
   onCancel: () => void
@@ -39,15 +38,16 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
   const [observation, setObservation] = useState(initial?.observation ?? "")
   const [opinion, setOpinion] = useState(initial?.opinion ?? "")
   const [slots, setSlots] = useState<Partial<Record<DrawingPart, Slot>>>(() => slotsOf(initial))
-  const [savedId, setSavedId] = useState<number | null>(initial?.id ?? null) // 기록은 저장됐는데 그림 올리기가 실패하면 — 다음 저장은 이 번호의 고치기
+  // 그림 올리기가 실패하면 다음 저장은 이 번호의 기록을 고친다
+  const [savedId, setSavedId] = useState<number | null>(initial?.id ?? null)
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false)
-  const [touched, setTouched] = useState(false) // 칸을 하나라도 바꿨는가 — 닫을 때 묻는다 (결정 69)
-  const [big, setBig] = useState<DrawingPart | null>(null) // 크게 보는 그림 — 새 탭 대신 그 자리에서 칸을 넓힌다 (F18-h, 결정 94)
+  const [touched, setTouched] = useState(false) // 고친 칸이 있는지. 닫을 때 묻는다
+  const [big, setBig] = useState<DrawingPart | null>(null)
   const textarea = useRef<HTMLTextAreaElement>(null)
   useDraft(touched)
 
-  // 붙어 있던 그림은 서버에서 받아 미리 보기로(토큰이 필요해 <img src>로 바로 못 받는다). 만든 주소는 닫을 때 돌려준다
+  // 토큰이 필요해 <img src>로 바로 받을 수 없다. 만든 주소는 닫을 때 해제한다
   useEffect(() => {
     let alive = true
     const made: string[] = []
@@ -59,7 +59,7 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
         }
         made.push(url)
         setSlots((current) => ({ ...current, [image.part]: { ...(current[image.part] ?? EMPTY_SLOT), existing: image, url } }))
-      }).catch(() => { /* 미리 보기만 비운다 — 저장 · 떼기는 그대로 된다 */ })
+      }).catch(() => { /* 미리 보기만 비워 둔다 */ })
     }
     return () => {
       alive = false
@@ -77,7 +77,7 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
 
   function changeLayout(next: DrawingLayout) {
     setLayout(next)
-    // 방식을 바꾸면 그 방식에 없는 자리의 그림은 떼어진다(저장 때 지운다) — 서버도 그림이 남아 있으면 방식 바꾸기를 거절한다
+    // 바꾼 방식에 없는 종이의 그림은 저장할 때 지운다. 서버는 그림이 남아 있으면 방식 변경을 거절한다
     setSlots((current) => Object.fromEntries(Object.entries(current).map(([part, slot]) => [part, IMAGE_PARTS[next].includes(part as DrawingPart) ? slot : { ...slot, removed: true, pending: null }])))
   }
 
@@ -189,7 +189,7 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
   return (
     <form className="note-form external-form drawing-form-record" onSubmit={handleSubmit} onChange={() => setTouched(true)}>
       <div className="drawing-head">
-        <h3 id={titleId}>{editing ? "그림검사 기록 수정" : "그림검사 기록"}</h3>  {/* 기록지 인쇄는 검사 시작 화면에서 (F18-h — 여기서 새 탭을 열지 않는다) */}
+        <h3 id={titleId}>{editing ? "그림검사 기록 수정" : "그림검사 기록"}</h3>
       </div>
       <div className="drawing-choices" role="radiogroup" aria-label="검사">
         {(["htp", "kfd"] as DrawingKind[]).map((one) => (
@@ -232,7 +232,6 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
                 <span className="drawing-slot-name">{PART_LABEL[part]}{OPTIONAL_PARTS.includes(part) && <span className="muted"> (선택)</span>}</span>
                 <div className="drawing-slot-box" data-filled={shown ? "true" : "false"}>
                   {shown ? (
-                    // 누르면 그 칸이 줄 전체로 넓어진다(다시 누르면 돌아온다) — 새 탭 대신 (F18-h)
                     <button type="button" className="drawing-slot-view" aria-pressed={big === part} title={big === part ? "작게 보기" : "크게 보기"} onClick={() => setBig(big === part ? null : part)}>
                       <img src={slot.url ?? undefined} alt={`${PART_LABEL[part]} 그림`} />
                     </button>
@@ -280,7 +279,6 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
         {examples.length > 0 && (
           <div className="drawing-examples" aria-label="질문 예시">
             <span>예시</span>
-            {/* 예시 질문은 선택 버튼(chip) 모양으로 (F22-c). 종류 클래스가 없으면 태블릿에서 누르는 자리가 커지지 않는다(전엔 높이 26px) */}
             {examples.map((question) => <button key={question} type="button" className="chip" onClick={() => insertQuestion(question)}>{question}</button>)}
           </div>
         )}
@@ -295,7 +293,6 @@ function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSa
         <textarea value={opinion} rows={4} maxLength={4000} placeholder="그림과 답에서 본 것, 다음 회기에 다룰 것. 진단명이나 단정은 쓰지 않습니다" onChange={(e) => setOpinion(e.target.value)} />
       </label>
       {error && <p className="form-error">{error}</p>}
-      {/* 창의 버튼은 오른쪽 아래에, 주된 버튼이 맨 끝 (F22-e). 삭제는 왼쪽 끝에 따로 둔다 */}
       <div className="note-form-buttons">
         {editing && <button type="button" className="line-button external-delete" onClick={handleDelete} disabled={saving}>삭제</button>}
         <button type="button" className="line-button" onClick={() => { if (confirmLeave()) onCancel() }} disabled={saving}>취소</button>

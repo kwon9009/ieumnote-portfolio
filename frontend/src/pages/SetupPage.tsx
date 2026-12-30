@@ -4,9 +4,8 @@ import { Link, useNavigate } from "react-router"
 import { ApiError, getSetupState, login, runSetup } from "../api"
 import ServerCheck from "../components/ServerCheck"
 
-// 첫 등록 (F16, 결정 85): 설치 직후 창이 열리면 이 화면 — 학교 이름 · 첫 상담사(관리자) 이메일 · 이름 · 비밀번호. 상담사가 하나라도 있으면 로그인 화면으로.
-// 등록하면 바로 로그인해 홈으로 간다. 열쇠는 비밀번호로 싸서 백업 파일에 들어가므로(F16-c, 결정 86) 복구 코드를 적어 둘 필요가 없다 —
-// 다른 PC에서 쓰던 기록은 '백업 파일에서 복원'(/restore)으로
+// 설치한 뒤 처음 여는 화면. 학교와 첫 상담사(관리자)를 등록하고 바로 로그인한다
+// 상담사가 이미 있으면 로그인 화면으로 보낸다
 function SetupPage() {
   const navigate = useNavigate()
   const [school, setSchool] = useState("")

@@ -11,19 +11,16 @@ import { ALERT_LEVEL_LABEL } from "../labels"
 import { pageCount } from "../paging"
 import type { ResultsOut } from "../types"
 
-const PAGE = 20 // 화면 한 쪽 (F20-a). 줄은 전부 그려 두고 다른 쪽의 줄은 숨긴다(data-offpage) — 인쇄와 연번은 표 전체 그대로
+const PAGE = 20 // 화면 한 페이지의 줄 수. 인쇄와 엑셀에는 전부 들어간다
 
-// 검사 결과 파일 (F9-c, 결정 81): 기간 안 내 담당 학생의 마친 검사를 실시일순 한 표로 — 실시일 · 학년-반-번호 · 이름 · 검사 · 방식 · 총점 · 수준 · 위기 응답.
-// 공식 양식이 아닌 자료 파일이라 저장된 값 그대로(해석 · 새 분류 없음, 결정 75). 이름 숨김은 다른 사람에게 보여 줄 때.
-// 화면 표가 곧 인쇄되는 장(가로 A4)이고 엑셀도 같은 줄(엑셀은 학년 · 반 · 번호를 따로 — 정렬하기 쉽게). 답하는 중인 실시는 수만 보이고 파일엔 없다.
-// 이름을 누르면 학생 화면, 검사 이름을 누르면 결과 화면
+// 기간 안에 제출된 검사의 목록. 공식 양식이 아니라 자료용이라 저장된 값을 그대로 보여 준다
 function ResultsExport() {
   const { range, valid, picker } = usePeriod("this")
   const [hideNames, setHideNames] = useState(false)
   const [data, setData] = useState<ResultsOut | null>(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
-  const [page, setPage] = useState(0) // 화면의 지금 쪽 (0부터). 기간을 바꾸면 첫 쪽으로
+  const [page, setPage] = useState(0) // 0부터. 기간을 바꾸면 처음으로
   const sheetTop = useRef<HTMLDivElement>(null)
   const rangeKey = `${range.start}|${range.end}`
 
@@ -90,7 +87,6 @@ function ResultsExport() {
                     <td className="num">{row.no}</td>
                     <td className="nowrap">{row.administered_on.replace(/-/g, ".")}</td>
                     <td className="nowrap">{row.seat}</td>
-                    {/* 이름, 검사 이름, 수준은 길 수 있어 칸 안에서 꺾는다 (F22-f): 한 줄로 묶어 두면 긴 검사 이름이 표를 종이 밖으로 민다 */}
                     <td>{hideNames ? "" : <Link to={`/students/${row.student_id}`}>{row.student_name}</Link>}</td>
                     <td><Link to={`/runs/${row.run_id}`}>{row.assessment_name}</Link></td>
                     <td className="nowrap">{row.mode}</td>

@@ -6,13 +6,9 @@ import { useDraft } from "../draft"
 import { LICENSE_BASIS_HINT, LICENSE_BASIS_LABEL, LICENSE_SOURCE_LABEL, REGISTRY_STATUS_LABEL } from "../labels"
 import type { LicenseSource, RegistryBand, RegistryIn, RegistryItemIn, RegistryOption, RegistryOut, RegistryStatus } from "../types"
 
-// 검사 등록기 (F11, 결정 79 — 시안 ⑥ 등록기 · ⑧ 가져오기): 기본 정보 → 보기 → 문항 → 채점 → 사용권 → 공개 범위. 엑셀 양식으로 보기 · 문항을 채울 수 있다(가져오기는 입력 보조).
-// 초안은 비어 있어도 저장되고, '등록'은 정의와 사용권 검사를 지나야 개인 검사의 검사 목록에 든다. 실시 기록이 생기면 문항, 보기, 채점은 잠긴다(이미 나온 결과가 그 정의로 읽힌다).
-// 남이 등록한 검사는 보기만. 기본 제공 검사는 이 화면에 없다(data/assessments 파일이 기준)
-// 등록을 거절하는 문장은 서버가 칸 이름과 함께 주고(ApiError.fields), 브라우저의 칸별 안내처럼 그 칸 아래에 하나씩 띄운다 — 고치기 시작하면 그 칸의 문장은 지워진다.
-// 어느 칸도 아닌 문장(definition)만 버튼 아래 한 줄
-// 사용권(결정 80): 등록할 수 있는 검사는 학교 자체 제작 · 사용 조건을 확인한 공개 척도 · 저자 · 출판사의 서면 허락을 받은 척도뿐 — 출처 종류를 고르고 근거를 적는다.
-// 출판사가 파는 검사(MMPI · TCI 등)는 문항을 전산 등록할 수 없어 안내 한 줄로 막는다(결과는 학생 화면 검사 이력의 '외부 검사 결과 기록'). '등록자 자격' 칸은 두지 않는다(자격 ≠ 복제 허락)
+// 검사를 등록하고 고치는 화면. 초안은 비어 있어도 저장되고, 등록하면 개인 검사의 목록에 나온다
+// 실시 기록이 있으면 이미 나온 결과가 달라지지 않도록 문항, 보기, 채점을 잠근다
+// 서버가 등록을 거절한 이유는 그 칸 아래에 보여 준다(ApiError.fields)
 const MAX_OPTIONS = 10
 const MAX_ITEMS = 100
 const MAX_BANDS = 12
@@ -28,7 +24,7 @@ function scoreRange(scale: RegistryOption[], itemCount: number): [number, number
   return [itemCount * Math.min(...values), itemCount * Math.max(...values)]
 }
 
-// 구간의 시작은 앞 구간의 끝 + 1(첫 구간은 최저점) — 빈틈이 생기지 않게 화면이 채운다. 서버도 같은 규칙으로 검사한다
+// 구간의 시작을 앞 구간의 끝 + 1로 맞춘다. 서버도 같은 규칙으로 검사한다
 function chained(bands: RegistryBand[], lowest: number): RegistryBand[] {
   let next = lowest
   return bands.map((band) => {
@@ -42,7 +38,7 @@ function AssessmentEditPage() {
   const { assessmentId } = useParams()
   const navigate = useNavigate()
   const isNew = assessmentId === undefined
-  const [detail, setDetail] = useState<RegistryOut | null>(null) // 저장된 검사(새 양식이면 null)
+  const [detail, setDetail] = useState<RegistryOut | null>(null) // 새 검사면 null
   const [name, setName] = useState("")
   const [fullName, setFullName] = useState("")
   const [topic, setTopic] = useState("")
@@ -66,8 +62,8 @@ function AssessmentEditPage() {
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState("")
   const [error, setError] = useState("")
-  const [problems, setProblems] = useState<Record<string, string>>({})   // 칸 이름 → 등록을 거절한 문장
-  const [rejected, setRejected] = useState(0)   // 서버가 거절한 횟수 — 그때만 첫 문장으로 스크롤(칸을 고쳐 문장이 지워질 때는 움직이지 않는다)
+  const [problems, setProblems] = useState<Record<string, string>>({}) // 칸 이름별로 등록을 거절한 이유
+  const [rejected, setRejected] = useState(0) // 거절될 때마다 1씩 늘려 첫 문구로 스크롤한다
   const [importNote, setImportNote] = useState("")
   const formRef = useRef<HTMLFormElement>(null)
   useDraft(dirty)
@@ -112,7 +108,7 @@ function AssessmentEditPage() {
     return () => { stale = true }
   }, [assessmentId, isNew])
 
-  // 값을 바꿨다 — 초안 표시를 켜고, 그 칸에 붙어 있던 거절 문장은 지운다
+  // 고친 칸의 거절 문구는 지운다
   function touch(field?: string) {
     setDirty(true)
     setSaved("")
@@ -121,7 +117,7 @@ function AssessmentEditPage() {
     }
   }
 
-  // 거절 문장이 붙으면 첫 칸이 보이게 — 버튼은 맨 아래라 위쪽 칸의 문장을 못 볼 수 있다
+  // 버튼이 맨 아래에 있어 위쪽 칸의 문구가 보이지 않을 수 있다
   useEffect(() => {
     const first = formRef.current?.querySelector(".field-error")
     if (first !== null && first !== undefined) {
@@ -191,7 +187,7 @@ function AssessmentEditPage() {
     }
   }
 
-  // 엑셀에서 채우기: 파일의 값이 있는 칸만 바꾼다(검사 · 보기 · 문항). 저장은 따로
+  // 파일에 값이 있는 칸만 바꾼다. 저장은 따로 한다
   async function importFile(file: File | null) {
     if (file === null) {
       return
@@ -230,7 +226,7 @@ function AssessmentEditPage() {
     touch("bands")
   }
 
-  const frozen = locked || readOnly   // 문항 · 보기 · 채점을 바꿀 수 없는 상태
+  const frozen = locked || readOnly // 문항, 보기, 채점을 바꿀 수 없는 상태
   const values = scale.map((option) => option.value)
 
   if (loading) {
@@ -372,8 +368,7 @@ function AssessmentEditPage() {
 
         {!readOnly && (
           <div className="registry-actions">
-            {/* 주된 버튼(색 채운 버튼)을 맨 앞에 둔다 (F22-e): 다른 양식(등록 다음에 취소)과 같은 순서. 전엔 이 화면만 '초안 저장' 다음에 '등록'이었다.
-                Enter는 전과 같이 type="submit"인 쪽(초안 저장, 저장)이 받는다 */}
+            {/* Enter를 누르면 type="submit"인 '초안 저장'이 실행된다 */}
             {status === "draft" && <button type="button" className="fill-button" disabled={busy} onClick={() => save("active")}>등록</button>}
             {status === "draft" && <button type="submit" className="line-button" disabled={busy}>초안 저장</button>}
             {status === "active" && <button type="submit" className="fill-button" disabled={busy}>저장</button>}

@@ -1,4 +1,3 @@
-"""실적 내보내기 ③ (F9-b-③): 학생별 상담기록(시간순 · 회기 번호 · 서식 4 칸 · 사례개념화)과 상담 사실 확인서 재료(기간 · 회기 수 · 상담구분), 권한 · 접속기록."""
 from app.models import AuditLog
 
 FULL = {"kind": "student", "content": "회기", "method": "in_person", "minutes": 45, "neis_type": "학업"}
@@ -15,7 +14,6 @@ def note(client, headers, case_id, held_at, **body):
 
 
 def test_record_is_chronological_with_session_numbers_and_form4_fields(client, login_as, db):
-    """일지는 시간순, 회기 번호는 학생 회기만(보호자 · 교사 · 접수 전 기록은 없음) 케이스마다 1부터. 서식 4 칸(상담대상 · 상담방법 · 상담영역=나이스 상담구분 · 상담주제 · 향후계획)과 사례개념화 · 고유번호가 실린다. 지운 일지는 없다"""
     me = login_as("test@school.kr")
     a07 = case_of(client, me, "2-1-07")
     case_id = a07["latest_case"]["id"]
@@ -32,25 +30,24 @@ def test_record_is_chronological_with_session_numbers_and_form4_fields(client, l
     assert (student["name"], student["display_code"], student["seat"], student["counselor_name"]) == ("강하루", "2-1-07", "2-1", "테스트상담사")
     assert [case["id"] for case in body["cases"]] == [case_id] and body["cases"][0]["formulation"] == {"presenting": "수면 문제", "goals": "수면 안정"}
     notes = body["notes"]
-    assert [row["held_at"][:10] for row in notes] == ["2026-05-12", "2026-06-30", "2026-08-12", "2026-09-02", "2026-09-03", "2026-09-05"]   # 시드 3건 + 새 3건, 지운 것은 없다
-    assert [row["session_no"] for row in notes] == [1, 2, 3, None, 4, None]   # 보호자 · 기타는 번호 없음
+    assert [row["held_at"][:10] for row in notes] == ["2026-05-12", "2026-06-30", "2026-08-12", "2026-09-02", "2026-09-03", "2026-09-05"]
+    assert [row["session_no"] for row in notes] == [1, 2, 3, None, 4, None]
     g, f, o = notes[3], notes[4], notes[5]
     assert (g["id"], g["target"], g["method"], g["group"], g["neis_type"], g["topic"]) == (guardian["id"], "보호자", "비대면(전화)", "학부모상담", "학생관련상담", "보호자와 통화")
     assert (f["id"], f["target"], f["method"], f["neis_type"], f["topic"], f["next_plan"], f["content"], f["author"]) == (fourth["id"], "본인", "대면", "학업", "수면과 학업 부담", "2주 뒤 재검사", "회기", "테스트상담사")
     assert (o["id"], o["target"], o["method"], o["group"], o["neis_type"], o["topic"]) == (other_kind["id"], "기타", "비대면(온라인)", None, None, None)
-    assert notes[0]["topic"] is None and notes[0]["neis_type"] is None   # 시드 일지는 상담구분이 없어 자동 문장도 없다
+    assert notes[0]["topic"] is None and notes[0]["neis_type"] is None
     assert db.query(AuditLog).filter(AuditLog.action == "export_record", AuditLog.target_id == a07["id"]).count() == 1
 
 
 def test_record_counts_sessions_per_case_and_marks_pre_intake(client, login_as):
-    """케이스가 둘인 학생은 케이스마다 1부터. 접수 전 기록은 번호 없이 pre_intake 표시. 기간을 주면 그 안의 일지만 — 번호는 전체에서 센다"""
     me = login_as("test@school.kr")
-    c21 = case_of(client, me, "3-3-21")   # 케이스 둘(둘 다 종결)
+    c21 = case_of(client, me, "3-3-21")
     body = client.get(f"/api/exports/record/{c21['id']}", headers=me).json()
     assert [case["status"] for case in body["cases"]] == ["closed", "closed"] and body["notes"] == []
-    c11 = case_of(client, me, "2-3-11")   # 케이스 없음 — 기록 한 줄 뒤 접수
+    c11 = case_of(client, me, "2-3-11")
     quick = client.post(f"/api/students/{c11['id']}/notes", json={"held_at": "2026-09-01T10:00:00", "kind": "teacher", "content": "담임 상의", "minutes": 10, "neis_type": "정서발달"}, headers=me).json()
-    first = client.post(f"/api/students/{c11['id']}/notes", json={**FULL, "held_at": "2026-09-08T10:00:00"}, headers=me).json()   # 첫 학생 회기 → 상담 시작(결정 65)
+    first = client.post(f"/api/students/{c11['id']}/notes", json={**FULL, "held_at": "2026-09-08T10:00:00"}, headers=me).json()
     second = client.post(f"/api/cases/{first['case_id']}/notes", json={**FULL, "held_at": "2026-09-15T10:00:00"}, headers=me).json()
 
     body = client.get(f"/api/exports/record/{c11['id']}", headers=me).json()
@@ -61,7 +58,6 @@ def test_record_counts_sessions_per_case_and_marks_pre_intake(client, login_as):
 
 
 def test_certificate_lists_sessions_in_period_with_counts_and_types(client, login_as, db):
-    """확인서 재료: 기간의 회기 일시(학생 · 보호자 · 교사, 기타는 뺌) · 회기 수 · 학생 회기의 상담구분(처음 나온 순서). 상세 내용 · 계획은 없다. 접속기록 export_certificate"""
     me = login_as("test@school.kr")
     a07 = case_of(client, me, "2-1-07")
     case_id = a07["latest_case"]["id"]
@@ -77,7 +73,7 @@ def test_certificate_lists_sessions_in_period_with_counts_and_types(client, logi
     assert body["counts"] == {"student": 3, "guardian": 1, "teacher": 0} and body["types"] == ["대인관계", "학업"]
     assert "content" not in body["sessions"][0] and body["student"]["name"] == "강하루"
     assert client.get(f"/api/exports/certificate/{a07['id']}", params={"start": "2026-09-30", "end": "2026-09-01"}, headers=me).status_code == 422
-    assert client.get(f"/api/exports/certificate/{a07['id']}", headers=me).status_code == 422   # 기간은 꼭
+    assert client.get(f"/api/exports/certificate/{a07['id']}", headers=me).status_code == 422
     assert db.query(AuditLog).filter(AuditLog.action == "export_certificate").count() == 1
 
 

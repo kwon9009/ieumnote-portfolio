@@ -1,5 +1,3 @@
-"""F9-b-④ 이행(e1f0a9b8c7d6): form_templates 표 — 올리면 생기고(kind 유니크), 다시 올려도 안전하고, 내리면 사라진다(다른 표의 줄은 그대로).
-하위 프로세스 alembic(임시 DB · 무작위 비밀 — 앱의 기본 DB는 건드리지 않는다)."""
 import os
 import sqlite3
 import subprocess
@@ -9,7 +7,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "e1f0a9b8c7d6"
 PREVIOUS = "d0e9f8a7b6c5"
-HEAD = "a1b2c3d4e5f6"   # 코드의 head — 새 이행을 더하면 여기도 바꾼다
+HEAD = "a1b2c3d4e5f6"
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
@@ -46,7 +44,7 @@ def test_form_templates_table_comes_and_goes(tmp_path):
         except sqlite3.IntegrityError:
             pass
         assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(THIS,)]
-    assert alembic(db, "upgrade", THIS).returncode == 0   # 다시 돌려도 그대로
+    assert alembic(db, "upgrade", THIS).returncode == 0
 
     assert alembic(db, "downgrade", PREVIOUS).returncode == 0
     assert "form_templates" not in tables_of(db)

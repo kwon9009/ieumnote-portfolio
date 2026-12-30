@@ -1,4 +1,3 @@
-// NoteForm.tsx: 상담 기록 폼 — 새로 쓰기와 고치기를 같이 맡는다
 
 import { useEffect, useId, useRef, useState, type SubmitEvent, type ReactNode } from "react"
 
@@ -10,21 +9,23 @@ import AiDraft from "./AiDraft"
 import { LOG_EXAMPLE, PLAN_EXAMPLE } from "./LogForm"
 import type { DraftOut, NeisTypes, NoteKind, NoteMethod, NoteOut } from "../types"
 
-const MINUTE_CHOICES = [10, 20, 30, 45, 50, 60] // 걸린 시간 선택 버튼(담임 상의 10분 · 보호자 전화 20분 · 회기 45~60분) — 그 밖은 '직접'
-// '누구와'마다 첫 기본값: 학생은 수업 한 시간(중학교 기준 — 학교급 설정은 F14 학교별 프로필에서), 그 밖은 20분. 같은 '누구와'의 지난 일지가 있으면 그 값이 먼저
+const MINUTE_CHOICES = [10, 20, 30, 45, 50, 60] // 분. 그 밖의 값은 '직접'으로 적는다
+// 분. 같은 대상의 지난 일지가 있으면 그 값을 쓴다
 const DEFAULT_MINUTES: Record<NoteKind, number> = { student: 45, guardian: 20, teacher: 20, other: 20 }
-const SEAT_CODE = /(?<!\d)\d-\d{1,2}-\d{1,2}(?!\d)/ // '2-1-07' 꼴(앞뒤에 숫자가 더 붙은 날짜 2026-11-05는 아님) — 나이스 한 줄에 학생 코드가 섞이면 경고
-const CLASS_WORDS = /\d학년 ?\d{1,2}반/ // '2학년 1반' 꼴 — 가이드는 학년-반도 개인식별정보로 본다
-const PARTICLES = "(가|이|는|은|을|를|와|과|의|에게|도|랑)" // 이름만 부르는 꼴('하루가 …')을 잡는다 — '하루 종일'은 잡지 않게 조사가 붙을 때만
-const NEIS_FIELD_WORDS = ["걸린 시간", "나이스 한 줄", "상담구분", "방법을"] // 서버 422 문장이 이 칸을 가리키면 접힌 묶음을 펼쳐 보여 준다
+// "2-1-07" 형식. 날짜(2026-11-05)는 빼기 위해 앞뒤에 숫자가 없는 것만 찾는다
+const SEAT_CODE = /(?<!\d)\d-\d{1,2}-\d{1,2}(?!\d)/
+const CLASS_WORDS = /\d학년 ?\d{1,2}반/ // "2학년 1반" 형식
+// "하루가"처럼 성을 뺀 이름을 찾는다. "하루 종일"과 구분하려고 조사가 붙은 것만 본다
+const PARTICLES = "(가|이|는|은|을|를|와|과|의|에게|도|랑)"
+// 서버의 422 문구에 이 낱말이 있으면 접힌 나이스 칸을 펼친다
+const NEIS_FIELD_WORDS = ["걸린 시간", "나이스 한 줄", "상담구분", "방법을"]
 
-// 방법 기본값은 '누구와'에 따라 — 보호자는 전화가 흔하다
+// 보호자 상담은 전화가 많다
 function defaultMethod(kind: NoteKind): NoteMethod {
   return kind === "guardian" ? "phone" : "in_person"
 }
 
-// 새로 쓸 때의 기본값은 같은 '누구와'의 지난 일지에서(목록은 최신순): 걸린 시간 · 상담구분.
-// 접수 전 기록(F9-a2-①b — 복도에서 잠깐 10분 같은 짧은 기록)은 빼고 본다 — 케이스의 첫 회기 기본값이 10분이 되지 않게
+// 새 일지의 기본값으로 같은 대상의 지난 일지 값을 쓴다. 케이스 없이 적은 짧은 기록은 제외한다
 function lastMinutes(history: NoteOut[], kind: NoteKind): number {
   return history.find((note) => note.kind === kind && !note.pre_intake && note.minutes !== null)?.minutes ?? DEFAULT_MINUTES[kind]
 }
@@ -37,8 +38,7 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
-// 나이스 한 줄에 이름 · 학생 코드가 섞였나 — 나이스엔 개인식별정보를 적지 않는다. 경고만, 저장은 막지 않는다(다른 학생 이름은 F9-b 내보내기가 전교생 이름으로 다시 본다).
-// 기록 한 줄 양식(QuickNoteForm, F9-a2-①b)도 같은 검사를 쓴다
+// 나이스에 올리는 문장에 학생 이름이나 학번이 있는지 찾는다. 경고만 하고 저장은 막지 않는다
 export function namesInLine(line: string, studentName: string | undefined): boolean {
   if (SEAT_CODE.test(line) || CLASS_WORDS.test(line)) {
     return true
@@ -49,29 +49,23 @@ export function namesInLine(line: string, studentName: string | undefined): bool
   if (line.includes(studentName)) {
     return true
   }
-  const given = studentName.length >= 3 ? studentName.slice(1) : studentName // 성을 뺀 이름('하루') + 조사
+  const given = studentName.length >= 3 ? studentName.slice(1) : studentName // 성을 뺀 이름
   return new RegExp(escapeRegExp(given) + PARTICLES).test(line)
 }
 
-// 상담 기록 폼. note가 있으면 그 일지를 고치는 폼, 없으면 새 일지를 쓰는 폼
-// 저장에 성공하면 onSaved(저장된 일지)로 부모에게 알린다. onCancel을 주면 "취소" 버튼이 생긴다
-// initialHeldAt을 주면(홈의 일정에서 '일지 쓰기'로 왔을 때 그 일정의 시각) 상담 일시를 그 값으로 채우고 내용 칸에 바로 커서를 둔다 (4-7)
-// initialKind를 주면(보호자 상담 일정에서 왔을 때) '누구와'를 그 값으로 — 회기는 학생만 센다 (4-10, 결정 18)
-// 나이스 묶음 (F9-a, 결정 37): 글 칸 아래 접힌 한 줄 — 방법 · 걸린 시간 · 상담구분 · 나이스 한 줄. 기본값이 미리 채워져 확인만 하고 저장한다('바꾸기'로 펼친다).
-// 비워도 저장은 막지 않는다 — 내보내기(F9-b)가 '채울 줄'로 보여 준다
+// 상담일지를 쓰고 고치는 양식. note가 있으면 그 일지를 고친다
 function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, initialKind, scheduleId, aside, onSaved, onCancel }: {
   caseId: string
-  scheduleId?: number // 예정 일정에서 '상담일지 작성'으로 왔으면 그 일정 번호 — 일지를 그 일정에 붙인다(일정은 완료가 된다, 결정 64)
-  note?: NoteOut // ?: 는 "안 줘도 됨" — 새로 쓸 때는 주지 않는다
-  history?: NoteOut[] // 이 케이스의 살아 있는 일지(최신순) — 새로 쓸 때 걸린 시간 · 상담구분 기본값을 같은 '누구와'의 지난 일지에서 (F9-a)
-  studentName?: string // 나이스 한 줄에 이름이 섞이면 경고 (F9-a)
-  initialHeldAt?: string // "2026-10-24T14:00" — 새로 쓸 때만
-  initialKind?: NoteKind // 새로 쓸 때만 — 비우면 학생
-  aside?: ReactNode // 제목 줄 오른쪽 — F1 때 '준비 중' 표시 자리였다. 지금은 비어 있다(AI 초안은 F13에서 칸 아래 버튼으로, 축어록은 F12 링크로)
-  onSaved: (saved: NoteOut) => void // 케이스 화면이 그 일지가 '이전 일지' 뒤로 숨는지 본다 (F4-2)
+  scheduleId?: number // 예정 일정에 쓰는 일지면 그 일정의 번호
+  note?: NoteOut
+  history?: NoteOut[] // 이 케이스의 일지(최신순). 기본값에 쓴다
+  studentName?: string // 나이스 문장에 들어 있으면 경고한다
+  initialHeldAt?: string // "2026-10-24T14:00". 새로 쓸 때만
+  initialKind?: NoteKind // 새로 쓸 때만. 비우면 학생
+  aside?: ReactNode // 제목 줄 오른쪽에 놓을 것
+  onSaved: (saved: NoteOut) => void
   onCancel?: () => void
 }) {
-  // 처음 칸에 넣을 값: 고치기면 그 일지의 값, 새로 쓰기면 (일정의 시각 또는) 지금 시각과 빈칸 + 같은 '누구와'의 지난 회기 나이스 값
   const firstKind: NoteKind = note ? note.kind : initialKind ?? "student"
   const initial = note
     ? { heldAt: note.held_at.slice(0, 16), kind: note.kind, content: note.content, nextPlan: note.next_plan || "",
@@ -81,7 +75,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
   const contentRef = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (initialHeldAt) {
-      contentRef.current?.focus() // 일정에서 왔으면 일시는 채워져 있으니 바로 내용부터
+      contentRef.current?.focus() // 일시는 채워져 있으므로 내용부터 적게 한다
     }
   }, [initialHeldAt])
   const [heldAt, setHeldAt] = useState(initial.heldAt)
@@ -89,15 +83,16 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
   const [content, setContent] = useState(initial.content)
   const [nextPlan, setNextPlan] = useState(initial.nextPlan)
   const [method, setMethod] = useState<NoteMethod>(initial.method)
-  const [methodTouched, setMethodTouched] = useState(note !== undefined) // 상담사가 방법을 직접 골랐으면(고치기는 저장된 값이 그것) '누구와'를 바꿔도 따라 바꾸지 않는다
+  // 방법을 직접 골랐으면 대상을 바꿔도 유지한다
+  const [methodTouched, setMethodTouched] = useState(note !== undefined)
   const [minutes, setMinutes] = useState<number | null>(initial.minutes)
   const [neisType, setNeisType] = useState(initial.neisType)
   const [neisLine, setNeisLine] = useState(initial.neisLine)
-  const [neisOpen, setNeisOpen] = useState(false) // 나이스 묶음을 펼쳤는가 — 평소엔 한 줄 요약
-  const [neisTypes, setNeisTypes] = useState<NeisTypes | null>(null) // 상담구분 목록(서버의 data/neis_types.json) — 펼칠 때 한 번 받는다
+  const [neisOpen, setNeisOpen] = useState(false)
+  const [neisTypes, setNeisTypes] = useState<NeisTypes | null>(null)
   const [neisError, setNeisError] = useState("")
   const [error, setError] = useState("")
-  const [saving, setSaving] = useState(false) // 보내는 중이면 버튼을 잠근다 (두 번 저장 방지)
+  const [saving, setSaving] = useState(false)
   const fieldsId = useId()
 
   useEffect(() => {
@@ -106,8 +101,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
     }
   }, [neisOpen, neisTypes])
 
-  // '누구와'를 바꾸면 방법 · 걸린 시간 기본값과 상담구분 목록이 바뀐다 — 상담사가 손대지 않은 값만 따라 바꾼다.
-  // 새로 쓰기면 같은 '누구와'의 지난 값을, 고치기면 저장된 '누구와'로 돌아올 때 저장된 상담구분을 되살리고 그 밖엔 비운다(새 목록에서 다시 고른다)
+  // 대상을 바꾸면 직접 고치지 않은 값만 새 대상의 기본값으로 바꾼다
   function changeKind(value: NoteKind) {
     if (!methodTouched) {
       setMethod(defaultMethod(value))
@@ -119,12 +113,11 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
     setKind(value)
   }
 
-  // 저장하지 않은 글이 있는가: 새로 쓰기면 뭔가 적었는지, 고치기면 원래 값과 달라졌는지
   const dirty = note
     ? content !== note.content || nextPlan !== (note.next_plan || "") || heldAt !== note.held_at.slice(0, 16) || kind !== note.kind
       || method !== note.method || minutes !== note.minutes || neisType !== (note.neis_type ?? "") || neisLine !== (note.neis_line ?? "")
     : content.trim() !== "" || nextPlan.trim() !== "" || neisLine.trim() !== ""
-  useDraft(dirty) // 창을 닫거나 다른 화면으로 갈 때 묻는다 (결정 69)
+  useDraft(dirty)
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -133,23 +126,23 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
     try {
       let saved: NoteOut
       if (note) {
-        // 고치기: 다음 계획 · 상담구분 · 한 줄을 지웠으면 ""를 보내야 지워진다 (null은 '안 바꿈' — 1-4 ③). 걸린 시간은 비울 수 없다(아래 blocked)
+        // null은 '바꾸지 않음'이라 지운 칸은 빈 문자열로 보낸다
         saved = await updateNote(note.id, { held_at: heldAt, kind, content, next_plan: nextPlan, method, minutes, neis_type: neisType, neis_line: neisLine.trim() })
       } else if (scheduleId !== undefined) {
-        // 일정에 붙는 일지 (결정 64): 일시 · 관계를 고쳤으면 일정을 먼저 맞추고, 일지는 일정에 붙인다 — 일정이 곧 완료
+        // 일시나 대상을 고쳤으면 일정을 먼저 맞춘 뒤 일지를 붙인다
         if (heldAt !== (initialHeldAt ?? "") || kind !== (initialKind ?? "student")) {
           await updateSchedule(scheduleId, { starts_at: heldAt, relation: kind })
         }
         saved = await writeScheduleLog(scheduleId, { content, next_plan: nextPlan || null, method, minutes, neis_type: neisType || null, neis_line: neisLine.trim() || null })
       } else {
         saved = await createNote(caseId, { held_at: heldAt, kind, content, next_plan: nextPlan || null, method, minutes, neis_type: neisType || null, neis_line: neisLine.trim() || null })
-        setContent("") // 새로 쓰기만: 저장했으니 칸을 비운다 (일시는 그대로 둔다)
+        setContent("")
         setNextPlan("")
         setNeisLine("")
-        setKind("student") // 다음 일지는 학생부터 — 보호자 상담이 이어서 잘못 찍히지 않게
+        setKind("student") // 보호자 상담이 이어서 잘못 저장되지 않게 학생으로 되돌린다
         setMethod(defaultMethod("student"))
         setMethodTouched(false)
-        setMinutes(lastMinutes([saved, ...history], "student")) // 다음 회기의 기본값은 방금 값(같은 '누구와'일 때)
+        setMinutes(lastMinutes([saved, ...history], "student"))
         setNeisType(lastNeisType([saved, ...history], "student"))
         setNeisOpen(false)
       }
@@ -158,14 +151,14 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
       const message = err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."
       setError(message)
       if (NEIS_FIELD_WORDS.some((word) => message.includes(word))) {
-        setNeisOpen(true) // 서버가 나이스 칸을 거절했으면 접힌 묶음을 펼쳐 어느 칸인지 보이게
+        setNeisOpen(true) // 서버가 거절한 칸이 보이게 펼친다
       }
     } finally {
       setSaving(false)
     }
   }
 
-  // AI 초안을 칸에 넣는다 (F13): 상세 일지는 바꾸고, 간결 일지는 비어 있을 때만 채운다(다음 계획은 상담사 몫). 저장은 상담사가 고친 뒤 '저장'으로
+  // 상세 일지는 바꾸고, 간결 일지는 비어 있을 때만 채운다
   function applyDraft(draft: DraftOut) {
     setContent(draft.content)
     if (neisLine.trim() === "" && draft.neis_line) setNeisLine(draft.neis_line)
@@ -175,7 +168,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
   const lineWarning = neisLine && namesInLine(neisLine, studentName)
     ? "간결 일지에는 이름이나 학년반을 넣지 않습니다."
     : ""
-  const blocked = note !== undefined && minutes === null // 고치기에서 걸린 시간을 지운 채로는 저장하지 않는다(서버는 '비울 수 없음' — 보낸 빈 값은 '안 바꿈'이 된다)
+  const blocked = note !== undefined && minutes === null // 상담 시간은 한번 적으면 비울 수 없다
   const typesForKind = neisTypes?.kinds[kind]?.types ?? []
   const group = neisTypes?.kinds[kind]?.group
   const minutesText = blocked ? "시간을 비울 수 없습니다. 수정할 값을 적어 주세요" : minutes === null ? "시간 안 적음" : `${minutes}분`
@@ -198,7 +191,6 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
           required
         />
       </label>
-      {/* 누구와 (4-10 · F9-a, 결정 38): 학생 · 보호자 · 담임/교사 · 기타 — 회기 번호는 학생만, 나이스 중분류(개인상담 · 학부모상담 · 교원 자문)가 여기서 정해진다 */}
       <fieldset className="note-kind">
         <legend>관계</legend>
         {(Object.keys(NOTE_KIND_LABEL) as NoteKind[]).map((value) => (
@@ -224,7 +216,6 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
         다음 계획
         <input value={nextPlan} onChange={(e) => setNextPlan(e.target.value)} placeholder={PLAN_EXAMPLE} />
       </label>
-      {/* 나이스 묶음: 접힌 한 줄 — 확인만 하고 저장, 다를 때만 '바꾸기' */}
       <div className="note-neis-row">
         <span className="note-neis-label">나이스</span>
         <span className="note-neis-summary">{summary}</span>
@@ -247,7 +238,7 @@ function NoteForm({ caseId, note, history = [], studentName, initialHeldAt, init
             ))}
             <label className="note-minutes-own">
               직접
-              {/* 1분보다 작게 치면(0 · 빈칸) '시간 안 적음' — 0분 상담은 없다 */}
+              {/* 1보다 작은 값은 적지 않은 것으로 본다 */}
               <input type="number" min={1} max={600} value={minutes ?? ""} onChange={(e) => setMinutes(e.target.value !== "" && Number(e.target.value) >= 1 ? Number(e.target.value) : null)} />
             </label>
           </fieldset>

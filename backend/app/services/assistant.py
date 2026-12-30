@@ -1,39 +1,36 @@
-"""AI 도우미 (F13 · F13-b, 결정 83): 일지 초안과 축어록 요약. 모델은 services/llm(이 PC의 Ollama), 여기는 프롬프트 · 이름 가리기 · 긴 축어록 나누기 · 결과 읽기 · 진단 표현 검사.
+"""AI 도우미. 상담일지 초안과 축어록 요약의 프롬프트를 만들고 결과를 정리한다.
 
-목표는 '틀리지 않게 정리'(2026-11-05 결정 — 상담사 문체처럼 자연스러운 글은 모델 학습의 몫). 지키는 것(결정 21):
-- 모델에 보내는 글엔 학생 이름이 없다 — 자리(2-1-07)와 회기 번호뿐이고, 메모 · 축어록에 섞인 등록된 학생 · 보호자 이름은 mask_names가 '학생' · '보호자'로 바꾼다.
-  (한계: 등록된 이름만 가린다. 발화에 나온 다른 이름 — 친구 · 담임 — 은 그대로 간다. 로컬 모델이라 PC 밖으로는 안 나가지만, 초안에 다른 이름이 섞이면 상담사가 지운다)
-- 초안의 재료는 이번 회기 메모와 그 회기의 확정 축어록뿐. 지난 회기 기록은 주지 않는다(F13-b — 4B 모델이 지난 기록을 이번 회기 문장으로 옮겨 적었다).
-- 학생이 말한 것과 상담사가 본 것을 나눠 쓰게 한다(F13-b — 상담사의 관찰이 '학생이 말했다'로 바뀌던 것). 메모 문장을 그대로 옮기지 말고 정리하게 하고, 예시 한 쌍을 보여 준다.
-- '다음 계획'은 모델이 쓰지 않는다(지어냈다) — 상담사 몫. 초안은 상세 일지와 나이스용 간결 일지 둘뿐. 초안은 상담사가 검토해 넣기 전엔 어디에도 저장되지 않는다.
-- 긴 축어록은 구간(CHUNK_CHARS)으로 나눠 구간별로 정리한 뒤 그것으로 요약 · 초안을 만든다(F13-b — 한 번에 넣으면 앞부분이 흐려진다).
-- 진단 표현은 프롬프트로 막고, 그래도 섞이면 warnings에 낱말을 실어 화면이 '고쳐 주세요'를 보인다 — 지우지는 않는다. 낱말 검사는 진단명만('우울증상' 같은 증상 기록은 두고 '우울증' · '강박증'은 잡는다).
-- 축어록은 확정(confirmed)한 것만 인용한다."""
+- 등록된 학생과 보호자의 이름은 '학생', '보호자'로 바꿔서 넘긴다. 친구나 담임의 이름은 가리지 못한다.
+- 초안에는 이번 메모와 확정한 축어록만 쓴다. 지난 기록을 함께 넘기면 그 내용을 이번 상담처럼 적는 일이 있었다.
+- '다음 계획'은 모델이 지어내기 쉬워서 쓰지 않게 한다.
+- 긴 축어록은 한 번에 넣으면 앞부분이 빠지기 쉬워, 나눠서 정리한 뒤 합친다.
+- 진단명이 섞이면 지우지 않고 경고를 붙인다.
+"""
 import re
 import time
 
 from ..models import Student, Transcript
 from . import llm
 
-MEMO_MIN = 10   # 이보다 짧은 메모론 초안을 만들지 않는다 — 모델이 지어내게 된다
-CHUNK_CHARS = 3_000   # 긴 축어록은 이만큼씩(10분 분량쯤) 나눠 구간 정리 → 그것으로 요약 · 초안
-WHOLE_LIMIT = 4_500   # 이 길이까지는 나누지 않고 통째로
-TRANSCRIPT_CHARS = 60_000   # 축어록 전체 상한(2시간 분량) — 그 뒤는 자른다
+MEMO_MIN = 10  # 메모가 이보다 짧으면 내용을 지어내기 쉬워 초안을 만들지 않는다
+CHUNK_CHARS = 3_000  # 긴 축어록을 나누는 크기(약 10분 분량)
+WHOLE_LIMIT = 4_500  # 이 길이까지는 나누지 않는다
+TRANSCRIPT_CHARS = 60_000  # 약 2시간 분량
 SPEAKER_TEXT = {"counselor": "상담사", "student": "학생", "other": "그 밖"}
 KIND_TEXT = {"student": "학생", "guardian": "보호자", "teacher": "담임/교사", "other": "기타"}
-# 진단명 꼴만 잡는다 — '우울증상' · '강박증상'(증상 기록)은 두고 '우울증' · '강박증' · '…장애'는 잡는다. 글에 나온 순서로, 같은 이름은 한 번만
+# 진단명만 찾는다. '우울증상'처럼 증상을 적은 말은 제외한다
 _DIAGNOSIS = (("우울증", r"우울증(?!상)"), ("우울장애", r"우울\s?장애"), ("불안증", r"불안증(?!상)"), ("불안장애", r"불안\s?장애"), ("강박증", r"강박증(?!상)"), ("강박장애", r"강박\s?장애"),
               ("공황장애", r"공황\s?(장애|증)"), ("ADHD", r"ADHD"), ("주의력결핍", r"주의력\s?결핍"), ("과잉행동장애", r"과잉행동\s?장애"), ("조현병", r"조현병"), ("양극성장애", r"양극성"),
               ("조울증", r"조울증"), ("자폐", r"자폐"), ("섭식장애", r"섭식\s?장애"), ("거식증", r"거식증"), ("폭식증", r"폭식증"), ("PTSD", r"PTSD|외상\s?후\s?스트레스"),
               ("성격장애", r"성격\s?장애"), ("품행장애", r"품행\s?장애"), ("적대적 반항장애", r"적대적\s?반항"), ("지적장애", r"지적\s?장애"), ("학습장애", r"학습\s?장애"),
               ("틱장애", r"틱\s?장애|뚜렛"), ("진단", r"진단"))
 _DIAGNOSIS_RE = [(label, re.compile(pattern)) for label, pattern in _DIAGNOSIS]
-# 이름을 '학생' · '보호자'로 바꾸면 뒤의 조사가 받침에 맞지 않게 된다('하루가' → '학생가') — 받침 있는 '학생'(ㅇ) · 없는 '보호자'에 맞춰 조사를 고친다
+# 이름을 바꾸면 조사도 받침에 맞춘다. '하루가'는 '학생이'가 된다
 _PARTICLE_RE = "(이가|이는|이도|이랑|이를|이한테|에게|한테|가|이|는|은|을|를|와|과|의|도|랑|야|아)"
 _AFTER_BATCHIM = {"가": "이", "는": "은", "를": "을", "와": "과", "랑": "이랑", "야": "", "아": ""}
 _AFTER_OPEN = {"이": "가", "은": "는", "을": "를", "과": "와", "이랑": "랑", "야": "", "아": "", "이가": "가", "이는": "는", "이도": "도", "이를": "를", "이한테": "한테"}
 
-# 4B 모델에 맞춰 짧고 긍정문으로(금지 말투를 늘어놓으면 오히려 그 말투가 나온다 — 실측), 예시 한 쌍으로 모양을 보여 준다
+# 작은 모델(4B)에 맞춰 짧은 긍정문으로 쓰고 예시를 하나 보여 준다. 금지할 말투를 적으면 오히려 그 말투가 나왔다
 DRAFT_SYSTEM = """당신은 학교 상담사의 기록 작성을 돕는 보조입니다. 상담사가 적은 이번 회기 메모(와 축어록)를 상담일지 초안으로 정리합니다.
 지키는 것:
 - 메모와 축어록에 있는 내용만 씁니다. 추측, 해석, 조언, 계획, 진단명(우울증, ADHD 등)은 쓰지 않습니다.
@@ -70,7 +67,7 @@ CHUNK_SYSTEM = """당신은 학교 상담사의 보조입니다. 아래는 긴 �
 
 
 def _replace_name(text: str, name: str, word: str, *, particle_required: bool) -> str:
-    """name(+조사)을 word(+맞춘 조사)로. particle_required면 조사가 붙은 꼴만(성 뺀 이름 — '하루 종일'은 그대로)"""
+    """이름과 뒤에 붙은 조사를 바꾼다. particle_required면 조사가 붙은 경우만 바꾼다."""
     table = _AFTER_BATCHIM if word == "학생" else _AFTER_OPEN
 
     def swap(found: re.Match) -> str:
@@ -82,7 +79,10 @@ def _replace_name(text: str, name: str, word: str, *, particle_required: bool) -
 
 
 def mask_names(text: str, student_name: str | None, guardian_names: list[str] = ()) -> str:
-    """등록된 학생 · 보호자 이름을 '학생' · '보호자'로(조사는 받침에 맞춰). 성을 뺀 이름('하루')은 조사가 붙은 꼴('하루가' · '하루야')만 — '하루 종일'은 그대로."""
+    """등록된 학생과 보호자의 이름을 가린다.
+
+    성을 뺀 이름은 조사가 붙은 경우만 바꾼다. '하루 종일' 같은 말은 그대로 두기 위해서다.
+    """
     if not text:
         return text
     for name in guardian_names:
@@ -96,7 +96,7 @@ def mask_names(text: str, student_name: str | None, guardian_names: list[str] = 
 
 
 def diagnosis_words(text: str) -> list[str]:
-    """글에 섞인 진단명들(중복 없이, 나온 순서). '우울증상' 같은 증상 기록은 잡지 않는다."""
+    """글에 들어 있는 진단명(나온 순서, 중복 없이)."""
     found: list[tuple[int, str]] = []
     for label, pattern in _DIAGNOSIS_RE:
         match = pattern.search(text)
@@ -122,7 +122,7 @@ def utterance_lines(transcript: Transcript, student: Student, guardians: list[st
 
 
 def split_chunks(lines: list[str], limit: int = CHUNK_CHARS) -> list[str]:
-    """발화 줄들을 limit 글자쯤씩 묶는다(발화 중간에서 자르지 않는다). 전체가 WHOLE_LIMIT 안이면 한 덩어리."""
+    """발화를 limit 글자 안팎으로 묶는다. 발화 중간에서는 자르지 않는다."""
     text = "\n".join(lines)
     if len(text) <= WHOLE_LIMIT:
         return [text] if text else []
@@ -149,8 +149,7 @@ def head_line(student: Student, session: int | None, kind: str, neis_type: str |
 
 
 def condense_transcript(transcript: Transcript, student: Student, guardians: list[str]) -> tuple[str, str, int]:
-    """축어록 → 모델에 줄 글. 짧으면 발화 그대로(label '축어록'), 길면 구간마다 정리해 이어 붙인다(label '축어록 구간 정리'). (글, label, 구간 수)
-    llm.working() 안에서 부른다."""
+    """모델에 넘길 축어록. (글, 제목, 구간 수)를 돌려준다. 길면 구간마다 정리해 이어 붙인다."""
     chunks = split_chunks(utterance_lines(transcript, student, guardians))
     if len(chunks) <= 1:
         return (chunks[0] if chunks else ""), "축어록", len(chunks)
@@ -162,7 +161,7 @@ def condense_transcript(transcript: Transcript, student: Student, guardians: lis
 
 def build_draft(*, student: Student, memo: str, kind: str, neis_type: str | None, session: int | None,
                 transcript_text: str | None = None, transcript_label: str = "축어록") -> tuple[str, str]:
-    """(system, user). 재료는 이번 회기 메모와 (있으면) 확정 축어록 글뿐."""
+    """초안을 만들 프롬프트(system, user)."""
     guardians = guardian_names(student)
     parts = [head_line(student, session, kind, neis_type)]
     memo = mask_names(memo.strip(), student.name, guardians)
@@ -177,14 +176,13 @@ def build_summary(*, student: Student, session: int | None, kind: str, transcrip
     return SUMMARY_SYSTEM, head_line(student, session, kind) + f"\n\n{transcript_label}:\n" + transcript_text
 
 
-# 표제 → 칸. '다음 계획'은 모델이 써도 버린다(상담사 몫)
+# '다음 계획'은 모델이 써도 버린다
 _LABELS = {"content": ("상세 일지", "상세일지"), "dropped": ("다음 계획", "다음계획"), "neis_line": ("간결 일지", "간결일지", "나이스용 간결 일지", "나이스 한 줄")}
 _LABEL_RE = {key: re.compile("^(?:" + "|".join(re.escape(label) for label in labels) + r")\s*(?:[:：]|$)\s*(.*)$") for key, labels in _LABELS.items()}
 
 
 def parse_draft(text: str) -> dict:
-    """모델 답의 표제를 칸으로 — 상세 일지 · 간결 일지. 표제는 '상세 일지:' 꼴(굵게 표시 · 띄어쓰기가 섞여도). 표제가 하나도 없으면 전부 상세 일지로.
-    상세 일지는 줄마다 끊긴 문장을 문단으로 잇는다(빈 줄만 문단 나눔)."""
+    """모델의 답을 항목별로 나눈다. 제목이 없으면 전부 상세 일지로 본다."""
     buckets: dict[str, list[str]] = {"content": [], "dropped": [], "neis_line": []}
     current = None
     for raw in text.splitlines():
@@ -201,7 +199,7 @@ def parse_draft(text: str) -> dict:
                 buckets[current].append(rest)
             continue
         if current is not None:
-            buckets[current].append(line)   # 빈 줄도 넣는다 — 문단 나눔
+            buckets[current].append(line)  # 빈 줄은 문단을 나누는 데 쓴다
     content = _paragraphs(buckets["content"]) if buckets["content"] else text.strip()
     neis_line = " ".join(line for line in buckets["neis_line"] if line)[:200]
     return {"content": content, "neis_line": neis_line}
@@ -230,7 +228,7 @@ def warnings_for(*texts: str) -> list[str]:
 
 
 def draft(*, student: Student, memo: str, kind: str, neis_type: str | None, session: int | None, transcript: Transcript | None) -> dict:
-    """일지 초안 한 번 — 긴 축어록이면 구간 정리부터(한 작업으로 잠근다)"""
+    """일지 초안을 만든다."""
     with llm.working():
         started = time.monotonic()
         sources = ["이번 회기 메모"] if memo.strip() else []
@@ -245,7 +243,7 @@ def draft(*, student: Student, memo: str, kind: str, neis_type: str | None, sess
 
 
 def summary(*, student: Student, transcript: Transcript, session: int | None, kind: str) -> dict:
-    """확정 축어록 요약 — 긴 축어록은 구간 정리 → 요약(한 작업으로 잠근다)"""
+    """확정한 축어록을 요약한다."""
     with llm.working():
         started = time.monotonic()
         text, label, chunks = condense_transcript(transcript, student, guardian_names(student))

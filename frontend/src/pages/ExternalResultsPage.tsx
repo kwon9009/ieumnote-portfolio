@@ -11,22 +11,19 @@ import { dateText, scorePreview, studentLabel, todayISO } from "../format"
 import { useToast } from "../toast"
 import type { ExternalPreset, ExternalResult, StudentStatus } from "../types"
 
-// 외부 검사 결과 화면 (F25-g, 결정 148): 메뉴에서 바로 열어 학생을 찾아 적는다. 전에는 학생마다 학생 화면에 들어가 검사 이력의 버튼을 눌러야 했다.
-// 기록은 전처럼 한 학생에 한 건씩이다(점수와 해석이 학생마다 다르다). 저장하면 그 자리에서 다음 학생을 찾고, 검사명과 실시일과 기관은 앞에 적은 값이 채워져 있다.
-// 양식과 저장 주소는 학생 화면의 것과 같다(ExternalResultForm). 이번에 적은 결과는 아래 목록에 남고, 줄을 누르면 고치는 창이 열린다(화면을 새로 열면 목록은 비워진다).
-// 고를 수 있는 학생은 내 담당 학생과 담당 없는 학생이다(적으면 내 학생이 된다). 전교생 명단에서 받으므로 점수가 실리지 않아 열람 기록이 남지 않는다.
-// 지난 학생(전출, 졸업처럼 재학이 아닌 학생)도 고를 수 있다 (F25-m): 떠난 뒤에 온 결과를 적을 수 있게. 이름 줄 뒤에 '전출' 같은 글자가 붙는다
+// 외부 검사 결과를 여러 학생에게 이어서 적는 화면. 저장하면 검사 이름과 실시일, 기관을 다음 학생에게 이어 준다
+// 내 담당 학생과 담당이 없는 학생을 고를 수 있다. 전학 뒤에 온 결과도 적을 수 있도록 재학이 아닌 학생도 나온다
 type Brief = { id: number; name: string; display_code: string; status?: StudentStatus }
 type Saved = { student: Brief; result: ExternalResult }
 
 function ExternalResultsPage() {
   const toast = useToast()
-  const [students, setStudents] = useState<Brief[] | null>(null) // 고를 수 있는 학생. null이면 불러오는 중
+  const [students, setStudents] = useState<Brief[] | null>(null) // null이면 불러오는 중
   const [loadError, setLoadError] = useState("")
-  const [studentId, setStudentId] = useState("") // 고른 학생의 id(글자)
-  const [preset, setPreset] = useState<ExternalPreset | null>(null) // 앞에 적은 검사명, 실시일, 기관
-  const [saved, setSaved] = useState<Saved[]>([]) // 이번에 적은 결과. 최근 것이 위
-  const [editing, setEditing] = useState<Saved | null>(null) // 고치는 창을 연 줄
+  const [studentId, setStudentId] = useState("")
+  const [preset, setPreset] = useState<ExternalPreset | null>(null) // 앞에서 적은 검사 이름, 실시일, 기관
+  const [saved, setSaved] = useState<Saved[]>([]) // 이번에 적은 결과(최신순)
+  const [editing, setEditing] = useState<Saved | null>(null)
   const [entered, setEntered] = useState(0) // 이번에 저장한 횟수
 
   useEffect(() => {
@@ -45,7 +42,6 @@ function ExternalResultsPage() {
   }
   const student = students.find((one) => String(one.id) === studentId) ?? null
 
-  // 저장한 뒤: 목록의 맨 위에 올리고, 다음 학생에게 이어 줄 값을 기억하고, 학생 찾기 칸으로 돌아간다
   function keep(who: Brief, result: ExternalResult) {
     setSaved((rows) => [{ student: who, result }, ...rows])
     setPreset({ test_name: result.test_name, administered_on: result.administered_on, agency: result.agency })
@@ -61,8 +57,7 @@ function ExternalResultsPage() {
       </div>
       <div className="external-columns">
         <div className="external-entry">
-          {/* 저장한 뒤 찾기 칸이 다시 나타나면 초점을 둔다: 바로 다음 학생의 이름을 칠 수 있게.
-              key: 저장할 때마다 찾기 칸을 새로 만든다. 앞 학생을 찾느라 친 글이 남지 않게 */}
+          {/* 저장할 때마다 key를 바꿔 찾기 칸을 비운다 */}
           <StudentSearch key={entered} students={students} value={studentId} onChange={setStudentId} focus />
           {student !== null && (
             <ExternalResultForm
@@ -85,7 +80,6 @@ function ExternalResultsPage() {
               <div className="history-row history-head">
                 <span>학생</span><span>검사</span><span>점수</span><span>실시일, 기관</span><span />
               </div>
-              {/* 줄 끝의 '수정'이 고치는 창을 연다. 학생의 표기는 그 학생 화면으로 가는 링크다 */}
               {saved.map((row) => (
                 <div key={row.result.id} className="history-row">
                   <span><Link to={`/students/${row.student.id}`}><StudentLabel student={row.student} /></Link></span>

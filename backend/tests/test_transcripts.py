@@ -1,6 +1,3 @@
-"""축어록 (F12, 결정 23): 녹음 동의가 있어야 올림(422), 파일 모양 · 크기(422 · 413), 엔진 없으면 503, 올리면 암호화해 두고 변환(가짜 엔진 · INLINE) → done과 '확인 필요',
-음성 듣기 · 먼저 지우기, 검수 저장(발화 수 그대로), 확정은 확인 필요가 0이어야 하고 음성을 지움, 직접 입력, 실패 → 다시, 지우기(확정은 409), 남의 학생은 404,
-케이스 화면 NoteOut의 transcript_status, 학생 정보의 녹음 동의 칸, 접속기록, 서버 켤 때 다시 줄에(requeue_pending)."""
 import queue
 import subprocess
 import sys
@@ -25,7 +22,7 @@ FAKE_ROWS = [
 
 
 class FakeEngine:
-    """가짜 엔진 — 받은 바이트를 기억하고 정해진 발화를 돌려준다. fail이면 터진다(변환 실패 경로)"""
+    """정해진 발화를 돌려주는 가짜 음성 인식 엔진."""
 
     def __init__(self):
         self.calls = []
@@ -41,13 +38,13 @@ class FakeEngine:
 
 @pytest.fixture
 def engine(monkeypatch, tmp_path):
-    """가짜 엔진 · 그 자리에서 변환(INLINE) · 엔진 있음 · 음성 폴더는 시험 임시 폴더"""
+    """변환을 요청 안에서 바로 실행하고, 음성은 임시 폴더에 둔다."""
     fake = FakeEngine()
     monkeypatch.setattr(stt, "ENGINE", fake)
     monkeypatch.setattr(stt, "INLINE", True)
     monkeypatch.setattr(stt, "status", lambda: {"available": True, "model": "fake", "reason": None})
     monkeypatch.setattr(audio_store, "AUDIO_DIR", tmp_path / "audio")
-    monkeypatch.setattr(stt, "_queue", queue.Queue())   # 시험의 줄은 따로 — 모듈 줄에 번호가 남으면 다른 시험이 켠 서버(lifespan)의 작업 스레드가 집어 모듈 엔진(개발 DB)으로 간다
+    monkeypatch.setattr(stt, "_queue", queue.Queue())
     return fake
 
 
@@ -87,7 +84,7 @@ def test_recording_consent_lives_in_student_info_and_gates_upload(client, login_
     assert refused.status_code == 422 and "녹음 동의일" in refused.json()["detail"]
     detail = consent(client, me, student["id"])
     assert detail["recording_consent_at"] == "2026-08-07" and detail["recording_consent_note"] == "수퍼비전용, 학년도 말까지"
-    assert client.patch(f"/api/students/{student['id']}", json={"recording_consent_at": "1999-01-01"}, headers=me).status_code == 422   # 동의일 범위(2000년~오늘)
+    assert client.patch(f"/api/students/{student['id']}", json={"recording_consent_at": "1999-01-01"}, headers=me).status_code == 422
     assert client.get(f"/api/students/{student['id']}", headers=me).json()["recording_consent_at"] == "2026-08-07"
     assert client.patch(f"/api/students/{student['id']}", json={"recording_consent_at": None, "recording_consent_note": ""}, headers=me).json()["recording_consent_at"] is None
 
@@ -97,55 +94,52 @@ def test_upload_transcribes_flags_and_review_then_confirm_deletes_audio(client, 
     student = student_of(client, me, "2-1-07")
     note = note_of(client, me, student["latest_case"]["id"])
     consent(client, me, student["id"])
-    assert upload(client, me, note["id"], name="메모.txt").status_code == 422   # 녹음 파일만
-    assert upload(client, me, note["id"], data=b"").status_code == 422   # 빈 파일
+    assert upload(client, me, note["id"], name="메모.txt").status_code == 422
+    assert upload(client, me, note["id"], data=b"").status_code == 422
     accepted = upload(client, me, note["id"], name="C:\\Users\\me\\5회기_0812.m4a")
     assert accepted.status_code == 202, accepted.text
     made = accepted.json()
-    assert made["status"] == "done" and made["source"] == "audio" and made["file_name"] == "5회기_0812.m4a"   # INLINE이라 바로 변환됐다
+    assert made["status"] == "done" and made["source"] == "audio" and made["file_name"] == "5회기_0812.m4a"
     assert [row["text"] for row in made["segments"]] == [row["text"] for row in FAKE_ROWS] and made["flags_left"] == 1 and made["audio_seconds"] == 39
     assert made["audio_available"] is True and made["model_name"] and made["transcribed_at"]
-    assert engine.calls == [b"fake-audio-bytes"]   # 엔진은 풀어 낸 원본 바이트를 받는다
+    assert engine.calls == [b"fake-audio-bytes"]
     stored = db.get(Transcript, made["id"])
     on_disk = audio_store.path_for(stored.id).read_bytes()
-    assert b"fake-audio-bytes" not in on_disk and on_disk != b"fake-audio-bytes"   # 디스크엔 암호문뿐
+    assert b"fake-audio-bytes" not in on_disk and on_disk != b"fake-audio-bytes"
     assert audio_store.load(stored.audio_path, stored.id) == b"fake-audio-bytes"
     with pytest.raises(Exception):
-        audio_store.load(stored.audio_path, stored.id + 1)   # 다른 축어록 번호(이름표)로는 풀리지 않는다
-    assert upload(client, me, note["id"]).status_code == 409   # 회기에 하나뿐
-    # 케이스 화면의 일지 줄에 상태가 실린다
+        audio_store.load(stored.audio_path, stored.id + 1)
+    assert upload(client, me, note["id"]).status_code == 409
     detail = client.get(f"/api/cases/{student['latest_case']['id']}", headers=me).json()
     assert next(row for row in detail["notes"] if row["id"] == note["id"])["transcript_status"] == "done"
-    # 음성 듣기
     audio = client.get(f"/api/transcripts/{made['id']}/audio", headers=me)
     assert audio.status_code == 200 and audio.content == b"fake-audio-bytes" and audio.headers["content-type"].startswith("audio/mp4")
-    # 확인 필요가 남아 있으면 확정 안 됨
+    # 확인하지 않은 구간이 있으면 확정할 수 없다
     refused = client.post(f"/api/transcripts/{made['id']}/confirm", headers=me)
     assert refused.status_code == 422 and "확인 필요 1곳" in refused.json()["detail"]
-    # 검수 저장: 발화자 · 글 · 확인 표시
     rows = [{"text": "지난주에 잠은 좀 어땠어?", "speaker": "counselor", "done": False},
             {"text": "그냥… 새벽에 자주 깨요.", "speaker": "student", "done": True},
             {"text": "새벽에 깨고, 개학 생각을 하면 더 걱정이 되는구나.", "speaker": "counselor", "done": False}]
-    assert client.patch(f"/api/transcripts/{made['id']}", json={"segments": rows[:2]}, headers=me).status_code == 409   # 발화 수가 다르면 거절
+    assert client.patch(f"/api/transcripts/{made['id']}", json={"segments": rows[:2]}, headers=me).status_code == 409
     saved = client.patch(f"/api/transcripts/{made['id']}", json={"segments": rows}, headers=me)
     assert saved.status_code == 200, saved.text
     assert saved.json()["flags_left"] == 0 and saved.json()["segments"][1] == {"no": 2, "start": 3.5, "end": 8.0, "speaker": "student", "text": "그냥… 새벽에 자주 깨요.", "flag": True, "done": True}
     confirmed = client.post(f"/api/transcripts/{made['id']}/confirm", headers=me).json()
     assert confirmed["status"] == "confirmed" and confirmed["confirmed_at"] and confirmed["audio_available"] is False and confirmed["audio_deleted_at"]
-    assert not audio_store.path_for(made["id"]).exists()   # 확정하면 음성 삭제
+    assert not audio_store.path_for(made["id"]).exists()
     assert client.get(f"/api/transcripts/{made['id']}/audio", headers=me).status_code == 404
-    assert client.post(f"/api/transcripts/{made['id']}/confirm", headers=me).status_code == 200   # 두 번 눌러도 그대로
-    assert client.delete(f"/api/transcripts/{made['id']}", headers=me).status_code == 409   # 확정한 축어록은 못 지운다
+    assert client.post(f"/api/transcripts/{made['id']}/confirm", headers=me).status_code == 200
+    assert client.delete(f"/api/transcripts/{made['id']}", headers=me).status_code == 409
     page = client.get(f"/api/notes/{note['id']}/transcript", headers=me).json()
     assert page["transcript"]["status"] == "confirmed" and page["transcript"]["segments"][0]["speaker"] == "counselor"
     assert actions(db, "upload_transcript") == [f"note {note['id']} .m4a 0KB"] and actions(db, "play_audio") == [None]
     assert actions(db, "edit_transcript") == ["3줄"] and actions(db, "confirm_transcript") == ["3줄 음성 삭제"]
-    assert len(actions(db, "view_transcript")) >= 1   # 발화가 실린 화면만 기록(변환 전 첫 화면은 기록하지 않았다)
+    assert len(actions(db, "view_transcript")) >= 1
 
 
 def test_typed_transcript_and_delete_before_confirm(client, login_as, engine, db):
     me = login_as(ME)
-    student = student_of(client, me, "3-2-12")   # 녹음 동의 없음 — 직접 입력엔 동의 조건이 없다
+    student = student_of(client, me, "3-2-12")
     note = note_of(client, me, student["latest_case"]["id"])
     assert client.post(f"/api/notes/{note['id']}/transcript/typed", json={"text": "  \n\n"}, headers=me).status_code == 422
     made = client.post(f"/api/notes/{note['id']}/transcript/typed", json={"text": "상담사: 지난주에 잠은 좀 어땠어?\n학생: 그냥 새벽에 자주 깨요.\n\n힘든 걸 혼자 안고 있었구나.\n상: \n"}, headers=me)
@@ -153,7 +147,7 @@ def test_typed_transcript_and_delete_before_confirm(client, login_as, engine, db
     body = made.json()
     assert body["source"] == "typed" and body["status"] == "done" and body["audio_available"] is False and body["flags_left"] == 0
     assert [(row["speaker"], row["text"], row["start"]) for row in body["segments"]] == [("counselor", "지난주에 잠은 좀 어땠어?", None), ("student", "그냥 새벽에 자주 깨요.", None), (None, "힘든 걸 혼자 안고 있었구나.", None)]
-    assert client.delete(f"/api/transcripts/{body['id']}/audio", headers=me).status_code == 204   # 음성이 없어도 조용히
+    assert client.delete(f"/api/transcripts/{body['id']}/audio", headers=me).status_code == 204
     assert client.delete(f"/api/transcripts/{body['id']}", headers=me).status_code == 204
     assert client.get(f"/api/notes/{note['id']}/transcript", headers=me).json()["transcript"] is None
     assert actions(db, "upload_transcript") == [f"note {note['id']} typed 3줄"] and actions(db, "delete_transcript") == [f"note {note['id']} done"]
@@ -167,13 +161,13 @@ def test_failed_transcription_can_be_retried_and_audio_deleted_early(client, log
     engine.fail = ValueError("bad container")
     failed = upload(client, me, note["id"]).json()
     assert failed["status"] == "failed" and "읽지 못했습니다" in failed["error"] and failed["audio_available"] is True
-    assert client.patch(f"/api/transcripts/{failed['id']}", json={"segments": []}, headers=me).status_code == 409   # 변환 전엔 검수 저장 없음
+    assert client.patch(f"/api/transcripts/{failed['id']}", json={"segments": []}, headers=me).status_code == 409
     assert client.post(f"/api/transcripts/{failed['id']}/confirm", headers=me).status_code == 409
     engine.fail = None
     retried = client.post(f"/api/transcripts/{failed['id']}/retry", headers=me)
     assert retried.status_code == 200 and retried.json()["status"] == "done" and len(engine.calls) == 2
-    assert client.post(f"/api/transcripts/{failed['id']}/retry", headers=me).status_code == 409   # 실패한 것만 다시
-    assert client.delete(f"/api/transcripts/{failed['id']}/audio", headers=me).status_code == 204   # 확정 전에 음성만 먼저
+    assert client.post(f"/api/transcripts/{failed['id']}/retry", headers=me).status_code == 409
+    assert client.delete(f"/api/transcripts/{failed['id']}/audio", headers=me).status_code == 204
     after = client.get(f"/api/notes/{note['id']}/transcript", headers=me).json()["transcript"]
     assert after["audio_available"] is False and after["audio_deleted_at"] and after["status"] == "done"
     assert client.get(f"/api/transcripts/{failed['id']}/audio", headers=me).status_code == 404
@@ -208,7 +202,6 @@ def test_other_counselor_sees_nothing(client, login_as, engine):
 
 
 def test_requeue_pending_on_startup(client, login_as, engine, db):
-    """서버가 꺼져 queued · running에 멈춘 축어록: 음성이 남아 있으면 다시 줄에, 없으면 failed"""
     me = login_as(ME)
     student = student_of(client, me, "2-1-07")
     consent(client, me, student["id"])
@@ -225,13 +218,11 @@ def test_requeue_pending_on_startup(client, login_as, engine, db):
 
 
 def test_status_only_looks_for_the_package(monkeypatch):
-    """엔진 상태를 묻는 것만으로 음성 인식 패키지를 불러오지 않는다: 축어록 화면을 열 때마다 묻는 값이라, 불러오면 첫 화면이 몇 초씩 늦어진다.
-    다른 테스트가 먼저 불러왔을 수 있으니 새 파이썬에서 본다. 패키지가 없는 PC에서는 설치하라고 알린다"""
     code = "import sys; from app.services import stt; print(stt.status()['available'], 'faster_whisper' in sys.modules)"
     seen = subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).parents[1], capture_output=True, encoding="utf-8", timeout=60)
     assert seen.returncode == 0, seen.stderr[-2000:]
     assert seen.stdout.split()[1] == "False"
-    monkeypatch.setitem(sys.modules, "faster_whisper", None)   # 설치하지 않은 PC처럼
+    monkeypatch.setitem(sys.modules, "faster_whisper", None)
     missing = stt.status()
     assert missing["available"] is False and "설치되지 않았습니다" in missing["reason"]
 

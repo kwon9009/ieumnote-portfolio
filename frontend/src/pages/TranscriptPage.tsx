@@ -9,9 +9,8 @@ import { dateText, timeText, todayISO } from "../format"
 import { NOTE_HEAD_LABEL, SPEAKER_LABEL, TRANSCRIPT_STATUS_LABEL } from "../labels"
 import type { AiSummaryOut, Segment, Speaker, TranscriptOut, TranscriptPage as PageData } from "../types"
 
-// 축어록 (F12, 결정 23 — 시안 ⑬): 회기(상담일지) 하나에 축어록 하나. 순서는 보호자 녹음 동의가 있어야 올림 → 이 PC 안에서 글로(서버가 뒤에서, 3초마다 진행률)
-// → 원본은 암호문으로 두고 검수('확인 필요' 구간은 들어 보고 확인함) → 확정하면 음성 삭제. 직접 입력(줄마다 발화)도 같은 화면. 화면은 상태에 따라 칸 하나만 보인다:
-// 없음(올리기 · 직접 입력) / 변환 중(진행률) / 실패(까닭 · 다시) / 검수 · 확정(발화 목록). 학생 이름은 머리에만(발화엔 '상담사 · 학생'). 확정한 뒤엔 'AI 요약'(F13) — 검토해 상담일지에 덧붙인다
+// 상담 녹음의 축어록. 회기(상담일지) 하나에 축어록 하나가 있다
+// 보호자의 녹음 동의가 있어야 올릴 수 있고, 검수를 마치고 확정하면 서버에서 음성을 삭제한다
 const POLL_MS = 3000
 const SPEAKERS: Speaker[] = ["counselor", "student", "other"]
 const ACCEPT = ".m4a,.mp3,.wav,.webm,.ogg,.oga,.aac,.flac,.wma,.amr"
@@ -33,23 +32,24 @@ function stamp(iso: string | null): string {
   return iso ? `${dateText(iso, todayISO())} ${timeText(iso)}` : ""
 }
 
-const TRANSCRIPT_PARENTS = [CASE, STUDENT]   // 돌아가기가 갈 수 있는 앞 화면: 축어록은 케이스나 학생 화면의 일지 줄에서 연다 (F25-a)
+const TRANSCRIPT_PARENTS = [CASE, STUDENT] // 돌아갈 수 있는 앞 화면
 
 function TranscriptPage() {
   const { noteId } = useParams()
   const navigate = useNavigate()
   const [page, setPage] = useState<PageData | null>(null)
-  const [rows, setRows] = useState<Segment[]>([])   // 검수 중인 발화 — 저장 전까지 화면에만
+  const [rows, setRows] = useState<Segment[]>([]) // 검수 중인 발화. 저장하기 전에는 화면에만 있다
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [saved, setSaved] = useState("")
-  const [typed, setTyped] = useState(false)   // 직접 입력 칸을 열었는가
+  const [typed, setTyped] = useState(false) // 직접 입력 칸을 열었는지
   const [typedText, setTypedText] = useState("")
   const [file, setFile] = useState<File | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
-  const [summary, setSummary] = useState<AiSummaryOut | null>(null)   // AI 요약 (F13, 결정 83) — 화면에만. 검토해 고친 글을 상담일지에 덧붙일 때 저장된다
+  // 저장하지 않는다. 고친 글을 상담일지에 덧붙일 때 함께 저장된다
+  const [summary, setSummary] = useState<AiSummaryOut | null>(null)
   const [summaryText, setSummaryText] = useState("")
   const [summarizing, setSummarizing] = useState(false)
   useDraft(dirty || (typed && typedText.trim() !== ""))
@@ -57,9 +57,9 @@ function TranscriptPage() {
   const transcript = page?.transcript ?? null
   const status = transcript?.status ?? null
   const working = status === "queued" || status === "running"
-  // 이 축어록이 달린 일지가 있는 화면: 케이스가 있으면 케이스, 없으면 학생 화면. 돌아가기의 기본 자리이고 '학생 정보' 링크가 가는 곳이다
+  // 이 축어록의 일지가 있는 화면. 케이스가 없으면 학생 화면
   const back = page === null ? "/students" : page.note.case_id !== null ? `/cases/${page.note.case_id}` : `/students/${page.student.id}`
-  const goBack = useGoBack(TRANSCRIPT_PARENTS, back)   // 다른 화면과 같은 '돌아가기' (F25-a). 전에는 위쪽의 작은 학생 이름 링크가 돌아가는 유일한 길이었다
+  const goBack = useGoBack(TRANSCRIPT_PARENTS, back)
 
   function take(data: PageData) {
     setPage(data)
@@ -87,7 +87,7 @@ function TranscriptPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noteId])
 
-  // 변환 중이면 3초마다 다시 — 서버가 진행률을 5%마다 적는다
+  // 변환하는 동안 진행률을 묻는다
   useEffect(() => {
     if (!working || noteId === undefined) return
     const timer = window.setTimeout(() => {
@@ -97,7 +97,7 @@ function TranscriptPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [working, transcript?.progress, transcript?.status, noteId])
 
-  // 음성 주소(blob)는 화면을 떠날 때 거둔다
+  // blob 주소는 화면을 떠날 때 해제한다
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl) }, [audioUrl])
 
   async function run(job: () => Promise<void>, done = "") {
@@ -174,14 +174,13 @@ function TranscriptPage() {
     run(async () => { takeTranscript(await retryTranscript(transcript.id)) })
   }
 
-  // AI 요약 (F13): 확정한 축어록만, 이 PC의 모델이 쓴다. 이름은 서버가 가려 보낸다
+  // 확정한 축어록만 요약한다. 이름은 서버가 가려서 모델에 보낸다
   function summarize() {
     if (transcript === null) return
     setSummarizing(true)
     run(async () => { const out = await summarizeTranscript(transcript.id); setSummary(out); setSummaryText(out.summary) }).finally(() => setSummarizing(false))
   }
 
-  // 검토한 요약을 상담일지 상세 일지 뒤에 덧붙인다 — 이때 비로소 저장된다
   function appendSummary() {
     if (page === null || summaryText.trim() === "") return
     run(async () => {
@@ -191,19 +190,19 @@ function TranscriptPage() {
     }, "상담일지에 덧붙였습니다.")
   }
 
-  // 음성은 처음 들을 때 한 번 받는다(서버가 play_audio를 기록). <audio>가 그려진 뒤 구간으로 옮겨 재생. 듣는 동안에도 고치기 · 저장은 그대로(busy를 쓰지 않는다)
+  // 처음 들을 때 한 번만 받는다(서버에 들은 기록이 남는다)
   async function listen(start: number | null) {
     if (transcript === null) return
     try {
       if (audioUrl === null) {
         setError("")
         setAudioUrl(await fetchTranscriptAudio(transcript.id))
-        await new Promise((resolve) => window.setTimeout(resolve, 150))   // <audio>가 그려질 틈
+        await new Promise((resolve) => window.setTimeout(resolve, 150)) // <audio>가 그려질 때까지 기다린다
       }
       const element = audioRef.current
       if (element !== null && start !== null) {
         element.currentTime = start
-        element.play().catch(() => undefined)   // 기다리지 않는다(소리 장치가 없으면 끝나지 않는 약속) — 자동 재생을 막는 브라우저면 조용히, 조작 막대는 떠 있다
+        element.play().catch(() => undefined) // 소리 장치가 없으면 끝나지 않는 Promise라 기다리지 않는다
       }
     } catch (err) {
       fail(err)
@@ -224,7 +223,6 @@ function TranscriptPage() {
 
   return (
     <section className="transcript-page">
-      {/* '돌아가기'는 제목 줄 위에: 케이스, 결과, 학생 등록 화면과 같은 자리와 같은 모양 (F25-a) */}
       <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       <p className="transcript-head">
         <Link to={back}><StudentLabel student={page.student} /></Link> {dateText(page.note.held_at, todayISO())} {timeText(page.note.held_at)}

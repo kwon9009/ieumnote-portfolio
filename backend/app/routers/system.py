@@ -1,21 +1,8 @@
-"""이 PC의 이음노트 (F16-b, 결정 85) — 실행기 없이 학교 설정 화면에서: 학교 목록 · 새 학교 · 이 학교로 바꾸기 · 학교 가져오기 · 복구 코드 · 교내망 · 모델 받기 · AI 도우미 설치.
+"""설치한 PC를 관리하는 API. 학교 전환, 백업과 복원, 복구 코드, 교내망 공개, AI 모델.
 
-GET  /system/backups               백업 폴더(USB) · 꽂힌 USB · 자동 백업 목록 — 관리자(F16-c)
-POST /system/backup/folder         백업 폴더를 USB로(또는 기본으로) → 다시 켠다 — 관리자
-GET  /system/backup/export         지금 백업해서 파일로 내려받기(USB에 두고 다른 PC에서 복원) — 관리자
-POST /system/backup/open           백업 폴더를 탐색기로 — 관리자
-POST /system/restore               백업 파일 + 이메일 + 비밀번호 → 새 학교(머리의 싼 열쇠를 비밀번호로 푼다). 설치 직후(상담사 없음)면 로그인 없이 받고 바로 그 학교로 다시 켠다 — 아니면 관리자
-GET  /system/state                 상태(설치형인지 · 지금 학교 · 교내망 주소 · 음성 인식 · AI 도우미 · 진행 중 작업) — 로그인한 누구나(화면이 2초마다 본다)
-GET  /system/schools               이 PC의 학교 목록 — 관리자
-POST /system/schools               새 학교(폴더 · 비밀키 · 표) — 관리자
-POST /system/switch                이 학교로 바꾸기 → current.json + 서버가 잠시 뒤 꺼지고 부팅 파일이 다시 켠다(화면은 스스로 새로고침) — 관리자
-POST /system/import                학교 가져오기(이름 · 복구 코드 · 옮겨 온 ieumnote.db 올리기) — 관리자
-POST /system/recovery              복구 코드 보기 — 관리자가 제 비밀번호를 다시 넣어야(자리를 비운 PC에서 열리지 않게)
-POST /system/lan                   교내망에서 열기 켜기 · 끄기 → 다시 켤 때 적용(바로 다시 켠다) — 관리자
-POST /system/stt/download          음성 인식 모델 받기(뒤에서) — 로그인한 누구나(F20-c, 결정 97: 그 PC를 쓰는 사람이 PC 사양에 맞게 고른다)
-POST /system/llm/download · select · engine · DELETE /system/llm/{key}   AI 모델 받기 · 고르기 · 엔진 켜기 끄기 · 삭제(내장 llama-server, F16-d) — 로그인한 누구나
-POST /system/stt/select · DELETE /system/stt/{model}   음성 인식 모델 고르기 · 삭제 — 로그인한 누구나
-학교 칸(목록 · 바꾸기 · 가져오기 · 복구 코드 · 교내망)은 설치형(IEUMNOTE_PROFILE이 있는 서버)에서만 — 개발 · 시연 서버는 409."""
+학교 전환과 가져오기, 복구 코드, 교내망 공개는 설치형(IEUMNOTE_PROFILE)에서만 동작한다.
+AI 모델은 그 PC를 쓰는 사람이 사양에 맞게 고르도록 관리자가 아니어도 바꿀 수 있다.
+"""
 import base64
 import os
 import secrets
@@ -118,7 +105,7 @@ def import_school(admin: Annotated[Counselor, Depends(require_admin)], db: Annot
     except ValueError as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from None
     finally:
-        shutil.rmtree(staging, ignore_errors=True)   # 올린 사본은 남기지 않는다(프로필 폴더에 복사됐다)
+        shutil.rmtree(staging, ignore_errors=True)
     note(db, admin, "school_import", made.slug + (" verified" if made.verified else " unverified"))
     return {"slug": made.slug, "name": made.name, "verified": made.verified}
 
@@ -157,8 +144,10 @@ def download_stt(body: SttIn, counselor: Annotated[Counselor, Depends(get_curren
 
 @router.post("/system/shutdown", status_code=status.HTTP_202_ACCEPTED)
 def shutdown(request: Request):
-    """부팅 파일만 부른다(창을 모두 닫았을 때) — 부팅 파일이 켤 때 넣은 비밀(IEUMNOTE_STOP_TOKEN)이 맞아야. 곱게 꺼져 엔진 · 잠금을 정리한다(F16-d).
-    비밀이 없거나 다르면 404(있는지도 알리지 않는다). 로그인은 필요 없다 — 이 PC 안(127.0.0.1)에서 비밀을 아는 쪽만"""
+    """서버를 끈다. 설치 프로그램의 부팅 스크립트가 부른다.
+
+    켤 때 넣은 IEUMNOTE_STOP_TOKEN이 맞지 않으면 404.
+    """
     expected = os.environ.get("IEUMNOTE_STOP_TOKEN", "")
     given = request.headers.get("X-Stop-Token", "")
     if not expected or not given or not secrets.compare_digest(expected, given):
@@ -167,9 +156,6 @@ def shutdown(request: Request):
     return {"stopping": True}
 
 
-# ── AI 모델 · 엔진 (F16-d, 결정 87) — 올라마 없이 ──
-# 모델 받기 · 고르기 · 삭제 · 엔진 켜기는 관리자가 아니라 로그인한 상담사 누구나 (F20-c, 결정 97): 그 PC를 쓰는 사람이 PC 사양에 맞게 고른다
-# (다른 상담 도구도 사용자 선택). 학교 · 백업 · 교내망 · 계정은 관리자 그대로
 @router.post("/system/llm/download", response_model=StartedOut, status_code=status.HTTP_202_ACCEPTED)
 def download_llm(body: KeyIn, counselor: Annotated[Counselor, Depends(get_current_counselor)], db: Annotated[Session, Depends(get_db)]):
     if body.key not in engine.LLM_MODELS:
@@ -228,7 +214,6 @@ def remove_stt(model: str, counselor: Annotated[Counselor, Depends(get_current_c
     note(db, counselor, "stt_remove", model)
 
 
-# ── 백업 · 복원 (F16-c, 결정 86) ──
 optional_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 IS_WINDOWS = os.name == "nt"
 
@@ -285,7 +270,7 @@ def set_backup_folder(body: BackupFolderIn, admin: Annotated[Counselor, Depends(
 
 @router.get("/system/backup/export")
 def export_backup(admin: Annotated[Counselor, Depends(require_admin)], db: Annotated[Session, Depends(get_db)]):
-    """지금 백업해서 그 파일을 내려준다 — USB · 다른 PC로 옮겨 '백업에서 가져오기'"""
+    """지금 백업해서 파일로 내려준다."""
     my_profile()
     db_file = my_db_file(db)
     try:
@@ -312,7 +297,10 @@ def open_backup_folder(_admin: Annotated[Counselor, Depends(require_admin)], db:
 @router.post("/system/restore", response_model=RestoreOut, status_code=status.HTTP_201_CREATED)
 def restore_school(db: Annotated[Session, Depends(get_db)], token: Annotated[str | None, Depends(optional_scheme)],
                    email: Annotated[str, Form(min_length=3, max_length=200)], password: Annotated[str, Form(min_length=1, max_length=200)], file: Annotated[UploadFile, File()]):
-    """백업 파일 + 그 학교의 이메일 · 비밀번호 → 머리의 싼 열쇠를 풀어 새 학교. 설치 직후(상담사 0명)면 로그인 없이 받고 바로 그 학교로 다시 켠다"""
+    """백업 파일을 새 학교로 복원한다. 그 학교의 이메일과 비밀번호가 필요하다.
+
+    설치한 직후(상담사가 없을 때)에는 로그인하지 않아도 된다.
+    """
     first = setup_needed(db)
     admin = None
     if not first:
@@ -345,7 +333,7 @@ def restore_school(db: Annotated[Session, Depends(get_db)], token: Annotated[str
         shutil.rmtree(staging, ignore_errors=True)
     restarting = False
     if first:
-        profiles.mark_cleanup(current.slug)   # 비어 있던 '우리 학교'는 다시 켤 때 지운다
+        profiles.mark_cleanup(current.slug)  # 비어 있던 기본 학교는 다시 켤 때 지운다
         profiles.request_restart(made.slug)
         restarting = True
     elif admin is not None:

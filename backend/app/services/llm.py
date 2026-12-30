@@ -1,9 +1,8 @@
-"""AI 도우미의 모델 어댑터 (F13, 결정 83): OpenAI 호환 chat/completions 하나로 Ollama(이 PC) · vLLM(교내망) · LM Studio를 다 감싼다.
+"""AI 모델 호출. OpenAI 호환 API(chat/completions)를 쓰는 서버면 Ollama, vLLM, llama-server 모두 연결할 수 있다.
 
-쓰는 것은 표준 라이브러리(urllib)뿐 — 새 패키지 없음. 주소는 core/config.check_local_url이 이 PC · 사설망으로 막아 두었다.
-status()는 화면 · 요청이 보는 상태(패키지가 아니라 서버 · 모델이 있는가). 생성은 한 번에 하나만(working() 잠금 — CPU만 있는 상담실 PC가 멈추지 않게,
-겹치면 바로 '기다렸다가'). 긴 축어록을 구간으로 나눠 여러 번 부르는 일(F13-b)은 working() 하나 안에서 complete()를 거듭 부른다.
-시험은 ADAPTER를 가짜로 바꾸고 status를 바꿔 끼운다. 모델이 생각 과정(<think>)을 섞어 보내면 떼어 내고, 생각만 쓰다 끝났으면(하이브리드 qwen3:4b) 까닭을 알린다."""
+주소는 이 PC나 사설망만 허용한다(config.check_local_url).
+상담실 PC가 느려지지 않도록 생성은 한 번에 하나만 하고, 겹치면 바로 거절한다.
+"""
 import json
 import re
 import socket
@@ -15,12 +14,13 @@ from contextlib import contextmanager
 
 from ..core.config import LLM_API_KEY, LLM_MODEL, LLM_TIMEOUT, LLM_URL, TRIAL
 
-_THINK = re.compile(r"<think>.*?</think>\s*|^\s*</think>\s*", re.S)   # 생각 블록, 그리고 생각을 끈 하이브리드 모델이 흘리는 앞머리 </think>(Qwen3-1.7B, 2026-11-09 실측)
-_lock = threading.Lock()   # 생성은 한 번에 하나
+# 생각 과정(<think>)을 떼어 낸다. 닫는 태그만 남기는 모델도 있다
+_THINK = re.compile(r"<think>.*?</think>\s*|^\s*</think>\s*", re.S)
+_lock = threading.Lock()
 
 
 class LLMError(Exception):
-    """화면에 그대로 보여 줄 한국어 문장 — 음성 · 글 조각은 싣지 않는다"""
+    """화면에 그대로 보여 줄 오류 문구."""
 
 
 class OpenAICompatible:
@@ -39,7 +39,7 @@ class OpenAICompatible:
             return json.loads(response.read().decode("utf-8"))
 
     def models(self) -> list[str]:
-        """서버가 아는 모델 이름들 — 연결 확인(5초)"""
+        """서버에 있는 모델 이름."""
         data = self._request("/models", timeout=5)
         return [str(row.get("id", "")) for row in data.get("data", [])]
 
@@ -53,36 +53,35 @@ class OpenAICompatible:
         message = choices[0].get("message") or {}
         text = _THINK.sub("", message.get("content") or "").strip()
         if not text and (message.get("reasoning") or message.get("reasoning_content")):
-            # 생각 모드 모델(qwen3:4b 같은 하이브리드)이 답 대신 생각만 쓰다 길이 상한에 닿았다 — Ollama의 OpenAI 호환 주소론 생각을 끌 수 없다(2026-11-05 실측)
+            # 생각 모드 모델은 답을 쓰기 전에 길이 제한에 걸린다. Ollama의 OpenAI 호환 API로는 생각 모드를 끌 수 없다
             raise LLMError(f"모델 {self.model}이(가) 답 대신 생각만 쓰다 끝났습니다. 생각 모드가 없는 모델(qwen3:4b-instruct)을 다운로드해 .env의 LLM_MODEL에 적어 주세요.")
         return text
 
 
-ADAPTER = OpenAICompatible(LLM_URL, LLM_MODEL, LLM_API_KEY, LLM_TIMEOUT)   # 시험은 이것을 가짜로 바꾼다
+ADAPTER = OpenAICompatible(LLM_URL, LLM_MODEL, LLM_API_KEY, LLM_TIMEOUT)  # 테스트에서 가짜로 바꾼다
 
 
 def use(url: str, model: str) -> None:
-    """내장 엔진이 켜졌다(F16-d, services/engine) — 그 주소 · 모델로 바꿔 끼운다"""
+    """내장 엔진을 쓰도록 바꾼다."""
     global ADAPTER
     ADAPTER = OpenAICompatible(url, model, "", LLM_TIMEOUT)
 
 
 def use_default() -> None:
-    """엔진이 꺼졌다 — 원래 설정(LLM_URL · LLM_MODEL: 올라마 · 교내망 서버)으로"""
+    """원래 설정(LLM_URL, LLM_MODEL)으로 되돌린다."""
     global ADAPTER
     ADAPTER = OpenAICompatible(LLM_URL, LLM_MODEL, LLM_API_KEY, LLM_TIMEOUT)
 
 
 def model_listed(name: str, names: list[str]) -> bool:
-    """qwen3:4b-instruct는 그대로, 태그 없는 qwen3는 qwen3:latest와 같다"""
+    """서버에 있는 모델인지. 태그가 없으면 :latest로 본다."""
     if name in names:
         return True
     return ":" not in name and f"{name}:latest" in names
 
 
 def tier_label(model: str) -> str | None:
-    """내장 엔진의 모델 이름(ieumnote-<갈래>)이면 학교 설정의 구분 이름(경량 · 균형 · 고성능), 바깥 서버(Ollama 등)의 모델이면 None (F20-a).
-    화면은 'ieumnote-balanced' 대신 '균형 모델'이라고 보인다 — 상담사가 학교 설정의 모델 표와 같은 말로 읽게."""
+    """내장 모델의 이름을 화면에 보일 이름(경량, 균형, 고성능)으로 바꾼다. 내장 모델이 아니면 None."""
     from . import engine
     for key, spec in engine.LLM_MODELS.items():
         if model == engine.alias(key):
@@ -91,17 +90,16 @@ def tier_label(model: str) -> str | None:
 
 
 def status() -> dict:
-    """화면 · 요청이 보는 상태 + 모델 구분 이름(label, F20-a)."""
+    """모델의 상태와 화면에 보일 이름."""
     found = _status()
     return {**found, "label": tier_label(found["model"])}
 
 
 def _status() -> dict:
-    """화면 · 요청이 보는 상태 — available이 거짓이면 reason에 할 일 한 줄(모델 받기 · 엔진 켜기 · 서버 켜기).
-    내장 엔진(F16-d)이 있으면 그 상태가 먼저 — 모델을 안 받았거나 켜는 중이거나 꺼져 있으면 바깥 서버를 묻지 않는다"""
-    if TRIAL:   # 체험판에는 모델을 넣지 않았다(가장 작은 것도 1GB)
+    """모델의 상태. 쓸 수 없으면 reason에 해야 할 일을 적는다."""
+    if TRIAL:  # 가장 작은 모델도 1GB라 체험판에는 넣지 않았다
         return {"available": False, "model": "", "reason": "체험판에는 AI 모델을 넣지 않았습니다. 설치해서 쓰는 판에서는 그 PC 안의 모델이 일지 초안을 만듭니다."}
-    from . import engine   # 늦게 — engine이 이 모듈을 들인다
+    from . import engine
     if engine.bundled():
         chosen = engine.selected()["llm"]
         if chosen is None or not (engine.model_ready(chosen) or engine.fake() is not None):
@@ -123,13 +121,13 @@ def _status() -> dict:
 
 
 def model_name() -> str:
-    """지금 어댑터의 모델 이름 — 시험의 가짜 어댑터엔 이름이 없을 수 있다"""
+    """지금 쓰는 모델의 이름."""
     return getattr(ADAPTER, "model", LLM_MODEL)
 
 
 @contextmanager
 def working():
-    """한 작업(초안 하나 · 요약 하나 — 구간이 여럿이어도) 동안 잠근다. 겹치면 바로 LLMError — 줄을 세우지 않는다(요청이 묶이면 화면이 멈춘 듯 보인다)."""
+    """작업 하나가 끝날 때까지 잠근다. 다른 작업이 있으면 기다리지 않고 LLMError."""
     if not _lock.acquire(blocking=False):
         raise LLMError("다른 AI 작업이 진행 중입니다. 끝난 뒤 다시 눌러 주세요.")
     try:
@@ -139,7 +137,7 @@ def working():
 
 
 def complete(system: str, user: str, *, max_tokens: int = 900) -> str:
-    """한 번 부른다 — working() 안에서. 오류는 상담사가 할 일이 보이는 한 줄로."""
+    """모델을 한 번 호출한다. working() 안에서 부른다."""
     try:
         text = ADAPTER.complete(system, user, max_tokens=max_tokens)
     except LLMError:
@@ -158,7 +156,7 @@ def complete(system: str, user: str, *, max_tokens: int = 900) -> str:
 
 
 def generate(system: str, user: str, *, max_tokens: int = 900) -> tuple[str, float]:
-    """단독 한 번(잠금 포함) → (글, 걸린 초) — 시험 · 스크립트용"""
+    """모델을 한 번 호출하고 (글, 걸린 초)를 돌려준다."""
     with working():
         started = time.monotonic()
         text = complete(system, user, max_tokens=max_tokens)

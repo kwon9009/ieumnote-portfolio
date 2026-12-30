@@ -3,10 +3,8 @@ import { useState } from "react"
 import { ApiError, resetForm, saveForm } from "../api"
 import type { FormField, FormOut, FormSpec } from "../types"
 
-// 양식 수정 (F9-b-④, 결정 77): 대장 · 기록 · 확인서의 항목 이름 · 순서 · 표시를 바꾸고, 직접 입력하는 항목을 더한다 — 교육청 · 학교마다 양식이 달라서.
-// 자료 항목(무엇이 채워지는지)은 문서마다 정해져 있어 이름만 바꾼다(코드가 채울 줄 모르는 항목은 만들 수 없다). 상위 항목(내담자 · 상담주제)은 대장에만.
-// 저장은 서버 한 줄, 학교 공용 — 누가 언제 바꿨는지 보인다. '기본 양식 복원'은 공식 양식(결정 75)으로 되돌린다. 취소는 아무것도 바꾸지 않는다.
-// 화면 글은 업무용 낱말로 짧게(사용자 리뷰 2026-11-04): 설명 문단 없이 기본 양식의 출처 한 줄, 이름을 바꾼 항목엔 원래 이름만 괄호로
+// 서류의 항목 이름과 순서, 표시 여부를 바꾼다. 교육청과 학교마다 양식이 달라서 필요하다
+// 자료 항목은 서버가 채울 수 있는 것만 있고, 새로 만들 수 있는 것은 빈 항목뿐이다
 type Props = { form: FormOut; onChange: (form: FormOut) => void; onClose: () => void }
 
 function copy(spec: FormSpec): FormSpec {

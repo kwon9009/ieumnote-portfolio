@@ -1,6 +1,6 @@
-"""students: 학생정서·행동특성검사 관심군 칸 — concern_group(general · priority · 없음) · suicide_risk (4-9-d, 다른 상담 도구 벤치마크 3번)
+"""students에 concern_group, suicide_risk 추가
 
-케이스의 위험도(우리 판단)와 출처가 다른 공식 검사 결과라 학생에 붙는 별도 칸. 기존 행은 '해당 없음'.
+학생정서행동특성검사의 결과. 상담사가 정하는 케이스의 위험도와는 따로 둔다.
 
 Revision ID: e5f6a7b8c9d0
 Revises: d4e5f6a7b8c9

@@ -14,11 +14,8 @@ import { pageCount } from "../paging"
 import { FORMULATION_FIELDS, STATUS_LABEL } from "../labels"
 import type { CaseStatus, FormField, FormOut, FormSource, Formulation, RecordNote, RecordOut, StudentListItem } from "../types"
 
-// 학생별 상담기록 (F9-b-③, 결정 76): 한 학생의 상담 · 사례개념화 · 일지 전부를 시간순으로 한 문서에 — 보관 · 인수인계용 인쇄(세로 A4).
-// 회기마다 「2025 위(Wee) 클래스 및 센터 운영 가이드」 p.130 [서식 4] 상담 일지(예시)의 칸 배치(상담회기 · 상담일시 · 상담방법 · 상담대상 · 상담유형 · 상담영역 ·
-// 상담주제 · 상담내용 · 향후계획). 학생명 · 학년/반 · 작성자는 서식마다 있는 칸이지만 한 문서라 학생은 머리에 한 번, 작성자는 회기마다.
-// 서식 4의 '상담영역' 아홉 칸은 나이스 분류와 체계가 달라 바꿔 적지 않고 나이스 상담구분을 그대로 적는다(결정 75).
-// 회기 표의 칸은 양식(F9-b-④, FormEditor)을 따른다 — 짧은 칸은 둘씩 한 줄, 긴 칸(주제 · 내용 · 계획 · 작성자)과 빈 칸은 한 줄을 다 쓴다
+// 학생별 상담기록. 한 학생의 상담일지를 시간순으로 모은 인수인계용 문서
+// 회기마다 「2025 위(Wee) 클래스 및 센터 운영 가이드」 130쪽 서식 4의 칸을 쓴다. 상담영역은 나이스와 분류가 달라 나이스 상담구분을 그대로 적는다
 const WEEKDAY = "일월화수목금토"
 const TEXT = new Set(["content", "next_plan"])
 
@@ -31,8 +28,7 @@ export function form4When(heldAt: string, minutes: number | null): string {
   return `${start}~${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}`
 }
 
-// 표의 세로선 자리 (F22-j): 이름 칸, 짧은 값, 이름 칸, 긴 값(상담일시). 표마다 같은 폭이라 세로선이 위아래로 이어진다.
-// 폭은 index.css의 .record-col-label과 .record-col-short가 정한다. 케이스와 검사 결과의 인쇄용 서류도 같은 자리를 쓴다
+// 여러 표의 세로선이 이어지도록 폭을 같게 한다. 폭은 index.css의 .record-col-*에 있다
 export function RecordColumns() {
   return (
     <colgroup>
@@ -47,7 +43,7 @@ function sessionLabel(note: RecordNote): string {
   return note.target === "본인" ? "-" : `${note.target} 상담`
 }
 
-// 자료 키 → 회기의 값. 직접 적는 빈 칸은 비워 둔다(손으로 적는다)
+// 직접 적는 빈 칸은 빈 문자열
 function cellOf(note: RecordNote, source: string | null): string {
   switch (source) {
     case "session_no": return sessionLabel(note)
@@ -65,7 +61,7 @@ function cellOf(note: RecordNote, source: string | null): string {
   }
 }
 
-// 회기 표의 줄 나누기: 짧은 칸은 둘씩, 긴 칸과 빈 칸은 혼자 한 줄
+// 짧은 칸은 한 줄에 둘씩, 긴 칸과 빈 칸은 한 줄에 하나씩
 export function layoutRows(fields: FormField[], sources: Record<string, FormSource>): FormField[][] {
   const rows: FormField[][] = []
   let pending: FormField | null = null
@@ -88,7 +84,7 @@ export function layoutRows(fields: FormField[], sources: Record<string, FormSour
   return rows
 }
 
-// 회기 하나의 줄들 (F22-j): 학생별 상담기록과 케이스 화면의 인쇄용 서류(CaseSheet)가 같이 쓴다. 칸의 이름과 순서는 양식(서식 4의 칸)을 따른다
+// 회기 하나의 줄. 케이스 화면의 인쇄용 서류(CaseSheet)에서도 쓴다
 export function SessionRows({ note, rows }: { note: RecordNote; rows: FormField[][] }) {
   return (
     <>
@@ -111,8 +107,6 @@ export function SessionRows({ note, rows }: { note: RecordNote; rows: FormField[
   )
 }
 
-// 기록에 실을 기간 (F22-j, 요구 사항 2026-11-15: 날짜별로 필요한 부분만 인쇄): 버튼(전체, 이번 학년도, 지난 학년도)과 그 옆에 늘 보이는 날짜 칸 (F24-a, 결정 138: '직접' 버튼만 없앴다).
-// 전체(처음 값)일 때는 서류에 기간 줄이 없고 날짜 칸에는 첫 일지의 날짜와 오늘을 적어 둔다. 날짜를 손으로 고치면 그 기간만 싣고, 두 칸을 모두 비우면 다시 전체다
 type Preset = "all" | "this" | "last"
 const PRESETS: [Preset, string][] = [["all", "전체"], ["this", "이번 학년도"], ["last", "지난 학년도"]]
 
@@ -131,7 +125,7 @@ function wholeSpan(notes: RecordNote[], today: string): Range {
   return { start: days[0], end: last > today ? last : today }
 }
 
-const NOTES_PAGE = 10 // 화면 한 쪽의 일지 수 (F20-c). 일지는 전부 그려 두고 다른 쪽은 숨긴다(data-offpage) — 인쇄는 문서 전체
+const NOTES_PAGE = 10 // 화면 한 페이지의 일지 수. 인쇄할 때는 전부 나온다
 
 function RecordExport() {
   const today = todayISO()
@@ -140,10 +134,10 @@ function RecordExport() {
   const [form, setForm] = useState<FormOut | null>(null)
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState("")
-  const [page, setPage] = useState(0) // 일지의 지금 쪽 (0부터). 학생을 바꾸면 첫 쪽으로
-  const [choice, setChoice] = useState<Preset | Range>("all") // 버튼으로 고른 기간이거나 손으로 고친 날짜. 처음은 전체
+  const [page, setPage] = useState(0) // 0부터. 학생을 바꾸면 처음으로
+  const [choice, setChoice] = useState<Preset | Range>("all") // 버튼으로 고른 기간이나 직접 고른 날짜
   const range = typeof choice === "string" ? presetRange(choice, today) : choice // null이면 전체
-  const [formulation, setFormulation] = useState(true) // '사례개념화 포함' (F22-j, 결정 2026-11-15: 다른 상담 도구의 비전자문서처럼 체크로 고른다)
+  const [formulation, setFormulation] = useState(true)
   const notesTop = useRef<HTMLDivElement>(null)
   const rangeKey = range === null ? "" : `${range.start}|${range.end}`
   const rangeValid = range === null || (range.start !== "" && range.end !== "" && range.end >= range.start)
@@ -159,7 +153,7 @@ function RecordExport() {
       return
     }
     if (!rangeValid) {
-      return // 직접 고르는 날짜를 다 적을 때까지는 앞의 기록을 그대로 둔다
+      return // 날짜를 다 고를 때까지 앞의 기록을 그대로 둔다
     }
     const [start, end] = rangeKey === "" ? [undefined, undefined] : rangeKey.split("|")
     let stale = false
@@ -175,7 +169,6 @@ function RecordExport() {
   const rows = form === null ? [] : layoutRows(fields, form.sources)
   const count = pageCount(data?.notes.length ?? 0, NOTES_PAGE)
   const shown = Math.min(page, count - 1)
-  // 날짜 칸에 적을 기간: 고른 것이 있으면 그것, 없으면 받아 온 전체 기록의 기간(받기 전에는 칸을 그리지 않는다)
   const shownSpan = range ?? (data !== null ? wholeSpan(data.notes, today) : null)
   const pressed = (key: Preset) => {
     if (typeof choice === "string") return choice === key
@@ -214,10 +207,8 @@ function RecordExport() {
             <table className="form-table doc-table">
               <RecordColumns />
               <tbody>
-                {/* 학년/반은 케이스 서류, 검사지와 같은 꼴로 번호까지 적는다 (F22-j). 밖에 내는 확인서는 공식 예시대로 학년과 반만 적는다 */}
                 <tr><th>학생명</th><td>{data.student.name}</td><th>학년/반</th><td>{seatText(data.student.display_code)}</td></tr>
                 <tr><th>성별</th><td>{data.student.gender ?? ""}</td><th>생년월일</th><td>{data.student.birth_date ?? ""}</td></tr>
-                {/* 인쇄한 날짜는 맨 아래의 맺음 부분에 적는다. 그래서 출력일 칸을 두지 않는다 */}
                 <tr><th>담당</th><td colSpan={3}>{data.student.counselor_name ?? ""}</td></tr>
                 {data.start !== null && data.end !== null && <tr><th>기간</th><td colSpan={3}>{data.start}~{data.end}</td></tr>}
               </tbody>
@@ -243,18 +234,18 @@ function RecordExport() {
               </section>
             ))}
             {data.notes.length === 0 && <p className="muted">상담일지가 없습니다.</p>}
-            <div ref={notesTop} tabIndex={-1} />  {/* 쪽을 넘기면 일지의 처음으로 올린다(Pager의 top) */}
+            <div ref={notesTop} tabIndex={-1} />
             {data.notes.map((note, index) => (
               <table key={note.id} className="form-table doc-table session-table" data-offpage={index < shown * NOTES_PAGE || index >= (shown + 1) * NOTES_PAGE ? "true" : undefined}>
                 <RecordColumns />
                 <tbody>
                   <SessionRows note={note} rows={rows} />
-                  {/* 종이의 맺음 부분: 마지막 일지의 표에 마지막 줄로 둔다(맺음 부분만 다음 장에 홀로 남지 않게). 화면에서는 숨긴다 */}
+                  {/* 맺음 부분만 다음 장으로 넘어가지 않게 마지막 일지의 표에 넣는다. 인쇄할 때만 보인다 */}
                   {index === data.notes.length - 1 && <DocEndRow span={4} />}
                 </tbody>
               </table>
             ))}
-            {/* 화면의 맺음 부분: 미리보기의 맨 아래에 늘 보인다(마지막 일지가 다른 쪽에 있어도). 종이에는 일지가 없을 때만 이것이 찍힌다 */}
+            {/* 화면에서 보이는 맺음 부분. 일지가 없을 때만 인쇄된다 */}
             <div className={data.notes.length > 0 ? "doc-signs-screen" : undefined}><DocSigns /></div>
           </div>
           <Pager page={shown} count={count} onPage={setPage} label="상담일지 쪽" top={notesTop} />

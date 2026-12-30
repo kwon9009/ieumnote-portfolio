@@ -1,11 +1,8 @@
-"""복구하면 학생마다 무엇이 바뀌나 (F5-2c — 놓칠 학생 막기). 지금 DB(cur)와 복구할 DB(new)를 메모리에서 견준다.
+"""복원하면 학생마다 무엇이 바뀌는지 비교한다.
 
-복구하면 이 백업 뒤에 생긴 기록은 없어지고(복구 전 백업에만 남는다), 고친 값은 백업 때 값으로 돌아간다. 담당 상담사가 미리 보고 복구 뒤에 다시 맞출 수 있게
-학생마다 한 줄로 '무엇이'만 보여 준다(화살표는 '지금 → 복구 뒤'). 복구하면 같은 줄이 담당 상담사의 홈 메모로 남는다(restores.leave_memos).
-내용(일지 · 메모 · 응답 · 알림 내용)은 찍지 않는다 — 학년-반-번호 · 이름 · 이름표 · 수 · 날짜 · 시각만.
-같은 줄인지는 (번호, 만든 시각)으로 — 지운 번호를 다시 쓴 줄(메모 · seed)을 같은 줄로 보지 않는다. 같은 줄이면 모든 칸을 견준다(암호 칸은 풀어서).
-지금 DB가 상했으면 표마다 읽히는 것만 견준다(상한 색인을 타지 않게 NOT INDEXED). 못 읽은 표는 견주지 않고 한 줄로 알린다 —
-학생 명단 · 상담사 계정 표를 못 읽으면 자리 · 이름 · 담당은 백업 때 것으로 찾는다.
+복원하면 백업한 뒤의 기록이 사라지므로, 상담사가 미리 보고 나중에 다시 맞출 수 있게 알려 준다.
+상담 내용은 보이지 않고 학생의 자리, 이름, 개수, 날짜만 보인다.
+번호와 만든 시각이 모두 같아야 같은 기록으로 본다. 지운 번호는 다시 쓰일 수 있다.
 """
 import hashlib
 import sqlite3
@@ -16,26 +13,25 @@ from datetime import date, datetime
 from .crypto import DecryptError
 
 RISK_RANK = {"none": 0, "watch": 1, "elevated": 2, "crisis": 3}
-RISK_NAME = {"none": "일반", "watch": "관찰", "elevated": "주의", "crisis": "위기"}   # 화면의 labels.ts RISK_LABEL과 같은 글
+# labels.ts의 RISK_LABEL과 같은 문구
+RISK_NAME = {"none": "일반", "watch": "관찰", "elevated": "주의", "crisis": "위기"}
 CONCERN_RANK = {None: 0, "general": 1, "priority": 2}
-CONCERN_NAME = {None: "관심군 아님", "general": "일반관리군", "priority": "우선관리군"}   # labels.ts CONCERN_CHOICE_LABEL
-STATUS_NAME = {"open": "진행 중", "monitoring": "모니터링", "closed": "종결"}   # labels.ts STATUS_LABEL
+CONCERN_NAME = {None: "관심군 아님", "general": "일반관리군", "priority": "우선관리군"}
+STATUS_NAME = {"open": "진행 중", "monitoring": "모니터링", "closed": "종결"}
 SCHEDULE_NAME = {"planned": "예정", "done": "완료", "cancelled": "취소"}
 ENROLL_NAME = {"enrolled": "재학", "transferred": "전출", "on_leave": "휴학", "exempted": "면제", "deferred": "유예", "removed": "제적", "withdrawn": "자퇴", "expelled": "퇴학",
-               "graduated": "졸업"}   # labels.ts STUDENT_STATUS_LABEL
-# 알림 이름(labels.ts ALERT_LEVEL_LABEL) — 위기 문항에 답한 것은 '위기 응답', 건너뜀 등은 '확인 권장'(화면은 답을 바꾼 것도 확인 권장이지만 여기선 출처로)
+               "graduated": "졸업"}
 ALERT_NAME = {"assessment_item": "위기 응답"}
-UNREADABLE = object()   # 이 키로 풀리지 않은 값 — 견주지 않는다
-SHOWN = 3               # 날짜를 이만큼까지 적고 나머지는 '외 N'
-FOLD = 3                # 한 묶음에 '새로 등록'만 있는 학생이 이보다 많으면 한 줄로 접는다(명단 올리기 뒤 수백 줄이 앞을 밀어내지 않게)
-SUMMED = 10             # 맨 끝 '먼저 볼 학생' 줄에 적는 이름 수
+UNREADABLE = object()  # 풀 수 없어 비교하지 않는 값
+SHOWN = 3  # 날짜는 이만큼까지 적고 나머지는 '외 N'으로 줄인다
+FOLD = 3  # 새로 등록한 학생만 이보다 많으면 한 줄로 접는다
+SUMMED = 10  # '먼저 볼 학생'에 적는 이름 수
 NEW_ONLY = "새로 등록(복구하면 명단에서 빠짐)"
-NEW_ONLY_AFTER = "새로 등록(명단에서 빠짐)"   # 홈 메모 — 복구한 뒤에 읽는다
+NEW_ONLY_AFTER = "새로 등록(명단에서 빠짐)"
 BACK = "다시 나타남"
-# 표 이름을 상담사 말로 — 못 읽은 표를 알릴 때
 TABLE_NAME = {"students": "학생 명단", "counselors": "상담사 계정", "cases": "케이스", "session_notes": "일지", "assessment_runs": "검사",
               "risk_alerts": "위기 알림", "schedule_items": "일정", "external_results": "외부 결과", "memos": "메모", "assessments": "검사 목록", "student_enrollments": "학적 이력", "school_seals": "직인 그림"}
-# 표마다 같은 줄을 가리키는 칸(만든 시각) — 계정은 이메일로 맞춘다
+# 테이블마다 같은 기록인지 확인하는 칸
 TABLES = {
     "counselors": ("counselors", "email"),
     "students": ("students", "created_at"),
@@ -47,24 +43,22 @@ TABLES = {
     "results": ("external_results", "created_at"),
     "memos": ("memos", "created_at"),
 }
-SECRET = {"students": ("suicide_risk", "concern_group"), "cases": ("risk_level",)}   # 위험 표시 — 이 키로 못 풀면 따로 알린다
-KEPT = {"risk_alerts": ("acknowledged_by", "acknowledged_at")}   # 복구가 옮겨 주는 칸(restores.keep_acks) — 견주지 않는다
-CARRIED = ("audit_logs", "memos", "sqlite_sequence")   # 복구가 옮겨 붙이거나 맞추는 표 — 확인 글자에도 넣지 않는다
-# 학적 이력(F25-l)의 자리 칸은 학생의 등록과 자리 바뀜을 따라 적힌다(models의 학생 이벤트). 그 변화는 학생마다의 줄('새로 등록', '자리')이 이미 알린다.
-# 그래서 이 표는 손으로 적는 값(재학이 아닌 상태, 날짜)이 있는 줄만 견주고, 달라진 학생을 그 학생의 줄에 '학적 전출 → 재학'처럼 적는다 (F25-m, 결정 153).
-# {hint} 자리에는 상한 색인을 타지 않게 하는 말이 들어간다
+# 풀 수 없으면 따로 알리는 칸
+SECRET = {"students": ("suicide_risk", "concern_group"), "cases": ("risk_level",)}
+KEPT = {"risk_alerts": ("acknowledged_by", "acknowledged_at")}  # 복원할 때 옮기는 칸이라 비교하지 않는다
+CARRIED = ("audit_logs", "memos", "sqlite_sequence")  # 복원할 때 옮기거나 맞추는 테이블
 ENROLLMENT_LINES = ("SELECT student_id, school_year, status, started_on, ended_on FROM student_enrollments {hint} "
                     "WHERE status != 'enrolled' OR started_on IS NOT NULL OR ended_on IS NOT NULL")
-ENROLLED = ("enrolled", None, None)   # 손으로 적은 값이 없는 줄: 재학, 날짜 없음
+ENROLLED = ("enrolled", None, None)
 
 
 @dataclass
 class StudentChange:
-    email: str | None   # 지금 DB에서 이 학생을 맡은 상담사(이메일) — 없으면 담당 없음
-    seat: str           # 학년-반-번호
+    email: str | None
+    seat: str
     name: str
     order: tuple
-    items: list[tuple[str, bool]] = field(default_factory=list)   # (글, 먼저 볼 것인가)
+    items: list[tuple[str, bool]] = field(default_factory=list)  # (문구, 먼저 볼 것인가)
 
     @property
     def urgent(self) -> bool:
@@ -76,7 +70,7 @@ class StudentChange:
 
     @property
     def back_only(self) -> bool:
-        """복구하면 다시 나타나는 것뿐 — 잃는 것이 없다(되돌리기 · 지운 빈 검사)"""
+        """복원하면 다시 나타나는 기록뿐인가."""
         return all(text.startswith(BACK) for text, _first in self.items)
 
     def line(self, after: bool = False) -> str:
@@ -87,12 +81,12 @@ class StudentChange:
 @dataclass
 class Changes:
     students: list[StudentChange]
-    other: list[str]            # 학생과 상관없는 것(다시 나타나는 메모 · 학생 없는 일정 · 계정 · 그 밖의 표)
-    unread: list[str]           # 지금 DB에서 읽지 못해 견주지 못한 표(표 이름)
-    testing: list[str]          # 오늘 시작해 아직 제출 전인 검사(지금 검사 중일 수 있다)
-    names: dict[str, str]       # 이메일 → 상담사 이름
-    hidden_risk: bool = False   # 위험 칸을 이 키로 풀지 못해 견주지 못했다(다른 키 DB)
-    basis: list[str] = field(default_factory=list)   # 무엇을 기준으로 찾았나(학생 명단 · 상담사 계정 표를 못 읽었을 때)
+    other: list[str]  # 학생과 관계없는 변화
+    unread: list[str]  # 읽지 못해 비교하지 못한 테이블
+    testing: list[str]  # 오늘 시작해 아직 제출하지 않은 검사
+    names: dict[str, str]  # 이메일별 상담사 이름
+    hidden_risk: bool = False  # 위험도 칸을 풀지 못해 비교하지 못했다
+    basis: list[str] = field(default_factory=list)
 
     @property
     def empty(self) -> bool:
@@ -100,7 +94,7 @@ class Changes:
 
     @property
     def lost(self) -> bool:
-        """복구하면 없어지거나 백업 때로 돌아가는 학생 기록이 있다(다시 나타나기만 하는 것은 빼고)"""
+        """복원하면 사라지거나 옛날로 돌아가는 기록이 있는가."""
         return any(not change.back_only for change in self.students)
 
     @property
@@ -108,7 +102,7 @@ class Changes:
         return [TABLE_NAME.get(table, table) for table in self.unread]
 
     def lines(self) -> list[str]:
-        """터미널 줄: 검사 중 → 기준 → 상담사별(먼저 볼 학생부터) → 학생과 상관없는 것 → 못 읽은 표 → 맨 끝 '먼저 볼 학생' 요약(끝 줄은 늘 화면에 남는다)"""
+        """터미널에 보일 줄들. 먼저 볼 학생은 맨 끝에 한 번 더 적는다."""
         lines = [f"  {line}" for line in self.testing + self.basis]
         groups: dict[str | None, list[StudentChange]] = defaultdict(list)
         for change in self.students:
@@ -137,13 +131,13 @@ class Changes:
 
 
 def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> Changes:
-    """복구하면 바뀌는 것 — 지금 DB(cur)는 상했을 수 있다(못 읽은 표는 견주지 않는다), 복구할 DB(new)는 검사를 통과한 것"""
+    """지금 DB(cur)와 복원할 DB(new)를 비교한다. cur는 손상됐을 수 있어 읽히는 테이블만 본다."""
     now, unread = _load(cur)
     then, _ = _load(new)
     hidden = any(row.get(column) is UNREADABLE for key in SECRET for row in now[key].values() for column in SECRET[key])
     names = {row["email"]: row["name"] for db in (then, now) for row in db["counselors"].values()}
     basis = []
-    if "counselors" in unread:   # 계정 번호는 복구해도 그대로다(계정을 지우는 길이 없다) — 백업의 계정 표로 이메일을 찾는다
+    if "counselors" in unread:
         now["counselors"] = then["counselors"]
         basis.append("상담사 계정 표를 읽지 못해 담당은 백업 때 계정 번호로 찾았습니다.")
     roster = now["students"]
@@ -153,10 +147,10 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
     found: dict[int, list[tuple[str, bool]]] = defaultdict(list)
     other: list[str] = []
 
-    def readable(key: str) -> bool:   # 지금 DB에서 읽힌 표만 견준다
+    def readable(key: str) -> bool:
         return TABLES[key][0] not in unread
 
-    def same(key: str, number: int) -> bool:   # 복구할 DB에도 같은 줄이 있나(번호와 만든 시각이 같다)
+    def same(key: str, number: int) -> bool:
         return number in then[key] and then[key][number]["at"] == now[key][number]["at"]
 
     def same_student(number: int) -> bool:
@@ -199,8 +193,6 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
         if back:
             other.append(f"다시 나타나는 학생 {len(back)}")
 
-    # 학적 (F25-m, 결정 153): 손으로 적은 값(재학이 아닌 상태, 날짜)이 백업 때와 다른 학생. 새로 등록한 학생과 다시 나타나는 학생은 위의 줄이 이미 알린다.
-    # 상태가 달라지면 먼저 볼 것이다: 복구하면 전출한 학생이 반 명단에 다시 나오거나, 돌아온 학생이 평소 목록에서 빠진다
     lines_now, lines_then = _enrollment_lines(cur, "NOT INDEXED"), _enrollment_lines(new, "") or {}
     if lines_now is None:
         unread.append("student_enrollments")
@@ -245,7 +237,7 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
             elif _differs(alert, then["alerts"][number], KEPT["risk_alerts"]):
                 found[alert["student_id"]].append(("알림 → 고치기 전으로", False))
         for (whose, name), times in sorted(added.items(), key=lambda item: item[0][1] != "위기 응답"):
-            newest = _clock(max(times))   # 알림 시각은 한국 시각으로 들어 있다(routers/runs.py)
+            newest = _clock(max(times))
             found[whose].append((f"{name} 알림 {len(times)}({'가장 최근 ' if len(times) > 1 else ''}{newest})", True))
 
     testing = []
@@ -275,18 +267,18 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
         added, edited, revived, hidden_again, unknown = defaultdict(list), defaultdict(int), defaultdict(int), defaultdict(int), 0
         for number, note in now["notes"].items():
             whose = case_student.get(note["case_id"])
-            if whose is None:   # 케이스 표를 못 읽었고 백업에도 없는 케이스
+            if whose is None:
                 unknown += not same("notes", number)
                 continue
             if not same("notes", number):
-                added[whose].append(note["held_at"])   # 상담한 날(한국 시각) — 만든 시각(UTC)이 아니라
+                added[whose].append(note["held_at"])  # 만든 시각이 아니라 상담한 날
                 continue
             old = then["notes"][number]
             if note["discarded_at"] is not None and old["discarded_at"] is None:
                 revived[whose] += 1
             elif note["discarded_at"] is None and old["discarded_at"] is not None:
                 hidden_again[whose] += 1
-            if _differs(note, old, ("discarded_at", "school_year", "grade", "class_no")):   # 그날의 자리는 앱이 쓸 때만 채운다 — 손으로 고친 것이 아니다
+            if _differs(note, old, ("discarded_at", "school_year", "grade", "class_no")):
                 edited[whose] += 1
         for whose, days in added.items():
             found[whose].append((f"일지 {len(days)}({_days(days)})", False))
@@ -349,7 +341,7 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
         for whose, count in edited.items():
             found[whose].append((f"외부 결과 → 고치기 전으로 {count}", False))
 
-    # 복구하면 다시 나타나는 줄 — 지운 빈 검사(delete_run), 되돌리기(복구 전 파일로 다시 복구)라면 앞선 복구가 없앤 기록
+    # 지금은 없지만 복원하면 다시 나타나는 기록
     back_items: dict[int, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     then_case_student = {number: case["student_id"] for number, case in then["cases"].items()}
     for key, label in (("cases", "케이스"), ("alerts", "알림"), ("runs", "검사"), ("notes", "일지"), ("schedules", "일정"), ("results", "외부 결과")):
@@ -364,7 +356,7 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
     for whose, counts in back_items.items():
         found[whose].append((f"{BACK}(" + ", ".join(f"{label} {count}" for label, count in counts.items()) + ")", False))
 
-    if readable("memos"):   # 백업 뒤에 쓰거나 고친 메모는 복구해도 그대로(restores.keep_memos) — 지운 메모만 다시 나타난다
+    if readable("memos"):  # 지금 있는 메모는 복원해도 옮겨 준다(restores.keep_memos)
         memos_back = sum(1 for number, memo in then["memos"].items() if number not in now["memos"] or now["memos"][number]["at"] != memo["at"])
         if memos_back:
             other.append(f"지운 메모 다시 나타남 {memos_back}")
@@ -387,7 +379,7 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
         if not items:
             continue
         student = roster.get(number)
-        if student is None:   # 학생 명단 표를 못 읽었고 백업에도 없는 학생
+        if student is None:
             students.append(StudentChange(None, "?", f"학생 #{number}(백업 뒤 등록, 이름을 읽지 못함)", (99, 99, 99, str(number)), items))
             continue
         students.append(StudentChange(email_now.get(student["counselor_id"]), _seat(student), student["name"],
@@ -396,8 +388,7 @@ def describe(cur: sqlite3.Connection, new: sqlite3.Connection, today: date) -> C
 
 
 def fingerprint(db: sqlite3.Connection | None) -> str:
-    """지금 DB의 업무 기록(접속기록 · 메모 · 순번 · 알림 확인 칸 빼고 모든 표의 모든 줄) 해시 — 확인 글자에 넣는다.
-    미리 보기 뒤에 무엇이든 바뀌면(목록에 찍히지 않는 칸도) --yes가 바꾸지 않게. 못 읽는 표는 '못 읽음'으로 센다"""
+    """지금 DB의 업무 기록 전체의 해시. 미리 본 뒤에 기록이 바뀌었는지 확인할 때 쓴다."""
     if db is None:
         return ""
     digest = hashlib.sha256()
@@ -414,8 +405,8 @@ def fingerprint(db: sqlite3.Connection | None) -> str:
 
 
 def _load(db: sqlite3.Connection) -> tuple[dict[str, dict[int, dict]], list[str]]:
-    """표마다 번호 → 줄(모든 칸, 'at' = 같은 줄을 가리키는 칸) — 못 읽은 표의 이름 목록과 함께. 암호 칸은 이 키로 풀어 둔다(못 풀면 UNREADABLE)"""
-    from ..check_encryption import encrypted_columns   # 모델의 암호 칸 — 늦게 불러 순환을 피한다
+    """테이블을 번호별 줄로 읽는다. 읽을 수 없으면 None."""
+    from ..check_encryption import encrypted_columns
 
     types: dict[str, dict] = defaultdict(dict)
     for table, column, column_type in encrypted_columns():
@@ -433,7 +424,7 @@ def _load(db: sqlite3.Connection) -> tuple[dict[str, dict[int, dict]], list[str]
                         row[column] = _plain(column_type, row[column])
                 row["at"] = row[at]
                 rows[row["id"]] = row
-        except sqlite3.DatabaseError:   # 상한 페이지 · 없는 표(옛 이행 단계) — 견주지 않는다
+        except sqlite3.DatabaseError:
             rows = {}
             unread.append(table)
         loaded[key] = rows
@@ -441,7 +432,7 @@ def _load(db: sqlite3.Connection) -> tuple[dict[str, dict[int, dict]], list[str]
 
 
 def _enrollment_lines(db: sqlite3.Connection, hint: str) -> dict[int, dict[int, tuple]] | None:
-    """학적 이력에서 손으로 적은 값이 있는 줄: 학생 번호 → 학년도 → (상태, 시작한 날, 끝난 날). 표를 읽지 못하면 None (F25-m)"""
+    """학적 이력에서 직접 입력한 값이 있는 줄."""
     found: dict[int, dict[int, tuple]] = defaultdict(dict)
     try:
         for student_id, school_year, *values in db.execute(ENROLLMENT_LINES.format(hint=hint)):
@@ -452,8 +443,7 @@ def _enrollment_lines(db: sqlite3.Connection, hint: str) -> dict[int, dict[int, 
 
 
 def _other_tables(cur: sqlite3.Connection, new: sqlite3.Connection, unread: list[str]) -> list[str]:
-    """위에서 견주지 않은 표(검사 목록 등) 가운데 줄이 다른 표 — 학생별 줄이 없어도 '없음'이라고 단정하지 않게. 이행 단계 표는 빼고.
-    학적 이력은 위에서 학생마다 견주었다(describe의 학적 묶음)"""
+    """위에서 비교하지 않은 테이블 가운데 달라진 것."""
     known = {table for table, _at in TABLES.values()} | set(CARRIED) | {"alembic_version", "student_enrollments"}
     differ = []
     for (table,) in new.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"):
@@ -470,7 +460,7 @@ def _other_tables(cur: sqlite3.Connection, new: sqlite3.Connection, unread: list
 
 
 def _differs(now: dict, then: dict, ignore=()) -> set[str]:
-    """같은 줄에서 값이 다른 칸 — 못 푼 값은 견주지 않는다"""
+    """값이 다른 칸들."""
     return {column for column, value in now.items()
             if column not in ("id", "at", *ignore) and value is not UNREADABLE and then.get(column) is not UNREADABLE and value != then.get(column)}
 

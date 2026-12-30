@@ -5,11 +5,10 @@ import { ApiError, closeClassSession, getClassSession } from "../api"
 import KeepWords from "../components/KeepWords"
 import type { SessionOut, SessionRow } from "../types"
 
-const POLL_MS = 5000 // 출석번호별 진행 — 이 간격으로 묻는다
+const POLL_MS = 5000 // 진행 상황을 묻는 간격
 
-// 학급 실시 진행 현황 (F7, 결정 73): 세션 코드를 크게, 출석번호마다 안 함 · 답하는 중 · 제출(점수). 제출한 줄은 결과로 가는 링크.
-// '세션 닫기'로 끝낸다 (F23-l, 결정 134): 새 참여가 막히고, 답하던 학생의 검사 화면도 닫힌다(전에는 답하던 학생은 제출까지 됐다).
-// 닫은 뒤 그 학생의 줄은 '마치지 못함'이 되고, 누르면 그 실시의 기록으로 간다. 거기서 '이어서 실시'로 마칠 수 있다
+// 학급 검사 진행 현황. 세션을 닫으면 새로 들어올 수 없고, 답하던 학생의 화면도 닫힌다
+// 마치지 못한 학생은 그 실시의 결과 화면에서 이어서 실시할 수 있다
 function ClassSessionPage() {
   const { sessionId = "" } = useParams()
   const [session, setSession] = useState<SessionOut | null>(null)
@@ -41,7 +40,7 @@ function ClassSessionPage() {
   }, [sessionId])
 
   async function handleClose() {
-    // 아직 답하는 학생이 있으면 그 번호를 알리며 묻는다 (F23-l): 닫으면 그 학생들의 검사 화면도 닫힌다. 번호는 마지막으로 받은 현황(5초 안쪽)의 것이다
+    // 답하는 중인 학생이 있으면 번호를 알리고 묻는다
     const answering = (session?.rows ?? []).filter((row) => row.status === "joined").map((row) => `${row.number}번`)
     const question = answering.length === 0
       ? "세션을 닫을까요? 닫으면 이 코드로 더는 들어올 수 없습니다."
@@ -66,11 +65,10 @@ function ClassSessionPage() {
 
   const closed = session.closed_at !== null
   const minutesLeft = Math.max(0, Math.round((new Date(session.expires_at).getTime() - now) / 60000))
-  const over = closed || new Date(session.expires_at).getTime() <= now // 닫았거나 시간이 지난 세션: 답하던 학생은 더 답할 수 없다 (F23-l)
+  const over = closed || new Date(session.expires_at).getTime() <= now // 닫았거나 시간이 지난 세션
 
   return (
     <section className="code-page class-session">
-      {/* '돌아가기'는 제목 줄 위에 (F22-e) */}
       <Link to="/assess/class" className="link-button">← 학급 검사로</Link>
       <div className="paper-head">
         <h2>{session.label} <KeepWords text={session.assessment_name} /> 학급 실시</h2>
@@ -102,7 +100,6 @@ function Row({ row, itemCount, over }: { row: SessionRow; itemCount: number; ove
       <span>
         {row.status === "none" && "-"}
         {row.status === "joined" && !over && `답하는 중, ${row.seen_count} / ${itemCount}문항`}
-        {/* 끝난 세션에서 마치지 못한 학생 (F23-l): 그 실시의 기록으로 간다. 지금까지의 답이 보이고 '이어서 실시'로 마칠 수 있다 */}
         {row.status === "joined" && over && row.run_id !== null && <Link to={`/runs/${row.run_id}`}>마치지 못함, {row.seen_count} / {itemCount}문항</Link>}
         {row.status === "done" && "제출"}
       </span>

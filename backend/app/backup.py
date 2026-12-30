@@ -1,8 +1,8 @@
-r"""지금 백업 명령 (F5-2a) — 서버를 켠 채로 돌려도 된다(온라인 백업). 시연 서버의 update.sh가 이행 전에 부른다.
+"""지금 백업하는 명령. 서버가 켜져 있어도 된다.
 
-    backend 폴더에서:  .\.venv\Scripts\python.exe -m app.backup
+    python -m app.backup
 
-끝나면 0, 백업하지 못하면 1(까닭 한 줄). 출력 줄은 윈도 기본 인코딩(cp949)에 있는 글자만 쓴다(결과를 파일로 돌려도 멈추지 않게).
+성공하면 0, 실패하면 1로 끝난다. 배포 스크립트가 마이그레이션 전에 부른다.
 """
 import os
 import sys
@@ -13,7 +13,7 @@ from .core.config import DATABASE_URL
 
 
 def running_as_root() -> bool:
-    """리눅스의 root — 만든 백업 · 폴더가 root 소유가 되면 서비스 계정이 읽거나 지우지 못한다"""
+    """root로 실행했는지. root가 만든 백업은 서비스 계정이 읽거나 지우지 못한다."""
     return hasattr(os, "geteuid") and os.geteuid() == 0
 
 

@@ -1,6 +1,6 @@
-"""counselors: pin_hash — 잠금 해제 PIN의 해시 (F20-b, 결정 96)
+"""counselors에 pin_hash 추가
 
-잠금 창을 숫자 PIN(4~6자리)으로 풀게 한다. 비어 있으면 PIN이 없어 비밀번호로만 푼다. PIN 원문은 저장하지 않는다(비밀번호와 같은 해시).
+잠금 해제 PIN의 해시. 비어 있으면 비밀번호로만 잠금을 푼다.
 
 Revision ID: c7d8e9f0a1b2
 Revises: b1c2d3e4f5a6

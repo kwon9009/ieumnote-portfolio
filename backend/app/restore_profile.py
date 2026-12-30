@@ -1,9 +1,9 @@
-"""백업 파일 → 새 학교의 DB 파일 (F16-c) — 백업을 만든 열쇠(환경변수 DATA_KEY)로 돈다. 학교 설정 '백업에서 가져오기'가 하위 프로세스로 부른다(profiles.restore_profile).
+"""백업 파일을 새 학교의 DB로 복원한다. profiles.restore_profile이 하위 프로세스로 실행한다.
 
     python -m app.restore_profile <백업.inbak> <새 ieumnote.db>
 
-형식 · 키 · 손상 · DB 검사는 core/restores.open_backup이 본다. 쓴 뒤엔 alembic upgrade head · check_encryption을 부르는 쪽이 이어서 한다.
-키 · DB 내용은 어떤 출력에도 싣지 않는다."""
+백업을 만든 DATA_KEY를 환경변수로 받는다. 키와 DB 내용은 출력하지 않는다.
+"""
 import sys
 from pathlib import Path
 

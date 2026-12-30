@@ -1,11 +1,10 @@
-"""축어록 (F12, 결정 23): transcripts 표(회기마다 하나 — 음성 파일 자리 · 상태 · 발화 목록(암호) · 검수 · 확정)와
-students의 녹음 동의 두 칸(recording_consent_at 보호자 동의일 · recording_consent_note 목적 · 범위 · 보관 기간 한 줄(암호)) — 가이드 p.18.
-새 칸은 비어 있어도 되는 칸이라 데이터를 옮기지 않는다. 내릴 땐 표를 지우고 두 칸을 뺀다(SQLite는 batch).
+"""transcripts 테이블과 녹음 동의 칸 추가
+
+축어록은 상담일지마다 하나다. 발화는 암호화해 저장한다.
 
 Revision ID: d5e6f7a8b9c0
 Revises: f2a1b0c9d8e7
 Create Date: 2026-11-05
-
 """
 from typing import Sequence, Union
 

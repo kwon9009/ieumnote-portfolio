@@ -1,5 +1,7 @@
-"""질의 수 (F4-1): 홈 · 학생 목록 · 알림 창이 DB에 보내는 SQL 수는 학생 · 알림이 늘어도 같다 — 줄마다 다시 읽지 않는다(N+1).
-열람 기록을 커밋한 뒤에 응답을 만들면, 커밋이 만료시킨 학생 · 케이스 · 일정 · 메모 · 알림을 줄마다 다시 읽는다 — 응답은 커밋 전에 만든다."""
+"""홈과 학생 목록, 알림 창의 SQL 수가 학생 수에 따라 늘지 않는지 확인한다(N+1).
+
+접속기록을 커밋한 뒤에 응답을 만들면 만료된 객체를 한 줄씩 다시 읽게 된다.
+"""
 from datetime import timedelta
 
 import pytest
@@ -12,7 +14,7 @@ from app.services.builtin_assessments import sync_builtin_assessments
 
 
 def count_queries(client, path: str, headers: dict) -> int:
-    """요청 하나가 DB에 보낸 SQL 문장 수."""
+    """요청 하나가 실행한 SQL의 수."""
     statements = []
 
     def on_execute(conn, cursor, statement, parameters, context, executemany):
@@ -27,7 +29,7 @@ def count_queries(client, path: str, headers: dict) -> int:
 
 
 def add_students(db, count: int, first: int) -> None:
-    """케이스 · 일지 · 다음 일정 · 검사 · 미확인 알림이 있는 내 학생 count명과 메모 count줄 (3학년 9반 first번부터)."""
+    """케이스, 일지, 일정, 검사, 알림이 있는 학생을 count명 넣는다(3학년 9반 first번부터)."""
     me = db.query(Counselor).filter_by(email="test@school.kr").one()
     now = now_kst().replace(microsecond=0)
     for number in range(first, first + count):
@@ -50,8 +52,8 @@ def add_students(db, count: int, first: int) -> None:
 
 @pytest.mark.parametrize("path", ["/api/dashboard", "/api/students", "/api/alerts"])
 def test_query_count_does_not_grow_with_students(client, login_as, db, path):
-    sync_builtin_assessments(db)  # 검사 실시의 검사 정의 — conftest DB에는 검사가 없다
-    add_students(db, 1, first=1)  # 종류마다 한 번씩 도는 질의(일정 · 메모 · 알림)가 처음 수에도 들어가게 한 명은 먼저
+    sync_builtin_assessments(db)
+    add_students(db, 1, first=1)
     me = login_as("test@school.kr")
     before = count_queries(client, path, me)
     add_students(db, 5, first=2)
@@ -61,9 +63,8 @@ def test_query_count_does_not_grow_with_students(client, login_as, db, path):
 
 @pytest.mark.parametrize("path", ["/api/dashboard", "/api/students"])
 def test_query_count_does_not_grow_with_roster_students(client, login_as, db, path):
-    """명단에만 있는 학생(담당 없음)이 늘어도 홈과 학생 목록의 질의 수는 같다 — 그 학생들은 어디에도 실리지 않는다 (F18-g, 결정 93)."""
     def add_free(count: int, first: int) -> None:
-        for number in range(first, first + count):  # 담당 없는 관심군 학생 (3학년 8반)
+        for number in range(first, first + count):
             db.add(Student(name=f"담당없음{number}", school_year=current_school_year(), grade=3, class_no=8, number=number, counselor_id=None, concern_group="general"))
         db.commit()
 

@@ -6,21 +6,18 @@ import AssessmentChoices from "../components/AssessmentChoices"
 import { assessmentChoice } from "../format"
 import type { AssessmentListItem, RosterItem, SessionBrief } from "../types"
 
-// 학급 검사 화면 (F7, 결정 73. 메뉴의 '학급 검사'가 연다. F25-w 전의 제목은 '학급 실시'): 반과 검사를 고르면 세션 코드가 생긴다. 컴퓨터실 PC마다 /go 에 코드를 치고 학생은 출석번호를 고른다.
-// 반은 올해 명단(CSV)에 있는 것만 — 명단이 없으면 열 수 없다
-// 반을 고르면 그 반의 명단이 체크 목록으로 나온다 (F25-i, 결정 149). 처음에는 모두 체크되어 있고, 몇 명만 실시하려면 나머지의 체크를 푼다.
-// 체크를 하나도 풀지 않았으면 전처럼 반 전체로 연다. 풀었으면 체크한 학생만 보낸다(학생 기기의 번호 목록에도 그 학생들만 나온다).
-// 명단은 서버가 내 학생과 담당 없는 학생만 준다(다른 계정의 학생은 오지 않는다. F25-j, 결정 150). 여러 반의 학생을 한 세션에 섞지는 않는다
+// 반과 검사를 골라 학급 세션을 만든다. 학생은 /go에서 코드를 넣고 출석번호를 고른다
+// 올해 명단에 있는 반만 고를 수 있고, 체크를 푼 학생은 번호 목록에 나오지 않는다
 function ClassStartPage() {
   const navigate = useNavigate()
   const [roster, setRoster] = useState<RosterItem[] | null>(null)
   const [assessments, setAssessments] = useState<AssessmentListItem[] | null>(null)
-  const [sessions, setSessions] = useState<SessionBrief[]>([]) // 내가 연 세션 중 아직 열린 것
+  const [sessions, setSessions] = useState<SessionBrief[]>([]) // 내가 연 세션 중 아직 닫지 않은 것
   const [grade, setGrade] = useState<number | null>(null)
   const [classNo, setClassNo] = useState<number | null>(null)
   const [assessmentId, setAssessmentId] = useState("")
-  const [unchecked, setUnchecked] = useState<number[]>([]) // 체크를 푼 학생의 id. 반을 바꾸면 비운다(처음에는 모두 체크)
-  const everyone = useRef<HTMLInputElement>(null) // '전체' 체크 상자: 일부만 체크되어 있으면 가로줄 표시
+  const [unchecked, setUnchecked] = useState<number[]>([]) // 체크를 푼 학생의 id
+  const everyone = useRef<HTMLInputElement>(null) // '전체' 체크 상자
   const [loadError, setLoadError] = useState("")
   const [error, setError] = useState("")
   const [opening, setOpening] = useState(false)
@@ -38,7 +35,7 @@ function ClassStartPage() {
       .catch((err) => setLoadError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."))
   }, [])
 
-  // '전체' 체크 상자의 가로줄 표시(일부만 체크): 속성이 아니라 요소의 값이라 그린 뒤에 맞춘다
+  // 일부만 체크했을 때의 가로줄(indeterminate)은 속성으로 줄 수 없어 DOM에 직접 넣는다
   useEffect(() => {
     if (everyone.current) {
       everyone.current.indeterminate = everyone.current.dataset.some === "true"
@@ -53,7 +50,7 @@ function ClassStartPage() {
     setError("")
     setOpening(true)
     try {
-      // 모두 체크되어 있으면 반 전체로 연다(student_ids를 보내지 않는다). 하나라도 풀었으면 체크한 학생만 보낸다
+      // 모두 체크했으면 student_ids를 보내지 않는다(반 전체)
       const session = await createClassSession({ assessment_id: assessmentId, grade, class_no: classNo, ...(checked.length < members.length ? { student_ids: checked.map((one) => one.id) } : {}) })
       navigate(`/class/${session.id}`, { replace: true })
     } catch (err) {
@@ -74,7 +71,7 @@ function ClassStartPage() {
     return <p className="muted">불러오는 중…</p>
   }
 
-  // 명단에 있는 학년 → 반 → 인원
+  // 학년별 반과 인원
   const classesOf = new Map<number, Map<number, number>>()
   for (const one of roster) {
     const byClass = classesOf.get(one.grade) ?? new Map<number, number>()
@@ -83,7 +80,6 @@ function ClassStartPage() {
   }
   const grades = [...classesOf.keys()].sort((a, b) => a - b)
   const classes = grade === null ? [] : [...(classesOf.get(grade) ?? new Map<number, number>()).entries()].sort((a, b) => a[0] - b[0])
-  // 고른 반의 명단(출석번호 순)
   const numberOf = (one: RosterItem) => Number(one.display_code.split("-")[2])
   const members = grade === null || classNo === null ? [] : roster.filter((one) => one.grade === grade && one.class_no === classNo).sort((a, b) => numberOf(a) - numberOf(b))
   const checked = members.filter((one) => !unchecked.includes(one.id))
@@ -125,7 +121,6 @@ function ClassStartPage() {
               </select>
             </label>
           </div>
-          {/* 그 반의 명단 (F25-i): 처음에는 모두 체크. 맨 위의 '전체'로 한꺼번에 체크하거나 푼다 */}
           {members.length > 0 && (
             <div className="class-members" role="group" aria-labelledby="class-members-title">
               <div className="class-members-head">
@@ -160,8 +155,7 @@ function ClassStartPage() {
         </fieldset>
         <fieldset>
           <legend>2. 검사</legend>
-          {/* 종이(면담)로만 하는 검사는 학급 실시 목록에 없다 (F18-c) */}
-          {/* 주제마다 묶어 보인다. 개인 검사 화면과 같은 부품 (F25-h) */}
+          {/* 종이로만 실시하는 검사는 학급 검사에 나오지 않는다 */}
           <AssessmentChoices choices={assessments.filter((assessment) => assessment.modes.includes("onscreen") && !assessment.supervised).map(assessmentChoice)} value={assessmentId} onChange={setAssessmentId} />
         </fieldset>
       </div>

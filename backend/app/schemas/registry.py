@@ -1,5 +1,3 @@
-"""검사 등록기 스키마 (F11, 결정 79): 등록 검사의 양식 값(기본 정보 · 보기 · 문항 · 채점 · 사용권 · 공개 범위 · 상태)과 목록, 엑셀 가져오기 결과.
-모양(글자 수 · 개수 · 보기 값)은 여기서, 뜻(구간 빈틈 · 위기 규칙 · 빈 칸)은 등록할 때 services/registry.check_registration이 본다"""
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -18,8 +16,8 @@ class OptionIn(BaseModel):
 
 class ItemIn(BaseModel):
     text: Text = ""
-    reverse: bool = False              # 역채점 — 보기 최소+최대−응답
-    crisis_min: int | None = None      # 위기 문항이면 알림을 내는 최소 응답 값(보기의 값), 아니면 비움
+    reverse: bool = False  # 역채점
+    crisis_min: int | None = None  # 위기 알림을 만드는 최소 응답 값
 
 
 class BandIn(BaseModel):
@@ -32,15 +30,14 @@ class BandIn(BaseModel):
 class MissingIn(BaseModel):
     method: Literal["none", "prorate"] = "none"
     max_missing: Annotated[int, Field(ge=1, le=99)] | None = None
-    source: Line = ""                  # 왜 그렇게 환산하는지 — 등록(사용 시작)엔 꼭
+    source: Line = ""  # 환산 방법의 출처
 
 
 class LicenseIn(BaseModel):
-    """사용권(결정 80): 등록할 수 있는 검사는 셋뿐 — 학교 자체 제작(own) · 사용 조건을 확인한 공개 척도(public) · 저자 · 출판사의 서면 허락(permitted).
-    출판사가 파는 검사(MMPI · TCI 등)는 문항을 전산 등록할 수 없다 — 결과만 외부 검사 결과 기록(F10)에. '등록자 자격' 칸은 없다(자격은 구매 · 실시 자격이지 복제 허락이 아니다)"""
-    source: Literal["own", "public", "permitted"] | None = None   # 출처 종류 — 등록(사용 시작)엔 꼭
-    basis: Text = ""                   # 출처 · 사용 조건(공개 척도) 또는 허락 근거(서면 허락) — 그 둘엔 꼭, 자체 제작은 선택
-    confirmed: bool = False            # 확인 문장 체크(화면 CONFIRM_TEXT)
+    """own: 학교 자체 제작, public: 사용 조건을 확인한 공개 척도, permitted: 서면 허락."""
+    source: Literal["own", "public", "permitted"] | None = None
+    basis: Text = ""  # 사용 조건이나 허락의 근거
+    confirmed: bool = False  # 확인 문구에 체크했는지
 
 
 class RegistryIn(BaseModel):
@@ -84,9 +81,9 @@ class RegistryOut(BaseModel):
     status: str
     version: str
     owner_name: str | None
-    mine: bool                         # 내가 등록한 검사인가 — 아니면 보기만
+    mine: bool  # 내가 등록한 검사
     run_count: int
-    locked: bool                       # 실시 기록이 있어 문항 · 보기 · 채점을 바꿀 수 없다
+    locked: bool  # 실시 기록이 있어 문항과 채점을 바꿀 수 없다
     created_at: datetime
 
 
@@ -113,7 +110,7 @@ class BuiltinListItem(BaseModel):
     item_count: int
     has_crisis_item: bool
     printable: bool
-    interview_sheet: bool = False  # 손으로 적는 면담 검사지를 뽑을 수 있는가 (F23-b). 검사 관리 화면의 비고에 '검사지 인쇄'
+    interview_sheet: bool = False
     status: str
 
 
@@ -123,7 +120,7 @@ class RegistryListOut(BaseModel):
 
 
 class ImportOut(BaseModel):
-    """엑셀에서 읽은 양식 값 — 저장하지 않는다. 비어 있는 칸은 None · 빈 목록"""
+    """엑셀에서 읽은 값. 저장하지 않는다."""
     name: str | None
     full_name: str | None
     topic: str | None

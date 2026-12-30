@@ -1,4 +1,3 @@
-"""모델 명령 (F17): llm · stt 받기(가짜 다운로드) · --select 로 고르기 · 엔진은 켜지 않는다 · 모르는 이름은 2 · show"""
 from pathlib import Path
 
 from app import model_cli
@@ -31,7 +30,7 @@ def test_model_cli_llm_and_stt(tmp_path, monkeypatch, capsys):
 
     assert model_cli.main(["x", "llm", "nope"]) == 2 and model_cli.main(["x"]) == 2 and model_cli.main(["x", "what", "light"]) == 2
     assert model_cli.main(["x", "llm", "light", "--select"]) == 0
-    assert engine.model_ready("light") and engine.selected()["llm"] == "light" and not engine.running()   # 엔진은 켜지 않는다
+    assert engine.model_ready("light") and engine.selected()["llm"] == "light" and not engine.running()
     assert model_cli.main(["x", "llm", "light"]) == 0 and "이미 있습니다" in capsys.readouterr().out
     assert model_cli.main(["x", "stt", "small", "--select"]) == 0
     assert engine.stt_ready("small") and engine.selected()["stt"] == "small"

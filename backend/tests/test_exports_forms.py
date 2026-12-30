@@ -1,4 +1,3 @@
-"""양식 고치기 (F9-b-④, 결정 77): 기본은 공식 양식, 고치면 학교 공용 한 줄(누가 언제), 대장 제목 · 엑셀이 양식을 따른다, 틀린 양식은 422, 기본으로 되돌리기, 접속기록 edit_form."""
 from io import BytesIO
 
 from openpyxl import load_workbook
@@ -32,13 +31,12 @@ def shown_labels(spec, group=0):
 
 
 def test_default_forms_are_the_official_ones(client, login_as):
-    """저장한 것이 없으면 공식 양식 그대로 — 대장 9칸(내담자 · 상담주제 윗줄 묶음), 서식 4의 10칸, 확인서 두 묶음과 문구. 나이스 파일은 양식이 없다(404)"""
     me = login_as("test@school.kr")
     ledger = form(client, me, "ledger")
     assert ledger["is_default"] and ledger["updated_by"] is None and ledger["updated_at"] is None and "p.80" in ledger["basis"]
     assert shown_labels(ledger["spec"]) == ["연번", "상담 일시", "NEIS 상담현황 상담제목", "(학교)-학년-반", "성명", "중분류", "상담구분", "상담의견", "조치계획"]
     assert [field["over"] for field in ledger["spec"]["groups"][0]["fields"] if field["show"]] == [None, None, None, "내담자", "내담자", "상담주제", "상담주제", None, None]
-    assert [field["label"] for field in ledger["spec"]["groups"][0]["fields"] if not field["show"]] == ["상담대상", "상담방법", "상담 시간(분)", "상담 고유번호"]   # 더 보일 수 있는 칸
+    assert [field["label"] for field in ledger["spec"]["groups"][0]["fields"] if not field["show"]] == ["상담대상", "상담방법", "상담 시간(분)", "상담 고유번호"]
     assert ledger["sources"]["name"] == {"label": "성명", "group": "columns", "wide": False} and ledger["spec"]["title"] == "상담관리대장"
     record = form(client, me, "record")
     assert shown_labels(record["spec"]) == ["상담회기", "상담일시", "상담방법", "상담대상", "상담유형", "상담영역", "상담주제", "상담내용", "향후계획", "작성자"]
@@ -53,17 +51,16 @@ def test_default_forms_are_the_official_ones(client, login_as):
 
 
 def test_saved_form_is_shared_and_drives_the_ledger_title_and_file(client, login_as, db):
-    """고친 대장 양식(제목 · 칸 이름 · 숨김 · 빈 칸 · 더 보일 칸 · 윗줄 묶음)은 다른 상담사에게도 같고, 대장 제목 · 엑셀 머리줄 · 값이 그 양식을 따른다. 접속기록 edit_form"""
     me = login_as("test@school.kr")
     spec = default_spec("ledger")
     spec["title"] = "상담 일지 대장"
     fields = spec["groups"][0]["fields"]
-    fields[2]["show"] = False                      # NEIS 제목 칸을 숨긴다
-    fields[7]["label"] = "상담 요지"                 # 상담의견 → 상담 요지
-    fields[9]["show"] = True                       # 상담대상(더 보일 수 있는 칸)을 켠다
-    fields[3]["over"] = "학생"                      # 윗줄 묶음 이름도 바꿀 수 있다
+    fields[2]["show"] = False
+    fields[7]["label"] = "상담 요지"
+    fields[9]["show"] = True
+    fields[3]["over"] = "학생"
     fields[4]["over"] = "학생"
-    fields.append({"source": None, "label": "비고", "show": True, "over": None})   # 직접 적는 빈 칸
+    fields.append({"source": None, "label": "비고", "show": True, "over": None})
 
     saved = put(client, me, "ledger", spec)
 
@@ -71,7 +68,7 @@ def test_saved_form_is_shared_and_drives_the_ledger_title_and_file(client, login
     body = saved.json()
     assert body["is_default"] is False and body["updated_by"] == "테스트상담사" and body["updated_at"] is not None
     assert body["spec"]["title"] == "상담 일지 대장" and shown_labels(body["spec"]) == ["연번", "상담 일시", "(학교)-학년-반", "성명", "중분류", "상담구분", "상담 요지", "조치계획", "상담대상", "비고"]
-    assert form(client, login_as("other@school.kr"), "ledger")["spec"]["title"] == "상담 일지 대장"   # 학교 공용
+    assert form(client, login_as("other@school.kr"), "ledger")["spec"]["title"] == "상담 일지 대장"
     assert db.query(FormTemplate).count() == 1
 
     a07 = case_of(client, me, "2-1-07")
@@ -84,17 +81,16 @@ def test_saved_form_is_shared_and_drives_the_ledger_title_and_file(client, login
     assert rows[2] == ["연번", "상담 일시", "(학교)-학년-반", "성명", "중분류", "상담구분", "상담 요지", "조치계획", "상담대상", "비고"]
     assert rows[3] == [1, "2026.09.01.(화) 14:00~14:45", "2-1", "강하루", "개인상담", "학업", "학업 관련 개인상담", "수면 기록 확인", "학생", None]
     hidden = client.post("/api/exports/ledger/file", json={"start": "2026-09-01", "end": "2026-09-30", "hide_names": True}, headers=me)
-    assert sheet_rows(hidden.content)[3][3] is None   # 이름 가리기는 성명 칸만
+    assert sheet_rows(hidden.content)[3][3] is None
     audits = db.query(AuditLog).filter(AuditLog.action == "edit_form").all()
     assert len(audits) == 1 and audits[0].target_type == "form" and audits[0].detail == "ledger 양식 고침"
 
 
 def test_record_form_ignores_over_and_certificate_keeps_default_texts_when_missing(client, login_as):
-    """윗줄 묶음은 대장에만 — 상담기록에 보내도 비운다. 확인서의 문구를 빼고 보내면 기본 문구가 남는다, 묶음 제목은 바꿀 수 있다"""
     me = login_as("test@school.kr")
     spec = default_spec("record")
     spec["groups"][0]["fields"][0]["over"] = "묶음"
-    spec["groups"][0]["fields"][9]["show"] = False   # 작성자 숨김
+    spec["groups"][0]["fields"][9]["show"] = False
     body = put(client, me, "record", spec).json()
     assert body["spec"]["groups"][0]["fields"][0]["over"] is None and not body["is_default"]
     cert = default_spec("certificate")
@@ -105,7 +101,6 @@ def test_record_form_ignores_over_and_certificate_keeps_default_texts_when_missi
 
 
 def test_bad_forms_are_refused_and_nothing_is_saved(client, login_as, db):
-    """같은 자료 칸 두 번 · 모르는 자료 칸 · 보이는 칸 없음 · 다른 문서의 묶음 · 빈 이름 · 모르는 문구 · 빈 묶음 제목은 422, 없는 문서는 404 — 아무것도 저장되지 않는다"""
     me = login_as("test@school.kr")
     base = default_spec("ledger")
     fields = base["groups"][0]["fields"]
@@ -135,7 +130,6 @@ def test_bad_forms_are_refused_and_nothing_is_saved(client, login_as, db):
 
 
 def test_reset_and_saving_the_default_removes_the_row(client, login_as, db):
-    """'기본 양식으로'는 줄을 지운다(접속기록 edit_form '기본 양식으로'); 기본과 똑같이 저장해도 줄이 없다"""
     me = login_as("test@school.kr")
     spec = default_spec("certificate")
     spec["texts"]["confirm"] = "위 학생이 상담받았음을 확인합니다."
@@ -150,4 +144,4 @@ def test_reset_and_saving_the_default_removes_the_row(client, login_as, db):
     assert [row.detail for row in db.query(AuditLog).filter(AuditLog.action == "edit_form").order_by(AuditLog.id)] == ["certificate 양식 고침", "certificate 기본 양식으로"]
     again = put(client, me, "certificate", default_spec("certificate"))
     assert again.status_code == 200 and again.json()["is_default"] is True and db.query(FormTemplate).count() == 0
-    assert client.delete("/api/exports/forms/certificate", headers=me).json()["is_default"] is True   # 지울 줄이 없어도 괜찮다
+    assert client.delete("/api/exports/forms/certificate", headers=me).json()["is_default"] is True

@@ -1,5 +1,3 @@
-"""F12 이행(d5e6f7a8b9c0): transcripts 표와 students의 녹음 동의 두 칸 — 올리면 생기고(기존 학생 줄은 그대로, 새 칸은 NULL), 다시 올려도 안전하고,
-내리면 사라진다(학생 줄 · 다른 칸은 그대로). 하위 프로세스 alembic(임시 DB · 무작위 비밀 — 앱의 기본 DB는 건드리지 않는다)."""
 import os
 import sqlite3
 import subprocess
@@ -9,7 +7,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 THIS = "d5e6f7a8b9c0"
 PREVIOUS = "f2a1b0c9d8e7"
-HEAD = "a1b2c3d4e5f6"   # 코드의 head — 새 이행을 더하면 여기도 바꾼다
+HEAD = "a1b2c3d4e5f6"
 
 
 def alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
@@ -42,15 +40,15 @@ def test_transcripts_table_and_consent_columns_come_and_go(tmp_path):
                                              "error", "segments", "language", "model_name", "transcribed_at", "confirmed_at", "confirmed_by", "created_at"}
     assert {"recording_consent_at", "recording_consent_note"} <= columns_of(db, "students")
     with sqlite3.connect(db) as con:
-        assert con.execute("SELECT name, recording_consent_at, recording_consent_note FROM students").fetchall() == [("강하루", None, None)]   # 있던 줄은 그대로, 새 칸은 비어 있다
+        assert con.execute("SELECT name, recording_consent_at, recording_consent_note FROM students").fetchall() == [("강하루", None, None)]
         con.execute("INSERT INTO session_notes (id, student_id, counselor_id, held_at, content, kind, method, pre_intake) VALUES (1, 1, 1, '2026-08-12 14:00', 'enc:v1:x', 'student', 'in_person', 0)")
         con.execute("INSERT INTO transcripts (id, note_id, counselor_id, source, status, segments) VALUES (1, 1, 1, 'typed', 'done', 'enc:v1:y')")
-        assert con.execute("SELECT progress, language FROM transcripts").fetchall() == [(0, "ko")]   # 기본값
+        assert con.execute("SELECT progress, language FROM transcripts").fetchall() == [(0, "ko")]
         con.execute("UPDATE students SET recording_consent_at = '2026-08-07' WHERE id = 1")
         assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(THIS,)]
-    assert alembic(db, "upgrade", THIS).returncode == 0   # 다시 돌려도 그대로
+    assert alembic(db, "upgrade", THIS).returncode == 0
     with sqlite3.connect(db) as con:
-        assert con.execute("PRAGMA index_list(transcripts)").fetchall()   # note_id 유니크(uq_transcripts_note)
+        assert con.execute("PRAGMA index_list(transcripts)").fetchall()
         try:
             con.execute("INSERT INTO transcripts (id, note_id, counselor_id, source, status) VALUES (2, 1, 1, 'typed', 'done')")
             assert False, "한 회기에 축어록 둘이 들어갔다"
@@ -60,7 +58,7 @@ def test_transcripts_table_and_consent_columns_come_and_go(tmp_path):
     assert alembic(db, "downgrade", PREVIOUS).returncode == 0
     assert "transcripts" not in tables_of(db) and "recording_consent_at" not in columns_of(db, "students") and "recording_consent_note" not in columns_of(db, "students")
     with sqlite3.connect(db) as con:
-        assert con.execute("SELECT name, suicide_risk FROM students").fetchall() == [("강하루", "enc:v1:x")]   # 학생 줄 · 다른 칸은 그대로
+        assert con.execute("SELECT name, suicide_risk FROM students").fetchall() == [("강하루", "enc:v1:x")]
     assert alembic(db, "upgrade", "head").returncode == 0
     assert "transcripts" in tables_of(db) and "recording_consent_note" in columns_of(db, "students")
     with sqlite3.connect(db) as con:

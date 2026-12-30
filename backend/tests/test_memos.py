@@ -1,4 +1,3 @@
-"""메모 주소 시험 (P4 4-1 ①): 쓰기 · 끝냄 · 고치기 · 지우기, 내 것만."""
 from datetime import datetime, timedelta
 
 from app.core.clock import now_kst
@@ -14,7 +13,6 @@ def test_memo_requires_login(client):
 
 
 def test_create_memo_strips_and_shows_on_dashboard(client, login_as):
-    """메모를 쓰면 201, 앞뒤 공백은 지워지고, 대시보드 메모 목록에 '아직'으로 나온다."""
     me = login_as("test@school.kr")
 
     response = client.post("/api/memos", json={"content": "  상담실 검사지 재고 확인  "}, headers=me)
@@ -35,7 +33,6 @@ def test_blank_or_too_long_memo_is_422(client, login_as):
 
 
 def test_done_toggles_and_content_can_be_edited(client, login_as):
-    """done: true → 끝낸 시각(한국 시간), false → 다시 '아직'. 내용만 보내면 끝냄 표시는 그대로."""
     me = login_as("test@school.kr")
     memo_id = client.post("/api/memos", json={"content": "보호자 연락"}, headers=me).json()["id"]
 
@@ -55,11 +52,10 @@ def test_delete_memo(client, login_as):
 
     assert client.delete(f"/api/memos/{memo_id}", headers=me).status_code == 204
     assert memos_on_dashboard(client, me) == []
-    assert client.delete(f"/api/memos/{memo_id}", headers=me).status_code == 404  # 이미 없다
+    assert client.delete(f"/api/memos/{memo_id}", headers=me).status_code == 404
 
 
 def test_others_memo_is_404_and_untouched(client, login_as, db):
-    """남의 메모는 고치기 · 지우기 모두 404이고 그대로다. 없는 번호와 같은 답."""
     other_id = db.query(Counselor).filter(Counselor.email == "other@school.kr").one().id
     theirs = Memo(counselor_id=other_id, content="남의 메모")
     db.add(theirs)

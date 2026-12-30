@@ -1,5 +1,4 @@
-"""AI 엔진 내장 (F16-d, 결정 87): 모델 목록 · 고르기(selected.json) · 가짜 엔진으로 켜고 끄기(어댑터가 바뀌어 끼워졌다가 돌아온다) · 상태 문장 ·
-학교 설정 API(받기 — 가짜 다운로드 · 고르기 · 엔진 켜기 끄기 · 삭제 · 음성 인식 모델 고르기 · 삭제). llama-server 실제 파일은 묶음에서만(사용자 시험)."""
+"""AI 엔진(services/engine.py). 실제 모델 대신 fake_engine.py를 실행한다."""
 import json
 import os
 import sys
@@ -45,28 +44,28 @@ def test_catalog_and_selection(models_dir):
     engine.save_selected(llm="balanced", stt="small", engine_on=False)
     assert engine.selected() == {"llm": "balanced", "stt": "small", "engine_on": False} and json.loads(engine.selected_file().read_text(encoding="utf-8"))["llm"] == "balanced"
     engine.save_selected(llm="nope")
-    assert engine.selected()["llm"] is None   # 모르는 키는 없는 것으로
+    assert engine.selected()["llm"] is None
     assert [row["key"] for row in engine.stt_models()] == ["small", "turbo", "large-v3"] and engine.stt_models()[0]["selected"]
-    assert "AI 모델을 아직 다운로드하지 않았습니다" not in (llm.status()["reason"] or "")   # 내장 엔진이 없으면 옛 길(바깥 서버) 문장
+    assert "AI 모델을 아직 다운로드하지 않았습니다" not in (llm.status()["reason"] or "")
 
 
 def test_fake_engine_start_and_stop(fake_engine, models_dir):
     assert engine.bundled() and engine.command("balanced")[1].endswith("fake_engine.py")
-    assert llm.status()["available"] is False and "아직 다운로드하지 않았습니다" in llm.status()["reason"]   # 고른 모델이 없다
+    assert llm.status()["available"] is False and "아직 다운로드하지 않았습니다" in llm.status()["reason"]
     engine.save_selected(llm="balanced")
     engine.start("balanced", wait=True)
     assert engine.running() and not engine.state()["loading"] and engine.state()["selected"] == "balanced"
     status = llm.status()
-    assert status == {"available": True, "model": "ieumnote-balanced", "reason": None, "label": "균형"}   # 내장 모델은 구분 이름이 함께 간다(F20-a)
+    assert status == {"available": True, "model": "ieumnote-balanced", "reason": None, "label": "균형"}
     text, _seconds = llm.generate("체계", "안녕하세요\n둘째 줄")
     assert text == "가짜 엔진 답: 안녕하세요"
-    engine.start("balanced")   # 같은 모델이면 그대로
+    engine.start("balanced")
     assert engine.running()
     engine.stop()
     assert not engine.running() and llm.ADAPTER.url == LLM_URL and not engine.state()["running"]
     engine.save_selected(engine_on=False)
     engine.autostart()
-    assert not engine.running()   # 꺼 두기로 했으면 켜지 않는다
+    assert not engine.running()
     engine.save_selected(engine_on=True)
     engine.autostart()
     for _ in range(60):
@@ -96,9 +95,9 @@ def test_system_llm_and_stt_endpoints(client, db, login_as, fake_engine, models_
     state = client.get("/api/system/state", headers=counselor).json()
     assert state["ai"]["bundled"] and state["ai"]["selected"] is None and [m["key"] for m in state["ai"]["models"]] == ["light", "balanced", "strong"] and state["ai"]["ready"] is False
     assert state["stt"]["selected"] == "turbo" and [m["key"] for m in state["stt"]["models"]] == ["small", "turbo", "large-v3"]
-    assert client.post("/api/system/llm/select", json={"key": "balanced"}, headers=admin).status_code == 422   # 아직 안 받았다
+    assert client.post("/api/system/llm/select", json={"key": "balanced"}, headers=admin).status_code == 422
     assert client.post("/api/system/llm/download", json={"key": "nope"}, headers=admin).status_code == 422
-    # 관리자가 아니어도 모델을 받고 고른다(F20-c, 결정 97) — 권한(403)이 아니라 값에서 걸린다. 화면엔 이 PC의 램이 같이 온다
+    # 관리자가 아니어도 모델을 받고 고를 수 있다
     assert client.post("/api/system/llm/download", json={"key": "nope"}, headers=counselor).status_code == 422
     assert client.post("/api/system/llm/select", json={"key": "balanced"}, headers=counselor).status_code == 422
     assert client.post("/api/system/stt/select", json={"model": "nope"}, headers=counselor).status_code == 422
@@ -107,7 +106,7 @@ def test_system_llm_and_stt_endpoints(client, db, login_as, fake_engine, models_
     small = 4096
     monkeypatch.setitem(engine.LLM_MODELS["balanced"], "size", small)
 
-    def fake_download(url, target, job, *, span, label):   # 인터넷 없이 — 머리 'GGUF' + 크기
+    def fake_download(url, target, job, *, span, label):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(engine.GGUF_MAGIC + b"\x00" * (small - 4))
         job.progress = span[1]
@@ -130,16 +129,16 @@ def test_system_llm_and_stt_endpoints(client, db, login_as, fake_engine, models_
             break
         time.sleep(0.2)
     assert engine.running()
-    assert client.delete("/api/system/llm/strong", headers=admin).status_code == 204   # 없는 파일 삭제도 조용히
+    assert client.delete("/api/system/llm/strong", headers=admin).status_code == 204
     assert client.delete("/api/system/llm/balanced", headers=admin).status_code == 204 and not engine.model_file("balanced").exists() and engine.selected()["llm"] is None and not engine.running()
 
-    # 음성 인식 모델 — 고르기는 받은 것만, 쓰는 모델은 지우지 못한다
+    # 받은 모델만 고를 수 있고, 쓰는 중인 모델은 지울 수 없다
     (models_dir / "small").mkdir()
     (models_dir / "small" / "model.bin").write_bytes(b"x")
     assert client.post("/api/system/stt/select", json={"model": "large-v3"}, headers=admin).status_code == 422
     assert client.post("/api/system/stt/select", json={"model": "small"}, headers=admin).json()["selected"] == "small"
     assert client.delete("/api/system/stt/small", headers=admin).status_code == 409
-    assert client.post("/api/system/stt/select", json={"model": "turbo"}, headers=admin).status_code == 422   # turbo는 없다
+    assert client.post("/api/system/stt/select", json={"model": "turbo"}, headers=admin).status_code == 422
     (models_dir / "turbo").mkdir()
     (models_dir / "turbo" / "model.bin").write_bytes(b"x")
     assert client.post("/api/system/stt/select", json={"model": "turbo"}, headers=admin).json()["selected"] == "turbo"

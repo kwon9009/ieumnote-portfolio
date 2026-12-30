@@ -4,16 +4,16 @@ import { useNavigate } from "react-router"
 import { enterTrial, wakeServer } from "../api"
 import TrialDoor from "../components/TrialDoor"
 
-// 체험판의 첫 화면 (trial.ts): 이메일과 비밀번호 대신 버튼 하나로 들어간다. 주소는 로그인 화면과 같다(/login)
+// 체험판의 로그인 화면(/login). 이메일과 비밀번호 대신 버튼으로 들어간다
 function TrialPage() {
   const navigate = useNavigate()
 
-  // 화면이 열리자마자 서버를 깨운다: 글을 읽는 동안 켜지므로 버튼을 누른 뒤 기다리는 시간이 짧아진다
+  // 글을 읽는 동안 서버가 켜지도록 미리 요청한다
   useEffect(() => { wakeServer() }, [])
 
   async function enter() {
     await enterTrial()
-    navigate("/", { replace: true }) // 뒤로 가기로 이 화면에 돌아오지 않게
+    navigate("/", { replace: true })
   }
 
   return (

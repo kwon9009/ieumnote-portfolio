@@ -1,15 +1,7 @@
-"""검사 등록기 (F11, 결정 79) — '관리' 창의 '검사 관리' 화면이 쓴다.
+"""검사 등록 API. 학교에서 만든 검사나 사용 허락을 받은 척도를 등록한다.
 
-GET    /assessments/registry          기본 제공 검사 + 우리 학교에서 등록한 검사(초안 · 사용 중지 포함) 목록
-POST   /assessments/registry          새 검사 — 초안 또는 바로 등록(active면 정의 · 사용권 검사) — 접속기록 edit_assessment
-GET    /assessments/registry/{id}     등록 검사 하나(양식 값) — 누구나 보고, 고치기는 등록자만
-PUT    /assessments/registry/{id}     고치기 — 등록자만(403). 실시 기록이 있으면 문항 · 보기 · 채점은 못 바꾼다(409)
-DELETE /assessments/registry/{id}     삭제 — 등록자의 초안만(그 밖은 409 · 사용 중지로)
-GET    /assessments/import/template   엑셀 양식(검사 · 보기 · 문항 시트)
-POST   /assessments/import            채운 엑셀 → 양식 값(저장하지 않는다). 틀린 줄은 422 한 줄
-
-사용권 확인 책임은 등록자에게 있다(화면의 확인 문장). 등록할 수 있는 검사는 학교 자체 제작 · 사용 조건을 확인한 공개 척도 · 서면 허락을 받은 척도뿐이고(결정 80),
-출판사가 파는 검사(MMPI · TCI 등)는 외부 검사 결과 기록(F10)으로 간다. 기본 제공 검사는 여기서 고칠 수 없다(data/assessments 파일이 기준).
+수정과 삭제는 등록한 상담사만 할 수 있고, 실시 기록이 있으면 문항과 채점은 바꿀 수 없다(409).
+기본 제공 검사는 data/assessments의 파일이 기준이라 여기서 고치지 않는다.
 """
 from typing import Annotated
 
@@ -46,9 +38,12 @@ def _mine(assessment: Assessment, counselor: Counselor) -> None:
 
 
 def _apply(db: Session, assessment: Assessment, body: RegistryIn, counselor: Counselor) -> None:
-    """양식 값을 검사 줄에 넣는다 — 등록(active)이면 정의 · 사용권을 검사(422), 실시 기록이 있으면 구조가 같아야 한다(409). commit은 부르는 쪽"""
+    """입력값을 검사에 반영한다.
+
+    등록할 때는 정의와 사용 허락을 검사하고(422), 실시 기록이 있으면 구조가 같은지 확인한다(409).
+    """
     definition = build_definition(assessment.id, body.model_dump())
-    if assessment.definition:   # 고치기: 구조(보기 · 문항 · 채점)가 바뀌면 판을 올린다 — 실시 기록이 있으면 못 바꾼다(정의 검사보다 먼저 — 까닭이 하나로 보이게)
+    if assessment.definition:  # 문항이나 채점이 바뀌면 버전을 올린다. 실시 기록이 있으면 바꿀 수 없다
         changed = structure(definition) != structure(assessment.definition)
         if changed and run_count(db, assessment.id) > 0:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 실시한 검사라 문항, 보기, 채점은 수정할 수 없습니다. 사용 중지하고 새 검사로 등록하세요.")
@@ -57,7 +52,7 @@ def _apply(db: Session, assessment: Assessment, body: RegistryIn, counselor: Cou
     if body.status == "active":
         try:
             check_registration(definition, body.license.confirmed)
-        except RegistrationError as error:   # detail은 한 줄 + 칸별 목록 — 화면이 칸 아래에 하나씩 띄운다
+        except RegistrationError as error:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                                 detail={"message": str(error), "problems": [{"field": field, "message": message} for field, message in error.problems]}) from error
     assessment.name = definition["name"] or "(이름 없음)"
@@ -75,9 +70,9 @@ def list_registry(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """검사 관리 화면의 두 표 — 기본 제공(사용 중인 것) · 등록 검사 전부(남의 초안도 이름만 보인다). 접속기록 없음(학생 정보가 없다)"""
+    """기본 제공 검사와 등록한 검사 목록."""
     names = _names(db)
-    counts: dict[str, int] = {}   # 검사마다 실시 기록 수 — 등록 검사 표의 '실시' 칸
+    counts: dict[str, int] = {}
     for (assessment_id,) in db.query(AssessmentRun.assessment_id).all():
         counts[assessment_id] = counts.get(assessment_id, 0) + 1
     builtin = db.query(Assessment).filter(Assessment.owner_id.is_(None), Assessment.status == "active").order_by(Assessment.name).all()
@@ -143,7 +138,7 @@ def delete_registry(
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """초안만 지운다 — 등록했던 검사는 실시 기록이 가리킬 수 있어 '사용 중지'로"""
+    """초안을 지운다. 등록한 검사는 실시 기록이 참조할 수 있어 사용 중지만 할 수 있다."""
     assessment = _registered(db, assessment_id)
     _mine(assessment, counselor)
     if assessment.status != "draft" or run_count(db, assessment.id) > 0:
@@ -156,7 +151,7 @@ def delete_registry(
 
 @router.get("/assessments/import/template")
 def import_template(counselor: Annotated[Counselor, Depends(get_current_counselor)]):
-    """채워 올릴 엑셀 양식 — 검사 · 보기 · 문항 시트"""
+    """검사를 입력할 엑셀 양식."""
     return Response(content=template_workbook(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": 'attachment; filename="assessment_template.xlsx"'})
 
@@ -166,7 +161,7 @@ def import_workbook(
     file: UploadFile,
     counselor: Annotated[Counselor, Depends(get_current_counselor)],
 ):
-    """엑셀을 읽어 양식 값으로 — 아무것도 저장하지 않는다(화면이 칸을 채우고, 등록은 따로). 파일은 메모리에서만 읽고 남기지 않는다"""
+    """엑셀에서 입력값을 읽어 돌려준다. 저장은 하지 않는다."""
     try:
         return parse_workbook(file.file.read(MAX_BYTES + 1), file.filename or "")
     except WorkbookError as error:

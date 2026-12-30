@@ -1,15 +1,11 @@
-"""schedule_items: 유형 4(student · program · admin · other)와 관계(relation), session_notes.schedule_id — 일정과 일지가 한 벌 (결정 64, 다른 상담 도구와 같다).
+"""일정 유형을 네 가지로 정리
 
-옛 종류 일곱을 넷으로 접는다: counseling · guardian · retest → student(관계 student · guardian · student), class_test → program, meeting → admin
-(나이스 중분류 '교내외의뢰'는 행정 업무 목록에 있어 그대로), admin · other는 그대로. 재검사는 검사가 붙은 내담자별 일정으로 남는다.
-일지에는 짝이 되는 일정 칸(schedule_id)을 더하고, 같은 학생의 같은 시각에 완료한 내담자별 일정이 꼭 하나 있는 일지는 그 일정에 잇는다
-(일정에서 '상담일지 작성'으로 쓴 일지는 일시가 일정 시각과 같다). 짝이 없는 옛 일지는 비어 있는 채로 둔다 — 앱은 비어 있어도 된다.
-내리기: 관계 · 검사 · 중분류로 옛 종류를 되살린 뒤 두 칸을 지운다.
+counseling, guardian, retest는 student로, class_test는 program으로, meeting은 admin으로 바꾸고 관계(relation) 칸을 더한다.
+session_notes.schedule_id는 함께 쓴 일정이다.
 
 Revision ID: d7e8f9a0b1c2
 Revises: c6d7e8f9a0b1
 Create Date: 2026-11-02
-
 """
 from typing import Sequence, Union
 
@@ -41,7 +37,7 @@ def upgrade() -> None:
     for old, (kind, relation) in OLD_TO_NEW.items():
         conn.execute(sa.text("UPDATE schedule_items SET kind = :kind, relation = :relation WHERE kind = :old"), {"kind": kind, "relation": relation, "old": old})
     conn.execute(sa.text("UPDATE schedule_items SET relation = 'student' WHERE kind = 'student' AND relation IS NULL"))
-    # 일지 ↔ 일정 잇기: 같은 학생 · 같은 시각에 완료한 내담자별 일정이 꼭 하나, 그 시각의 일지도 꼭 하나일 때만
+    # 같은 학생의 같은 시각에 완료한 일정과 일지가 하나씩일 때만 연결한다
     pairs = conn.execute(sa.text(
         "SELECT n.id AS note_id, s.id AS item_id FROM session_notes n JOIN schedule_items s "
         "ON s.student_id = n.student_id AND s.starts_at = n.held_at AND s.kind = 'student' AND s.status = 'done' "

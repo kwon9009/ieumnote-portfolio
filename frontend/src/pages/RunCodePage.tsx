@@ -7,11 +7,11 @@ import KeepWords from "../components/KeepWords"
 import StudentLabel from "../components/StudentLabel"
 import type { RunCodeOut, RunDetail } from "../types"
 
-const POLL_MS = 3000 // 학생 기기가 열었는지 · 어디까지 했는지 · 제출했는지 — 이 간격으로 묻는다
+const POLL_MS = 3000 // 학생 기기의 진행 상황을 묻는 간격
 
-// 다른 기기에서 실시 (F6, 결정 72): 상담사 PC에 6자리 코드를 크게 띄운다. 학생은 자기 기기에서 /go 를 열고 코드를 친다.
-// 학생이 제출하면 이 화면이 알아서 결과로 넘어간다. 코드는 2시간, 한 번만 열린다 — 다시 만들면 옛 코드는 바로 무효
-const CODE_PARENTS = [HOME, STUDENT, CASE, SCHEDULE, CLASS_SESSION]   // 돌아가기가 갈 수 있는 앞 화면 (F18-f)
+// 다른 기기에서 실시할 때 6자리 코드를 띄우는 화면. 학생이 제출하면 결과 화면으로 넘어간다
+// 코드는 2시간 동안 한 번만 쓸 수 있고, 다시 만들면 앞의 코드는 무효가 된다
+const CODE_PARENTS = [HOME, STUDENT, CASE, SCHEDULE, CLASS_SESSION] // 돌아갈 수 있는 앞 화면
 
 function RunCodePage() {
   const { runId = "" } = useParams()
@@ -20,7 +20,7 @@ function RunCodePage() {
   const [code, setCode] = useState<RunCodeOut | null>(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
-  const [now, setNow] = useState(() => Date.now()) // 남은 시간 표시용 — 폴링마다 갱신
+  const [now, setNow] = useState(() => Date.now()) // 남은 시간을 계산할 현재 시각
 
   useEffect(() => {
     getRun(runId).then(setRun).catch((err) => setError(err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."))
@@ -37,7 +37,7 @@ function RunCodePage() {
         setCode(status)
         setNow(Date.now())
         if (status.finished_at !== null) {
-          navigate(`/runs/${runId}`, { replace: true }) // 제출됨 — 결과로. replace : 뒤로 가기로 코드 화면에 돌아오지 않게
+          navigate(`/runs/${runId}`, { replace: true })
         }
       } catch (err) {
         if (!stale) {
@@ -66,7 +66,7 @@ function RunCodePage() {
     }
   }
 
-  const goBack = useGoBack(CODE_PARENTS, run === null ? "/students" : `/students/${run.student.id}`) // 돌아가기 (F18-f, back.ts)
+  const goBack = useGoBack(CODE_PARENTS, run === null ? "/students" : `/students/${run.student.id}`)
 
   if (run === null || code === null) {
     return error ? <p className="form-error">{error}</p> : <p className="muted">불러오는 중…</p>
@@ -78,7 +78,6 @@ function RunCodePage() {
 
   return (
     <section className="code-page">
-      {/* '돌아가기'는 제목 줄 위에 (F22-e) */}
       <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       <div className="paper-head">
         <h2><span className="result-student"><StudentLabel student={run.student} /></span> <KeepWords text={run.assessment.name} /> 다른 기기에서 실시</h2>

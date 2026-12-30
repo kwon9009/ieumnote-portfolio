@@ -1,5 +1,3 @@
-"""검사 결과 파일 · 실적 집계 (F9-c, 결정 81): 내 담당 학생의 마친 실시만 실시일순(종이 입력은 적은 실시일), 답하는 중인 실시는 수만, 남의 학생은 없음,
-이름 숨김 엑셀, 접속기록 view_results · export_results · export_summary, 실적 집계는 나이스 분류 순서 · 합계 · 상담 횟수 · 검사별 · 외부 검사 수."""
 from datetime import timedelta
 from io import BytesIO
 
@@ -25,7 +23,7 @@ def student_of(client, headers, code):
 
 
 def finished_run(client, headers, student_id, assessment_id, values, mode="onscreen", administered_on=None):
-    """실시를 만들고 답을 다 적어 제출한다 — 실시 번호를 돌려준다"""
+    """실시를 만들어 모두 답하고 제출한다."""
     body = {"student_id": student_id, "assessment_id": assessment_id, "mode": mode}
     if administered_on is not None:
         body["administered_on"] = administered_on
@@ -49,16 +47,15 @@ def actions(db, action):
 
 
 def test_results_are_my_finished_runs_in_the_period(client, login_as, db):
-    """오늘 기간: 내 학생의 마친 실시 한 줄(위기 응답 있음), 답하는 중인 실시는 수만, 남의 학생의 실시는 없다. 9월 기간: 종이 입력은 적은 실시일로. 접속기록 view_results"""
     me, other = login_as(ME), login_as(OTHER)
     haru = student_of(client, me, "2-1-07")
     today = now_kst().date()
-    crisis = finished_run(client, me, haru["id"], "phq_a", [2, 2, 2, 2, 2, 1, 1, 2, 1])      # 오늘 · 9번 1점 → 위기 응답
+    crisis = finished_run(client, me, haru["id"], "phq_a", [2, 2, 2, 2, 2, 1, 1, 2, 1])
     paper = finished_run(client, me, haru["id"], "gad_7", [1, 1, 0, 0, 0, 0, 0], mode="paper", administered_on="2026-09-15")
     pending = client.post("/api/runs", json={"student_id": haru["id"], "assessment_id": "gad_7", "mode": "onscreen"}, headers=me)
     assert pending.status_code == 201, pending.text
     soyul = student_of(client, other, "1-1-02")
-    finished_run(client, other, soyul["id"], "gad_7", [0] * 7)   # 남의 학생 — 내 파일엔 없다
+    finished_run(client, other, soyul["id"], "gad_7", [0] * 7)
 
     got = client.get("/api/exports/results", params={"start": str(today - timedelta(days=1)), "end": str(today)}, headers=me)
     assert got.status_code == 200, got.text
@@ -77,7 +74,6 @@ def test_results_are_my_finished_runs_in_the_period(client, login_as, db):
 
 
 def test_results_file_has_the_columns_and_hides_names(client, login_as, db):
-    """엑셀: 제목 · 빈 줄 · 열 11 · 줄(학년 · 반 · 번호는 숫자, 위기 응답 '있음'), hide_names면 이름 칸이 비고 접속기록에 '이름 가림'. 기간 밖이면 빈 표"""
     me = login_as(ME)
     haru = student_of(client, me, "2-1-07")
     finished_run(client, me, haru["id"], "phq_a", [2, 2, 2, 2, 2, 1, 1, 2, 1], mode="paper", administered_on="2026-09-16")
@@ -101,15 +97,13 @@ def test_results_file_has_the_columns_and_hides_names(client, login_as, db):
 
 
 def test_summary_counts_by_neis_classification_sessions_tests_and_external(client, login_as, db):
-    """실적 집계: 나이스 줄(일지 · 완료 일정)을 분류 파일 순서대로 세고(건수 · 인원 · 시간), 분류 없는 줄은 끝에, 합계, 학생 · 보호자 상담 횟수, 상담한 학생 수,
-    올린 줄 · 채울 줄, 내 학생의 검사별 실시 · 위기 응답 수, 외부 검사 결과 수. 엑셀도 같은 수 — 접속기록 export_summary(화면 보기는 수만이라 기록 없음)"""
     me = login_as(ME)
     haru = student_of(client, me, "2-1-07")
     case_id = haru["latest_case"]["id"]
-    note(client, me, case_id, "2026-09-01T14:00:00")                                                            # 개인상담 · 학업 · 45분
+    note(client, me, case_id, "2026-09-01T14:00:00")
     note(client, me, case_id, "2026-09-02T14:00:00", neis_type="진로", minutes=30)
     note(client, me, case_id, "2026-09-03T14:00:00", kind="guardian", neis_type="학생관련상담", method="phone", minutes=20)
-    note(client, me, case_id, "2026-09-04T14:00:00", neis_type=None, minutes=None)                                # 채울 줄 — 분류 없음
+    note(client, me, case_id, "2026-09-04T14:00:00", neis_type=None, minutes=None)
     done = client.post("/api/schedule", json={"kind": "admin", "starts_at": "2026-09-06T16:00:00", "title": "연수 참석"}, headers=me).json()
     assert client.patch(f"/api/schedule/{done['id']}", json={"status": "done", "neis_group": "자기 계발", "neis_type": "상담연수참석", "minutes": 120}, headers=me).status_code == 200
     finished_run(client, me, haru["id"], "gad_7", [1, 1, 0, 0, 0, 0, 0], mode="paper", administered_on="2026-09-15")

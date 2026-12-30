@@ -7,14 +7,8 @@ import { inSpan, seatText } from "../format"
 import { CASE_SHEET_TITLE, CONCERN_CHOICE_LABEL, FORM4_METHOD, FORM4_TARGET, FORMULATION_FIELDS, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL, autoLine, concernChoice } from "../labels"
 import type { CaseDetail, FormField, FormOut, NeisTypes, NoteOut, PrintSpan, RecordNote, ScheduleItemOut, StudentBrief } from "../types"
 
-// 인쇄할 때만 나오는 서류 (F22-h, F22-j): 케이스 화면과 케이스 없는 학생 화면을 인쇄하면 화면 대신 이 양식이 찍힌다.
-// 상담일지의 칸은 학생별 상담기록과 같다(F22-j, 요구 사항 2026-11-15: 칸의 이름과 자리도 공식 양식으로).
-// 교육부 「위(Wee) 클래스 및 센터 운영 가이드」(2025) 130쪽 [서식 4] 상담 일지(예시)의 칸이다: 상담회기, 상담일시, 상담방법, 상담대상, 상담유형, 상담영역, 상담주제, 상담내용, 향후계획.
-// 칸의 이름과 순서는 학교가 고친 양식(실적 내보내기의 '양식 수정')을 따른다. 양식을 아직 못 받았으면 서식 4의 순서를 쓴다.
-// 화면의 목록은 열 건씩 페이지로 나뉘지만 여기에는 상담일지를 전부 싣는다. 인쇄 창에서 기간을 고르면 그 기간의 일지만 싣는다.
-// 종이에는 시간순으로 싣는다(화면의 목록은 최근 것부터다). 학생별 상담기록과 같은 순서이고, 교육부 가이드의 대장 예시(서식 3)와 다른 상담 도구의 일지 목록도 시간순이다.
-// 검사 이력의 표와 맨 아래의 맺음 부분(날짜, 상담사의 서명 줄, 학교장의 줄)은 RunTable이 그린다(RunHistory.tsx). 모양(제목 상자, 선, 바탕, 폭)은 index.css에 있다.
-// 인쇄한 날짜는 맺음 부분에 적는다. 그래서 맨 위 표에 출력일 칸을 두지 않는다
+// 케이스와 학생 화면을 인쇄할 때만 보이는 서류. 화면의 목록은 페이지로 나뉘지만 여기에는 일지를 모두 싣는다
+// 칸의 이름과 순서는 학교가 고친 양식을 따른다. 기본 양식은 교육부 「위(Wee) 클래스 및 센터 운영 가이드」(2025) 130쪽의 서식 4
 const SHEET_TITLE = CASE_SHEET_TITLE
 
 const pair = (source: string, label: string): FormField => ({ source, label, show: true, over: null })
@@ -29,15 +23,15 @@ const FORM4_ROWS: FormField[][] = [
 
 function CaseSheet({ student, detail, upcoming, notes, sessions, span, formulation = true }: {
   student: StudentBrief
-  detail?: CaseDetail // 케이스 화면이면 그 케이스. 케이스 없는 학생 화면에서는 주지 않는다
-  upcoming?: ScheduleItemOut[] | null // 다음 일정(가까운 순). 아직 못 받았으면 null
-  notes: NoteOut[] // 최근 것부터, 전부
-  sessions?: NoteOut[] // 회기로 세는 일지(최근 것부터). 케이스 없는 학생의 기록은 회기가 아니다
-  span?: PrintSpan // 인쇄 창에서 고른 기간. 없으면 전부
-  formulation?: boolean // 사례개념화를 싣는가. 인쇄 창의 '사례개념화 포함'이 정한다
+  detail?: CaseDetail // 케이스가 없는 학생이면 주지 않는다
+  upcoming?: ScheduleItemOut[] | null // 가까운 순. 불러오는 중이면 null
+  notes: NoteOut[] // 최신순
+  sessions?: NoteOut[] // 회기로 세는 일지(최신순). 케이스 없이 적은 기록은 세지 않는다
+  span?: PrintSpan // 인쇄할 기간. 없으면 전부
+  formulation?: boolean // 사례개념화도 인쇄할지
 }) {
-  const [form, setForm] = useState<FormOut | null>(null) // 학생별 상담기록의 양식
-  const [neis, setNeis] = useState<NeisTypes | null>(null) // '누구와'마다의 나이스 중분류(상담유형)
+  const [form, setForm] = useState<FormOut | null>(null)
+  const [neis, setNeis] = useState<NeisTypes | null>(null) // 상담 대상별 나이스 중분류
 
   useEffect(() => {
     getForm("record").then(setForm).catch(() => undefined)
@@ -48,11 +42,11 @@ function CaseSheet({ student, detail, upcoming, notes, sessions, span, formulati
   const filled = FORMULATION_FIELDS.filter(([key]) => (detail?.formulation?.[key] ?? "").trim() !== "")
   const concern = CONCERN_CHOICE_LABEL[concernChoice(student)]
   const consent = student.consent_at?.slice(0, 10) ?? (student.under_14 ? "보호자 동의 확인 전" : "확인 전")
-  // 작성자 칸은 싣지 않는다: 이 화면의 일지에는 작성자가 오지 않고, 맨 아래 서명 줄에 상담사의 이름이 있다
+  // 작성자는 서명 줄에 있으므로 칸에서 뺀다
   const rows = form === null ? FORM4_ROWS : layoutRows(form.spec.groups[0]?.fields.filter((field) => field.show && field.source !== "author") ?? [], form.sources)
   const shown = notes.filter((note) => inSpan(note.held_at.slice(0, 10), span)).sort((a, b) => a.held_at.localeCompare(b.held_at) || a.id - b.id)
 
-  // 화면의 일지를 서식 4의 칸 값으로: 서버가 학생별 상담기록에 적는 값과 같은 셈이다
+  // 서식 4의 칸에 넣을 값. 서버가 학생별 상담기록에 적는 값과 같아야 한다
   function form4(note: NoteOut): RecordNote {
     const group = neis?.kinds[note.kind]?.group ?? null
     return {

@@ -1,9 +1,7 @@
-"""접속기록 월간 점검 (P5-4, 안전성 확보조치 기준 제8조 ② — 월 1회 이상 점검). 읽기만 한다.
+"""접속기록 월간 점검. 개인정보의 안전성 확보조치 기준 제8조에 따라 월 1회 이상 확인한다.
 
     python -m app.audit_report            # 지난달
-    python -m app.audit_report 2026-10    # 그 달
-
-한국 시간 1일 0시부터 다음 달 1일 0시 전까지. DB의 created_at은 UTC라 9시간을 뺀 범위로 찾는다.
+    python -m app.audit_report 2026-10    # 2026년 10월
 """
 import re
 import sys
@@ -18,14 +16,15 @@ from .database import SessionLocal
 from .models import AuditLog, Counselor
 
 LOGIN_ACTIONS = ("login", "login_failed", "logout")
-SYSTEM_ACTIONS = ("backup", "check_backup", "restore_check", "restore_db", "reindex_db")   # 누구가 비면 서버 · 명령이 한 일(F5-2) — '(없는 계정)'이 아니다
-CARRIED = "복구 전 기록"   # 복구로 옮겨 붙인 줄의 detail 머리(F5-2c, core/restores.MARK) — 대상 번호는 복구 전 DB 기준
-WORK_HOURS = range(7, 21)  # 07:00~20:59 — 그 밖의 로그인은 따로 보여 준다
+# 상담사가 비어 있어도 되는 기록(서버나 명령이 한 일)
+SYSTEM_ACTIONS = ("backup", "check_backup", "restore_check", "restore_db", "reindex_db")
+CARRIED = "복구 전 기록"  # 복원할 때 옮겨 온 기록의 표시(core/restores.MARK)
+WORK_HOURS = range(7, 21)  # 이 시간 밖의 로그인은 따로 보여 준다
 KST_OFFSET = timedelta(hours=9)
 
 
 def month_range(month: str) -> tuple[datetime, datetime]:
-    """'2026-10' → DB(UTC) 기준 [시작, 끝)."""
+    """'YYYY-MM'을 UTC 기준의 (시작, 끝)으로 바꾼다. DB의 created_at이 UTC다."""
     year, mon = int(month[:4]), int(month[5:7])
     start = datetime(year, mon, 1)
     end = datetime(year + 1, 1, 1) if mon == 12 else datetime(year, mon + 1, 1)
@@ -39,16 +38,16 @@ def last_month() -> str:
 
 def report(db: Session, month: str) -> str:
     start, end = (edge.strftime("%Y-%m-%d %H:%M:%S") for edge in month_range(month))
-    # 글자로 비교한다 — DB가 찍은 시각('… 15:00:00')과 SQLAlchemy가 넣은 시각('… 15:00:00.000000')이 섞여 있어, datetime으로 비교하면 경계의 줄이 전달로 밀린다(검토)
+    # 저장된 시각의 형식이 두 가지(초 뒤의 소수점 유무)라 글자로 비교한다
     rows = (db.query(AuditLog).filter(text("audit_logs.created_at >= :start AND audit_logs.created_at < :end")).params(start=start, end=end)
             .order_by(AuditLog.created_at, AuditLog.id).all())
     names = {c.id: f"{c.name} <{c.email}>" for c in db.query(Counselor).all()}
 
     def who(row: AuditLog) -> str:
         if row.counselor_id is None and (row.detail or "").startswith(CARRIED) and "계정 " in re.split(r" · |: ", row.detail or "")[0]:   # text-ok: F18-e 전 줄은 ' · '
-            return "(복구 전 계정)"   # 백업 뒤에 만든 계정이라 복구한 DB엔 없다 — 이메일은 detail 머리에. 그 계정이 누른 '지금 백업'도(자동 · 명령보다 먼저 본다)
+            return "(복구 전 계정)"  # 백업한 뒤에 만든 계정이라 복원한 DB에는 없다
         if row.counselor_id is None and row.action in SYSTEM_ACTIONS:
-            return "(자동, 명령)"   # 명령이 남긴 줄은 덧붙임에 이 PC의 OS 계정이 있다
+            return "(자동, 명령)"
         return names.get(row.counselor_id, "(없는 계정)")
 
     lines = [f"접속기록 점검 {month} (한국 시간 1일 0시 ~ 말일 24시), {len(rows)}건", "", "[로그인, 로그아웃, 실패]"]
@@ -56,7 +55,7 @@ def report(db: Session, month: str) -> str:
     places: dict[str, Counter] = defaultdict(Counter)
     works: dict[str, Counter] = defaultdict(Counter)
     flagged = []
-    seals = []   # 직인 그림을 넣어 인쇄한 일 (F25-q, 결정 157): 학교의 관인인쇄용지 관리대장에 옮겨 적을 수 있게 줄마다 보여 준다
+    seals = []  # 직인을 넣어 인쇄한 기록. 학교의 관인 인쇄용지 관리대장에 옮겨 적을 수 있게 한 줄씩 보여 준다
     for row in rows:
         local = row.created_at + KST_OFFSET
         if row.action in LOGIN_ACTIONS:
@@ -67,15 +66,15 @@ def report(db: Session, month: str) -> str:
         if row.action == "login_failed":
             flagged.append(f"  로그인 실패 {local:%m-%d %H:%M} {row.detail or '-'} → {who(row)}, 접속지 {row.ip or '-'}")
         elif row.action == "restore_check":
-            flagged.append(f"  복구 미리 보기 {local:%m-%d %H:%M} {row.detail}, 접속지 {row.ip or '-'}")   # 모든 상담사 학생의 이름 · 위험 표시가 찍힌다
+            flagged.append(f"  복구 미리 보기 {local:%m-%d %H:%M} {row.detail}, 접속지 {row.ip or '-'}")
         elif row.action == "restore_db":
-            flagged.append(f"  DB 복구 {local:%m-%d %H:%M} {row.detail}")   # 백업 뒤의 기록이 사라진 날 — 담당자가 본다
+            flagged.append(f"  DB 복구 {local:%m-%d %H:%M} {row.detail}")
         elif row.action == "reindex_db":
-            flagged.append(f"  DB 색인 다시 만듦 {local:%m-%d %H:%M} {row.detail}")   # DB가 상했던 날 — 담당자가 본다
+            flagged.append(f"  DB 색인 다시 만듦 {local:%m-%d %H:%M} {row.detail}")
         elif row.action == "check_backup" and "실패" in (row.detail or ""):
-            flagged.append(f"  백업 풀어 보기 실패 {local:%m-%d %H:%M} {row.detail}")   # 백업이 있어도 열 수 없다는 뜻 — 담당자가 본다
+            flagged.append(f"  백업 풀어 보기 실패 {local:%m-%d %H:%M} {row.detail}")
         elif row.action == "print_seal":
-            seals.append(f"  {local:%m-%d %H:%M} {who(row)}: {row.detail or '-'}")   # 덧붙임은 서류 이름
+            seals.append(f"  {local:%m-%d %H:%M} {who(row)}: {row.detail or '-'}")
         elif row.action == "login" and local.hour not in WORK_HOURS:
             flagged.append(f"  업무 시간 밖 로그인 {local:%m-%d %H:%M} {who(row)}, 접속지 {row.ip or '-'}")
     for name, counts in logins.items():
@@ -88,7 +87,7 @@ def report(db: Session, month: str) -> str:
         lines.append(f"  {name}: " + ", ".join(f"{action} {n}" for action, n in counts.most_common()))
     if not works:
         lines.append("  없음")
-    if seals:   # 직인 그림을 쓰지 않는 학교의 점검 글은 전과 같다
+    if seals:
         lines += ["", "[직인을 넣은 인쇄]"] + seals
     carried = sum(1 for row in rows if (row.detail or "").startswith(CARRIED))
     if carried:
@@ -103,7 +102,8 @@ def valid_month(text: str) -> bool:
 
 def main(argv: list[str]) -> int:
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(errors="replace")   # 결과를 파일로 돌려도(윈도 cp949) 멈추지 않게 — 이름의 그 밖 글자는 '?'
+        # 출력을 파일로 저장할 때 cp949에 없는 글자에서 멈추지 않게 한다
+        sys.stdout.reconfigure(errors="replace")
     month = argv[1] if len(argv) > 1 else last_month()
     if not valid_month(month):
         print("쓰는 법: python -m app.audit_report [YYYY-MM]", file=sys.stderr)

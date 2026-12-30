@@ -1,4 +1,3 @@
-"""축어록 (F12, 결정 23): 한 회기(상담일지)에 축어록 하나. 음성 파일을 올리면 뒤에서 변환하고, 발화 목록을 상담사가 검수해 확정한다. 직접 입력도 된다."""
 from datetime import date, datetime
 from typing import Annotated, Literal
 
@@ -12,34 +11,33 @@ Source = Literal["audio", "typed"]
 
 
 class SegmentOut(BaseModel):
-    """발화 하나 — 엔진이 나눈 구간(음성) 또는 직접 입력의 한 줄"""
     no: int
-    start: float | None   # 초 — 직접 입력은 없음
+    start: float | None  # 초. 직접 입력한 발화는 null
     end: float | None
-    speaker: Speaker | None   # 상담사가 검수 때 붙인다(엔진은 모른다)
+    speaker: Speaker | None  # 검수할 때 상담사가 고른다
     text: str
-    flag: bool   # '확인 필요' — 엔진의 확신이 낮은 구간(services/stt FLAG_*)
-    done: bool   # 상담사가 확인했음 — flag가 있는 구간은 done이어야 확정할 수 있다
+    flag: bool  # 확신이 낮아 확인이 필요한 구간(services/stt.py)
+    done: bool  # 상담사가 확인했는지
 
 
 class EngineOut(BaseModel):
     available: bool
     model: str
-    reason: str | None   # 쓸 수 없을 때 할 일 한 줄
+    reason: str | None
 
 
 class TranscriptOut(BaseModel):
     id: int
     source: Source
     status: TranscriptStatus
-    progress: int   # 0~100 (running일 때 의미)
-    error: str | None   # failed일 때 까닭
-    file_name: str | None   # 올린 파일 이름 — 암호 칸
-    audio_available: bool   # 음성이 아직 있어 들을 수 있는가 (확정하면 지운다)
+    progress: int  # 0~100 (running일 때 의미)
+    error: str | None
+    file_name: str | None
+    audio_available: bool  # 확정하면 음성을 지운다
     audio_seconds: int | None
     audio_deleted_at: datetime | None
     segments: list[SegmentOut]
-    flags_left: int   # 아직 확인하지 않은 '확인 필요' 수
+    flags_left: int
     model_name: str | None
     transcribed_at: datetime | None
     confirmed_at: datetime | None
@@ -49,17 +47,16 @@ class NoteHeadOut(BaseModel):
     id: int
     held_at: datetime
     kind: str
-    content: str   # 상세 일지 — AI 요약(F13)을 덧붙일 때 화면이 이어 붙여 보낸다
+    content: str
     case_id: int | None
     pre_intake: bool
 
 
 class TranscriptPageOut(BaseModel):
-    """축어록 화면 한 번에 — 회기 · 학생 · 녹음 동의 · 엔진 상태 · 축어록(없으면 null)"""
     note: NoteHeadOut
-    session: int | None   # 학생 회기 번호 (N회기), 보호자 · 교사 · 접수 전 기록은 null
+    session: int | None  # 학생 상담의 회기 번호
     student: StudentBrief
-    recording_consent_at: date | None   # 보호자 녹음 동의일 — 없으면 올릴 수 없다(가이드 p.18)
+    recording_consent_at: date | None  # 보호자 녹음 동의일. null이면 음성을 올릴 수 없다
     engine: EngineOut
     transcript: TranscriptOut | None
 
@@ -75,5 +72,5 @@ class SegmentIn(BaseModel):
 
 
 class SegmentsIn(BaseModel):
-    """검수 저장 — 발화 수는 그대로(순서대로 글 · 발화자 · 확인 표시만 바뀐다)"""
+    """발화의 개수와 순서는 바꿀 수 없다."""
     segments: list[SegmentIn] = Field(max_length=5000)

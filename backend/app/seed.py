@@ -1,10 +1,9 @@
-"""가상 데이터 시드 — 화면 시안에 나오는 학생·케이스·일지·일정·메모·검사 결과·위기 알림을 DB에 넣고, 기본 제공 검사도 올린다.
-시연 학교의 모양 (F25-j): 3개 학년 4개 반의 명단(285자리)이 있고, 두 반은 학급 실시를 마쳐 참여한 학생이 담당 학생이 되어 있다(add_demo_school).
+"""가상 데이터로 DB를 채운다.
 
-실행: backend 폴더에서  python -m app.seed   (표는 먼저 alembic upgrade head로 만들어 둔다)
-전교생 규모로 화면을 잴 때: python -m app.seed --bulk 600 — 데모 위에 가상 학생 600명을 더 넣는다 (개발 PC에서만, F4)
-주의: 실행할 때마다 표 안의 데이터를 전부 지우고 새로 채운다 (개발용 DB니까 괜찮다).
+    python -m app.seed               # 먼저 alembic upgrade head
+    python -m app.seed --bulk 600    # 학생 600명을 더 넣는다(성능 측정용)
 
+실행할 때마다 모든 테이블을 비우고 새로 채운다.
 """
 import argparse
 import json
@@ -15,7 +14,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy.orm import Session
 
 from .core.clock import current_school_year, now_kst
-from .core.config import APP_ENV, DEMO_PASSWORD  # 데모 계정 비밀번호는 설정에서 (시연 서버는 .env에 다른 값)
+from .core.config import APP_ENV, DEMO_PASSWORD
 from .core.security import hash_password
 from .database import Base, SessionLocal
 from .models import (Assessment, AssessmentRun, Case, ClassSession, Counselor, Memo, RiskAlert, ScheduleItem, SchoolSetting, SessionNote, Student, StudentEnrollment,
@@ -27,23 +26,27 @@ from .services.run_summary import administered_suffix
 from .services.settings import DEFAULT_PERIODS
 from .services.scoring import score
 
-# 전교생 규모 측정용 가상 학생 (F4 — --bulk N, add_bulk_school)
-BULK_MAX = 1200  # 측정용 상한 — 3개 학년 × 20반 × 25번 자리 안에서(시연 학교의 명단 285자리 빼고)
+# 성능 측정용 학생(--bulk)
+BULK_MAX = 1200
 BULK_SURNAMES = "김이박최정강조윤장임한오서신권황안송류홍"
 BULK_GIVEN = ("하린", "서준", "도윤", "지우", "민서", "예준", "수아", "시우", "은호", "주원", "연우", "아린", "다인", "태오", "하윤", "로운", "새별", "이안", "온유", "가람")
-BULK_CASES = (("crisis", "open", 0.01), ("elevated", "open", 0.025), ("watch", "monitoring", 0.035), ("none", "open", 0.03), ("none", "closed", 0.08))  # 담당 몫 중 비율 — 나머지는 케이스 없음
-BULK_VALUES = {"crisis": (2, 3), "elevated": (1, 2), "watch": (1, 1), "none": (0, 1)}  # 문항 응답 값의 범위(케이스 위험도별) — 총점 · 구간은 채점 엔진이
-BULK_SKIPPED = 8  # 위기 문항을 건너뛴 실시 → 미확인 '확인 권장' 알림. 알림 칸 · 머리말 수 · 알림 창도 잴 수 있게 (위기 알림은 모두 확인함 — 홈 띠는 데모 그대로)
-BULK_HOURS = (9, 10, 11, 13, 14, 15)  # 다음 상담 일정의 시각
+# (위험도, 상태, 비율)
+BULK_CASES = (("crisis", "open", 0.01), ("elevated", "open", 0.025), ("watch", "monitoring", 0.035), ("none", "open", 0.03), ("none", "closed", 0.08))
+# 위험도별 응답 값의 범위
+BULK_VALUES = {"crisis": (2, 3), "elevated": (1, 2), "watch": (1, 1), "none": (0, 1)}
+BULK_SKIPPED = 8  # 위기 문항을 건너뛴 실시의 수
+BULK_HOURS = (9, 10, 11, 13, 14, 15)
 
-# 시연 학교 (F25-j, add_demo_school): 반마다 명단이 있고, 두 반은 학급 실시를 마쳤다
-DEMO_CLASS_SIZES = {1: (24, 25, 23, 24), 2: (25, 24, 24, 23), 3: (24, 23, 21, 25)}  # 학년마다 1반부터 4반의 끝 번호(모두 285자리). 3학년 3반은 류한결(21번)이 끝 번호다: 화면 검사 remote.mjs가 그 반의 22번과 23번을 명단에 올린다
+# 시연 학교. 반마다 명단이 있고, 두 반은 학급 실시를 마쳤다
+# 학년마다 1반부터 4반까지의 마지막 번호
+DEMO_CLASS_SIZES = {1: (24, 25, 23, 24), 2: (25, 24, 24, 23), 3: (24, 23, 21, 25)}
 DEMO_GIVEN = BULK_GIVEN + ("지호", "서연", "민준", "채원", "건우", "유나", "현우", "소윤", "준서", "다은", "우진", "예린", "선우", "지안", "도현", "나은", "승민", "하은", "재윤", "수빈")
-DEMO_SCREENINGS = ((2, 1, "phq_a", 23, "310524"), (2, 2, "gad_7", 22, "310618"))  # 학급 실시를 마친 반: 학년, 반, 검사, 며칠 전(주말이면 그 앞 금요일), 그때의 세션 코드
-DEMO_ABSENT = 2  # 그 반에서 그날 참여하지 못한 학생 수. 이름을 지어 넣은 학생(강하루, 백다온)도 참여하지 않았다(검사 기록이 따로 있다)
-DEMO_LEVELS = ((70, (0, 0, 0, 1)), (22, (0, 1, 1, 2)), (8, (1, 2, 2, 3)))  # 응답 수준: 비중, 문항마다 고르는 값. 총점과 구간은 채점 엔진이 정한다
-DEMO_HOURS = ((3, 10), (3, 14), (6, 10), (8, 14))  # 상담으로 이어진 학생의 다음 일정: 오늘로부터 며칠 뒤(주말이면 월요일), 시각
-# 학급 실시에서 점수가 가장 높은 두 학생이 상담으로 이어졌다: 위험도, 상태, 나이스 상담구분, 일지(내용, 다음 계획). 일지는 접수한 날부터 7일 간격
+# (학년, 반, 검사, 며칠 전, 세션 코드)
+DEMO_SCREENINGS = ((2, 1, "phq_a", 23, "310524"), (2, 2, "gad_7", 22, "310618"))
+DEMO_ABSENT = 2  # 그날 참여하지 않은 학생 수
+DEMO_LEVELS = ((70, (0, 0, 0, 1)), (22, (0, 1, 1, 2)), (8, (1, 2, 2, 3)))  # (비중, 문항마다 고를 값)
+DEMO_HOURS = ((3, 10), (3, 14), (6, 10), (8, 14))  # (며칠 뒤, 시각)
+# 학급 실시에서 점수가 가장 높은 두 학생의 상담. (위험도, 상태, 상담구분, 상담일지)
 DEMO_FOLLOWUPS = {
     "phq_a": (
         ("elevated", "open", "정신건강", (
@@ -69,7 +72,7 @@ DEMO_FOLLOWUPS = {
 
 
 def run(bulk: int = 0) -> None:
-    # 안전장치 — 표를 비우기 전에: 측정용 가상 학생은 개발 PC에서만(F4). 설치형(prod) DB는 seed로 지우지 않는다, demo · prod의 데모 비밀번호는 기본값이면 안 된다(P5-1 검토)
+    # 테이블을 비우기 전에 확인한다. 설치형(prod) DB는 지우지 않는다
     if not 0 <= bulk <= BULK_MAX:
         raise SystemExit(f"--bulk는 0~{BULK_MAX}명입니다.")
     if bulk and APP_ENV != "dev":
@@ -81,18 +84,16 @@ def run(bulk: int = 0) -> None:
 
     db = SessionLocal()
 
-    # 표는 Alembic이 만든다(alembic upgrade head). seed는 표 안의 데이터만 비우고 다시 채운다
-    # 다른 표를 가리키는 표(자식)부터 지워야 해서, 만드는 순서(sorted_tables)를 거꾸로 돈다
+    # 외래 키로 참조하는 테이블부터 지운다
     for table in reversed(Base.metadata.sorted_tables):
         db.execute(table.delete())
 
-    # ── 기본 제공 검사 (data/assessments/*.json을 확인한 뒤 올림) ──
+    # 기본 제공 검사
     assessment_ids = sync_builtin_assessments(db)
 
-    # ── 상담사 2명: 상담사 한 명에 계정 하나, 계정마다 자기 자료만 본다 (F25-j, 결정 150) ──
-    #    학생과 상담 기록은 모두 김서연의 것이다. 박지훈은 학생 없이 일정과 메모만 있다(다른 계정의 학생이 자리를 차지해 '이미 있는 자리'가 나오는 일이 시연에 없게)
+    # 계정마다 자기 자료만 보이는지 확인할 수 있게 상담사를 두 명 만든다. 박지훈은 일정과 메모만 있다
     seoyeon = Counselor(
-        email="seoyeon@school.kr", name="김서연", role="admin",   # 시연 서버의 관리자 — 학교 설정의 상담사 계정 · AI 모델 표(F16 · F17)
+        email="seoyeon@school.kr", name="김서연", role="admin",
         password_hash=hash_password(DEMO_PASSWORD),
     )
     jihun = Counselor(
@@ -100,18 +101,19 @@ def run(bulk: int = 0) -> None:
         password_hash=hash_password(DEMO_PASSWORD),
     )
     db.add_all([seoyeon, jihun])
-    db.flush()  # 여기까지를 DB에 반영해서 id를 발급받는다 (아래에서 FK로 써야 하므로)
+    db.flush()  # 외래 키로 쓸 id를 받는다
 
-    # ── 학교 설정 한 줄 (F14-a) — 가상 학교 이름, 나머지는 기본값. 확인서 · 대장에 학교 이름이 보이게 ──
+    # 학교 설정
     db.add(SchoolSetting(id=1, name="이음중학교", wee="Wee클래스", second_term_from="09-01", periods=json.dumps(DEFAULT_PERIODS), updated_by=seoyeon.id, updated_at=now_kst()))
 
-    # ── 학생 10명 — 자리(학년-반-번호)와 가상 이름. 코드 '2-1-07'은 저장하지 않고 자리에서 계산된다 (4-9) ──
-    #    여기서는 이름을 지어 넣은 학생만 넣는다. 반의 나머지 자리(명단)와 학급 실시 기록은 아래 add_demo_school이 채운다
-    #    이름은 전부 지어낸 것. 실제 학생 명단은 정식으로 쓰기 전까지 어디에도 넣지 않는다
+    # 이름을 정해 둔 학생. 반의 나머지 학생은 add_demo_school이 넣는다
     school_year = current_school_year()
 
     def student(seat: str, name: str, counselor: Counselor | None, *, birth: str | None = None, consent: tuple[str, str] | None = None) -> Student:
-        """seat = '2-1-07'. counselor가 없으면 담당 없는 학생(명단에만 있다). birth = 생년월일, consent = (동의일, 'student' | 'guardian') — 상담 동의 (P5-6); 없으면 '확인 전'"""
+        """seat는 '2-1-07' 형식. counselor가 없으면 담당이 없는 학생이다.
+
+        consent는 (동의일, 'student' 또는 'guardian').
+        """
         grade, class_no, number = (int(part) for part in seat.split("-"))
         s = Student(name=name, school_year=school_year, grade=grade, class_no=class_no, number=number, counselor_id=counselor.id if counselor else None,
                     birth_date=date.fromisoformat(birth) if birth else None,
@@ -119,24 +121,24 @@ def run(bulk: int = 0) -> None:
         db.add(s)
         return s
 
-    # 상담 동의 (P5-6): 3월 초 동의서 — 2012 · 2013년생은 동의일에 만 12 · 13세(14세 미만)라 보호자(법정대리인). 백다온 · 정우주는 '확인 전'(머리에 태그)
+    # 3월 초에 받은 상담 동의. 동의일에 만 14세가 안 된 학생은 보호자가 동의했다
     s_a07 = student("2-1-07", "강하루", seoyeon, birth="2012-03-14", consent=("2026-03-04", "guardian"))
     s_a15 = student("3-1-15", "윤새봄", seoyeon, consent=("2026-03-05", "student"))
     s_b12 = student("3-2-12", "서도담", seoyeon, consent=("2026-04-20", "student"))
     s_c04 = student("1-3-04", "한이든", seoyeon, birth="2013-05-20", consent=("2026-03-06", "guardian"))
     s_d19 = student("2-4-19", "오라온", seoyeon, consent=("2026-05-11", "guardian"))
     s_b09 = student("1-2-09", "임시우", seoyeon, consent=("2026-03-06", "guardian"))
-    s_b05 = student("2-2-05", "백다온", seoyeon)   # 상담 동의 확인 전
+    s_b05 = student("2-2-05", "백다온", seoyeon)  # 상담 동의 확인 전
     s_c21 = student("3-3-21", "류한결", seoyeon, consent=("2026-03-05", "student"))
-    student("1-1-02", "문소율", None)   # 명단에만 있는 학생(담당 없음): 등록하거나 검사를 시작하면 그 상담사의 학생이 된다 (결정 17)
-    s_c11 = student("2-3-11", "정우주", seoyeon)  # 케이스 없는 학생 — 아래 '기록 한 줄' 하나
-    # 정서행동특성검사 관심군 (4-9-d) — 시연 화면에 뱃지 세 가지가 보이게
+    student("1-1-02", "문소율", None)  # 명단에만 있는 학생
+    s_c11 = student("2-3-11", "정우주", seoyeon)  # 케이스가 없는 학생
+    # 정서행동특성검사 관심군
     s_a07.concern_group, s_a07.suicide_risk = "priority", True
-    # 녹음 동의 (F12, 가이드 p.18): 강하루만 보호자 녹음 동의가 있다 — 5회기 축어록(아래)의 전제. 다른 학생은 '확인 전'이라 음성을 올리면 422
+    # 녹음 동의. 축어록을 올리려면 필요하다
     s_a07.recording_consent_at, s_a07.recording_consent_note = date(2026, 8, 7), "수퍼비전용 녹음, 2026학년도 말까지 보관 뒤 삭제"
     s_a15.concern_group = "priority"
     s_c04.concern_group = "general"
-    # 연락처 묶음 (F9-a2-②, 결정 54) — 전부 가상 번호(010-0000-…). 강하루: 학생 연락처 · 보호자 둘 · Wee센터 의뢰 이력, 윤새봄: 보호자 하나
+    # 연락처(모두 가상 번호)
     s_a07.phone = "010-0000-0107"
     s_a07.guardians = [{"relation": "어머니", "name": "강보라", "phone": "010-0000-1107"}, {"relation": "아버지", "name": None, "phone": "010-0000-2107"}]
     s_a07.agencies = [{"kind": "wee_center", "name": "○○교육지원청 Wee센터", "contact": "담당 상담사", "phone": "02-000-0000",
@@ -144,15 +146,15 @@ def run(bulk: int = 0) -> None:
     s_a15.guardians = [{"relation": "어머니", "name": None, "phone": "010-0000-1115"}]
     db.flush()
 
-    # ── 케이스 ─────────────────────────────────────────────
-    numbers: dict[int, int] = {}   # 고유번호 (결정 65): 학년도-순번, 넣는 순서대로
+    # 케이스
+    numbers: dict[int, int] = {}
 
     def case(s: Student, risk: str, status: str = "open", opened: str = "2026-05-12", closed: str | None = None) -> Case:
         year = datetime.fromisoformat(opened).year if datetime.fromisoformat(opened).month >= 3 else datetime.fromisoformat(opened).year - 1
         numbers[year] = numbers.get(year, 0) + 1
         c = Case(student_id=s.id, risk_level=risk, status=status, case_no=f"{year}-{numbers[year]:03d}",
                  opened_at=datetime.fromisoformat(opened),
-                 closed_at=datetime.fromisoformat(closed) if closed else None)  # 종결한 케이스는 종결 시각도 (4-5: 종결 주소가 찍는 것과 같은 모양)
+                 closed_at=datetime.fromisoformat(closed) if closed else None)
         db.add(c)
         return c
 
@@ -166,7 +168,7 @@ def run(bulk: int = 0) -> None:
     case(s_c21, "none", status="closed", opened="2026-03-05", closed="2026-07-20 15:00")
     db.flush()
 
-    # ── 2-1-07 강하루의 상담 일지 5건 (케이스 상세 시안 내용 그대로) ──
+    # 강하루의 상담일지
     notes = [
         ("2026-08-12 14:00",
          "학업 스트레스와 수면 문제가 이어지고 있다. 2학기 개학을 앞두고 불안감 표현이 늘었다. "
@@ -189,7 +191,7 @@ def run(bulk: int = 0) -> None:
          "본인은 '그냥 피곤해서'라고 말한다.",
          "정기 상담 일정 합의, 기초 선별검사 안내"),
     ]
-    # 나이스 묶음(F9-a): 방법 · 걸린 시간 · 상담구분 — 시연에서 접힌 한 줄이 채워져 보이게. 그날의 자리는 학생 자리 그대로(모두 올해 상담)
+    # (방법, 시간, 상담구분)
     neis = [("in_person", 45, "학업"), ("in_person", 45, "정신건강"), ("in_person", 50, "학업"), ("in_person", 45, "대인관계"), ("in_person", 45, "학업")]
     a07_notes = []
     for (held, content, plan), (method, minutes, neis_type) in zip(notes, neis):
@@ -201,7 +203,7 @@ def run(bulk: int = 0) -> None:
         db.add(row)
         a07_notes.append(row)
     db.flush()
-    # 5회기(8/12) 축어록 (F12, 결정 23 — 시안 ⑬의 발췌): 녹음 파일을 올려 변환하고 검수 · 확정한 모양. 확정했으니 음성은 지워졌고 발화에 발화자가 붙어 있다
+    # 다섯 번째 상담의 축어록. 확정한 상태라 음성은 없다
     utterances = [("counselor", 758.0, 761.4, "지난주에 잠은 좀 어땠어?", False), ("student", 762.1, 768.3, "그냥… 새벽에 자주 깨요. 개학하면 또 그럴 것 같고.", False),
                   ("counselor", 769.0, 774.2, "새벽에 깨고, 개학 생각을 하면 더 걱정이 되는구나.", False), ("student", 775.0, 778.9, "네. 근데 엄마한테는 말 안 했어요.", True),
                   ("counselor", 780.2, 783.5, "엄마한테 말하지 않은 이유가 있을까?", False), ("student", 784.4, 789.0, "걱정하실까 봐요. 요즘 엄마도 힘들어 보여서.", False),
@@ -211,58 +213,55 @@ def run(bulk: int = 0) -> None:
                       segments=[{"no": no, "start": start, "end": end, "speaker": speaker, "text": text, "flag": flag, "done": True}
                                 for no, (speaker, start, end, text, flag) in enumerate(utterances, start=1)],
                       transcribed_at=datetime.fromisoformat("2026-08-12 15:56"), confirmed_at=datetime.fromisoformat("2026-08-12 16:12"), confirmed_by=seoyeon.id))
-    # 지운 일지(폐기 대기) 예시 — 같은 회기를 두 번 올렸다가 지운 것. 케이스 아래 '지운 일지 1건 보기'에 남는다 (P5-5)
+    # 지운 상담일지
     db.add(SessionNote(case_id=c_a07.id, student_id=s_a07.id, counselor_id=seoyeon.id, held_at=datetime.fromisoformat("2026-06-30 14:00"),
                        content="(중복 입력) 6/30 회기. 위 일지와 같은 내용을 한 번 더 올림", next_plan=None, minutes=50, neis_type="학업",
                        school_year=s_a07.school_year, grade=s_a07.grade, class_no=s_a07.class_no,
                        discarded_at=datetime.fromisoformat("2026-07-01 09:10")))
 
-    # ── 일정 (대시보드 '오늘 일정' · ⑪ 주간 일정 시안) — 시연이 언제든 '오늘'에 걸리도록 오늘(한국 시간) 기준으로 잡는다 ──
+    # 언제 실행해도 오늘 일정이 보이도록 오늘을 기준으로 잡는다
     today = now_kst().date()
 
-    def at(days: int, hour: int, minute: int = 0) -> datetime:  # 오늘로부터 days일 뒤 hour:minute
+    def at(days: int, hour: int, minute: int = 0) -> datetime:
         return datetime.combine(today + timedelta(days=days), time(hour, minute))
 
     def schedule(counselor: Counselor, kind: str, days: int, hour: int, minute: int = 0, *, student: Student | None = None, relation: str | None = None,
                  title: str | None = None, assessment_id: str | None = None, note: str | None = None,
-                 status: str = "planned", source: str = "manual", **neis) -> None:   # neis: 프로그램별 · 행정 업무의 나이스 한 줄 (F9-a2-①a). 유형 4는 결정 64
+                 status: str = "planned", source: str = "manual", **neis) -> None:
         db.add(ScheduleItem(counselor_id=counselor.id, student_id=student.id if student else None, kind=kind, relation=relation or ("student" if kind == "student" else None),
                             title=title, assessment_id=assessment_id, starts_at=at(days, hour, minute), note=note, status=status, source=source, **neis))
 
-    # 시안의 WHO-5는 아직 기본 제공 검사가 아니라 GAD-7로 대신한다
-    schedule(seoyeon, "student", -2, 10, 30, student=s_b12)  # 지났는데 아직 '예정' — 일지를 안 쓴 상담. 홈 '지난 일정'에 보인다 (4-7)
+    schedule(seoyeon, "student", -2, 10, 30, student=s_b12)  # 상담일지를 쓰지 않은 지난 일정
     schedule(seoyeon, "other", -2, 13, title="1학년 정서 예방교육", note="1-4반, 학급 단위, 5교시", status="done")
-    schedule(seoyeon, "student", -1, 14, student=s_c04)  # 지난 일정 둘째 (어제)
+    schedule(seoyeon, "student", -1, 14, student=s_c04)
     schedule(seoyeon, "other", -1, 14, 30, title="또래관계 향상 프로그램", note="2/6회기, 8명, 6교시", status="done")
-    schedule(seoyeon, "admin", -1, 16, title="교직원 상담 연수", note="시청각실", status="done",   # 완료할 때 적은 나이스 한 줄 (F9-a2-①a, 결정 40)
+    schedule(seoyeon, "admin", -1, 16, title="교직원 상담 연수", note="시청각실", status="done",
              neis_group="연수", neis_type="교직원 상담연수", minutes=60, headcount=24, neis_line="학생 정서 위기 신호와 의뢰 절차 연수")
-    schedule(seoyeon, "student", 0, 14, student=s_a07, note="검사 먼저, PHQ-A 재검사")  # 오늘
+    schedule(seoyeon, "student", 0, 14, student=s_a07, note="검사 먼저, PHQ-A 재검사")
     schedule(seoyeon, "student", 0, 16, student=s_a15, relation="guardian", note="전화")
-    schedule(seoyeon, "program", 1, 11, title="2-3반 학급 검사", assessment_id="gad_7", note="4교시 컴퓨터실, 세션 코드 발급 예정")  # 내일
+    schedule(seoyeon, "program", 1, 11, title="2-3반 학급 검사", assessment_id="gad_7", note="4교시 컴퓨터실, 세션 코드 발급 예정")
     schedule(seoyeon, "student", 2, 13, student=s_b09, assessment_id="gad_7", note="검사 결과로 자동 등록됨", source="retest_rule")
     schedule(seoyeon, "admin", 2, 15, 30, title="Wee센터 연계 회의", note="윤새봄 3-1-15 의뢰 건")
     schedule(seoyeon, "student", 7, 13, student=s_d19, assessment_id="phq_a", note="경미 → 4주 후", source="retest_rule")
     schedule(seoyeon, "student", 9, 13, student=s_b12, assessment_id="phq_a", note="중간 → 2주 후", source="retest_rule")
-    schedule(jihun, "admin", 0, 15, title="1학년 담임 협의회")  # 박지훈의 일정 — 김서연 대시보드에 보이면 안 된다
+    schedule(jihun, "admin", 0, 15, title="1학년 담임 협의회")  # 다른 상담사의 일정은 보이면 안 된다
 
-    # ── 메모 (대시보드 체크 목록 시안) ──
+    # 메모
     for content in ("윤새봄 3-1-15 보호자 연락처 바뀜, 다시 확인하기", "9월 첫 주 전 학년 WHO-5 체크인 일정 잡기", "상담실 검사지 A4 재고 확인"):
         db.add(Memo(counselor_id=seoyeon.id, content=content))
-    db.add(Memo(counselor_id=seoyeon.id, content="개학 첫 주 체크인 검사 명단 정리", done_at=at(-1, 17)))  # 끝낸 메모 하나
-    db.add(Memo(counselor_id=jihun.id, content="1학년 담임 면담 일정 잡기"))  # 박지훈의 메모
+    db.add(Memo(counselor_id=seoyeon.id, content="개학 첫 주 체크인 검사 명단 정리", done_at=at(-1, 17)))
+    db.add(Memo(counselor_id=jihun.id, content="1학년 담임 면담 일정 잡기"))
 
-    # 케이스 없는 학생의 '기록 한 줄' (F9-a2-①b, 결정 53) — 2-3-11 정우주: 담임이 와서 10분 상의. 케이스를 열지 않고 적어 두었다가 접수하면 그 케이스의 '접수 전 기록'으로 붙는다
+    # 케이스가 없는 학생의 기록
     db.add(SessionNote(case_id=None, student_id=s_c11.id, pre_intake=True, counselor_id=seoyeon.id, kind="teacher", held_at=at(-3, 10, 10),
                        content="담임: 최근 말수가 줄고 점심을 자주 거른다고 함. 다음 주에 한 번 보기로", method="in_person", minutes=10, neis_type="정서발달",
                        school_year=s_c11.school_year, grade=s_c11.grade, class_no=s_c11.class_no))
 
-    # ── 검사 결과 · 위기 알림 (대시보드 '최근 검사' · 알림 내역 · 추이 시안) — 오늘 기준 날짜. 점수는 채점 엔진으로 계산해 넣는다
-    #    (손으로 적은 총점이 응답과 어긋나지 않게). 9번에 1점 이상이면 엔진이 위기로 보고, 알림은 응답 시각에 맞춰 넣는다
+    # 검사 결과와 위기 알림. 점수는 채점 엔진으로 계산한다
     def run(student: Student, assessment_id: str, values: list[int], days_ago: int, hour: int = 10, minute: int = 0,
             mode: str = "onscreen", acked: bool = False, entered_days_ago: int | None = None) -> AssessmentRun:
         definition = db.get(Assessment, assessment_id).definition
-        # 종이 입력은 실시일(days_ago) 00:00이 시작, 상담사가 입력(채점)한 날(entered_days_ago) hour:minute이 끝 (4-2-b).
-        # 화면 실시는 시작 시각부터 문항마다 1분
+        # 종이 검사의 시작 시각은 실시일 00:00, 끝난 시각은 입력한 때다
         started = at(-days_ago, 0) if mode == "paper" else at(-days_ago, hour, minute)
         entered = at(-(days_ago if entered_days_ago is None else entered_days_ago), hour, minute) if mode == "paper" else started
         responses = [{"no": no, "value": value, "at": (entered + timedelta(minutes=no)).isoformat()} for no, value in enumerate(values, start=1)]
@@ -282,27 +281,27 @@ def run(bulk: int = 0) -> None:
                              acknowledged_at=when + timedelta(minutes=19) if acked else None))
         return r
 
-    run(s_a07, "phq_a", [2, 2, 1, 1, 1, 1, 1, 0, 0], 160, 14)   # 9점 경미 (추이의 첫 점)
-    run(s_a07, "phq_a", [2, 2, 2, 1, 1, 1, 1, 2, 0], 101, 14)   # 12점 중간
-    run(s_a07, "phq_a", [2, 2, 2, 2, 2, 1, 1, 2, 0], 52, 14)    # 14점 중간
-    # 오늘 09:02에 시작한 17점(다소 심한), 9번에 1점이라 09:12에 위기 알림(확인 전). 그보다 이른 시각에 자료를 채우면 어제의 일로 둔다: 아직 오지 않은 시각의 알림이 보이지 않게
+    run(s_a07, "phq_a", [2, 2, 1, 1, 1, 1, 1, 0, 0], 160, 14)  # 9점(경미)
+    run(s_a07, "phq_a", [2, 2, 2, 1, 1, 1, 1, 2, 0], 101, 14)  # 12점(중간)
+    run(s_a07, "phq_a", [2, 2, 2, 2, 2, 1, 1, 2, 0], 52, 14)  # 14점(중간)
+    # 오늘 17점. 9번 문항이 1점이라 위기 알림이 생긴다. 아직 그 시각이 되지 않았으면 어제로 둔다
     run(s_a07, "phq_a", [2, 3, 3, 2, 1, 2, 1, 2, 1], 0 if now_kst().time() >= time(9, 12) else 1, 9, 2)
-    run(s_a15, "phq_a", [3, 3, 3, 2, 2, 2, 2, 2, 2], 8, 11, acked=True)  # 21점 심한 · 9번 2점 → 위기 알림, 김서연 확인
-    run(s_b12, "phq_a", [2, 2, 2, 1, 1, 2, 1, 2, 0], 5, 10)     # 13점 중간
-    run(s_c04, "gad_7", [2, 2, 2, 1, 1, 2, 1], 9, 10)           # 11점 중간
-    run(s_d19, "phq_a", [1, 1, 1, 1, 1, 1, 1, 0, 0], 12, 10)    # 7점 경미
-    run(s_b09, "gad_7", [1, 1, 1, 1, 1, 1, 0], 26, 10)          # 6점 경미 (시안의 WHO-5 '보통' 자리)
-    run(s_b05, "gad_7", [1, 1, 0, 0, 0, 0, 0], 20, 10, mode="paper", entered_days_ago=17)  # 2점 정상 — 종이 입력 (실시 20일 전, 사흘 뒤 입력)
-    run(s_c21, "phq_a", [1, 1, 1, 0, 0, 0, 0, 0, 0], 29, 10)    # 3점 정상
-    demo = add_demo_school(db, seoyeon, today)  # 시연 학교의 반 명단과 학급 실시 기록 (F25-j)
-    past = add_past_students(db, seoyeon, school_year)  # 전출, 졸업한 학생 (F25-m)
-    # 지난해의 자리 (F25-o): 2, 3학년 학생 다섯. 학생 정보 창의 '학적 이력'과 학생 목록의 '학년도 고르기'에 보인다
+    run(s_a15, "phq_a", [3, 3, 3, 2, 2, 2, 2, 2, 2], 8, 11, acked=True)  # 21점(심함), 위기 알림
+    run(s_b12, "phq_a", [2, 2, 2, 1, 1, 2, 1, 2, 0], 5, 10)  # 13점(중간)
+    run(s_c04, "gad_7", [2, 2, 2, 1, 1, 2, 1], 9, 10)  # 11점(중간)
+    run(s_d19, "phq_a", [1, 1, 1, 1, 1, 1, 1, 0, 0], 12, 10)  # 7점(경미)
+    run(s_b09, "gad_7", [1, 1, 1, 1, 1, 1, 0], 26, 10)  # 6점(경미)
+    # 2점(정상), 종이 검사
+    run(s_b05, "gad_7", [1, 1, 0, 0, 0, 0, 0], 20, 10, mode="paper", entered_days_ago=17)
+    run(s_c21, "phq_a", [1, 1, 1, 0, 0, 0, 0, 0, 0], 29, 10)  # 3점(정상)
+    demo = add_demo_school(db, seoyeon, today)
+    past = add_past_students(db, seoyeon, school_year)
+    # 지난해의 자리
     add_earlier_seats(db, school_year - 1, ((s_a07, "1-1-05"), (s_a15, "2-2-14"), (s_b12, "2-2-11"), (s_d19, "1-3-20"), (s_c21, "2-1-22")))
-    made = add_bulk_school(db, seoyeon, jihun, bulk, today) if bulk else None  # 전교생 규모 측정용 (F4) — 데모는 위 그대로
+    made = add_bulk_school(db, seoyeon, jihun, bulk, today) if bulk else None
 
     db.commit()
 
-    # 확인 출력
     print(f"상담사 {db.query(Counselor).count()}명, "
           f"학생 {db.query(Student).count()}명, "
           f"케이스 {db.query(Case).count()}건, "
@@ -320,20 +319,17 @@ def run(bulk: int = 0) -> None:
     db.close()
 
 def add_earlier_seats(db: Session, year: int, seats: tuple[tuple[Student, str], ...]) -> None:
-    """지난해의 자리 (F25-o, 결정 155): 학생마다 그 학년도(year)의 학적 줄을 하나 넣는다. 자리는 '1-1-05'처럼 적는다.
-    올해의 줄은 학생을 넣을 때 생겼다(models의 학생 이벤트). 이 줄은 지난 학년도에 다닌 기록이다. commit은 부르는 쪽."""
-    db.flush()  # 학생 번호 발급
+    """지난 학년도의 학적 줄을 넣는다. 자리는 '1-1-05' 형식."""
+    db.flush()
     for student, code in seats:
         grade, class_no, number = (int(part) for part in code.split("-"))
         db.execute(StudentEnrollment.__table__.insert().values(student_id=student.id, school_year=year, grade=grade, class_no=class_no, number=number))
 
 
 def add_past_students(db: Session, owner: Counselor, year: int) -> int:
-    """지난 학생 두 명 (F25-m, 결정 153): 학생 목록의 '지난 학생' 탭에 보이는 자료. 기록은 남고 반 명단과 새 학급 실시에서는 빠진다.
-    전출한 학생은 그 반의 끝 번호 다음 자리(2학년 2반 25번), 졸업한 학생은 지난 학년도의 3학년이다. 둘 다 상담을 종결한 뒤 학적을 적은 모양.
-    고유번호는 그 학년도의 마지막 번호 다음이다(services/cases.next_case_no). 돌려주는 값은 넣은 학생 수. commit은 부르는 쪽."""
+    """전출한 학생과 졸업한 학생을 한 명씩 넣는다."""
     people = (
-        # 자리, 이름, 학년도, 학적, 끝난 날, 상담 동의, 위험도, 접수, 종결, 일지(상담 일시, 내용, 다음 계획, 나이스 상담구분)
+        # (자리, 이름, 학년도, 학적, 끝난 날, 상담 동의, 위험도, 시작일, 종결일, 상담일지)
         ((2, 2, 25), "채은결", year, "transferred", date(2026, 10, 16), (date(2026, 3, 5), "guardian"), "watch", "2026-04-14 14:00", "2026-10-16 16:00", (
             ("2026-04-14 14:00", "첫 상담. 새 학년 반에서 어울릴 친구를 찾지 못했다고 함. 쉬는 시간에 혼자 있는 일이 많다고 함.", "점심시간 또래 활동 안내", "대인관계"),
             ("2026-10-16 15:00", "전학을 앞둔 마지막 상담. 새 학교에 대한 걱정과 기대를 함께 이야기함. 그동안 해 온 것을 스스로 정리함.", None, "대인관계"),
@@ -359,17 +355,16 @@ def add_past_students(db: Session, owner: Counselor, year: int) -> int:
 
 
 def add_demo_school(db: Session, owner: Counselor, today: date) -> dict[str, int]:
-    """시연 학교의 모양 (F25-j): 3개 학년 4개 반의 명단(DEMO_CLASS_SIZES)과, 학급 실시를 마친 두 반의 기록(DEMO_SCREENINGS).
-    이미 있는 학생은 그대로 두고 빈 자리에만 넣는다. 늘 같은 자료다(random.Random(2026)).
-    명단의 학생은 담당 없는 학생이고(명단으로만 올린 학생과 같다), 학급 실시에 참여한 학생은 세션을 연 상담사의 담당이 된다(결정 17).
-    그 반에서 점수가 가장 높은 두 학생은 상담으로 이어졌다(케이스, 일지, 다음 일정. DEMO_FOLLOWUPS). 고유번호는 그 학년도의 마지막 번호 다음이다(services/cases.next_case_no).
-    홈의 위기 띠와 지난 일정, 오늘은 그대로다: 검사는 3주쯤 전, 위기 알림은 확인함, 새 일정은 사흘 뒤부터. commit은 부른 쪽이."""
+    """시연 학교를 만든다. 3개 학년 4개 반의 명단과 학급 실시를 마친 두 반의 기록.
+
+    난수의 시드를 고정해 항상 같은 데이터가 나온다.
+    """
     rng = random.Random(2026)
     year = current_school_year()
     placed = {(one.grade, one.class_no, one.number): one for one in db.query(Student).filter(Student.school_year == year)}
     avoid = {one.name for one in placed.values()} | {one.name for one in db.query(Counselor)}
 
-    # 1) 반 명단: 자리와 이름뿐, 담당 없음. 한 반에 같은 이름이 없게, 이미 있는 학생과 상담사의 이름도 피한다
+    # 반 명단. 같은 반에 같은 이름이 없게 한다
     roster: dict[tuple[int, int], list[Student]] = {}
     for grade, sizes in DEMO_CLASS_SIZES.items():
         for class_no, size in enumerate(sizes, start=1):
@@ -386,7 +381,7 @@ def add_demo_school(db: Session, owner: Counselor, today: date) -> dict[str, int
     db.add_all([one for members in roster.values() for one in members])
     db.flush()
 
-    # 2) 학급 실시: 닫은 세션 하나에 참여한 학생마다 실시 하나(mode class). 참여한 학생은 owner의 담당이 된다
+    # 학급 실시. 참여한 학생은 owner의 담당이 된다
     tests = {one.id: one for one in db.query(Assessment).filter(Assessment.id.in_([row[2] for row in DEMO_SCREENINGS]))}
     midnight = datetime.combine(today, time(0))
     hours = iter(DEMO_HOURS)
@@ -394,7 +389,7 @@ def add_demo_school(db: Session, owner: Counselor, today: date) -> dict[str, int
     for grade, class_no, test_id, days_ago, code in DEMO_SCREENINGS:
         test = tests[test_id]
         day = today - timedelta(days=days_ago)
-        while day.weekday() >= 5:  # 토요일이나 일요일이면 그 앞 금요일
+        while day.weekday() >= 5:
             day -= timedelta(days=1)
         opened = datetime.combine(day, time(10))
         session = ClassSession(counselor_id=owner.id, assessment_id=test.id, school_year=year, grade=grade, class_no=class_no, code=code,
@@ -403,7 +398,7 @@ def add_demo_school(db: Session, owner: Counselor, today: date) -> dict[str, int
         db.flush()
         members = roster[(grade, class_no)]
         absent = set(rng.sample(range(len(members)), DEMO_ABSENT))
-        answered = []  # (합, 학생, 문항 번호 → 값)
+        answered = []  # (합계, 학생, {문항 번호: 값})
         for index, one in enumerate(members):
             if index in absent:
                 continue
@@ -412,7 +407,7 @@ def add_demo_school(db: Session, owner: Counselor, today: date) -> dict[str, int
             answered.append((sum(values.values()), one, values))
         ranked = sorted(answered, key=lambda row: (-row[0], row[1].number))
         if test.id == "phq_a":
-            ranked[0][2][9] = 1  # 점수가 가장 높은 학생이 9번(위기 문항)에 1점: 위기 알림(확인함)과 상담으로 이어진다
+            ranked[0][2][9] = 1  # 위기 문항(9번)에 1점을 줘서 알림을 만든다
         for index, (_, one, values) in enumerate(answered):
             started = opened + timedelta(minutes=3 + index % 4)
             responses = [{"no": no, "value": value, "at": (started + timedelta(minutes=no)).isoformat()} for no, value in values.items()]
@@ -430,7 +425,7 @@ def add_demo_school(db: Session, owner: Counselor, today: date) -> dict[str, int
                                  acknowledged_by=owner.id, acknowledged_at=run.finished_at + timedelta(minutes=35)))
         joined += len(answered)
 
-        # 3) 상담으로 이어진 두 학생: 검사 다음 날(주말이면 월요일) 14시에 접수, 일지는 7일 간격, 진행 중이면 다음 일정
+        # 상담을 시작한 두 학생
         intake = day + timedelta(days=1)
         while intake.weekday() >= 5:
             intake += timedelta(days=1)
@@ -450,7 +445,7 @@ def add_demo_school(db: Session, owner: Counselor, today: date) -> dict[str, int
             if status != "closed":
                 days, hour = next(hours)
                 when = today + timedelta(days=days)
-                while when.weekday() >= 5:  # 토요일이나 일요일이면 월요일로
+                while when.weekday() >= 5:
                     when += timedelta(days=1)
                 db.add(ScheduleItem(counselor_id=owner.id, student_id=one.id, kind="student", relation="student",
                                     starts_at=datetime.combine(when, time(hour)), status="planned", source="manual"))
@@ -460,16 +455,14 @@ def add_demo_school(db: Session, owner: Counselor, today: date) -> dict[str, int
 
 
 def add_bulk_school(db: Session, owner: Counselor, other: Counselor, total: int, today: date) -> dict[str, int]:
-    """전교생 규모 측정용 가상 학생 total명 (F4) — 선별검사를 한 바퀴 돈 학교의 모양(결정 17: 검사를 시작한 상담사가 담당).
-    데모 학생은 그대로 두고 빈 자리에만 넣는다. 같은 total이면 늘 같은 데이터(random.Random(total)) — 화면 손질 전후를 같게 잰다.
-    검사는 사흘 전보다 앞, 일정은 모레부터, 위기 알림은 모두 확인함 — 홈의 위기 띠 · 지난 일정 · 오늘은 데모 그대로. commit은 부른 쪽이."""
+    """성능 측정용 학생을 total명 더 넣는다. total이 같으면 항상 같은 데이터가 나온다."""
     rng = random.Random(total)
     year = current_school_year()
     taken = {(s.grade, s.class_no, s.number) for s in db.query(Student).filter(Student.school_year == year)}
     seats = [(grade, class_no, number) for class_no in range(1, 21) for grade in (1, 2, 3) for number in range(1, 26)
-             if (grade, class_no, number) not in taken][:total]  # 반마다 세 학년을 고루
+             if (grade, class_no, number) not in taken][:total]  # 세 학년에 고루 나눈다
 
-    # 1) 학생 — 담당 80% · 다른 상담사 5% · 담당 없음 15%(등록만 한 학생). 정서행동특성검사 자살위험 1% · 우선관리 2.5%(자살위험 포함) · 일반관리 4%
+    # 학생. 담당 80%, 다른 상담사 5%, 담당 없음 15%
     students = []
     for grade, class_no, number in seats:
         pick, concern = rng.random(), rng.random()
@@ -479,11 +472,11 @@ def add_bulk_school(db: Session, owner: Counselor, other: Counselor, total: int,
     db.add_all(students)
     db.flush()
 
-    # 2) 케이스 — 담당 몫을 섞어 비율대로(BULK_CASES). 접수 20~200일 전 9시, 종결은 10~15일 뒤. 상담 동의는 접수일에 보호자
+    # 케이스
     mine = [s for s in students if s.counselor_id == owner.id]
     rng.shuffle(mine)
     plan = [(risk, status) for risk, status, share in BULK_CASES for _ in range(round(len(mine) * share))]
-    risk_of: dict[int, str] = {}  # 학생 번호 → 케이스 위험도 (케이스 없는 학생은 빠짐)
+    risk_of: dict[int, str] = {}  # {학생 id: 케이스 위험도}
     cases = []
     for s, (risk, status) in zip(mine, plan):
         opened = datetime.combine(today - timedelta(days=rng.randint(20, 200)), time(9))
@@ -494,7 +487,7 @@ def add_bulk_school(db: Session, owner: Counselor, other: Counselor, total: int,
     db.add_all(cases)
     db.flush()
 
-    # 3) 상담일지 — 케이스마다 1~5건, 접수일 14시부터 7일 간격, 종결 전 · 오늘 0시 전만
+    # 상담일지
     midnight = datetime.combine(today, time(0))
     for c in cases:
         for k in range(rng.randint(1, 5)):
@@ -503,8 +496,7 @@ def add_bulk_school(db: Session, owner: Counselor, other: Counselor, total: int,
                 break
             db.add(SessionNote(case_id=c.id, student_id=c.student_id, counselor_id=owner.id, held_at=held, content=f"측정용 가상 회기 기록 {k + 1}", minutes=45, neis_type="학업"))
 
-    # 4) 검사 — 담당이 있는 학생마다 1회 화면 실시(PHQ-A 60% · GAD-7), 사흘~180일 전 10시. 응답 값은 위험도 범위에서, 총점은 채점 엔진이.
-    #    PHQ-A 9번(위기 문항)은 위기 케이스 학생만 1점 이상. 위기 아닌 담당 학생 BULK_SKIPPED명은 사흘 전 실시에서 9번을 건너뛰었다
+    # 검사
     tests = {one.id: one for one in db.query(Assessment).filter(Assessment.id.in_(("phq_a", "gad_7")))}
     calm = [s for s in mine if risk_of.get(s.id) != "crisis"]
     skippers = {s.id for s in rng.sample(calm, min(BULK_SKIPPED, len(calm)))}
@@ -529,7 +521,7 @@ def add_bulk_school(db: Session, owner: Counselor, other: Counselor, total: int,
     db.add_all([r for r, _, _ in runs])
     db.flush()
 
-    # 5) 알림 — 마친 시각에. 위기 응답은 30분 뒤 확인함, 건너뜀은 미확인 '확인 권장'
+    # 알림
     for r, result, skip in runs:
         test = tests[r.assessment_id]
         if skip:
@@ -542,12 +534,12 @@ def add_bulk_school(db: Session, owner: Counselor, other: Counselor, total: int,
                              detail=f"{test.name} {no}번 문항 {label}({value}점){administered_suffix(r)}", created_at=r.finished_at,
                              acknowledged_by=owner.id, acknowledged_at=r.finished_at + timedelta(minutes=30)))
 
-    # 6) 다음 상담 — 진행 중 케이스의 40%, 모레부터 20일 안의 평일
+    # 다음 일정
     for c in cases:
         if c.status == "closed" or rng.random() >= 0.4:
             continue
         day = today + timedelta(days=rng.randint(2, 20))
-        while day.weekday() >= 5:  # 토 · 일이면 월요일로
+        while day.weekday() >= 5:
             day += timedelta(days=1)
         db.add(ScheduleItem(counselor_id=owner.id, student_id=c.student_id, kind="student", relation="student",
                             starts_at=datetime.combine(day, time(rng.choice(BULK_HOURS))), status="planned", source="manual"))

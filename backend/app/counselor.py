@@ -1,11 +1,12 @@
-"""상담사 계정 명령 (F14-b, 결정 24): 설치형에선 seed가 없으니 계정은 이 명령으로 만든다. 실행기(deploy/windows/launcher.py)가 새 학교를 만들 때 첫 계정을 이걸로 만든다.
+"""상담사 계정 명령.
 
-  python -m app.counselor add --email a@school.kr --name 김서연 [--role counselor|admin] [--password-env IEUMNOTE_PASSWORD]
-  python -m app.counselor list
-  python -m app.counselor reset --email a@school.kr [--password-env IEUMNOTE_PASSWORD]
+    python -m app.counselor add --email a@school.kr --name 김서연 --role admin
+    python -m app.counselor list
+    python -m app.counselor reset --email a@school.kr
 
-비밀번호는 명령줄에 적지 않는다(다른 프로세스가 명령줄을 볼 수 있다) — 환경변수 이름(--password-env)으로 받거나, 없으면 화면에서 묻는다(getpass).
-접속기록 create_counselor · reset_password(누구 칸은 비움 — 명령). 비밀번호 원문은 어디에도 남기지 않는다."""
+다른 프로세스가 명령줄을 볼 수 있어서 비밀번호는 인자로 받지 않고 입력받는다.
+--password-env로 환경변수의 이름을 주면 그 값을 쓴다.
+"""
 import argparse
 import getpass
 import os
@@ -22,7 +23,7 @@ ROLES = ("counselor", "admin")
 
 
 def read_password(env_name: str | None, *, confirm: bool) -> str:
-    """환경변수에서, 없으면 화면에서(두 번) 받는다. 8자 미만이면 거절."""
+    """비밀번호를 환경변수나 키보드로 받는다. 8자보다 짧으면 거절한다."""
     if env_name:
         password = os.environ.get(env_name, "")
         if not password:
@@ -79,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     resetting.add_argument("--password-env")
     args = parser.parse_args(argv)
 
-    from .database import SessionLocal   # 설정(.env · 환경변수)을 읽는 때를 명령을 받은 뒤로
+    from .database import SessionLocal
     with SessionLocal() as db:
         if args.command == "list":
             rows = db.query(Counselor).order_by(Counselor.id).all()

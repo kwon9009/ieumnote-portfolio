@@ -7,12 +7,8 @@ import { reloadSeal, useSeal } from "../seal"
 import { setSettings, useSettings } from "../settings"
 import { TRIAL } from "../trial"
 
-// 설정의 '직인' 구역 (F25-q, 결정 157, 피드백 15번): 서류 맺음 부분의 '학교장 (직인)' 자리에 넣어 인쇄할 직인 그림을 등록, 변경, 삭제한다.
-// 학교 공용 한 장이고 로그인한 상담사 누구나 다룬다(학교 구역의 값과 같다). 올린 그림은 둘레의 빈 곳을 잘라 내고 긴 변 600px PNG로 바꿔 보내고(image.ts), 서버는 암호로 저장한다.
-// 미리 보기는 종이에 찍히는 크기(한 변 2.4cm) 그대로다. 「국립 각급 학교 관인규칙」 제2조와 별표: 초등학교, 중학교, 고등학교 등의 장의 직인은 한 변 2.4cm.
-// 안내 한 줄의 근거: 같은 규칙 제10조는 인영을 인쇄해 쓰려면 기관장의 승인을 받고 사용 명세를 관인인쇄용지 관리대장에 적게 한다.
-// 대전의 공립학교는 「대전광역시교육감 소관 공인 조례」 제9조가 이 규칙을 적용한다. 승인과 대장은 학교의 일이라 프로그램이 막지 않고 알리기만 한다.
-// 베타 테스트 서버(APP_ENV=demo)는 여러 사람이 같이 쓰는 곳이라 실제 직인을 올리지 말라는 한 줄을 더 보인다
+// 학교 설정의 직인 등록. 그림의 여백을 잘라 보내고 서버에 암호화해서 저장한다
+// 미리 보기는 종이에 찍히는 크기(한 변 2.4cm, 「국립 각급 학교 관인규칙」 제2조)와 같다
 function SealSettings() {
   const seal = useSettings()?.school.seal ?? null
   const stamp = useSeal()
@@ -49,7 +45,8 @@ function SealSettings() {
     run(async () => {
       const next = await uploadSeal(await shrinkSeal(file), "seal.png")
       setSettings(next)
-      reloadSeal(next.school.seal?.uploaded_at ?? null) // 같은 초 안에 바꿔도 새 그림을 다시 받게 한다(올린 때는 초까지라 그것만으로는 모른다)
+      // 등록 시각이 초 단위라 같은 초에 바꿔도 다시 받게 한다
+      reloadSeal(next.school.seal?.uploaded_at ?? null)
     })
   }
 

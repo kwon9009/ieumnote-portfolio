@@ -1,12 +1,9 @@
-"""AI 엔진 내장 (F16-d, 결정 87): 올라마 같은 별도 프로그램 없이 — 설치 파일에 든 llama.cpp 서버(llama-server.exe, MIT)를 이 서버가 자식 프로세스로 켜고,
-모델(GGUF)은 학교 설정에서 받는다(다른 상담 도구의 '모델 다운로드 · 모델 시작' 자리). 모델 목록은 셋 — 경량 · 균형(기본) · 고성능, 모두 Qwen3(Apache-2.0).
-AI 어댑터(services/llm)는 OpenAI 호환 주소 하나를 보므로, 엔진이 켜지면 그 주소(127.0.0.1:11435/v1)로 바꿔 끼우고 끄면 원래 설정(LLM_URL — 올라마 · 교내망 서버)으로 돌린다.
+"""내장 AI 엔진. 설치 파일에 든 llama.cpp 서버(llama-server)를 자식 프로세스로 실행한다.
 
-- 엔진 파일: 묶음 맨 위 폴더의 llama\\llama-server.exe (build_release.ps1이 넣는다). 환경변수 LLAMA_SERVER 로 바꿀 수 있고, 시험은 IEUMNOTE_FAKE_ENGINE(파이썬 가짜 서버)로.
-- 모델 파일: STT_MODEL_DIR\\llm\\<파일>.gguf (설치형은 %LOCALAPPDATA%\\ieumnote\\models\\llm). 고른 것 · 엔진 켜 둘지는 같은 폴더의 selected.json.
-- 켜기: llama-server -m 모델 --port 11435 -c 8192 -t 스레드 --jinja --reasoning-budget 0(생각 모드 끔) --no-webui -a 이름. 모델을 올리는 데 10~30초 — 그동안 상태는 '켜는 중'.
-  자식은 윈도 잡 오브젝트에 묶어 이 서버가 어떻게 죽든 같이 끝난다. 서버가 꺼질 때(lifespan)도 끈다.
-- 학생 기록은 이 PC 밖으로 나가지 않는다 — 엔진 주소는 127.0.0.1뿐."""
+엔진이 켜지면 services/llm이 보는 주소를 이 엔진으로 바꾸고, 끄면 원래 설정(LLM_URL)으로 되돌린다.
+모델(GGUF)은 STT_MODEL_DIR의 llm 폴더에 두고, 고른 모델은 같은 폴더의 selected.json에 적는다.
+실행 파일은 LLAMA_SERVER로, 테스트용 가짜 서버는 IEUMNOTE_FAKE_ENGINE으로 지정할 수 있다.
+"""
 import json
 import logging
 import os
@@ -25,9 +22,9 @@ log = logging.getLogger("uvicorn.error")
 IS_WINDOWS = sys.platform == "win32"
 ENGINE_PORT = int(os.getenv("LLM_ENGINE_PORT", 11435))
 CONTEXT = 8192
-LOAD_WAIT = 180   # 모델을 올리는 데 기다리는 초(큰 모델 · 느린 디스크)
+LOAD_WAIT = 180  # 초. 큰 모델과 느린 디스크를 고려한 값
 
-# 모델 목록 — 파일 이름 · 받는 주소 · 크기(바이트, 받은 뒤 대조) · 권장 램. 주소는 허깅페이스(공개, Apache-2.0)
+# 모두 Apache-2.0. size는 내려받은 파일을 확인할 때 쓴다
 LLM_MODELS = {
     "light": {"label": "경량", "desc": "빠르고 가볍습니다. 램 4GB 이상.", "file": "Qwen3-1.7B-Q4_K_M.gguf", "size": 1107409472, "ram": 4,
               "url": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf"},
@@ -37,7 +34,7 @@ LLM_MODELS = {
                "url": "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf"},
 }
 DEFAULT_LLM = "balanced"
-STT_MODELS = {   # 축어록 모델 — faster-whisper(CTranslate2) 변환본
+STT_MODELS = {  # faster-whisper용으로 변환한 모델
     "small": {"label": "경량", "desc": "가장 빠르지만 오인식이 잦습니다. 램 4GB 이상.", "size": 487_000_000, "ram": 4, "repo": "Systran/faster-whisper-small"},
     "turbo": {"label": "균형", "desc": "한국어가 또렷합니다(기본). 램 8GB 이상.", "size": 1_620_000_000, "ram": 8, "repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo"},
     "large-v3": {"label": "정확", "desc": "시간이 오래 걸려도 정확하게. 램 16GB 이상.", "size": 3_090_000_000, "ram": 16, "repo": "Systran/faster-whisper-large-v3"},
@@ -46,8 +43,7 @@ DEFAULT_STT = "turbo"
 
 
 def pc_ram_gb() -> float | None:
-    """이음노트가 도는 PC의 램(GB, 소수 한 자리) — 학교 설정이 보이고, 모델 표가 권장 램보다 모자란 줄을 알린다 (F20-c, 결정 97).
-    표준 라이브러리만 쓴다(새 패키지 없이): 윈도는 GlobalMemoryStatusEx, 그 밖은 sysconf. 알 수 없으면 None."""
+    """이 PC의 램(GB). 알 수 없으면 None."""
     try:
         if sys.platform == "win32":
             import ctypes
@@ -70,7 +66,6 @@ def pc_ram_gb() -> float | None:
 GGUF_MAGIC = b"GGUF"
 
 
-# ── 자리 ──
 def llm_dir() -> Path:
     return STT_MODEL_DIR / "llm"
 
@@ -80,7 +75,7 @@ def selected_file() -> Path:
 
 
 def exe() -> Path | None:
-    """엔진 실행 파일 — LLAMA_SERVER → 묶음의 llama\\llama-server.exe. 없으면 None(내장 엔진 없음 — LLM_URL의 바깥 서버만)"""
+    """엔진 실행 파일의 경로. 없으면 None."""
     forced = os.environ.get("LLAMA_SERVER")
     if forced:
         path = Path(forced)
@@ -90,7 +85,7 @@ def exe() -> Path | None:
 
 
 def fake() -> Path | None:
-    """시험용 가짜 엔진(파이썬 파일) — IEUMNOTE_FAKE_ENGINE"""
+    """테스트용 가짜 엔진(파이썬 파일)."""
     forced = os.environ.get("IEUMNOTE_FAKE_ENGINE")
     return Path(forced) if forced and Path(forced).is_file() else None
 
@@ -151,7 +146,6 @@ def stt_models() -> list[dict]:
             for name, row in STT_MODELS.items()]
 
 
-# ── 엔진 프로세스 ──
 class _State:
     def __init__(self) -> None:
         self.process: subprocess.Popen | None = None
@@ -167,12 +161,12 @@ _state = _State()
 
 
 def port() -> int:
-    """엔진 포트 — 켜 둔 것이 있으면 그것, 아니면 기본(LLM_ENGINE_PORT, 11435)"""
+    """엔진의 포트. 켜져 있지 않으면 기본값."""
     return _state.port or ENGINE_PORT
 
 
 def pick_port() -> int:
-    """켤 때 빈 포트를 고른다 — 같은 PC의 다른 프로그램(다른 상담 도구의 llama-server가 11435를 쓴다, 2026-11-06 실측)과 겹치지 않게"""
+    """빈 포트를 고른다. 다른 프로그램이 같은 포트로 llama-server를 띄우는 경우가 있다."""
     return profiles.free_port(start=ENGINE_PORT)
 
 
@@ -185,12 +179,13 @@ def alias(key: str) -> str:
 
 
 def command(key: str) -> list[str]:
-    """엔진을 켜는 명령 — 가짜 엔진이면 파이썬 파일에 포트만"""
+    """엔진을 실행하는 명령."""
     stub = fake()
     if stub is not None:
         return [sys.executable, str(stub), str(port()), alias(key)]
     return [str(exe()), "-m", str(model_file(key)), "--host", "127.0.0.1", "--port", str(port()), "-c", str(CONTEXT), "-t", str(STT_THREADS),
-            "--jinja", "--reasoning-budget", "0", "--chat-template-kwargs", '{"enable_thinking":false}', "--no-webui", "-a", alias(key)]   # 생각 모드는 두 겹으로 끈다(Qwen3 하이브리드)
+            # Qwen3의 생각 모드를 끈다
+            "--jinja", "--reasoning-budget", "0", "--chat-template-kwargs", '{"enable_thinking":false}', "--no-webui", "-a", alias(key)]
 
 
 def is_up(timeout: float = 2.0) -> bool:
@@ -202,7 +197,7 @@ def is_up(timeout: float = 2.0) -> bool:
 
 
 def _bind_job(process: subprocess.Popen):
-    """윈도 잡 오브젝트 — 이 서버가 어떻게 끝나든(강제 종료 포함) 엔진도 같이 끝난다"""
+    """Windows 잡 오브젝트에 묶는다. 서버가 강제 종료돼도 엔진이 함께 끝난다."""
     if not IS_WINDOWS:
         return None
     import ctypes
@@ -221,14 +216,15 @@ def _bind_job(process: subprocess.Popen):
         _fields_ = [("BasicLimitInformation", JobLimit), ("IoInfo", ctypes.c_uint64 * 6), ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
                     ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
     info = JobLimitEx()
-    info.BasicLimitInformation.LimitFlags = 0x2000   # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-    kernel.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))   # JobObjectExtendedLimitInformation
+    info.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    # JobObjectExtendedLimitInformation
+    kernel.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))
     kernel.AssignProcessToJobObject(job, int(process._handle))
     return job
 
 
 def start(key: str | None = None, *, wait: bool = False) -> None:
-    """엔진을 켠다(이미 같은 모델로 켜져 있으면 그대로). 모델을 올리는 동안 '켜는 중' — 끝나면 AI 어댑터를 이 엔진으로 바꿔 끼운다"""
+    """엔진을 켠다. 모델을 다 올리면 services/llm의 주소를 이 엔진으로 바꾼다."""
     key = key or selected()["llm"]
     if key is None or not bundled():
         return
@@ -244,7 +240,7 @@ def start(key: str | None = None, *, wait: bool = False) -> None:
         flags = subprocess.CREATE_NO_WINDOW if IS_WINDOWS else 0
         try:
             env = dict(os.environ)
-            if not IS_WINDOWS and exe() is not None:   # 리눅스(시연 서버): llama-server 옆의 .so를 찾게
+            if not IS_WINDOWS and exe() is not None:  # 리눅스에서는 실행 파일 옆의 .so를 찾게 한다
                 env["LD_LIBRARY_PATH"] = str(exe().parent) + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
             _state.process = subprocess.Popen(command(key), stdout=log_file, stderr=subprocess.STDOUT, creationflags=flags, close_fds=True, env=env)
         except OSError as error:
@@ -308,14 +304,14 @@ def state() -> dict:
 
 
 def autostart() -> None:
-    """서버가 켜질 때 — 내장 엔진이 있고 고른 모델이 받아져 있고 켜 두기로 했으면 뒤에서 켠다"""
+    """서버를 켤 때 부른다. 모델이 있고 엔진을 켜 두기로 했으면 백그라운드에서 켠다."""
     chosen = selected()
     if bundled() and chosen["engine_on"] and chosen["llm"] and (model_ready(chosen["llm"]) or fake() is not None):
         start(chosen["llm"])
 
 
 def select_llm(key: str) -> None:
-    """고른 모델로 바꾼다 — 켜 두기로 했으면 그 모델로 다시 켠다"""
+    """모델을 고른다. 엔진을 켜 두기로 했으면 그 모델로 다시 켠다."""
     chosen = save_selected(llm=key)
     if chosen["engine_on"]:
         start(key)

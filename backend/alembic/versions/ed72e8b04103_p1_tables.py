@@ -1,7 +1,7 @@
 """p1 tables
 
 Revision ID: ed72e8b04103
-Revises: 
+Revises:
 Create Date: 2026-10-20 10:28:28.929555
 
 """
