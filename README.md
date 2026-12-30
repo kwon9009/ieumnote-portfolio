@@ -44,8 +44,9 @@
 ## 구조
 
 ```mermaid
-flowchart LR
-  A["상담사 화면<br/>React"] -->|"JWT"| B["FastAPI 라우터"]
+%%{init: {"flowchart": {"rankSpacing": 30}}}%%
+flowchart TB
+  A["상담사 화면 (React)"] -->|JWT| B["FastAPI 라우터"]
   S["학생 기기"] -->|"6자리 코드, 학생용 토큰"| B
   B --> C["services<br/>채점, 판독, 서류, 음성, AI"]
   B --> D["SQLAlchemy 모델<br/>컬럼 암호화"]
