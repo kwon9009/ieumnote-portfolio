@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import jwt
 
+from app.core import security
 from app.core.config import JWT_SECRET
 from app.core.security import (
     create_access_token,
@@ -62,6 +63,20 @@ def test_expired_token_is_rejected():
     token = create_access_token(7, expires_delta=timedelta(minutes=-1))  # 1분 전으로 만료된 토큰을 만듦
     
     assert decode_access_token(token) is None
+
+def test_a_new_token_survives_the_clock_moving_back(monkeypatch):
+    """컴퓨터가 인터넷 시각에 맞춰 시계를 뒤로 돌리면, 방금 찍은 토큰의 찍은 시각(iat)이 앞날이 된다. 그래도 로그인은 이어진다. 만료는 그대로 본다"""
+    class Ahead(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.now(tz) + timedelta(seconds=2)  # 맞추기 전의 시계는 2초 빨랐다
+
+    monkeypatch.setattr(security, "datetime", Ahead)
+    fresh, stale = create_access_token(7), create_access_token(7, expires_delta=timedelta(minutes=-1))
+    monkeypatch.undo()
+
+    assert decode_access_token(fresh) == 7
+    assert decode_access_token(stale) is None
 
 def test_token_signed_with_other_key__is_rejected():
     """다른 비밀키로 찍힌 토큰은 None을 반환하는지 확인"""

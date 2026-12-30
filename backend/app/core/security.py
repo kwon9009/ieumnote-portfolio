@@ -45,7 +45,10 @@ def decode_access_token_payload(token: str) -> dict | None:
         return jwt.decode(
             token, JWT_SECRET,
             algorithms=[ALGORITHM],  # 이 방식으로 찍힌 토큰만 허용. 다른 방식으로 찍힌 토큰은 거부
-            options={"require": ["exp", "sub"]},  # exp와 sub가 없으면 거부. exp는 만료 시각, sub는 상담사 번호
+            options={
+                "require": ["exp", "sub"],  # exp와 sub가 없으면 거부. exp는 만료 시각, sub는 상담사 번호
+                "verify_iat": False,  # 찍은 시각(iat)이 앞날이어도 받는다. 컴퓨터가 인터넷 시각에 맞춰 시계를 1, 2초 뒤로 돌리면 방금 찍은 토큰이 그렇게 된다
+            },
         )
     except jwt.InvalidTokenError:  # 위조, 만료, 형식 오류 등 토큰이 유효하지 않으면 여기로 들어옴
         return None
