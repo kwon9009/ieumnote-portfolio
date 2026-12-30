@@ -130,7 +130,7 @@ export function carryVisitorData(): void {
         if (origin !== window.location.origin || !pathname.startsWith("/api/") || pathname === "/api/health") {
             return original(request)
         }
-        // 한 번에 하나씩 보낸다(같은 브라우저의 탭 모두에서). 겹쳐 보내면 서버가 더 켜지고, 두 서버에 따로 적힌 것은 하나로 합칠 수 없다.
+        // 한 번에 하나씩 보낸다(같은 브라우저의 탭 모두에서). 겹쳐 보내면 서버가 더 켜지고 자료가 갈라져, 서버가 합칠 때까지 방금 적은 것이 안 보일 수 있다.
         // 줄을 세우는 기능(Web Locks)은 https와 localhost에만 있다. 없으면 그냥 보낸다
         const locks: LockManager | undefined = navigator.locks
         const answer = locks ? locks.request("ieumnote.visitor", () => deliver(original, request)) : deliver(original, request)

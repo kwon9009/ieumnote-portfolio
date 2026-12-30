@@ -125,11 +125,13 @@ def test_what_a_visitor_wrote_follows_to_another_server(new_server):
     visitor.memos(two)
     assert visitor.asked == 1                                     # 한 번 받은 뒤에는 다시 묻지 않는다
     visitor.memo(two, "둘째")
+    mark = visitor.mark
     assert {"첫째", "둘째"} <= visitor.memos(one) and visitor.asked == 2   # 첫째 서버의 자료는 지난 판이라 다시 물었다
+    assert visitor.mark == mark                                    # 이어진 자료를 그대로 이어받았으니 새로 내려 줄 것이 없다
 
 
 def test_any_route_gives_the_same_result_as_one_server(new_server):
-    """서버 세 대에 마구 섞어 보낸 결과가, 한 대에만 보낸 결과와 같다: 답의 번호와 내용, 마지막에 남은 것까지"""
+    """서버 세 대에 마구 섞어 보낸 결과가, 한 대에만 보낸 결과와 같다: 답의 내용과 마지막에 남은 것까지"""
     def walk(pick):
         visitor, seen = Browser(), []
         visitor.enter(pick())
@@ -142,7 +144,7 @@ def test_any_route_gives_the_same_result_as_one_server(new_server):
             for item in range(1, 8):
                 seen.append(visitor.send(pick(), "PUT", f"/api/runs/{run}/answers/{item}", json={"value": (item + no) % 4}).status)
             seen.append(visitor.send(pick(), "POST", f"/api/runs/{run}/submit").status)
-            seen.append((run, visitor.send(pick(), "GET", f"/api/runs/{run}").json()["total_score"]))
+            seen.append(visitor.send(pick(), "GET", f"/api/runs/{run}").json()["total_score"])
         return seen, sorted(visitor.memos(pick())), visitor.asked
 
     alone, dice = new_server(), random.Random(7)
@@ -153,18 +155,18 @@ def test_any_route_gives_the_same_result_as_one_server(new_server):
     assert asked == 0 and mixed_asked > 20
 
 
-def test_an_answer_lost_on_the_way_does_not_split_the_data(new_server):
-    """적는 요청의 답이 도중에 끊기면 그 서버만 앞선 판을 갖는다. 다른 서버에서 이어 쓰고 돌아와도 이어 쓴 쪽이 보인다. 어느 쪽이 맞는지는 브라우저가 든 판이 정한다"""
+def test_what_was_written_stays_even_if_the_answer_was_lost(new_server):
+    """적는 요청의 답이 도중에 끊기면 그 서버만 앞선 판을 갖는다. 다른 서버에서 이어 쓰고 돌아오면 둘을 합치므로, 양쪽에 적은 것이 모두 보인다"""
     one, two = new_server(), new_server()
     visitor = Browser().enter(one)
     visitor.memo(one, "처음")
     mark, kept = visitor.mark, visitor.kept
     visitor.memo(one, "답이 끊긴 메모")
     visitor.mark, visitor.kept = mark, kept   # 답을 받지 못한 브라우저는 앞의 판을 그대로 들고 있다
-    assert "답이 끊긴 메모" in visitor.memos(one) and visitor.asked == 0   # 같은 서버로 가면 앞선 판을 받아 온다
-    visitor.mark, visitor.kept = mark, kept
     visitor.memo(two, "이어서 쓴 메모")
-    assert {"처음", "이어서 쓴 메모"} <= visitor.memos(one) and "답이 끊긴 메모" not in visitor.memos(one)
+    assert "답이 끊긴 메모" not in visitor.memos(two)
+    assert {"처음", "답이 끊긴 메모", "이어서 쓴 메모"} <= visitor.memos(one)
+    assert {"처음", "답이 끊긴 메모", "이어서 쓴 메모"} <= visitor.memos(two)   # 합친 것을 브라우저가 들고 다닌다
 
 
 def test_visitors_do_not_see_each_other(new_server):
@@ -301,6 +303,32 @@ def test_the_history_carried_along_stays_short(new_server, monkeypatch):
         visitor.memo(server, f"메모 {no}")
     held = server.store.here[visitor.mark.split(".")[0]]
     assert len(held.editions) == 3 and held.mark == visitor.mark
+
+
+def test_phones_answering_together_all_stay(new_server):
+    """학급 검사: 휴대폰 둘의 요청이 저마다 다른 서버로만 가도, 상담사는 어느 서버에서든 두 명의 제출을 본다"""
+    one, two = new_server(), new_server()
+    desk, phones = Browser().enter(one), {7: Browser(), 8: Browser()}
+    assert desk.send(one, "POST", "/api/students", json={"name": "시험학생", "grade": 2, "class_no": 1, "number": 8}).status == 201
+    session = desk.send(one, "POST", "/api/class-sessions", json={"assessment_id": "gad_7", "grade": 2, "class_no": 1}).json()
+    address = f"/api/class-sessions/{session['id']}"
+    desk.send(two, "GET", address)   # 상담사 화면이 두 서버를 다녀와, 두 서버 모두 코드를 안다
+    route = {7: one, 8: two}
+    for number, phone in phones.items():
+        joined = phone.send(route[number], "POST", f"/api/class/{session['code']}/join", json={"number": number})
+        phone.token = joined.json()["access_token"]
+    for item in range(1, 8):
+        for number, phone in phones.items():
+            assert phone.send(route[number], "PUT", f"/api/take/answers/{item}", json={"value": number - 6}).status == 204
+    for number, phone in phones.items():
+        assert phone.send(route[number], "POST", "/api/take/submit").status == 204
+    for server in (two, one, two):   # 한 바퀴 돌면 두 서버의 자료가 상담사의 브라우저를 거쳐 합쳐진다
+        seen = {row["number"]: (row["status"], row["total_score"]) for row in desk.send(server, "GET", address).json()["rows"]}
+    assert (seen[7], seen[8]) == (("done", 7), ("done", 14))
+    asked = [phone.asked for phone in phones.values()]
+    for phone in phones.values():
+        assert phone.send(one, "GET", "/api/take/status").json() == {"finished": True}
+    assert [phone.asked for phone in phones.values()] == asked   # 합친 서버는 두 휴대폰의 판을 다 거쳤으니 자료를 다시 달라고 하지 않는다
 
 
 def test_a_class_code_is_found_too(new_server):

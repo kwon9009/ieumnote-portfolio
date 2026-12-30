@@ -7,8 +7,8 @@
 3. 브라우저는 요청마다 '번호.판'을 적어 보낸다. 그 판을 모르는 서버는 자료를 달라고 답하고, 브라우저는 보관한 자료를 붙여 같은 요청을 다시 보낸다.
 4. 코드를 넣은 다른 기기(휴대폰)는 코드를 만든 상담사와 같은 DB를 쓴다. 그 방문자를 모르는 서버에 닿으면 휴대폰이 잠시 뒤 다시 보낸다.
    그 뒤로는 두 기기가 같은 자료를 저마다 들고 다니므로, 자료마다 거쳐 온 판들을 함께 담는다. PC가 옛 판을 말해도 그 판에서 이어진 새 자료로 답할 수 있다.
+5. 두 기기가 같은 때에 서로 다른 서버에서 고치면 자료가 갈라진다. 갈라진 자료가 한 서버에서 만나면 줄마다 나중에 고친 쪽을 남겨 합친다(merging.py).
 판의 이름은 차례를 센 수가 아니라 무작위다. 두 서버가 저마다 고치면 수는 같은데 내용이 다른 판이 생겨, 옛 자료로 답하고도 모른다.
-두 기기가 같은 때에 서로 다른 서버에서 고치면 나중에 닿은 쪽만 남는다. 합치지는 못한다.
 
 브라우저에 맡기는 자료는 서버의 키로 잠근다: 브라우저는 읽거나 고칠 수 없고 그대로 돌려줄 수만 있다.
 DB 하나가 400KB, 압축하면 120KB쯤이라 통째로 실어 나른다. 자료가 크거나 여럿이 함께 고치는 서비스라면 서버들이 같이 쓰는 DB를 두어야 한다.
@@ -32,14 +32,16 @@ from urllib.parse import unquote, urlsplit
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from sqlalchemy import text
+from sqlalchemy import event, text
+from sqlalchemy.orm import sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse, Response
 
-from ..database import SessionLocal, engine, make_engine
+from ..database import SessionLocal, make_engine
 from .clock import now_kst
 from .config import DATA_KEY
 from .crypto import derive_key
+from .merging import merge, number_new_rows, watch_rows
 from .trial import READS
 
 HEADER = "x-ieumnote-visitor"                 # 요청에 적는 '번호.판'. 처음이면 NEW
@@ -56,7 +58,10 @@ MAX_KEEP = 2_500_000           # 맡길 자료의 상한(바이트). 브라우�
 MAX_EDITIONS = 200             # 자료에 함께 담는, 거쳐 온 판의 수. 휴대폰으로 검사 하나를 마치는 데 서른 판쯤 지난다
 KEEP_SECONDS = 12 * 3600       # 이보다 오래된 자료로는 다시 들어올 수 없다. 가상 자료의 '오늘'이 어제가 되어 있다
 KEY = derive_key(DATA_KEY, b"ieumnote/visitor/v1")
-AAD = b"ieumnote:visitor:v2"   # 자료의 모양이 바뀌면 올린다: 옛 모양의 자료는 열리지 않아 새로 시작한다. v2부터 거쳐 온 판들을 담는다
+AAD = b"ieumnote:visitor:v3"   # 자료의 모양이 바뀌면 올린다: 옛 모양의 자료는 열리지 않아 새로 시작한다. v2부터 거쳐 온 판들을, v3부터 줄마다 고친 때를 담는다
+
+VisitorSession = sessionmaker(autoflush=False)   # SessionLocal과 같고, 새 줄에 서버끼리 겹치지 않는 번호를 붙이는 것만 다르다
+event.listen(VisitorSession, "before_flush", number_new_rows)
 
 _current: ContextVar["Visitor | None"] = ContextVar("visitor", default=None)
 
@@ -64,7 +69,7 @@ _current: ContextVar["Visitor | None"] = ContextVar("visitor", default=None)
 def visitor_db():
     """database.get_db를 대신한다: 지금 요청을 보낸 방문자의 DB로 세션을 연다"""
     visitor = _current.get()
-    db = SessionLocal(bind=visitor.engine if visitor else engine)
+    db = VisitorSession(bind=visitor.engine) if visitor else SessionLocal()
     try:
         yield db
     finally:
@@ -102,6 +107,20 @@ class Visitor:
     def changed(self) -> None:
         self.editions = [*self.editions[1 - MAX_EDITIONS:], new_edition()]
 
+    def absorb(self, content: bytes, editions: list[str]) -> None:
+        """다른 서버를 거쳐 온 이 방문자의 자료를 내 DB에 합친다"""
+        other = self.file.with_suffix(".other")
+        other.write_bytes(content)
+        try:
+            merge(self.file, other)
+        finally:
+            other.unlink()
+        if self.editions[-1] in editions:   # 내 판에서 이어진 자료였다. 합친 것이 그 자료와 같다
+            self.editions = editions
+        else:                               # 갈라졌던 자료다. 합친 것은 양쪽의 판을 모두 거친 새 판이다
+            self.editions = [*(edition for edition in editions if edition not in self.editions), *self.editions]
+            self.changed()
+
     def has_code(self, code: str) -> bool:
         """이 방문자가 만든 실시 코드나 학급 코드인가. 살아 있는 코드인지는 라우터가 본다"""
         with self.engine.connect() as connection:
@@ -125,8 +144,16 @@ class Visitors:
         self.base, self.folder, self.shape, self.refill = base, folder, shape, refill
         self.here: OrderedDict[str, Visitor] = OrderedDict()   # 방금 온 사람이 맨 뒤
         self.lock = threading.RLock()
-        self.filled_on, self.sample = now_kst().date(), read_database(base)
         folder.mkdir(parents=True, exist_ok=True)
+        self.make_sample()
+
+    def make_sample(self) -> None:
+        """방문자마다 복사해 줄 DB: 가상 자료가 든 DB에, 줄마다 고친 때를 적는 장치를 단 것"""
+        file = self.folder / "sample.db"
+        file.write_bytes(read_database(self.base))
+        watch_rows(file)
+        self.filled_on, self.sample = now_kst().date(), file.read_bytes()
+        file.unlink()
 
     def take(self, path: str, body: bytes, mark: str, kept: bytes | None) -> "Visitor | str":
         """이 요청을 맡을 방문자. 다 쓰면 leave를 부른다. 이 서버가 맡을 수 없으면 봉투의 종류(ASK, RESTART, AWAY)를 돌려준다"""
@@ -171,10 +198,9 @@ class Visitors:
 
     def enter(self) -> Visitor:
         """새 방문자. 서버가 켜진 뒤 날짜가 바뀌었으면 가상 자료부터 오늘 날짜로 다시 채운다"""
-        today = now_kst().date()
-        if today != self.filled_on:
+        if now_kst().date() != self.filled_on:
             self.refill()
-            self.filled_on, self.sample = today, read_database(self.base)
+            self.make_sample()
         return self._settle(Visitor(self.folder, self.sample, secrets.token_hex(8), [new_edition()], int(time.time())))
 
     def revive(self, kept: bytes) -> Visitor | None:
@@ -187,9 +213,11 @@ class Visitors:
         if about["shape"] != self.shape:
             return None
         known = self.here.get(about["number"])
-        if known is not None and about["editions"][-1] in known.editions:
-            return known   # 겹쳐 온 다른 요청이 먼저 되살렸거나, 다른 기기가 그 판에서 더 나아갔다. 옛 자료로 덮지 않는다
-        return self._settle(Visitor(self.folder, content, about["number"], about["editions"], about["born"]))
+        if known is None:
+            return self._settle(Visitor(self.folder, content, about["number"], about["editions"], about["born"]))
+        if about["editions"][-1] not in known.editions:   # 들어 있으면 겹쳐 온 다른 요청이 먼저 가져왔거나, 다른 기기가 그 판에서 더 나아간 것이라 더할 것이 없다
+            known.absorb(content, about["editions"])
+        return known
 
     def pack(self, visitor: Visitor) -> tuple[str, bytes | None]:
         """브라우저에 맡길 (번호.판, 잠근 자료). 너무 크면 자료 없이 번호만 준다: 이 서버가 켜져 있는 동안은 이어진다"""
@@ -200,9 +228,6 @@ class Visitors:
         return f"{visitor.number}.{editions[-1]}", sealed if len(sealed) <= MAX_KEEP else None
 
     def _settle(self, visitor: Visitor) -> Visitor:
-        before = self.here.pop(visitor.number, None)
-        if before is not None:
-            before.close()
         self.here[visitor.number] = visitor
         while len(self.here) > MAX_VISITORS:
             self.here.popitem(last=False)[1].close()

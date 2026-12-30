@@ -112,12 +112,12 @@ cd backend
 pytest
 ```
 
-- 서버 테스트 961개: 채점, 권한, 암호화, 백업과 복원, 표 구조 이행, 서류의 내용
+- 서버 테스트 975개: 채점, 권한, 암호화, 백업과 복원, 표 구조 이행, 서류의 내용
 - 화면 검사 16가지: 상담사의 하루를 처음부터 끝까지 눌러 보고, 화면 46개의 넘침과 글자 대비, 인쇄물의 배치를 잽니다. 방법은 [frontend/e2e/README.md](frontend/e2e/README.md)
 
 ## 배포
 
-- 체험판(Vercel): `vercel.json`에 화면과 API가 정해져 있습니다. 저장소를 연결하고 환경변수 `JWT_SECRET` 하나만 넣으면 됩니다. 서버가 여러 대 켜지는데 서로 나눠 쓰는 저장소가 없으므로, 방문자마다 가상 데이터가 든 DB를 따로 주고 그 DB를 암호화해 방문자의 브라우저가 들고 다니게 했습니다([visitors.py](backend/app/core/visitors.py), [visitor.ts](frontend/src/visitor.ts)). 음성 인식과 AI 도우미는 돌지 않습니다.
+- 체험판(Vercel): `vercel.json`에 화면과 API가 정해져 있습니다. 저장소를 연결하고 환경변수 `JWT_SECRET` 하나만 넣으면 됩니다. 서버가 여러 대 켜지는데 서로 나눠 쓰는 저장소가 없으므로, 방문자마다 가상 데이터가 든 DB를 따로 주고 그 DB를 암호화해 방문자의 브라우저가 들고 다니게 했습니다([visitors.py](backend/app/core/visitors.py), [visitor.ts](frontend/src/visitor.ts)). 휴대폰 여러 대가 함께 답해 서버마다 달라진 DB는, 줄마다 나중에 고친 쪽을 남겨 합칩니다([merging.py](backend/app/core/merging.py)). 음성 인식과 AI 도우미는 돌지 않습니다.
 - 리눅스 서버: [deploy/README.md](deploy/README.md)
 - 상담사 PC에 까는 윈도우 설치 파일: [deploy/windows/README.md](deploy/windows/README.md)
 

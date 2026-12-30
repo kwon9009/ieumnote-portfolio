@@ -7,6 +7,7 @@
 //  6. 같은 브라우저의 다른 탭에서 코드로 여는 검사: 답이 상담사 탭에 보인다
 //  7. 다른 방문자(다른 브라우저)에게는 앞사람이 적은 것이 보이지 않는다
 //  8. 휴대폰처럼 다른 브라우저에서 코드로 여는 검사: 끝내면 상담사 화면이 결과로 넘어간다
+//  9. 학급 검사에 휴대폰 두 대가 함께 답한다: 둘의 답이 모두 상담사 화면에 남는다(backend/app/core/merging.py)
 // 체험판으로 빌드한 화면과 체험판 서버가 있어야 한다. 켜는 법:
 //   frontend에서 npm run build:trial, backend에서 FRONTEND_DIST=../frontend/dist uvicorn vercel_app:app --port 8100 (JWT_SECRET은 .env의 것을 쓴다)
 // 서버리스처럼 서버가 여러 대일 때를 보려면, 포트만 바꿔 서버를 셋 켜고 BASES에 쉼표로 적는다. API 요청을 하나씩 번갈아 다른 서버로 보내는 가장 나쁜 경우를 만든다:
@@ -109,6 +110,27 @@ async function answer(tab, options) {
   return tab.waitFor("!document.querySelector('.take-option') && !!document.querySelector('.take-body .take-text')")
 }
 
+// 2학년 1반의 GAD-7 학급 검사를 열고 세션 코드를 돌려준다
+async function openClass(counselor) {
+  await counselor.go("/assess/class"); await counselor.waitFor("document.querySelectorAll('.class-pick select').length === 2")
+  for (const [index, value] of ["2", "1"].entries()) {
+    await counselor.waitFor(`[...document.querySelectorAll('.class-pick select')[${index}].options].some((one) => one.value === '${value}')`)
+    await counselor.evaluate(`(() => { const el = document.querySelectorAll('.class-pick select')[${index}]; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, '${value}'); el.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  }
+  await counselor.press(`${byText(".class-start .choice-name", "GAD-7")}?.closest('.choice').querySelector('input')`, "GAD-7")
+  await counselor.waitFor("document.querySelector('.class-start button[type=submit]')?.disabled === false")
+  await counselor.press("document.querySelector('.class-start button[type=submit]')", "세션 열기")
+  await counselor.waitFor("location.pathname.startsWith('/class/') && !!document.querySelector('.code-big')")
+  return counselor.evaluate("document.querySelector('.code-big').innerText")
+}
+
+// 학생 기기에서 세션 코드를 넣고, 앞에서 몇째 번호의 자리에 앉는다
+async function sit(device, code, place) {
+  await device.go("/go"); await device.waitFor("!!document.querySelector('.go-code')"); await device.fill(".go-code", code); await device.press(PRIMARY, "시작할게요")
+  await device.waitFor("document.querySelectorAll('.go-number').length > 1", 20000); await device.press(`document.querySelectorAll('.go-number')[${place}]`, `앞에서 ${place + 1}째 번호`)
+  return device.waitFor(`location.pathname === '/take' && ${PRIMARY}?.disabled === false`, 20000)
+}
+
 const seesMemo = `document.querySelector('.memo-list')?.innerText.includes(${JSON.stringify(MEMO)}) ?? false`
 
 try {
@@ -202,7 +224,17 @@ try {
   const told = await desk.waitFor("document.querySelector('.result-total')?.innerText.startsWith('7')", 30000)
   check("다른 브라우저에서 코드로 연 검사를 끝내면 상담사 화면이 총점 7점의 결과로 넘어간다", joined && handed && told, { joined, handed, told, phone: await stranger.evaluate("document.body.innerText.slice(0, 120)"), desk: await desk.evaluate("document.querySelector('.code-status')?.innerText ?? location.pathname") })
 
-  const errors = [...desk.errors, ...beside.errors, ...stranger.errors]
+  // 9. 휴대폰 두 대의 학급 검사
+  const other = (await browser.send("Target.createBrowserContext")).result.browserContextId
+  const second = await connect(`ws://127.0.0.1:${PORT}/devtools/page/${(await browser.send("Target.createTarget", { url: "about:blank", browserContextId: other })).result.targetId}`)
+  const session = await openClass(desk)
+  const seated = await Promise.all([sit(stranger, session, 0), sit(second, session, 1)])
+  const both = seated.every(Boolean) && await Promise.all([answer(stranger, [1, 1, 1, 1, 1, 1, 1]), answer(second, [2, 2, 2, 2, 2, 2, 2])])
+  const scores = "[...document.querySelectorAll('.class-row[data-status=done] .history-score')].map((el) => el.innerText).sort().join()"
+  const kept = await desk.waitFor(`${scores} === '14,7'`, 40000)
+  check("학급 검사에 휴대폰 두 대가 함께 답하면 상담사 화면에 두 명의 점수(7점과 14점)가 모두 남는다", kept, { seated, both, scores: await desk.evaluate(scores), status: await desk.evaluate("document.querySelector('.code-status')?.innerText ?? location.pathname") })
+
+  const errors = [...desk.errors, ...beside.errors, ...stranger.errors, ...second.errors]
   check("화면 오류가 없다", errors.length === 0, errors.slice(0, 3))
   if (SERVERS.length > 1) check(`API 요청이 서버 ${SERVERS.length}대에 고르게 나뉘었다`, Math.min(...sent) > 20, sent)
   console.log(`\n${passed}/${total} checks passed`)
