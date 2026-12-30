@@ -109,7 +109,7 @@ app.add_middleware(ClientIPMiddleware)  # 요청마다 접속지(IP)를 기억 �
 app.add_middleware(restore_mark.RestoreMarkMiddleware)  # 복구 전에 연 화면의 요청은 409 — 응답마다 마지막 복구 시각을 붙인다 (F5-2c)
 
 if TRIAL:
-    app.add_middleware(TrialMiddleware)  # 다음 방문자에게까지 영향을 주는 요청(계정, 서버 설정)은 받지 않는다
+    app.add_middleware(TrialMiddleware)  # 계정과 서버 설정을 바꾸는 요청은 받지 않는다
 
 # CORS 설정 없음 : 화면은 Vite 프록시(/api)를 거쳐 같은 출처로 요청하므로 필요 없음.
 

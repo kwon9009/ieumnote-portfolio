@@ -4,6 +4,12 @@ import { BrowserRouter } from 'react-router'
 import './index.css'
 import App from './App.tsx'
 import ErrorBoundary, { AppTrouble } from './components/ErrorBoundary.tsx'
+import { TRIAL } from './trial.ts'
+import { carryVisitorData } from './visitor.ts'
+
+if (TRIAL) {
+  carryVisitorData()  // 체험판의 서버는 여러 대라, 방문자의 자료를 브라우저가 들고 다닌다. 다른 판의 빌드에는 이 코드가 들어가지 않는다
+}
 
 // 뒤로 가기로 '얼려 둔 페이지'(bfcache)가 되살아나면 새로 불러온다.
 // 그사이 로그아웃했거나 다른 선생님이 로그인했을 수 있어서, 옛 화면을 그대로 보여 주면 안 된다

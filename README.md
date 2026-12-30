@@ -3,7 +3,7 @@
 학교 상담사가 학생 상담과 심리검사를 기록하고 관리하는 웹 앱입니다.
 상담 일정, 상담일지, 심리검사, 위기 알림, 서류 만들기를 한 흐름으로 이었습니다. 한 번 적은 기록이 화면과 채점과 서류에 모두 쓰입니다.
 
-- 체험판: https://ieumnote.cloud (로그인 없이 버튼 하나로 들어갑니다)
+- 체험판: https://ieumnote-portfolio.vercel.app (로그인 없이 버튼 하나로 들어갑니다)
 - 들어 있는 학교, 학생, 상담 기록은 모두 가상입니다.
 
 | 홈 | 학생의 케이스 |
@@ -112,12 +112,12 @@ cd backend
 pytest
 ```
 
-- 서버 테스트 926개: 채점, 권한, 암호화, 백업과 복원, 표 구조 이행, 서류의 내용
+- 서버 테스트 956개: 채점, 권한, 암호화, 백업과 복원, 표 구조 이행, 서류의 내용
 - 화면 검사 16가지: 상담사의 하루를 처음부터 끝까지 눌러 보고, 화면 40개의 넘침과 글자 대비, 인쇄물의 배치를 잽니다. 방법은 [frontend/e2e/README.md](frontend/e2e/README.md)
 
 ## 배포
 
-- 체험판(Vercel): `vercel.json`에 화면과 API가 정해져 있습니다. 저장소를 연결하고 환경변수 `JWT_SECRET` 하나만 넣으면 됩니다. 서버가 켜질 때마다 가상 데이터로 DB를 새로 만들므로 저장한 내용은 잠시 뒤 사라지고, 음성 인식과 AI 도우미는 돌지 않습니다.
+- 체험판(Vercel): `vercel.json`에 화면과 API가 정해져 있습니다. 저장소를 연결하고 환경변수 `JWT_SECRET` 하나만 넣으면 됩니다. 서버가 여러 대 켜지는데 서로 나눠 쓰는 저장소가 없으므로, 방문자마다 가상 데이터가 든 DB를 따로 주고 그 DB를 암호화해 방문자의 브라우저가 들고 다니게 했습니다([visitors.py](backend/app/core/visitors.py), [visitor.ts](frontend/src/visitor.ts)). 음성 인식과 AI 도우미는 돌지 않습니다.
 - 리눅스 서버: [deploy/README.md](deploy/README.md)
 - 상담사 PC에 까는 윈도우 설치 파일: [deploy/windows/README.md](deploy/windows/README.md)
 

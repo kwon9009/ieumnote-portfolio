@@ -1,4 +1,4 @@
-"""체험판 (config.TRIAL, core/trial.py, vercel_app.py): 비밀번호 없이 들어가는 주소는 체험판에만 있고, 다음 방문자에게까지 영향을 주는 요청은 받지 않으며,
+"""체험판 (config.TRIAL, core/trial.py, vercel_app.py): 비밀번호 없이 들어가는 주소는 체험판에만 있고, 계정과 서버 설정을 바꾸는 요청은 받지 않으며,
 서버리스에서 켜질 수 있다(임시 폴더 밖에 쓰지 않고, 음성 인식 패키지 없이, 켜질 때마다 같은 자료로)."""
 import json
 import os

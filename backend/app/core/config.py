@@ -49,7 +49,7 @@ if APP_ENV not in ("dev", "demo", "prod"):
     raise RuntimeError(f"APP_ENV는 dev, demo, prod 중 하나여야 합니다: {APP_ENV}")
 DOCS_ENABLED = APP_ENV == "dev"
 
-# 체험판: 포트폴리오를 보는 누구나 비밀번호 없이 들어와 눌러 보는 판(backend/vercel_app.py). 가상 자료만 있고, 서버가 꺼지면 입력한 내용도 사라진다.
+# 체험판: 포트폴리오를 보는 누구나 비밀번호 없이 들어와 눌러 보는 판(backend/vercel_app.py). 가상 자료만 있고, 방문자가 입력한 내용은 그 사람의 브라우저가 들고 다닌다(core/visitors.py).
 # 들어가는 주소는 routers/auth.enter_trial, 받지 않는 요청은 core/trial.py
 TRIAL = os.getenv("TRIAL", "") == "1"
 if TRIAL and APP_ENV != "demo":

@@ -234,7 +234,7 @@ export async function login(email: string, password: string): Promise<void> {
 }
 
 // 체험판 들어가기 (trial.ts): 비밀번호 없이 가상 상담사의 토큰을 받는다. 체험판이 아닌 서버에는 없는 주소다(404).
-// 꺼져 있던 서버를 깨우는 요청을 먼저 하나만 보내고 그 답을 기다린다: 여러 요청이 한꺼번에 가면 서버가 여럿 켜져, 한쪽에 적은 내용이 다른 쪽에서 보이지 않을 수 있다
+// 꺼져 있던 서버를 깨우는 요청을 먼저 하나만 보내고 그 답을 기다린다
 let waking: Promise<void> | null = null
 
 export function wakeServer(): Promise<void> {

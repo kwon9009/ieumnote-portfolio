@@ -1,6 +1,6 @@
 """seed 안전장치 (P5-1): 설치형(prod) DB는 비우지 않고, demo · prod에선 기본 데모 비밀번호를 거부한다 — 표를 건드리기 전에 멈춘다.
 측정용 가상 학생 --bulk (F4-1): 개발 PC에서만, 빈 자리에만, 같은 수면 같은 데이터, 홈의 띠 · 오늘은 데모 그대로."""
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from sqlalchemy.orm import sessionmaker
@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from app import seed
 from app.core.clock import now_kst
 from app.database import Base, make_engine
-from app.models import AssessmentRun, Counselor, RiskAlert, ScheduleItem, Student
+from app.models import AssessmentRun, Counselor, RiskAlert, ScheduleItem, SessionNote, Student
 from app.services.builtin_assessments import sync_builtin_assessments
 
 
@@ -68,6 +68,25 @@ def test_bulk_school_fills_empty_seats_and_keeps_the_demo_home(client, login_as,
     assert {alert.source for alert in db.query(RiskAlert).filter(RiskAlert.acknowledged_at.is_(None))} == {"crisis_item_skipped"}
     assert max(run.started_at.date() for run in db.query(AssessmentRun)) <= today - timedelta(days=3)
     assert min(item.starts_at.date() for item in db.query(ScheduleItem)) >= today + timedelta(days=2)
+
+
+@pytest.mark.parametrize("clock", ["00:05", "09:11", "09:12", "18:00"])
+def test_nothing_in_the_sample_happened_in_the_future(tmp_path, monkeypatch, clock):
+    """체험판은 서버가 켜지는 때마다 자료를 채운다(vercel_app.py). 새벽에 채워도 아직 오지 않은 시각의 검사와 알림이 없고, 홈의 위기 띠에 뜰 알림은 늘 하나 있다"""
+    moment = datetime.fromisoformat(f"2026-12-30 {clock}")
+    engine = make_engine(f"sqlite:///{tmp_path / 'seed.db'}")
+    Base.metadata.create_all(bind=engine)
+    monkeypatch.setattr(seed, "SessionLocal", sessionmaker(bind=engine))
+    monkeypatch.setattr(seed, "APP_ENV", "demo")
+    monkeypatch.setattr(seed, "DEMO_PASSWORD", "something-else")
+    monkeypatch.setattr(seed, "now_kst", lambda: moment)
+    seed.run()
+    with sessionmaker(bind=engine)() as db:
+        assert max(run.finished_at for run in db.query(AssessmentRun)) <= moment
+        assert max(alert.created_at for alert in db.query(RiskAlert)) <= moment
+        assert max(note.held_at for note in db.query(SessionNote)) <= moment
+        assert db.query(RiskAlert).filter(RiskAlert.acknowledged_at.is_(None)).count() == 1
+    engine.dispose()
 
 
 def bulk_rows(path) -> list[tuple]:
