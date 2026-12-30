@@ -16,9 +16,14 @@ import ToastProvider from "./Toast"
 
 const POLL_MS = 20_000 // 새 알림을 몇 초마다 묻나 — 설치형 PC 한 대면 폴링으로 충분. 사이드바가 묻는다(F2) — 어느 화면에서든 수가 보이게
 const NAV_KEY = "ieumnote.nav" // 사이드바를 접어 둔 채인가 — 이 브라우저에 기억한다 (결정 69)
+const PHONE = "(max-width: 600px)" // 휴대폰 크기: 펼친 메뉴가 내용 위에 뜬다(index.css의 휴대폰 구역과 같은 폭)
 
 // 사이드바를 펼친 채 시작할까: 전에 고른 것이 있으면 그대로, 없으면 PC(1200px 이상)는 펼치고 태블릿은 접는다
+// 휴대폰에서는 펼친 메뉴가 내용을 덮으므로 기억한 것과 관계없이 접고 시작한다
 function initialNavOpen(): boolean {
+    if (window.matchMedia(PHONE).matches) {
+        return false
+    }
     try {
         const saved = localStorage.getItem(NAV_KEY)
         if (saved === "open" || saved === "closed") {
@@ -140,6 +145,8 @@ function AppLayout() {
     function leaveGuard(event: MouseEvent<HTMLAnchorElement>) {
         if (!confirmLeave()) {
             event.preventDefault()
+        } else if (window.matchMedia(PHONE).matches) {
+            setNavOpen(false) // 갈 곳을 고르면 내용을 덮던 메뉴를 걷는다
         }
     }
 

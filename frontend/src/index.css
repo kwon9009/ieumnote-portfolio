@@ -2222,9 +2222,10 @@ a.history-row:hover,
   font-size: calc(14px + var(--type-up));
 }
 
-/* 한 줄: 문항 글 + 보기 칸들 + 빈칸. 칸 수는 검사마다 달라서 화면 코드가 style로 정한다 */
+/* 한 줄: 문항 글 + 보기 칸들 + 무응답. 칸 수(--cells)는 검사마다 달라서 화면 코드가 style로 정한다 */
 .paper-row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(var(--cells), 72px);
   gap: 0 4px;
   align-items: center;
   padding: 2px 6px;
@@ -3044,7 +3045,7 @@ a.history-row:hover,
   color: var(--ink-muted);
 }
 
-.note-minutes-own {
+.note-form .note-minutes-own {
   display: inline-flex;
   flex-direction: row;
   align-items: center;
@@ -3129,7 +3130,7 @@ a.history-row:hover,
 }
 
 .calendar-scroll {
-  overflow-x: auto;  /* 좁은 창이면 가로로 민다 — 상담실 PC 전제라 모바일 전용 모양은 두지 않는다 */
+  overflow-x: auto;  /* 좁은 창이면 가로로 민다. 휴대폰 폭의 규칙은 '화면 전체 손질' 끝의 휴대폰 구역에 있다 */
 }
 
 .calendar-grid {
@@ -4417,6 +4418,10 @@ p.assess-sheet {
   color: var(--ink-soft);
 }
 
+.export-values a {
+  white-space: nowrap;
+}
+
 .export-actions {
   display: flex;
   flex-wrap: wrap;
@@ -5280,6 +5285,15 @@ p.assess-sheet {
   color: var(--ink);
 }
 
+/* 글 없이 선 체크 (2026-12-30): 표나 줄 안의 체크는 이름표 상자로 감싼다. 손가락으로 누르는 기기에서는 이 상자가 40px이 된다(아래 pointer: coarse) */
+.check-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
 .editor-line {
   display: flex;
   flex-wrap: wrap;
@@ -5361,7 +5375,7 @@ p.assess-sheet {
     grid-template-columns: auto 1fr auto;
   }
 
-  .editor-field > input[type="checkbox"],
+  .editor-field > .check-cell,
   .editor-field .editor-label,
   .editor-field .editor-move {
     grid-row: 1;
@@ -5405,8 +5419,8 @@ p.assess-sheet {
   margin: 0 0 12px;
 }
 
-.transcript-page .registry-block {  /* 올리기 · 직접 입력 · 상태 칸은 등록기의 묶음 모양 그대로 */
-  margin-top: 12px;
+.app-main .transcript-page .registry-block {  /* 올리기 · 직접 입력 · 상태 칸은 등록기의 묶음 모양 그대로. 사이도 등록기와 같은 16px이다(전에는 뒤의 공통 규칙이 여백을 지워 상자가 서로 붙어 있었다) */
+  margin-top: 16px;
 }
 
 .transcript-upload {
@@ -6005,7 +6019,7 @@ p.assess-sheet {
 .drawing-slot-empty {
   padding: 8px;
   font-size: calc(13.5px + var(--type-up));
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   text-align: center;
 }
 
@@ -7471,6 +7485,7 @@ p.assess-sheet {
   /* 19. 로그인과 잠금: 옅은 바탕 가운데에 흰 카드 */
   .login-page {
     box-sizing: border-box;
+    width: calc(100% - 32px);  /* 창이 카드보다 좁은 휴대폰에서도 양옆에 바탕이 보이게 */
     max-width: 420px;
     margin: 12vh auto 0;
     padding: 32px 36px 36px;
@@ -8132,6 +8147,14 @@ p.assess-sheet {
   }
 }
 
+/* 학생 화면의 두 상자(상담일지, 검사 이력)가 위아래로 쌓이는 폭(태블릿 세로, 휴대폰): 다른 화면의 상자들처럼 사이를 띄운다 */
+@media screen and (max-width: 999px) {
+  .case-side,
+  .case:not(.case-wide) > .history {
+    margin-top: var(--gap);
+  }
+}
+
 /* 좁은 화면(태블릿 세로)의 학생 목록: 아주 긴 이름이 표를 화면 밖으로 밀지 않게 더 일찍 꺾는다 (F22-f) */
 @media screen and (max-width: 1099px) {
   .app-main .student-table .student-name a {
@@ -8358,7 +8381,23 @@ p.assess-sheet {
   }
 
   .app-main :is(.case, .result, .register, .paper, .code-page, .assess-start-head, .transcript-page) > .link-button:first-child {
+    display: inline-block;  /* 학급 검사 화면은 버튼이 아니라 링크라 글줄 높이가 빠져 36px이었다 */
     padding: 10px 4px;
+  }
+
+  .app-main .paper-cell {  /* 종이 응답 입력의 보기 칸: 38px이던 것 */
+    align-items: center;
+    min-height: 44px;
+    padding-block: 0;
+  }
+
+  .app-main .check-cell {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .app-main .drawing-choices label {
+    min-height: 40px;
   }
 
   /* 글 속의 링크: 새 글꼴은 글자 상자가 낮아서 위아래 여백을 2px 더 준다(40px 이상) */
@@ -8410,6 +8449,323 @@ p.assess-sheet {
 @media screen and (prefers-reduced-motion: reduce) {
   .toast {
     animation: none;
+  }
+}
+
+/* 휴대폰 크기 (2026-12-30): 상담사 화면은 상담실 PC와 태블릿에 맞춰 만들었다. 체험판의 주소는 휴대폰으로 여는 사람도 많아서,
+   폭 600px 아래에서도 화면이 옆으로 밀리지 않고 쓸 수 있게 한다. 이 폭에서만 켜지므로 PC와 태블릿은 전과 같다. 학생이 보는 검사 화면은 전부터 휴대폰에 맞춰 두었다(.take-*).
+   - 접힌 메뉴와 여백의 폭을 줄인다. 펼친 메뉴는 내용을 밀지 않고 그 위에 뜨며, 갈 곳을 고르면 접힌다(AppLayout.tsx).
+   - 입력창과 버튼은 제 상자 안에 선다. 한 줄에 다 못 서면 줄을 바꾼다.
+   - 열이 많은 표는 억지로 줄이지 않고 표만 옆으로 민다. WCAG 2.2의 1.4.10(Reflow)이 표를 예외로 두었고("data tables"), 방법은 GitHub Primer의 markdown-body table과 같다(display: block, overflow: auto)
+   - 칸이 여럿인 줄(검사 이력, 문항별 응답, 준비 중인 기능)은 글이 긴 칸이 한 줄을 다 쓴다 */
+@media screen and (max-width: 600px) {
+  .app-shell,
+  .app-shell[data-nav="closed"] {
+    --nav-w: 52px;
+    --pad: 16px;
+  }
+
+  .app-shell[data-nav="closed"] .app-header {
+    padding-inline: 6px;
+  }
+
+  .app-shell[data-nav="open"] .app-header {
+    position: fixed;
+    left: 0;
+    width: 232px;
+    box-shadow: 0 14px 36px rgb(0 0 0 / 0.18);
+  }
+
+  .app-shell[data-nav="open"] .app-main {
+    margin-left: var(--nav-w);
+  }
+
+  .app-main {
+    padding: 12px;
+  }
+
+  .modal-backdrop {
+    padding: 12px 12px 12px calc(var(--nav-w) + 12px);
+  }
+
+  /* 휴대폰 브라우저의 주소창은 보였다 숨었다 한다. 100vh는 주소창이 숨었을 때의 높이라, 주소창이 보이는 동안 메뉴 맨 아래의 버튼과 창의 아래쪽이 가린다.
+     그래서 지금 보이는 높이(dvh)에 맞춘다 (https://web.dev/blog/viewport-units) */
+  .app-header {
+    height: 100dvh;
+  }
+
+  .modal,
+  .header-panel {
+    max-height: calc(100dvh - 24px);
+  }
+
+  /* 입력창과 버튼. 글자가 16px보다 작은 입력창을 누르면 아이폰의 사파리가 화면을 확대한다 (https://css-tricks.com/16px-or-larger-text-prevents-ios-form-zoom/) */
+  :is(.app-main, .relogin-backdrop, .login-page) :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select),
+  .app-main textarea,
+  .take-note,
+  .take-password {
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  .app-main input[type="file"] {
+    max-width: 100%;
+  }
+
+  .app-main :is(.note-form, .registry-form, .settings-fields) label {
+    min-width: 0;  /* 이름표 상자가 입력창의 기본 폭보다 좁아질 수 있게 */
+  }
+
+  .app-main :is(.note-kind, .period-buttons, .dash-label, .students-tabs) {
+    flex-wrap: wrap;
+  }
+
+  .app-main .note-kind {
+    row-gap: 0;
+  }
+
+  .app-main input:is([type="date"], [type="datetime-local"], [type="time"]) {
+    padding-inline: 8px;
+  }
+
+  .app-main .export-tabs .chip {
+    padding-inline: 8px;
+  }
+
+  .app-main .class-pick label {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .app-main .class-pick select {
+    min-width: 0;
+  }
+
+  .export-period :is(.export-period-set, .export-custom) {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  /* 기간의 두 날짜는 한 줄에 서고, 폭이 모자라면(360px쯤) 두 줄이 된다. 날짜가 잘려 보이지 않게 124px보다 좁아지지 않는다 */
+  .export-period .export-custom {
+    flex-wrap: wrap;
+  }
+
+  .app-main .export-period input[type="date"] {
+    flex: 1 1 124px;
+    min-width: 124px;
+    padding-inline: 6px;
+    font-size: 15px;
+  }
+
+  .external-grid {
+    row-gap: 14px;
+  }
+
+  .settings-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings .period-item {
+    grid-template-columns: 56px minmax(0, 150px);
+  }
+
+  .calendar-head {
+    gap: 4px;
+  }
+
+  .calendar-head h2 {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 18px;
+    white-space: nowrap;
+  }
+
+  .calendar-head .calendar-arrow {
+    flex: none;
+    width: 40px;
+  }
+
+  .registry-prorate,
+  .registry-prorate label {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .registry-prorate input:not([type="number"]) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* 양식 수정: 첫 줄에 표시와 항목명, 그 아래 줄에 위와 아래 */
+  .editor-field,
+  .form-editor[data-over="true"] .editor-field {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .editor-field .editor-label {
+    min-width: 0;
+  }
+
+  .editor-field .editor-move {
+    grid-area: 2 / 2;
+  }
+
+  .editor-field .editor-about {
+    grid-row: 3;
+  }
+
+  .editor-field .editor-over {
+    grid-row: 4;
+  }
+
+  .registry-option {
+    align-self: stretch;
+  }
+
+  .registry-option-label {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
+  /* 표 */
+  .app-main :is(.student-table, .export-table, .settings-accounts table) {
+    display: block;
+    overflow-x: auto;
+  }
+
+  .app-main .settings-accounts td {
+    white-space: nowrap;
+  }
+
+  .registry-items {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .registry-item-text {
+    min-width: 200px;
+  }
+
+  .app-main .registry-table td:is(:nth-child(1), :nth-child(4)),
+  .app-main .export-table td:is(:nth-child(4), :nth-child(6)) {
+    min-width: 150px;
+  }
+
+  .ledger-sheet .form-table {
+    min-width: 720px;
+  }
+
+  /* 서류의 미리보기: 종이의 모양을 지키고 서류만 옆으로 민다 */
+  .doc-sheet {
+    padding: 16px 12px;
+    overflow-x: auto;
+  }
+
+  .drawing-form {
+    overflow-x: auto;
+  }
+
+  .doc-sheet > *,
+  .drawing-form > :is(.doc-title, .form-table) {
+    min-width: 440px;
+  }
+
+  /* 종이 응답 입력: 문항 글이 한 줄을 다 쓰고 보기는 그 아래에 같은 폭으로 선다. 보기의 이름은 굴려도 맨 위에 남는다. 키보드 안내는 보이지 않는다 */
+  .paper-hint {
+    display: none;
+  }
+
+  .paper-row {
+    grid-template-columns: repeat(var(--cells), minmax(0, 1fr));
+  }
+
+  .paper-text {
+    grid-column: 1 / -1;
+  }
+
+  .paper-row-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    align-items: start;
+    padding-top: 8px;
+    background: #fff;
+  }
+
+  .paper-row-head > :first-child {
+    display: none;
+  }
+
+  .paper-actions {
+    flex-wrap: wrap;
+  }
+
+  .paper-actions > .muted {
+    flex: 1 1 100%;
+  }
+
+  /* 코드 화면과 학급 검사의 현황 */
+  .code-big {
+    font-size: calc(46px + var(--type-up));
+    letter-spacing: 4px;
+    white-space: nowrap;
+  }
+
+  .class-row {
+    grid-template-columns: 28px 62px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 8px;
+  }
+
+  /* 칸이 여럿인 줄 */
+  .history-row {
+    grid-template-columns: 60px minmax(5.8em, 1.2fr) minmax(0, 1fr);
+  }
+
+  .history-row > :nth-child(4) {
+    grid-column: 2 / -1;
+  }
+
+  .history-head > :nth-child(4) {
+    display: none;
+  }
+
+  .external-saved .history-head {
+    display: none;
+  }
+
+  .external-saved .history-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .external-saved .history-row > :nth-child(n + 2) {
+    grid-column: 1 / -1;
+  }
+
+  .external-saved .history-row > :nth-child(5) {  /* '수정'은 학생 줄의 끝에 */
+    grid-area: 1 / 2;
+  }
+
+  .result-row,
+  .result-items-block[data-scoring="category"] .result-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 14px;
+  }
+
+  .result-row > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .planned-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .planned-line {
+    order: 1;
+    grid-column: 1 / -1;
   }
 }
 /* 화면 전체 손질 (F22-e) 끝 */

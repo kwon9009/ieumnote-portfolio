@@ -19,7 +19,7 @@
 | `icons.mjs` | 아이콘과 이름표, 알림 배지, 달력의 공휴일, 학생을 부르는 글의 순서 |
 | `tiers.mjs` | 버튼의 세 단계 모양(채움, 테두리, 글자만). TypeScript 파서로 소스의 모든 버튼을 봅니다 |
 | `wide.mjs` | 창 폭 1280px부터 3440px까지 열 가지에서 화면이 남는 곳 없이 차는지 |
-| `audit.mjs` | 화면 40개를 돌며 가로 넘침, 글자 대비 4.5:1, 어색하게 꺾인 글, 누르는 곳의 크기를 잽니다 |
+| `audit.mjs` | 화면 46개(휴대폰 크기에서는 47개)를 돌며 가로 넘침, 제 상자 밖으로 나간 입력창과 버튼, 맞닿은 상자, 글자 대비 4.5:1, 어색하게 꺾인 글, 누르는 곳의 크기를 잽니다 |
 | `trial.mjs` | 체험판: 비밀번호 없이 들어와 써 보는 길. 요청이 여러 서버로 흩어져도 적은 것이 남는지, 다른 방문자에게 보이지 않는지 |
 | `heavy.mjs` | 대량 데이터 넣기(상담일지 60건, 일정 189건, 긴 글 등). 넣은 뒤 `audit.mjs`와 `print.mjs`를 돌립니다 |
 | `density.mjs` | 학생 600명일 때의 화면 높이, 응답 시간, 입력 지연을 잽니다 |
@@ -38,7 +38,7 @@ node e2e/take.mjs
 ```
 
 - `icons.mjs`, `print.mjs`, `scenario.mjs`는 확인하지 않은 위기 알림이 있어야 하므로 가상 데이터를 막 채웠을 때 이 순서로 먼저 돌립니다. 나머지는 여러 번 돌려도 됩니다.
-- `audit.mjs`는 태블릿 크기로도 돌립니다. PowerShell에서는 `$env:WIDTH="820"; $env:HEIGHT="1180"; $env:TOUCH="1"; node e2e/audit.mjs`
+- `audit.mjs`는 태블릿과 휴대폰 크기로도 돌립니다. PowerShell에서 태블릿은 `$env:WIDTH="820"; $env:HEIGHT="1180"; $env:TOUCH="1"; node e2e/audit.mjs`, 휴대폰은 `$env:WIDTH="390"; $env:HEIGHT="844"; $env:TOUCH="1"; node e2e/audit.mjs`
 - `trial.mjs`는 체험판 화면과 서버가 따로 있어야 합니다. 서버를 둘 켜고 `BASES`에 두 주소를 적으면 요청을 번갈아 보냅니다. 켜는 법은 파일 첫머리에 적었습니다.
 
 환경변수
@@ -58,7 +58,7 @@ node e2e/take.mjs
 
 1. `backend` 폴더에서 `python -m app.seed --bulk 600` (전교생 규모)
 2. 서버 둘을 켜고 `frontend` 폴더에서 `$env:HEAVY_OK="1"; node e2e/heavy.mjs`
-3. `audit.mjs`를 PC 크기와 태블릿 크기로, 이어서 `print.mjs`를 돌립니다.
+3. `audit.mjs`를 PC, 태블릿, 휴대폰 크기로, 이어서 `print.mjs`를 돌립니다.
 4. 끝나면 `python -m app.seed`로 되돌립니다.
 
 `BASE`가 이 PC의 주소가 아니거나 `HEAVY_OK=1`이 없으면 넣지 않습니다.

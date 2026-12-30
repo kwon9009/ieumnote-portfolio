@@ -93,7 +93,7 @@ function FormEditor({ form, onChange, onClose }: Props) {
               const source = field.source !== null ? form.sources[field.source] : undefined
               return (
                 <li key={`${group.key}-${i}`} className="editor-field" data-hidden={!field.show}>
-                  <input type="checkbox" checked={field.show} aria-label="표시" onChange={(e) => edit(g, i, { show: e.target.checked })} />
+                  <label className="check-cell"><input type="checkbox" checked={field.show} aria-label="표시" onChange={(e) => edit(g, i, { show: e.target.checked })} /></label>
                   <input className="editor-label" value={field.label} maxLength={60} aria-label="항목명" onChange={(e) => edit(g, i, { label: e.target.value })} />
                   <span className="muted editor-about">{source === undefined ? "직접 입력" : source.label !== field.label ? `(${source.label})` : ""}</span>
                   {hasOver && <input className="editor-over" value={field.over ?? ""} maxLength={40} placeholder="상위 항목" aria-label="상위 항목" onChange={(e) => edit(g, i, { over: e.target.value || null })} />}

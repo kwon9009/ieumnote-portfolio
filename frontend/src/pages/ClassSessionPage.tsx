@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router"
 
 import { ApiError, closeClassSession, getClassSession } from "../api"
+import KeepWords from "../components/KeepWords"
 import type { SessionOut, SessionRow } from "../types"
 
 const POLL_MS = 5000 // 출석번호별 진행 — 이 간격으로 묻는다
@@ -72,7 +73,7 @@ function ClassSessionPage() {
       {/* '돌아가기'는 제목 줄 위에 (F22-e) */}
       <Link to="/assess/class" className="link-button">← 학급 검사로</Link>
       <div className="paper-head">
-        <h2>{session.label} {session.assessment_name} 학급 실시</h2>
+        <h2>{session.label} <KeepWords text={session.assessment_name} /> 학급 실시</h2>
       </div>
       <p className="code-step">학생 PC에서 <b className="code-address">{window.location.origin}/go</b> 를 열고 이 코드를 친 뒤 자기 출석번호를 고릅니다.</p>
       <div className="code-big" aria-label={`세션 코드 ${session.code}`}>{session.code.slice(0, 3)} {session.code.slice(3)}</div>

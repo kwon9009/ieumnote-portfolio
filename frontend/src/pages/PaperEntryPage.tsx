@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react"
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 
 import { ApiError, deleteRun, getRun, getRunForm, saveAnswer, saveGate, scanSheet, submitRun } from "../api"
 import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, useGoBack } from "../back"
+import KeepWords from "../components/KeepWords"
 import StudentLabel from "../components/StudentLabel"
 import { dateText } from "../format"
 import { fitSheetPhoto } from "../image"
@@ -99,7 +100,7 @@ function PaperEntryPage() {
     ? `아직 입력하지 않은 문항: ${[...(gateMissing ? ["첫 질문"] : []), ...missing.map((item) => `${item.no}번`)].join(", ")}`
     : ""
   const firstEmpty = form.items.findIndex((item) => entries[item.no] === undefined) // 처음 열 때 초점을 둘 줄
-  const columns = `minmax(0, 1fr) repeat(${form.options.length + 1}, 72px)` // 문항 글 + 보기마다 한 칸 + 빈칸
+  const cells = { "--cells": form.options.length + 1 } as CSSProperties // 보기마다 한 칸 + 무응답 한 칸. 칸의 폭은 index.css가 정한다(휴대폰에서는 문항 글 아래에 선다)
   // 면담형 검사 (F23-a): 문항마다 보기가 다르거나 덧붙여 적는 말이 있다. 표 대신 문항마다 보기를 줄로 늘어놓는다
   const interview = form.items.some((item) => item.options != null || item.followup != null) // != null : 칸이 없는 것과 null을 함께 거른다 (F23-h)
   const followed = (item: RunForm["items"][number]) => { const entry = entries[item.no]; return item.followup != null && typeof entry === "number" && item.followup.values.includes(entry) }
@@ -284,7 +285,7 @@ function PaperEntryPage() {
       <button type="button" className="link-button" onClick={() => goBack()}>← 돌아가기</button>
       <div className="paper-head">
         <h2>
-          <span className="result-student"><StudentLabel student={run.student} /></span> {run.assessment.name} {interview ? "응답 입력" : "종이 응답 입력"}
+          <span className="result-student"><StudentLabel student={run.student} /></span> <KeepWords text={run.assessment.name} /> {interview ? "응답 입력" : "종이 응답 입력"}
         </h2>
         {/* 실시일(학생이 종이에 답한 날, 4-2-b)은 본문 크기로 — 몰아서 입력할 때 날짜가 잘못 들어간 걸 여기서 알아채게 */}
         <span className="paper-date">실시일 {dateText(run.started_at)}</span>
@@ -313,7 +314,7 @@ function PaperEntryPage() {
       <div className="paper-entry">
       {interview ? <>{gateField}{open && interviewItems}</> : <>
       {/* 머리글: 위 줄은 누를 키(이끼색), 아래 줄은 보기 이름 */}
-      <div className="paper-row paper-row-head" style={{ gridTemplateColumns: columns }}>
+      <div className="paper-row paper-row-head" style={cells}>
         <span>문항</span>
         {form.options.map((option) => (
           <span key={option.value}><b className="paper-key">{option.value}</b>{option.label}</span>
@@ -330,7 +331,7 @@ function PaperEntryPage() {
             aria-labelledby={`paper-item-${item.no}`}
             className="paper-row"
             data-scan={scanStatus[item.no]}
-            style={{ gridTemplateColumns: columns }}
+            style={cells}
             ref={(element) => { rowRefs.current[index] = element }}
             onKeyDown={(event) => handleKey(event, index, item.no)}
           >

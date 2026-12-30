@@ -5,6 +5,7 @@ import { ackAlert, ApiError, deleteRun, getRun } from "../api"
 import { CASE, CLASS_SESSION, HOME, SCHEDULE, STUDENT, useGoBack } from "../back"
 import { DocEndRow } from "../components/DocSigns"
 import DocTitle from "../components/DocTitle"
+import KeepWords from "../components/KeepWords"
 import { RecordColumns, form4When } from "../components/RecordExport"
 import StudentLabel from "../components/StudentLabel"
 import { clockText, dateText, seatText, timeText, todayISO, weekdayText } from "../format"
@@ -307,7 +308,7 @@ function RunResultPage() {
           <Link className="result-student" to={detail.student.case_id !== null ? `/cases/${detail.student.case_id}` : `/students/${detail.student.id}`}>
             <StudentLabel student={detail.student} />
           </Link>{" "}
-          {detail.assessment.name} 결과
+          <KeepWords text={detail.assessment.name} /> 결과
         </h2>
         <span className="result-when">
           {dateText(detail.started_at)} {MODE_LABEL[detail.mode]}{whenText && `, ${whenText}`}

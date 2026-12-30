@@ -10,6 +10,7 @@ import type { DrawingRecord, ExternalResult, PrintSpan, RunSummary, StudentRuns 
 import DocSigns, { DocEndRow } from "./DocSigns"
 import DrawingRecordForm from "./DrawingRecordForm"
 import ExternalResultForm from "./ExternalResultForm"
+import KeepWords from "./KeepWords"
 import Modal from "./Modal"
 import Pager from "./Pager"
 import TrendChart from "./TrendChart"
@@ -74,7 +75,7 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
             <Link key={row.key} to={`/runs/${row.run.id}`} className="history-row">
               <span>{dateText(row.run.started_at, todayISO())}</span>
               {/* 긴 검사 이름은 두 줄까지만 보이고 전체는 마우스를 올리면 뜬다. 칸의 폭은 줄마다 같다 (F22-f) */}
-              <span><span className="history-name" title={row.run.assessment.name}>{row.run.assessment.name}</span></span>
+              <span><span className="history-name" title={row.run.assessment.name}><KeepWords text={row.run.assessment.name} /></span></span>
               <span><ScoreText run={row.run} /></span>
               <span className="history-note"><RunNote run={row.run} /></span>
             </Link>
@@ -82,7 +83,7 @@ export function RunTable({ runs, external = [], drawings = [], studentId, onChan
             // 외부 검사의 줄: 링크가 아니라 고치기 창을 여는 줄 — 인쇄엔 글만 남는다
             <div key={row.key} role="button" tabIndex={0} className="history-row history-external" onClick={() => setEditing(row.external ?? null)} onKeyDown={(event) => openOnKey(event, () => setEditing(row.external ?? null))}>
               <span>{dateText(row.external.administered_on, todayISO())}</span>
-              <span><span className="history-name" title={row.external.test_name}>{row.external.test_name}</span> <span className="history-tag">외부</span></span>
+              <span><span className="history-name" title={row.external.test_name}><KeepWords text={row.external.test_name} /></span> <span className="history-tag">외부</span></span>
               <span>{scorePreview(row.external)}</span>
               <span className="history-note">{row.external.agency && <span>{row.external.agency}</span>}</span>
             </div>

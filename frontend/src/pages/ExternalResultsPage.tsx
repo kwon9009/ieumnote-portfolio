@@ -3,6 +3,7 @@ import { Link } from "react-router"
 
 import { ApiError, getRoster } from "../api"
 import ExternalResultForm from "../components/ExternalResultForm"
+import KeepWords from "../components/KeepWords"
 import Modal from "../components/Modal"
 import StudentLabel from "../components/StudentLabel"
 import StudentSearch from "../components/StudentSearch"
@@ -88,7 +89,7 @@ function ExternalResultsPage() {
               {saved.map((row) => (
                 <div key={row.result.id} className="history-row">
                   <span><Link to={`/students/${row.student.id}`}><StudentLabel student={row.student} /></Link></span>
-                  <span><span className="history-name" title={row.result.test_name}>{row.result.test_name}</span></span>
+                  <span><span className="history-name" title={row.result.test_name}><KeepWords text={row.result.test_name} /></span></span>
                   <span>{scorePreview(row.result)}</span>
                   <span className="history-note">{[dateText(row.result.administered_on, todayISO()), row.result.agency].filter(Boolean).join(", ")}</span>
                   <span><button type="button" className="line-button" onClick={() => setEditing(row)}>수정</button></span>

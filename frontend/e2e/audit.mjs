@@ -2,14 +2,16 @@
 // 화면마다 본문이 시작하는 자리, 가로 넘침, 글자 대비(WCAG 4.5:1), 글자가 어색하게 꺾인 곳, 손가락 기기에서 누르는 곳의 크기를 재고, 기준에 못 미치면 종료 코드 1.
 // AXE에 axe.min.js 경로를 주면 접근성 규칙(axe-core)도 함께 돌려 목록만 보여 준다(저장소에는 넣지 않았다. 받는 곳은 README).
 // 읽기만 한다: 창과 양식을 열어 보지만 저장은 누르지 않는다. seed 직후의 DB가 기준이다(2-1-07 학생의 케이스와 검사 결과를 연다).
-// 하나만 다르다 (F23-i): 학생 검사 화면을 재려면 실시가 있어야 해서, 이 PC의 개발 서버에서는 실시 하나를 만들어 열고 다 잰 뒤 지운다. 다른 주소(시연 서버)에서는 그 화면을 건너뛴다.
+// 하나만 다르다 (F23-i): 검사 화면을 재려면 실시가 있어야 해서, 이 PC의 개발 서버에서는 실시 둘(종이와 화면)을 만들어 열고 다 잰 뒤 지운다. 학급 실시도 하나 열어 보고 닫는다(닫은 줄 하나가 남는다).
+// 다른 주소(시연 서버)에서는 그 화면들을 건너뛴다.
+// 휴대폰 크기(WIDTH=390, 2026-12-30)에서는 펼친 메뉴도 잰다. 이 크기에서만 메뉴가 내용 위에 뜨고, 갈 곳을 고르면 접힌다.
 import { spawn } from "node:child_process"
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 const PORT = 9368, BASE = process.env.BASE || "http://localhost:5173"
 const PROFILE = resolve(process.env.PROFILE || "e2e/profiles/audit"), OUT = resolve(process.env.OUT || "e2e/out") // 절대 경로로 바꿔 넘긴다. 상대 경로면 Edge가 뜨자마자 꺼진다
-const WIDTH = Number(process.env.WIDTH || 1440), HEIGHT = Number(process.env.HEIGHT || 900) // PC 1440, 넓은 모니터 1920, 태블릿 세로 820
+const WIDTH = Number(process.env.WIDTH || 1440), HEIGHT = Number(process.env.HEIGHT || 900) // PC 1440, 넓은 모니터 1920, 태블릿 세로 820, 휴대폰 390
 const TOUCH = process.env.TOUCH === "1" // 손가락 기기 환경: 버튼과 입력창이 커지는 규칙(pointer: coarse)이 켜진다. WIDTH=820과 함께 쓴다
 const MIN = Number(process.env.MIN || 40) // 누르는 곳의 최소 크기(px). 터치 환경에서만 판정한다(결정 99)
 const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!" // seed 계정 비밀번호
@@ -35,7 +37,7 @@ const MEASURE = `(() => {
   const seen = (el) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0 }
   const short = (text) => text.trim().split(String.fromCharCode(10)).join(' ').slice(0, 18)
   const doc = document.documentElement, root = document.querySelector('.app-main > :not(.app-notices)')
-  const out = { x: root ? Math.round(root.getBoundingClientRect().left) : null, overflowX: doc.scrollWidth - doc.clientWidth, contrast: [], small: [], broken: [] }
+  const out = { x: root ? Math.round(root.getBoundingClientRect().left) : null, overflowX: doc.scrollWidth - doc.clientWidth, contrast: [], small: [], broken: [], outside: [], glued: [] }
   const parse = (c) => { const m = c.match(/rgba?[(]([^)]+)[)]/); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 } }
   const mix = (top, base) => ({ r: top.r * top.a + base.r * (1 - top.a), g: top.g * top.a + base.g * (1 - top.a), b: top.b * top.a + base.b * (1 - top.a), a: 1 })
   const bgOf = (el) => { const layers = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break } } let base = { r: 255, g: 255, b: 255, a: 1 }; for (const c of layers.reverse()) base = mix(c, base); return base }
@@ -71,6 +73,39 @@ const MEASURE = `(() => {
       if (a && b && b.top - a.top > a.height * 0.6) { out.broken.push('붙임표에서 갈림: ' + short(n.nodeValue)); break }
     }
   }
+  // 제 상자 밖으로 나간 곳 (2026-12-30): 테두리가 있는 가장 가까운 상자(패널, 양식의 구역, 창)의 오른쪽 끝을 넘은 입력창, 버튼, 링크, 표. 화면이 넘치지 않아도 상자 밖으로 나갈 수 있다.
+  // 옆으로 밀어 보는 상자(overflow-x) 안의 것은 뺀다. 창과 사이드바 창은 옆으로 밀리면 안 되므로 따로 본다
+  for (const el of document.querySelectorAll('.app-main :is(input:not([type=hidden]), select, textarea, button, a[href], table)')) {
+    if (!seen(el) || el.closest('svg')) continue
+    for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+      const s = getComputedStyle(box)
+      if (s.overflowX !== 'visible') break
+      if (parseFloat(s.borderLeftWidth) > 0 && parseFloat(s.borderRightWidth) > 0) {
+        const over = Math.round(el.getBoundingClientRect().right - box.getBoundingClientRect().right)
+        if (over > 0) out.outside.push(over + 'px ' + (String(el.className).split(' ')[0] || el.tagName.toLowerCase()) + ' ' + short(el.innerText || el.name || el.getAttribute('aria-label') || ''))
+        break
+      }
+    }
+  }
+  for (const box of document.querySelectorAll('.modal, .header-panel')) {
+    if (seen(box) && box.scrollWidth > box.clientWidth) out.outside.push('창이 옆으로 ' + (box.scrollWidth - box.clientWidth) + 'px 밀림 ' + short(box.innerText))
+  }
+  // 맞닿은 상자 (2026-12-30): 모서리가 둥근 상자(패널, 카드)가 틈 없이 이웃하거나 창의 가장자리에 붙은 곳. 두 단이 위아래로 쌓이는 폭에서 생기기 쉽다.
+  // 고르는 줄(label)은 일부러 이어 붙인 목록이라 뺀다. 내용 위에 뜨는 창(position: fixed)은 창끼리만 견준다
+  const layerOf = (el) => { for (let e = el; e; e = e.parentElement) { if (getComputedStyle(e).position === 'fixed') return e } return null }
+  const boxes = [...document.querySelectorAll('main, section, fieldset, form, div')].filter((el) => {
+    const s = getComputedStyle(el), r = el.getBoundingClientRect()
+    return seen(el) && r.width >= 150 && r.height >= 30 && parseFloat(s.borderTopLeftRadius) >= 8 && parseFloat(s.borderBottomRightRadius) >= 8 && (parseFloat(s.borderTopWidth) > 0 || (parse(s.backgroundColor)?.a ?? 0) > 0)
+  }).map((el) => ({ el, r: el.getBoundingClientRect(), layer: layerOf(el), name: String(el.className).split(' ')[0] + ' ' + short(el.querySelector('h1, h2, h3, legend')?.innerText || el.innerText || '') }))
+  for (const a of boxes) {
+    if ((a.r.left < 1 || a.r.right > doc.clientWidth - 1) && !boxes.some((b) => b !== a && b.el.contains(a.el))) out.glued.push('창 가장자리에 붙음: ' + a.name)
+    for (const b of boxes) {
+      if (a === b || a.layer !== b.layer || a.el.contains(b.el) || b.el.contains(a.el)) continue
+      const down = b.r.top - a.r.bottom, side = b.r.left - a.r.right
+      const across = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), along = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top)
+      if ((Math.abs(down) < 4 && across > 40) || (Math.abs(side) < 4 && along > 20)) out.glued.push('틈 없음: ' + a.name + ' / ' + b.name)
+    }
+  }
   if (${TOUCH}) {
     for (const el of document.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary')) {
       if (!seen(el) || el.closest('svg')) continue
@@ -98,7 +133,7 @@ async function record(name) {
   await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false }); await sleep(150)
   rows.push({ name, ...m, title: await evaluate("document.title"), tab: await evaluate("document.querySelector('.export-tabs [aria-pressed=true]')?.innerText.trim() ?? null"), heading: await evaluate("document.querySelector('.exports-head h2')?.innerText.trim() ?? null"),
     trouble: await evaluate("!!document.querySelector('.trouble, .take-body[role=alert], .login-page[role=alert]')") }) // trouble: 화면을 그리지 못했다는 안내가 떴는가 (F23-j)
-  console.log(`${name.padEnd(16)} 시작 ${String(m.x ?? "-").padStart(4)}px  넘침 ${m.overflowX}  대비 미달 ${m.contrast.length}  꺾인 글자 ${m.broken.length}${TOUCH ? `  작은 곳 ${m.small.length}` : ""}`)
+  console.log(`${name.padEnd(16)} 시작 ${String(m.x ?? "-").padStart(4)}px  넘침 ${m.overflowX}  상자 밖 ${m.outside.length}  붙은 상자 ${m.glued.length}  대비 미달 ${m.contrast.length}  꺾인 글자 ${m.broken.length}${TOUCH ? `  작은 곳 ${m.small.length}` : ""}`)
 }
 
 try {
@@ -124,6 +159,16 @@ try {
   await waitFor("!!document.querySelector('.dash-columns')"); await record("home")
   await evaluate("document.querySelector('.alerts-button')?.click()"); await sleep(500); await record("home-alerts")
   await evaluate("document.querySelector('.manage-button')?.click()"); await sleep(600); await record("home-manage")
+  if (WIDTH <= 600) { // 휴대폰: 메뉴는 접힌 채 시작하고, 펼치면 내용 위에 뜨고, 갈 곳을 고르면 접힌다(AppLayout.tsx)
+    const nav = "document.querySelector('.app-shell')?.dataset.nav"
+    await go("/"); await waitFor("!!document.querySelector('.dash-columns')")
+    if ((await evaluate(nav)) !== "closed") throw new Error("휴대폰 폭인데 메뉴가 펼쳐진 채 시작합니다")
+    await evaluate("document.querySelector('.nav-toggle').click()"); await waitFor(`${nav} === 'open'`); await record("home-menu")
+    await evaluate("document.querySelector('.app-nav a[href=\"/schedule\"]')?.click()")
+    if (!(await waitFor(`location.pathname === '/schedule' && ${nav} === 'closed'`, 3000))) throw new Error("휴대폰 폭에서 메뉴의 '일정'을 눌러도 일정 화면으로 가면서 메뉴가 접히지 않습니다")
+    await go("/"); await waitFor("!!document.querySelector('.dash-columns')") // 펼친 것을 브라우저가 기억하고 있어도, 새로 열면 접혀 있어야 한다
+    if ((await evaluate(nav)) !== "closed") throw new Error("휴대폰 폭에서 전에 펼친 메뉴가 새로 연 화면을 덮습니다")
+  }
   await go("/schedule"); await waitFor("!!document.querySelector('.calendar-grid')"); await record("schedule")
   await evaluate("document.querySelector('.calendar-cell[aria-current]')?.click()"); await sleep(600); await record("schedule-day")
   await go("/students"); await waitFor("!!document.querySelector('.student-table')"); await record("students")
@@ -169,6 +214,9 @@ try {
     else { await go(`/exports?tab=${tab}`); await waitFor("!!document.querySelector('.exports-head h2')") }
     await sleep(700); await record(`exports-${i + 2}`)
   }
+  // 학생을 고른 서류의 미리보기와 그림검사 기록지 (2026-12-30): 종이의 모양을 지키는 서류라 좁은 화면에서 넘치기 쉽다
+  for (const tab of ["record", "certificate"]) { await go(`/exports?tab=${tab}&student=${haru.id}`); await waitFor("!!document.querySelector('.doc-sheet')"); await sleep(400); await record(`doc-${tab}`) }
+  await go("/forms/drawing/htp"); await waitFor("!!document.querySelector('.drawing-form')"); await record("doc-drawing")
   await go("/settings"); await sleep(1200); await record("settings")
   // 설정의 다른 구역과 내 정보 (F22-e): 구역은 주소의 ?s= 로 고른다. 관리자가 아니면 상담사 계정 구역이 없어 첫 구역이 나온다. 직인 구역은 F25-q에서 생겼다(그림을 올리기 전의 모습)
   for (const key of ["seal", "accounts", "ai"]) { await go(`/settings?s=${key}`); await sleep(900); await record(`settings-${key}`) }
@@ -181,14 +229,24 @@ try {
   await go("/go"); await waitFor("!!document.querySelector('.go-code')"); await record("go")
   if (["127.0.0.1", "localhost"].includes(new URL(BASE).hostname)) {
     const bearer = "headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('ieumnote.token') }"
-    const made = await evaluate(`fetch('/api/runs', { method: 'POST', ${bearer}, body: JSON.stringify({ student_id: ${haru.id}, assessment_id: 'gad_7', mode: 'onscreen' }) }).then((r) => r.json())`)
+    const post = (path, body = {}) => evaluate(`fetch(${JSON.stringify(path)}, { method: 'POST', ${bearer}, body: ${JSON.stringify(JSON.stringify(body))} }).then((r) => r.json())`)
+    // 상담사가 보는 실시 화면 (2026-12-30): 종이 응답 입력, 다른 기기의 코드, 학급 실시의 현황
+    const paper = await post("/api/runs", { student_id: haru.id, assessment_id: "gad_7", mode: "paper" })
+    if (!paper?.id) throw new Error("종이 응답 입력 화면을 잴 실시를 만들지 못했습니다")
+    await go(`/runs/${paper.id}/paper`); await waitFor("!!document.querySelector('.paper-row[role=radiogroup]')"); await record("paper")
+    await evaluate(`fetch('/api/runs/${paper.id}', { method: 'DELETE', ${bearer} }).then((r) => r.status)`)
+    const klass = await post("/api/class-sessions", { assessment_id: "gad_7", grade: 2, class_no: 1 })
+    if (!klass?.id) throw new Error("학급 실시 화면을 잴 학급 실시를 열지 못했습니다")
+    await go(`/class/${klass.id}`); await waitFor("!!document.querySelector('.class-row:not(.class-row-head)')"); await record("class"); await post(`/api/class-sessions/${klass.id}/close`)
+    const made = await post("/api/runs", { student_id: haru.id, assessment_id: "gad_7", mode: "onscreen" })
     if (!made?.id) throw new Error("학생 검사 화면을 잴 실시를 만들지 못했습니다")
+    await post(`/api/runs/${made.id}/code`); await go(`/runs/${made.id}/code`); await waitFor("!!document.querySelector('.code-big')"); await record("code")
     await go(`/runs/${made.id}/take`); await waitFor("!!document.querySelector('.take-nav .take-primary')"); await sleep(500); await record("take-intro")
     await evaluate("document.querySelector('.take-nav .take-primary').click()"); await waitFor("!!document.querySelector('.take-option')"); await record("take-item")
     await evaluate("document.querySelector('.take-exit').click()"); await waitFor("!!document.querySelector('.take-password')"); await record("take-exit")
     await fill(".take-password", PASSWORD); await evaluate("document.querySelector('.take-nav .take-primary').click()"); await waitFor("!!document.querySelector('.take-ended')"); await record("take-ended")
     await evaluate(`fetch('/api/runs/${made.id}', { method: 'DELETE', ${bearer} }).then((r) => r.status)`) // 답을 저장하지 않은 실시라 지울 수 있다
-  } else console.log("학생 검사 화면은 건너뜁니다. 실시를 만들었다가 지워야 해서 이 PC의 개발 서버에서만 잽니다")
+  } else console.log("종이 응답 입력, 코드, 학급 실시, 학생 검사 화면은 건너뜁니다. 실시를 만들었다가 지워야 해서 이 PC의 개발 서버에서만 잽니다")
 
   // 판정: 못 미친 줄을 그 아래에 화면 이름과 함께 보여 준다(열두 줄까지)
   const failed = []
@@ -196,6 +254,8 @@ try {
   const inside = rows.filter((r) => r.x !== null) // 로그인 화면은 사이드바 틀 밖이라 뺀다
   check("본문이 시작하는 자리가 모든 상담사 화면에서 같다", new Set(inside.map((r) => r.x)).size === 1, inside.map((r) => `${r.name} ${r.x}px`))
   check("가로 넘침 없음", rows.every((r) => r.overflowX === 0), rows.filter((r) => r.overflowX !== 0).map((r) => `${r.name} ${r.overflowX}px`))
+  check("입력창, 버튼, 링크, 표가 제 상자 밖으로 나가지 않는다", rows.every((r) => r.outside.length === 0), rows.flatMap((r) => r.outside.map((o) => `${r.name}: ${o}`)))
+  check("상자끼리 맞닿거나 창의 가장자리에 붙지 않는다", rows.every((r) => r.glued.length === 0), rows.flatMap((r) => r.glued.map((g) => `${r.name}: ${g}`)))
   check("글자 대비 4.5:1 이상(일부러 흐리게 둔 곳은 빼고)", rows.every((r) => r.contrast.length === 0), rows.flatMap((r) => r.contrast.map((c) => `${r.name}: ${c}`)))
   check("글자가 어색하게 꺾이지 않는다(버튼과 짧은 링크는 한 줄, 붙임표가 든 이름은 붙임표에서 갈리지 않음)", rows.every((r) => r.broken.length === 0), rows.flatMap((r) => r.broken.map((b) => `${r.name}: ${b}`)))
   if (TOUCH) check(`누르는 곳의 높이 ${MIN}px 이상, 폭 24px 이상`, rows.every((r) => r.small.length === 0), rows.flatMap((r) => r.small.map((s) => `${r.name}: ${s}`)))
@@ -205,6 +265,7 @@ try {
   // 서류 화면은 고른 서류의 이름이다 (F25-w): 서류가 둘인 '상담기록과 확인서'는 그 화면에서 켜진 버튼의 글과 같고, 나머지는 화면 제목(메뉴의 이름)과 같아야 한다
   const TITLE = { login: "로그인", home: "홈", schedule: "일정", students: "학생 목록", register: "학생 등록", case: "상담 및 검사 기록", student: "상담 및 검사 기록",
     "assess-start": "개인 검사", "class-start": "학급 검사", external: "외부 검사 결과", "external-form": "외부 검사 결과", result: "검사 결과", exports: "나이스 업로드", settings: "설정", me: "내 정보", assessments: "검사 관리", "assessment-new": "검사 등록", planned: "준비 중인 기능",
+    "doc-record": "학생별 상담기록", "doc-certificate": "상담 사실 확인서", "doc-drawing": "그림검사 기록지", paper: "응답 입력", class: "학급 실시", code: "다른 기기에서 실시",
     go: "마음 체크인", "take-intro": "마음 체크인", "take-item": "마음 체크인", "take-exit": "마음 체크인", "take-ended": "마음 체크인" }
   const people = students.flatMap((one) => [one.name, one.display_code])
   const wrongTitle = (r) => !r.title.endsWith(" - 이음노트") || (TITLE[r.name] !== undefined && r.title !== `${TITLE[r.name]} - 이음노트`) || people.some((word) => r.title.includes(word))

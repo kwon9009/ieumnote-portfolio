@@ -298,9 +298,9 @@ function AssessmentEditPage() {
                   <tr key={index}>
                     <td className="num">{index + 1}</td>
                     <td><input className="registry-item-text" aria-label={`${index + 1}번 문항`} value={item.text} maxLength={300} onChange={(e) => changeItem(index, { text: e.target.value })} /></td>
-                    <td className="registry-center"><input type="checkbox" aria-label={`${index + 1}번 역채점`} checked={item.reverse} onChange={(e) => changeItem(index, { reverse: e.target.checked })} /></td>
+                    <td className="registry-center"><label className="check-cell"><input type="checkbox" aria-label={`${index + 1}번 역채점`} checked={item.reverse} onChange={(e) => changeItem(index, { reverse: e.target.checked })} /></label></td>
                     <td className="registry-crisis">
-                      <input type="checkbox" aria-label={`${index + 1}번 위기 문항`} checked={item.crisis_min !== null} onChange={(e) => changeItem(index, { crisis_min: e.target.checked ? (values.length ? Math.max(...values) : 1) : null })} />
+                      <label className="check-cell"><input type="checkbox" aria-label={`${index + 1}번 위기 문항`} checked={item.crisis_min !== null} onChange={(e) => changeItem(index, { crisis_min: e.target.checked ? (values.length ? Math.max(...values) : 1) : null })} /></label>
                       {item.crisis_min !== null && (
                         <select aria-label={`${index + 1}번 위기 기준값`} value={item.crisis_min} onChange={(e) => changeItem(index, { crisis_min: Number(e.target.value) })}>
                           {scale.map((option) => <option key={option.value} value={option.value}>{option.value} 이상</option>)}
