@@ -1,49 +1,28 @@
-// 사진으로 읽는 검사지 (F23-m): 화면이 인쇄하는 검사지와 그것을 읽는 서버를 처음부터 끝까지 묶어 본다. 기준에 못 미치면 종료 코드 1.
-// 검사지는 서버의 배치표(mm) 하나를 화면이 그리고 서버가 읽는다(backend/app/services/paper.py). 이 검사는 둘이 실제로 맞는지를 본다.
-//  1. 인쇄: 검사 시작 화면에서 종이 실시를 고르면 숨겨 두는 검사지를 인쇄 매체로 바꿔 잰다. 검사지가 있는 검사마다(GAD-7, PC-PTSD-5, PHQ-9, PHQ-A)
-//     A4 한 장인지, 표식 넷과 동그라미가 배치표의 자리인지, 글이 제 칸 안에 있는지, 제목이 가운데에 17pt인지를 본다
-//  2. 읽기: GAD-7 검사지의 동그라미 위에 표시를 얹어 그림으로 만들고, 응답 입력 화면의 '사진으로 자동 입력'에 올린다.
-//     평면 그림, 기울여 찍은 것처럼 만든 그림, 그것을 휴대폰 사진만큼 키운 그림, 한 줄을 비우고 한 줄에 둘을 표시한 그림, 다른 검사의 검사지를 차례로 올린다.
-//     읽은 답이 표시와 같은지, 못 정한 줄을 알리는지, 다른 검사지를 받지 않는지, 빠진 문항을 알리는 줄, 채점한 총점을 본다
-// 그림은 OUT 폴더(기본 e2e/out)에 sheet-이름.png로 남는다. seed의 한 학생(류한결 3-3-21)에게 종이 실시 하나를 남기므로 이 PC의 개발 서버에서만 돌린다.
-import { spawn } from "node:child_process"
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+// 화면이 인쇄하는 검사지와 그것을 판독하는 서버(backend/app/services/paper.py)가 실제로 맞는지 검사한다
+import { readFileSync, statSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
-const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
-const PORT = 9376, BASE = process.env.BASE || "http://localhost:5173"
-const PROFILE = resolve(process.env.PROFILE || "e2e/profiles/sheet"), OUT = resolve(process.env.OUT || "e2e/out") // 절대 경로로 바꿔 넘긴다. 상대 경로면 Edge가 뜨자마자 꺼진다
-const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!" // seed 계정 비밀번호
-const STUDENT = "류한결 3-3-21" // take.mjs, remote.mjs와 같은 학생
-const READ = "GAD-7" // 읽기를 해 보는 검사. 보기의 값이 0부터 3까지라 보기의 자리와 값이 같다
-const MARKS = { 1: [1], 2: [2], 3: [0], 4: [3], 5: [1], 6: [0], 7: [2] } // 문항마다 칠할 보기의 값. 더하면 9
-const DOUBT = { ...MARKS, 3: [], 4: [3, 1] } // 3번은 비우고 4번에는 둘을 칠한다
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const host = new URL(BASE).hostname
-if (host !== "127.0.0.1" && host !== "localhost") { console.log("이 PC의 개발 서버에서만 돌립니다(실시 하나를 남깁니다). BASE:", BASE); process.exit(1) } // heavy.mjs와 같은 규칙
-try { rmSync(PROFILE, { recursive: true, force: true }) } catch { /* 앞 실행의 Edge가 아직 잡고 있으면 그대로 쓴다 */ }
-mkdirSync(OUT, { recursive: true })
-spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdio: "ignore" })
-let ws, id = 0, total = 0, passed = 0; const pending = new Map(), errors = []
-const send = (method, params = {}) => new Promise((done) => { const n = ++id; pending.set(n, done); ws.send(JSON.stringify({ id: n, method, params })) })
-const evaluate = async (expr) => (await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value
-async function fill(selector, value) { await evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })) })()`) }
-async function waitFor(expr, ms = 8000) { for (let t = 0; t < ms; t += 50) { if (await evaluate(expr)) return true; await sleep(50) } return false }
-async function go(path) { await send("Page.navigate", { url: BASE + path }); await sleep(300); await waitFor("document.readyState === 'complete'"); await sleep(500) }
-function check(name, ok, detail = "") { total++; if (ok) passed++; console.log(`${ok ? "PASS" : "FAIL"} ${name}${ok || detail === "" ? "" : `\n     ${typeof detail === "string" ? detail : JSON.stringify(detail)}`}`) }
-const api = (path) => evaluate(`fetch(${JSON.stringify(path)}, { headers: { Authorization: 'Bearer ' + localStorage.getItem('ieumnote.token') } }).then(async (r) => ({ status: r.status, body: await r.json() }))`)
-const byText = (selector, text) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((el) => el.innerText.trim() === ${JSON.stringify(text)})`
-const press = async (finder, label) => { if (!(await evaluate(`(() => { const el = ${finder}; if (!el || el.disabled) return false; el.click(); return true })()`))) throw new Error(`누를 것을 못 찾음: ${label}`) }
-const printing = async (on) => { await send("Emulation.setEmulatedMedia", { media: on ? "print" : "" }); await sleep(250) }
+import { OUT, byText, check, fail, finish, launch, localOnly, sleep } from "./browser.mjs"
+
+const STUDENT = "류한결 3-3-21" // 다른 검사 스크립트가 쓰지 않는 학생
+const READ = "GAD-7"
+const MARKS = { 1: [1], 2: [2], 3: [0], 4: [3], 5: [1], 6: [0], 7: [2] } // 문항마다 칠할 보기. 더하면 9점
+const DOUBT = { ...MARKS, 3: [], 4: [3, 1] } // 3번은 비우고 4번은 둘을 칠한다
+
+localOnly("실시 하나를 남깁니다")
+
+const browser = await launch()
+const page = await browser.firstPage()
+const { send, evaluate, waitFor, go, fill, press, api, printing, errors } = page
+
 const SHEET = "document.querySelector('.assess-sheet-print .sheet')"
 
-// 검사 시작 화면에서 검사와 종이 실시를 고른다. 그 검사의 검사지가 화면에 숨겨져 들어오면 돌아온다(제목으로 견준다)
 async function choose(name, title) {
   await press(`${byText(".assess-start-columns .choice-name", name)}?.closest('.choice').querySelector('input')`, name)
   await press("[...document.querySelectorAll('.choice-mode')].find((row) => row.innerText.includes('종이'))?.querySelector('input')", "종이 실시")
   if (!(await waitFor(`${SHEET}?.querySelector('.sheet-title')?.textContent === ${JSON.stringify(title)}`))) throw new Error(`${name}: 검사지가 화면에 들어오지 않음`)
 }
 
-// 인쇄 매체로 보이는 검사지를 배치표(layout)와 견주어 잰다. 길이는 모두 mm로 바꿔서 본다(종이의 폭이 배치표의 폭이다)
+// 인쇄용 CSS로 보이는 검사지의 위치를 mm로 재서 배치표와 비교한다
 const measure = (layout) => `(() => {
   const L = ${JSON.stringify({ ...layout, markers: layout.markers.map(({ id, x, y, size }) => ({ id, x, y, size })) })}
   const sheet = ${SHEET}, page = sheet.getBoundingClientRect(), mm = page.width / L.page_width
@@ -84,16 +63,14 @@ const measure = (layout) => `(() => {
     title: { center: Math.round((words.left + words.right) / 2 * 10) / 10, pt: Math.round(parseFloat(style.fontSize) * 72 / 96 * 10) / 10, weight: style.fontWeight } }
 })()`
 
-// 인쇄 창이 만드는 PDF의 쪽수와 종이 크기(pt). A4는 595 x 842쯤이다
 async function pdfPage() {
   const data = Buffer.from((await send("Page.printToPDF", { printBackground: false, preferCSSPageSize: true })).result.data, "base64").toString("latin1")
   const size = (data.match(/MediaBox ?\[([^\]]*)\]/)?.[1] ?? "").trim().split(/ +/).map(Number)
   return { pages: data.split("/Type /Page").length - data.split("/Type /Pages").length, width: Math.round(size[2] ?? 0), height: Math.round(size[3] ?? 0) }
 }
 
-// 지금 인쇄 매체로 보이는 검사지의 동그라미 위에 표시를 얹어 그림 파일로 남긴다. marks는 문항 번호마다 칠할 보기의 값들이다.
-// 표시는 인쇄된 동그라미가 있는 바로 그 자리에 얹는다(배치표의 숫자로 계산하지 않는다). 그래야 인쇄와 읽기가 어긋나면 잘못 읽힌다.
-// tilt면 종이를 비스듬히 놓고 찍은 사진처럼 만든다(돌리고 눕히고, 둘레는 책상 색)
+// 인쇄된 동그라미가 있는 자리에 표시를 얹어 그림으로 남긴다. 배치표로 계산하면 인쇄와 판독이 어긋나도 알 수 없다
+// tilt를 주면 비스듬히 찍은 사진처럼 만든다
 async function picture(name, marks, tilt = false) {
   await evaluate(`(() => { const sheet = ${SHEET}
     for (const [no, values] of Object.entries(${JSON.stringify(marks)})) for (const value of values) {
@@ -111,7 +88,7 @@ async function picture(name, marks, tilt = false) {
   return file
 }
 
-// 그림을 휴대폰 사진만큼 키우고 잡티를 얹은 JPEG로 남긴다(4MB가 넘는다). 화면이 줄여서 올리는지(src/image.ts의 fitSheetPhoto) 보려고 쓴다
+// 휴대폰 사진만큼 큰 JPEG(4MB 이상)를 만든다. 화면이 줄여서 올리는지(src/image.ts) 확인할 때 쓴다
 const LIMIT = 4 * 1024 * 1024
 async function enlarge(name, file) {
   const data = await evaluate(`(async () => {
@@ -128,13 +105,11 @@ async function enlarge(name, file) {
   return large
 }
 
-// 응답 입력 화면의 지금 모습: 사진을 읽은 뒤의 한 줄, 읽기의 오류, 줄마다 고른 보기의 자리(-1은 비어 있음)와 붙은 표시, 맨 아래의 빠진 문항 줄
 const STATE = `(() => { const rows = [...document.querySelectorAll('.paper-row:not(.paper-row-head)')]
   return { summary: document.querySelector('.paper-scan-summary')?.innerText.trim() ?? null, error: document.querySelector('.paper-scan .form-error')?.innerText.trim() ?? null,
     picked: rows.map((row) => [...row.querySelectorAll('input[type=radio]')].findIndex((el) => el.checked)), flags: rows.map((row) => row.querySelector('.paper-flag')?.innerText.trim() ?? ''),
     photo: !!document.querySelector('.paper-photo img'), missing: document.querySelector('.paper > p.form-error')?.innerText.trim() ?? null } })()`
 
-// 그림 파일을 '사진으로 자동 입력'에 올리고, 서버의 답이 화면에 반영된 뒤의 모습을 돌려준다. 읽기 요청이 끝난 횟수(window.__scans)로 기다린다
 async function upload(file) {
   const before = await evaluate("window.__scans")
   const input = await send("Runtime.evaluate", { expression: "document.querySelector('.paper-scan input[type=file]')" })
@@ -146,33 +121,17 @@ async function upload(file) {
 const pickRow = (row, index) => press(`document.querySelectorAll('.paper-row:not(.paper-row-head)')[${row}]?.querySelectorAll('input[type=radio]')[${index}]`, `${row + 1}번 문항의 보기`)
 
 try {
-  let targets; for (let i = 0; i < 60; i++) { try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); break } catch { await sleep(250) } }
-  if (!targets) throw new Error(`Edge 디버깅 포트 ${PORT}에 붙지 못했습니다. EDGE(${EDGE})와 PROFILE(${PROFILE})을 확인하세요`)
-  ws = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl)
-  await new Promise((r) => ws.addEventListener("open", r))
-  ws.addEventListener("message", (e) => {
-    const m = JSON.parse(e.data)
-    if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id) }
-    if (m.method === "Page.javascriptDialogOpening") send("Page.handleJavaScriptDialog", { accept: true })
-    if (m.method === "Runtime.exceptionThrown") errors.push(JSON.stringify(m.params.exceptionDetails).slice(0, 200))
-  })
-  await send("Page.enable"); await send("Runtime.enable")
-  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
-  await go("/login"); await waitFor("!!document.querySelector('input[type=email]')")
-  await fill("input[type=email]", "seoyeon@school.kr"); await fill("input[type=password]", PASSWORD)
-  await press("document.querySelector('button[type=submit]')", "로그인")
-  if (!(await waitFor("location.pathname === '/' && !!document.querySelector('.dash-columns')"))) throw new Error("로그인 뒤 홈이 안 열림")
+  await page.login()
 
-  // 검사지가 있는 검사들: 배치표 주소가 200으로 답하는 검사
   const sheets = []
-  for (const one of (await api("/api/assessments")).body) { const answer = await api(`/api/assessments/${one.id}/sheet`); if (answer.status === 200) sheets.push({ name: one.name, layout: answer.body }) }
+  for (const one of (await api("GET", "/api/assessments")).body) { const answer = await api("GET", `/api/assessments/${one.id}/sheet`); if (answer.status === 200) sheets.push({ name: one.name, layout: answer.body }) }
   if (!sheets.some((one) => one.name === READ)) throw new Error(`${READ}의 검사지가 없음. 검사지가 있는 검사: ${sheets.map((one) => one.name).join(", ")}`)
 
   await go("/assess"); await waitFor("!!document.querySelector('.assess-start .student-search')")
   await fill(".assess-start .student-search", STUDENT.split(" ")[0]); await waitFor(`!!${byText(".student-pick-list .choice-name", STUDENT)}`)
   await press(byText(".student-pick-list .choice-name", STUDENT), "학생 고르기"); await waitFor("!!document.querySelector('.picked-student')")
 
-  // 1. 인쇄: 검사지마다 인쇄 매체로 바꿔 재고, PDF의 쪽수를 본다. 읽기에서 '다른 검사의 검사지'로 쓸 그림도 하나 남긴다
+  // 1. 인쇄
   const looks = []; let other = null
   for (const one of sheets) {
     await choose(one.name, one.layout.title)
@@ -192,7 +151,7 @@ try {
   const titles = looks.filter((one) => Math.abs(one.title.center - 105) > 1 || Math.abs(one.title.pt - 17) > 0.3 || one.title.weight !== "700")
   check("제목은 위쪽 표식 둘 사이의 가운데에 17pt 굵은 글자로 찍힌다", titles.length === 0, list(titles.map((one) => ({ name: one.name, why: one.title }))))
 
-  // 2. 읽기: READ의 검사지에 표시를 얹은 그림 셋을 만든 뒤 종이 실시를 시작한다
+  // 2. 판독
   await choose(READ, sheets.find((one) => one.name === READ).layout.title)
   await printing(true); await evaluate("document.fonts.ready.then(() => true)")
   const flat = await picture("flat", MARKS), tilted = await picture("tilted", MARKS, true), doubt = await picture("doubt", DOUBT)
@@ -225,9 +184,8 @@ try {
   const result = { scored, total: await evaluate("document.querySelector('.result-total-number')?.innerText ?? null"), head: await evaluate("document.querySelector('.app-main')?.innerText.includes('종이 실시') ?? false") }
   check("읽은 답과 채운 답으로 채점하면 결과의 총점이 표시의 합이다(종이 실시로 남는다)", scored && result.total === String(want.reduce((sum, value) => sum + value, 0)) && result.head, result)
   check("화면 오류가 없다", errors.length === 0, errors.slice(0, 3))
-  console.log(`\n${passed}/${total} checks passed`)
-  if (passed !== total) process.exitCode = 1
 } catch (err) {
-  console.error(String(err?.message ?? err))
-  process.exitCode = 1
-} finally { try { await send("Browser.close") } catch { /* 붙지 못했거나 이미 닫혔다 */ } process.exit(process.exitCode ?? 0) }
+  fail(err)
+} finally {
+  await finish(browser)
+}

@@ -1,9 +1,6 @@
-# 이음노트 — Caddy 설정. install.sh가 __DOMAIN__ 을 도메인(없으면 :80)으로 바꿔 /etc/caddy/Caddyfile 에 넣는다.
-# 주소 자리는 caddyfile.sh가 채운다(주석이 아닌 줄만). www 주소를 원 도메인으로 넘기는 블록은 Caddyfile.www에 따로 있고, install.sh에 www를 준 때만 뒤에 붙는다.
-# 도메인이면 Let's Encrypt 인증서를 자동으로 받고 갱신하며(80 · 443이 열려 있어야), http 는 https 로 보낸다.
-# 바꾼 뒤엔:  runuser -u caddy -- caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile  →  systemctl reload caddy
+# caddyfile.sh가 __DOMAIN__을 도메인으로 바꿔 /etc/caddy/Caddyfile을 만든다
 {
-	# HTTP/3(UDP 443)는 끈다 — 방화벽은 TCP 80 · 443만 열어서, 광고만 하고 받지 못하는 프로토콜이 없게
+	# 방화벽이 UDP 443을 막으므로 HTTP/3을 끈다
 	servers {
 		protocols h1 h2
 	}

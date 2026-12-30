@@ -1,6 +1,4 @@
-# www 주소로 들어오면 www 없는 주소로 보낸다. Caddy 문서 Common Caddyfile Patterns의 'Redirect www. subdomain'에서 www를 없애는 꼴 그대로다.
-# install.sh에 둘째 인자 www를 주면 caddyfile.sh가 아래 블록의 __DOMAIN__ 을 도메인으로 바꿔 /etc/caddy/Caddyfile 끝에 붙인다.
-# DNS에 www A 레코드가 있을 때만 쓴다. 없으면 이 주소의 인증서를 받지 못해 Caddy가 다시 받기를 되풀이한다(간격은 하루까지 늘고 30일 동안, Caddy 문서 Automatic HTTPS).
+# DNS에 www 레코드가 있을 때만 쓴다. 없으면 Caddy가 인증서를 받지 못한다
 www.__DOMAIN__ {
 	redir https://__DOMAIN__{uri}
 }

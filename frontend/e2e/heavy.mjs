@@ -1,14 +1,5 @@
-// 대량 데이터 넣기 (F22-f): 화면이 쓰는 것과 같은 API로 자료를 한꺼번에 많이 넣어, 목록과 표와 긴 글이 한계에서 어떻게 보이는지 본다.
-// 넣는 것: 칸을 끝까지 채운 학생 다섯(긴 이름, 보호자 다섯, 연계기관 스물), 한 케이스에 상담일지 60건과 사례개념화 아홉 칸,
-// 케이스 없는 학생의 빠른 상담일지 40건, 오늘 일정 14건과 지난 일정과 앞으로의 일정, 메모 45개, 상담사 계정 12개,
-// 등록 검사 18종(문항 100개짜리 하나), 위기 응답과 무응답이 섞인 종이 검사 70건, 외부 검사 결과와 그림검사 기록, 학급 실시, 긴 축어록.
-// 띄어쓰기 없는 긴 글도 섞는다(칸 밖으로 넘치는지 보려고).
-//
-// 개발 PC에서만 쓴다. 자료가 많이 쌓이므로 seed를 새로 한 DB에서 돌리고, 끝나면 seed를 다시 한다.
-//   backend 폴더에서: python -m app.seed --bulk 600
-//   frontend 폴더에서: $env:HEAVY_OK="1"; node e2e\heavy.mjs
-//   그다음 audit.mjs를 여러 크기로 돌려 가로 넘침, 꺾인 글자, 누르는 곳의 크기를 본다(README의 '대량 데이터 확인').
-// BASE는 이 PC의 주소(127.0.0.1이나 localhost)만 받는다. 시연 서버나 학교 서버에는 넣지 않는다.
+// 화면이 쓰는 API로 자료를 한꺼번에 많이 넣는다. 긴 이름, 긴 글, 긴 목록이 화면을 밀어내지 않는지 볼 때 쓴다
+// 자료가 많이 남으므로 이 PC의 서버와 HEAVY_OK=1일 때만 돈다
 const BASE = process.env.BASE || "http://127.0.0.1:5173"
 const host = new URL(BASE).hostname
 if (host !== "127.0.0.1" && host !== "localhost") { console.log("이 PC의 개발 서버에만 넣습니다. BASE:", BASE); process.exit(1) }
@@ -30,7 +21,7 @@ async function call(method, path, body, form) {
 }
 const get = (path) => call("GET", path), post = (path, body) => call("POST", path, body), patch = (path, body) => call("PATCH", path, body), put = (path, body) => call("PUT", path, body)
 
-// 글 만들기: 보통 문장, 띄어쓰기 없는 글, 날짜
+// 보통 문장, 띄어쓰기 없는 글, 날짜
 const SENTENCES = ["요즘 잠드는 시간이 늦어지고 아침에 일어나기 힘들다고 했다.", "친구 관계에서 서운한 일이 있었지만 스스로 풀어 보려 노력하고 있다.", "수업 시간에 집중이 잘 되지 않아 과제를 미루는 일이 늘었다.",
   "보호자와의 대화가 줄었고 집에서는 방에 혼자 있는 시간이 많다.", "지난주에 정한 생활 계획표를 절반쯤 지켰고 본인도 뿌듯해했다.", "시험을 앞두고 불안이 커져 손에 땀이 나고 배가 아프다고 했다.",
   "좋아하는 그림 이야기를 할 때는 표정이 밝아지고 말수가 늘었다.", "담임 선생님과 협의해 조퇴와 지각 기록을 함께 살펴보기로 했다."]
@@ -53,7 +44,7 @@ const assessments = await get("/api/assessments")
 const byName = (name) => assessments.find((a) => a.name === name)
 console.log("학생", students.length, "| 케이스 있는 학생", others.length, "| 검사", assessments.map((a) => a.name).join(", "))
 
-// 1. 칸을 끝까지 채운 학생
+// 칸을 끝까지 채운 학생
 const GUARDIANS = ["어머니", "아버지", "할머니", "외할아버지", "위탁가정보호자"].map((relation, i) => ({ relation, name: i === 4 ? "남궁" + solid(28) : `보호자${i + 1}`, phone: `010-0000-11${two(i)}` }))
 const AGENCY_KINDS = ["wee_center", "mental_health", "youth_center", "hospital", "protection", "other"]
 const AGENCIES = Array.from({ length: 20 }, (_, i) => ({ kind: AGENCY_KINDS[i % 6], name: i % 5 === 0 ? `○○광역시교육청 학생정신건강지원센터 부설 위기지원 통합사례관리팀 ${i + 1}`.slice(0, 60) : `△△기관 ${i + 1}`, contact: `담당 ${i + 1}`, phone: `02-000-00${two(i)}`, referred_on: day(-i * 9 - 3), note: i % 4 === 0 ? para(200, i) : "월 1회 연계" }))
@@ -66,7 +57,7 @@ for (const [i, name] of LONG_NAMES.entries()) {
 }
 await patch(`/api/cases/${haru.latest_case.id}`, { summary: para(500, 1), formulation: { personal: para(1900, 0), route: para(1900, 1), presenting: para(1900, 2), prior: para(1900, 3), family: para(1900, 4), impression: para(1900, 5), tests: para(1900, 6), strengths: para(1900, 7), goals: para(1900, 0) + " " + solid(60) } })
 
-// 2. 상담일지: 한 케이스에 60건(짧은 것, 긴 것, 아주 긴 것, 띄어쓰기 없는 것), 케이스 없는 학생의 빠른 상담일지 40건
+// 상담일지
 const KIND = ["student", "student", "student", "guardian", "teacher", "other"], METHOD = ["in_person", "in_person", "phone", "online"]
 for (let i = 0; i < 60; i++) {
   const length = i % 10 === 0 ? 4000 : i % 4 === 0 ? 900 : i % 3 === 0 ? 40 : 260
@@ -74,7 +65,7 @@ for (let i = 0; i < 60; i++) {
 }
 if (loose) for (let i = 0; i < 40; i++) await post(`/api/students/${loose.id}/notes`, { held_at: at(-(i * 2 + 1), 10 + (i % 5)), kind: ["teacher", "guardian", "other"][i % 3], content: i % 6 === 0 ? para(1500, i) : `담임: ${para(120, i)}`, method: METHOD[i % 4], minutes: 10 })
 
-// 3. 일정: 오늘 14건, 지난 일정, 앞으로 40일
+// 일정
 const TITLES = ["1학년 정서 예방 교육", "또래관계 향상 프로그램 3회기", "교직원 상담 연수", "Wee센터 연계 사례 회의", "학부모 대상 자녀 이해 교육과 사춘기 대화법 연수 그리고 진로 진학 상담 안내를 겸한 통합 설명회 2부".slice(0, 100), solid(90)]
 let made = 0
 const plan = async (offset, hour, minute, i) => {
@@ -89,11 +80,11 @@ for (let offset = -45, n = 0; offset < 0; offset++) { if (weekday(offset) === 0)
 for (let offset = 1, n = 100; offset <= 40; offset++) { if (weekday(offset) === 0) continue; const count = offset % 5 === 0 ? 9 : offset % 2 ? 3 : 1; for (let k = 0; k < count; k++) await plan(offset, 9 + k, 0, n++) }
 console.log("일정", made)
 
-// 4. 메모, 상담사 계정
+// 메모와 상담사 계정
 for (let i = 0; i < 45; i++) await post("/api/memos", { content: i % 9 === 0 ? para(500, i) : i % 7 === 0 ? solid(200) : `${i + 1}번째 메모: ${para(60, i)}` })
 for (let i = 0; i < 12; i++) await post("/api/counselors", { email: i % 4 === 0 ? `very.long.counselor.address.number.${i}@elementary-and-middle-school.example.kr` : `c${i}@school.kr`, name: i % 4 === 0 ? `전문상담교사 ${solid(40)}`.slice(0, 50) : `상담사 ${i + 1}`, role: i % 5 === 0 ? "admin" : "counselor", password: "heavy-pass-1234" })
 
-// 5. 등록 검사: 모든 칸을 끝까지 채운 것 하나, 이름이 긴 것 여럿
+// 검사 등록
 const scale = (count, long) => Array.from({ length: count }, (_, v) => ({ value: v, label: long ? `보기 이름이 아주 긴 경우 ${v} 번 ${solid(22)}`.slice(0, 40) : ["전혀 아니다", "가끔 그렇다", "자주 그렇다", "거의 항상"][v % 4] }))
 const registry = (name, items, options, extra = {}) => {
   const top = items * (options - 1)
@@ -106,7 +97,7 @@ const registry = (name, items, options, extra = {}) => {
 const huge = await post("/api/assessments/registry", registry("모든 칸을 끝까지 채운 검사 " + solid(80), 100, 10, { long: true, full: para(200, 4) }))
 for (let i = 0; i < 17; i++) await post("/api/assessments/registry", registry(i % 3 === 0 ? `학교생활 적응과 또래 관계 그리고 학업 스트레스를 함께 살펴보는 우리 학교 자체 제작 설문 ${i + 1}차 개정판`.slice(0, 100) : `자체 설문 ${i + 1}`, 5 + i * 2, 4, { status: ["active", "active", "draft", "retired"][i % 4], shared: i % 2 === 0 }))
 
-// 6. 마친 종이 검사: 알림이 쌓이고, 한 학생에게 결과 서른 건, 문항 100개 결과 하나. 외부 검사 결과와 그림검사 기록
+// 검사 결과, 외부 검사 결과, 그림검사 기록
 const finish = async (studentId, assessment, valueOf, daysAgo) => {
   const run = await post("/api/runs", { student_id: studentId, assessment_id: assessment.id, mode: "paper", administered_on: day(-daysAgo) })
   if (!run) return null
@@ -122,11 +113,11 @@ if (huge) await finish(haru.id, { id: huge.id }, (no) => no % 10, 2)
 for (let i = 0; i < 8; i++) await post(`/api/students/${haru.id}/external-results`, { test_name: i % 3 === 0 ? `다면적 인성검사 청소년용 재구성판과 기질 및 성격검사를 함께 실시한 종합 심리평가 ${i + 1}차`.slice(0, 100) : `MMPI-A ${i + 1}차`, administered_on: day(-(i * 20 + 5)), agency: i % 2 ? "○○ Wee센터" : "△△대학교병원 소아청소년정신건강의학과 임상심리실 부설 검사센터", scores: Array.from({ length: i % 3 === 0 ? 40 : 6 }, (_, k) => ({ scale: `척도${k + 1}`, value: String(40 + ((k * 7 + i) % 45)) })), summary: para(i % 2 ? 300 : 3800, i) })
 for (let i = 0; i < 6; i++) await post(`/api/students/${haru.id}/drawing-records`, { kind: i % 2 ? "kfd" : "htp", tested_on: day(-(i * 15 + 2)), minutes: 20 + i, layout: i % 2 ? "single" : i % 4 ? "separate" : "combined", inquiry: {}, observation: para(3500, i), opinion: para(i % 2 ? 200 : 3900, i + 1) })
 
-// 7. 학급 실시(학생 여럿이 들어온 채), 긴 축어록
+// 학급 검사와 긴 축어록
 const session = await post("/api/class-sessions", { assessment_id: phqa.id, grade: 1, class_no: 1 })
 const joinFails = fails.length
 if (session?.code) for (let n = 1; n <= 18; n++) await call("POST", `/api/class/${session.code}/join`, { number: n })
-fails.length = joinFails   // 명단에 없는 번호(다른 계정의 학생이 있는 번호도 같다)는 들어오지 못한다. 실패로 세지 않는다
+fails.length = joinFails // 명단에 없는 번호는 들어올 수 없으므로 실패로 세지 않는다
 const detail = await get(`/api/cases/${haru.latest_case.id}`)
 const target = detail?.notes?.find((n) => n.kind === "student" && !n.pre_intake)
 if (target) await post(`/api/notes/${target.id}/transcript/typed`, { text: Array.from({ length: 240 }, (_, i) => `${i % 2 ? "학생" : "상담사"}: ${para(i % 9 === 0 ? 600 : 70, i)}`).join(String.fromCharCode(10)) })

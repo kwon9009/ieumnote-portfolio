@@ -1,52 +1,24 @@
-// 지난 학생 (F25-m, 결정 153): 학적을 재학이 아닌 값으로 적은 학생이 평소 목록과 반 명단에서 빠지고 '지난 학생'에 남는지 본다. 기준에 못 미치면 종료 코드 1.
-// 피드백(2026-12-04) 13번: 학생 승급 및 이관 관리는 어떻게 할 것인지.
-//  1. 학생 목록: 탭의 수가 서버의 줄로 센 값과 같다. seed의 지난 학생(전출)은 '전체'에서 찾으면 없고 '지난 학생에서 검색' 버튼이 나온다.
-//     누르면 '지난 학생' 탭으로 옮겨 그 줄이 보이고 학반번호 뒤에 학적이 붙어 있다
-//  2. 학생 정보 창: 학적 고르기의 값이 공식 용어 아홉이고, 전출을 고르면 날짜 칸과 안내 한 줄이 나온다. 칸이 구역 밖으로 나가거나 겹치지 않는다.
-//     저장하면 헤더의 자리 옆에 '전출'이 붙는다
-//  3. 그 학생은 전교생 명단에서 빠지고(등록 화면은 그 자리의 주인으로 알려 준다), 검사 시작의 목록에는 '전출'과 함께 남고, 학급 실시의 반 명단에는 없다
-//  4. 케이스를 종결하지 않은 학생은 지난 학생이 되어도 '진행중'에 남는다
-//  5. 재학으로 되돌리면 날짜 칸이 사라지고, 저장하면 헤더의 글자와 '지난 학생'의 줄이 없어진다
-// seed의 학생 둘(케이스 없는 정우주 2-3-11, 진행 중 케이스가 있는 오라온 2-4-19)의 학적을 바꿨다가 끝에 재학으로 되돌린다(도중에 멈춰도 되돌리려 해 본다).
-// 다른 검사가 쓰지 않는 학생들이다. 이 PC의 개발 서버에서만 돌린다.
-import { spawn } from "node:child_process"
-import { mkdirSync, rmSync, writeFileSync } from "node:fs"
-import { resolve } from "node:path"
-const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
-const PORT = 9380, BASE = process.env.BASE || "http://localhost:5173"
-const OUT = resolve(process.env.OUT || "e2e/out")
-const PROFILE = resolve(process.env.PROFILE || "e2e/profiles/past") // 절대 경로로 바꿔 넘긴다. 상대 경로면 Edge가 뜨자마자 꺼진다
-const PASSWORD = process.env.DEMO_PASSWORD || "maum1234!" // seed 계정 비밀번호
-const LEAVER = "정우주 2-3-11" // 케이스 없는 학생: 전출로 바꿨다가 되돌린다
-const WITH_CASE = "오라온 2-4-19" // 진행 중 케이스가 있는 학생
-const GONE = "채은결 2-2-25" // seed의 지난 학생(전출, 케이스 종결)
-const TERMS = ["재학", "전출", "휴학", "면제", "유예", "제적", "자퇴", "퇴학", "졸업"] // 「학교생활기록 작성 및 관리지침」 별표 7의 순서
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const host = new URL(BASE).hostname
-if (host !== "127.0.0.1" && host !== "localhost") { console.log("이 PC의 개발 서버에서만 돌립니다(학생의 학적을 바꿉니다). BASE:", BASE); process.exit(1) } // heavy.mjs와 같은 규칙
-try { rmSync(PROFILE, { recursive: true, force: true }) } catch { /* 앞 실행의 Edge가 아직 잡고 있으면 그대로 쓴다 */ }
-mkdirSync(OUT, { recursive: true })
-spawn(EDGE, ["--headless=new", "--disable-gpu", "--no-first-run", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`, "about:blank"], { stdio: "ignore" })
-let ws, id = 0, total = 0, passed = 0; const pending = new Map()
-const changed = [] // 학적을 바꾼 학생의 번호. 끝에 재학으로 되돌린다
-const send = (method, params = {}) => new Promise((done) => { const n = ++id; pending.set(n, done); ws.send(JSON.stringify({ id: n, method, params })) })
-const evaluate = async (expr) => (await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value
-async function fill(selector, value) { await evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
-  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })) })()`) }
-async function choose(selector, value) { await evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)})
-  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('change', { bubbles: true })) })()`) }
-async function waitFor(expr, ms = 8000) { for (let t = 0; t < ms; t += 50) { if (await evaluate(expr)) return true; await sleep(50) } return false }
-async function go(path) { await send("Page.navigate", { url: BASE + path }); await sleep(300); await waitFor("document.readyState === 'complete'"); await sleep(500) }
-async function shot(name) { await sleep(300); const s = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(`${OUT}/${name}`, Buffer.from(s.result.data, "base64")) }
-function check(name, ok, detail = "") { total++; if (ok) passed++; console.log(`${ok ? "PASS" : "FAIL"} ${name}${ok || detail === "" ? "" : `\n     ${typeof detail === "string" ? detail : JSON.stringify(detail)}`}`) }
-const press = async (finder, label) => { if (!(await evaluate(`(() => { const el = ${finder}; if (!el || el.disabled) return false; el.click(); return true })()`))) throw new Error(`누를 것을 못 찾음: ${label}`) }
-const api = (method, path, body) => evaluate(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('ieumnote.token') }${body ? `, body: ${JSON.stringify(JSON.stringify(body))}` : ""} }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`)
+// 전출, 졸업한 학생이 평소 목록과 반 명단에서 빠지고 '지난 학생'에 남는지 검사한다
+import { check, fail, finish, launch, localOnly, sleep } from "./browser.mjs"
+
+const LEAVER = "정우주 2-3-11"
+const WITH_CASE = "오라온 2-4-19"
+const GONE = "채은결 2-2-25"
+// 「학교생활기록 작성 및 관리지침」 별표 7의 순서
+const TERMS = ["재학", "전출", "휴학", "면제", "유예", "제적", "자퇴", "퇴학", "졸업"]
+
+localOnly("학생의 학적을 바꿉니다")
+
+const browser = await launch()
+const page = await browser.firstPage()
+const { evaluate, waitFor, go, fill, choose, press, api, resize, shot } = page
+
+const changed = [] // 끝나면 재학으로 되돌린다
 const two = (n) => String(n).padStart(2, "0")
 const day = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
 const label = (one) => `${one.name} ${one.display_code}`
 const mark = async (studentId, body) => { const res = await api("PATCH", `/api/students/${studentId}`, body); if (res.status !== 200) throw new Error(`학적을 적지 못함: ${res.status} ${JSON.stringify(res.body)}`); return res.body }
 
-// 학생 목록 화면에서 읽는 것: 탭의 글과 눌린 탭, 표의 줄(이름, 학년도, 학반번호 칸의 글), 빈 목록의 글과 버튼, 찾기 칸
 const LIST = `(() => { const page = document.querySelector('.students'); if (!page) return null
   const tabs = [...page.querySelectorAll('.students-tabs .tab-chip')]
   const box = page.querySelector('.student-search')
@@ -57,14 +29,13 @@ const LIST = `(() => { const page = document.querySelector('.students'); if (!pa
 const tab = async (name) => { await press(`[...document.querySelectorAll('.students-tabs .tab-chip')].find((el) => el.innerText.trim().startsWith(${JSON.stringify(name + " (")}))`, `탭 ${name}`); await sleep(300) }
 const search = async (text) => { await fill(".students .student-search", text); await sleep(350) }
 const openList = async () => { await go("/students"); await waitFor("!!document.querySelector('.students .students-tabs')"); await sleep(300) }
-// 서버의 줄로 센 탭의 수: 화면과 같은 규칙을 여기서 따로 센다
+// 화면과 따로 센 탭의 수
 const countsOf = (rows) => { const past = (s) => s.status !== "enrolled", closed = (s) => s.latest_case !== null && s.latest_case.status === "closed"
   const current = rows.filter((s) => !past(s) || (s.latest_case !== null && !closed(s)))
   return { "진행중": current.filter((s) => !closed(s)).length, "종결": current.filter(closed).length, "전체": current.length, "지난 학생": rows.filter(past).length } }
 const tabText = (counts) => Object.entries(counts).filter(([name, n]) => name !== "지난 학생" || n > 0).map(([name, n]) => `${name} (${n}명)`)
-// 표 위 관심군 수의 줄이 나와야 하는가: 재학 중인 학생 가운데 진행 중 케이스가 없는 자살위험, 우선관리군이 있을 때
+// 진행 중인 케이스가 없는 자살위험, 우선관리군 학생이 있으면 표 위에 줄이 나온다
 const riskLine = (rows) => rows.some((s) => s.status === "enrolled" && (s.latest_case === null || s.latest_case.status === "closed") && (s.suicide_risk || s.concern_group === "priority"))
-// 학생 정보 창에서 읽는 것: 학적 고르기와 날짜 칸, 안내, 기본 정보 구역 안의 칸들이 구역을 벗어나거나 서로 겹치는지
 const INFO = `(() => { const form = document.querySelector('.modal form.student-info'); if (!form) return null
   const select = form.querySelector('select[name=status]'), date = form.querySelector('input[name=ended_on]'), section = select?.closest('fieldset')
   const boxes = [...(section?.querySelectorAll('.schedule-form-row > label') ?? [])].map((el) => el.getBoundingClientRect()), frame = section?.getBoundingClientRect()
@@ -83,30 +54,17 @@ const openInfo = async () => { await press("document.querySelector('.case-head .
 const saveInfo = async () => { await press("document.querySelector('.modal form.student-info button[type=submit]')", "저장"); const closed = await waitFor("!document.querySelector('.modal')"); await sleep(400); return closed }
 
 try {
-  let targets; for (let i = 0; i < 60; i++) { try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); break } catch { await sleep(250) } }
-  if (!targets) throw new Error(`Edge 디버깅 포트 ${PORT}에 붙지 못했습니다. EDGE(${EDGE})와 PROFILE(${PROFILE})을 확인하세요`)
-  ws = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl)
-  await new Promise((r) => ws.addEventListener("open", r))
-  ws.addEventListener("message", (e) => {
-    const m = JSON.parse(e.data)
-    if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id) }
-    if (m.method === "Page.javascriptDialogOpening") send("Page.handleJavaScriptDialog", { accept: true })
-  })
-  await send("Page.enable"); await send("Runtime.enable")
-  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
-  await go("/login"); await waitFor("!!document.querySelector('input[type=email]')")
-  await fill("input[type=email]", "seoyeon@school.kr"); await fill("input[type=password]", PASSWORD)
-  await press("document.querySelector('button[type=submit]')", "로그인")
-  if (!(await waitFor("location.pathname === '/' && !!document.querySelector('.dash-columns')"))) throw new Error("로그인 뒤 홈이 안 열림")
+  await page.login()
   const mine = async () => (await api("GET", "/api/students")).body
   const find = async (name) => { const one = (await mine()).find((row) => label(row) === name); if (!one) throw new Error(`seed의 학생이 없음: ${name}`); return one }
   const leaver = await find(LEAVER), withCase = await find(WITH_CASE)
-  for (const one of [leaver, withCase]) { changed.push(one.id); if (one.status !== "enrolled") await mark(one.id, { status: "enrolled" }) } // 앞 실행이 도중에 멈췄으면 재학으로 되돌리고 시작한다
+  // 이전 실행이 도중에 멈췄을 수 있다
+  for (const one of [leaver, withCase]) { changed.push(one.id); if (one.status !== "enrolled") await mark(one.id, { status: "enrolled" }) }
   if (leaver.latest_case !== null || withCase.latest_case === null || withCase.latest_case.status === "closed") throw new Error("seed가 달라짐: 정우주는 케이스가 없고 오라온은 진행 중 케이스가 있어야 한다")
   const gone = await find(GONE)
   if (gone.status !== "transferred") throw new Error("seed의 지난 학생이 없음(python -m app.seed를 다시 돌린다)")
 
-  // 1. 학생 목록의 탭과 '지난 학생에서 검색'
+  // 1. 학생 목록의 탭과 검색
   const rowsBefore = await mine()
   const before = countsOf(rowsBefore)
   await openList()
@@ -127,7 +85,7 @@ try {
     pastTab.rows.length === before["지난 학생"] && pastTab.rows.every((row) => TERMS.slice(1).some((term) => row.seat.endsWith(" " + term))) && graduate !== undefined && Number(graduate.year) < Number(leaver.school_year) && !pastTab.risk, pastTab)
   await shot("past-list.png")
 
-  // 2. 학생 정보 창의 학적 칸 (케이스 없는 학생이라 학생 화면이 열린다)
+  // 2. 학생 정보 창의 학적
   const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 7)
   await go(`/students/${leaver.id}`); await waitFor("!!document.querySelector('.case-head .student-info-button')")
   const headBefore = await evaluate(HEAD)
@@ -141,11 +99,11 @@ try {
     infoChosen.date?.label === "전출일 (선택)" && infoChosen.date.value === "" && infoChosen.date.max === day(new Date()) && (infoChosen.hint ?? "").includes("'지난 학생'") && (infoChosen.hint ?? "").includes("기록은 그대로"), infoChosen)
   check("학적 칸과 날짜 칸이 구역을 벗어나거나 다른 칸과 겹치지 않고, 안내 글이 잘리지 않는다", infoChosen.fields === 9 && infoChosen.outside === 0 && infoChosen.overlap === 0 && !infoChosen.hintClipped && !infoChosen.wide, infoChosen)
   await shot("past-info-1280.png")
-  await send("Emulation.setDeviceMetricsOverride", { width: 820, height: 1180, deviceScaleFactor: 1, mobile: false }); await sleep(400)
+  await resize(820, 1180)
   const infoNarrow = await evaluate(INFO)
   check("태블릿 폭(820)에서도 칸이 구역을 벗어나거나 겹치지 않는다", infoNarrow.fields === 9 && infoNarrow.outside === 0 && infoNarrow.overlap === 0 && !infoNarrow.hintClipped && !infoNarrow.wide, infoNarrow)
   await shot("past-info-820.png")
-  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300)
+  await resize(1280, 900)
   await fill(".modal form.student-info input[name=ended_on]", day(weekAgo))
   const savedClosed = await saveInfo()
   const headAfter = await evaluate(HEAD)
@@ -153,7 +111,7 @@ try {
   check("저장하면 창이 닫히고 헤더의 자리 옆에 '전출'이 붙으며, 서버에 학적과 날짜가 남는다",
     savedClosed && headAfter.tag === "전출" && headAfter.seat === leaver.display_code && kept.status === "transferred" && kept.ended_on === day(weekAgo), { savedClosed, headAfter, kept: { status: kept.status, ended_on: kept.ended_on } })
 
-  // 3. 그 학생이 빠지는 곳과 남는 곳
+  // 3. 목록에서 빠지는지
   const after = countsOf(await mine())
   await openList(); await search(leaver.name)
   const listed = await evaluate(LIST)
@@ -175,13 +133,13 @@ try {
   const choices = await evaluate("[...document.querySelectorAll('.student-pick-list .choice-name')].map((el) => el.innerText.trim())")
   await go("/assess/class"); await waitFor("!!document.querySelector('.class-pick select')")
   await choose(".class-pick select", String(grade)); await sleep(300)
-  await evaluate(`(() => { const el = document.querySelectorAll('.class-pick select')[1]; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, ${JSON.stringify(String(classNo))}); el.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  await choose(".class-pick label:nth-child(2) select", classNo)
   await waitFor("document.querySelectorAll('.class-members-list .class-member').length > 0", 4000)
   const members = await evaluate("[...document.querySelectorAll('.class-members-list .class-member')].map((el) => el.innerText.trim())")
   check("검사 시작의 학생 목록에는 '전출'과 함께 남고(시작을 막지 않는다), 학급 실시의 반 명단에는 없다",
     JSON.stringify(choices) === JSON.stringify([`${LEAVER} 전출`]) && members.length > 0 && !members.some((text) => text.includes(leaver.name)), { choices, members: members.length })
 
-  // 4. 케이스를 종결하지 않은 지난 학생은 '진행중'에도 남는다
+  // 4. 케이스를 종결하지 않았으면 '진행중'에도 남는다
   await mark(withCase.id, { status: "deferred" })
   await openList(); await search(withCase.name)
   const open = await evaluate(LIST)
@@ -204,14 +162,9 @@ try {
   check("창을 다시 열면 적어 둔 학적과 날짜가 있고, 재학을 고르면 날짜 칸이 사라지며, 저장하면 헤더의 글자와 서버의 날짜가 없어지고 탭의 수가 처음으로 돌아온다",
     infoPast.value === "transferred" && infoPast.date?.value === day(weekAgo) && infoBack.date === null && infoBack.hint === null && backClosed && headBack.tag === null
       && restored.status === "enrolled" && restored.ended_on === null && JSON.stringify(end) === JSON.stringify(before), { infoPast, infoBack, headBack, restored: { status: restored.status, ended_on: restored.ended_on }, end, before })
-
-  console.log(`\n${passed}/${total} checks passed`)
-  if (passed !== total) process.exitCode = 1
 } catch (err) {
-  console.error(String(err?.message ?? err))
-  process.exitCode = 1
+  fail(err)
 } finally {
-  for (const studentId of changed) { try { await api("PATCH", `/api/students/${studentId}`, { status: "enrolled" }) } catch { /* 도중에 멈췄어도 재학으로 되돌리려 해 본다 */ } }
-  try { await send("Browser.close") } catch { /* 붙지 못했거나 이미 닫혔다 */ }
-  process.exit(process.exitCode ?? 0)
+  for (const studentId of changed) { try { await api("PATCH", `/api/students/${studentId}`, { status: "enrolled" }) } catch { } }
+  await finish(browser)
 }

@@ -1,5 +1,3 @@
-# 이음노트 — FastAPI 하나가 API와 빌드한 화면을 함께 내보낸다. install.sh가 /etc/systemd/system/ 에 복사한다.
-#   상태: systemctl status ieumnote      기록: journalctl -u ieumnote -f      재시작: systemctl restart ieumnote
 [Unit]
 Description=ieumnote (FastAPI + built frontend)
 After=network-online.target
@@ -12,12 +10,12 @@ Group=ieumnote
 WorkingDirectory=/opt/ieumnote/backend
 Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=PYTHONUNBUFFERED=1
-# 프로세스 하나(--workers 없이): 로그인 잠금이 메모리에만 있고, SQLite도 하나가 쓰는 게 맞다. 외부에선 Caddy만 8000에 닿는다
+# 로그인 실패 횟수를 메모리에 두고 SQLite를 쓰므로 프로세스는 하나만 띄운다
 ExecStart=/opt/ieumnote/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips=127.0.0.1
 Restart=on-failure
 RestartSec=3
 
-# 잠그기 — 코드(/opt)는 읽기만, 쓸 수 있는 곳은 DB 폴더뿐
+# 쓸 수 있는 곳은 DB 폴더뿐이다
 NoNewPrivileges=yes
 PrivateTmp=yes
 PrivateDevices=yes
