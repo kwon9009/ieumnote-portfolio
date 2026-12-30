@@ -4,7 +4,6 @@ import DocTitle from "./DocTitle"
 import { KIND_FULL, KIND_LABEL } from "../drawing"
 import type { DrawingKind } from "../types"
 
-// 그림검사 기록지. 종이로 실시하면서 손으로 적는 A4 한 장짜리 양식
 const BOXES: Record<DrawingKind, { label: string; height: number }[]> = {
   htp: [{ label: "집", height: 52 }, { label: "나무", height: 52 }, { label: "사람", height: 52 }],
   kfd: [{ label: "가족", height: 156 }],
@@ -14,6 +13,7 @@ function Box({ label, height }: { label: string; height: number }) {
   return <tr style={{ height: `${height}mm` }}><th>{label}</th><td /></tr>
 }
 
+// 그림검사 기록지. 종이로 실시하면서 손으로 적는 A4 한 장짜리 양식
 function DrawingSheet({ kind, actions }: {
   kind: DrawingKind
   actions?: ReactNode // 맨 위의 버튼 줄. 인쇄되지 않는다

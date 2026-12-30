@@ -11,9 +11,6 @@ import { schoolYearOf, todayISO } from "../format"
 import { STUDENT_STATUS_LABEL } from "../labels"
 import type { CsvPending, CsvResult, RosterItem } from "../types"
 
-// 학생 등록 화면. 등록한 학생은 내 담당이 된다
-// 자리를 적으면 전교생 명단에서 같은 자리의 학생을 찾아 이름을 채운다
-// 명단(CSV)은 되돌릴 수 없어 미리 보기를 거쳐야 올릴 수 있다
 const REGISTER_PARENTS = [HOME, STUDENT_LIST] // 돌아갈 수 있는 앞 화면
 const SEAT_LOOKUP_DELAY = 300 // ms
 
@@ -37,6 +34,9 @@ function stillValid(picks: CsvPicks, rows: CsvPending[]): CsvPicks {
   return kept
 }
 
+// 학생 등록 화면. 등록한 학생은 내 담당이 된다
+// 자리를 적으면 전교생 명단에서 같은 자리의 학생을 찾아 이름을 채운다
+// 명단(CSV)은 되돌릴 수 없어 미리 보기를 거쳐야 올릴 수 있다
 function StudentRegisterPage() {
   const navigate = useNavigate()
   // 2월에 새 학년도 명단을 올릴 때는 다음 학년도를 고른다

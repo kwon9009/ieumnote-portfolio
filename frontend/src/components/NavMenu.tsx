@@ -1,8 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as LinkClick } from "react"
 import { Link, useLocation } from "react-router"
 
-// 왼쪽 메뉴. 두 단계까지만 두고, 묶음을 누르면 하위 메뉴가 펼쳐진다
-// KRDS의 사이드 메뉴와 IBM Carbon의 UI shell left panel을 따랐다
 export type NavGroupKey = "students" | "tests" | "docs"
 
 type Leaf = {
@@ -89,6 +87,8 @@ function reveal(nav: HTMLElement | null, row: HTMLElement | null | undefined) {
   }
 }
 
+// 왼쪽 메뉴. 두 단계까지만 두고, 묶음을 누르면 하위 메뉴가 펼쳐진다
+// KRDS의 사이드 메뉴와 IBM Carbon의 UI shell left panel을 따랐다
 function NavMenu({ navOpen, flyout, onFlyout, onLeave }: {
   navOpen: boolean // 접으면 아이콘만 보인다
   flyout: NavGroupKey | null // 접힌 메뉴에서 하위 메뉴 창을 띄운 묶음

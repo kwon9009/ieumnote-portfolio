@@ -6,7 +6,6 @@ import { todayISO } from "../format"
 import { EXTERNAL_AGENCIES, EXTERNAL_TESTS } from "../labels"
 import type { ExternalPreset, ExternalResult, ExternalResultIn, ScaleScore } from "../types"
 
-// 문항을 전산에 넣을 수 없는 검사(MMPI-A 등)의 결과를 적고 고치는 양식. 척도 점수는 한 줄에 하나씩 적는다
 function scoresText(scores: ScaleScore[]): string {
   return scores.map((one) => `${one.scale} ${one.value}`.trim()).join("\n")
 }
@@ -29,6 +28,7 @@ function parseScores(text: string): { scores: ScaleScore[]; error: string } {
   return { scores, error: "" }
 }
 
+// 문항을 전산에 넣을 수 없는 검사(MMPI-A 등)의 결과를 적고 고치는 양식. 척도 점수는 한 줄에 하나씩 적는다
 function ExternalResultForm({ titleId, studentId, initial, preset, inline, onSaved, onDeleted, onCancel }: {
   titleId: string
   studentId: number

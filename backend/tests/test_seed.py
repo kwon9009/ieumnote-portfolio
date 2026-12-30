@@ -14,7 +14,7 @@ from app.services.builtin_assessments import sync_builtin_assessments
 def never_touch_the_db(monkeypatch):
     """DB를 지우는 코드까지 가지 못하게 막는다."""
     def refuse():
-        raise AssertionError("seed가 DB를 건드렸다 — 안전장치가 먼저 멈춰야 한다")
+        raise AssertionError("DB를 열기 전에 거절해야 한다")
     monkeypatch.setattr(seed, "SessionLocal", refuse)
 
 

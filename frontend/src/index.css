@@ -20,13 +20,6 @@
   src: url("/fonts/GowunDodum-Regular.woff2") format("woff2");
 }
 
-@font-face {
-  font-family: "Nanum Pen Script";
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/NanumPenScript-Regular.woff2") format("woff2");
-}
-
 /* 상담사 화면과 인쇄물의 글꼴 */
 @font-face {
   font-family: "Pretendard";
@@ -81,7 +74,6 @@
   /* 글꼴. 학생 검사 화면과 로고에 쓴다. 상담사 화면과 인쇄물에서는 Pretendard로 바꾼다 */
   --font-ui: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --font-note: "Gowun Batang", serif;
-  --font-hand: "Nanum Pen Script", cursive;
 
   /* 글자 크기는 모두 calc(기본 크기 + var(--type-up))으로 적는다. PC의 상담사 화면에서만 1px 커진다 */
   --type-up: 0px;
@@ -629,14 +621,6 @@ a {
   font-size: calc(16px + var(--type-up));
 }
 
-/* 위험도 게이지(4칸) */
-.risk-gauge {
-  width: 1.5em;
-  height: 0.8em;
-  margin-right: 0.35em;
-  fill: currentColor;
-}
-
 /* 케이스 */
 .case {
   max-width: 760px;
@@ -688,8 +672,7 @@ a {
 }
 
 /* 위험도와 상태 선택 */
-.risk-select,
-.status-select {
+.risk-select {
   padding: 2px 6px;
   border: 1px solid var(--line-strong);
   border-radius: 6px;
@@ -699,8 +682,7 @@ a {
   cursor: pointer;
 }
 
-.risk-select:disabled,
-.status-select:disabled {
+.risk-select:disabled {
   cursor: default;
   opacity: 0.6;
 }
@@ -710,10 +692,6 @@ a {
   align-items: center;
   flex-wrap: wrap;
   gap: 4px;
-}
-
-.case-closed-actions {
-  margin: 16px 0;
 }
 
 .note-form select {
@@ -814,8 +792,7 @@ a {
   flex: 1 1 220px;
 }
 
-.case-next > .form-error,
-.case-next-add {
+.case-next > .form-error {
   flex-basis: 100%;
 }
 
@@ -2396,10 +2373,6 @@ a.history-row:hover,
   font-size: calc(14.5px + var(--type-up));
 }
 
-.dash-table {
-  max-width: none;
-}
-
 /* 첫 페이지에 보이지 않는 관심군 학생의 수 */
 .risk-counts {
   display: flex;
@@ -2423,7 +2396,6 @@ a.history-row:hover,
   color: var(--clay);
 }
 
-.dash-run,
 .alert-item a {
   color: var(--ink);
   text-decoration: underline;
@@ -2431,8 +2403,6 @@ a.history-row:hover,
   text-underline-offset: 3px;
 }
 
-.dash-run:hover,
-.dash-run:focus-visible,
 .alert-item a:hover,
 .alert-item a:focus-visible {
   color: var(--moss);
@@ -2589,10 +2559,6 @@ a.history-row:hover,
   margin: 10px 0 3px;
   font-size: calc(13px + var(--type-up));
   color: var(--ink-muted);
-}
-
-.schedule-later {
-  margin-top: 10px;
 }
 
 /* 학생이 없는 일정을 완료할 때 펼치는 양식 */
@@ -2800,25 +2766,6 @@ a.history-row:hover,
   background: #fff;
   font: inherit;
   color: var(--ink);
-}
-
-.badge-concern {
-  margin-left: 6px;
-  padding: 1px 7px;
-  border-radius: 99px;
-  background: var(--paper-deep);
-  color: var(--ink-muted);
-  font-size: calc(12px + var(--type-up));
-  white-space: nowrap;
-}
-
-.badge-concern[data-concern="priority"] {
-  color: var(--risk-elevated);
-}
-
-.badge-concern[data-concern="suicide"] {
-  background: var(--clay-soft);
-  color: var(--clay);
 }
 
 .note-kind {
@@ -3260,25 +3207,6 @@ a.history-row:hover,
   color: var(--ink-muted);
 }
 
-.app-header .account-link {
-  font-size: calc(14px + var(--type-up));
-  color: var(--ink-muted);
-}
-
-/* 준비 중인 기능 */
-.soon-item {
-  display: inline-flex;
-  align-items: baseline;
-  font-size: calc(14px + var(--type-up));
-  font-weight: normal;
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-
-.soon-item .badge-soon {
-  margin-left: 6px;
-}
-
 .note-form-head,
 .history-title {
   display: flex;
@@ -3300,13 +3228,7 @@ a.history-row:hover,
   margin-bottom: 0;
 }
 
-.mode-soon {
-  margin: 12px 0 0;
-  padding: 0 8px;
-  font-size: calc(14px + var(--type-up));
-  color: var(--ink-muted);
-}
-
+/* 준비 중인 기능 */
 .planned {
   max-width: 860px;
   margin: 0 auto;
@@ -3380,14 +3302,6 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   display: inline-block;
   margin-top: 14px;
   font-size: calc(14.5px + var(--type-up));
-}
-
-.manage-exports,
-.manage-settings,
-.manage-assessments {
-  display: block;
-  margin-top: 14px;
-  font-size: calc(15px + var(--type-up));
 }
 
 .manage-now {
@@ -3725,12 +3639,6 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
 
 .note-form.quick-note {
   gap: 10px;
-}
-
-.quick-note-hint {
-  margin: 0;
-  font-size: calc(14px + var(--type-up));
-  color: var(--ink-muted);
 }
 
 .quick-note-row {
@@ -4497,11 +4405,6 @@ p.assess-sheet {
   color: var(--moss);
 }
 
-.registry-note {
-  margin-top: 14px;
-  font-size: calc(14px + var(--type-up));
-}
-
 .registry-back {
   margin-left: auto;
   font-size: calc(15px + var(--type-up));
@@ -4770,12 +4673,6 @@ p.assess-sheet {
   width: auto;
   margin: 0 0 8px;
   font-size: calc(16px + var(--type-up));
-}
-
-.sheet-note {
-  margin: 0 0 8px;
-  font-size: calc(13px + var(--type-up));
-  color: var(--ink-soft);
 }
 
 .form-table {
@@ -5485,19 +5382,6 @@ p.assess-sheet {
   background: var(--paper-deep);
 }
 
-.login .setup-keep {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0 14px;
-  color: var(--ink);
-}
-
-.login.setup-done .fill-button {
-  width: 100%;
-  min-height: 40px;
-}
-
 .settings-schools {
   border-collapse: collapse;
   margin: 0 0 4px;
@@ -6089,7 +5973,7 @@ p.assess-sheet {
   }
 
   /* 목록 안의 버튼은 작게 둔다 */
-  .app-main :is(li, td, .history-row, .contact-row, .registry-option, .registry-item) .line-button,
+  .app-main :is(li, td, .history-row, .contact-row, .registry-option) .line-button,
   .header-panel li .line-button {
     min-height: var(--control-sm);
     padding: 0 12px;
@@ -6103,7 +5987,7 @@ p.assess-sheet {
     font-size: calc(14.5px + var(--type-up));
   }
 
-  .app-main .modal :is(li, td, .history-row, .contact-row, .registry-option, .registry-item) .line-button {
+  .app-main .modal :is(li, td, .history-row, .contact-row, .registry-option) .line-button {
     min-height: var(--control-sm);
     padding: 0 12px;
     font-size: calc(14px + var(--type-up));
@@ -8568,7 +8452,7 @@ p.assess-sheet {
   }
 
   :where(.app-main) > :not(.case, .result, .app-notices, .assess-start, .exports, .drawing-form),
-  :where(.app-main) :is(.fill-button, .line-button, .link-button:not(.notes-more), .chip, .pager, .soon-item, .discarded-notes, .case-meta-action, form:not(.assess-start)),
+  :where(.app-main) :is(.fill-button, .line-button, .link-button, .chip, .pager, .discarded-notes, .case-meta-action, form:not(.assess-start)),
   .app-header,
   .app-notices > :not(.server-status[data-status="demo"]) {
     display: none !important;

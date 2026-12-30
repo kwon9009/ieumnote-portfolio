@@ -5,8 +5,6 @@ import { dateText, todayISO } from "../format"
 import { ALERT_LEVEL_LABEL } from "../labels"
 import type { RunSummary } from "../types"
 
-// 검사별 점수 추이. 검사마다 만점이 달라 그래프를 나눈다
-// 점수가 둘 이상인 검사만 그리고, 절단점은 점선으로 표시한다
 const WIDTH = 620
 const HEIGHT = 232
 const PLOT = { left: 112, right: 562, top: 36, bottom: 198 } // 점이 놓이는 영역
@@ -46,6 +44,8 @@ function labeledPoints(runs: RunSummary[], highestAt: number, x: (i: number) => 
   return new Set(kept)
 }
 
+// 검사별 점수 추이. 검사마다 만점이 달라 그래프를 나눈다
+// 점수가 둘 이상인 검사만 그리고, 절단점은 점선으로 표시한다
 function TrendChart({ runs }: { runs: RunSummary[] }) {
   const list = seriesOf(runs)
   const [all, setAll] = useState(false)

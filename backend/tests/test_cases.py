@@ -75,11 +75,11 @@ def test_open_case_for_student_without_case(client, login_as, db):
     me = login_as("test@school.kr")
     student_id = student_id_of(client, me, "2-3-11")
 
-    response = client.post(f"/api/students/{student_id}/cases", json={"summary": "  담임 의뢰 — 수업 중 눈물 "}, headers=me)
+    response = client.post(f"/api/students/{student_id}/cases", json={"summary": "  담임 의뢰, 수업 중 눈물 "}, headers=me)
 
     assert response.status_code == 201
     body = response.json()
-    assert (body["status"], body["risk_level"], body["summary"], body["closed_at"], body["notes"]) == ("open", "none", "담임 의뢰 — 수업 중 눈물", None, [])
+    assert (body["status"], body["risk_level"], body["summary"], body["closed_at"], body["notes"]) == ("open", "none", "담임 의뢰, 수업 중 눈물", None, [])
     assert body["student"]["display_code"] == "2-3-11"
     assert body["opened_at"][:10] == str(now_kst().date())
     row = next(r for r in client.get("/api/students", headers=me).json() if r["display_code"] == "2-3-11")

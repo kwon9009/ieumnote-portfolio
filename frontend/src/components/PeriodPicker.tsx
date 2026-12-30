@@ -3,9 +3,8 @@ import { useState } from "react"
 import { schoolYearOf, todayISO } from "../format"
 import { DEFAULT_TERM, termRange, useSettings } from "../settings"
 
-// 서류의 기간. 버튼은 날짜 칸을 채우는 지름길이고 날짜를 직접 고칠 수도 있다
-// 학기는 학교 설정의 2학기 시작일을 따른다
 export type Range = { start: string; end: string }
+// 학기는 학교 설정의 2학기 시작일을 따른다
 export type Preset = "last" | "this" | "first" | "second"
 const PRESETS: [Preset, string][] = [["last", "지난 달"], ["this", "이번 달"], ["first", "1학기"], ["second", "2학기"]]
 
@@ -58,6 +57,7 @@ export function PeriodDates({ range, onRange }: { range: Range; onRange: (range:
   )
 }
 
+// 서류의 기간. 버튼은 날짜 칸을 채우는 지름길이고 날짜를 직접 고칠 수도 있다
 function PeriodPicker({ range, pressed, onPreset, onRange }: Picker) {
   return (
     <div className="export-period" role="group" aria-label="기간">

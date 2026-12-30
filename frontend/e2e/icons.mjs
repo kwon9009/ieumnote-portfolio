@@ -70,7 +70,7 @@ const { send, evaluate, waitFor, go, fill, api, resize } = page
 
 // 아이콘은 스크린 리더에 숨기고 옆에 글자가 있어야 한다
 const MARK_AUDIT = `(() => {
-  const marks = [...document.querySelectorAll('svg.risk-gauge, .kind-emoji')]
+  const marks = [...document.querySelectorAll('.kind-emoji')]
   const drawn = (mark) => getComputedStyle(mark, '::before').content
   const bad = marks.filter((mark) => mark.getAttribute('aria-hidden') !== 'true' || !mark.parentElement.textContent.trim()
     || (mark.matches('.kind-emoji') && (mark.textContent !== '' || (mark.dataset.kind === 'other' ? !['none', 'normal'].includes(drawn(mark)) : !/^".+"$/.test(drawn(mark))))))

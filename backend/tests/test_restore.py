@@ -555,7 +555,7 @@ def test_confirmation_code_binds_the_preview(made, capsys):
 def test_old_migration_step_is_brought_up_to_the_code(made, old_db, tmp_path, capsys):
     db_file, _backup, _ = made
     code, out = restore_yes(capsys, db_file, old_backup(old_db, tmp_path))
-    assert code == 0 and f"2 이행 단계: {PLAIN_STEP} → {HEAD}" in out
+    assert code == 0 and f"2 마이그레이션 단계: {PLAIN_STEP} → {HEAD}" in out
     assert raw(db_file, "SELECT version_num FROM alembic_version") == [(HEAD,)]
     [(token,)] = raw(db_file, "SELECT concern_group FROM students")
     assert token.startswith("enc:v1:") and TYPES["students.concern_group"].process_result_value(token, None) == "priority"
@@ -567,7 +567,7 @@ def test_migration_failure_leaves_no_plain_copy(made, old_db, tmp_path, monkeypa
     backup = old_backup(old_db, tmp_path)
     monkeypatch.setattr(restores.subprocess, "run", lambda *_args, **_kwargs: subprocess.CompletedProcess([], 1, "", "alembic: 일부러 실패"))
     code, out = run(capsys, backup, db_file=db_file)
-    assert code == 1 and "백업의 이행 단계를 올리지 못했습니다. 지금 DB는 그대로입니다." in out and "일부러 실패" in out
+    assert code == 1 and "백업의 마이그레이션 단계를 올리지 못했습니다. 지금 DB는 그대로입니다." in out and "일부러 실패" in out
     assert leftovers(db_file) == [] and business(db_file) == before
     monkeypatch.undo()
 
@@ -886,11 +886,11 @@ def test_unknown_or_missing_step_is_refused(made, tmp_path, capsys):
     copy.write_bytes(db_file.read_bytes())
     stamp(copy, "f0e9d8c7b6a5")
     code, out = run(capsys, sealed(copy, tmp_path / "newer.inbak"), db_file=db_file)
-    assert code == 1 and "모르는 이행 단계(f0e9d8c7b6a5)" in out
+    assert code == 1 and "모르는 마이그레이션 단계(f0e9d8c7b6a5)" in out
     with closing(sqlite3.connect(copy)) as con, con:
         con.execute("DROP TABLE alembic_version")
     code, out = run(capsys, sealed(copy, tmp_path / "none.inbak"), db_file=db_file)
-    assert code == 1 and "이행 단계가 없습니다" in out and "다른 백업을 고르세요" in out
+    assert code == 1 and "마이그레이션 단계가 없습니다" in out and "다른 백업을 고르세요" in out
     assert business(db_file) == before
 
 

@@ -1,37 +1,26 @@
-# 파이썬
-# 가상환경 - requirements.txt로 언제든 다시 설치
+# 비밀 값
+.env
+
+# 데이터
+*.db
+*.db-journal
+*.server-lock
+*.inbak
+*.inbak.*.tmp
+backend/backups/
+backend/models/
+backend/audio/
+
+# Python
 .venv/
-# 실행할 때 자동으로 생기는 캐시
 __pycache__/
 .pytest_cache/
 
-# 데이터
-# DB -- alembic upgrade head + python -m app.seed로 다시 만듦. 실제 학생 데이터가 실수로 올라가는 것을 방지
-*.db
-# DB journal -- sqlite3에서 쓰는 임시 파일
-*.db-journal
-# 백업 (F5-2) -- 암호문이지만 학생 기록 DB 통째라 학교 밖(GitHub)으로 내보내지 않는다
-backend/backups/
-*.inbak
-*.inbak.*.tmp
-# 서버 잠금 (F5-2c) -- 같은 DB로 켠 서버는 하나만. 잠근 쪽이 무엇 · PID · 시각을 적어 둔다. 지우지 않는다(켤 때마다 다시 잠근다)
-*.server-lock
-# 축어록 (F12): 음성 인식 모델(0.5~1.6GB, python -m app.stt_download로 받는다)과 올린 음성(암호문 — 확정하면 지운다)
-backend/models/
-backend/audio/
-# 비밀키 (0-5에서 만듦)
-.env
-
-# 설치형 배포 묶음 (F14-b) -- deploy/windows/build_release.ps1 이 만든다
-release/
-
-# 프론트 (0-6에서 생길 예정)
+# 빌드 결과
 node_modules/
 dist/
-
-# 화면 시험 결과물 (frontend/e2e/README.md)
+release/
 frontend/e2e/out/
-frontend/e2e/profiles/
 
-# Word, Excel이 문서를 여는 동안 만드는 잠금 파일
+# Office 임시 파일
 ~$*

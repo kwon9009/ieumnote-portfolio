@@ -22,7 +22,6 @@ MAX_ITEMS = 100
 MAX_OPTIONS = 10
 ID_PREFIX = "reg_"
 YES = {"o", "○", "예", "y", "yes", "1", "true", "역채점"}
-ITEM_HEADERS = ("번호", "문항", "역채점", "위기")  # 문항 시트의 열 이름
 INFO_KEYS = {"검사명": "name", "긴 이름": "full_name", "측정 영역": "topic", "대상": "target", "대략 시간(분)": "minutes", "안내문": "instruction"}
 
 

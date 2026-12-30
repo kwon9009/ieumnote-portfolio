@@ -53,9 +53,9 @@ _BAD = object()  # 읽을 수 없는 값
 def upgrade() -> None:
     conn = op.get_bind()
     _sqlite_only(conn)
-    print(f"칸 암호화 이행 · 대상 DB: {_db_path(conn)}", flush=True)
-    _vacuum("파일 정리(VACUUM)를 시작하지 못해 아무것도 바꾸지 않았습니다 — 이 DB를 연 다른 프로그램(켜 둔 서버 · DB 보기 도구)을 닫고 "
-            "빈 디스크(DB 크기만큼)를 확인한 뒤 같은 명령을 다시 돌리세요.")
+    print(f"학생 기록 암호화, 대상 DB: {_db_path(conn)}", flush=True)
+    _vacuum("파일 정리(VACUUM)를 시작하지 못해 아무것도 바꾸지 않았습니다. 이 DB를 연 다른 프로그램을 닫고 "
+            "디스크에 DB 크기만큼 여유가 있는지 확인한 뒤 다시 실행하세요.")
     _lock(conn)
     plans, problems = [], []
     for table, column, kind in COLUMNS:  # 바꾸기 전에 모두 읽어 확인한다
@@ -71,7 +71,7 @@ def upgrade() -> None:
     if problems:
         _refuse("암호화할 수 없는 값이 있어 멈췄습니다. '풀 수 없는 암호문'이면 .env의 DATA_KEY가 이 DB를 암호화할 때의 키가 아닙니다", problems)
     changed = _write(conn, plans)
-    _vacuum("암호화는 저장됐지만 마지막 파일 정리(VACUUM)에서 멈췄습니다 — 이 DB를 연 다른 프로그램을 닫고 같은 명령을 다시 돌리세요"
+    _vacuum("암호화는 저장됐지만 마지막 파일 정리(VACUUM)에서 멈췄습니다. 이 DB를 연 다른 프로그램을 닫고 다시 실행하세요"
             "(이미 암호문인 값은 그대로 두므로 두 번 암호화되지 않습니다).")
     print(f"암호화한 값 {changed}개 (칸 {len(COLUMNS)}개)", flush=True)
 
@@ -79,7 +79,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     conn = op.get_bind()
     _sqlite_only(conn)
-    print(f"칸 암호화 되돌리기(평문으로) · 대상 DB: {_db_path(conn)}", flush=True)
+    print(f"학생 기록 암호화 되돌리기, 대상 DB: {_db_path(conn)}", flush=True)
     _lock(conn)
     plans, problems = [], []
     for table, column, kind in COLUMNS:  # 하나라도 풀 수 없으면 아무것도 바꾸지 않는다
@@ -96,7 +96,7 @@ def downgrade() -> None:
                 updates.append({"v": int(plain) if type(plain) is bool else plain, "id": row_id})
         plans.append((table, column, updates))
     if problems:
-        _refuse("풀 수 없는 암호문이 있어 되돌리지 않았습니다 — .env의 DATA_KEY가 이 DB를 암호화할 때의 키인지 확인하세요", problems)
+        _refuse("풀 수 없는 암호문이 있어 되돌리지 않았습니다. .env의 DATA_KEY가 이 DB를 암호화할 때의 키인지 확인하세요", problems)
     changed = _write(conn, plans)
     print(f"평문으로 되돌린 값 {changed}개", flush=True)
 
@@ -204,12 +204,12 @@ def _vacuum(when_failed: str) -> None:
 
 def _refuse(what: str, problems: list[str]) -> None:
     more = f" 외 {len(problems) - SHOWN}건" if len(problems) > SHOWN else ""
-    raise RuntimeError(f"{what} — 아무것도 바꾸지 않았습니다(값은 싣지 않음): " + "; ".join(problems[:SHOWN]) + more)
+    raise RuntimeError(f"{what}. 아무것도 바꾸지 않았습니다: " + "; ".join(problems[:SHOWN]) + more)
 
 
 def _sqlite_only(conn) -> None:
     if conn.dialect.name != "sqlite":
-        raise RuntimeError("SQLite 전용 이행입니다 — PostgreSQL로 옮길 때 이 칸들을 TEXT로 바꾸는 이행과 함께 다시 씁니다.")
+        raise RuntimeError("SQLite에서만 실행할 수 있습니다.")
 
 
 def _db_path(conn) -> str:

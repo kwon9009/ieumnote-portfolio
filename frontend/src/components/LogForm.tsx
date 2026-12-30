@@ -11,8 +11,6 @@ import { namesInLine } from "./NoteForm"
 import StudentLabel from "./StudentLabel"
 import StudentSearch from "./StudentSearch"
 
-// 일정과 상담일지를 한 번에 적는 양식
-// 내담자별만 일지를 함께 쓰고(그러면 일정은 완료된다), 나머지 유형은 일정만 잡는다
 const KINDS: ScheduleKind[] = ["student", "program", "admin", "other"]
 const RELATIONS: NoteKind[] = ["student", "guardian", "teacher", "other"]
 const MINUTE_CHOICES = [10, 20, 30, 45, 50, 60] // 분. 그 밖의 값은 '직접'으로 적는다
@@ -48,6 +46,8 @@ function lastNeisType(history: NoteOut[], relation: NoteKind): string {
   return history.find((note) => note.kind === relation && !note.pre_intake && note.neis_type !== null)?.neis_type ?? ""
 }
 
+// 일정과 상담일지를 한 번에 적는 양식
+// 내담자별만 일지를 함께 쓰고(그러면 일정은 완료된다), 나머지 유형은 일정만 잡는다
 function LogForm({ students = [], fixedStudent, history = [], initialStartsAt, schedule, quick = false, titleId, onSaved, onCancel }: {
   students?: FixedStudent[] // 고를 수 있는 학생
   fixedStudent?: FixedStudent // 정해진 학생. 유형은 내담자별로 고정된다

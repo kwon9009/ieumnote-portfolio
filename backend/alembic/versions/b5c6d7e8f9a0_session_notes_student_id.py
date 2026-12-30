@@ -31,8 +31,8 @@ def upgrade() -> None:
     # SQLite의 DDL은 되돌리지 못할 수 있어 바꾸기 전에 확인한다
     orphans = conn.execute(sa.text("SELECT COUNT(*) FROM session_notes WHERE case_id IS NOT NULL AND case_id NOT IN (SELECT id FROM cases)")).scalar()
     if orphans:
-        raise RuntimeError(f"케이스를 찾을 수 없는 일지가 {orphans}건 있습니다(cases에 없는 case_id) — 아무것도 바꾸지 않았습니다. "
-                           "DB 검사(PRAGMA foreign_key_check)로 그 일지를 먼저 바로잡은 뒤 다시 돌리세요.")
+        raise RuntimeError(f"케이스를 찾을 수 없는 일지가 {orphans}건 있어 아무것도 바꾸지 않았습니다. "
+                           "PRAGMA foreign_key_check로 찾아 고친 뒤 다시 실행하세요.")
     existing = columns_of(conn)
     if "student_id" not in existing:
         # 아래에서 채운 뒤 NOT NULL로 바꾼다
@@ -50,7 +50,7 @@ def downgrade() -> None:
     conn = op.get_bind()
     free = conn.execute(sa.text("SELECT COUNT(*) FROM session_notes WHERE case_id IS NULL")).scalar()
     if free:
-        raise RuntimeError(f"케이스 없이 적은 기록이 {free}건 있어 되돌릴 수 없습니다 — 그 학생을 접수해 기록을 케이스에 붙인 뒤에 내리세요(기록은 앱이 지우지 않습니다).")
+        raise RuntimeError(f"케이스 없이 적은 기록이 {free}건 있어 되돌릴 수 없습니다. 그 학생을 접수해 기록을 케이스에 붙인 뒤 다시 실행하세요.")
     existing = columns_of(conn)
     with op.batch_alter_table("session_notes") as batch:
         if "student_id" in existing:

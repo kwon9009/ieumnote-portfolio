@@ -10,7 +10,7 @@ import sys
 
 from sqlalchemy import inspect, text
 
-from . import models  # noqa: F401 — 표 모델을 Base.metadata에 올린다
+from . import models  # noqa: F401
 from .core.config import APP_ENV
 from .core.crypto import PREFIX, DecryptError, is_token
 from .core.encrypted_types import EncryptedType, EncryptedValue
@@ -75,30 +75,30 @@ def startup_check(connection) -> None:
         except DecryptError:
             broken.append(f"{table}.{column}")
     if plain and (version in BEFORE_ENCRYPTION_STEPS or (version is None and not sealed)):
-        raise RuntimeError(f"이 DB는 학생 기록 칸 암호화 이행 전입니다(암호화되지 않은 값: {_join(plain)}). {where}\n"
-                           f"서버를 끈 채 이행을 먼저 돌리세요. {steps('alembic upgrade head')}{_restart_hint()}")
+        raise RuntimeError(f"이 DB는 학생 기록 칸 암호화 마이그레이션 전입니다(암호화되지 않은 값: {_join(plain)}). {where}\n"
+                           f"서버를 끈 채 마이그레이션을 먼저 돌리세요. {steps('alembic upgrade head')}{_restart_hint()}")
     if sampled and len(broken) == len(sampled):
         raise RuntimeError(f"DATA_KEY가 이 DB의 키가 아닙니다(암호 칸 {len(sampled)}개 모두 풀리지 않음). {where}\n"
                            f".env의 DATA_KEY가 이 DB를 암호화할 때의 값인지 확인하세요.{_restart_hint()}{_reset_hint()}")
     if plain and (version == ENCRYPTION_STEP or version is None):
-        raise RuntimeError(f"칸 암호화 이행은 끝났는데 암호화되지 않은 값이 있습니다({_join(plain)}). {where}\n"
+        raise RuntimeError(f"칸 암호화 마이그레이션은 끝났는데 암호화되지 않은 값이 있습니다({_join(plain)}). {where}\n"
                            "서버를 끈 채 내렸다가 다시 올려 모두 암호화하세요. 내리기는 평문을 그대로 두고, 올리기가 모두 암호화합니다. "
                            f"{steps('alembic downgrade ' + BEFORE_ENCRYPTION, 'alembic upgrade head')}{_restart_hint()}")
     if plain:  # 내렸다 올리면 그 뒤에 더한 칸의 기록까지 사라진다
         raise RuntimeError(f"암호화되지 않은 값이 있습니다({_join(plain)}). {where}\n"
-                           f"지금 이행 단계({version})에서는 내렸다가 올리는 방법을 쓰지 않습니다. 뒤 이행의 기록까지 되돌립니다. "
+                           f"지금 마이그레이션 단계({version})에서는 내렸다가 올리는 방법을 쓰지 않습니다. 뒤 마이그레이션의 기록까지 되돌립니다. "
                            f"서버를 끈 채 진단 결과를 그대로 알려 주세요. {steps('app.check_encryption')}")
     if broken:
         raise RuntimeError(f"DATA_KEY는 맞지만 일부 칸의 값을 풀 수 없습니다({_join(broken)}). DB가 손상됐거나 다른 키로 쓴 값이 섞였습니다. {where}\n"
                            f"DB를 지우지 말고 진단 결과를 알려 주세요. {steps('app.check_encryption')}\n"
-                           "칸을 더한 이행(f2a3b4c5d6e7, session_notes.neis_type)을 다른 키로 돌린 것이면: 서버를 끈 채 맞는 키로 "
+                           "칸을 더한 마이그레이션(f2a3b4c5d6e7, session_notes.neis_type)을 다른 키로 돌린 것이면: 서버를 끈 채 맞는 키로 "
                            f"{steps('alembic downgrade e1f2a3b4c5d6', 'alembic upgrade head')}")
     head, known = migration_head()
     if version is not None and head is not None and version != head:
         if version in known:
-            raise RuntimeError(f"이 DB의 이행 단계({version})가 지금 코드({head})보다 낮습니다. {where}\n"
-                               f"서버를 끈 채 이행을 먼저 돌리세요. {steps('alembic upgrade head')}{_restart_hint()}")
-        raise RuntimeError(f"지금 코드가 모르는 이행 단계({version})의 DB입니다(더 새 코드가 만든 DB). {where}\n"
+            raise RuntimeError(f"이 DB의 마이그레이션 단계({version})가 지금 코드({head})보다 낮습니다. {where}\n"
+                               f"서버를 끈 채 마이그레이션을 먼저 돌리세요. {steps('alembic upgrade head')}{_restart_hint()}")
+        raise RuntimeError(f"지금 코드가 모르는 마이그레이션 단계({version})의 DB입니다(더 새 코드가 만든 DB). {where}\n"
                            "코드를 그 판 이상으로 받은 뒤 다시 켜세요.")
 
 
@@ -171,7 +171,7 @@ def _reset_hint() -> str:
     if APP_ENV == "dev":
         return f"\n키를 되찾을 수 없으면, 개발 DB는 가상 데이터라 새로 만들 수 있습니다(기록이 모두 지워집니다). {steps('app.seed')}"
     if APP_ENV == "demo":
-        return "\n키를 되찾을 수 없으면 deploy/README.md 5절 '키를 잃었을 때'대로 새로 만듭니다."
+        return "\n키를 되찾을 수 없으면 deploy/README.md의 '키를 잃었을 때'대로 새로 만듭니다."
     return ""
 
 
@@ -180,7 +180,7 @@ def main() -> int:
         version = _version(connection, set(inspect(connection).get_table_names()))
         report = scan(connection)
     # cp949에 없는 글자를 쓰면 출력을 파일로 저장할 때 오류가 난다
-    print(f"칸 암호화 점검, 대상 DB: {os.path.abspath(engine.url.database or '')}, 이행 단계: {version or '없음'} (값과 키는 찍지 않습니다)")
+    print(f"칸 암호화 점검, 대상 DB: {os.path.abspath(engine.url.database or '')}, 마이그레이션 단계: {version or '없음'} (값과 키는 찍지 않습니다)")
     print(f"{'표.칸':<32}{'비어 있음':>8}{'풀림':>8}{'안 풀림':>8}{'암호화 안 됨':>12}")
     problems = []
     for row in report:
@@ -199,7 +199,7 @@ def main() -> int:
     print("\n".join(problems))
     unreadable = any(row["unreadable"] for row in report)
     if not unreadable and version in BEFORE_ENCRYPTION_STEPS:
-        print(f"칸 암호화 이행 전의 DB입니다. 서버를 끈 채 이행을 돌리세요. {steps('alembic upgrade head')}")
+        print(f"칸 암호화 마이그레이션 전의 DB입니다. 서버를 끈 채 마이그레이션을 돌리세요. {steps('alembic upgrade head')}")
     elif not unreadable and version == ENCRYPTION_STEP:
         print(f"서버를 끈 채 내렸다가 다시 올리면 모두 암호화됩니다. {steps('alembic downgrade ' + BEFORE_ENCRYPTION, 'alembic upgrade head')}")
     else:

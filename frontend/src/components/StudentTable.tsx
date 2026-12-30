@@ -7,10 +7,10 @@ import NoteGap from "./NoteGap"
 
 const GENDER_LABEL = { M: "남", F: "여" }
 
-// 학생 목록 표. 정렬(위험도순)은 서버가 한다
 // 학년도를 골라 보면 display_code와 year_status는 그해의 값이고, status는 지금의 학적이다
 export type StudentTableRow = StudentListItem & { year_status?: StudentStatus }
 
+// 학생 목록 표. 정렬(위험도순)은 서버가 한다
 // onRecord를 주면 진행 중인 케이스가 없는 줄에 '빠른 상담일지' 버튼이 생긴다
 function StudentTable({ rows, today, onRecord }: { rows: StudentTableRow[]; today: string; onRecord?: (row: StudentTableRow) => void }) {
   return (

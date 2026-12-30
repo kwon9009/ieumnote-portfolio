@@ -29,8 +29,6 @@ SERVER_FILES = ("routers", "services", "deps.py", "core/restore_mark.py")
 
 # 그대로 두는 화면 문구. (파일, 문구, 이유)
 KEEP = [
-    ("frontend/src/drawing.ts", "지우개", "그림검사의 준비물"),
-    ("frontend/src/drawing.ts", "종이를 바꿔 가며", "학생이 종이를 바꾸는 일"),
     ("frontend/src/components/DrawingRecordForm.tsx", "지운 곳", "학생이 그림에서 지운 곳(관찰 칸의 예시)"),
 ]
 

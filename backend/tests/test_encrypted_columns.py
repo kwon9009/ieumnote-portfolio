@@ -142,14 +142,14 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
     db.flush()
     alert = RiskAlert(student_id=student.id, run_id=run.id, item_no=9, source="assessment_item", detail="PHQ-A 9번 문항 1주일 이상(2점)")
     memo = Memo(counselor_id=me.id, content="메모 " + SECRET)
-    item = ScheduleItem(counselor_id=me.id, kind="meeting", title="Wee센터 연계 회의 — 2-1-07 강하루", note="일정 메모 " + SECRET,
+    item = ScheduleItem(counselor_id=me.id, kind="meeting", title="Wee센터 연계 회의, 2-1-07 강하루", note="일정 메모 " + SECRET,
                         starts_at=datetime(2026, 11, 2, 10), neis_group="교내외 의뢰", neis_type="외부 전문가 상담의뢰", neis_line="의뢰 한 줄 " + SECRET)
     outside = ExternalResult(student_id=student.id, test_name="MMPI-A", administered_at=datetime(2026, 9, 1), scores=[{"scale": "D", "t": 71}],
                              summary="해석 " + SECRET, recorded_by=me.id)
     segments = [{"no": 1, "start": 0.0, "end": 3.2, "speaker": "student", "text": "발화 " + SECRET, "flag": False, "done": False}]
     transcript = Transcript(note_id=note.id, counselor_id=me.id, source="audio", status="done", file_name="파일 " + SECRET + ".m4a", segments=segments)
     drawing = DrawingRecord(student_id=student.id, counselor_id=me.id, kind="htp", tested_on=date(2026, 11, 9), layout="separate",
-                            inquiry={"house": "이 집에는 누가 사나요? – " + SECRET}, observation="관찰 " + SECRET, opinion="소견 " + SECRET)
+                            inquiry={"house": "이 집에는 누가 사나요? " + SECRET}, observation="관찰 " + SECRET, opinion="소견 " + SECRET)
     db.add_all([alert, memo, item, outside, transcript, drawing])
     db.flush()
     picture = DrawingImage(record_id=drawing.id, part="house", content_type="image/png", size=20, data=b"\x89PNG\r\n\x1a\n" + SECRET.encode("utf-8"))
@@ -188,11 +188,11 @@ def test_every_column_round_trips_and_is_stored_encrypted(db, tmp_path):
         "session_notes.neis_type": "자해 및 자살", "session_notes.neis_line": "나이스 한 줄 " + SECRET,
         "assessment_runs.total_score": 27, "assessment_runs.band_label": "다소 심한 수준", "assessment_runs.crisis_flag": True,
         "risk_alerts.detail": "PHQ-A 9번 문항 1주일 이상(2점)", "memos.content": "메모 " + SECRET,
-        "schedule_items.title": "Wee센터 연계 회의 — 2-1-07 강하루", "schedule_items.note": "일정 메모 " + SECRET,
+        "schedule_items.title": "Wee센터 연계 회의, 2-1-07 강하루", "schedule_items.note": "일정 메모 " + SECRET,
         "schedule_items.neis_line": "의뢰 한 줄 " + SECRET,
         "external_results.scores": [{"scale": "D", "t": 71}], "external_results.summary": "해석 " + SECRET,
         "students.recording_consent_note": "녹음 범위 " + SECRET, "transcripts.file_name": "파일 " + SECRET + ".m4a", "transcripts.segments": segments,
-        "drawing_records.inquiry": {"house": "이 집에는 누가 사나요? – " + SECRET}, "drawing_records.observation": "관찰 " + SECRET,
+        "drawing_records.inquiry": {"house": "이 집에는 누가 사나요? " + SECRET}, "drawing_records.observation": "관찰 " + SECRET,
         "drawing_records.opinion": "소견 " + SECRET, "drawing_images.data": b"\x89PNG\r\n\x1a\n" + SECRET.encode("utf-8"),
         "school_seals.data": b"\x89PNG\r\n\x1a\n" + ("직인 " + SECRET).encode("utf-8"),
     }
@@ -438,7 +438,7 @@ def test_startup_check_names_what_to_do(client, tmp_path):
         connection.execute(text("INSERT INTO counselors (id, email, password_hash, name, role) VALUES (1, 'a@b.kr', 'x', 'n', 'counselor')"))
         connection.execute(text("INSERT INTO students (name, school_year, grade, class_no, number, suicide_risk) VALUES ('가', 2026, 1, 1, 1, 0)"))
     message = startup_error(plain)
-    assert "이행 전" in message and "alembic upgrade head" in message
+    assert "마이그레이션 전" in message and "alembic upgrade head" in message
 
     wrong = make_db(tmp_path, "wrong.db")
     with wrong.begin() as connection:
@@ -452,7 +452,7 @@ def test_startup_check_names_what_to_do(client, tmp_path):
         con.execute("UPDATE cases SET summary = ? WHERE id = 2", (SECRET,))
     good = make_engine(f"sqlite:///{path}")
     message = startup_error(good)
-    assert "이행은 끝났는데" in message and "cases.summary 1줄" in message and "alembic downgrade d0e1f2a3b4c5" in message
+    assert "마이그레이션은 끝났는데" in message and "cases.summary 1줄" in message and "alembic downgrade d0e1f2a3b4c5" in message
     with sqlite3.connect(path) as con:
         con.execute("UPDATE cases SET summary = NULL WHERE id = 2")
         con.execute("UPDATE session_notes SET content = ?", (other_key_token(b"x", "session_notes.content"),))
@@ -480,8 +480,8 @@ def test_startup_check_reads_the_migration_step(tmp_path, monkeypatch):
         with engine.begin() as connection:
             connection.execute(text("INSERT INTO students (name, school_year, grade, class_no, number, suicide_risk) VALUES ('가', 2026, 1, 1, 1, 0)"))
     before, head, later = (startup_error(engines[name]) for name in ("before", "head", "later"))
-    assert "이행 전" in before and "alembic upgrade head" in before and f"대상 DB: {tmp_path / 'before.db'}" in before
-    assert "이행 전" not in head and "이행은 끝났는데" in head and "alembic downgrade d0e1f2a3b4c5" in head
+    assert "마이그레이션 전" in before and "alembic upgrade head" in before and f"대상 DB: {tmp_path / 'before.db'}" in before
+    assert "마이그레이션 전" not in head and "마이그레이션은 끝났는데" in head and "alembic downgrade d0e1f2a3b4c5" in head
     assert "downgrade" not in later and "f0e9d8c7b6a5" in later and "app.check_encryption" in later
     for message in (before, head, later):
         commands = [line for line in message.splitlines() if line.startswith("    ")]
@@ -500,8 +500,8 @@ def test_startup_check_asks_for_the_missing_migration(tmp_path, monkeypatch):
     monkeypatch.setattr(check_encryption, "APP_ENV", "dev")
     head, known = check_encryption.migration_head()
     assert head == "a1b2c3d4e5f6" and "e1f2a3b4c5d6" in known and "f2a3b4c5d6e7" in known and "b5c6d7e8f9a0" in known
-    for name, step, said in (("old", "e1f2a3b4c5d6", "이행 단계(e1f2a3b4c5d6)가 지금 코드(a1b2c3d4e5f6)보다 낮습니다"), ("now", head, None),
-                             ("newer", "f0e9d8c7b6a5", "모르는 이행 단계(f0e9d8c7b6a5)")):
+    for name, step, said in (("old", "e1f2a3b4c5d6", "마이그레이션 단계(e1f2a3b4c5d6)가 지금 코드(a1b2c3d4e5f6)보다 낮습니다"), ("now", head, None),
+                             ("newer", "f0e9d8c7b6a5", "모르는 마이그레이션 단계(f0e9d8c7b6a5)")):
         engine = make_db(tmp_path, f"{name}.db")
         mark_step(engine, step)
         with engine.begin() as connection:
@@ -543,7 +543,7 @@ def test_server_does_not_start_on_a_db_before_encryption(tmp_path, monkeypatch):
     with engine.begin() as connection:
         connection.execute(text("INSERT INTO students (name, school_year, grade, class_no, number, suicide_risk) VALUES ('가', 2026, 1, 1, 1, 0)"))
     monkeypatch.setattr(main, "engine", engine)
-    with pytest.raises(RuntimeError, match="이행 전"):
+    with pytest.raises(RuntimeError, match="마이그레이션 전"):
         with TestClient(main.app):
             pass
     engine.dispose()

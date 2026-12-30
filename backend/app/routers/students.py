@@ -17,7 +17,7 @@ from ..models import AuditLog, Counselor, Student, StudentEnrollment
 from ..schemas.student import CsvResult, RosterItem, StudentCreate, StudentDetail, StudentListItem, StudentUpdate
 from ..services.roster import (CsvError, MAX_BYTES, apply_student_fields, check_ended_on, find_seat, import_students, parse_students_csv, read_links, roster_item,
                                roster_matches, same_name, seat_code, set_enrollment_status, student_detail)
-from ..services.student_rows import NO_CASE, RISK_ORDER, build_student_rows  # noqa: F401 — RISK_ORDER · NO_CASE는 예전부터 여기서 가져다 쓴다
+from ..services.student_rows import build_student_rows
 
 router = APIRouter()
 

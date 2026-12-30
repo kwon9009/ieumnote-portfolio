@@ -78,7 +78,7 @@ def _check_key(conn) -> None:
         try:
             crypto.decrypt(token, f"{table}.{column}")
         except crypto.DecryptError:
-            raise RuntimeError(f"풀 수 없는 암호문({table}.{column}) — .env의 DATA_KEY가 이 DB를 암호화할 때의 키인지 확인하세요. 아무것도 바꾸지 않았습니다.") from None
+            raise RuntimeError(f"풀 수 없는 암호문이 있어 아무것도 바꾸지 않았습니다({table}.{column}). .env의 DATA_KEY가 이 DB를 암호화할 때의 키인지 확인하세요.") from None
         return
 
 

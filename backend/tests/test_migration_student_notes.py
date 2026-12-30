@@ -83,7 +83,7 @@ def test_upgrade_stops_before_changing_anything_when_a_note_has_no_case(tmp_path
 
     failed = alembic(db, "upgrade", THIS)
 
-    assert failed.returncode != 0 and "케이스를 찾을 수 없는 일지가 1건 있습니다" in failed.stderr
+    assert failed.returncode != 0 and "케이스를 찾을 수 없는 일지가 1건 있어" in failed.stderr
     assert "student_id" not in notnull_of(db) and "pre_intake" not in notnull_of(db)
     with sqlite3.connect(db) as con:
         assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(PREVIOUS,)]

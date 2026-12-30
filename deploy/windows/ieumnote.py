@@ -8,6 +8,7 @@
 """
 import argparse
 import os
+import secrets
 import shutil
 import signal
 import subprocess
@@ -21,13 +22,13 @@ HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("IEUMNOTE_ROOT") or (HERE if (HERE / "backend").is_dir() else HERE.parents[1]))
 os.environ.setdefault("IEUMNOTE_ROOT", str(ROOT))
 sys.path.insert(0, str(ROOT / "backend"))
-from app import profiles  # noqa: E402  — 표준 라이브러리만 쓰는 모듈(비밀키 없이 들여온다)
+from app import profiles  # noqa: E402
 
 HEALTH_WAIT = 90  # 초. 처음에는 마이그레이션이 있어 오래 걸릴 수 있다
 IS_WINDOWS = sys.platform == "win32"
 QUIET = False  # --no-window면 메시지 상자 대신 stderr에 쓴다
 # 서버를 끌 때 보내는 토큰. 실행할 때마다 새로 만들고 환경변수로만 넘긴다
-STOP_TOKEN = __import__("secrets").token_urlsafe(24)
+STOP_TOKEN = secrets.token_urlsafe(24)
 
 
 def alert(text: str) -> None:

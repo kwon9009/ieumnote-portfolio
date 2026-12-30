@@ -4,8 +4,10 @@ from io import BytesIO
 from openpyxl import load_workbook
 
 from app.models import AuditLog
-from app.services.exports import LEDGER_COLUMNS, period_label, when_text
+from app.services.exports import period_label, when_text
+from app.services.forms import default_spec
 
+LEDGER_COLUMNS = [field["label"] for field in default_spec("ledger")["groups"][0]["fields"] if field["show"]]
 FULL = {"kind": "student", "content": "회기", "method": "in_person", "minutes": 45, "neis_type": "학업"}
 
 

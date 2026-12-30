@@ -154,7 +154,7 @@ def test_guardian_note_is_saved_with_its_kind_and_not_counted_as_a_session(clien
     me = login_as("test@school.kr")
     case_id = case_id_of(client, me, "2-1-07")
 
-    guardian = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "kind": "guardian", "content": "어머니와 통화 — 수면 패턴 공유"}, headers=me)
+    guardian = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "kind": "guardian", "content": "어머니와 통화, 수면 패턴 공유"}, headers=me)
     plain = client.post(f"/api/cases/{case_id}/notes", json={**NEW_NOTE, "held_at": "2026-08-20T10:00:00"}, headers=me)
 
     assert (guardian.status_code, guardian.json()["kind"]) == (201, "guardian")
@@ -204,15 +204,15 @@ def test_note_defaults_fill_the_neis_fields_and_the_seat_of_the_day(client, logi
 def test_neis_fields_round_trip_and_are_stored_encrypted(client, login_as, tmp_path):
     me = login_as("test@school.kr")
     case_id = case_id_of(client, me, "2-1-07")
-    body = {**NEW_NOTE, "kind": "guardian", "method": "phone", "minutes": 20, "neis_type": "학생관련상담", "neis_line": " 보호자와 통화 — 수면 패턴 공유 "}
+    body = {**NEW_NOTE, "kind": "guardian", "method": "phone", "minutes": 20, "neis_type": "학생관련상담", "neis_line": " 보호자와 통화, 수면 패턴 공유 "}
     created = client.post(f"/api/cases/{case_id}/notes", json=body, headers=me)
     assert created.status_code == 201, created.text
     note = created.json()
-    assert (note["kind"], note["method"], note["minutes"], note["neis_type"], note["neis_line"]) == ("guardian", "phone", 20, "학생관련상담", "보호자와 통화 — 수면 패턴 공유")
+    assert (note["kind"], note["method"], note["minutes"], note["neis_type"], note["neis_line"]) == ("guardian", "phone", 20, "학생관련상담", "보호자와 통화, 수면 패턴 공유")
     [(stored_type, stored_line, method, minutes)] = raw(tmp_path / "test.db", "SELECT neis_type, neis_line, method, minutes FROM session_notes WHERE id = ?", note["id"])
     assert stored_type.startswith("enc:v1:") and stored_line.startswith("enc:v1:") and (method, minutes) == ("phone", 20)
     shown = next(n for n in client.get(f"/api/cases/{case_id}", headers=me).json()["notes"] if n["id"] == note["id"])
-    assert shown["neis_type"] == "학생관련상담" and shown["neis_line"] == "보호자와 통화 — 수면 패턴 공유"
+    assert shown["neis_type"] == "학생관련상담" and shown["neis_line"] == "보호자와 통화, 수면 패턴 공유"
 
 
 def test_neis_type_must_belong_to_the_who(client, login_as):
@@ -305,7 +305,7 @@ def row_of(client, headers, student_id):
 
 # 담임과 10분 동안 상의한 기록
 QUICK = {"held_at": "2026-09-02T10:10:00", "kind": "teacher", "method": "in_person", "minutes": 10, "neis_type": "정서발달",
-         "content": "담임: 말수가 줄었다고 함 — 다음 주에 한 번 보기로"}
+         "content": "담임: 말수가 줄었다고 함, 다음 주에 한 번 보기로"}
 
 
 def test_quick_record_is_saved_without_a_case_and_listed_on_the_student(client, login_as, tmp_path):

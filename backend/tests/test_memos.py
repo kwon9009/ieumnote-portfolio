@@ -39,8 +39,8 @@ def test_done_toggles_and_content_can_be_edited(client, login_as):
     done = client.patch(f"/api/memos/{memo_id}", json={"done": True}, headers=me).json()
     assert abs(datetime.fromisoformat(done["done_at"]) - now_kst()) < timedelta(minutes=1)
 
-    edited = client.patch(f"/api/memos/{memo_id}", json={"content": "보호자 연락 — 수요일"}, headers=me).json()
-    assert (edited["content"], edited["done_at"]) == ("보호자 연락 — 수요일", done["done_at"])
+    edited = client.patch(f"/api/memos/{memo_id}", json={"content": "보호자 연락, 수요일"}, headers=me).json()
+    assert (edited["content"], edited["done_at"]) == ("보호자 연락, 수요일", done["done_at"])
 
     undone = client.patch(f"/api/memos/{memo_id}", json={"done": False}, headers=me).json()
     assert undone["done_at"] is None

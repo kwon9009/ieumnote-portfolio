@@ -25,10 +25,10 @@ import type { CaseDetail, CaseUpdate, NoteOut, PrintSpan, RiskLevel, ScheduleIte
 
 const NOTES_PAGE = 10 // 한 페이지의 일지 수
 
-// 케이스 화면. 위험도와 상태는 고르면 바로 저장하고, 종결한 케이스는 읽기만 한다
-// 다른 케이스로 옮길 때 앞 케이스의 상태가 남지 않도록 key로 새로 그린다
 const CASE_PARENTS = [HOME, STUDENT_LIST, SCHEDULE, RESULT, CLASS_SESSION] // 돌아갈 수 있는 앞 화면
 
+// 케이스 화면. 위험도와 상태는 고르면 바로 저장하고, 종결한 케이스는 읽기만 한다
+// 다른 케이스로 옮길 때 앞 케이스의 상태가 남지 않도록 key로 새로 그린다
 function CasePage() {
   const { caseId = "" } = useParams()
   return <CaseView key={caseId} caseId={caseId} />
@@ -240,7 +240,7 @@ function CaseView({ caseId }: { caseId: string }) {
           />
         </Modal>
       )}
-      {/* 1200px 이상이면 2단(index.css의 .case-columns) */}
+      {/* 1000px 이상이면 2단(index.css의 .case-columns) */}
       <div className="case-columns">
         <div className="case-main">
           <p className="muted case-meta">

@@ -1,6 +1,5 @@
-﻿; 이음노트 설치 파일 (F16, 결정 85) — build_release.ps1 이 ISCC 로 돌린다: /DAppVersion=버전 /DStageDir=묶음 폴더 /DOutDir=release
-; 관리자 권한 없이 %LOCALAPPDATA%\Programs\ieumnote 에 깐다. 학교 자료(%LOCALAPPDATA%\ieumnote — DB · 백업 · 비밀키)는 설치 · 제거가 건드리지 않는다.
-; 한국어 마법사 문구: Inno Setup 7이면 자동(공식 Korean.isl 포함), 6이면 누리집의 Korean.isl 을 이 폴더에 둔다(없으면 영어).
+﻿; 이음노트 설치 파일. build_release.ps1이 실행한다
+; 관리자 권한 없이 %LOCALAPPDATA%\Programs\ieumnote에 설치한다. 학교 자료(%LOCALAPPDATA%\ieumnote)는 설치하거나 제거해도 그대로 남는다
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
@@ -35,7 +34,7 @@ CloseApplications=yes
 RestartApplications=no
 
 [Languages]
-; 한국어 마법사: Inno Setup 7은 Languages\Korean.isl을 같이 깐다(공식 번역). 6이면 누리집의 Korean.isl을 이 폴더에 둔다. 둘 다 없으면 영어
+; Inno Setup 7에는 Korean.isl이 들어 있다. 6이면 공식 사이트에서 받아 이 폴더에 둔다
 #ifexist "Korean.isl"
 Name: "korean"; MessagesFile: "Korean.isl"
 #elif FileExists(AddBackslash(CompilerPath) + "Languages\Korean.isl")
@@ -58,7 +57,7 @@ Name: "{autodesktop}\이음노트"; Filename: "{app}\python\pythonw.exe"; Parame
 Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\ieumnote.py"""; WorkingDir: "{app}"; Description: "이음노트 실행"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-; 프로그램 파일만(__pycache__ 등 설치 뒤 생긴 것 포함). 학교 자료는 {localappdata}\ieumnote 에 있어 남는다
+; __pycache__처럼 설치한 뒤에 생긴 파일도 지운다
 Type: filesandordirs; Name: "{app}\backend"
 Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\frontend"

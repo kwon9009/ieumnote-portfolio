@@ -1,5 +1,5 @@
 @echo off
-rem ieumnote (F16-b): start the server and open the app window - no launcher window. Embedded python first, then backend\.venv.
+rem Start the server and open the app window.
 if exist "%~dp0python\pythonw.exe" (
   start "" "%~dp0python\pythonw.exe" "%~dp0ieumnote.py"
   exit /b 0

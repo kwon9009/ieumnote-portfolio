@@ -24,7 +24,6 @@ from ..models import Transcript
 
 log = logging.getLogger("uvicorn.error")
 
-SPEAKERS = ("counselor", "student", "other")  # 화자는 구분하지 못해서 검수할 때 상담사가 고른다
 LANGUAGE = "ko"
 # 이 값보다 확신이 낮거나, 말이 없는 구간이거나, 같은 말이 반복되면 확인이 필요하다고 표시한다
 FLAG_LOGPROB = -0.8
@@ -32,7 +31,6 @@ FLAG_NO_SPEECH = 0.6
 FLAG_COMPRESSION = 2.4
 MAX_SEGMENTS = 5000
 MAX_SEGMENT_CHARS = 2000
-MAX_TYPED_CHARS = 200_000
 _TYPED_SPEAKER = re.compile(r"^\s*(상담사|상담자|상|학생|내담자|내|보호자|기타)\s*[:：]\s*")
 _TYPED_SPEAKER_KEY = {"상담사": "counselor", "상담자": "counselor", "상": "counselor", "학생": "student", "내담자": "student", "내": "student", "보호자": "other", "기타": "other"}
 
@@ -258,14 +256,6 @@ def requeue_pending(db: Session) -> int:
     if count:
         log.info("멈췄던 축어록 변환 %d건을 다시 줄에 넣었습니다", count)
     return count
-
-
-def seconds_text(seconds: int | None) -> str:
-    """예: 41분 12초"""
-    if seconds is None:
-        return ""
-    minutes, rest = divmod(int(seconds), 60)
-    return f"{minutes}분 {rest}초" if minutes else f"{rest}초"
 
 
 def stamp(value: datetime | None) -> str | None:

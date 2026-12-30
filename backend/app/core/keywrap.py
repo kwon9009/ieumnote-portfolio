@@ -68,10 +68,3 @@ def is_current(stored: str | None) -> bool:
     """지금 DATA_KEY로 감싼 값인가."""
     key = current_key()
     return bool(stored and key and stored.split(":", 1)[0] == fingerprint(key))
-
-
-def blob_of(stored: str | None) -> str | None:
-    """저장된 값에서 지문을 뺀 부분."""
-    if not stored or ":" not in stored:
-        return None
-    return stored.split(":", 1)[1]

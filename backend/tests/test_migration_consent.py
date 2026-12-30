@@ -35,7 +35,7 @@ def test_upgrade_adds_consent_columns_and_downgrade_refuses_while_consent_is_rec
 
     refused = alembic(db, "downgrade", BEFORE)
 
-    assert refused.returncode != 0 and "동의 기록" in refused.stdout + refused.stderr
+    assert refused.returncode != 0 and "상담 동의가 적힌 학생이 1명 있어" in refused.stdout + refused.stderr
     assert rows(db, "SELECT version_num FROM alembic_version") == [(THIS,)]
     with sqlite3.connect(db) as con:
         con.execute("UPDATE students SET consent_at = NULL, consent_by = NULL")

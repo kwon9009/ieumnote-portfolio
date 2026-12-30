@@ -187,7 +187,7 @@ def _run(path: Path, db_file: Path, code: str | None) -> int:
         if meta.get("db") and meta["db"] != db_file.name:
             print(f"  이 백업은 다른 DB({meta['db']})에서 만든 것입니다. 고른 파일이 맞는지 확인하세요.")
         head, step_line = restores.bring_to_head(opened, db_file)
-        print(f"2 이행 단계: {step_line}")
+        print(f"2 마이그레이션 단계: {step_line}")
         good, problems = restores.value_problems(opened.db)
         if problems:
             raise restores.RestoreError(f"백업 안의 값 가운데 이 키로 풀 수 없는 것이 있습니다({', '.join(problems)}). 다른 백업을 고르세요.")

@@ -6,7 +6,6 @@ from pydantic import BaseModel, Field, model_validator
 Kind = Literal["htp", "kfd"]
 # HTP: combined(한 장에 모두), separate(한 장씩), KFD: single
 Layout = Literal["combined", "separate", "single"]
-Part = Literal["combined", "house", "tree", "person1", "person2", "family"]
 
 LAYOUTS: dict[str, tuple[str, ...]] = {"htp": ("combined", "separate"), "kfd": ("single",)}
 # 사후질문은 종이 수와 상관없이 그림 대상마다 묻는다

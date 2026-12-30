@@ -34,7 +34,7 @@ TEST_PASSWORD_HASH = hash_password("test-pass-1234")
 def nothing_used_the_app_db():
     """모든 테스트가 끝난 뒤, 앱의 기본 DB에 연결한 테스트가 없었는지 확인한다."""
     yield
-    assert not _GUARD_DB.exists(), "테스트가 앱의 기본 DB 엔진을 썼습니다 — 개발 DB에 쓸 뻔했습니다"
+    assert not _GUARD_DB.exists(), "테스트가 앱의 기본 DB를 열었습니다"
 
 
 @pytest.fixture(autouse=True)

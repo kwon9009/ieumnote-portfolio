@@ -227,7 +227,6 @@ def neis_workbook(rows: list[NeisRow], category: str, wee: str, affiliation: str
     return buffer.getvalue()
 
 
-LEDGER_COLUMNS = [field["label"] for field in default_spec("ledger")["groups"][0]["fields"] if field["show"]]
 LEDGER_WIDTHS = {"no": 6, "when": 26, "title": 18, "seat": 14, "name": 10, "group": 12, "neis_type": 16, "opinion": 40, "plan": 30, "target": 10, "method": 16, "minutes": 10, "case_no": 12}
 WEEKDAY = "월화수목금토일"
 

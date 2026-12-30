@@ -57,7 +57,7 @@ def offenders() -> list[str]:
 
 def test_user_facing_text_has_no_middle_dots_or_dashes():
     found = offenders()
-    assert not found, "가운뎃점(·) · 줄표(— –)가 든 글 — 쉼표 · 조사 · 괄호 · 마침표로 바꾼다:\n" + "\n".join(found)
+    assert not found, "가운뎃점이나 줄표가 있는 문구:\n" + "\n".join(found)
 
 
 def test_the_checker_itself_catches_both_symbols(tmp_path):

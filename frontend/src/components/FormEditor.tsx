@@ -3,14 +3,14 @@ import { useState } from "react"
 import { ApiError, resetForm, saveForm } from "../api"
 import type { FormField, FormOut, FormSpec } from "../types"
 
-// 서류의 항목 이름과 순서, 표시 여부를 바꾼다. 교육청과 학교마다 양식이 달라서 필요하다
-// 자료 항목은 서버가 채울 수 있는 것만 있고, 새로 만들 수 있는 것은 빈 항목뿐이다
 type Props = { form: FormOut; onChange: (form: FormOut) => void; onClose: () => void }
 
 function copy(spec: FormSpec): FormSpec {
   return JSON.parse(JSON.stringify(spec)) as FormSpec
 }
 
+// 서류의 항목 이름과 순서, 표시 여부를 바꾼다. 교육청과 학교마다 양식이 달라서 필요하다
+// 자료 항목은 서버가 채울 수 있는 것만 있고, 새로 만들 수 있는 것은 빈 항목뿐이다
 function FormEditor({ form, onChange, onClose }: Props) {
   const [spec, setSpec] = useState<FormSpec>(() => copy(form.spec))
   const [error, setError] = useState("")

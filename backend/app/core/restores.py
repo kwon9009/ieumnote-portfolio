@@ -34,7 +34,7 @@ SWAP_SECONDS = 60  # 다른 프로그램이 DB를 쓰고 있을 때 기다리는
 SEQ_GAP = 1000  # 지금 DB의 순번을 읽지 못하면 이만큼 띄운다. 사라진 번호를 다시 쓰지 않기 위해서다
 MEMO_MAX = 500
 MARK = "복구 전 기록"  # 옮긴 접속기록의 detail 앞에 붙인다
-MARKED = re.compile(r"^복구 전 기록(?:\((?P<notes>[^)]*)\))?(?:(?: · |: )(?P<core>.*))?$", re.S)   # text-ok: 머리와 원래 detail 사이는 지금 ': ', F18-e 전엔 ' · '(옛 줄도 읽는다)
+MARKED = re.compile(r"^복구 전 기록(?:\((?P<notes>[^)]*)\))?(?:(?: · |: )(?P<core>.*))?$", re.S)  # text-ok: 이전 기록은 가운뎃점으로 이어져 있다
 DETAIL_MAX = 200
 RAW_KIND = "pre-restore-raw"  # 손상된 DB를 그대로 보관한 파일. 복원에는 쓰지 않는다
 NOT_FOR_RESTORE = (RAW_KIND, backups.REINDEX_KIND)
@@ -104,7 +104,7 @@ def code_head() -> tuple[str, set[str]]:
     script = ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini")))
     heads = script.get_heads()
     if len(heads) != 1:
-        raise RestoreError(f"코드의 이행 단계가 하나가 아닙니다({', '.join(heads)}). 코드를 최신으로 받은 뒤 다시 하세요.")
+        raise RestoreError(f"코드의 마이그레이션 단계가 하나가 아닙니다({', '.join(heads)}). 코드를 최신으로 받은 뒤 다시 하세요.")
     return heads[0], {revision.revision for revision in script.walk_revisions()}
 
 
@@ -126,9 +126,9 @@ def bring_to_head(opened: Opened, db_file: Path) -> tuple[str, str]:
     if step == head:
         return head, "지금 코드와 같음"
     if step is None:
-        raise RestoreError("이 백업에는 이행 단계가 없습니다. 이 백업은 쓰지 말고 다른 백업을 고르세요.")
+        raise RestoreError("이 백업에는 마이그레이션 단계가 없습니다. 이 백업은 쓰지 말고 다른 백업을 고르세요.")
     if step not in known:
-        raise RestoreError(f"지금 코드가 모르는 이행 단계({step})의 백업입니다. 코드를 그 판 이상으로 받은 뒤 다시 하세요.")
+        raise RestoreError(f"지금 코드가 모르는 마이그레이션 단계({step})의 백업입니다. 코드를 그 판 이상으로 받은 뒤 다시 하세요.")
     temp = temp_file(db_file)
     try:
         write_db(opened.db, temp)
@@ -137,14 +137,14 @@ def bring_to_head(opened: Opened, db_file: Path) -> tuple[str, str]:
                               env={**os.environ, "DATABASE_URL": f"sqlite:///{temp.as_posix()}", "PYTHONUTF8": "1"})
         if done.returncode != 0:
             tail = [line for line in (done.stderr + done.stdout).splitlines() if line.strip()][-4:]
-            raise RestoreError("백업의 이행 단계를 올리지 못했습니다. 지금 DB는 그대로입니다.\n" + "\n".join("    " + line for line in tail))
+            raise RestoreError("백업의 마이그레이션 단계를 올리지 못했습니다. 지금 DB는 그대로입니다.\n" + "\n".join("    " + line for line in tail))
         upgraded = read_db(temp)
     finally:
         remove_temp(temp)
     opened.db.close()
     opened.db = upgraded
     if step_of(upgraded) != head:
-        raise RestoreError(f"이행 단계를 올렸는데 {head}가 아닙니다. 이 백업은 쓰지 말고 다른 백업을 고르세요.")
+        raise RestoreError(f"마이그레이션 단계를 올렸는데 {head}가 아닙니다. 이 백업은 쓰지 말고 다른 백업을 고르세요.")
     return head, f"{step} → {head}(지금 코드에 맞춰 올림)"
 
 
@@ -394,7 +394,7 @@ def _split(detail: str | None) -> tuple[list[str], str | None]:
     found = MARKED.match(detail)
     if not found:
         return [], detail
-    return [note for note in re.split(r" · |, ", found["notes"] or "") if note], found["core"]   # text-ok: 머리 안 나열은 지금 ', ', F18-e 전엔 ' · '
+    return [note for note in re.split(r" · |, ", found["notes"] or "") if note], found["core"]  # text-ok: 이전 기록은 가운뎃점으로 이어져 있다
 
 
 def _same(core: str | None, other: str | None) -> bool:
@@ -622,7 +622,7 @@ def check_restored(db_file: Path, head: str | None) -> None:
         if backups.integrity_problems(db):
             raise RestoreError("바꾼 DB에 이상이 있습니다(DB 검사).")
         if head is not None and step_of(db) != head:
-            raise RestoreError(f"바꾼 DB의 이행 단계가 {head}가 아닙니다.")
+            raise RestoreError(f"바꾼 DB의 마이그레이션 단계가 {head}가 아닙니다.")
     engine = create_engine(URL.create("sqlite", database=str(db_file)))
     try:
         with engine.connect() as connection:

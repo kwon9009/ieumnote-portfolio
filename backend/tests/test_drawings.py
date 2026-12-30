@@ -13,7 +13,7 @@ BODY = {
     "tested_on": "2026-11-02",
     "minutes": 25,
     "layout": "separate",
-    "inquiry": {"house": "이 집에는 누가 사나요? – 우리 가족이요. " + SECRET, "tree": "몇 살쯤 되었나요? – 백 살이요."},
+    "inquiry": {"house": "이 집에는 누가 사나요? 우리 가족이요. " + SECRET, "tree": "몇 살쯤 되었나요? 백 살이요."},
     "observation": "집을 먼저, 사람은 한참 망설이다 그림",
     "opinion": "다음 회기에 가족 이야기를 이어서 " + SECRET,
 }
@@ -102,9 +102,9 @@ def test_update_keeps_kind_and_guards_layout_with_images(client, login_as, db):
     me = login_as(ME)
     haru = student_id_of(client, me, "2-1-07")
     record = create(client, me, haru)
-    changed = client.patch(f"/api/drawing-records/{record['id']}", json={**BODY, "minutes": 40, "inquiry": {"person1": "이 사람은 누구인가요? – 저요.", "house": "  "}, "opinion": None}, headers=me)
+    changed = client.patch(f"/api/drawing-records/{record['id']}", json={**BODY, "minutes": 40, "inquiry": {"person1": "이 사람은 누구인가요? 저요.", "house": "  "}, "opinion": None}, headers=me)
     assert changed.status_code == 200, changed.text
-    assert changed.json()["minutes"] == 40 and changed.json()["inquiry"] == {"person1": "이 사람은 누구인가요? – 저요."} and changed.json()["opinion"] is None
+    assert changed.json()["minutes"] == 40 and changed.json()["inquiry"] == {"person1": "이 사람은 누구인가요? 저요."} and changed.json()["opinion"] is None
     assert changed.json()["updated_at"] is not None and changed.json()["recorded_by_name"] == "테스트상담사"
     assert client.patch(f"/api/drawing-records/{record['id']}", json={**BODY, "kind": "kfd", "layout": "single"}, headers=me).status_code == 422
     assert attach(client, me, record["id"], "house").status_code == 201

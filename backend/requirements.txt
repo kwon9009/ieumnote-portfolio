@@ -1,15 +1,18 @@
-fastapi==0.141.1    # Python 기반의 웹 프레임워크, RESTful API 개발에 사용
-uvicorn[standard]==0.52.4   # ASGI 서버, FastAPI 애플리케이션 실행을 위한 라이브러리
-sqlalchemy==2.0.52  # 데이터베이스 ORM(Object Relational Mapping) 라이브러리
-pwdlib[argon2]==0.3.1   # 비밀번호 해시 (Argon2). FastAPI 공식 문서와 같은 도구
-argon2-cffi==25.1.0     # pwdlib이 실제로 해시할 때 쓰는 엔진. pwdlib이 버전을 열어 둬서(>=23.1.0) 고정
-pyjwt==2.13.0   # JWT 토큰 생성을 위한 라이브러리
-python-multipart==0.0.32    # 파일 업로드를 위한 라이브러리
-pydantic==2.13.5    # 데이터 유효성 검사
-starlette==1.6.0    # FastAPI의 뼈대. import는 안하지만 FastAPI가 내부적으로 사용
-python-dotenv==1.2.3    # .env 파일을 읽어서 환경변수로 올려주는 라이브러리
-alembic==1.20.0    # DB 구조 변경 이력(마이그레이션) 도구
-cryptography==50.0.2   # 학생 기록 칸 암호화(AES-256-GCM) — F5-1. cffi는 argon2 때문에 이미 있다
-opencv-python-headless==5.0.0.93   # 찍은 검사지 읽기(F8) — 귀퉁이 표식(ArUco) 찾기 · 평면으로 펴기 · 동그라미 읽기. headless = 창 없는 서버용
-numpy==2.5.4   # opencv가 사진을 다루는 배열. opencv가 버전을 열어 둬서 고정
-openpyxl==3.1.5   # 나이스 업로드 파일 · 대장 엑셀(.xlsx) 만들기 (F9-b)
+fastapi==0.141.1
+starlette==1.6.0
+uvicorn[standard]==0.52.4
+pydantic==2.13.5
+python-dotenv==1.2.3
+python-multipart==0.0.32
+sqlalchemy==2.0.52
+alembic==1.20.0
+pyjwt==2.13.0
+cryptography==50.0.2
+# pwdlib이 argon2-cffi의 버전을 고정하지 않아 함께 적는다
+pwdlib[argon2]==0.3.1
+argon2-cffi==25.1.0
+# 종이 검사지 판독
+opencv-python-headless==5.0.0.93
+numpy==2.5.4
+# 엑셀 내보내기
+openpyxl==3.1.5

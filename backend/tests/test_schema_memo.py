@@ -3,7 +3,7 @@ import ast
 import re
 from pathlib import Path
 
-from app import models  # noqa: F401  표를 Base.metadata에 올린다
+from app import models  # noqa: F401
 from app.database import Base
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,12 +29,12 @@ def memo_tables(memo: str) -> dict[str, dict[str, dict]]:
 
 
 def memo_actions(memo: str) -> set[str]:
-    """'-- action (' 다음 줄부터 '덧붙임' 전까지 적힌 action 이름."""
+    """'-- action (' 아래에 들여 쓴 action 이름."""
     lines = memo.split("\n")
     start = next(index for index, line in enumerate(lines) if line.startswith("-- action ("))
     names: set[str] = set()
     for line in lines[start + 1:]:
-        if "덧붙임" in line:
+        if not line.startswith("--   "):
             break
         names |= set(re.findall(r"[a-z]+(?:_[a-z]+)*", line))
     return names
@@ -110,13 +110,13 @@ def test_memo_lists_every_audit_action_the_code_writes():
     code, memo = code_actions(), memo_actions(MEMO)
     assert sorted(code - memo) == [], "메모의 action 목록에 없는 행위 이름이 있다"
     assert sorted(memo - code) == [], "코드가 더는 적지 않는 행위 이름이 메모에 남아 있다"
-    counted = re.search(r"코드가 적는 (\d+)가지 전부", MEMO)
+    counted = re.search(r"-- action \(모두 (\d+)가지\)", MEMO)
     assert counted is not None and int(counted.group(1)) == len(code), "메모에 적은 수가 실제 수와 다르다"
 
 
 def test_memo_readers_notice_a_missing_column_and_a_missing_action():
     """빠진 칸과 action을 실제로 찾아내는지 확인한다."""
-    without_column = MEMO.replace("    pin_hash      TEXT,", "    -- pin_hash      TEXT,", 1)
+    without_column = MEMO.replace("    pin_hash         TEXT,", "    -- pin_hash         TEXT,", 1)
     assert without_column != MEMO and "pin_hash" not in memo_tables(without_column)["counselors"] and "pin_hash" in memo_tables(MEMO)["counselors"]
     without_action = MEMO.replace("mark_ledger, edit_form, print_seal", "mark_ledger, edit_form", 1)
     assert without_action != MEMO and "print_seal" not in memo_actions(without_action) and "print_seal" in memo_actions(MEMO)

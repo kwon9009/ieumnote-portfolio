@@ -2,9 +2,6 @@ import { useId, useState } from "react"
 
 import type { AssessmentChoice as Choice } from "../types"
 
-// 검사 시작과 학급 검사에서 검사를 고르는 목록. 주제별로 묶고, 검사가 많아지면 찾기 칸을 보여 준다
-// 고른 검사는 검색어와 맞지 않아도 목록에 남긴다
-
 // 기본 제공 검사의 주제를 앞에 두고 나머지는 가나다순. 주제가 없는 검사와 그림검사는 맨 뒤
 const FIRST_GROUPS = ["우울", "불안", "외상", "자살 위험"]
 const LAST_GROUPS = ["기타", "그림검사"]
@@ -16,6 +13,8 @@ function rank(group: string): [number, string] {
   return first >= 0 ? [first, ""] : last >= 0 ? [1000 + last, ""] : [500, group]
 }
 
+// 검사 시작과 학급 검사에서 검사를 고르는 목록. 주제별로 묶고, 검사가 많아지면 찾기 칸을 보여 준다
+// 고른 검사는 검색어와 맞지 않아도 목록에 남긴다
 function AssessmentChoices({ choices, value, onChange, name = "assessment" }: {
   choices: Choice[]
   value: string // 고른 검사의 id. 없으면 빈 문자열

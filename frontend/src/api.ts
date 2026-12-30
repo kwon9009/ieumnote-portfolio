@@ -430,15 +430,6 @@ export function getCase(caseId: string): Promise<CaseDetail> {
     return apiFetch<CaseDetail>(`/api/cases/${caseId}`)
 }
 
-// 진행 중인 케이스가 있으면 409
-export function openCase(studentId: number | string, summary: string | null): Promise<CaseDetail> {
-    return apiFetch<CaseDetail>(`/api/students/${studentId}/cases`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ summary }),
-    })
-}
-
 // 보낸 칸만 바뀐다
 export function updateCase(caseId: number | string, changes: CaseUpdate): Promise<CaseDetail> {
     return apiFetch<CaseDetail>(`/api/cases/${caseId}`, {
@@ -1090,14 +1081,6 @@ export function addSchool(name: string): Promise<SchoolRow> {
 
 export function switchSchool(slug: string): Promise<{ restarting: boolean; slug: string; name: string }> {
     return apiFetch("/api/system/switch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug }) })
-}
-
-export function importSchool(name: string, code: string, file: File): Promise<{ slug: string; name: string; verified: boolean }> {
-    const form = new FormData()
-    form.append("name", name)
-    form.append("code", code)
-    form.append("file", file)
-    return apiFetch("/api/system/import", { method: "POST", body: form })
 }
 
 export function showRecoveryCode(password: string): Promise<{ code: string }> {

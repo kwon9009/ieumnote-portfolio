@@ -93,8 +93,8 @@ def test_server_asks_for_the_migration_on_a_db_before_it(tmp_path):
             try:
                 check_encryption.startup_check(connection)
             except RuntimeError as error:
-                assert f"이행 단계({BEFORE})가 지금 코드({HEAD})보다 낮습니다" in str(error) and "alembic upgrade head" in str(error)
+                assert f"마이그레이션 단계({BEFORE})가 지금 코드({HEAD})보다 낮습니다" in str(error) and "alembic upgrade head" in str(error)
             else:
-                raise AssertionError("이행 전 DB인데 시작 검사가 통과했다")
+                raise AssertionError("마이그레이션 전 DB인데 시작 검사가 통과했다")
     finally:
         engine.dispose()

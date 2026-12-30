@@ -9,8 +9,6 @@ import { dateText, timeText, todayISO } from "../format"
 import { NOTE_HEAD_LABEL, SPEAKER_LABEL, TRANSCRIPT_STATUS_LABEL } from "../labels"
 import type { AiSummaryOut, Segment, Speaker, TranscriptOut, TranscriptPage as PageData } from "../types"
 
-// 상담 녹음의 축어록. 회기(상담일지) 하나에 축어록 하나가 있다
-// 보호자의 녹음 동의가 있어야 올릴 수 있고, 검수를 마치고 확정하면 서버에서 음성을 삭제한다
 const POLL_MS = 3000
 const SPEAKERS: Speaker[] = ["counselor", "student", "other"]
 const ACCEPT = ".m4a,.mp3,.wav,.webm,.ogg,.oga,.aac,.flac,.wma,.amr"
@@ -34,6 +32,8 @@ function stamp(iso: string | null): string {
 
 const TRANSCRIPT_PARENTS = [CASE, STUDENT] // 돌아갈 수 있는 앞 화면
 
+// 상담 녹음의 축어록. 회기(상담일지) 하나에 축어록 하나가 있다
+// 보호자의 녹음 동의가 있어야 올릴 수 있고, 검수를 마치고 확정하면 서버에서 음성을 삭제한다
 function TranscriptPage() {
   const { noteId } = useParams()
   const navigate = useNavigate()

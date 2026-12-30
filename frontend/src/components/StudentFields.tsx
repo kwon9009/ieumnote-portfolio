@@ -4,7 +4,6 @@ import { ageOn, todayISO } from "../format"
 import { AGENCY_KIND_LABEL, CONCERN_CHOICE_LABEL, CONSENT_CHOICE_LABEL, GUARDIAN_RELATIONS, STUDENT_STATUS_LABEL, concernChoice, type ConcernChoice, type ConsentChoice } from "../labels"
 import type { Agency, AgencyKind, Guardian, StudentDetail, StudentIntake, StudentStatus } from "../types"
 
-// 학생 등록 화면과 학생 정보 창에서 함께 쓰는 입력 칸. 상태는 부모가 갖는다
 // 값은 모두 문자열로 다루고, 저장할 때 toStudentBody로 바꾼다
 export type GuardianDraft = { relation: string; name: string; phone: string }
 export type AgencyDraft = { kind: AgencyKind; name: string; contact: string; phone: string; referredOn: string; note: string }
@@ -105,6 +104,7 @@ export function toStudentBody(values: StudentValues): StudentIntake & { name: st
   }
 }
 
+// 학생 등록 화면과 학생 정보 창에서 함께 쓰는 입력 칸. 상태는 부모가 갖는다
 function StudentFields({ values, onChange, seatNote, withStatus = false, schoolYears }: {
   values: StudentValues
   onChange: (patch: Partial<StudentValues>) => void

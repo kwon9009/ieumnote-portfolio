@@ -14,8 +14,6 @@ import { pageCount } from "../paging"
 import { FORMULATION_FIELDS, STATUS_LABEL } from "../labels"
 import type { CaseStatus, FormField, FormOut, FormSource, Formulation, RecordNote, RecordOut, StudentListItem } from "../types"
 
-// 학생별 상담기록. 한 학생의 상담일지를 시간순으로 모은 인수인계용 문서
-// 회기마다 「2025 위(Wee) 클래스 및 센터 운영 가이드」 130쪽 서식 4의 칸을 쓴다. 상담영역은 나이스와 분류가 달라 나이스 상담구분을 그대로 적는다
 const WEEKDAY = "일월화수목금토"
 const TEXT = new Set(["content", "next_plan"])
 
@@ -127,6 +125,8 @@ function wholeSpan(notes: RecordNote[], today: string): Range {
 
 const NOTES_PAGE = 10 // 화면 한 페이지의 일지 수. 인쇄할 때는 전부 나온다
 
+// 학생별 상담기록. 한 학생의 상담일지를 시간순으로 모은 인수인계용 문서
+// 회기마다 「2025 위(Wee) 클래스 및 센터 운영 가이드」 130쪽 서식 4의 칸을 쓴다. 상담영역은 나이스와 분류가 달라 나이스 상담구분을 그대로 적는다
 function RecordExport() {
   const today = todayISO()
   const [student, setStudent] = useState<StudentListItem | null>(null)

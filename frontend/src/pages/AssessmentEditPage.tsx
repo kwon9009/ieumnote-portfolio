@@ -6,9 +6,6 @@ import { useDraft } from "../draft"
 import { LICENSE_BASIS_HINT, LICENSE_BASIS_LABEL, LICENSE_SOURCE_LABEL, REGISTRY_STATUS_LABEL } from "../labels"
 import type { LicenseSource, RegistryBand, RegistryIn, RegistryItemIn, RegistryOption, RegistryOut, RegistryStatus } from "../types"
 
-// 검사를 등록하고 고치는 화면. 초안은 비어 있어도 저장되고, 등록하면 개인 검사의 목록에 나온다
-// 실시 기록이 있으면 이미 나온 결과가 달라지지 않도록 문항, 보기, 채점을 잠근다
-// 서버가 등록을 거절한 이유는 그 칸 아래에 보여 준다(ApiError.fields)
 const MAX_OPTIONS = 10
 const MAX_ITEMS = 100
 const MAX_BANDS = 12
@@ -34,6 +31,9 @@ function chained(bands: RegistryBand[], lowest: number): RegistryBand[] {
   })
 }
 
+// 검사를 등록하고 고치는 화면. 초안은 비어 있어도 저장되고, 등록하면 개인 검사의 목록에 나온다
+// 실시 기록이 있으면 이미 나온 결과가 달라지지 않도록 문항, 보기, 채점을 잠근다
+// 서버가 등록을 거절한 이유는 그 칸 아래에 보여 준다(ApiError.fields)
 function AssessmentEditPage() {
   const { assessmentId } = useParams()
   const navigate = useNavigate()

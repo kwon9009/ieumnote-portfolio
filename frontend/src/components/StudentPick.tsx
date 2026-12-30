@@ -6,9 +6,9 @@ import { studentMatches } from "../format"
 import type { StudentListItem } from "../types"
 import StudentLabel from "./StudentLabel"
 
-// 서류를 만들 학생을 고른다. 고른 학생은 주소(?student=)에 남는다
 const SHOWN = 12
 
+// 서류를 만들 학생을 고른다. 고른 학생은 주소(?student=)에 남는다
 function StudentPick({ onPick }: { onPick: (student: StudentListItem | null) => void }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const [students, setStudents] = useState<StudentListItem[] | null>(null)

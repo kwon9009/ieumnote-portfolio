@@ -13,10 +13,6 @@ import type { NeisList, NeisQuery, NeisRow } from "../types"
 
 const PAGE = 20 // 화면 한 페이지의 줄 수. 파일과 업로드 완료 처리는 표 전체에 적용된다
 
-// 나이스 업로드 파일. 「2025 위(Wee) 클래스 및 센터 운영 가이드」 129쪽 서식 3의 16열을 만든다
-// 상담구분이나 시간이 비어 있는 내역은 파일에서 빼고 이유를 표에 보여 준다
-// 파일을 받은 뒤 '업로드 완료 처리'를 눌러야 올린 내역이 된다
-
 // [이름, 몇 달 전인지]
 const MONTHS: [string, number][] = [["지난 달", 1], ["이번 달", 0]]
 
@@ -38,6 +34,9 @@ function fillLink(row: NeisRow): string {
   return `/schedule?month=${row.held_at.slice(0, 7)}`
 }
 
+// 나이스 업로드 파일. 「2025 위(Wee) 클래스 및 센터 운영 가이드」 129쪽 서식 3의 16열을 만든다
+// 상담구분이나 시간이 비어 있는 내역은 파일에서 빼고 이유를 표에 보여 준다
+// 파일을 받은 뒤 '업로드 완료 처리'를 눌러야 올린 내역이 된다
 function NeisExport() {
   const today = todayISO()
   const [pending, setPending] = useState(true) // 미업로드 내역만 볼지

@@ -110,7 +110,7 @@ def test_structure_is_locked_after_a_run_and_reverse_scoring_reaches_the_result(
     run_id = run.json()["id"]
     assert put(client, me, body["id"], {**FULL, "items": ITEMS[:2]}).status_code == 409
     assert put(client, me, body["id"], {**FULL, "scale": SCALE[:3], "bands": [{"min": 0, "max": 6, "label": "전체", "guidance": ""}]}).status_code == 409
-    renamed = put(client, me, body["id"], {**FULL, "name": "마음 체크 2", "visibility": "shared", "license": {**FULL["license"], "basis": "자체 제작 · 교감 결재"}})
+    renamed = put(client, me, body["id"], {**FULL, "name": "마음 체크 2", "visibility": "shared", "license": {**FULL["license"], "basis": "자체 제작, 교감 결재"}})
     assert renamed.status_code == 200 and renamed.json()["locked"] is True and renamed.json()["run_count"] == 1 and renamed.json()["version"] == "1"
     for no, value in ((1, 0), (2, 2), (3, 1)):
         assert client.put(f"/api/runs/{run_id}/answers/{no}", json={"value": value}, headers=me).status_code == 204

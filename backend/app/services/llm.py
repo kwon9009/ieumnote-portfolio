@@ -7,7 +7,6 @@ import json
 import re
 import socket
 import threading
-import time
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
@@ -24,7 +23,7 @@ class LLMError(Exception):
 
 
 class OpenAICompatible:
-    """POST {url}/chat/completions · GET {url}/models"""
+    """OpenAI 호환 API 클라이언트."""
 
     def __init__(self, url: str, model: str, api_key: str = "", timeout: int = 300) -> None:
         self.url, self.model, self.api_key, self.timeout = url, model, api_key, timeout
@@ -153,11 +152,3 @@ def complete(system: str, user: str, *, max_tokens: int = 900) -> str:
     if not text:
         raise LLMError("AI 도우미가 빈 답을 보냈습니다. 다시 시도해 주세요.")
     return text
-
-
-def generate(system: str, user: str, *, max_tokens: int = 900) -> tuple[str, float]:
-    """모델을 한 번 호출하고 (글, 걸린 초)를 돌려준다."""
-    with working():
-        started = time.monotonic()
-        text = complete(system, user, max_tokens=max_tokens)
-        return text, round(time.monotonic() - started, 1)

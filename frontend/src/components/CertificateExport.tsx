@@ -15,8 +15,6 @@ import { dateWords, schoolYearOf, schoolYearRange, todayISO } from "../format"
 import { useSettings } from "../settings"
 import type { CertificateOut, FormField, FormGroup, FormOut, StudentListItem } from "../types"
 
-// 상담 사실 확인서. 17개 시도교육청 공동 「가정형 위(Wee)센터 매뉴얼」의 예시를 따른다
-// 외부에 제출하는 서류라 상담 내용은 싣지 않는다. 상담 일시는 기록에서 채우고 나머지는 상담사가 적는다
 const TYPED = new Set(["request", "place", "summary", "note"]) // 상담사가 적는 칸
 type Preset = "this" | "last"
 const PRESETS: [Preset, string][] = [["this", "이번 학년도"], ["last", "지난 학년도"]]
@@ -55,6 +53,8 @@ function pairs<T>(items: T[]): T[][] {
   return out
 }
 
+// 상담 사실 확인서. 17개 시도교육청 공동 「가정형 위(Wee)센터 매뉴얼」의 예시를 따른다
+// 외부에 제출하는 서류라 상담 내용은 싣지 않는다. 상담 일시는 기록에서 채우고 나머지는 상담사가 적는다
 function CertificateExport() {
   const today = todayISO()
   const [student, setStudent] = useState<StudentListItem | null>(null)

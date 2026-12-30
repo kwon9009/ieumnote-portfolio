@@ -30,7 +30,7 @@ class TranscriptOut(BaseModel):
     id: int
     source: Source
     status: TranscriptStatus
-    progress: int  # 0~100 (running일 때 의미)
+    progress: int  # 0~100
     error: str | None
     file_name: str | None
     audio_available: bool  # 확정하면 음성을 지운다

@@ -3,8 +3,6 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints
 
-Value = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
-
 
 class NeisRowOut(BaseModel):
     key: str  # 예: "note:12", "schedule:7"

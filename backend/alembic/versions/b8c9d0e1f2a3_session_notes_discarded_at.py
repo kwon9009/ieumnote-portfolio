@@ -26,6 +26,6 @@ def downgrade() -> None:
     # 지운 일지가 있으면 되돌리지 않는다. 기록물의 폐기는 심의를 거쳐야 해서 여기서 정할 수 없다(공공기록물법 제27조)
     discarded = op.get_bind().execute(sa.text("SELECT COUNT(*) FROM session_notes WHERE discarded_at IS NOT NULL")).scalar()
     if discarded:
-        raise RuntimeError(f"지운 일지(폐기 대기)가 {discarded}건 있어 되돌릴 수 없습니다 — 되살리거나 학교 기록물 절차로 폐기한 뒤에.")
+        raise RuntimeError(f"지운 일지가 {discarded}건 있어 되돌릴 수 없습니다. 복원하거나 기록물 절차에 따라 폐기한 뒤 다시 실행하세요.")
     with op.batch_alter_table("session_notes") as batch:
         batch.drop_column("discarded_at")

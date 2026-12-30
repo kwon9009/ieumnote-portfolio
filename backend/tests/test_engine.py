@@ -9,6 +9,7 @@ import pytest
 
 from app import profiles
 from app.core.config import LLM_URL
+from app.models import AuditLog
 from app.services import engine, installer, llm
 
 HERE = Path(__file__).resolve().parent
@@ -57,8 +58,8 @@ def test_fake_engine_start_and_stop(fake_engine, models_dir):
     assert engine.running() and not engine.state()["loading"] and engine.state()["selected"] == "balanced"
     status = llm.status()
     assert status == {"available": True, "model": "ieumnote-balanced", "reason": None, "label": "균형"}
-    text, _seconds = llm.generate("체계", "안녕하세요\n둘째 줄")
-    assert text == "가짜 엔진 답: 안녕하세요"
+    with llm.working():
+        assert llm.complete("체계", "안녕하세요\n둘째 줄") == "가짜 엔진 답: 안녕하세요"
     engine.start("balanced")
     assert engine.running()
     engine.stop()
@@ -143,5 +144,5 @@ def test_system_llm_and_stt_endpoints(client, db, login_as, fake_engine, models_
     (models_dir / "turbo" / "model.bin").write_bytes(b"x")
     assert client.post("/api/system/stt/select", json={"model": "turbo"}, headers=admin).json()["selected"] == "turbo"
     assert client.delete("/api/system/stt/small", headers=admin).status_code == 204 and not (models_dir / "small").exists()
-    actions = [row.action for row in db.query(__import__("app.models", fromlist=["AuditLog"]).AuditLog).filter_by(target_type="system").order_by("id")]
+    actions = [row.action for row in db.query(AuditLog).filter_by(target_type="system").order_by("id")]
     assert actions == ["llm_download", "llm_engine_off", "llm_engine_on", "llm_remove", "llm_remove", "stt_select", "stt_select", "stt_remove"]

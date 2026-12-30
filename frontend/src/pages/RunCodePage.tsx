@@ -9,10 +9,10 @@ import type { RunCodeOut, RunDetail } from "../types"
 
 const POLL_MS = 3000 // 학생 기기의 진행 상황을 묻는 간격
 
-// 다른 기기에서 실시할 때 6자리 코드를 띄우는 화면. 학생이 제출하면 결과 화면으로 넘어간다
-// 코드는 2시간 동안 한 번만 쓸 수 있고, 다시 만들면 앞의 코드는 무효가 된다
 const CODE_PARENTS = [HOME, STUDENT, CASE, SCHEDULE, CLASS_SESSION] // 돌아갈 수 있는 앞 화면
 
+// 다른 기기에서 실시할 때 6자리 코드를 띄우는 화면. 학생이 제출하면 결과 화면으로 넘어간다
+// 코드는 2시간 동안 한 번만 쓸 수 있고, 다시 만들면 앞의 코드는 무효가 된다
 function RunCodePage() {
   const { runId = "" } = useParams()
   const navigate = useNavigate()

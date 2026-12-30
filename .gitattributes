@@ -1,7 +1,7 @@
-# 서버(리눅스)에서 그대로 실행하는 파일은 줄 끝을 LF로 고정 — 윈도우 PC에서 받아도 CRLF로 바뀌지 않게(바뀌면 bash가 "\r" 오류)
+# 리눅스에서 실행하는 파일은 Windows에서 받아도 줄 끝을 LF로 둔다
 deploy/** text eol=lf
 *.sh text eol=lf
-# 그림 · 아이콘은 이진 파일 — 위 deploy/** 규칙(텍스트 · LF)에서 빼서 줄 끝 변환으로 깨지지 않게 (F16 ieumnote.ico)
+
 *.ico binary
 *.png binary
 *.woff2 binary

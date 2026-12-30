@@ -234,4 +234,3 @@ def test_typed_segments_and_flags():
     assert stt.flags_left([{"flag": True, "done": False}, {"flag": True, "done": True}, {"flag": False, "done": False}]) == 1
     assert stt.plain_reason(stt.EngineError("모델이 없습니다")) == "모델이 없습니다"
     assert "읽지 못했습니다" in stt.plain_reason(ValueError("x")) and "오류" in stt.plain_reason(RuntimeError("x"))
-    assert stt.seconds_text(2472) == "41분 12초" and stt.seconds_text(39) == "39초" and stt.seconds_text(None) == ""

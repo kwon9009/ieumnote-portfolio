@@ -7,8 +7,6 @@ import { todayISO } from "../format"
 import { shrinkImage } from "../image"
 import type { DrawingImageMeta, DrawingKind, DrawingLayout, DrawingPart, DrawingRecord, DrawingRecordIn } from "../types"
 
-// 그림검사(HTP, KFD) 기록을 적고 고치는 양식. 채점할 문항이 없어 그림 사진과 질문, 답, 소견을 남긴다
-// 뗀 그림 삭제, 기록 저장, 새 그림 올리기 순으로 저장한다. 그림 올리기가 실패해도 기록은 남는다
 type Slot = { existing: DrawingImageMeta | null; url: string | null; pending: Blob | null; removed: boolean }
 const EMPTY_SLOT: Slot = { existing: null, url: null, pending: null, removed: false }
 
@@ -20,6 +18,8 @@ function slotsOf(record: DrawingRecord | undefined): Partial<Record<DrawingPart,
   return slots
 }
 
+// 그림검사(HTP, KFD) 기록을 적고 고치는 양식. 채점할 문항이 없어 그림 사진과 질문, 답, 소견을 남긴다
+// 뗀 그림 삭제, 기록 저장, 새 그림 올리기 순으로 저장한다. 그림 올리기가 실패해도 기록은 남는다
 function DrawingRecordForm({ titleId, studentId, initial, kind: presetKind, onSaved, onDeleted, onCancel }: {
   titleId: string
   studentId: number

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { ToastContext } from "../toast"
 
-// 저장한 결과가 지금 화면에 보이지 않을 때만 띄우는 알림(다른 날에 잡은 일정 등). 5초 뒤에 사라진다
 type ToastItem = { id: number; text: string }
 const STAY_MS = 5000
 const MAX_SHOWN = 3 // 넘으면 오래된 것부터 지운다
 
+// 저장한 결과가 지금 화면에 보이지 않을 때만 띄우는 알림(다른 날에 잡은 일정 등). 5초 뒤에 사라진다
 function ToastProvider({ children }: { children: ReactNode }) {
   const [list, setList] = useState<ToastItem[]>([])
   const nextId = useRef(1)

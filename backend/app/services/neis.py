@@ -62,11 +62,6 @@ def schedule_groups_for(kind: str) -> list[str]:
     return list(neis_types().get("schedule_kinds", {}).get(kind, {}).get("groups", []))
 
 
-def schedule_default_type(kind: str) -> str | None:
-    """일정 종류의 기본 상담구분."""
-    return neis_types().get("schedule_kinds", {}).get(kind, {}).get("default")
-
-
 def types_in_group(group: str) -> list[str]:
     """중분류에 속한 상담구분."""
     for category in neis_types().get("tree", {}).values():

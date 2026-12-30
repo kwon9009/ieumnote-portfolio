@@ -9,9 +9,6 @@ import Clamp from "./Clamp"
 import { KindIcon } from "./Icon"
 import KeepWords from "./KeepWords"
 
-// 일정 한 줄. 홈과 일정 화면에서 함께 쓴다
-// 학생이 없는 일정은 완료할 때 나이스에 올릴 내용을 줄 안에서 적는다
-
 export type RowLinks = { code?: string; log?: string; assess?: string } // 값이 없으면 링크를 그리지 않는다
 
 // log: 시각이 지난 학생, 보호자 상담에만 있다. 케이스가 없으면 학생 화면으로 간다
@@ -80,6 +77,8 @@ function defaultMinutes(item: ScheduleItemOut): string {
   return "45"
 }
 
+// 일정 한 줄. 홈과 일정 화면에서 함께 쓴다
+// 학생이 없는 일정은 완료할 때 나이스에 올릴 내용을 줄 안에서 적는다
 function ScheduleRow({ item, links, onStatus, onMove, onDone, onLog }: {
   item: ScheduleItemOut
   links: RowLinks

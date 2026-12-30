@@ -38,7 +38,7 @@ const MEASURE = `(() => {
     if (ratio < (size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5)) { const key = hex(fg) + ' on ' + hex(bg); fails[key] ||= { ratio: Math.round(ratio * 100) / 100, n: 0, eg: short(text) }; fails[key].n++ }
   }
   out.contrast = Object.entries(fails).map(([k, v]) => k + ' ' + v.ratio + ':1, ' + v.n + '곳, 예: ' + v.eg)
-  // 글자가 어색하게 꺾인 곳 (F22-d): 버튼과 짧은 링크(14자까지)가 두 줄이 된 것, 붙임표가 든 이름(GAD-7, 2-1-07)이 붙임표에서 줄이 갈린 것
+  // 글자가 어색하게 꺾인 곳: 버튼과 짧은 링크(14자까지)가 두 줄이 된 것, 붙임표가 든 이름(GAD-7, 2-1-07)이 붙임표에서 줄이 갈린 것
   const lineCount = (range) => { const rects = [...range.getClientRects()].filter((c) => c.width > 0 && c.height > 0).sort((a, b) => a.top - b.top); let lines = 0, top = -1e9; for (const c of rects) { if (c.top - top > c.height * 0.6) { lines++; top = c.top } } return lines }
   for (const el of document.querySelectorAll('.fill-button, .line-button, .link-button, .chip, a[href]')) {
     const text = (el.innerText || '').trim()

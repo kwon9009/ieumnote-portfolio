@@ -46,11 +46,11 @@ def upgrade() -> None:
     for row_id, code, seat in plan:
         if seat in first_at:
             other_id, other_code = first_at[seat]
-            clashes.append(f"{other_code}(id {other_id}) · {code}(id {row_id}) → {seat[0]}-{seat[1]}-{seat[2]:02d}")
+            clashes.append(f"{seat[0]}-{seat[1]}-{seat[2]:02d}: {other_code}(id {other_id}), {code}(id {row_id})")
         else:
             first_at[seat] = (row_id, code)
     if clashes:
-        raise RuntimeError("옛 학생 코드가 같은 자리로 겹칩니다 — 아무것도 바꾸지 않았습니다. 코드를 고친 뒤 다시 돌리세요: " + "; ".join(clashes))
+        raise RuntimeError("옛 학생 코드가 같은 자리로 겹쳐 아무것도 바꾸지 않았습니다. 코드를 고친 뒤 다시 실행하세요: " + "; ".join(clashes))
 
     with op.batch_alter_table("students") as batch:
         batch.add_column(sa.Column("name", sa.String(length=30), nullable=True))
@@ -87,12 +87,12 @@ def downgrade() -> None:
         letter = chr(64 + class_no) if 1 <= class_no <= 26 else "Z"
         code = f"중{grade}-{letter}-{number:02d}"
         if code in first_at:
-            clashes.append(f"{code}: id {first_at[code]} · id {row_id}")
+            clashes.append(f"{code}(id {first_at[code]}, id {row_id})")
         else:
             first_at[code] = row_id
         plan.append((row_id, code))
     if clashes:
-        raise RuntimeError("옛 코드가 겹쳐 되돌릴 수 없습니다(학년도가 둘 이상이거나 0반 · 27반 이상) — 아무것도 바꾸지 않았습니다: " + "; ".join(clashes))
+        raise RuntimeError("옛 코드가 겹쳐 되돌릴 수 없습니다: " + "; ".join(clashes))
 
     with op.batch_alter_table("students") as batch:
         batch.drop_constraint("uq_students_seat", type_="unique")

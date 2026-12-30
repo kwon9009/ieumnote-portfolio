@@ -4,11 +4,11 @@ import { studentMatches } from "../format"
 import type { StudentStatus } from "../types"
 import StudentLabel from "./StudentLabel"
 
-// 양식 안에서 학생을 찾아 고른다. 고르지 않고 저장하면 브라우저가 이 칸에서 알린다(setCustomValidity)
-// 재학이 아니면 이름 뒤에 학적을 붙인다
 type Brief = { id: number; name: string; display_code: string; status?: StudentStatus }
 const SHOWN = 8
 
+// 양식 안에서 학생을 찾아 고른다. 고르지 않고 저장하면 브라우저가 이 칸에서 알린다(setCustomValidity)
+// 재학이 아니면 이름 뒤에 학적을 붙인다
 function StudentSearch({ students, value, onChange, focus = false }: {
   students: Brief[]
   value: string // 고른 학생의 id. 없으면 빈 문자열

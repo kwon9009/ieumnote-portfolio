@@ -33,7 +33,6 @@ LLM_MODELS = {
     "strong": {"label": "고성능", "desc": "더 정확하지만 느립니다. 램 16GB 이상.", "file": "Qwen3-8B-Q4_K_M.gguf", "size": 5027783488, "ram": 16,
                "url": "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf"},
 }
-DEFAULT_LLM = "balanced"
 STT_MODELS = {  # faster-whisper용으로 변환한 모델
     "small": {"label": "경량", "desc": "가장 빠르지만 오인식이 잦습니다. 램 4GB 이상.", "size": 487_000_000, "ram": 4, "repo": "Systran/faster-whisper-small"},
     "turbo": {"label": "균형", "desc": "한국어가 또렷합니다(기본). 램 8GB 이상.", "size": 1_620_000_000, "ram": 8, "repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo"},

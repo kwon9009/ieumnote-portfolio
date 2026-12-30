@@ -44,7 +44,7 @@ def report(db: Session, month: str) -> str:
     names = {c.id: f"{c.name} <{c.email}>" for c in db.query(Counselor).all()}
 
     def who(row: AuditLog) -> str:
-        if row.counselor_id is None and (row.detail or "").startswith(CARRIED) and "계정 " in re.split(r" · |: ", row.detail or "")[0]:   # text-ok: F18-e 전 줄은 ' · '
+        if row.counselor_id is None and (row.detail or "").startswith(CARRIED) and "계정 " in re.split(r" · |: ", row.detail or "")[0]:  # text-ok: 이전 기록은 가운뎃점으로 이어져 있다
             return "(복구 전 계정)"  # 백업한 뒤에 만든 계정이라 복원한 DB에는 없다
         if row.counselor_id is None and row.action in SYSTEM_ACTIONS:
             return "(자동, 명령)"

@@ -5,7 +5,7 @@ from sqlalchemy import pool
 
 from alembic import context
 
-from app import models  # noqa: F401 - 불러오기만 해도 models.py의 표들이 Base.metadata에 올라간다
+from app import models  # noqa: F401  (Base.metadata에 테이블을 등록한다)
 from app.core.config import DATABASE_URL
 from app.core.encrypted_types import EncryptedType
 from app.database import Base

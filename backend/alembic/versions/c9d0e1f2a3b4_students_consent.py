@@ -25,7 +25,7 @@ def downgrade() -> None:
     # 적어 둔 동의 기록이 사라지지 않도록 멈춘다
     recorded = op.get_bind().execute(sa.text("SELECT COUNT(*) FROM students WHERE consent_at IS NOT NULL OR consent_by IS NOT NULL")).scalar()
     if recorded:
-        raise RuntimeError(f"상담 동의가 적힌 학생이 {recorded}명 있어 되돌릴 수 없습니다 — 동의 기록은 이행이 지우지 않습니다.")
+        raise RuntimeError(f"상담 동의가 적힌 학생이 {recorded}명 있어 되돌릴 수 없습니다.")
     with op.batch_alter_table("students") as batch:
         batch.drop_column("consent_by")
         batch.drop_column("consent_at")

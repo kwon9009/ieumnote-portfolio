@@ -21,6 +21,11 @@ ROOT = Path(__file__).resolve().parents[2]
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="DPAPI는 윈도에서만")
 
 
+def blob_of(stored: str) -> str:
+    """key_wrap 칸에서 앞에 붙은 키의 지문을 뺀다."""
+    return stored.split(":", 1)[1]
+
+
 def test_wrap_and_unwrap():
     key = "A" * 43
     blob = keywrap.wrap("first-pass-1234", key)
@@ -31,7 +36,7 @@ def test_wrap_and_unwrap():
     assert keywrap.fingerprint(key) == keywrap.fingerprint(key) and keywrap.fingerprint(key) != keywrap.fingerprint("B" * 43)
     stored = keywrap.stored_for("first-pass-1234")
     assert stored.startswith(keywrap.fingerprint(os.environ["DATA_KEY"]) + ":") and keywrap.is_current(stored) and not keywrap.is_current(None) and not keywrap.is_current("oldfp:" + blob)
-    assert keywrap.unwrap("first-pass-1234", keywrap.blob_of(stored)) == os.environ["DATA_KEY"]
+    assert keywrap.unwrap("first-pass-1234", blob_of(stored)) == os.environ["DATA_KEY"]
 
 
 @pytest.fixture
@@ -63,7 +68,7 @@ def test_setup_accounts_and_login_fill_key_wrap(empty_client):
     assert client.post("/api/setup", json={"school_name": "대전 시험중학교", "email": "seo@school.kr", "name": "김서연", "password": "first-pass-1234"}).status_code == 201
     with Session() as db:
         admin = db.query(Counselor).one()
-        assert keywrap.is_current(admin.key_wrap) and keywrap.unwrap("first-pass-1234", keywrap.blob_of(admin.key_wrap)) == os.environ["DATA_KEY"]
+        assert keywrap.is_current(admin.key_wrap) and keywrap.unwrap("first-pass-1234", blob_of(admin.key_wrap)) == os.environ["DATA_KEY"]
         db.add(Counselor(email="old@school.kr", name="옛 상담사", password_hash=hash_password("old-pass-1234"), key_wrap=None))
         db.commit()
     headers = login(client, "seo@school.kr", "first-pass-1234")
@@ -72,13 +77,13 @@ def test_setup_accounts_and_login_fill_key_wrap(empty_client):
     login(client, "old@school.kr", "old-pass-1234")
     with Session() as db:
         wraps = {row.email: row.key_wrap for row in db.query(Counselor)}
-        assert keywrap.unwrap("third-pass-1234", keywrap.blob_of(wraps["ji@school.kr"])) == os.environ["DATA_KEY"]
-        assert keywrap.unwrap("old-pass-1234", keywrap.blob_of(wraps["old@school.kr"])) == os.environ["DATA_KEY"]
+        assert keywrap.unwrap("third-pass-1234", blob_of(wraps["ji@school.kr"])) == os.environ["DATA_KEY"]
+        assert keywrap.unwrap("old-pass-1234", blob_of(wraps["old@school.kr"])) == os.environ["DATA_KEY"]
     other = login(client, "ji@school.kr", "third-pass-1234")
     client.put("/api/counselors/me/password", json={"current": "third-pass-1234", "password": "fourth-pass-1234"}, headers=other)
     with Session() as db:
         stored = db.query(Counselor).filter(Counselor.email == "ji@school.kr").one().key_wrap
-        assert keywrap.unwrap("fourth-pass-1234", keywrap.blob_of(stored)) == os.environ["DATA_KEY"] and keywrap.unwrap("third-pass-1234", keywrap.blob_of(stored)) is None
+        assert keywrap.unwrap("fourth-pass-1234", blob_of(stored)) == os.environ["DATA_KEY"] and keywrap.unwrap("third-pass-1234", blob_of(stored)) is None
 
 
 def test_backup_head_carries_school_and_wraps(client, login_as, tmp_path):

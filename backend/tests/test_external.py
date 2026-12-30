@@ -13,7 +13,7 @@ BODY = {
     "administered_on": "2026-09-01",
     "agency": "○○ Wee센터",
     "scores": [{"scale": "D(우울)", "value": "71"}, {"scale": "Pt(강박)", "value": "68"}],
-    "summary": "우울 · 강박 척도가 높음. " + SECRET,
+    "summary": "우울, 강박 척도가 높음. " + SECRET,
 }
 
 

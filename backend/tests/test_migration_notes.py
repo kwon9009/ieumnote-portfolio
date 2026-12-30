@@ -39,7 +39,7 @@ def test_upgrade_adds_discarded_at_and_downgrade_refuses_while_notes_are_discard
 
     refused = alembic(db, "downgrade", BEFORE)
 
-    assert refused.returncode != 0 and "폐기 대기" in refused.stdout + refused.stderr
+    assert refused.returncode != 0 and "지운 일지가 1건 있어" in refused.stdout + refused.stderr
     assert rows(db, "SELECT version_num FROM alembic_version") == [(THIS,)]
     with sqlite3.connect(db) as con:
         con.execute("UPDATE session_notes SET discarded_at = NULL")

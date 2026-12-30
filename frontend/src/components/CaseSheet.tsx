@@ -7,8 +7,6 @@ import { inSpan, seatText } from "../format"
 import { CASE_SHEET_TITLE, CONCERN_CHOICE_LABEL, FORM4_METHOD, FORM4_TARGET, FORMULATION_FIELDS, RISK_LABEL, SCHEDULE_KIND_LABEL, STATUS_LABEL, autoLine, concernChoice } from "../labels"
 import type { CaseDetail, FormField, FormOut, NeisTypes, NoteOut, PrintSpan, RecordNote, ScheduleItemOut, StudentBrief } from "../types"
 
-// 케이스와 학생 화면을 인쇄할 때만 보이는 서류. 화면의 목록은 페이지로 나뉘지만 여기에는 일지를 모두 싣는다
-// 칸의 이름과 순서는 학교가 고친 양식을 따른다. 기본 양식은 교육부 「위(Wee) 클래스 및 센터 운영 가이드」(2025) 130쪽의 서식 4
 const SHEET_TITLE = CASE_SHEET_TITLE
 
 const pair = (source: string, label: string): FormField => ({ source, label, show: true, over: null })
@@ -21,6 +19,8 @@ const FORM4_ROWS: FormField[][] = [
   [pair("next_plan", "향후계획")],
 ]
 
+// 케이스와 학생 화면을 인쇄할 때만 보이는 서류. 화면의 목록은 페이지로 나뉘지만 여기에는 일지를 모두 싣는다
+// 칸의 이름과 순서는 학교가 고친 양식을 따른다. 기본 양식은 교육부 「위(Wee) 클래스 및 센터 운영 가이드」(2025) 130쪽의 서식 4
 function CaseSheet({ student, detail, upcoming, notes, sessions, span, formulation = true }: {
   student: StudentBrief
   detail?: CaseDetail // 케이스가 없는 학생이면 주지 않는다

@@ -27,7 +27,7 @@ def main(argv: list[str]) -> int:
         restores.write_db(opened.db, target)
     finally:
         opened.db.close()
-    print(f"복원했습니다: {target.name} ({opened.size / 2**20:.1f}MB, 이행 단계 {opened.meta.get('step') or '없음'})")
+    print(f"복원했습니다: {target.name} ({opened.size / 2**20:.1f}MB, 마이그레이션 단계 {opened.meta.get('step') or '없음'})")
     return 0
 
 

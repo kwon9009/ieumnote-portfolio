@@ -8,8 +8,6 @@ import { loadSettings, setSettings, useSettings } from "../settings"
 import { TRIAL } from "../trial"
 import type { AssistantStatus, BackupsOut, CounselorRow, JobState, ModelRow, SchoolRow, SettingsOut, SystemState } from "../types"
 
-// '설정'(scope="school")과 '내 정보'(scope="me")가 함께 쓰는 화면
-// 설정은 왼쪽 목록에서 고른 구역 하나를 보여 주고, 내 정보는 양식 셋을 모두 보여 준다. 저장은 구역마다 따로 한다
 // 1학기는 3월 1일에 시작하므로 2학기는 3월 2일부터 12월 31일 사이
 const MONTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
@@ -73,6 +71,8 @@ function failText(err: unknown): string {
     return err instanceof ApiError ? err.message : "서버에 연결할 수 없습니다."
 }
 
+// '설정'(scope="school")과 '내 정보'(scope="me")가 함께 쓰는 화면
+// 설정은 왼쪽 목록에서 고른 구역 하나를 보여 주고, 내 정보는 양식 셋을 모두 보여 준다. 저장은 구역마다 따로 한다
 function SettingsPage({ scope }: { scope: "school" | "me" }) {
     const settings = useSettings()
     const [searchParams, setSearchParams] = useSearchParams()

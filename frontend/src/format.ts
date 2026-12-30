@@ -141,11 +141,6 @@ export function ageOn(birth: string, on: string): number {
     return on.slice(5) < birth.slice(5) ? years - 1 : years
 }
 
-// 한 주는 월요일에 시작한다
-export function weekEndOf(isoDate: string): string {
-    return shiftDate(isoDate, 6 - (localDate(isoDate).getDay() + 6) % 7)
-}
-
 // 학년도는 3월 1일에 시작한다. 1월과 2월은 지난 학년도
 export function schoolYearOf(iso: string): number {
     const year = Number(iso.slice(0, 4))

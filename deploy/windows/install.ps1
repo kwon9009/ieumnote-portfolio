@@ -1,7 +1,6 @@
-﻿# 이음노트 zip 묶음 설치 (F14-b → F16) — 설치 파일(ieumnote-setup-<버전>.exe)을 쓸 수 없는 PC에서, zip을 푼 폴더 안에서 PowerShell로:
+﻿# zip으로 받은 이음노트를 설치한다. zip을 푼 폴더에서 실행한다.
 #   powershell -ExecutionPolicy Bypass -File install.ps1 [-Model turbo|small]
-# 묶음에 내장 파이썬(python\)이 있으면(F16 이후 묶음) 바탕화면 바로가기만 만든다. 옛 묶음(python\ 없음)이면 파이썬 3.12 → backend\.venv → 패키지.
-# 다시 돌려도 된다. 학교 자료(DB · 백업 · 비밀키)는 만들지 않는다 — 처음 켤 때 만든다(ieumnote.py).
+# 내장 파이썬이 없는 묶음이면 파이썬 3.12로 가상환경을 만들고 패키지를 설치한다
 param(
     [string]$Model = ""
 )

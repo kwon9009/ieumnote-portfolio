@@ -47,7 +47,7 @@ TEMP_MAX_AGE = 3600  # 이보다 오래된 임시 파일은 쓰다가 멈춘 것
 REINDEX_KIND = "pre-reindex-raw"  # 인덱스를 다시 만들기 전의 DB를 그대로 보관한 파일
 NAME = re.compile(r"^이음노트-(?P<kind>백업|복구전)-(?P<db>.+)-(?P<stamp>\d{8}-\d{6})(?:-(?P<n>\d+))?\.inbak$")
 TEMP = re.compile(r"^\.이음노트-.+\.inbak\.\d+\.tmp$")
-CARRIED = re.compile(r"^복구 전 기록(?:\([^)]*\))?(?: · |: )")   # text-ok: 복구로 옮겨 붙인 접속기록의 머리(core/restores.MARK) — 풀어 보기 기록을 읽을 때 뗀다. F18-e 전 줄은 ' · ', 지금은 ': '
+CARRIED = re.compile(r"^복구 전 기록(?:\([^)]*\))?(?: · |: )")  # text-ok: 이전 기록은 가운뎃점으로 이어져 있다
 KIND_LABEL = {"auto": "자동", "manual": "수동", "command": "명령"}
 
 # 상담사에게 보이는 문구. 경로나 키는 싣지 않는다
@@ -883,7 +883,7 @@ def _failed_name(last: tuple[datetime, str] | None) -> str | None:
     """마지막 확인에 실패한 파일의 이름."""
     if not last or ("실패: " not in last[1]):
         return None
-    parts = re.split(r" · |, ", CARRIED.sub("", last[1]))   # text-ok: F18-e 전 줄은 ' · ', 지금은 ', '
+    parts = re.split(r" · |, ", CARRIED.sub("", last[1]))  # text-ok: 이전 기록은 가운뎃점으로 이어져 있다
     return parts[1] if len(parts) > 2 else None
 
 

@@ -687,7 +687,7 @@ def test_no_backup_when_the_startup_check_stops(tmp_path, monkeypatch):
     with sqlite3.connect(path) as con:
         con.execute("INSERT INTO students (name, school_year, grade, class_no, number, suicide_risk) VALUES ('가', 2026, 1, 1, 1, 0)")
     monkeypatch.setattr(main, "engine", engine)
-    with pytest.raises(RuntimeError, match="이행 전"):
+    with pytest.raises(RuntimeError, match="마이그레이션 전"):
         with TestClient(main.app):
             pass
     time.sleep(0.5)

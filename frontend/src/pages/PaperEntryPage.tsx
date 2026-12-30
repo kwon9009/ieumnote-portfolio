@@ -12,10 +12,10 @@ import type { RunDetail, RunForm, ScanAnswer, ScanResult } from "../types"
 // 고른 보기의 값. "skip"은 학생이 답하지 않은 문항
 type Entry = number | "skip"
 
-// 종이 검사지의 응답을 옮겨 적는 화면. 숫자 키 한 번으로 한 문항을 입력한다
-// 입력하다 고친 것이 학생의 바꾼 기록으로 남지 않도록 '채점하기'를 누를 때 한꺼번에 보낸다
 const PAPER_PARENTS = [HOME, STUDENT, CASE, SCHEDULE, CLASS_SESSION] // 돌아갈 수 있는 앞 화면
 
+// 종이 검사지의 응답을 옮겨 적는 화면. 숫자 키 한 번으로 한 문항을 입력한다
+// 입력하다 고친 것이 학생의 바꾼 기록으로 남지 않도록 '채점하기'를 누를 때 한꺼번에 보낸다
 function PaperEntryPage() {
   const { runId = "" } = useParams()
   const navigate = useNavigate()

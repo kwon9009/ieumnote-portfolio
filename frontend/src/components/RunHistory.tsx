@@ -15,7 +15,6 @@ import Modal from "./Modal"
 import Pager from "./Pager"
 import TrendChart from "./TrendChart"
 
-// 점수 추이와 검사 이력. 이음노트에서 실시한 검사, 외부 검사 결과, 그림검사 기록을 함께 보여 준다
 type Row = { key: string; date: string; run?: RunSummary; external?: ExternalResult; drawing?: DrawingRecord }
 const ROWS_PAGE = 10 // 한 페이지의 줄 수
 
@@ -190,6 +189,7 @@ function RunNote({ run }: { run: RunSummary }) {
   )
 }
 
+// 점수 추이와 검사 이력. 이음노트에서 실시한 검사, 외부 검사 결과, 그림검사 기록을 함께 보여 준다
 // 케이스 화면에서 쓴다. 학생 화면은 이력을 직접 받아 RunTable만 쓴다
 function RunHistory({ studentId, span }: { studentId: number; span?: PrintSpan }) {
   const [data, setData] = useState<StudentRuns | null>(null) // null이면 불러오는 중

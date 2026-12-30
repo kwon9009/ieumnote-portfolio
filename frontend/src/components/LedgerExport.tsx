@@ -12,8 +12,6 @@ import { clockText, dateText } from "../format"
 import { pageCount } from "../paging"
 import type { FormField, FormOut, LedgerOut, LedgerRow } from "../types"
 
-// 상담관리대장. 「2025 위(Wee) 클래스 및 센터 운영 가이드」 80쪽의 서식을 따른다
-// '결재 상신'은 이번 대장의 끝 날짜를 저장해 두어 다음 대장을 어디서 시작할지 알려 준다
 const WEEKDAY = "일월화수목금토"
 const NOWRAP = new Set(["when", "title", "seat", "name", "group", "target", "method", "minutes", "case_no"])
 
@@ -68,6 +66,8 @@ export function headerRows(fields: FormField[]): HeadCell[][] {
 
 const PAGE = 20 // 화면 한 페이지의 줄 수. 인쇄와 엑셀에는 전부 들어간다
 
+// 상담관리대장. 「2025 위(Wee) 클래스 및 센터 운영 가이드」 80쪽의 서식을 따른다
+// '결재 상신'은 이번 대장의 끝 날짜를 저장해 두어 다음 대장을 어디서 시작할지 알려 준다
 function LedgerExport() {
   const { today, range, picker } = usePeriod("last")
   const [hideNames, setHideNames] = useState(false)

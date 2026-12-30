@@ -11,11 +11,11 @@ import { dateText, scorePreview, studentLabel, todayISO } from "../format"
 import { useToast } from "../toast"
 import type { ExternalPreset, ExternalResult, StudentStatus } from "../types"
 
-// 외부 검사 결과를 여러 학생에게 이어서 적는 화면. 저장하면 검사 이름과 실시일, 기관을 다음 학생에게 이어 준다
-// 내 담당 학생과 담당이 없는 학생을 고를 수 있다. 전학 뒤에 온 결과도 적을 수 있도록 재학이 아닌 학생도 나온다
 type Brief = { id: number; name: string; display_code: string; status?: StudentStatus }
 type Saved = { student: Brief; result: ExternalResult }
 
+// 외부 검사 결과를 여러 학생에게 이어서 적는 화면. 저장하면 검사 이름과 실시일, 기관을 다음 학생에게 이어 준다
+// 내 담당 학생과 담당이 없는 학생을 고를 수 있다. 전학 뒤에 온 결과도 적을 수 있도록 재학이 아닌 학생도 나온다
 function ExternalResultsPage() {
   const toast = useToast()
   const [students, setStudents] = useState<Brief[] | null>(null) // null이면 불러오는 중

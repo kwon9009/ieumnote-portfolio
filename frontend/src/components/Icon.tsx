@@ -1,4 +1,4 @@
-import type { RiskLevel, ScheduleKind, ScheduleRelation } from "../types"
+import type { ScheduleKind, ScheduleRelation } from "../types"
 
 // 글자 옆에 붙는 그림. 스크린 리더에는 숨긴다
 
@@ -12,17 +12,3 @@ export function TrashIcon() {
   return <span className="trash-icon" aria-hidden="true" />
 }
 
-const GAUGE_BARS: Record<RiskLevel, number> = { crisis: 4, elevated: 3, watch: 2, none: 1 }
-const BAR_HEIGHTS = [5, 8, 11, 14]
-
-export function RiskGauge({ level }: { level: RiskLevel }) {
-  const filled = GAUGE_BARS[level]
-  return (
-    <svg className="risk-gauge" data-bars={filled} viewBox="0 0 26 14" aria-hidden="true">
-      {BAR_HEIGHTS.map((full, i) => {
-        const height = i < filled ? full : 2
-        return <rect key={full} x={i * 7} y={14 - height} width="5" height={height} rx="1" />
-      })}
-    </svg>
-  )
-}

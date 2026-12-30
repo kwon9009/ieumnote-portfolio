@@ -28,8 +28,6 @@ export const STATUS_LABEL: Record<CaseStatus, string> = {
     closed: "종결",
 }
 
-export const GENDER_LABEL = { M: "남", F: "여" } as const
-
 // 학적 상태. 용어와 순서는 「학교생활기록 작성 및 관리지침」 별표 7을 따른다
 export const STUDENT_STATUS_LABEL: Record<StudentStatus, string> = {
     enrolled: "재학",
@@ -196,6 +194,5 @@ export const EXTERNAL_TESTS = ["MMPI-A", "JTCI", "TCI", "K-CBCL", "YSR", "SCT", 
 export const EXTERNAL_AGENCIES = ["Wee센터", "정신건강복지센터", "청소년상담복지센터", "병원", "교내"]
 
 export const SPEAKER_LABEL: Record<Speaker, string> = { counselor: "상담사", student: "학생", other: "그 밖" }
-export const SPEAKER_SHORT: Record<Speaker, string> = { counselor: "상", student: "학", other: "밖" }
 export const TRANSCRIPT_STATUS_LABEL: Record<TranscriptStatus, string> = { queued: "변환 대기", running: "변환 중", done: "검수 대기", failed: "변환 실패", confirmed: "확정" }
 export const TRANSCRIPT_LINK_LABEL: Record<TranscriptStatus, string> = { queued: "축어록 변환 중", running: "축어록 변환 중", done: "축어록 검수", failed: "축어록 실패", confirmed: "축어록" }
