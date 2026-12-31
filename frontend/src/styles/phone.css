@@ -293,13 +293,4 @@
   .result-row > :first-child {
     grid-column: 1 / -1;
   }
-
-  .planned-list li {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .planned-line {
-    order: 1;
-    grid-column: 1 / -1;
-  }
 }

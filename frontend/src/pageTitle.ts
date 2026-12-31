@@ -33,7 +33,6 @@ const TITLES: [RegExp, string][] = [
   [/^\/assessments$/, "검사 관리"],
   [/^\/assessments\/new$/, "검사 등록"],
   [/^\/assessments\/[^/]+$/, "검사 관리"],
-  [/^\/planned$/, "준비 중인 기능"],
 ]
 
 // 서류 화면은 고른 서류의 이름을 쓴다(PDF로 저장할 때 파일 이름이 된다)

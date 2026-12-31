@@ -28,12 +28,6 @@ body:has(.relogin-backdrop) #root > :not(.relogin-backdrop) {
   font-size: calc(14px + var(--type-up));
 }
 
-.manage-planned {
-  display: inline-block;
-  margin-top: 14px;
-  font-size: calc(14.5px + var(--type-up));
-}
-
 .manage-now {
   margin-top: 12px;
 }

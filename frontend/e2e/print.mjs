@@ -19,10 +19,8 @@ function blockAt(start) {
 }
 const printBlock = prints.length === 1 ? blockAt(prints[0].at) : ""
 check(
-  "CSS: @media print는 하나이고 맨 끝에 있다(안에 visibility와 .badge-soon 없음)",
-  prints.length === 1 &&
-    css.trimEnd().endsWith(printBlock) &&
-    !/visibility|badge-soon/.test(printBlock),
+  "CSS: @media print는 하나이고 맨 끝에 있다(안에 visibility 없음)",
+  prints.length === 1 && css.trimEnd().endsWith(printBlock) && !printBlock.includes("visibility"),
   prints.map((m) => m.query),
 )
 const others = medias.filter((m) => !/\bprint\b/.test(m.query))
@@ -346,7 +344,7 @@ try {
     caseShown,
   )
   check(
-    "케이스 인쇄(삭제한 일지 펼친 채): 버튼, 링크 버튼, 입력 양식, 선택 버튼, 준비 중, 삭제한 일지, 헤더가 빠짐",
+    "케이스 인쇄(삭제한 일지 펼친 채): 버튼, 링크 버튼, 입력 양식, 선택 버튼, 삭제한 일지, 헤더가 빠짐",
     opened && caseControls.length === 0,
     { opened, caseControls },
   )

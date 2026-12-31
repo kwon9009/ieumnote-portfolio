@@ -211,31 +211,6 @@ export const CONSENT_CHOICE_LABEL: Record<ConsentChoice, string> = {
   guardian: "보호자(법정대리인)",
 }
 
-// 준비 중인 기능의 이름. soon: 준비 중, next: 다음 단계
-export type PlannedKey = "import_ai" | "test_consult" | "crisis_text"
-export type PlannedStage = "soon" | "next"
-
-export const PLANNED: { key: PlannedKey; name: string; line: string; stage: PlannedStage }[] = [
-  {
-    key: "test_consult",
-    name: "검사 자문",
-    line: "어떤 검사를 쓸지, 점수를 어떻게 읽을지 AI에게 물어봄 (답마다 근거 표시)",
-    stage: "next",
-  },
-  {
-    key: "import_ai",
-    name: "파일에서 검사 가져오기",
-    line: "한글, PDF, 스캔 검사지에서 문항을 읽어 등록기에 채움 (엑셀 양식 가져오기는 검사 관리에 있음)",
-    stage: "next",
-  },
-  {
-    key: "crisis_text",
-    name: "위기 문장 감지",
-    line: "학생이 덧붙인 말에서 위기 신호를 찾아 알림",
-    stage: "next",
-  },
-]
-
 export const REGISTRY_STATUS_LABEL: Record<string, string> = {
   draft: "초안",
   active: "사용 중",
@@ -260,11 +235,6 @@ export const LICENSE_BASIS_HINT: Record<LicenseSource, string> = {
   own: "예: 2026학년도 학급 정서 체크",
   public: "예: PHQ-9, Pfizer 공개, 허락 없이 사용 가능",
   permitted: "예: ○○○ 교수 2026-10-01 메일 허락, 교내 사용",
-}
-
-export const PLANNED_STAGE_LABEL: Record<PlannedStage, string> = {
-  soon: "준비 중",
-  next: "다음 단계",
 }
 
 // 자주 적는 검사 이름과 기관. 직접 적을 수도 있다

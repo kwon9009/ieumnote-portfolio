@@ -813,10 +813,6 @@
     margin-top: 16px;
   }
 
-  .planned > h2 {
-    margin-bottom: 16px;
-  }
-
   /* 화면을 열지 못했을 때의 안내 */
   .trouble > h2 {
     margin-bottom: 8px;

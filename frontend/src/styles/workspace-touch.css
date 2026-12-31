@@ -66,7 +66,7 @@
     padding-block: 13px;
   }
 
-  .manage-panel :is(.manage-me, .manage-planned) {
+  .manage-panel .manage-me {
     min-height: 44px;
   }
 

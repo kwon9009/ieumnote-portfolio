@@ -309,9 +309,6 @@ try {
   await go("/assessments/new")
   await sleep(900)
   await record("assessment-new")
-  await go("/planned")
-  await sleep(500)
-  await record("planned")
   // 학생 화면. 검사 화면을 열면 탭이 검사 모드가 되므로 비밀번호를 넣어 끝낸다
   await go("/go")
   await waitFor("!!document.querySelector('.go-code')")
@@ -432,7 +429,6 @@ try {
     me: "내 정보",
     assessments: "검사 관리",
     "assessment-new": "검사 등록",
-    planned: "준비 중인 기능",
     "doc-record": "학생별 상담기록",
     "doc-certificate": "상담 사실 확인서",
     "doc-drawing": "그림검사 기록지",

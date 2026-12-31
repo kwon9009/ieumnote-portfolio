@@ -138,16 +138,6 @@
   color: var(--ink-soft);
 }
 
-.badge-soon {
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: 99px;
-  background: var(--paper-deep);
-  color: var(--ink-muted);
-  font-family: var(--font-ui);
-  font-size: calc(12px + var(--type-up));
-}
-
 .assess-start-date {
   display: flex;
   flex-wrap: wrap;

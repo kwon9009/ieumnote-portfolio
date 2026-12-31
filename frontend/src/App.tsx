@@ -19,7 +19,6 @@ import DashboardPage from "./pages/DashboardPage"
 import GoPage from "./pages/GoPage"
 import LoginPage from "./pages/LoginPage"
 import PaperEntryPage from "./pages/PaperEntryPage"
-import PlannedPage from "./pages/PlannedPage"
 import RunCodePage from "./pages/RunCodePage"
 import RunResultPage from "./pages/RunResultPage"
 import StudentPage from "./pages/StudentPage"
@@ -92,7 +91,6 @@ function App() {
             <Route path="/assessments" element={<AssessmentsPage />} />
             <Route path="/assessments/new" element={<AssessmentEditPage />} />
             <Route path="/assessments/:assessmentId" element={<AssessmentEditPage />} />
-            <Route path="/planned" element={<PlannedPage />} />
             <Route
               path="*"
               element={

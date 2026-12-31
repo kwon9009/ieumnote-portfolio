@@ -494,7 +494,7 @@ function RunResultPage() {
                     <span>
                       / {detail.max_score}, {detail.band_label}
                     </span>
-                    {detail.total_prorated && <span className="badge-soon">무응답 보정</span>}
+                    {detail.total_prorated && <span className="result-badge">무응답 보정</span>}
                   </p>
                   {detail.total_prorated && (
                     <p className="result-small">

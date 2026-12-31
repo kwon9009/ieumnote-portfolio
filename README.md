@@ -63,7 +63,7 @@ backend/
   tests/
   vercel_app.py      체험판 서버
 frontend/
-  src/pages/         화면 26개
+  src/pages/         화면 25개
   src/components/
   src/api.ts         서버 요청
   e2e/               브라우저 검사

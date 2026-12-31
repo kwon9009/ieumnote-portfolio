@@ -204,9 +204,6 @@ function ManagePanel({
       <Link to="/me" className="manage-me" onClick={onClose}>
         내 정보
       </Link>
-      <Link to="/planned" className="manage-planned" onClick={onClose}>
-        준비 중인 기능
-      </Link>
     </div>
   )
 }
