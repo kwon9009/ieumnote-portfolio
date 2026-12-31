@@ -85,7 +85,7 @@ try {
     await fill(".modal textarea", "inplace.mjs: 보호자와 통화함. 다음 주에 다시 연락하기로 함.")
     await press("document.querySelector('.modal button[type=submit]')", "저장")
     const closed = await waitFor("!document.querySelector('.modal')")
-    await sleep(500)
+    await waitFor(`${rowOf(todayTime)}?.dataset.status === 'done'`)
     const row = await evaluate(
       `(() => { const row = ${rowOf(todayTime)}; return row ? { status: row.dataset.status, control: !!(${logControl(todayTime)}), path: location.pathname } : null })()`,
     )
